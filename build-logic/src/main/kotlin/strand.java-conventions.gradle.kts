@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import net.ltgt.gradle.errorprone.errorprone
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
   `java-library`
@@ -37,12 +38,37 @@ dependencies {
   testImplementation(platform(catalog.library("junit-bom")))
   testImplementation(catalog.library("junit-jupiter"))
   testImplementation(catalog.library("assertj-core"))
-  testImplementation(catalog.library("instancio-core"))
-  testImplementation(catalog.library("instancio-junit"))
+  testImplementation(catalog.library("jqwik"))
   testRuntimeOnly(catalog.library("junit-platform-launcher"))
 }
 
+configurations.configureEach {
+  incoming.afterResolve {
+    val instancio = resolutionResult.allComponents
+      .mapNotNull { it.id as? ModuleComponentIdentifier }
+      .filter { it.group == "org.instancio" }
+    check(instancio.isEmpty()) { "Instancio dependency is forbidden: ${instancio.joinToString { it.displayName }}" }
+  }
+}
+
+fun resolvedComponents(configurationName: String): Provider<Set<String>> {
+  val result = configurations.getByName(configurationName).incoming.resolutionResult
+  return result.rootComponent.map { root ->
+    result.allComponents.filter { it != root }.map { it.id.displayName }.toSet()
+  }
+}
+
+val verifyTestDependencies = tasks.register<VerifyTestDependencies>("verifyTestDependencies") {
+  group = "verification"
+  description = "jqwik is present only on the test classpath and Instancio is absent from the resolved graphs."
+  testRuntimeComponents.set(resolvedComponents("testRuntimeClasspath"))
+  compileComponents.set(resolvedComponents("compileClasspath"))
+  runtimeComponents.set(resolvedComponents("runtimeClasspath"))
+}
+
 tasks.test {
+  dependsOn(verifyTestDependencies)
+  systemProperty("jqwik.database", layout.buildDirectory.file("jqwik-database").get().asFile.absolutePath)
   // 런타임 매트릭스: Gradle과 컴파일은 JDK 25 그대로 두고 테스트 JVM만 -PtestJavaVersion=<N>으로 바꾼다.
   providers.gradleProperty("testJavaVersion").orNull?.let { version ->
     systemProperty("strand.expectedJavaVersion", version)
