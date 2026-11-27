@@ -38,6 +38,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class NettySaturationTest {
+    private static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.netty");
+
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
 
     @AfterEach
@@ -359,8 +361,7 @@ class NettySaturationTest {
         NettyStrandConnection connection =
                 AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
         CapturingHandler capture = new CapturingHandler();
-        Logger logger = Logger.getLogger("io.github.ppzxc.strand.netty");
-        logger.addHandler(capture);
+        LOGGER.addHandler(capture);
         try {
             RequestResult failed = clientFixture.result(
                     connection.request(Request.of(TYPE, bytes("a"))).result());
@@ -386,7 +387,7 @@ class NettySaturationTest {
             });
             awaitTrue(() -> app.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
         } finally {
-            logger.removeHandler(capture);
+            LOGGER.removeHandler(capture);
         }
     }
 

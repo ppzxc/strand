@@ -37,6 +37,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class NioSaturationTest {
+    private static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.nio");
+
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
 
     @AfterEach
@@ -347,8 +349,7 @@ class NioSaturationTest {
         NioStrandConnection connection =
                 AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
         CapturingHandler capture = new CapturingHandler();
-        Logger logger = Logger.getLogger("io.github.ppzxc.strand.nio");
-        logger.addHandler(capture);
+        LOGGER.addHandler(capture);
         try {
             RequestResult failed = clientFixture.result(
                     connection.request(Request.of(TYPE, bytes("a"))).result());
@@ -375,7 +376,7 @@ class NioSaturationTest {
             });
             awaitTrue(() -> app.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
         } finally {
-            logger.removeHandler(capture);
+            LOGGER.removeHandler(capture);
         }
     }
 

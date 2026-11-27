@@ -34,6 +34,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class NettyStrandUsageTest {
 
+    private static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.netty");
+
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
 
     @AfterEach
@@ -252,7 +254,6 @@ class NettyStrandUsageTest {
     @ParameterizedTest
     @MethodSource("transports")
     void handlerFailureLogKeepsDiagnosticContextWithoutSensitiveValues(String transport) throws Exception {
-        Logger logger = Logger.getLogger("io.github.ppzxc.strand.netty");
         List<LogRecord> records = new CopyOnWriteArrayList<>();
         Handler capture = new Handler() {
             @Override
@@ -268,8 +269,8 @@ class NettyStrandUsageTest {
             @Override
             public void close() {}
         };
-        logger.addHandler(capture);
-        closeables.add(() -> logger.removeHandler(capture));
+        LOGGER.addHandler(capture);
+        closeables.add(() -> LOGGER.removeHandler(capture));
 
         AppFixture fixture = fixture(transport);
         NettyStrandServer server = fixture.serverBuilder()

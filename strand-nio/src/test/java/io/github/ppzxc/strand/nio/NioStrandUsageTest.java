@@ -34,6 +34,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class NioStrandUsageTest {
 
+    private static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.nio");
+
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
 
     @AfterEach
@@ -253,7 +255,6 @@ class NioStrandUsageTest {
     @ParameterizedTest
     @MethodSource("transports")
     void handlerFailureLogKeepsDiagnosticContextWithoutSensitiveValues(String transport) throws Exception {
-        Logger logger = Logger.getLogger("io.github.ppzxc.strand.nio");
         List<LogRecord> records = new CopyOnWriteArrayList<>();
         Handler capture = new Handler() {
             @Override
@@ -269,8 +270,8 @@ class NioStrandUsageTest {
             @Override
             public void close() {}
         };
-        logger.addHandler(capture);
-        closeables.add(() -> logger.removeHandler(capture));
+        LOGGER.addHandler(capture);
+        closeables.add(() -> LOGGER.removeHandler(capture));
 
         AppFixture fixture = fixture(transport);
         NioStrandServer server = fixture.serverBuilder()
