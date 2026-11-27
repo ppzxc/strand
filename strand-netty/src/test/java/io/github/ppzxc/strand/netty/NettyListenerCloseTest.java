@@ -11,6 +11,7 @@ import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.StrandServerChannel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.concurrent.Promise;
 import java.net.InetSocketAddress;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
@@ -21,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -73,7 +75,7 @@ class NettyListenerCloseTest {
     }
 
     @Test
-    void closeIsIdempotentAndClosedKeepsTheSameCompletion() throws Exception {
+    void closeIsIdempotentAndEveryClosedViewCompletes() throws Exception {
         AppFixture fixture = track(AppFixture.plain());
         Listener listener = listen(acceptingServer(fixture).handler(r -> {}).build());
 
@@ -82,17 +84,20 @@ class NettyListenerCloseTest {
         AppFixture.get(listener.closed());
         listener.close();
 
-        assertThat(listener.closed()).isSameAs(listener.closed());
         assertThat(listener.closed().isSuccess()).isTrue();
     }
 
     @Test
-    void closedCannotBeCancelledByTheApp() throws Exception {
+    void closedViewCannotBeForgedOrCancelledByTheApp() throws Exception {
         AppFixture fixture = track(AppFixture.plain());
         Listener listener = listen(acceptingServer(fixture).handler(r -> {}).build());
 
-        assertThat(listener.closed().cancel(true)).isFalse();
-        assertThat(listener.closed().isCancelled()).isFalse();
+        assertThat(((Promise<@Nullable Void>) listener.closed()).trySuccess(null)
+                        && !listener.closed().isDone()
+                        && !listener.closed().cancel(true)
+                        && !listener.closed().isCancelled())
+                .as("completing one observer view must not forge a later close view")
+                .isTrue();
         listener.close();
         AppFixture.get(listener.closed());
     }

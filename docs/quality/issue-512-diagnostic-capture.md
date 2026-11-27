@@ -186,10 +186,10 @@ Forced focused verification used `./gradlew :strand-core:test --tests 'io.github
 | Module | SpotBugs main (P2) | SpotBugs test (P2) | Remaining main `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | PMD main/test/testFixtures |
 |---|---:|---:|---:|---:|
 | `strand-core` | 0 (0) | 42 (31) | 0 | 1,357 / 3,106 / 85 |
-| `strand-netty` | 13 (6) | 151 (11) | 0 | 2,037 / 6,175 / — |
+| `strand-netty` | 12 (5) | 151 (11) | 0 | 2,037 / 6,173 / — |
 | `strand-nio` | 9 (5) | 124 (2) | 0 | 1,654 / 5,123 / 630 |
 
-Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The subsequent owner-thread audit and exact field exceptions for the remaining transport state are recorded below. The table reflects refreshed focused reports after those exceptions and the `OutboundMessage` fix; all six main/test reports have zero errors or missing classes and zero P1 findings. The full managed and consumer report rerun remains outstanding.
+Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The subsequent owner-thread audit and exact field exceptions for the remaining transport state are recorded below. The table reflects refreshed focused reports after those exceptions, the byte-ownership fixes, and the independent NIO/Netty close views; all six main/test reports have zero errors or missing classes and zero P1 findings. The full managed and consumer report rerun remains outstanding.
 
 ### Outbound message byte ownership
 
@@ -214,6 +214,14 @@ Before the production change, the new mutation tests failed: changing the source
 The first capture reported P2 `EI_EXPOSE_REP` on `NioConnectAttempt.transportReleased()` (`NioConnectAttempt.java:27`): the accessor returned the internal `CompletableFuture` as a `CompletionStage`, whose `toCompletableFuture()` result callers could complete or cancel. A red regression completed one returned view and observed a fresh `transportReleased()` view already complete before transport teardown. The accessor now returns `released.thenApply(ignored -> null)`, giving each caller an independent dependent future. The regression verifies that completing one view cannot signal internal release, and that a later actual release completes a fresh view.
 
 The regression was moved to `ConnectAttemptStateTest` after PMD showed five new violations when it was placed in the already-large `NioConnectAttemptTest`; the final test adds no PMD findings. The forced command `./gradlew :strand-nio:test --tests 'io.github.ppzxc.strand.nio.NioConnectAttemptTest' --tests 'io.github.ppzxc.strand.nio.ConnectAttemptStateTest' :strand-nio:verifySpotBugsMain :strand-nio:verifyPmdReports spotlessCheck --console=plain --no-parallel` passed. The NIO main report fell from 10 findings (6 P2) to 9 (5 P2), with `errors=0`, `missingClasses=0`, and zero P1. PMD remains 1,654 main / 5,123 test / 630 testFixtures.
+
+### Netty listener close views
+
+The first capture reported P2 `EI_EXPOSE_REP` on `Listener.closed()` (`Listener.java:58`): the public `Future<Void>` was the internal Netty `Promise`, so a caller could cast it back to `Promise` and complete the close signal before the listening socket was released. The red test did exactly that and failed because a fresh call to `closed()` was already complete. Each accessor call now returns an uncancellable Promise view that is completed from the internal signal. Completing one observer view cannot affect another view or shutdown bookkeeping; a view requested after the real close completes synchronously. The existing idempotence test now checks completion through repeated views instead of requiring reference identity.
+
+The focused `NettyListenerCloseTest` passes, including the forged-view regression, post-close views, cancellation behavior, and socket release checks. `./gradlew :strand-netty:test --tests 'io.github.ppzxc.strand.netty.NettyListenerCloseTest' :strand-netty:verifySpotBugsMain :strand-netty:verifyPmdReports spotlessCheck --console=plain --no-parallel` passed; `./gradlew :strand-netty:spotbugsTest --console=plain --no-parallel` also passed its test report verifier. The refreshed main/test SpotBugs reports are 12 findings (5 P2) / 151 (11 P2), both with zero P1, errors, or missing classes. The `Listener.closed()` report disappeared. PMD is 2,037 main / 6,173 test; the changes added no PMD findings.
+
+The fresh `:strand-netty:compileJava --rerun-tasks --no-build-cache` log has no `VoidMissingNullable` warning in `Listener`; it clears the four first-capture rows at `Listener.java:21,24,57,61`. The listener source added no Error Prone warning, and the compile output fell from 219 warnings immediately before the nullness correction to 211 afterward.
 
 ### Empty idle-ping sentinel
 
@@ -269,4 +277,4 @@ The policy parser regression now covers a multivalue `@SuppressFBWarnings`: both
 
 The focused command `./gradlew checkPolicyExceptions :strand-netty:verifySpotBugsMain :strand-nio:verifySpotBugsMain :strand-netty:verifyPmdReports :strand-nio:verifyPmdReports spotlessCheck --console=plain --no-parallel` passed. The eight owner-thread reports disappeared; refreshed main SpotBugs counts fell from 17 to 14 in Netty and 16 to 11 in NIO, with zero report errors, missing classes, P1 findings, or remaining stale-write findings. PMD counts were unchanged at Netty 2,037 / 6,175 and NIO 1,655 / 5,124 / 630.
 
-The first capture is diagnostic evidence, not an allow-baseline. The captured totals predate the #514/#515 sources, and the full initial warning set has not been reduced to zero. Focused transport reports still show exposed-reference P2s on `Listener.closed`, `PreparationFailure.cause`, and `TlsPipe`/`TlsPassage` constructor parameters, plus owner-shutdown warnings. A fresh full managed and consumer collection still needs to record those added sources and the remaining findings; the zero-unresolved-diagnostics acceptance criterion remains open.
+The first capture is diagnostic evidence, not an allow-baseline. The captured totals predate the #514/#515 sources, and the full initial warning set has not been reduced to zero. Focused transport reports still show exposed-reference P2s on `PreparationFailure.cause` and `TlsPipe`/`TlsPassage` constructor parameters, plus owner-shutdown warnings. A fresh full managed and consumer collection still needs to record those added sources and the remaining findings; the zero-unresolved-diagnostics acceptance criterion remains open.

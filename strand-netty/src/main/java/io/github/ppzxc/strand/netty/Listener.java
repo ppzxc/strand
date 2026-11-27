@@ -16,15 +16,17 @@ import org.jspecify.annotations.Nullable;
 
 public final class Listener {
     private final StrandServerChannel channel;
+    private final EventLoop loop;
     private volatile @Nullable SocketAddress localAddress;
     private final AtomicBoolean settled = new AtomicBoolean();
-    private final Promise<Void> closed;
+    private final Promise<@Nullable Void> closed;
     private static final long RELEASE_POLL_NANOS = 1_000_000L;
 
-    private final CompletableFuture<Void> terminated = new CompletableFuture<>();
+    private final CompletableFuture<@Nullable Void> terminated = new CompletableFuture<>();
 
-    Listener(StrandServerChannel channel, EventLoop loop) {
+    Listener(final StrandServerChannel channel, final EventLoop loop) {
         this.channel = channel;
+        this.loop = loop;
         this.closed = loop.newPromise();
         closed.setUncancellable();
         channel.pipeline().addLast(new ChannelInboundHandlerAdapter() {
@@ -54,11 +56,30 @@ public final class Listener {
         }
     }
 
-    public Future<Void> closed() {
-        return closed;
+    public Future<@Nullable Void> closed() {
+        return closedView(loop.newPromise());
     }
 
-    CompletableFuture<Void> terminated() {
+    private Future<@Nullable Void> closedView(final Promise<@Nullable Void> view) {
+        view.setUncancellable();
+        if (closed.isDone()) {
+            copyCompletion(view, closed);
+        } else {
+            closed.addListener(future -> copyCompletion(view, future));
+        }
+        return view;
+    }
+
+    private static void copyCompletion(
+            final Promise<@Nullable Void> view, final Future<? super @Nullable Void> source) {
+        if (source.isSuccess()) {
+            view.trySuccess(null);
+        } else {
+            view.tryFailure(source.cause());
+        }
+    }
+
+    CompletableFuture<@Nullable Void> terminated() {
         return terminated;
     }
 
