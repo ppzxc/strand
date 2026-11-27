@@ -12,6 +12,7 @@ val strandVersion = providers.gradleProperty("strandVersion").get()
 
 apply(from = "../shared/repositories.gradle.kts")
 apply(from = "../shared/dependency-allowlist.gradle.kts")
+apply(from = "../../gradle/pmd.gradle")
 
 java {
   toolchain { languageVersion = JavaLanguageVersion.of(25) }

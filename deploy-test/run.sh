@@ -50,7 +50,8 @@ maven_local_repo=""
 trap 'rm -rf "$maven_local_repo"' EXIT
 
 gradle_args=("-PstrandVersion=$version")
-maven_args=("-DstrandVersion=$version")
+pmd_version="$(sed -n 's/^pmd = "\([^"]*\)"$/\1/p' "$root/gradle/libs.versions.toml")"
+maven_args=("-DstrandVersion=$version" "-DpmdVersion=${pmd_version:?PMD version missing from catalog}")
 if [ -n "${STRAND_EXPECTED_VERSION:-}" ]; then
   gradle_args+=("-PexpectedVersion=$STRAND_EXPECTED_VERSION")
   maven_args+=("-DexpectedVersion=$STRAND_EXPECTED_VERSION")
@@ -86,16 +87,36 @@ check_warning_baseline() {
 run_gradle() {
   echo "=== $1 ==="
   # 소비자는 strand 빌드와 분리돼 있어도 같은 Gradle 래퍼를 쓴다.
-  "$root/gradlew" -p "$here/$1" clean run --no-daemon --console=plain "${gradle_args[@]}" 2>&1 | tee "$here/$1/output.log"
+  "$root/gradlew" -p "$here/$1" clean check run --no-daemon --console=plain "${gradle_args[@]}" 2>&1 | tee "$here/$1/output.log"
   check_output "$1"
   check_warning_baseline "$1"
 }
 
+check_maven_pmd_report() {
+  python3 - "$here/$1/target/pmd.xml" "$pmd_version" <<'PYTHON'
+import sys
+import xml.etree.ElementTree as ET
+
+report, version = sys.argv[1:]
+namespace = "{http://pmd.sourceforge.net/report/2.0.0}"
+try:
+    root = ET.parse(report).getroot()
+except (OSError, ET.ParseError) as error:
+    sys.exit(f"Missing or invalid PMD report {report}: {error}")
+if root.tag != namespace + "pmd" or root.get("version") != version:
+    sys.exit(f"Invalid PMD {version} report: {report}")
+errors = root.findall(namespace + "error") + root.findall(namespace + "configerror")
+if errors:
+    sys.exit(f"PMD analysis failed in {report}: {[error.attrib for error in errors]}")
+PYTHON
+}
+
 run_maven() {
   echo "=== $1 ==="
-  "$mvn" -B -ntp ${maven_opts[@]+"${maven_opts[@]}"} -f "$here/$1/pom.xml" clean compile exec:exec "${maven_args[@]}" 2>&1 | tee "$here/$1/output.log"
+  "$mvn" -B -ntp ${maven_opts[@]+"${maven_opts[@]}"} -f "$here/$1/pom.xml" clean verify exec:exec "${maven_args[@]}" 2>&1 | tee "$here/$1/output.log"
   check_output "$1"
   check_warning_baseline "$1"
+  check_maven_pmd_report "$1"
   if [ "$repo" != "mavenLocal" ]; then
     # Central에도 같은 좌표가 있을 수 있다. core, nio, netty가 지정 저장소에서 왔는지 로컬 저장소의 출처 기록으로 확인한다.
     for module in strand-core strand-nio strand-netty; do
