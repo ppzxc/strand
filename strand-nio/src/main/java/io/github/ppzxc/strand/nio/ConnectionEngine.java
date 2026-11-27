@@ -1,9 +1,11 @@
 package io.github.ppzxc.strand.nio;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Extensions;
 import io.github.ppzxc.strand.api.ObservationBudget;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
@@ -941,12 +943,12 @@ final class ConnectionEngine {
     }
 
     @SuppressWarnings({"PMD.LOG-001", "PMD.LOG-002"})
-    @io.github.ppzxc.strand.api.PolicyException(
+    @PolicyException(
             rule = "PMD.LOG-001",
             reason = "고정 WARNING 형식으로 요청 유형만 남기고 민감 값을 기록하지 않는다.",
             approvedBy = "Codex independent review",
             reviewBy = "2027-02-23")
-    @io.github.ppzxc.strand.api.PolicyException(
+    @PolicyException(
             rule = "PMD.LOG-002",
             reason = "정제된 Throwable로 스택과 중첩 cause만 보존하고 메시지는 제외한다.",
             approvedBy = "Codex independent review",
@@ -1049,21 +1051,95 @@ final class ConnectionEngine {
         final Passage passage;
         final long origin;
         long lastElapsed;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         boolean finished;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private boolean abandoned;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         boolean closedSeen;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private boolean transportGone;
+
         private boolean outputShutdown;
         private long finishDeadline;
         private @Nullable IOException ioFailure;
         private @Nullable Throwable endCause;
         private byte[] input = EMPTY;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification = "The connection-owner thread alone receives input and updates its position.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason = "The connection-owner thread alone receives input and updates its position.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private int inputPos;
 
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification = "The connection-owner thread alone receives input and updates its position.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "processInput alone updates inputStalled while the connection-owner thread drives the passage.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private boolean inputStalled;
 
         private @Nullable EndpointOutput writing;
         private byte[] writingBytes = EMPTY;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "writeOutputs alone updates writingOffset while the connection-owner thread drives the passage.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "writeOutputs alone updates writingOffset while the connection-owner thread drives the passage.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private int writingOffset;
 
         Loop(Passage passage) {
@@ -1458,6 +1534,16 @@ final class ConnectionEngine {
 
         long ticket = NO_TICKET;
 
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "The API thread sets reserved before publishing RequestCommand; only its single queue consumer reads or clears it, and callers do not access this field.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "The API thread sets reserved before publishing RequestCommand; only its single queue consumer reads or clears it, and callers do not access this field.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         boolean reserved;
 
         OutgoingEntry(

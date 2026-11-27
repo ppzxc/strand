@@ -15,6 +15,7 @@ dependencies {
   // 앱 공개 API(NioStrandServer 등)가 공통 요청·결과 타입(strand-api)을 그대로 노출한다.
   api(project(":strand-api"))
   testFixturesApi(project(":strand-core"))
+  compileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
   testFixturesCompileOnly(libsCatalog.library("jspecify"))
   // Passage 계약 테스트(PassageContract)를 다른 통로 구현이 상속해 쓰게 fixtures로 낸다.
   testFixturesApi(platform(libsCatalog.library("junit-bom")))

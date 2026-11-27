@@ -1,9 +1,11 @@
 package io.github.ppzxc.strand.netty;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Extensions;
 import io.github.ppzxc.strand.api.ObservationBudget;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
@@ -1271,12 +1273,12 @@ final class ConnectionEngine {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.LOG-001", "PMD.LOG-002"})
-    @io.github.ppzxc.strand.api.PolicyException(
+    @PolicyException(
             rule = "PMD.LOG-001",
             reason = "고정 WARNING 형식으로 요청 유형만 남기고 민감 값을 기록하지 않는다.",
             approvedBy = "Codex independent review",
             reviewBy = "2027-02-23")
-    @io.github.ppzxc.strand.api.PolicyException(
+    @PolicyException(
             rule = "PMD.LOG-002",
             reason = "정제된 Throwable로 스택과 중첩 cause만 보존하고 메시지는 제외한다.",
             approvedBy = "Codex independent review",
@@ -1344,13 +1346,70 @@ final class ConnectionEngine {
 
         final long origin;
         long lastElapsed;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         boolean finished;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private boolean abandoned;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         boolean closedSeen;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private boolean transportGone;
+
         private boolean outputShutdown;
         private boolean closeNotifyStarted;
+
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private boolean blocked;
+
         private boolean reading = true;
         private long finishDeadline;
         private @Nullable Throwable ioFailure;
@@ -1569,6 +1628,15 @@ final class ConnectionEngine {
         private final class StreamInbound implements Inbound {
             private final ArrayDeque<byte[]> inputQueue = new ArrayDeque<>();
             private byte[] input = EMPTY;
+
+            @SuppressFBWarnings(
+                    value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                    justification = "StreamInbound.offer and process run on the same owning Netty EventLoop.")
+            @PolicyException(
+                    rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                    reason = "StreamInbound.offer and process run on the same owning Netty EventLoop.",
+                    approvedBy = "ppzxc (#512)",
+                    reviewBy = "2027-02-23")
             private int inputPos;
 
             @Override
@@ -1722,7 +1790,17 @@ final class ConnectionEngine {
         private final class StreamOutbound implements Outbound {
             private @Nullable EndpointOutput writing;
             private byte[] writingBytes = EMPTY;
+
+            @SuppressFBWarnings(
+                    value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                    justification = "StreamOutbound.write runs only as part of the owning Netty EventLoop drive step.")
+            @PolicyException(
+                    rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                    reason = "StreamOutbound.write runs only as part of the owning Netty EventLoop drive step.",
+                    approvedBy = "ppzxc (#512)",
+                    reviewBy = "2027-02-23")
             private int writingOffset;
+
             private @Nullable ByteBuf writingBuffer;
 
             @Override
@@ -2159,6 +2237,16 @@ final class ConnectionEngine {
         final long deadlineAtNanos;
         long ticket = NO_TICKET;
 
+        @SuppressFBWarnings(
+                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                justification =
+                        "The API thread sets reserved before publishing RequestCommand; only its single queue consumer reads or clears it, and callers do not access this field.")
+        @PolicyException(
+                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "The API thread sets reserved before publishing RequestCommand; only its single queue consumer reads or clears it, and callers do not access this field.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         boolean reserved;
 
         OutgoingEntry(

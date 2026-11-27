@@ -145,6 +145,7 @@ Exact module/source-set/checker/file/line/diagnostic rows: [issue-512-error-pron
 | PMD `CommentDefaultAccessModifier` | Exclude this rule from PMD; the existing `AllowedJavaCommentsRule` continues to prohibit package-private comments. | The PMD rule requires comments on package-private declarations, which conflicts with STYLE-011. | User decision recorded in #512 task instructions | 2027-02-23 |
 | SpotBugs `DMI_RANDOM_USED_ONLY_ONCE` | `EndpointOutboxOrderTest.scenario(long)` only. | This seeded generator is consumed repeatedly by a committed golden model; changing the draw sequence changes the golden trace digests. | ppzxc (#512) | 2027-02-23 |
 | SpotBugs `DMI_RANDOM_USED_ONLY_ONCE` | `EndpointTicketOrderTest.scenario(long)` only. | This seeded generator is consumed repeatedly by a committed golden model; changing the draw sequence changes the golden trace digests. | ppzxc (#512) | 2027-02-23 |
+| PMD `AvoidDuplicateLiterals` | Skip string literals inside annotations; retain the rule for Java code. | Repeated `@SuppressFBWarnings` and `@PolicyException` metadata must match exactly. A regression test confirms repeated code literals still report. | ppzxc (#512) | 2027-02-23 |
 
 PMD `CommentRequired` remains enabled for public/protected methods only. The PMD rule cannot express visibility-limited requirements for classes, fields, and enums; those are handled by the existing `PublicApiJavadocRule` for published sources. Package-private methods are left ignored by PMD. The existing custom comment rule still rejects package-private Javadocs and ordinary comments.
 
@@ -152,6 +153,7 @@ PMD `CommentRequired` remains enabled for public/protected methods only. The PMD
 
 - Kept both PMD final rules enabled. The Error Prone `UnnecessaryFinal` and `Var` advice is disabled because both reject explicit final modifiers; their initial counts remain in the captured TSVs.
 - Excluded PMD `CommentDefaultAccessModifier`; the custom `AllowedJavaCommentsRule` remains enabled. A focused test verifies package-private Javadocs still fail.
+- Configured PMD `AvoidDuplicateLiterals.skipAnnotations` so repeated suppression and exception metadata does not trigger duplicate-literal warnings. Its regression test confirms duplicate literals in Java code still report.
 - Configured `CommentRequired` for public/protected methods and retained the existing `PublicApiJavadocRule` for published API declarations.
 - Fixed the reproduced SpotBugs null-path finding in `HandlerFailureLogSupport`: unqualified `log(...)` calls have no qualifier, so the shared PMD rule helper now skips them before reading source text. The regression test verifies PMD reports no processing errors.
 - Changed both public `IncomingRequest.payload()` methods to return copies. The new NIO and Netty regression assertions were red for TCP and TLS before the fix; the refreshed SpotBugs main reports show `IncomingRequest` with zero findings.
@@ -187,6 +189,33 @@ Forced focused verification used `./gradlew :strand-core:test --tests 'io.github
 | `strand-netty` | 33 (26) | 151 (11) | 16 | 2,038 / 6,176 / — |
 | `strand-nio` | 30 (24) | 124 (2) | 14 | 1,655 / 5,125 / 630 |
 
-Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The remaining transport loop and outgoing-entry stale-write findings still need individual owner-thread review; this change resolves only the shared terminal-preparation race.
+Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The subsequent owner-thread audit and exact field exceptions for the remaining transport state are recorded below.
+
+### Owner-confined transport state
+
+SpotBugs reported 16 Netty and 14 NIO main-source `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` instances. The exact methods and fields are listed below; the first-capture source locations remain in [the SpotBugs TSV](issue-512-spotbugs-first-capture.tsv).
+
+| Module | Field (current declaration line) | Finding methods |
+|---|---|---|
+| Netty | `Loop.finished` (1360) | `abandon`, `abort`, `finishClosing`, `onClosed`, `step`, `transportFailed` |
+| Netty | `Loop.abandoned` (1372) | `abandon` |
+| Netty | `Loop.closedSeen` (1384) | `onClosed` |
+| Netty | `Loop.transportGone` (1396) | `channelClosed`, `transportFailed` |
+| Netty | `Loop.blocked` (1411) | `finishClosing`, `step` |
+| Netty | `Loop.StreamInbound.inputPos` (1640) | `process` |
+| Netty | `Loop.StreamOutbound.writingOffset` (1802) | `write` |
+| Netty | `OutgoingEntry.reserved` (2250) | `finish`, `returnReservation` |
+| NIO | `Loop.finished` (1065) | `abandon`, `finishClosing`, `onClosed`, `step`, `transportFailed` |
+| NIO | `Loop.abandoned` (1077) | `abandon` |
+| NIO | `Loop.closedSeen` (1089) | `onClosed` |
+| NIO | `Loop.transportGone` (1101) | `transportFailed` |
+| NIO | `Loop.inputPos` (1117) | `processInput`, `receive` |
+| NIO | `Loop.inputStalled` (1128) | `processInput` |
+| NIO | `Loop.writingOffset` (1143) | `writeOutputs` |
+| NIO | `OutgoingEntry.reserved` (1547) | `finish`, `returnReservation` |
+
+Each field has a field-level `@SuppressFBWarnings("AT_STALE_THREAD_WRITE_OF_PRIMITIVE")` paired with a same-field `@PolicyException` for that exact rule. The Loop/stream fields are confined to their owner: NIO loop methods run on the dedicated connection-owner thread, and Netty loop/stream methods run on the channel's EventLoop. External callers enqueue commands and do not read these fields. `OutgoingEntry.reserved` crosses from the API thread to the single command consumer through `ConcurrentLinkedQueue`; it is set before publication, and only that consumer reads or clears it. The preparation completion path was separately changed to an atomic one-winner gate because its terminal paths can race; it has no suppression.
+
+All 16 exceptions record `approvedBy = "ppzxc (#512)"` and `reviewBy = "2027-02-23"`. A TestKit regression test first reproduced two stale-field warnings without annotations, then passed with the approved field suppressed and the unapproved control still reported. The focused checks `./gradlew checkPolicyExceptions :build-logic:test --tests 'PmdWarningsTest.AvoidDuplicateLiterals skips annotation metadata but checks code literals' --tests 'SpotBugsCheckTest.paired policy exception suppresses only the approved stale primitive field' :strand-netty:verifyPmdReports :strand-netty:verifySpotBugsMain :strand-nio:verifyPmdReports :strand-nio:verifySpotBugsMain --console=plain --no-parallel` passed. Refreshed SpotBugs main reports are Netty 17 and NIO 16 findings, each with `errors=0`, `missingClasses=0`, zero P1 findings, and zero remaining stale-write instances. PMD reports contain Netty 2,037 main / 6,175 test and NIO 1,655 main / 5,124 test / 630 testFixtures findings.
 
 The first capture is diagnostic evidence, not an allow-baseline. The captured totals predate the #514/#515 sources, and the full initial warning set has not been reduced to zero. A fresh full managed and consumer collection still needs to record those added sources and the remaining findings; the zero-unresolved-diagnostics acceptance criterion remains open.

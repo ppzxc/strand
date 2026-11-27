@@ -42,6 +42,34 @@ class PmdWarningsTest {
   }
 
   @Test
+  fun `AvoidDuplicateLiterals skips annotation metadata but checks code literals`() {
+    val fixture = fixture()
+    fixture.source(
+      "p/Sample.java",
+      """package p;
+        |@interface Marker { String value(); }
+        |@Marker("metadata") class First {}
+        |@Marker("metadata") class Second {}
+        |@Marker("metadata") class Third {}
+        |@Marker("metadata") class Fourth {}
+        |class Sample {
+        |  String first() { return "runtime"; }
+        |  String second() { return "runtime"; }
+        |  String third() { return "runtime"; }
+        |  String fourth() { return "runtime"; }
+        |}
+        |""".trimMargin(),
+    )
+
+    fixture.run("check")
+
+    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    val duplicates = report.lineSequence().filter { "rule=\"AvoidDuplicateLiterals\"" in it }.toList()
+    assertThat(duplicates).hasSize(1)
+    assertThat(duplicates.single()).contains("class=\"Sample\"")
+  }
+
+  @Test
   fun `check fails when a nonempty source set has no PMD report`() {
     val fixture = fixture()
     fixture.source("Sample.java", "class Sample {}\n")

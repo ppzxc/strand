@@ -18,6 +18,7 @@ dependencies {
   compileOnlyApi("io.netty:netty-transport:$nettyCompileVersion")
   // WebSocket 전송을 고른 호출만 쓰는 코덱. 공개 API에 타입을 노출하지 않으므로 컴파일에만 쓰고 앱이 제공한다(TCP만 쓰면 없어도 된다).
   compileOnly("io.netty:netty-codec-http:$nettyCompileVersion")
+  compileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
   testImplementation(testFixtures(project(":strand-core")))
   testImplementation("io.netty:netty-transport:${nettyVersion.get()}")
   testImplementation("io.netty:netty-codec-http:${nettyVersion.get()}")
