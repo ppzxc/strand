@@ -16,6 +16,7 @@ dependencies {
   api(project(":strand-api"))
   testFixturesApi(project(":strand-core"))
   compileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
+  testCompileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
   testFixturesCompileOnly(libsCatalog.library("jspecify"))
   // Passage 계약 테스트(PassageContract)를 다른 통로 구현이 상속해 쓰게 fixtures로 낸다.
   testFixturesApi(platform(libsCatalog.library("junit-bom")))

@@ -186,8 +186,8 @@ Forced focused verification used `./gradlew :strand-core:test --tests 'io.github
 | Module | SpotBugs main (P2) | SpotBugs test (P2) | Remaining main `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | PMD main/test/testFixtures |
 |---|---:|---:|---:|---:|
 | `strand-core` | 0 (0) | 42 (31) | 0 | 1,357 / 3,106 / 85 |
-| `strand-netty` | 11 (4) | 151 (11) | 0 | 2,037 / 6,173 / — |
-| `strand-nio` | 8 (4) | 124 (2) | 0 | 1,654 / 5,123 / 630 |
+| `strand-netty` | 9 (2) | 151 (11) | 0 | 2,037 / 6,173 / — |
+| `strand-nio` | 6 (2) | 124 (2) | 0 | 1,654 / 5,123 / 630 |
 
 Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The subsequent owner-thread audit and exact field exceptions for the remaining transport state are recorded below. The table reflects refreshed focused reports after those exceptions, the byte-ownership fixes, and the independent NIO/Netty close views; all six main/test reports have zero errors or missing classes and zero P1 findings. The full managed and consumer report rerun remains outstanding.
 
@@ -283,4 +283,12 @@ The policy parser regression now covers a multivalue `@SuppressFBWarnings`: both
 
 The focused command `./gradlew checkPolicyExceptions :strand-netty:verifySpotBugsMain :strand-nio:verifySpotBugsMain :strand-netty:verifyPmdReports :strand-nio:verifyPmdReports spotlessCheck --console=plain --no-parallel` passed. The eight owner-thread reports disappeared; refreshed main SpotBugs counts fell from 17 to 14 in Netty and 16 to 11 in NIO, with zero report errors, missing classes, P1 findings, or remaining stale-write findings. PMD counts were unchanged at Netty 2,037 / 6,175 and NIO 1,655 / 5,124 / 630.
 
-The first capture is diagnostic evidence, not an allow-baseline. The captured totals predate the #514/#515 sources, and the full initial warning set has not been reduced to zero. Focused transport reports still show exposed-reference P2s on `TlsPipe`/`TlsPassage` constructor parameters, plus owner-shutdown warnings. A fresh full managed and consumer collection still needs to record those added sources and the remaining findings; the zero-unresolved-diagnostics acceptance criterion remains open.
+### TLS wrapper ownership
+
+The first SpotBugs capture reported P2 `EI_EXPOSE_REP2` on both `TlsPipe` constructor references (`TlsPipe.java:44-45`) and both `TlsPassage` constructor references (`TlsPassage.java:30-31`). These are ownership transfers: Netty `ConnectionEngine` creates the per-connection `SSLEngine` and supplies its private channel write sink to `TlsPipe`; NIO `PassageFactory` creates a `Passage` and fresh engine and transfers both to `TlsPassage`. The wrappers retain and use those references privately and expose neither reference through an accessor. Copying either object is not a valid alternative because each must remain the active per-connection transport/engine.
+
+Each constructor now has only an exact `EI_EXPOSE_REP2` `@SuppressFBWarnings` paired with a matching `@PolicyException`; the reasons record the ownership handoff, `approvedBy = "ppzxc (#512)"`, and `reviewBy = "2027-02-23"`. The compile-only SpotBugs annotation dependency is also present on each module's test compile classpath so SpotBugs can resolve the annotations when test reports load main classes; it does not enter published runtime dependencies.
+
+`TlsPipeTest`, `TlsPassageTest`, and `TlsPassageEdgeTest` passed. The focused command `./gradlew checkPolicyExceptions :strand-netty:test --tests 'io.github.ppzxc.strand.netty.internal.TlsPipeTest' :strand-netty:verifySpotBugsMain :strand-netty:spotbugsTest :strand-netty:verifyPmdReports :strand-nio:test --tests 'io.github.ppzxc.strand.nio.internal.TlsPassageTest' --tests 'io.github.ppzxc.strand.nio.internal.TlsPassageEdgeTest' :strand-nio:verifySpotBugsMain :strand-nio:spotbugsTest :strand-nio:verifyPmdReports spotlessCheck --console=plain --no-parallel` completed. `checkPolicyExceptions`, both modules' report-completeness verifiers, PMD report gates, and Spotless passed. SpotBugs reports have zero errors or missing classes; the two `EI_EXPOSE_REP2` findings per module are gone. Current SpotBugs main reports are Netty 9 findings (2 P2) and NIO 6 (2 P2); test reports remain Netty 151 (11 P2) and NIO 124 (2 P2). PMD is Netty 2,037 main / 6,173 test and NIO 1,654 main / 5,123 test / 630 testFixtures.
+
+The first capture is diagnostic evidence, not an allow-baseline. Its totals predate the #514/#515 sources, and the full initial warning set has not been reduced to zero. Focused transport reports still show owner-shutdown warnings and other remaining findings; a fresh full managed and consumer collection must record all added sources and remaining findings. The zero-unresolved-diagnostics acceptance criterion remains open.

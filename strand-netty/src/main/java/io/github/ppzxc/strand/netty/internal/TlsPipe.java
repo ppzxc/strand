@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import java.io.IOException;
@@ -38,6 +40,16 @@ public final class TlsPipe {
         this(engine, sizes, allocator, sink, true);
     }
 
+    @SuppressFBWarnings(
+            value = "EI_EXPOSE_REP2",
+            justification =
+                    "ConnectionEngine transfers this connection's engine and channel write sink to its private TLS pipe; neither reference is returned.")
+    @PolicyException(
+            rule = "EI_EXPOSE_REP2",
+            reason =
+                    "ConnectionEngine transfers this connection's engine and channel write sink to its private TLS pipe; neither reference is returned.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public TlsPipe(SSLEngine engine, TlsSizes sizes, ByteBufAllocator allocator, Sink sink, boolean requireAlpn)
             throws SSLException {
         this.requireAlpn = requireAlpn;

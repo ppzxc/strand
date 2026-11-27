@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.nio.internal;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
@@ -26,6 +28,16 @@ public final class TlsPassage implements Passage {
     private boolean transportEnded;
     private boolean closeNotified;
 
+    @SuppressFBWarnings(
+            value = "EI_EXPOSE_REP2",
+            justification =
+                    "PassageFactory transfers this connection's transport and engine to its private TLS wrapper, which never returns either reference.")
+    @PolicyException(
+            rule = "EI_EXPOSE_REP2",
+            reason =
+                    "PassageFactory transfers this connection's transport and engine to its private TLS wrapper, which never returns either reference.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public TlsPassage(Passage transport, SSLEngine engine, TlsSizes sizes) throws SSLException {
         this.transport = transport;
         this.engine = engine;
