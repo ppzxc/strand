@@ -154,7 +154,7 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
                     "writeQueueBytes는 " + EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT + " 이상이어야 한다: " + writeQueueBytes);
         }
         long closeFinishNanos = positiveNanos("closeFinishDeadline", closeFinishDeadline);
-        EndpointConfig.defaults().maxFrameSize(maxFrameSize);
+        EndpointConfig.validateMaxFrameSize(maxFrameSize);
         long idleIntervalMs = coreMillis("idlePingInterval", idlePingInterval, EndpointConfig::isValidIdleIntervalMs);
         long ackTimeoutMs = coreMillis("ackTimeout", ackTimeout, EndpointConfig::isPositiveTimeoutMs);
         NettySecurity channelSecurity = Objects.requireNonNull(security);

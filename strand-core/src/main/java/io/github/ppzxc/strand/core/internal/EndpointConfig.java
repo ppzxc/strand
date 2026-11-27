@@ -96,12 +96,19 @@ public final class EndpointConfig {
         return new EndpointConfig(new ConfigDraft());
     }
 
-    public EndpointConfig maxFrameSize(long value) {
-        ConfigDraft draft = draft();
+    /**
+     * Validates that a maximum frame size is within the protocol limits.
+     */
+    public static void validateMaxFrameSize(final long value) {
         if (value < MAX_FRAME_SIZE_LOWER_LIMIT || value > HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT) {
             throw new IllegalArgumentException("maxFrameSize는 " + MAX_FRAME_SIZE_LOWER_LIMIT + " 이상 "
                     + HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT + " 이하여야 한다: " + value);
         }
+    }
+
+    public EndpointConfig maxFrameSize(long value) {
+        validateMaxFrameSize(value);
+        ConfigDraft draft = draft();
         draft.maxFrameSize = value;
         return new EndpointConfig(draft);
     }

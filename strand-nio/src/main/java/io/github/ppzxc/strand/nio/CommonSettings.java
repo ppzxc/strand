@@ -150,7 +150,7 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
         }
         long closeFinishNanos = positiveNanos("closeFinishDeadline", closeFinishDeadline);
 
-        EndpointConfig.defaults().maxFrameSize(maxFrameSize);
+        EndpointConfig.validateMaxFrameSize(maxFrameSize);
         long idleIntervalMs = coreMillis("idlePingInterval", idlePingInterval, EndpointConfig::isValidIdleIntervalMs);
         long ackTimeoutMs = coreMillis("ackTimeout", ackTimeout, EndpointConfig::isPositiveTimeoutMs);
         NioSecurity channelSecurity = Objects.requireNonNull(security);

@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
@@ -28,5 +30,17 @@ class EndpointConfigTest {
         assertThat(EndpointConfig.isUnsigned32(0xFFFF_FFFFL)).isTrue();
         assertThat(EndpointConfig.isUnsigned32(0x1_0000_0000L)).isFalse();
         assertThat(EndpointConfig.isUnsigned32(-1)).isFalse();
+    }
+
+    @Test
+    void maxFrameSizeValidationAcceptsTheCoreBoundsAndRejectsValuesOutsideThem() {
+        assertThatCode(() -> EndpointConfig.validateMaxFrameSize(EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> EndpointConfig.validateMaxFrameSize(HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> EndpointConfig.validateMaxFrameSize(EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT - 1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> EndpointConfig.validateMaxFrameSize(HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT + 1))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }
