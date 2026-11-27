@@ -96,9 +96,7 @@ public final class EndpointConfig {
         return new EndpointConfig(new ConfigDraft());
     }
 
-    /**
-     * Validates that a maximum frame size is within the protocol limits.
-     */
+    /// Validates that a maximum frame size is within the protocol limits.
     public static void validateMaxFrameSize(final long value) {
         if (value < MAX_FRAME_SIZE_LOWER_LIMIT || value > HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT) {
             throw new IllegalArgumentException("maxFrameSize는 " + MAX_FRAME_SIZE_LOWER_LIMIT + " 이상 "
