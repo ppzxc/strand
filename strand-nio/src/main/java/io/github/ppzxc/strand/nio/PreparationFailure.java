@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.nio;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.net.SocketAddress;
 import java.util.Objects;
 
@@ -22,6 +24,16 @@ public final class PreparationFailure {
         return stage;
     }
 
+    @SuppressFBWarnings(
+            value = "EI_EXPOSE_REP",
+            justification =
+                    "The cause accessor preserves the original Throwable type, cause chain, and identity as part of the API contract.")
+    @PolicyException(
+            rule = "EI_EXPOSE_REP",
+            reason =
+                    "The cause accessor preserves the original Throwable type, cause chain, and identity as part of the API contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public Throwable cause() {
         return cause;
     }
