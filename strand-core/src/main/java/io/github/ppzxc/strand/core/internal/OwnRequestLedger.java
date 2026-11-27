@@ -135,6 +135,20 @@ final class OwnRequestLedger {
             int byDeadline = Long.compare(deadlineAt, other.deadlineAt);
             return byDeadline != 0 ? byDeadline : Long.compare(ticket, other.ticket);
         }
+
+        @Override
+        public boolean equals(final Object other) {
+            return other instanceof Expiry
+                    && deadlineAt == ((Expiry) other).deadlineAt
+                    && ticket == ((Expiry) other).ticket;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Long.hashCode(deadlineAt);
+            result = 31 * result + Long.hashCode(ticket);
+            return result;
+        }
     }
 
     private static final Comparator<Record> EXPIRY_ORDER = (a, b) -> {

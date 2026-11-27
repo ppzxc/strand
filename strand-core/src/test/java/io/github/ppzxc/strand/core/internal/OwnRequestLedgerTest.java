@@ -527,13 +527,14 @@ class OwnRequestLedgerTest {
     }
 
     @Test
-    void deadlineJudgesByState() {
+    void equalDeadlineEntriesKeepTicketsDistinctAndJudgeByState() {
         accept(1, 0, 5L);
         startWrite();
         accept(3, 1, 5L);
         assertThat(expire(ledger, 5)).isEmpty();
         List<OwnRequestLedger.Outcome> ended = expire(ledger, 6);
         assertThat(ended).hasSize(2);
+        assertThat(ended).extracting(outcome -> outcome.ticket).containsExactly(0L, 1L);
         assertEnded(ended.get(0), 1, Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN, true);
         assertEnded(ended.get(1), 3, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED, false);
     }

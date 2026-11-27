@@ -185,7 +185,7 @@ Forced focused verification used `./gradlew :strand-core:test --tests 'io.github
 
 | Module | SpotBugs main (P2) | SpotBugs test (P2) | Remaining main `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | PMD main/test/testFixtures |
 |---|---:|---:|---:|---:|
-| `strand-core` | 2 (1) | 42 (31) | 0 | 1,358 / 3,106 / 85 |
+| `strand-core` | 1 (0) | 42 (31) | 0 | 1,358 / 3,106 / 85 |
 | `strand-netty` | 14 (7) | 151 (11) | 0 | 2,037 / 6,175 / — |
 | `strand-nio` | 11 (7) | 124 (2) | 0 | 1,655 / 5,124 / 630 |
 
@@ -195,7 +195,13 @@ Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD findi
 
 SpotBugs identified `EI_EXPOSE_REP` on `OutboundMessage.readOnlyBytes()`: callers received the internal mutable byte array, so a caller could change bytes that the message would later send. `OutboundMessage.bytes()` already returned a clone. A regression test first failed when it mutated the `readOnlyBytes()` result and observed the changed byte through `bytes()`; `readOnlyBytes()` now returns a clone as well. The focused `OutboundMessageLengthTest` passes, and the refreshed core main SpotBugs report fell from 3 findings (2 P2) to 2 (1 P2), with no remaining `EI_EXPOSE_REP` in `OutboundMessage`.
 
-Verification used `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.OutboundMessageLengthTest' :strand-core:verifyPmdReports :strand-core:verifySpotBugsMain spotlessCheck --console=plain --no-parallel`. It passed. Core PMD is 1,358 main / 3,106 test / 85 testFixtures; the new test added no PMD findings. The remaining core P2 is `EQ_COMPARETO_USE_OBJECT_EQUALS` in `OwnRequestLedger.Expiry.compareTo` and is still under review.
+Verification used `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.OutboundMessageLengthTest' :strand-core:verifyPmdReports :strand-core:verifySpotBugsMain spotlessCheck --console=plain --no-parallel`. It passed. Core PMD is 1,358 main / 3,106 test / 85 testFixtures; the new test added no PMD findings. The subsequent expiry-order fix removed the remaining core main P2.
+
+### Expiry ordering contract
+
+SpotBugs reported P2 `EQ_COMPARETO_USE_OBJECT_EQUALS` at `OwnRequestLedger.java:135` in `Expiry.compareTo`. The `TreeSet` order and comparator both use `(deadlineAt, ticket)`, but `Expiry` inherited identity equality. `Expiry.equals` and `hashCode` now use the same key pair, keeping the comparison and equality contracts aligned without changing TreeSet ordering. The existing equal-deadline test now asserts that distinct tickets both remain present and expire in ticket order.
+
+The focused test `OwnRequestLedgerTest.equalDeadlineEntriesKeepTicketsDistinctAndJudgeByState` passed before and after the equality change. The red/green evidence for this static finding is the fresh SpotBugs main report: before the change, core reported this one P2; afterward `OwnRequestLedger` reports zero findings. `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.OwnRequestLedgerTest.equalDeadlineEntriesKeepTicketsDistinctAndJudgeByState' :strand-core:verifyPmdReports :strand-core:verifySpotBugsMain spotlessCheck --console=plain --no-parallel` passed with PMD unchanged at 1,358 / 3,106 / 85 and SpotBugs at one remaining core main P3, zero P2/P1, `errors=0`, and `missingClasses=0`.
 
 ### Owner-confined transport state
 
