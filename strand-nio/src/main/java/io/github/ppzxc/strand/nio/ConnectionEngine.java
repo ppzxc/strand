@@ -979,6 +979,16 @@ final class ConnectionEngine {
         return copy;
     }
 
+    @SuppressFBWarnings(
+            value = "AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD",
+            justification =
+                    "Only the connection-owner thread opens and publishes the passage; external callers use wakeup() to interrupt selection.")
+    @PolicyException(
+            rule = "AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD",
+            reason =
+                    "Only the connection-owner thread opens and publishes the passage; external callers use wakeup() to interrupt selection.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void run() {
         Throwable fatal = null;
         Loop loop = null;
@@ -1021,6 +1031,16 @@ final class ConnectionEngine {
         finalNotice = CloseNotice.disconnected(cause);
     }
 
+    @SuppressFBWarnings(
+            value = "AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD",
+            justification =
+                    "Passage.close runs on the connection-owner thread; cross-thread callers use only the documented selector wakeup operation.")
+    @PolicyException(
+            rule = "AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD",
+            reason =
+                    "Passage.close runs on the connection-owner thread; cross-thread callers use only the documented selector wakeup operation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void teardown(@Nullable Throwable fatal) {
         try {
             openedPassage.close();
@@ -1101,16 +1121,31 @@ final class ConnectionEngine {
         private boolean transportGone;
 
         private boolean outputShutdown;
+
+        @SuppressFBWarnings(
+                value = "AT_NONATOMIC_64BIT_PRIMITIVE",
+                justification = "The connection-owner thread alone writes and reads finishDeadline.")
+        @PolicyException(
+                rule = "AT_NONATOMIC_64BIT_PRIMITIVE",
+                reason = "The connection-owner thread alone writes and reads finishDeadline.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private long finishDeadline;
+
         private @Nullable IOException ioFailure;
         private @Nullable Throwable endCause;
         private byte[] input = EMPTY;
 
         @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                value = {"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"},
                 justification = "The connection-owner thread alone receives input and updates its position.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason = "The connection-owner thread alone receives input and updates its position.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        @PolicyException(
+                rule = "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE",
                 reason = "The connection-owner thread alone receives input and updates its position.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
@@ -1131,11 +1166,17 @@ final class ConnectionEngine {
         private byte[] writingBytes = EMPTY;
 
         @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                value = {"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"},
                 justification =
                         "writeOutputs alone updates writingOffset while the connection-owner thread drives the passage.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                reason =
+                        "writeOutputs alone updates writingOffset while the connection-owner thread drives the passage.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        @PolicyException(
+                rule = "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE",
                 reason =
                         "writeOutputs alone updates writingOffset while the connection-owner thread drives the passage.",
                 approvedBy = "ppzxc (#512)",

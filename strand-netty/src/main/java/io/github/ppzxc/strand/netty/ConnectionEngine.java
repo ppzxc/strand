@@ -1399,6 +1399,16 @@ final class ConnectionEngine {
         private boolean closeNotifyStarted;
 
         @SuppressFBWarnings(
+                value = "AT_NONATOMIC_64BIT_PRIMITIVE",
+                justification = "The Netty EventLoop alone writes and reads finishDeadline.")
+        @PolicyException(
+                rule = "AT_NONATOMIC_64BIT_PRIMITIVE",
+                reason = "The Netty EventLoop alone writes and reads finishDeadline.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private long finishDeadline;
+
+        @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
                         "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
@@ -1411,7 +1421,6 @@ final class ConnectionEngine {
         private boolean blocked;
 
         private boolean reading = true;
-        private long finishDeadline;
         private @Nullable Throwable ioFailure;
         private @Nullable Throwable endCause;
         private @Nullable ScheduledFuture<?> timer;
@@ -1630,10 +1639,15 @@ final class ConnectionEngine {
             private byte[] input = EMPTY;
 
             @SuppressFBWarnings(
-                    value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                    value = {"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"},
                     justification = "StreamInbound.offer and process run on the same owning Netty EventLoop.")
             @PolicyException(
                     rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                    reason = "StreamInbound.offer and process run on the same owning Netty EventLoop.",
+                    approvedBy = "ppzxc (#512)",
+                    reviewBy = "2027-02-23")
+            @PolicyException(
+                    rule = "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE",
                     reason = "StreamInbound.offer and process run on the same owning Netty EventLoop.",
                     approvedBy = "ppzxc (#512)",
                     reviewBy = "2027-02-23")
@@ -1792,10 +1806,15 @@ final class ConnectionEngine {
             private byte[] writingBytes = EMPTY;
 
             @SuppressFBWarnings(
-                    value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                    value = {"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"},
                     justification = "StreamOutbound.write runs only as part of the owning Netty EventLoop drive step.")
             @PolicyException(
                     rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                    reason = "StreamOutbound.write runs only as part of the owning Netty EventLoop drive step.",
+                    approvedBy = "ppzxc (#512)",
+                    reviewBy = "2027-02-23")
+            @PolicyException(
+                    rule = "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE",
                     reason = "StreamOutbound.write runs only as part of the owning Netty EventLoop drive step.",
                     approvedBy = "ppzxc (#512)",
                     reviewBy = "2027-02-23")

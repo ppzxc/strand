@@ -186,8 +186,8 @@ Forced focused verification used `./gradlew :strand-core:test --tests 'io.github
 | Module | SpotBugs main (P2) | SpotBugs test (P2) | Remaining main `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | PMD main/test/testFixtures |
 |---|---:|---:|---:|---:|
 | `strand-core` | 2 (1) | 42 (31) | 0 | 1,358 / 3,106 / 85 |
-| `strand-netty` | 17 (10) | 151 (11) | 0 | 2,037 / 6,175 / — |
-| `strand-nio` | 16 (10) | 124 (2) | 0 | 1,655 / 5,124 / 630 |
+| `strand-netty` | 14 (7) | 151 (11) | 0 | 2,037 / 6,175 / — |
+| `strand-nio` | 11 (7) | 124 (2) | 0 | 1,655 / 5,124 / 630 |
 
 Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The subsequent owner-thread audit and exact field exceptions for the remaining transport state are recorded below. The table reflects refreshed focused reports after those exceptions and the `OutboundMessage` fix; all six main/test reports have zero errors or missing classes and zero P1 findings. The full managed and consumer report rerun remains outstanding.
 
@@ -207,21 +207,42 @@ SpotBugs reported 16 Netty and 14 NIO main-source `AT_STALE_THREAD_WRITE_OF_PRIM
 | Netty | `Loop.abandoned` (1372) | `abandon` |
 | Netty | `Loop.closedSeen` (1384) | `onClosed` |
 | Netty | `Loop.transportGone` (1396) | `channelClosed`, `transportFailed` |
-| Netty | `Loop.blocked` (1411) | `finishClosing`, `step` |
-| Netty | `Loop.StreamInbound.inputPos` (1640) | `process` |
-| Netty | `Loop.StreamOutbound.writingOffset` (1802) | `write` |
-| Netty | `OutgoingEntry.reserved` (2250) | `finish`, `returnReservation` |
-| NIO | `Loop.finished` (1065) | `abandon`, `finishClosing`, `onClosed`, `step`, `transportFailed` |
-| NIO | `Loop.abandoned` (1077) | `abandon` |
-| NIO | `Loop.closedSeen` (1089) | `onClosed` |
-| NIO | `Loop.transportGone` (1101) | `transportFailed` |
-| NIO | `Loop.inputPos` (1117) | `processInput`, `receive` |
-| NIO | `Loop.inputStalled` (1128) | `processInput` |
-| NIO | `Loop.writingOffset` (1143) | `writeOutputs` |
-| NIO | `OutgoingEntry.reserved` (1547) | `finish`, `returnReservation` |
+| Netty | `Loop.blocked` (1421) | `finishClosing`, `step` |
+| Netty | `Loop.StreamInbound.inputPos` (1654) | `process` |
+| Netty | `Loop.StreamOutbound.writingOffset` (1821) | `write` |
+| Netty | `OutgoingEntry.reserved` (2269) | `finish`, `returnReservation` |
+| NIO | `Loop.finished` (1085) | `abandon`, `finishClosing`, `onClosed`, `step`, `transportFailed` |
+| NIO | `Loop.abandoned` (1097) | `abandon` |
+| NIO | `Loop.closedSeen` (1109) | `onClosed` |
+| NIO | `Loop.transportGone` (1121) | `transportFailed` |
+| NIO | `Loop.inputPos` (1152) | `processInput`, `receive` |
+| NIO | `Loop.inputStalled` (1163) | `processInput` |
+| NIO | `Loop.writingOffset` (1184) | `writeOutputs` |
+| NIO | `OutgoingEntry.reserved` (1588) | `finish`, `returnReservation` |
 
 Each field has a field-level `@SuppressFBWarnings("AT_STALE_THREAD_WRITE_OF_PRIMITIVE")` paired with a same-field `@PolicyException` for that exact rule. The Loop/stream fields are confined to their owner: NIO loop methods run on the dedicated connection-owner thread, and Netty loop/stream methods run on the channel's EventLoop. External callers enqueue commands and do not read these fields. `OutgoingEntry.reserved` crosses from the API thread to the single command consumer through `ConcurrentLinkedQueue`; it is set before publication, and only that consumer reads or clears it. The preparation completion path was separately changed to an atomic one-winner gate because its terminal paths can race; it has no suppression.
 
-All 16 exceptions record `approvedBy = "ppzxc (#512)"` and `reviewBy = "2027-02-23"`. A TestKit regression test first reproduced two stale-field warnings without annotations, then passed with the approved field suppressed and the unapproved control still reported. The focused checks `./gradlew checkPolicyExceptions :build-logic:test --tests 'PmdWarningsTest.AvoidDuplicateLiterals skips annotation metadata but checks code literals' --tests 'SpotBugsCheckTest.paired policy exception suppresses only the approved stale primitive field' :strand-netty:verifyPmdReports :strand-netty:verifySpotBugsMain :strand-nio:verifyPmdReports :strand-nio:verifySpotBugsMain --console=plain --no-parallel` passed. Refreshed SpotBugs main reports are Netty 17 and NIO 16 findings, each with `errors=0`, `missingClasses=0`, zero P1 findings, and zero remaining stale-write instances. PMD reports contain Netty 2,037 main / 6,175 test and NIO 1,655 main / 5,124 test / 630 testFixtures findings.
+All 16 exceptions record `approvedBy = "ppzxc (#512)"` and `reviewBy = "2027-02-23"`. A TestKit regression test first reproduced two stale-field warnings without annotations, then passed with the approved field suppressed and the unapproved control still reported. The focused checks `./gradlew checkPolicyExceptions :build-logic:test --tests 'PmdWarningsTest.AvoidDuplicateLiterals skips annotation metadata but checks code literals' --tests 'SpotBugsCheckTest.paired policy exception suppresses only the approved stale primitive field' :strand-netty:verifyPmdReports :strand-netty:verifySpotBugsMain :strand-nio:verifyPmdReports :strand-nio:verifySpotBugsMain --console=plain --no-parallel` passed. Refreshed SpotBugs main reports now have 14 Netty and 11 NIO findings, each with `errors=0`, `missingClasses=0`, zero P1 findings, and zero remaining stale-write instances. PMD reports contain Netty 2,037 main / 6,175 test and NIO 1,655 main / 5,124 test / 630 testFixtures findings.
+
+### Additional owner-thread concurrency reports
+
+Before the rule-specific exceptions, refreshed SpotBugs reports had three Netty warnings: `AT_NONATOMIC_64BIT_PRIMITIVE` on `Loop.finishDeadline`, and `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE` on `StreamInbound.inputPos` and `StreamOutbound.writingOffset`. NIO had matching warnings for `Loop.finishDeadline`, `Loop.inputPos`, and `Loop.writingOffset`, plus two P3 `AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD` reports on `ConnectionEngine.run` and `teardown` involving `openedPassage`.
+
+| Module | Source set | Rule | SpotBugs report location before exception | Narrow target (current declaration/method line) |
+|---|---|---|---|---|
+| Netty | `main` | `AT_NONATOMIC_64BIT_PRIMITIVE` | `ConnectionEngine.java:2082`, `Loop.onClosed` | `Loop.finishDeadline` (1409) |
+| Netty | `main` | `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE` | `ConnectionEngine.java:1683`, `StreamInbound.process` | `StreamInbound.inputPos` (1654) |
+| Netty | `main` | `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE` | `ConnectionEngine.java:1831`, `StreamOutbound.write` | `StreamOutbound.writingOffset` (1821) |
+| NIO | `main` | `AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD` | `ConnectionEngine.java:987`, `run` | `run()` (992) |
+| NIO | `main` | `AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD` | `ConnectionEngine.java:1026`, `teardown` | `teardown()` (1044) |
+| NIO | `main` | `AT_NONATOMIC_64BIT_PRIMITIVE` | `ConnectionEngine.java:1418`, `Loop.onClosed` | `Loop.finishDeadline` (1133) |
+| NIO | `main` | `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE` | `ConnectionEngine.java:1232`, `Loop.processInput` | `Loop.inputPos` (1152) |
+| NIO | `main` | `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE` | `ConnectionEngine.java:1294`, `Loop.writeOutputs` | `Loop.writingOffset` (1184) |
+
+These fields are owner-confined. Netty sets and reads the loop and stream positions only from its channel EventLoop. NIO constructs and runs `Loop` inside the dedicated connection thread, which also opens and closes the passage. Other threads submit commands and call `openedPassage.wakeup()` only to interrupt selection; `TlsPassage.wakeup()` delegates to `TcpPassage.wakeup()`, which calls `Selector.wakeup()`. No external caller closes or otherwise drives the passage. I added exact field-level exceptions for the six owner-only fields and method-level exceptions for the two passage accesses. Each `@SuppressFBWarnings` rule has a matching `@PolicyException` with `approvedBy = "ppzxc (#512)"` and `reviewBy = "2027-02-23"`; no class-wide suppression was added. The existing suppression analyzer test confirms that the approved field is suppressed while its unapproved control still reports, and `checkPolicyExceptions` validates every rule/approval pair.
+
+The policy parser regression now covers a multivalue `@SuppressFBWarnings`: both exact approvals pass, and omitting one approval produces one violation. The focused commands `./gradlew :build-logic:test --tests 'io.github.ppzxc.strand.quality.PolicyExceptionSuppressionRuleTest.multipleSpotBugsRulesEachHaveAnApproval' --tests 'io.github.ppzxc.strand.quality.PolicyExceptionSuppressionRuleTest.missingApprovalForOneSpotBugsRuleFails' :build-logic:pmdTest spotlessCheck --console=plain --no-parallel` and `./gradlew :build-logic:test --tests 'SpotBugsCheckTest.paired policy exception suppresses only the approved stale primitive field' --tests 'io.github.ppzxc.strand.quality.PolicyExceptionSuppressionRuleTest' :strand-netty:test --tests NettyConnectAttemptTest --tests NettyEngineFailureTest --tests NettyStrandPreparationFailureTest :strand-nio:test --tests NioConnectAttemptTest --tests ConnectionEngineAttemptTest --tests ConnectionEngineFailureTest --tests OwnerShutdownBranchTest --console=plain --no-parallel` passed. The policy test source remains at its existing 88 PMD findings; the two added assertions introduce no PMD findings.
+
+The focused command `./gradlew checkPolicyExceptions :strand-netty:verifySpotBugsMain :strand-nio:verifySpotBugsMain :strand-netty:verifyPmdReports :strand-nio:verifyPmdReports spotlessCheck --console=plain --no-parallel` passed. The eight owner-thread reports disappeared; refreshed main SpotBugs counts fell from 17 to 14 in Netty and 16 to 11 in NIO, with zero report errors, missing classes, P1 findings, or remaining stale-write findings. PMD counts were unchanged at Netty 2,037 / 6,175 and NIO 1,655 / 5,124 / 630.
 
 The first capture is diagnostic evidence, not an allow-baseline. The captured totals predate the #514/#515 sources, and the full initial warning set has not been reduced to zero. A fresh full managed and consumer collection still needs to record those added sources and the remaining findings; the zero-unresolved-diagnostics acceptance criterion remains open.
