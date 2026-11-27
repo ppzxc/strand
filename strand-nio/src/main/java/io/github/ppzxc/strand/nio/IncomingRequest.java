@@ -38,7 +38,7 @@ public final class IncomingRequest {
     }
 
     public byte[] payload() {
-        return payload;
+        return payload.clone();
     }
 
     public Extensions extensions() {

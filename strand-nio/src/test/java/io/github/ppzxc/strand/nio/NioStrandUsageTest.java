@@ -182,6 +182,9 @@ class NioStrandUsageTest {
 
         assertThat(request.type()).isEqualTo(TYPE);
         assertThat(request.payload()).isEqualTo(bytes("body"));
+        final byte[] returnedPayload = request.payload();
+        returnedPayload[0] = 'x';
+        assertThat(request.payload()).isEqualTo(bytes("body"));
         assertThat(request.extensions().get(3))
                 .hasValueSatisfying(value -> assertThat(value).isEqualTo(bytes("key-1")));
         assertThat(request.connection()).isNotNull();
