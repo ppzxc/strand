@@ -80,6 +80,23 @@ class CompilerWarningCollectorTest {
   }
 
   @Test
+  fun `경로 없는 신규 Error Prone 경고는 수집 단계에서 실패시키지 않는다`() {
+    val c =
+      CompilerWarningCollector(
+        sourceRoots = listOf(mine),
+        taskName = "compileJava",
+        sourceSet = "main",
+        targetRelease = 8,
+        exceptions = emptyList(),
+        reportOnlyRuleIds = setOf("MethodCanBeStatic"),
+      )
+
+    c.onOutput("warning: [MethodCanBeStatic] This method does not reference the enclosing instance and can be static\n")
+
+    c.failIfAny()
+  }
+
+  @Test
   fun `JSpecify 예외와 비슷한 다른 경고는 실패시킨다`() {
     val c = collector()
 

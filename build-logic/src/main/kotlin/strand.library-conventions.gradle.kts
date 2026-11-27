@@ -31,7 +31,7 @@ nullaway {
   requireExplicitNullMarking { error() }
 }
 
-// main: 경고 하나도 허용하지 않는다. (test 컴파일은 java-conventions에서 -Werror 없이 린트 경고만 보여 준다.)
+// main 컴파일은 #508에서 추가한 Error Prone 경고를 수집하고 기존 경고 정책을 유지한다.
 //
 // `-Werror`를 직접 쓰지 못하는 이유: JSpecify의 @NullMarked는 @Target에 ElementType.MODULE(Java 9)을
 // 가지고 있어서 `--release 8`로 컴파일하면 javac(JDK 21, 25 확인)가 "unknown enum constant
@@ -46,6 +46,7 @@ tasks.named<JavaCompile>("compileJava") {
     taskName = "compileJava",
     sourceSet = "main",
     targetRelease = StrandBuild.JAVA_RELEASE,
+    reportOnlyRuleIds = ErrorProneCollection.newWarningRules,
     exceptions = listOf(
       CompilerWarningException(
         "unknown enum constant ElementType.MODULE",

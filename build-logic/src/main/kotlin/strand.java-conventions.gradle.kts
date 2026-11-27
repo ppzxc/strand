@@ -1,5 +1,4 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
-import net.ltgt.gradle.errorprone.CheckSeverity
 import net.ltgt.gradle.errorprone.errorprone
 
 plugins {
@@ -25,17 +24,8 @@ java {
 tasks.withType<JavaCompile>().configureEach {
   options.release = StrandBuild.JAVA_RELEASE
   options.encoding = "UTF-8"
-  options.compilerArgs.add("-Xlint:all,-options")
-  options.errorprone {
-    check("ArrayEquals", CheckSeverity.ERROR)
-    check("ArrayToString", CheckSeverity.ERROR)
-    check("EqualsIncompatibleType", CheckSeverity.ERROR)
-    check("EqualsHashCode", CheckSeverity.ERROR)
-    check("ModifyCollectionInEnhancedForLoop", CheckSeverity.ERROR)
-    check("ModifySourceCollectionInStream", CheckSeverity.ERROR)
-    check("NarrowCalculation", CheckSeverity.ERROR)
-    check("NarrowingCompoundAssignment", CheckSeverity.ERROR)
-  }
+  options.compilerArgs.addAll(listOf("-Xlint:all,-options", "-Xmaxwarns", "0"))
+  options.errorprone.errorproneArgs.addAll(ErrorProneCollection.arguments)
 }
 
 tasks.named<JavaCompile>("compileTestJava") {

@@ -1,6 +1,9 @@
+import net.ltgt.gradle.errorprone.errorprone
+
 plugins {
   `kotlin-dsl`
   alias(libs.plugins.spotless)
+  alias(libs.plugins.errorprone)
 }
 
 apply(from = "../gradle/spotbugs.gradle")
@@ -20,6 +23,7 @@ fun Provider<PluginDependency>.asDependency(): Provider<String> = map {
 }
 
 dependencies {
+  errorprone(libs.errorprone.core)
   implementation(libs.plugins.errorprone.asDependency())
   implementation(libs.plugins.nullaway.asDependency())
   implementation(libs.plugins.spotless.asDependency())
@@ -52,4 +56,9 @@ spotless {
   java {
     palantirJavaFormat(libs.versions.palantir.java.format.get())
   }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+  options.compilerArgs.addAll(listOf("-Xmaxwarns", "0"))
+  options.errorprone.argumentFiles.from(layout.projectDirectory.file("src/main/resources/errorprone/collection.cfg"))
 }
