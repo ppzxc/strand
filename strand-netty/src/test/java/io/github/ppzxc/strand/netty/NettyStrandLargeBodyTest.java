@@ -48,9 +48,10 @@ class NettyStrandLargeBodyTest {
         closeables.add(connection::abort);
         byte[][] bodies = new byte[6][];
         RequestHandle[] handles = new RequestHandle[bodies.length];
+        final Random random = new Random(0);
         for (int i = 0; i < bodies.length; i++) {
             bodies[i] = new byte[900_000];
-            new Random(i).nextBytes(bodies[i]);
+            random.nextBytes(bodies[i]);
         }
 
         fixture.requestWhenServed(connection, Request.of(TYPE, new byte[0]));

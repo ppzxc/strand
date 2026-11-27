@@ -54,10 +54,11 @@ class NettyStrandBufferOwnershipTest {
         NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         byte[][] bodies = new byte[4][];
         RequestHandle[] handles = new RequestHandle[bodies.length];
+        final Random random = new Random(0);
         fixture.requestWhenServed(connection, Request.of(TYPE, new byte[0]));
         for (int i = 0; i < bodies.length; i++) {
             bodies[i] = new byte[700_000];
-            new Random(i).nextBytes(bodies[i]);
+            random.nextBytes(bodies[i]);
             handles[i] = connection.request(Request.of(TYPE, bodies[i]));
         }
         for (int i = 0; i < bodies.length; i++) {
