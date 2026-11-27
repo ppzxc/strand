@@ -24,6 +24,6 @@ public final class NioConnectAttempt {
     }
 
     public CompletionStage<Void> transportReleased() {
-        return released;
+        return released.thenApply(ignored -> null);
     }
 }

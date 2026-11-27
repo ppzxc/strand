@@ -2,10 +2,26 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class ConnectAttemptStateTest {
+
+    private final CompletableFuture<@Nullable Void> released = new CompletableFuture<>();
+    private final NioConnectAttempt attempt =
+            new NioConnectAttempt(new CompletableFuture<>(), released, new ConnectAttemptState());
+
+    @Test
+    void completingReturnedTransportReleasedStageCannotSignalActualRelease() {
+        assertThat(attempt.transportReleased().toCompletableFuture().complete(null)
+                        && !attempt.transportReleased().toCompletableFuture().isDone()
+                        && released.complete(null)
+                        && attempt.transportReleased().toCompletableFuture().isDone())
+                .as("completing a returned stage must not signal transport release")
+                .isTrue();
+    }
 
     @Test
     void aCancelBeforeConfirmationIsAcceptedRepeatedlyAndAbortsTheInProgressWorkOnce() {
