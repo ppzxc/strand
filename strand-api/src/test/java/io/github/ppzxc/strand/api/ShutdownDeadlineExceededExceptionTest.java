@@ -13,6 +13,8 @@ class ShutdownDeadlineExceededExceptionTest {
         assertEquals(result.remainingResources(), failure.remainingResources());
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new ShutdownDeadlineExceededException(ShutdownResult.completed()));
+                () -> {
+                    throw new ShutdownDeadlineExceededException(ShutdownResult.completed());
+                });
     }
 }
