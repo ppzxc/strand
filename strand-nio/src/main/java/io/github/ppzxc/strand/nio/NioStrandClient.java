@@ -144,17 +144,7 @@ public final class NioStrandClient {
                 common.closeFinishNanos,
                 common.writeQueueBytes,
                 common.nanoClock,
-                new ConnectionParams.PreparationObserver() {
-                    @Override
-                    public void ready(NioStrandConnection connection) {
-                        future.complete(connection);
-                    }
-
-                    @Override
-                    public void failed(PreparationFailure failure) {
-                        future.completeExceptionally(new PreparationFailedException(failure));
-                    }
-                },
+                preparationObserver(future),
                 handler,
                 null,
                 null,
@@ -201,6 +191,21 @@ public final class NioStrandClient {
         future.completeExceptionally(
                 new PreparationFailedException(new PreparationFailure(target, PreparationStage.CONNECTION, cause)));
         released.complete(null);
+    }
+
+    private static ConnectionParams.PreparationObserver preparationObserver(
+            final CompletableFuture<NioStrandConnection> future) {
+        return new ConnectionParams.PreparationObserver() {
+            @Override
+            public void ready(NioStrandConnection connection) {
+                future.complete(connection);
+            }
+
+            @Override
+            public void failed(PreparationFailure failure) {
+                future.completeExceptionally(new PreparationFailedException(failure));
+            }
+        };
     }
 
     private long retainedInputBytes(InetSocketAddress target) {

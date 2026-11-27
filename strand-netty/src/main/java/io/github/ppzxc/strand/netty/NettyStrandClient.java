@@ -157,17 +157,7 @@ public final class NettyStrandClient {
                 common.closeFinishNanos,
                 common.writeQueueBytes,
                 common.nanoClock,
-                new ConnectionParams.PreparationObserver() {
-                    @Override
-                    public void ready(NettyStrandConnection connection) {
-                        promise.trySuccess(connection);
-                    }
-
-                    @Override
-                    public void failed(PreparationFailure failure) {
-                        promise.tryFailure(new PreparationFailedException(failure));
-                    }
-                },
+                preparationObserver(promise),
                 handler,
                 null,
                 null,
@@ -205,6 +195,21 @@ public final class NettyStrandClient {
         promise.tryFailure(new PreparationFailedException(new PreparationFailure(
                 target, PreparationStage.CONNECTION, new IllegalStateException("전체 종료를 시작해 새 연결 시도를 받지 않는다"))));
         released.trySuccess(null);
+    }
+
+    private static ConnectionParams.PreparationObserver preparationObserver(
+            final Promise<NettyStrandConnection> promise) {
+        return new ConnectionParams.PreparationObserver() {
+            @Override
+            public void ready(NettyStrandConnection connection) {
+                promise.trySuccess(connection);
+            }
+
+            @Override
+            public void failed(PreparationFailure failure) {
+                promise.tryFailure(new PreparationFailedException(failure));
+            }
+        };
     }
 
     private long retainedInputBytes(InetSocketAddress target) {
