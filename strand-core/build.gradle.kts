@@ -10,6 +10,31 @@ description = "strand: 바이트 인코딩·디코딩 규격의 Java 구현"
 
 dependencies {
   testImplementation(libsCatalog.library("archunit"))
+  testRuntimeOnly(project(":strand-api"))
+  testRuntimeOnly(project(":strand-nio"))
+  testRuntimeOnly(project(":strand-netty"))
+}
+
+val verifyFrameProperties = tasks.register<VerifyFrameProperties>("verifyFrameProperties") {
+  group = "verification"
+  description = "Requires all jqwik frame properties to execute without skips."
+  dependsOn(tasks.test)
+  reportFile.set(layout.buildDirectory.file("test-results/test/TEST-io.github.ppzxc.strand.core.internal.FramePropertiesTest.xml"))
+  requiredProperties.set(listOf(
+      "applicationRequestAndResponseFramesPreserveTheirFieldsAndPayload",
+      "streamInputWaitsForTheRestOfEveryGeneratedTruncatedFrame",
+      "unitInputRejectsEveryGeneratedTruncatedFrame",
+      "invalidLengthDeclarationsAreRejected",
+      "unitInputRejectsLengthThatDoesNotMatchItsBytes",
+      "applicationFramesRejectOutOfRangeStreamIds",
+      "applicationFramesRejectExtensionsLongerThanTheirBody",
+      "applicationFramesRejectExtensionAreasAboveTheProtocolLimit",
+      "applicationFramesIgnoreUndefinedFlagStatusAndReservedFields",
+    ))
+}
+
+tasks.check {
+  dependsOn(verifyFrameProperties)
 }
 
 // 엔드포인트 구동 도구(EndpointDriver)를 core 테스트, netty 테스트, 적합성 러너가 함께 쓰도록 test fixtures로 낸다.
