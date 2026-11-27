@@ -10,8 +10,7 @@ final class Outbox {
 
         long waitId = LivenessTimers.NO_WAIT;
 
-        @Nullable
-        Object owner;
+        OwnRequestLedger.@Nullable Record owner;
 
         @Nullable
         Node prev;

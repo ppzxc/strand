@@ -78,7 +78,7 @@ final class OwnRequestLedger {
         }
     }
 
-    private static final class Record {
+    static final class Record {
         final long ticket;
         final int type;
 
@@ -86,7 +86,7 @@ final class OwnRequestLedger {
 
         byte @Nullable [] payload;
 
-        final @Nullable Expiry expiry;
+        private final @Nullable Expiry expiry;
 
         long streamId;
 
@@ -304,7 +304,7 @@ final class OwnRequestLedger {
     }
 
     private static @Nullable Record recordOf(Outbox.Node node) {
-        return node.owner instanceof Record ? (Record) node.owner : null;
+        return node.owner;
     }
 
     long firstQueuedTicket() {
