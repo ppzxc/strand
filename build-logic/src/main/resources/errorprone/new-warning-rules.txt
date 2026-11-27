@@ -136,7 +136,6 @@ UnnecessaryAnonymousClass
 UnnecessaryBoxedAssignment
 UnnecessaryBoxedVariable
 UnnecessaryDefaultInEnumSwitch
-UnnecessaryFinal
 UnnecessaryOptionalGet
 UnnecessarySemicolon
 UnnecessarySetDefault
@@ -149,7 +148,6 @@ UseCorrectAssertInTests
 UseEnumSwitch
 UsingJsr305CheckReturnValue
 ValueClassIdentity
-Var
 VarWithPrimitive
 Varifier
 VoidMissingNullable

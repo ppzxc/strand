@@ -18,6 +18,30 @@ class PmdWarningsTest {
   }
 
   @Test
+  fun `PMD keeps final checks and limits required comments to public and protected methods`() {
+    val fixture = fixture()
+    fixture.source(
+      "p/Sample.java",
+      """package p;
+        |class Sample {
+        |  String packageMethod(String input) { String suffix = "x"; return input + suffix; }
+        |  public String publicMethod(String input) { String suffix = "y"; return input + suffix; }
+        |}
+        |""".trimMargin(),
+    )
+
+    fixture.run("check")
+
+    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    val commentRequired = report.lineSequence().filter { "rule=\"CommentRequired\"" in it }.toList()
+    assertThat(report)
+      .contains("rule=\"LocalVariableCouldBeFinal\"", "rule=\"MethodArgumentCouldBeFinal\"")
+      .doesNotContain("rule=\"CommentDefaultAccessModifier\"")
+    assertThat(commentRequired).hasSize(1)
+    assertThat(commentRequired.single()).contains("method=\"publicMethod\"")
+  }
+
+  @Test
   fun `check fails when a nonempty source set has no PMD report`() {
     val fixture = fixture()
     fixture.source("Sample.java", "class Sample {}\n")

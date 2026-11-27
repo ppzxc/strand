@@ -1,0 +1,156 @@
+# Issue #512: initial diagnostic capture
+
+Captured 2026-11-28 (Asia/Seoul) from the first full collection. TSVs preserve each diagnostic location and rule; raw generated XML/log files are not committed.
+
+| Tool | Collection commit | Reports/logs | Findings | Rules/checkers |
+|---|---|---:|---:|---:|
+| PMD | `436e31bb7a207a3fa76931be78eb6d62a1f19262` | 19 managed + 2 consumers | 34,715 managed + 78 consumer | 110 |
+| SpotBugs | `95385f6b43199c587671341fb8127b4de37535d6` | 19 XML | 549 | 37 |
+| Error Prone | `c1acb37caaae49b75eacddf9bfedc252f9c5c909` | 19 source-set logs | 3726 | 63 |
+
+Integrated collection head: `c849768c8c9059083d74714f6089ce45f5ae7021`. The root `./gradlew check --console=plain --no-parallel --rerun-tasks --no-build-cache` passed there: diagnostic findings were collected as warnings, and analysis/report generation had no failures or missing managed reports.
+
+## PMD
+
+The main collection has 19 managed module/source-set reports and 34,715 findings. The two independent Gradle consumer reports add 78 findings (39 each); they are listed separately and do not change the 34,715 managed total. The source-location inventory includes all 21 reports.
+
+| Module | Source set | Findings |
+|---|---|---:|
+| `build-logic` | `main` | 230 |
+| `build-logic` | `test` | 91 |
+| `strand-api` | `main` | 503 |
+| `strand-api` | `test` | 420 |
+| `strand-benchmark` | `jmh` | 270 |
+| `strand-conformance` | `test` | 4,337 |
+| `strand-core` | `main` | 1,910 |
+| `strand-core` | `test` | 3,152 |
+| `strand-core` | `testFixtures` | 99 |
+| `strand-examples` | `main` | 353 |
+| `strand-examples` | `test` | 54 |
+| `strand-integration-test` | `test` | 3,428 |
+| `strand-load` | `main` | 1,393 |
+| `strand-load` | `test` | 421 |
+| `strand-netty` | `main` | 2,681 |
+| `strand-netty` | `test` | 6,825 |
+| `strand-nio` | `main` | 2,218 |
+| `strand-nio` | `test` | 5,619 |
+| `strand-nio` | `testFixtures` | 711 |
+| `deploy-test/gradle-classpath` | `main` (consumer) | 39 |
+| `deploy-test/gradle-modulepath` | `main` (consumer) | 39 |
+
+Largest PMD rules across the 19 managed reports (consumer rows remain in the TSV):
+
+| Rule | Findings |
+|---|---:|
+| `LocalVariableDeclarationShouldBeAtStartOfBlock` | 9,110 |
+| `LocalVariableCouldBeFinal` | 7,276 |
+| `MethodArgumentCouldBeFinal` | 3,856 |
+| `CommentRequired` | 3,747 |
+| `CommentDefaultAccessModifier` | 2,018 |
+| `LawOfDemeter` | 1,648 |
+| `UnitTestContainsTooManyAsserts` | 1,170 |
+| `CloseResource` | 559 |
+| `DoNotUseThreads` | 465 |
+| `FieldDeclarationsShouldBeAtStartOfClass` | 454 |
+| `OnlyOneReturn` | 414 |
+| `ShortVariable` | 405 |
+
+Exact tool/module/source-set/rule/file/line/priority rows: [issue-512-pmd-first-capture.tsv](issue-512-pmd-first-capture.tsv) (34,793 rows).
+
+## SpotBugs
+
+All 19 reports parsed; 549 findings, 0 report error elements. Priorities: 12 P1, 141 P2, 396 P3.
+
+| Module | Findings |
+|---|---:|
+| `build-logic` | 2 |
+| `strand-api` | 1 |
+| `strand-benchmark` | 8 |
+| `strand-conformance` | 8 |
+| `strand-core` | 53 |
+| `strand-examples` | 13 |
+| `strand-integration-test` | 70 |
+| `strand-load` | 22 |
+| `strand-netty` | 193 |
+| `strand-nio` | 179 |
+
+Largest bug types:
+
+| Type | Findings |
+|---|---:|
+| `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` | 254 |
+| `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` | 36 |
+| `BC_UNCONFIRMED_CAST_OF_RETURN_VALUE` | 36 |
+| `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | 36 |
+| `SIC_INNER_SHOULD_BE_STATIC_ANON` | 33 |
+| `UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR` | 29 |
+| `RV_RETURN_VALUE_IGNORED_INFERRED` | 14 |
+| `URF_UNREAD_FIELD` | 14 |
+| `EI_EXPOSE_REP` | 11 |
+| `RV_RETURN_VALUE_IGNORED` | 9 |
+
+Exact module/source-set/type/file/line/priority/class rows: [issue-512-spotbugs-first-capture.tsv](issue-512-spotbugs-first-capture.tsv) (549 rows).
+
+## Error Prone
+
+All 19 source-set logs were present. 3,726 checker diagnostics from 63 checkers were captured; 3,725 have source locations and one `MethodCanBeStatic` warning is source-less. No diagnostic truncation notice was present.
+
+| Module | Source set | Warnings |
+|---|---|---:|
+| `build-logic` | `main` | 67 |
+| `build-logic` | `test` | 22 |
+| `strand-api` | `main` | 119 |
+| `strand-api` | `test` | 89 |
+| `strand-benchmark` | `jmh` | 33 |
+| `strand-conformance` | `test` | 383 |
+| `strand-core` | `main` | 130 |
+| `strand-core` | `test` | 182 |
+| `strand-core` | `testFixtures` | 14 |
+| `strand-examples` | `main` | 64 |
+| `strand-examples` | `test` | 9 |
+| `strand-integration-test` | `test` | 441 |
+| `strand-load` | `main` | 360 |
+| `strand-load` | `test` | 63 |
+| `strand-netty` | `main` | 254 |
+| `strand-netty` | `test` | 645 |
+| `strand-nio` | `main` | 224 |
+| `strand-nio` | `test` | 567 |
+| `strand-nio` | `testFixtures` | 60 |
+
+Largest checkers:
+
+| Checker | Warnings |
+|---|---:|
+| `Varifier` | 842 |
+| `UnnecessarilyFullyQualified` | 661 |
+| `AddNullMarkedToClass` | 495 |
+| `Var` | 310 |
+| `BooleanParameter` | 245 |
+| `MissingJavadoc` | 162 |
+| `CanIgnoreReturnValueSuggester` | 144 |
+| `MissingBraces` | 103 |
+| `VoidMissingNullable` | 99 |
+| `ParameterMissingNullable` | 67 |
+| `YodaCondition` | 66 |
+| `RedundantNullCheck` | 63 |
+
+Exact module/source-set/checker/file/line/diagnostic rows: [issue-512-error-prone-first-capture.tsv](issue-512-error-prone-first-capture.tsv) (3,726 rows).
+
+## Scope exceptions authorized for this ticket
+
+| Check | Scope | Reason | Approved by | Review by |
+|---|---|---|---|---|
+| Error Prone `UnnecessaryFinal` | Disable this one Error Prone checker; retain PMD `LocalVariableCouldBeFinal` and `MethodArgumentCouldBeFinal`. | Error Prone rejects the required `final` modifiers, so enabling both analyzers would make the same declaration both required and forbidden. | User decision recorded in #512 task instructions | 2027-02-23 |
+| Error Prone `Var` | Disable this checker; retain PMD `LocalVariableCouldBeFinal` and `MethodArgumentCouldBeFinal`. | The checker discourages explicit `final` on locals and parameters, which conflicts with the required final policy. | User decision recorded in #512 task instructions | 2027-02-23 |
+| PMD `CommentDefaultAccessModifier` | Exclude this rule from PMD; the existing `AllowedJavaCommentsRule` continues to prohibit package-private comments. | The PMD rule requires comments on package-private declarations, which conflicts with STYLE-011. | User decision recorded in #512 task instructions | 2027-02-23 |
+
+PMD `CommentRequired` remains enabled for public/protected methods only. The PMD rule cannot express visibility-limited requirements for classes, fields, and enums; those are handled by the existing `PublicApiJavadocRule` for published sources. Package-private methods are left ignored by PMD. The existing custom comment rule still rejects package-private Javadocs and ordinary comments.
+
+## Remediation in this branch
+
+- Kept both PMD final rules enabled. The Error Prone `UnnecessaryFinal` and `Var` advice is disabled because both reject explicit final modifiers; their initial counts remain in the captured TSVs.
+- Excluded PMD `CommentDefaultAccessModifier`; the custom `AllowedJavaCommentsRule` remains enabled. A focused test verifies package-private Javadocs still fail.
+- Configured `CommentRequired` for public/protected methods and retained the existing `PublicApiJavadocRule` for published API declarations.
+- Fixed the reproduced SpotBugs null-path finding in `HandlerFailureLogSupport`: unqualified `log(...)` calls have no qualifier, so the shared PMD rule helper now skips them before reading source text. The regression test verifies PMD reports no processing errors.
+
+The first capture is diagnostic evidence, not an allow-baseline. This branch has not yet reduced the full initial warning set to zero or rerun every managed and consumer target after these changes; the zero-unresolved-diagnostics acceptance criterion remains open.

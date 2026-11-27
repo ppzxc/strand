@@ -32,6 +32,13 @@ class JavaStyleRulesTest {
     }
 
     @Test
+    void rejectsPackagePrivateJavadocs() {
+        assertEquals(
+                1,
+                violations("Sample.java", "public class Sample { /** Internal helper. */ void helper() {} }\n"));
+    }
+
+    @Test
     void requiresJavadocOnPublicApiDeclarations() {
         assertEquals(
                 2,

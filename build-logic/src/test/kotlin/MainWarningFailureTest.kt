@@ -50,6 +50,21 @@ class MainWarningFailureTest {
   }
 
   @Test
+  fun `final opposing Error Prone advice stays off while PMD requires final`() {
+    val f = fixture()
+    f.source("p/package-info.java", NULL_MARKED)
+    f.source(
+      "p/FinalValue.java",
+      "package p;\npublic class FinalValue { String value() { final String value = \"ok\"; return value; } }\n",
+    )
+
+    val result = f.run("compileJava")
+
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.output).doesNotContain("[UnnecessaryFinal]", "[Var] Unnecessary 'final' modifier")
+  }
+
+  @Test
   fun `생성 및 외부 소스는 Error Prone 검사 대상에서 제외한다`() {
     val f = fixture()
     f.buildScript("0.0.1", """sourceSets.main { java.srcDirs("build/generated", "vendor") }""")

@@ -46,6 +46,18 @@ class HandlerFailureLoggingRuleTest {
         assertEquals(1, violations(source, "LOG-001"));
     }
 
+    @Test
+    void unqualifiedLogCallDoesNotBreakHandlerAnalysis() {
+        String source = handler(
+                "log(\"unrelated\"); LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \")\", sanitizedFailure(failure));");
+
+        Report report = report(source);
+
+        assertEquals(0, report.getProcessingErrors().size());
+        assertEquals(0, report.getConfigurationErrors().size());
+        assertEquals(0, report.getViolations().size());
+    }
+
     private static String handler(String loggingCall) {
         return "class ConnectionEngine {\n"
                 + " void diagnoseHandlerFailure(Request request, Throwable failure, Params p) {\n"

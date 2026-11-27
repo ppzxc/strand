@@ -5,7 +5,9 @@
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
   <description>All eight PMD Java rule categories.</description>
   <rule ref="category/java/bestpractices.xml"/>
-  <rule ref="category/java/codestyle.xml"/>
+  <rule ref="category/java/codestyle.xml">
+    <exclude name="CommentDefaultAccessModifier"/>
+  </rule>
   <rule ref="category/java/design.xml">
     <exclude name="LoosePackageCoupling"/>
   </rule>
@@ -14,7 +16,23 @@
       <property name="packages" value="io.github.ppzxc.strand.nio.internal,io.github.ppzxc.strand.netty.internal"/>
     </properties>
   </rule>
-  <rule ref="category/java/documentation.xml"/>
+  <rule ref="category/java/documentation.xml">
+    <exclude name="CommentRequired"/>
+  </rule>
+  <rule ref="category/java/documentation.xml/CommentRequired">
+    <properties>
+      <property name="methodWithOverrideCommentRequirement" value="ignored"/>
+      <property name="accessorCommentRequirement" value="ignored"/>
+      <property name="classCommentRequirement" value="ignored"/>
+      <property name="fieldCommentRequirement" value="ignored"/>
+      <property name="publicMethodCommentRequirement" value="required"/>
+      <property name="protectedMethodCommentRequirement" value="required"/>
+      <property name="packageMethodCommentRequirement" value="ignored"/>
+      <property name="enumCommentRequirement" value="ignored"/>
+      <property name="serialVersionUIDCommentRequired" value="ignored"/>
+      <property name="serialPersistentFieldsCommentRequired" value="ignored"/>
+    </properties>
+  </rule>
   <rule ref="category/java/errorprone.xml"/>
   <rule ref="category/java/multithreading.xml"/>
   <rule ref="category/java/performance.xml"/>
