@@ -1,4 +1,5 @@
 import net.ltgt.gradle.errorprone.errorprone
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
   `kotlin-dsl`
@@ -14,6 +15,15 @@ tasks.processResources {
   }
 }
 apply(from = "../gradle/pmd.gradle")
+
+configurations.configureEach {
+  incoming.afterResolve {
+    val instancio = resolutionResult.allComponents
+      .mapNotNull { it.id as? ModuleComponentIdentifier }
+      .filter { it.group == "org.instancio" }
+    check(instancio.isEmpty()) { "Instancio dependency is forbidden: ${instancio.joinToString { it.displayName }}" }
+  }
+}
 
 // 외부 Gradle 플러그인은 버전 카탈로그의 [plugins]에서 플러그인 마커 좌표로 끌어온다.
 fun Provider<PluginDependency>.asDependency(): Provider<String> = map {
