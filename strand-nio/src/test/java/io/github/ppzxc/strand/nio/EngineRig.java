@@ -202,8 +202,7 @@ final class EngineRig implements AutoCloseable {
                 },
                 handler,
                 null,
-                role == ConnectionParams.Role.SERVER ? credentials -> AuthenticationResult.accepted("peer") : null,
-                false);
+                role == ConnectionParams.Role.SERVER ? credentials -> AuthenticationResult.accepted("peer") : null);
         this.connection = new NioStrandConnection(params);
     }
 

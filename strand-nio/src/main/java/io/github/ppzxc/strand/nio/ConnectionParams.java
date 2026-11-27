@@ -53,7 +53,6 @@ final class ConnectionParams {
     final @Nullable RequestHandler handler;
     final @Nullable ConnectionHandlerFactory factory;
     final @Nullable CredentialVerifier verifier;
-    final boolean tls;
 
     @Nullable
     ConnectAttemptState attempt;
@@ -89,8 +88,7 @@ final class ConnectionParams {
             PreparationObserver observer,
             @Nullable RequestHandler handler,
             @Nullable ConnectionHandlerFactory factory,
-            @Nullable CredentialVerifier verifier,
-            boolean tls) {
+            @Nullable CredentialVerifier verifier) {
         this.role = role;
         this.config = config;
         this.opener = opener;
@@ -108,6 +106,5 @@ final class ConnectionParams {
         this.handler = handler;
         this.factory = factory;
         this.verifier = verifier;
-        this.tls = tls;
     }
 }

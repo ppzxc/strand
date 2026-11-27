@@ -107,8 +107,7 @@ class OwnerShutdownBranchTest {
                 },
                 null,
                 null,
-                null,
-                false);
+                null);
         return new NioStrandConnection(params);
     }
 

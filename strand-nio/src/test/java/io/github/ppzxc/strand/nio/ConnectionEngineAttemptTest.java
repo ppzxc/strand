@@ -57,8 +57,7 @@ class ConnectionEngineAttemptTest {
                 },
                 null,
                 null,
-                null,
-                false);
+                null);
         params.attempt = attempt;
         return new NioStrandConnection(params);
     }

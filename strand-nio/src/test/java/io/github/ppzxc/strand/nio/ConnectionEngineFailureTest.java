@@ -86,8 +86,7 @@ class ConnectionEngineFailureTest {
                 observed,
                 null,
                 null,
-                null,
-                false);
+                null);
         NioStrandConnection connection = new NioStrandConnection(params);
         connection.start();
         return connection;

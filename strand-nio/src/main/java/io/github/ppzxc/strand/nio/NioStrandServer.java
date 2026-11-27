@@ -188,8 +188,7 @@ public final class NioStrandServer {
                 },
                 handler,
                 factory,
-                verifier,
-                common.security.tlsContext() != null);
+                verifier);
         params.unreleased = unreleased;
         params.passageWrapper = common.passageWrapper;
         NioStrandConnection connection = new NioStrandConnection(params);

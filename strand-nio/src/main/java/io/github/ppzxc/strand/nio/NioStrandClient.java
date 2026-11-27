@@ -147,8 +147,7 @@ public final class NioStrandClient {
                 preparationObserver(future),
                 handler,
                 null,
-                null,
-                common.security.tlsContext() != null);
+                null);
         params.attempt = state;
         params.passageWrapper = common.passageWrapper;
         params.preparationBytes = preparationBytes;

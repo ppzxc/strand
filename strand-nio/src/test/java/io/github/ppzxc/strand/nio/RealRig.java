@@ -252,8 +252,7 @@ final class RealRig implements AutoCloseable {
                 },
                 null,
                 null,
-                null,
-                tls);
+                null);
         NioStrandConnection created = new NioStrandConnection(params);
         created.start();
         this.connection = ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
