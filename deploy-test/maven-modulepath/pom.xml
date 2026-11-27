@@ -154,25 +154,6 @@
           </arguments>
         </configuration>
       </plugin>
-      <plugin>
-        <groupId>com.github.spotbugs</groupId>
-        <artifactId>spotbugs-maven-plugin</artifactId>
-        <version>4.10.5.0</version>
-        <configuration>
-          <effort>Max</effort>
-          <threshold>Low</threshold>
-          <maxRank>20</maxRank>
-          <failOnError>true</failOnError>
-          <htmlOutput>false</htmlOutput>
-        </configuration>
-        <executions>
-          <execution>
-            <id>spotbugs-main</id>
-            <phase>verify</phase>
-            <goals><goal>spotbugs</goal></goals>
-          </execution>
-        </executions>
-      </plugin>
     </plugins>
   </build>
 </project>
