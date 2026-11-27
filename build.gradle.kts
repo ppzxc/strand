@@ -10,6 +10,8 @@ plugins {
 tasks.check {
   dependsOn(gradle.includedBuild("build-logic").task(":test"))
   dependsOn(gradle.includedBuild("build-logic").task(":spotlessCheck"))
+  dependsOn(gradle.includedBuild("build-logic").task(":spotbugsMain"))
+  dependsOn(gradle.includedBuild("build-logic").task(":spotbugsTest"))
 }
 
 // 런타임 매트릭스(CI의 JDK 8/11/17/21/25)가 실행할 테스트 모음. 모듈을 추가할 때 여기만 고친다.
