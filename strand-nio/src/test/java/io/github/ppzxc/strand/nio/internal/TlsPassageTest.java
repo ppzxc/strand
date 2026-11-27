@@ -7,7 +7,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.Arrays;
-import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLEngine;
@@ -105,7 +104,9 @@ class TlsPassageTest {
     void writeConsumesAtMostOneRecordPerCallAndReportsExactlyWhatWasConsumed() throws Exception {
         openPair();
         byte[] payload = new byte[100_000];
-        new Random(1).nextBytes(payload);
+        for (int index = 0; index < payload.length; index++) {
+            payload[index] = (byte) (index * 31 + 7);
+        }
         CompletableFuture<byte[]> serverRead = drive(server, new byte[0], payload.length);
 
         int offset = 0;

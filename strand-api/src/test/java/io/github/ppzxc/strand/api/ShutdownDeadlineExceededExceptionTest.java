@@ -11,10 +11,8 @@ class ShutdownDeadlineExceededExceptionTest {
         ShutdownResult result = ShutdownResult.deadlineExceeded(Collections.singletonMap(Resource.HANDLER_TASKS, 1L));
         ShutdownDeadlineExceededException failure = new ShutdownDeadlineExceededException(result);
         assertEquals(result.remainingResources(), failure.remainingResources());
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> {
-                    throw new ShutdownDeadlineExceededException(ShutdownResult.completed());
-                });
+        assertThrows(IllegalArgumentException.class, () -> {
+            throw new ShutdownDeadlineExceededException(ShutdownResult.completed());
+        });
     }
 }

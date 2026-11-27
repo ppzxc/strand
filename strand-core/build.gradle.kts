@@ -10,9 +10,10 @@ description = "strand: 바이트 인코딩·디코딩 규격의 Java 구현"
 
 dependencies {
   testImplementation(libsCatalog.library("archunit"))
-  testRuntimeOnly(project(":strand-api"))
+  testImplementation(project(":strand-api"))
   testRuntimeOnly(project(":strand-nio"))
   testRuntimeOnly(project(":strand-netty"))
+  testCompileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
 }
 
 val verifyFrameProperties = tasks.register<VerifyFrameProperties>("verifyFrameProperties") {

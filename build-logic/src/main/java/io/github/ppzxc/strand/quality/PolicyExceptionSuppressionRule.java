@@ -18,6 +18,7 @@ import net.sourceforge.pmd.reporting.RuleContext;
 public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
     private static final String POLICY_EXCEPTION = "PolicyException";
     private static final String POLICY_EXCEPTIONS = "PolicyExceptions";
+    private static final String SUPPRESS_FB_WARNINGS = "SuppressFBWarnings";
     private static final String SUPPRESS_WARNINGS = "SuppressWarnings";
 
     @Override
@@ -25,7 +26,7 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
         Set<ASTBodyDeclaration> declarations = compilationUnit
                 .descendants(ASTAnnotation.class)
                 .toStream()
-                .filter(annotation -> annotation.getSimpleName().equals(SUPPRESS_WARNINGS)
+                .filter(annotation -> isSuppression(annotation)
                         || annotation.getSimpleName().equals(POLICY_EXCEPTION)
                         || annotation.getSimpleName().equals(POLICY_EXCEPTIONS))
                 .map(PolicyExceptionSuppressionRule::enclosingDeclaration)
@@ -49,8 +50,8 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
             if (enclosingDeclaration(annotation) != declaration) {
                 continue;
             }
-            if (annotation.getSimpleName().equals(SUPPRESS_WARNINGS)) {
-                for (ASTMemberValue value : annotation.getFlatValues()) {
+            if (isSuppression(annotation)) {
+                for (ASTMemberValue value : annotation.getFlatValue("value")) {
                     if (value instanceof ASTStringLiteral) {
                         increment(suppressions, ((ASTStringLiteral) value).getConstValue());
                     } else {
@@ -114,6 +115,11 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
             parent = parent.getParent();
         }
         return (ASTBodyDeclaration) parent;
+    }
+
+    private static boolean isSuppression(ASTAnnotation annotation) {
+        return annotation.getSimpleName().equals(SUPPRESS_WARNINGS)
+                || annotation.getSimpleName().equals(SUPPRESS_FB_WARNINGS);
     }
 
     private static String stringAttribute(ASTAnnotation annotation, String name) {

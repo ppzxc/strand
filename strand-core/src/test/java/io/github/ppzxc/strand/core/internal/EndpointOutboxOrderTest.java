@@ -2,6 +2,8 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -75,6 +77,15 @@ class EndpointOutboxOrderTest {
         return bytes;
     }
 
+    @SuppressFBWarnings(
+            value = "DMI_RANDOM_USED_ONLY_ONCE",
+            justification = "SpotBugs flags the seeded generator despite repeated draws in this golden model.")
+    @PolicyException(
+            rule = "DMI_RANDOM_USED_ONLY_ONCE",
+            reason =
+                    "The seeded generator feeds a committed golden trace; changing its draw sequence changes the model digests.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static String scenario(long seed) {
         Random random = new Random(seed);
         Variant variant = Variant.values()[(int) (seed % Variant.values().length)];

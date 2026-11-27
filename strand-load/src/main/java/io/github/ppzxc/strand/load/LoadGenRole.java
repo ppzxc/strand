@@ -69,6 +69,7 @@ final class LoadGenRole {
     private final java.util.List<JsonObject> soakSamples = java.util.Collections.synchronizedList(new ArrayList<>());
     private volatile boolean sampling;
     private volatile int phase = WARMUP;
+
     private LoadGenRole(RunConfig config) {
         this.config = config;
         this.body = new byte[config.bodyBytes];
@@ -107,9 +108,8 @@ final class LoadGenRole {
         if (config.stall) {
             return runStalledPeer(connections.get(0), out);
         }
-        final Measurement measurement = config.openLoop
-                ? runOpen(connections)
-                : new Measurement(runClosed(connections), false);
+        final Measurement measurement =
+                config.openLoop ? runOpen(connections) : new Measurement(runClosed(connections), false);
         JsonObject resources = ResourceSampler.delta(resourceStart, resourceEnd);
 
         JsonObject result = new JsonObject();

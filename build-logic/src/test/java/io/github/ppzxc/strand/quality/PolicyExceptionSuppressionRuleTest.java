@@ -19,6 +19,24 @@ class PolicyExceptionSuppressionRuleTest {
     }
 
     @Test
+    void matchingApprovalForSpotBugsSuppressionPassesWithoutTreatingJustificationAsRule() {
+        assertEquals(
+                0,
+                violations(
+                        "@edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value=\"DMI_RANDOM_USED_ONLY_ONCE\", justification=\"seeded golden model\")\n"
+                                + "@io.github.ppzxc.strand.api.PolicyException(rule=\"DMI_RANDOM_USED_ONLY_ONCE\", reason=\"seeded sequence is part of the golden model\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\")\n"
+                                + "class Example {}"));
+    }
+
+    @Test
+    void missingApprovalForSpotBugsSuppressionFails() {
+        assertEquals(
+                1,
+                violations(
+                        "@edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value=\"DMI_RANDOM_USED_ONLY_ONCE\", justification=\"seeded golden model\") class Example {}"));
+    }
+
+    @Test
     void missingApprovalFails() {
         assertEquals(1, violations("@SuppressWarnings(\"PMD.Rule\") class Example {}"));
     }
