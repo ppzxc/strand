@@ -20,6 +20,13 @@ class TlsPassageTest {
     private TlsPassage client;
     private TlsPassage server;
     private TlsSizes sizes;
+    private final byte[] inboundSource;
+    private final Inbound inbound;
+
+    TlsPassageTest() {
+        inboundSource = new byte[] {1, 2, 3};
+        inbound = Inbound.bytes(inboundSource);
+    }
 
     @AfterEach
     void close() {
@@ -33,6 +40,14 @@ class TlsPassageTest {
 
     private void openPair() throws Exception {
         openPair(TestTls.client(), "localhost", true);
+    }
+
+    @Test
+    void inboundOwnsItsPayloadAndReturnsCopies() {
+        inboundSource[0] = 9;
+        inbound.data()[1] = 8;
+
+        assertThat(inbound.data()).containsExactly(1, 2, 3);
     }
 
     private void openPair(javax.net.ssl.SSLContext clientContext, String host, boolean alpn) throws Exception {

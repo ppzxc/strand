@@ -20,6 +20,10 @@ public final class WireMessage {
     }
 
     public static WireMessage binary(byte[] bytes) {
+        return new WireMessage(Kind.BINARY, bytes.clone());
+    }
+
+    static WireMessage binaryOwned(byte[] bytes) {
         return new WireMessage(Kind.BINARY, bytes);
     }
 
@@ -36,7 +40,12 @@ public final class WireMessage {
     }
 
     public byte[] bytes() {
-        return bytes;
+        return bytes.clone();
+    }
+
+    /** Returns the number of payload bytes. */
+    public int length() {
+        return bytes.length;
     }
 
     @Override

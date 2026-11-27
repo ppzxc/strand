@@ -93,7 +93,7 @@ public final class TlsPassage implements Passage {
 
     private @Nullable Inbound nextReady() {
         byte[] plain = readyPlain.poll();
-        return plain == null ? null : Inbound.bytes(plain);
+        return plain == null ? null : Inbound.bytesOwned(plain);
     }
 
     private void feed(byte[] cipher) throws IOException {

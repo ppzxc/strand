@@ -1786,7 +1786,7 @@ final class ConnectionEngine {
                         continue;
                     }
                     ReceiveProgress progress = message.kind() == WireMessage.Kind.BINARY
-                            ? endpoint.receiveUnit(message.bytes(), 0, message.bytes().length, collectionSpace)
+                            ? endpoint.receiveUnit(message.bytes(), 0, message.length(), collectionSpace)
                             : endpoint.receiveUnsupportedInput(collectionSpace);
                     collectEvents();
                     if (progress.collectionRequired()) {

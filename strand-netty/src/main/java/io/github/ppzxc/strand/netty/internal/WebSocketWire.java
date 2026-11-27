@@ -240,7 +240,8 @@ public final class WebSocketWire implements MessageWire {
         while (next != null) {
             try {
                 if (next instanceof BinaryWebSocketFrame) {
-                    messages.add(WireMessage.binary(ByteBufUtil.getBytes(((BinaryWebSocketFrame) next).content())));
+                    messages.add(
+                            WireMessage.binaryOwned(ByteBufUtil.getBytes(((BinaryWebSocketFrame) next).content())));
                 } else if (next instanceof PingWebSocketFrame) {
                     if (!closeSent) {
                         encoder.writeOutbound(new PongWebSocketFrame(

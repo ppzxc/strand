@@ -94,7 +94,7 @@ public final class TcpPassage implements Passage {
         readBuffer.flip();
         byte[] bytes = new byte[count];
         readBuffer.get(bytes);
-        return Inbound.bytes(bytes);
+        return Inbound.bytesOwned(bytes);
     }
 
     @Override

@@ -35,11 +35,15 @@ public final class Inbound {
     }
 
     public static Inbound bytes(byte[] bytes) {
+        return new Inbound(Kind.BYTES, bytes.clone());
+    }
+
+    static Inbound bytesOwned(byte[] bytes) {
         return new Inbound(Kind.BYTES, bytes);
     }
 
     public static Inbound unit(byte[] bytes) {
-        return new Inbound(Kind.UNIT, bytes);
+        return new Inbound(Kind.UNIT, bytes.clone());
     }
 
     public static Inbound unsupported() {
@@ -51,6 +55,6 @@ public final class Inbound {
     }
 
     public byte[] data() {
-        return data;
+        return data.clone();
     }
 }

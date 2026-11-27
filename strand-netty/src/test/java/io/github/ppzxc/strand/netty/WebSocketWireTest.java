@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 
 class WebSocketWireTest {
     private static final int MAX = 1024;
+    private final byte[] binarySource = {1, 2, 3};
+    private final WireMessage binaryMessage = WireMessage.binary(binarySource);
 
     private static byte[] clientFrame(int opcode, boolean fin, byte[] payload) {
         return RawWebSocket.encode(opcode, fin, payload, true);
@@ -22,6 +24,14 @@ class WebSocketWireTest {
 
     private static RawWebSocket.Frame onlyFrame(byte[] wire) throws IOException {
         return RawWebSocket.read(new ByteArrayInputStream(wire));
+    }
+
+    @Test
+    void aBinaryMessageOwnsItsPayloadAndReturnsCopies() {
+        binarySource[0] = 9;
+        binaryMessage.bytes()[1] = 8;
+
+        assertThat(binaryMessage.bytes()).containsExactly(1, 2, 3);
     }
 
     @Test

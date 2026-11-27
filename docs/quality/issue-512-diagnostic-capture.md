@@ -186,8 +186,8 @@ Forced focused verification used `./gradlew :strand-core:test --tests 'io.github
 | Module | SpotBugs main (P2) | SpotBugs test (P2) | Remaining main `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | PMD main/test/testFixtures |
 |---|---:|---:|---:|---:|
 | `strand-core` | 0 (0) | 42 (31) | 0 | 1,357 / 3,106 / 85 |
-| `strand-netty` | 14 (7) | 151 (11) | 0 | 2,037 / 6,175 / — |
-| `strand-nio` | 11 (7) | 124 (2) | 0 | 1,655 / 5,124 / 630 |
+| `strand-netty` | 13 (6) | 151 (11) | 0 | 2,037 / 6,175 / — |
+| `strand-nio` | 10 (6) | 124 (2) | 0 | 1,654 / 5,123 / 630 |
 
 Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The subsequent owner-thread audit and exact field exceptions for the remaining transport state are recorded below. The table reflects refreshed focused reports after those exceptions and the `OutboundMessage` fix; all six main/test reports have zero errors or missing classes and zero P1 findings. The full managed and consumer report rerun remains outstanding.
 
@@ -202,6 +202,12 @@ Verification used `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.c
 SpotBugs reported P2 `EQ_COMPARETO_USE_OBJECT_EQUALS` at `OwnRequestLedger.java:135` in `Expiry.compareTo`. The `TreeSet` order and comparator both use `(deadlineAt, ticket)`, but `Expiry` inherited identity equality. `Expiry.equals` and `hashCode` now use the same key pair, keeping the comparison and equality contracts aligned without changing TreeSet ordering. The existing equal-deadline test now asserts that distinct tickets both remain present and expire in ticket order.
 
 The focused test `OwnRequestLedgerTest.equalDeadlineEntriesKeepTicketsDistinctAndJudgeByState` passed before and after the equality change. The red/green evidence for this static finding is the fresh SpotBugs main report: before the change, core reported this one P2; afterward `OwnRequestLedger` reports zero findings. `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.OwnRequestLedgerTest.equalDeadlineEntriesKeepTicketsDistinctAndJudgeByState' :strand-core:verifyPmdReports :strand-core:verifySpotBugsMain spotlessCheck --console=plain --no-parallel` passed with PMD unchanged at 1,358 / 3,106 / 85 and SpotBugs at one remaining core main P3, zero P2/P1, `errors=0`, and `missingClasses=0`.
+
+### Inbound byte ownership
+
+The first capture reported `EI_EXPOSE_REP` on Netty `WireMessage.bytes()` (`WireMessage.java:39`) and NIO `Inbound.data()` (`Inbound.java:54`). Both APIs returned mutable backing arrays, so callers could mutate a queued WebSocket message or transport input after receiving the value. Public byte-array factories now copy their inputs, and both accessors return copies. The transport decoders use package-private `binaryOwned` / `bytesOwned` factories only for fresh arrays they just allocated, retaining a single copy at each external boundary. `ConnectionEngine` uses `WireMessage.length()` so it does not clone a payload just to obtain its size.
+
+Before the production change, the new mutation tests failed: changing the source or accessor result changed a later read (`[9, 8, 3]` instead of `[1, 2, 3]`). The tests now verify both input and accessor isolation in `WebSocketWireTest` and `TlsPassageTest`. The forced fresh command `./gradlew :strand-netty:test --tests 'io.github.ppzxc.strand.netty.WebSocketWireTest' :strand-nio:test --tests 'io.github.ppzxc.strand.nio.internal.TlsPassageTest' --tests 'io.github.ppzxc.strand.nio.internal.TcpPassageTest' :strand-netty:verifySpotBugsMain :strand-nio:verifySpotBugsMain :strand-netty:verifyPmdReports :strand-nio:verifyPmdReports spotlessCheck --console=plain --no-parallel` passed. The two `EI_EXPOSE_REP` findings disappeared; refreshed SpotBugs main reports are Netty 13 findings (6 P2) and NIO 10 (6 P2), with `errors=0`, `missingClasses=0`, and zero P1. PMD is Netty 2,037 main / 6,175 test and NIO 1,654 main / 5,123 test / 630 testFixtures.
 
 ### Empty idle-ping sentinel
 
@@ -257,4 +263,4 @@ The policy parser regression now covers a multivalue `@SuppressFBWarnings`: both
 
 The focused command `./gradlew checkPolicyExceptions :strand-netty:verifySpotBugsMain :strand-nio:verifySpotBugsMain :strand-netty:verifyPmdReports :strand-nio:verifyPmdReports spotlessCheck --console=plain --no-parallel` passed. The eight owner-thread reports disappeared; refreshed main SpotBugs counts fell from 17 to 14 in Netty and 16 to 11 in NIO, with zero report errors, missing classes, P1 findings, or remaining stale-write findings. PMD counts were unchanged at Netty 2,037 / 6,175 and NIO 1,655 / 5,124 / 630.
 
-The first capture is diagnostic evidence, not an allow-baseline. The captured totals predate the #514/#515 sources, and the full initial warning set has not been reduced to zero. A fresh full managed and consumer collection still needs to record those added sources and the remaining findings; the zero-unresolved-diagnostics acceptance criterion remains open.
+The first capture is diagnostic evidence, not an allow-baseline. The captured totals predate the #514/#515 sources, and the full initial warning set has not been reduced to zero. Focused transport reports still show exposed-reference P2s on `Listener.closed`, `PreparationFailure.cause`, `TlsPipe`/`TlsPassage` constructor parameters, and `NioConnectAttempt.transportReleased`, plus owner-shutdown warnings. A fresh full managed and consumer collection still needs to record those added sources and the remaining findings; the zero-unresolved-diagnostics acceptance criterion remains open.
