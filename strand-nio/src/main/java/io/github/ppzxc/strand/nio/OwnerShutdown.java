@@ -38,6 +38,7 @@ final class OwnerShutdown {
     private final Set<Listener> listeners = new LinkedHashSet<>();
     private boolean shuttingDown;
     private long startedAt;
+    private long changeVersion;
 
     private final ResultCompletion<ShutdownResult> result;
     private final CompletableFuture<Void> stopped = new CompletableFuture<>();
@@ -79,7 +80,7 @@ final class OwnerShutdown {
     void unregister(NioStrandConnection connection) {
         synchronized (lock) {
             connections.remove(connection);
-            lock.notifyAll();
+            signalChange();
         }
     }
 
@@ -98,8 +99,13 @@ final class OwnerShutdown {
 
     private void poke() {
         synchronized (lock) {
-            lock.notifyAll();
+            signalChange();
         }
+    }
+
+    private void signalChange() {
+        changeVersion++;
+        lock.notifyAll();
     }
 
     CompletionStage<Void> shutdown() {
@@ -115,7 +121,7 @@ final class OwnerShutdown {
                 toClose.addAll(connections);
                 toStop.addAll(listeners);
             }
-            lock.notifyAll();
+            signalChange();
         }
         if (first) {
             toStop.forEach(Listener::close);
@@ -150,6 +156,7 @@ final class OwnerShutdown {
             ShutdownResult fix = null;
             boolean done = false;
             synchronized (lock) {
+                final long observedChange = changeVersion;
                 if (isTerminated()) {
                     done = true;
                     fix = resultFixed ? null : ShutdownResult.completed();
@@ -161,14 +168,10 @@ final class OwnerShutdown {
                     } else if (!resultFixed && now - deadlineAt >= 0) {
                         fix = ShutdownResult.deadlineExceeded(remaining());
                     } else {
-                        long wait = Long.MAX_VALUE;
-                        if (!aborted) {
-                            wait = Math.min(wait, graceAt - now);
-                        }
-                        if (!resultFixed) {
-                            wait = Math.min(wait, deadlineAt - now);
-                        }
-                        interrupted |= await(wait);
+                        final boolean hasDeadline = !aborted || !resultFixed;
+                        final long wakeAt =
+                                Math.min(aborted ? Long.MAX_VALUE : graceAt, resultFixed ? Long.MAX_VALUE : deadlineAt);
+                        interrupted |= await(observedChange, hasDeadline, wakeAt);
                         continue;
                     }
                 }
@@ -190,18 +193,25 @@ final class OwnerShutdown {
         }
     }
 
-    @SuppressWarnings("WaitNotInLoop")
-    private boolean await(long nanos) {
-        try {
-            if (nanos == Long.MAX_VALUE) {
-                lock.wait();
-            } else {
-                lock.wait(nanos / 1_000_000L, (int) (nanos % 1_000_000L));
+    private boolean await(final long observedChange, final boolean hasDeadline, final long wakeAt) {
+        boolean interrupted = false;
+        while (changeVersion == observedChange) {
+            final long nanos = hasDeadline ? wakeAt - clock.getAsLong() : Long.MAX_VALUE;
+            if (hasDeadline && nanos <= 0) {
+                break;
             }
-            return false;
-        } catch (InterruptedException e) {
-            return true;
+            try {
+                if (nanos == Long.MAX_VALUE) {
+                    lock.wait();
+                } else {
+                    lock.wait(nanos / 1_000_000L, (int) (nanos % 1_000_000L));
+                }
+            } catch (InterruptedException e) {
+                interrupted = true;
+                break;
+            }
         }
+        return interrupted;
     }
 
     private void publish(ShutdownResult fixed) {
