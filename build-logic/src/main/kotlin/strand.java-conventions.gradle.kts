@@ -14,6 +14,8 @@ repositories {
   mavenCentral()
 }
 
+apply(from = requireNotNull(StrandBuild::class.java.getResource("/strand/spotbugs.gradle")).toURI())
+
 java {
   toolchain {
     languageVersion = JavaLanguageVersion.of(StrandBuild.TOOLCHAIN_JAVA_VERSION)

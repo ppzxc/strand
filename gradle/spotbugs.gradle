@@ -1,0 +1,114 @@
+import com.github.spotbugs.snom.Confidence
+import com.github.spotbugs.snom.Effort
+import com.github.spotbugs.snom.SpotBugsPlugin
+import com.github.spotbugs.snom.SpotBugsTask
+import groovy.transform.CompileStatic
+import groovy.xml.XmlSlurper
+import java.lang.classfile.Attributes
+import java.lang.classfile.ClassFile
+import java.nio.file.Files
+
+buildscript {
+  def plugin = project.extensions.getByType(VersionCatalogsExtension).named('libs').findPlugin('spotbugs').get().get()
+  repositories {
+    gradlePluginPortal()
+    mavenCentral()
+  }
+  dependencies {
+    classpath("${plugin.pluginId}:${plugin.pluginId}.gradle.plugin:${plugin.version.requiredVersion}")
+  }
+}
+
+apply plugin: SpotBugsPlugin
+
+spotbugs {
+  toolVersion = project.extensions.getByType(VersionCatalogsExtension).named('libs').findVersion('spotbugs').get().requiredVersion
+  effort = Effort.MAX
+  reportLevel = Confidence.valueOf('LOW')
+  ignoreFailures = true
+  extraArgs = ['-maxRank', '20']
+  maxHeapSize = '512m'
+  useAuxclasspathFile = true
+}
+
+sourceSets.configureEach { sourceSet ->
+  def projectDir = layout.projectDirectory.asFile
+  def java = sourceSet.java
+  def managedSources = java.matching {
+    exclude { details ->
+      projectDir.toPath().relativize(details.file.toPath()).any { part ->
+        part.toString() in ['build', '.gradle', 'generated', 'vendor', 'third-party', 'third_party']
+      }
+    }
+  }
+  def compileJava = tasks.named(sourceSet.compileJavaTaskName, JavaCompile)
+  def report = layout.buildDirectory.file("reports/spotbugs/${sourceSet.name}.xml")
+  def analysis = tasks.named(sourceSet.getTaskName('spotbugs', null), SpotBugsTask) {
+    sourceDirs.setFrom(java.sourceDirectories)
+    classes = files(compileJava.flatMap { it.destinationDirectory }).asFileTree
+        .matching { include('**/*.class') }
+        .filter(new ManagedJavaClass(java.sourceDirectories, managedSources))
+    auxClassPaths.from(sourceSet.output.classesDirs)
+    reports.create('xml') {
+      required = true
+      outputLocation = report
+    }
+    doFirst { SpotBugsTask task ->
+      Files.deleteIfExists(task.reports.getByName('xml').outputLocation.get().asFile.toPath())
+      Files.deleteIfExists(task.auxclasspathFile.get().asFile.toPath())
+    }
+  }
+  def verify = tasks.register(sourceSet.getTaskName('verifySpotBugs', null), VerifySpotBugsReport) {
+    group = 'verification'
+    description = "Verifies the SpotBugs analysis report for ${sourceSet.name}."
+    sources.from(managedSources)
+    reportFile.set(report)
+    dependsOn(analysis)
+  }
+  analysis.configure { finalizedBy(verify) }
+  tasks.named('check') { dependsOn(verify) }
+}
+
+@CompileStatic
+class ManagedJavaClass implements Spec<File> {
+  private final FileCollection sourceDirectories
+  private final FileTree managedSources
+
+  ManagedJavaClass(FileCollection sourceDirectories, FileTree managedSources) {
+    this.sourceDirectories = sourceDirectories
+    this.managedSources = managedSources
+  }
+
+  @Override
+  boolean isSatisfiedBy(File file) {
+    def classModel = ClassFile.of().parse(file.toPath())
+    def source = classModel.findAttribute(Attributes.sourceFile())
+    if (source.isEmpty()) {
+      return false
+    }
+    String className = classModel.thisClass().asInternalName()
+    String sourcePath = className.substring(0, className.lastIndexOf('/') + 1) + source.get().sourceFile().stringValue()
+    return sourceDirectories.any { File root -> managedSources.contains(new File(root, sourcePath)) }
+  }
+}
+
+abstract class VerifySpotBugsReport extends DefaultTask {
+  @InputFiles @PathSensitive(PathSensitivity.RELATIVE) @SkipWhenEmpty
+  abstract ConfigurableFileCollection getSources()
+
+  @InputFiles @PathSensitive(PathSensitivity.RELATIVE)
+  abstract RegularFileProperty getReportFile()
+
+  @TaskAction
+  void verifyReport() {
+    // The Gradle plugin ignores missing classes and other failures in warning mode.
+    def file = reportFile.get().asFile
+    if (!file.isFile()) {
+      throw new GradleException("Missing SpotBugs report: ${file}")
+    }
+    def xml = new XmlSlurper().parse(file)
+    if (xml.name() != 'BugCollection' || xml.Errors.@errors.text() != '0' || xml.Errors.@missingClasses.text() != '0') {
+      throw new GradleException("Incomplete SpotBugs analysis: ${file}")
+    }
+  }
+}

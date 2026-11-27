@@ -116,6 +116,7 @@ run_maven() {
   "$mvn" -B -ntp ${maven_opts[@]+"${maven_opts[@]}"} -f "$here/$1/pom.xml" clean verify exec:exec "${maven_args[@]}" 2>&1 | tee "$here/$1/output.log"
   check_output "$1"
   check_warning_baseline "$1"
+  python3 "$here/scripts/check_spotbugs_report.py" "$here/$1/target/spotbugsXml.xml"
   check_maven_pmd_report "$1"
   if [ "$repo" != "mavenLocal" ]; then
     # Central에도 같은 좌표가 있을 수 있다. core, nio, netty가 지정 저장소에서 왔는지 로컬 저장소의 출처 기록으로 확인한다.

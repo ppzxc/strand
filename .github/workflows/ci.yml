@@ -60,6 +60,16 @@ jobs:
       # 배포 테스트 하네스 (a): mavenLocal에 배포한 core를 외부 소비자 4개가 받아 쓰는지 확인한다.
       - name: Deploy test harness (a)
         run: ./gradlew deployTest
+      - name: Upload SpotBugs reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spotbugs-reports
+          path: |
+            **/build/reports/spotbugs/*.xml
+            deploy-test/maven-*/target/spotbugsXml.xml
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload PMD reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

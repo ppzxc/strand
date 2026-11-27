@@ -23,6 +23,8 @@ subprojects {
 tasks.check {
   dependsOn(gradle.includedBuild("build-logic").task(":test"))
   dependsOn(gradle.includedBuild("build-logic").task(":spotlessCheck"))
+  dependsOn(gradle.includedBuild("build-logic").task(":spotbugsMain"))
+  dependsOn(gradle.includedBuild("build-logic").task(":spotbugsTest"))
   dependsOn(verifyPmdReports)
 }
 
