@@ -25,7 +25,7 @@ public final class OutboundMessage {
     }
 
     public byte[] readOnlyBytes() {
-        return bytes;
+        return bytes.clone();
     }
 
     public int length() {

@@ -185,11 +185,17 @@ Forced focused verification used `./gradlew :strand-core:test --tests 'io.github
 
 | Module | SpotBugs main (P2) | SpotBugs test (P2) | Remaining main `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | PMD main/test/testFixtures |
 |---|---:|---:|---:|---:|
-| `strand-core` | 3 (2) | 42 (31) | 0 | 1,359 / 3,106 / 85 |
-| `strand-netty` | 33 (26) | 151 (11) | 16 | 2,038 / 6,176 / — |
-| `strand-nio` | 30 (24) | 124 (2) | 14 | 1,655 / 5,125 / 630 |
+| `strand-core` | 2 (1) | 42 (31) | 0 | 1,358 / 3,106 / 85 |
+| `strand-netty` | 17 (10) | 151 (11) | 0 | 2,037 / 6,175 / — |
+| `strand-nio` | 16 (10) | 124 (2) | 0 | 1,655 / 5,124 / 630 |
 
-Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The subsequent owner-thread audit and exact field exceptions for the remaining transport state are recorded below.
+Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The subsequent owner-thread audit and exact field exceptions for the remaining transport state are recorded below. The table reflects refreshed focused reports after those exceptions and the `OutboundMessage` fix; all six main/test reports have zero errors or missing classes and zero P1 findings. The full managed and consumer report rerun remains outstanding.
+
+### Outbound message byte ownership
+
+SpotBugs identified `EI_EXPOSE_REP` on `OutboundMessage.readOnlyBytes()`: callers received the internal mutable byte array, so a caller could change bytes that the message would later send. `OutboundMessage.bytes()` already returned a clone. A regression test first failed when it mutated the `readOnlyBytes()` result and observed the changed byte through `bytes()`; `readOnlyBytes()` now returns a clone as well. The focused `OutboundMessageLengthTest` passes, and the refreshed core main SpotBugs report fell from 3 findings (2 P2) to 2 (1 P2), with no remaining `EI_EXPOSE_REP` in `OutboundMessage`.
+
+Verification used `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.OutboundMessageLengthTest' :strand-core:verifyPmdReports :strand-core:verifySpotBugsMain spotlessCheck --console=plain --no-parallel`. It passed. Core PMD is 1,358 main / 3,106 test / 85 testFixtures; the new test added no PMD findings. The remaining core P2 is `EQ_COMPARETO_USE_OBJECT_EQUALS` in `OwnRequestLedger.Expiry.compareTo` and is still under review.
 
 ### Owner-confined transport state
 
