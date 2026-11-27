@@ -70,6 +70,15 @@ jobs:
             deploy-test/maven-*/target/spotbugsXml.xml
           if-no-files-found: error
           retention-days: 14
+      - name: Upload PMD reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pmd-reports
+          path: |
+            **/build/reports/pmd/*.xml
+            deploy-test/maven-*/target/pmd.xml
+          if-no-files-found: error
       - name: Resolve SCA inputs
         run: |
           ./gradlew --no-configuration-cache --write-locks --write-verification-metadata sha256 -I .github/scripts/osv-locks.init.gradle resolveAllForOsv --console=plain

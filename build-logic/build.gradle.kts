@@ -10,6 +10,7 @@ tasks.processResources {
     into("strand")
   }
 }
+apply(from = "../gradle/pmd.gradle")
 
 // 외부 Gradle 플러그인은 버전 카탈로그의 [plugins]에서 플러그인 마커 좌표로 끌어온다.
 fun Provider<PluginDependency>.asDependency(): Provider<String> = map {
