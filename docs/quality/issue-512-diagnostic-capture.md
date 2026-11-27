@@ -185,7 +185,7 @@ Forced focused verification used `./gradlew :strand-core:test --tests 'io.github
 
 | Module | SpotBugs main (P2) | SpotBugs test (P2) | Remaining main `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | PMD main/test/testFixtures |
 |---|---:|---:|---:|---:|
-| `strand-core` | 1 (0) | 42 (31) | 0 | 1,358 / 3,106 / 85 |
+| `strand-core` | 0 (0) | 42 (31) | 0 | 1,357 / 3,106 / 85 |
 | `strand-netty` | 14 (7) | 151 (11) | 0 | 2,037 / 6,175 / — |
 | `strand-nio` | 11 (7) | 124 (2) | 0 | 1,655 / 5,124 / 630 |
 
@@ -202,6 +202,12 @@ Verification used `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.c
 SpotBugs reported P2 `EQ_COMPARETO_USE_OBJECT_EQUALS` at `OwnRequestLedger.java:135` in `Expiry.compareTo`. The `TreeSet` order and comparator both use `(deadlineAt, ticket)`, but `Expiry` inherited identity equality. `Expiry.equals` and `hashCode` now use the same key pair, keeping the comparison and equality contracts aligned without changing TreeSet ordering. The existing equal-deadline test now asserts that distinct tickets both remain present and expire in ticket order.
 
 The focused test `OwnRequestLedgerTest.equalDeadlineEntriesKeepTicketsDistinctAndJudgeByState` passed before and after the equality change. The red/green evidence for this static finding is the fresh SpotBugs main report: before the change, core reported this one P2; afterward `OwnRequestLedger` reports zero findings. `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.OwnRequestLedgerTest.equalDeadlineEntriesKeepTicketsDistinctAndJudgeByState' :strand-core:verifyPmdReports :strand-core:verifySpotBugsMain spotlessCheck --console=plain --no-parallel` passed with PMD unchanged at 1,358 / 3,106 / 85 and SpotBugs at one remaining core main P3, zero P2/P1, `errors=0`, and `missingClasses=0`.
+
+### Empty idle-ping sentinel
+
+SpotBugs reported P3 `PZLA_PREFER_ZERO_LENGTH_ARRAYS` at `LivenessTimers.java:180`: `idlePing` returned `null` when no ping was due. The red test changed the suppressed/no-interval result expectation from null to empty and failed on the old return. `idlePing` now returns a shared empty `NO_PING` array; `Endpoint` uses `length > 0` to decide whether to queue the ping and passes its existing `NO_BYTES` sentinel when the phase disallows idle pings. All `LivenessTimersTest` cases and the three Endpoint idle-ping tests passed.
+
+Verification used `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.LivenessTimersTest' --tests 'io.github.ppzxc.strand.core.internal.EndpointTest.idlePingIsSentWhenNothingWasReceivedForTheIdleInterval' --tests 'io.github.ppzxc.strand.core.internal.EndpointTest.idlePingWaitsForTheAuthGate' --tests 'io.github.ppzxc.strand.core.internal.EndpointTest.idlePingContinuesWhileClosing' :strand-core:verifyPmdReports :strand-core:verifySpotBugsMain spotlessCheck --console=plain --no-parallel`. It passed with zero core main SpotBugs findings, `errors=0`, `missingClasses=0`, and PMD 1,357 main / 3,106 test / 85 testFixtures.
 
 ### Owner-confined transport state
 

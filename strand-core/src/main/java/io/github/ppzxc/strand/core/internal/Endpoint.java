@@ -240,8 +240,8 @@ public final class Endpoint {
             return;
         }
         expireRequests();
-        byte[] idlePing = phase.mayIdlePing() ? timers.idlePing(now) : null;
-        if (idlePing != null) {
+        byte[] idlePing = phase.mayIdlePing() ? timers.idlePing(now) : NO_BYTES;
+        if (idlePing.length > 0) {
 
             timers.idlePingQueued(sendPing(idlePing), now);
         }

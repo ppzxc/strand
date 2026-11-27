@@ -228,26 +228,26 @@ class LivenessTimersTest {
     void idlePingIsDueOnlyAfterTheIdleInterval() {
         timers.frameReceived(100);
 
-        assertThat(timers.idlePing(100 + IDLE_INTERVAL - 1)).isNull();
-        assertThat(timers.idlePing(100 + IDLE_INTERVAL)).isNotNull();
+        assertThat(timers.idlePing(100 + IDLE_INTERVAL - 1)).isEmpty();
+        assertThat(timers.idlePing(100 + IDLE_INTERVAL)).isNotEmpty();
     }
 
     @Test
     void idlePingIsSuppressedWithoutAnIdleInterval() {
         LivenessTimers off = new LivenessTimers(ACK_TIMEOUT, AUTH_TIMEOUT, 0);
 
-        assertThat(off.idlePing(Long.MAX_VALUE)).isNull();
+        assertThat(off.idlePing(Long.MAX_VALUE)).isEmpty();
     }
 
     @Test
     void idlePingIsSuppressedWhileAPingIsAwaited() {
         await(Kind.PING);
 
-        assertThat(timers.idlePing(IDLE_INTERVAL)).isNull();
+        assertThat(timers.idlePing(IDLE_INTERVAL)).isEmpty();
 
         timers.ackReceived(Kind.PING, ping(1));
 
-        assertThat(timers.idlePing(IDLE_INTERVAL)).isNotNull();
+        assertThat(timers.idlePing(IDLE_INTERVAL)).isNotEmpty();
     }
 
     @Test
@@ -261,8 +261,8 @@ class LivenessTimersTest {
     void receivingAFrameDelaysTheNextIdlePing() {
         timers.frameReceived(IDLE_INTERVAL - 1);
 
-        assertThat(timers.idlePing(IDLE_INTERVAL)).isNull();
-        assertThat(timers.idlePing(2 * IDLE_INTERVAL - 1)).isNotNull();
+        assertThat(timers.idlePing(IDLE_INTERVAL)).isEmpty();
+        assertThat(timers.idlePing(2 * IDLE_INTERVAL - 1)).isNotEmpty();
     }
 
     @Test
@@ -280,6 +280,6 @@ class LivenessTimersTest {
     void noIdlePingIsJudgedAfterTheConnectionEnded() {
         timers.clear();
 
-        assertThat(timers.idlePing(Long.MAX_VALUE)).isNull();
+        assertThat(timers.idlePing(Long.MAX_VALUE)).isEmpty();
     }
 }

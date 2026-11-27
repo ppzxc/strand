@@ -26,6 +26,7 @@ final class LivenessTimers {
     }
 
     private static final int PING_PAYLOAD_SIZE = 8;
+    private static final byte[] NO_PING = new byte[0];
 
     private static final class Wait {
         final Kind kind;
@@ -175,9 +176,9 @@ final class LivenessTimers {
         return found ? OptionalLong.of(earliest) : OptionalLong.empty();
     }
 
-    byte @Nullable [] idlePing(long now) {
+    byte[] idlePing(long now) {
         if (ended || idleIntervalMs <= 0 || now - lastReceivedAt < idleIntervalMs || hasPing()) {
-            return null;
+            return NO_PING;
         }
         byte[] payload = new byte[PING_PAYLOAD_SIZE];
         for (int i = PING_PAYLOAD_SIZE - 1; i >= 0; i--) {
