@@ -69,8 +69,6 @@ final class LoadGenRole {
     private final java.util.List<JsonObject> soakSamples = java.util.Collections.synchronizedList(new ArrayList<>());
     private volatile boolean sampling;
     private volatile int phase = WARMUP;
-    private boolean gaveUp;
-
     private LoadGenRole(RunConfig config) {
         this.config = config;
         this.body = new byte[config.bodyBytes];
@@ -109,7 +107,9 @@ final class LoadGenRole {
         if (config.stall) {
             return runStalledPeer(connections.get(0), out);
         }
-        long measureNanos = config.openLoop ? runOpen(connections) : runClosed(connections);
+        final Measurement measurement = config.openLoop
+                ? runOpen(connections)
+                : new Measurement(runClosed(connections), false);
         JsonObject resources = ResourceSampler.delta(resourceStart, resourceEnd);
 
         JsonObject result = new JsonObject();
@@ -119,7 +119,7 @@ final class LoadGenRole {
         result.addProperty("errors", errors.get());
         result.addProperty("unknown", unknown.get());
         result.addProperty("observationFailures", observationFailures.get());
-        result.addProperty("measureNanos", measureNanos);
+        result.addProperty("measureNanos", measurement.measureNanos());
         result.add("resources", resources);
         if (config.soak) {
             com.google.gson.JsonArray samples = new com.google.gson.JsonArray();
@@ -142,7 +142,8 @@ final class LoadGenRole {
         result.addProperty("latencyBasis", config.openLoop ? "scheduled" : "send");
         long lagP99 = sendLag.getValueAtPercentile(99.0);
         result.addProperty("sendLagP99Micros", lagP99);
-        result.addProperty("loadgenBottleneck", config.openLoop && (gaveUp || lagP99 > BOTTLENECK_LAG_MICROS));
+        result.addProperty(
+                "loadgenBottleneck", config.openLoop && (measurement.gaveUp() || lagP99 > BOTTLENECK_LAG_MICROS));
         out.println(result);
         out.flush();
 
@@ -240,12 +241,13 @@ final class LoadGenRole {
         return measureNanos;
     }
 
-    private long runOpen(List<LoadConnection> connections) throws Exception {
+    private Measurement runOpen(List<LoadConnection> connections) throws Exception {
         double intervalNanos = 1e9 / config.rate;
         long start = System.nanoTime();
         long warmupEnd = start + config.warmup.toNanos();
         long measureEnd = warmupEnd + config.measure.toNanos();
         long measureBegin = warmupEnd;
+        boolean gaveUp = false;
         windowStart = measureBegin;
         windowEnd = measureEnd;
         for (long i = 0; ; i++) {
@@ -283,8 +285,10 @@ final class LoadGenRole {
         stopped.set(true);
         drain();
 
-        return Math.max(0, measureEnd - measureBegin);
+        return new Measurement(Math.max(0, measureEnd - measureBegin), gaveUp);
     }
+
+    private record Measurement(long measureNanos, boolean gaveUp) {}
 
     private void awaitServerReady(LoadConnection connection) throws Exception {
         long limit =
