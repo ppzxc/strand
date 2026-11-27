@@ -6,10 +6,24 @@ plugins {
   id("strand.java-comments")
 }
 
+val verifyPmdReports = tasks.register("verifyPmdReports") {
+  group = "verification"
+  dependsOn(gradle.includedBuild("build-logic").task(":verifyPmdReports"))
+}
+val pmdConventions = file("gradle/pmd.gradle")
+subprojects {
+  pluginManager.withPlugin("java") {
+    apply(from = pmdConventions)
+    val projectPmdReports = tasks.named("verifyPmdReports")
+    verifyPmdReports.configure { dependsOn(projectPmdReports) }
+  }
+}
+
 // build-logic의 TestKit 기능 테스트(호환성 검사, 의존성 0 검사)를 루트 check에 묶는다. JDK 25에서만 돌고 런타임 매트릭스에는 넣지 않는다.
 tasks.check {
   dependsOn(gradle.includedBuild("build-logic").task(":test"))
   dependsOn(gradle.includedBuild("build-logic").task(":spotlessCheck"))
+  dependsOn(verifyPmdReports)
 }
 
 // 런타임 매트릭스(CI의 JDK 8/11/17/21/25)가 실행할 테스트 모음. 모듈을 추가할 때 여기만 고친다.
