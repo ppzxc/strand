@@ -173,4 +173,20 @@ Focused verification after merging the current `ppzxc/spec-508` integration (inc
 
 The focused fresh run for the seeded models and TLS payload used `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.EndpointOutboxOrderTest' --tests 'io.github.ppzxc.strand.core.internal.EndpointTicketOrderTest' :strand-core:spotbugsTest :strand-core:verifyPmdReports :strand-nio:test --tests 'io.github.ppzxc.strand.nio.internal.TlsPassageTest' :strand-nio:spotbugsTest :strand-nio:verifyPmdReports --rerun-tasks --no-build-cache --console=plain`. It passed: 42 core and 124 NIO test SpotBugs findings, zero report errors, and zero P1 findings; PMD counts were 1,359/3,106/85 for core main/test/testFixtures and 1,657/5,125/630 for NIO. The analyzer policy tests also passed with `./gradlew :build-logic:test --tests 'SpotBugsCheckTest' --tests 'io.github.ppzxc.strand.quality.PolicyExceptionSuppressionRuleTest' --console=plain`.
 
+### Shared preparation transition
+
+The first capture identified two outer `ConnectionEngine` `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` locations in each transport: Netty `failPreparation` and `becomeReady` (initial lines 1,027 and 1,038), and NIO `failPreparation` and `becomeReady` (initial lines 695 and 706). The competing paths both used a boolean check followed by a write. A deterministic red race test reproduced two terminal callbacks and two preparation-slot releases with that check-then-set gate.
+
+Both engines now use the shared core-internal `PreparationState`: readiness or failure must win one atomic terminal compare-and-set, and preparation-slot release has its own atomic one-shot guard. Factory completion releases its task budget only after it wins activation; if failure wins, the prepared handler is disposed. The gate's production `finish()` and `releaseSlot()` methods are exercised by bounded two-contender races. The green tests observe one terminal winner, one slot callback, and no later duplicate release. No warning suppression or policy exception was added.
+
+Forced focused verification used `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.PreparationStateTest' :strand-core:spotbugsMain :strand-core:spotbugsTest :strand-core:verifyPmdReports :strand-netty:test --tests NettyConnectAttemptTest --tests NettyEngineFailureTest --tests NettyStrandPreparationFailureTest :strand-netty:spotbugsMain :strand-netty:spotbugsTest :strand-netty:verifyPmdReports :strand-nio:test --tests NioConnectAttemptTest --tests ConnectionEngineAttemptTest --tests ConnectionEngineFailureTest --tests OwnerShutdownBranchTest :strand-nio:spotbugsMain :strand-nio:spotbugsTest :strand-nio:verifyPmdReports --rerun-tasks --no-build-cache --console=plain`. It completed successfully. All six refreshed SpotBugs reports parsed with zero report errors or missing classes and zero P1 findings. The outer-engine stale-write findings were removed; remaining `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` findings are in transport loop/stream state and outgoing entries.
+
+| Module | SpotBugs main (P2) | SpotBugs test (P2) | Remaining main `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` | PMD main/test/testFixtures |
+|---|---:|---:|---:|---:|
+| `strand-core` | 3 (2) | 42 (31) | 0 | 1,359 / 3,106 / 85 |
+| `strand-netty` | 33 (26) | 151 (11) | 16 | 2,038 / 6,176 / — |
+| `strand-nio` | 30 (24) | 124 (2) | 14 | 1,655 / 5,125 / 630 |
+
+Neither `PreparationState.java` nor `PreparationStateTest.java` adds a PMD finding. The focused compiler logs also contain no Error Prone diagnostic for either new file. The remaining transport loop and outgoing-entry stale-write findings still need individual owner-thread review; this change resolves only the shared terminal-preparation race.
+
 The first capture is diagnostic evidence, not an allow-baseline. The captured totals predate the #514/#515 sources, and the full initial warning set has not been reduced to zero. A fresh full managed and consumer collection still needs to record those added sources and the remaining findings; the zero-unresolved-diagnostics acceptance criterion remains open.

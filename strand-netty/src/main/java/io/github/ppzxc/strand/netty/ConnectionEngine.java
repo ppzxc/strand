@@ -23,6 +23,7 @@ import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
+import io.github.ppzxc.strand.core.internal.PreparationState;
 import io.github.ppzxc.strand.core.internal.ReceiveProgress;
 import io.github.ppzxc.strand.core.internal.WriteQueueLimit;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
@@ -104,13 +105,12 @@ final class ConnectionEngine {
 
     private @Nullable Loop active;
     private PreparationStage stage;
-    private boolean preparing = true;
+    private final PreparationState preparation = new PreparationState();
     private static final long EARLY_REQUEST_OVERHEAD = 64;
 
     private final ArrayDeque<Event> earlyRequests = new ArrayDeque<>();
     private @Nullable Endpoint loopEndpoint;
 
-    private boolean preparingSlotHeld = true;
     private boolean releasedNotified;
     private long resolvedBytes;
     private final ArrayDeque<InetSocketAddress> pendingTargets = new ArrayDeque<>();
@@ -316,7 +316,7 @@ final class ConnectionEngine {
         try {
             loop.schedule(
                     () -> {
-                        if (active == null && preparing) {
+                        if (active == null && preparation.isPreparing()) {
                             PreparationDeadlineExceededException deadline = new PreparationDeadlineExceededException();
                             setupFailed(deadline);
                         }
@@ -574,10 +574,7 @@ final class ConnectionEngine {
     }
 
     private void releasePreparingSlot() {
-        if (preparingSlotHeld) {
-            preparingSlotHeld = false;
-            p.budgets.owner().release(Resource.PREPARING_CONNECTIONS, 1);
-        }
+        preparation.releaseSlot(() -> p.budgets.owner().release(Resource.PREPARING_CONNECTIONS, 1));
     }
 
     ResourceUsage usage(Resource resource) {
@@ -635,7 +632,7 @@ final class ConnectionEngine {
 
     void cancelAttempt() {
         runOnLoop(() -> {
-            if (!preparing) {
+            if (!preparation.isPreparing()) {
                 return;
             }
             if (active == null) {
@@ -882,7 +879,7 @@ final class ConnectionEngine {
     private final class CancelAttemptCommand implements Command {
         @Override
         public void execute(Loop loop) {
-            if (preparing) {
+            if (preparation.isPreparing()) {
                 ConnectionAttemptCancelledException cancelled = new ConnectionAttemptCancelledException();
                 loop.endCause = cancelled;
                 failPreparation(stage, cancelled);
@@ -953,12 +950,16 @@ final class ConnectionEngine {
                 loop.endpoint.close(ErrorCode.INTERNAL_ERROR);
                 return;
             }
-            if (!preparing || loop.closedSeen) {
+            if (!preparation.isPreparing() || loop.closedSeen) {
                 dispose(handler);
                 return;
             }
-            p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
-            activate(loop, handler.handler());
+            if (preparation.finish()) {
+                p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
+                publishReady(loop, handler.handler());
+            } else {
+                dispose(handler);
+            }
         }
 
         @Override
@@ -1023,23 +1024,12 @@ final class ConnectionEngine {
     }
 
     private void failPreparation(PreparationStage at, Throwable cause) {
-        if (preparing) {
-            preparing = false;
+        if (preparation.finish()) {
             dropEarlyRequests(true);
             confirmAttempt();
             releasePreparingSlot();
             PreparationFailure failure = new PreparationFailure(p.remoteAddress, at, cause);
             notifyFailed(failure);
-        }
-    }
-
-    private void becomeReady(Loop loop) {
-        if (preparing) {
-            preparing = false;
-            confirmAttempt();
-            releasePreparingSlot();
-            completeReleased();
-            notifyReady(loop);
         }
     }
 
@@ -1086,10 +1076,19 @@ final class ConnectionEngine {
         }
     }
 
-    private void activate(Loop loop, @Nullable RequestHandler handler) {
+    private void activate(final Loop loop, final @Nullable RequestHandler handler) {
+        if (preparation.finish()) {
+            publishReady(loop, handler);
+        }
+    }
+
+    private void publishReady(final Loop loop, final @Nullable RequestHandler handler) {
         activeHandler = handler;
         handlerPrepared = true;
-        becomeReady(loop);
+        confirmAttempt();
+        releasePreparingSlot();
+        completeReleased();
+        notifyReady(loop);
         Event early;
         while ((early = earlyRequests.poll()) != null) {
             p.budgets.release(Resource.PREPARATION_BYTES, earlyCost(early));
@@ -1102,7 +1101,7 @@ final class ConnectionEngine {
     }
 
     private boolean holdEarlyRequest(Event event) {
-        if (!preparing || !p.budgets.tryReserve(Resource.PREPARATION_BYTES, earlyCost(event))) {
+        if (!preparation.isPreparing() || !p.budgets.tryReserve(Resource.PREPARATION_BYTES, earlyCost(event))) {
             return false;
         }
         earlyRequests.add(event);
@@ -1517,7 +1516,7 @@ final class ConnectionEngine {
             if (next.isPresent()) {
                 limitNanos = next.getAsLong() - (p.nanoClock.getAsLong() - origin);
             }
-            if (preparing) {
+            if (preparation.isPreparing()) {
                 limitNanos = Math.min(limitNanos, p.preparationDeadlineAtNanos - p.nanoClock.getAsLong());
             }
             if (closedSeen) {
@@ -2005,7 +2004,7 @@ final class ConnectionEngine {
             finishDeadline = Saturating.add(p.nanoClock.getAsLong(), p.closeFinishNanos);
             closedSeen = true;
             closeReason = reason;
-            if (preparing) {
+            if (preparation.isPreparing()) {
                 PreparationStage at = isAuthenticationEnd(reason) ? PreparationStage.AUTHENTICATION : stage;
                 failPreparation(at, cause != null ? cause : new ConnectionEndedException(notice));
             }
@@ -2055,7 +2054,7 @@ final class ConnectionEngine {
         }
 
         private void checkPreparation() {
-            if (!preparing) {
+            if (!preparation.isPreparing()) {
                 return;
             }
             if (stage == PreparationStage.SECURITY
