@@ -27,6 +27,7 @@ dependencies {
 
 nullaway {
   onlyNullMarked = true
+  error()
   // @NullMarked가 없는 패키지는 OnlyNullMarked에서 검사 대상이 아니라 조용히 넘어간다. 누락을 오류로 만든다.
   requireExplicitNullMarking { error() }
 }

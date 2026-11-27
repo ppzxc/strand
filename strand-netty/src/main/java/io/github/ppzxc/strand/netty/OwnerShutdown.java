@@ -143,7 +143,7 @@ final class OwnerShutdown {
         boolean interrupted = false;
         for (; ; ) {
             List<NettyStrandConnection> toAbort = null;
-            @Nullable ShutdownResult fix = null;
+            ShutdownResult fix = null;
             boolean done = false;
             synchronized (lock) {
                 if (isTerminated()) {
