@@ -24,6 +24,29 @@ class RequiredErrorProneChecksTest {
   }
 
   @Test
+  fun `NullAway 오류는 경고 수집 중에도 main 컴파일을 실패시킨다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false).also { it.buildScript("0.0.1") }
+    f.source("p/package-info.java", "@org.jspecify.annotations.NullMarked\npackage p;\n")
+    f.source("p/NullReturn.java", "package p;\npublic class NullReturn { public String value() { return null; } }\n")
+
+    val result = f.fail("compileJava")
+
+    assertThat(result.output).contains("error: [NullAway]")
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
+  fun `javac 컴파일 오류는 경고 수집 중에도 컴파일을 실패시킨다`() {
+    val f = BuildFixture(dir, "strand.internal-conventions", usesCompatExtension = false).also { it.buildScript("0.0.1") }
+    f.source("p/Broken.java", "package p;\npublic class Broken { String value() { return 123; } }\n")
+
+    val result = f.fail("compileJava")
+
+    assertThat(result.output).contains("error: incompatible types")
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
   fun `내부 Java 컨벤션도 필수 Error Prone 검사를 실행한다`() {
     val f = BuildFixture(dir, "strand.internal-conventions", usesCompatExtension = false).also { it.buildScript("0.0.1") }
     f.source("p/ArrayComparison.java", "package p;\npublic class ArrayComparison { boolean same(String[] left, String[] right) { return left.equals(right); } }\n")

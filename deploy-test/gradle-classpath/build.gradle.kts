@@ -1,4 +1,3 @@
-import net.ltgt.gradle.errorprone.CheckSeverity
 import net.ltgt.gradle.errorprone.errorprone
 
 // strand 빌드와 분리된 외부 소비자. 입력은 -PstrandVersion(필수, 배포 버전이자 기대 버전)과
@@ -34,16 +33,9 @@ dependencies {
 apply(from = "../shared/errorprone.gradle.kts")
 
 tasks.withType<JavaCompile>().configureEach {
-  options.errorprone {
-    check("ArrayEquals", CheckSeverity.ERROR)
-    check("ArrayToString", CheckSeverity.ERROR)
-    check("EqualsIncompatibleType", CheckSeverity.ERROR)
-    check("EqualsHashCode", CheckSeverity.ERROR)
-    check("ModifyCollectionInEnhancedForLoop", CheckSeverity.ERROR)
-    check("ModifySourceCollectionInStream", CheckSeverity.ERROR)
-    check("NarrowCalculation", CheckSeverity.ERROR)
-    check("NarrowingCompoundAssignment", CheckSeverity.ERROR)
-  }
+  options.errorprone.argumentFiles.from(
+    layout.projectDirectory.file("../../build-logic/src/main/resources/errorprone/collection.cfg"),
+  )
 }
 
 application {

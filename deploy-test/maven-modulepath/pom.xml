@@ -60,6 +60,7 @@
         <configuration>
           <fork>true</fork>
           <release>11</release>
+          <showWarnings>true</showWarnings>
           <compilerArgs>
             <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
             <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
@@ -74,7 +75,9 @@
             <arg>-XDcompilePolicy=simple</arg>
             <arg>--should-stop=ifError=FLOW</arg>
             <arg>-Xlint:all</arg>
-            <arg>-Xplugin:ErrorProne -Xep:ArrayEquals:ERROR -Xep:ArrayToString:ERROR -Xep:EqualsIncompatibleType:ERROR -Xep:EqualsHashCode:ERROR -Xep:ModifyCollectionInEnhancedForLoop:ERROR -Xep:ModifySourceCollectionInStream:ERROR -Xep:NarrowCalculation:ERROR -Xep:NarrowingCompoundAssignment:ERROR</arg>
+            <arg>-Xmaxwarns</arg>
+            <arg>0</arg>
+            <arg>-Xplugin:ErrorProne @../../build-logic/src/main/resources/errorprone/collection.cfg</arg>
           </compilerArgs>
           <annotationProcessorPaths>
             <path>

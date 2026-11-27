@@ -7,20 +7,28 @@ import sys
 from pathlib import Path
 
 WARNING = re.compile(
-    r"(?:\[WARNING\] )?(?P<path>[^\s:]+\.java)"
+    r"^\s*(?:\[WARNING\] )?(?P<path>.+?\.java)"
     r"(?::(?P<gradle_line>\d+):|:\[(?P<maven_line>\d+),\d+\])\s*"
     r"(?:warning: )?\[(?P<rule>[^]]+)\] (?P<message>.*)$"
 )
 
 
-def parse_warnings(output: str, root: Path) -> set[str]:
+def parse_warnings(
+    output: str, root: Path, report_only_rules: frozenset[str] = frozenset()
+) -> set[str]:
     warnings = set()
     for line in output.splitlines():
-        is_diagnostic = "warning:" in line or ("[WARNING] " in line and ".java:[" in line)
+        is_diagnostic = (
+            line.lstrip().removeprefix("[WARNING] ").startswith("warning:")
+            or re.search(r"\.java:\d+: warning:", line)
+            or (line.startswith("[WARNING] ") and ".java:[" in line)
+        )
         match = WARNING.search(line)
         if not match:
             if is_diagnostic:
                 warnings.add(f"UNPARSED|{line.strip()}")
+            continue
+        if match.group("rule") in report_only_rules:
             continue
         path = Path(match.group("path"))
         try:
@@ -48,7 +56,16 @@ def main() -> int:
     if consumer not in baseline["consumers"]:
         print(f"no warning baseline entry for {consumer}", file=sys.stderr)
         return 2
-    actual = parse_warnings(Path(output_path).read_text(errors="replace"), root)
+    rules_file = root / "build-logic/src/main/resources/errorprone/new-warning-rules.txt"
+    report_only_rules = frozenset(
+        rule for line in rules_file.read_text().splitlines()
+        if (rule := line.split("#", 1)[0].strip())
+    )
+    output = Path(output_path).read_text(errors="replace")
+    if re.search(r"(?m)^(?:\[WARNING\] )?only showing the first \d+ warnings", output):
+        print(f"javac warnings were truncated for {consumer}", file=sys.stderr)
+        return 1
+    actual = parse_warnings(output, root, report_only_rules)
     expected = set(baseline["consumers"][consumer])
     if not matches_baseline(actual, expected):
         print(f"javac warning baseline mismatch for {consumer}", file=sys.stderr)
