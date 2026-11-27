@@ -6,6 +6,7 @@ import groovy.transform.CompileStatic
 import groovy.xml.XmlSlurper
 import java.lang.classfile.Attributes
 import java.lang.classfile.ClassFile
+import java.nio.file.Files
 
 buildscript {
   def plugin = project.extensions.getByType(VersionCatalogsExtension).named('libs').findPlugin('spotbugs').get().get()
@@ -53,10 +54,8 @@ sourceSets.configureEach { sourceSet ->
       outputLocation = report
     }
     doFirst { SpotBugsTask task ->
-      def file = task.reports.getByName('xml').outputLocation.get().asFile
-      if (file.exists() && !file.delete()) {
-        throw new GradleException("Could not delete stale SpotBugs report: ${file}")
-      }
+      Files.deleteIfExists(task.reports.getByName('xml').outputLocation.get().asFile.toPath())
+      Files.deleteIfExists(task.auxclasspathFile.get().asFile.toPath())
     }
   }
   def verify = tasks.register(sourceSet.getTaskName('verifySpotBugs', null), VerifySpotBugsReport) {
@@ -67,6 +66,7 @@ sourceSets.configureEach { sourceSet ->
     dependsOn(analysis)
   }
   analysis.configure { finalizedBy(verify) }
+  tasks.named('check') { dependsOn(verify) }
 }
 
 @CompileStatic
