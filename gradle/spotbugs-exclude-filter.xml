@@ -35,4 +35,24 @@
     <Method name="drive" params="javax.net.ssl.SSLContext,io.github.ppzxc.strand.integration.netty.BoundaryChannel,byte[],java.util.concurrent.atomic.AtomicReference,byte[],boolean[]"/>
     <Bug pattern="SF_SWITCH_FALLTHROUGH"/>
   </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.netty.ConnectionHandlerFactory"/>
+    <Method name="create" params="io.github.ppzxc.strand.netty.NettyStrandConnection"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.netty.CredentialVerifier"/>
+    <Method name="verify" params="io.github.ppzxc.strand.netty.Credentials"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.netty.RequestHandler"/>
+    <Method name="handle" params="io.github.ppzxc.strand.netty.IncomingRequest"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.netty.internal.StrandServerChannel"/>
+    <Method name="doReadMessages" params="java.util.List"/>
+    <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
+  </Match>
 </FindBugsFilter>

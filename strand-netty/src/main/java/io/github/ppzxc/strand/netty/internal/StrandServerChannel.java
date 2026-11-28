@@ -1,12 +1,21 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
+import java.io.IOException;
 import java.nio.channels.SocketChannel;
 import java.util.List;
 
 public final class StrandServerChannel extends NioServerSocketChannel {
     @Override
-    protected int doReadMessages(final List<Object> buf) throws Exception {
+    @SuppressWarnings("THROWS_METHOD_THROWS_RUNTIMEEXCEPTION")
+    @PolicyException(
+            rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
+            reason =
+                    "After closing an accepted socket, the channel rethrows the original runtime failure so Netty preserves its event-loop failure semantics; wrapping or swallowing it changes behavior.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    protected int doReadMessages(final List<Object> buf) throws IOException {
         final SocketChannel accepted = javaChannel().accept();
         if (accepted == null) {
             return 0;
