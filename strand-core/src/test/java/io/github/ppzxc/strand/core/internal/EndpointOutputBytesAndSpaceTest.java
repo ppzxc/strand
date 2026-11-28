@@ -35,7 +35,7 @@ class EndpointOutputBytesAndSpaceTest {
         final long total = Frames.preface().length + Frames.hello(EndpointConfig.defaults()).length;
         assertThat(client.pendingOutputBytes()).isEqualTo(total);
 
-        final EndpointOutput first = client.nextOutput();
+        final EndpointOutput first = Drive.nextOutput(client);
         client.outputProgress(first.id(), 3);
         assertThat(client.pendingOutputBytes()).isEqualTo(total - 3);
 

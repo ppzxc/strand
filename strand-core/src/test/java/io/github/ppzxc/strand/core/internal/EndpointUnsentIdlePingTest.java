@@ -62,7 +62,7 @@ class EndpointUnsentIdlePingTest {
     void anyOutputProgressCountsTheDeadlineAgain() {
         final Endpoint server = blockedWithIdlePingQueued();
         Drive.advance(server, 900);
-        final EndpointOutput head = server.nextOutput();
+        final EndpointOutput head = Drive.nextOutput(server);
         server.outputProgress(head.id(), 1);
 
         assertThat(server.nextDeadline()).isEqualTo(OptionalLong.of(2401));
@@ -78,7 +78,7 @@ class EndpointUnsentIdlePingTest {
         final Endpoint server = blockedWithIdlePingQueued();
         for (int i = 0; i < 20; i++) {
             Drive.advance(server, 900);
-            final EndpointOutput head = server.nextOutput();
+            final EndpointOutput head = Drive.nextOutput(server);
             assertThat(head).isNotNull();
             server.outputProgress(head.id(), 1);
             assertThat(Drive.drainEvents(server)).isEmpty();
@@ -89,7 +89,7 @@ class EndpointUnsentIdlePingTest {
     void theAckWaitOfAHandedOffIdlePingStartsAtHandOff() {
         final Endpoint server = blockedWithIdlePingQueued();
         Drive.advance(server, 900);
-        final EndpointOutput ping = server.nextOutput();
+        final EndpointOutput ping = Drive.nextOutput(server);
         server.outputProgress(ping.id(), ping.bytes().length);
 
         assertThat(server.nextDeadline()).isEqualTo(OptionalLong.of(2401));

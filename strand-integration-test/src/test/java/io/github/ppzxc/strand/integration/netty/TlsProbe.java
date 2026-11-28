@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.integration.netty;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
@@ -210,6 +211,13 @@ final class TlsProbe {
         }
     }
 
+    @SuppressWarnings("SF_SWITCH_FALLTHROUGH")
+    @PolicyException(
+            rule = "SF_SWITCH_FALLTHROUGH",
+            reason =
+                    "SpotBugs 4.10.5 reports fall-through although NEED_TASK, NEED_WRAP, and NEED_UNWRAP each end with break and default throws; the Java control flow has no case fall-through.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static int[] drive(
             final SSLContext context,
             final BoundaryChannel channel,

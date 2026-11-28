@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.core.internal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.WeakHashMap;
 
@@ -56,6 +57,10 @@ final class Drive {
 
     static List<Event> drainEvents(final Endpoint endpoint) {
         return driver(endpoint).takeEvents();
+    }
+
+    static EndpointOutput nextOutput(final Endpoint endpoint) {
+        return Objects.requireNonNull(endpoint.nextOutput(), "test expected an endpoint output");
     }
 
     static void advance(final Endpoint endpoint, final long ms) {

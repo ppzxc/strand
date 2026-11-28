@@ -108,7 +108,7 @@ class AuthIntegrationTest {
     void anonymousEstablishmentCompletesBetweenRealEndpoints(final Transport transport) throws Exception {
         try (TcpServer server = TcpServer.start(transport, type -> Fixtures.STATUS_OK);
                 Peer client = Peer.connect(transport, server.port(), null)) {
-            client.authenticated();
+            assertThat(client.authenticated()).isEmpty();
 
             final RequestResult result = client.request(APPLICATION_TYPE, Fixtures.payload("hello"))
                     .result()

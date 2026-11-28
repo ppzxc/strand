@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.nio.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -95,6 +96,12 @@ public final class ControlledPassage implements Passage {
     private int readChunkBytes = Integer.MAX_VALUE;
     private byte[] unreadChunk = new byte[0];
 
+    @SuppressWarnings("EI_EXPOSE_REP2")
+    @PolicyException(
+            rule = "EI_EXPOSE_REP2",
+            reason = "This wrapper retains and delegates to the exact active Passage supplied by the test harness.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public ControlledPassage(final Passage delegate) {
         this.delegate = delegate;
     }

@@ -86,7 +86,7 @@ class EndpointResponseBeforeHandoffTest {
     void responseAndResetToRequestBeingWrittenAreDiscardedAndWritingContinues() {
         final Endpoint server = openServer();
         final long ticket = server.request(REQUEST_TYPE, new byte[0]);
-        final EndpointOutput request = server.nextOutput();
+        final EndpointOutput request = Drive.nextOutput(server);
         server.outputProgress(request.id(), 1);
         assertThat(server.requestState(ticket)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
 
@@ -95,7 +95,7 @@ class EndpointResponseBeforeHandoffTest {
 
         assertThat(Drive.drainEvents(server)).isEmpty();
         assertThat(server.openStreamCount()).isEqualTo(1);
-        final EndpointOutput rest = server.nextOutput();
+        final EndpointOutput rest = Drive.nextOutput(server);
         assertThat(rest.id()).isEqualTo(request.id());
         server.outputProgress(rest.id(), rest.length() - 1);
 

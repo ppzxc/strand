@@ -22,6 +22,32 @@ class JavaStyleRulesTest {
     }
 
     @Test
+    void allowsMarkdownJavadocsOnPublicApiDeclarations() {
+        assertEquals(
+                0,
+                violations(
+                        "strand-api/src/main/java/p/Sample.java",
+                        "package p;\n"
+                                + "/// Public sample API.\n"
+                                + "public class Sample {\n"
+                                + "  /// Returns a value.\n"
+                                + "  public String value() { return \"ok\"; }\n"
+                                + "}\n"));
+    }
+
+    @Test
+    void rejectsMarkdownJavadocsOnPackagePrivateDeclarations() {
+        assertEquals(
+                1,
+                violations(
+                        "Sample.java",
+                        "public class Sample {\n"
+                                + "  /// Internal helper.\n"
+                                + "  void helper() {}\n"
+                                + "}\n"));
+    }
+
+    @Test
     void rejectsImplementationCommentsAndSpotlessToggles() {
         assertEquals(1, violations("Sample.java", "public class Sample { // TODO\n}\n"));
         assertEquals(

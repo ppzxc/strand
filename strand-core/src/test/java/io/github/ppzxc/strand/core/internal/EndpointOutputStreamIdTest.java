@@ -9,10 +9,10 @@ class EndpointOutputStreamIdTest {
     @Test
     void anApplicationFrameOutputReportsItsStreamAndControlOutputsReportNone() {
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());
-        final EndpointOutput preface = client.nextOutput();
+        final EndpointOutput preface = Drive.nextOutput(client);
         assertThat(preface.applicationStreamId()).isZero();
         client.outputProgress(preface.id(), preface.length());
-        final EndpointOutput hello = client.nextOutput();
+        final EndpointOutput hello = Drive.nextOutput(client);
         assertThat(hello.applicationStreamId()).isZero();
     }
 
@@ -20,7 +20,7 @@ class EndpointOutputStreamIdTest {
     void aRequestFrameReportsTheStreamItOpens() {
         final Endpoint server = openServer();
         server.request(257, new byte[0]);
-        final EndpointOutput request = server.nextOutput();
+        final EndpointOutput request = Drive.nextOutput(server);
 
         assertThat(request.applicationStreamId()).isEqualTo(2);
     }
@@ -29,11 +29,11 @@ class EndpointOutputStreamIdTest {
     void theResetOfThatStreamIsNotAnApplicationFrame() {
         final Endpoint server = openServer();
         final long ticket = server.request(257, new byte[0]);
-        final EndpointOutput request = server.nextOutput();
+        final EndpointOutput request = Drive.nextOutput(server);
         server.outputProgress(request.id(), 1);
         server.cancelRequest(ticket);
         server.outputProgress(request.id(), request.length() - 1);
-        final EndpointOutput reset = server.nextOutput();
+        final EndpointOutput reset = Drive.nextOutput(server);
 
         assertThat(reset).isNotNull();
         assertThat(reset.applicationStreamId()).isZero();

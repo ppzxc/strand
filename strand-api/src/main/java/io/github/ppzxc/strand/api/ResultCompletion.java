@@ -9,6 +9,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
+/// Completes a result and dispatches its registered observations.
 public final class ResultCompletion<T> implements Result<T> {
     private final Executor defaultExecutor;
     private final ObservationBudget connectionBudget;
@@ -18,6 +19,7 @@ public final class ResultCompletion<T> implements Result<T> {
     private @Nullable T value;
     private boolean done;
 
+    /// Creates a result using connection and owner observation budgets.
     public ResultCompletion(
             final Executor defaultExecutor,
             final ObservationBudget connectionBudget,
@@ -25,6 +27,7 @@ public final class ResultCompletion<T> implements Result<T> {
         this(defaultExecutor, connectionBudget, ownerBudget, null);
     }
 
+    /// Creates a result with optional dedicated observation capacity.
     public ResultCompletion(
             final Executor defaultExecutor,
             final ObservationBudget connectionBudget,
@@ -52,6 +55,7 @@ public final class ResultCompletion<T> implements Result<T> {
         return null;
     }
 
+    /// Completes the result once and returns whether this call won the completion.
     @SuppressWarnings("EmptyCatch")
     public boolean complete(final T result) {
         Objects.requireNonNull(result);
@@ -73,11 +77,13 @@ public final class ResultCompletion<T> implements Result<T> {
         return true;
     }
 
+    /// Returns whether the result has completed.
     @Override
     public synchronized boolean isDone() {
         return done;
     }
 
+    /// Returns the completed value, or throws if the result is still pending.
     @Override
     public synchronized T resultNow() {
         if (!done) throw new IllegalStateException("result is not complete");
@@ -96,11 +102,13 @@ public final class ResultCompletion<T> implements Result<T> {
         listener.accept(current);
     }
 
+    /// Registers an observer on the default executor.
     @Override
     public Observation observe(final Consumer<? super T> observer) {
         return observe(defaultExecutor, observer);
     }
 
+    /// Registers an observer on the given executor and returns its completion handle.
     @Override
     public Observation observe(final Executor executor, final Consumer<? super T> observer) {
         Objects.requireNonNull(executor);
@@ -131,11 +139,13 @@ public final class ResultCompletion<T> implements Result<T> {
         return observation;
     }
 
+    /// Allows a listener registration to be cancelled while the result is pending.
     public interface Listening {
 
         void cancel();
     }
 
+    /// Registers a synchronous listener and returns a handle that can cancel it.
     @SuppressWarnings("EmptyCatch")
     public Listening listen(final Consumer<? super T> listener) {
         Objects.requireNonNull(listener);
@@ -160,6 +170,7 @@ public final class ResultCompletion<T> implements Result<T> {
         };
     }
 
+    /// Returns a completion stage whose listener runs on the given executor.
     @Override
     @SuppressWarnings("FutureReturnValueIgnored")
     public CompletionStage<T> toCompletionStage(final Executor executor) {

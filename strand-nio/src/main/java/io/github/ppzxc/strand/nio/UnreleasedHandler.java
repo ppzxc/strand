@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.nio;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/// Holds a prepared handler until its owner claims it or releases it.
 public final class UnreleasedHandler {
     private final PreparedHandler prepared;
     private final UnreleasedHandlers registry;
@@ -16,6 +17,7 @@ public final class UnreleasedHandler {
         this.releaseReservation = releaseReservation;
     }
 
+    /// Claims the prepared handler once and releases its reservation.
     public Optional<PreparedHandler> claim() {
         if (!claimed.compareAndSet(false, true)) {
             return Optional.empty();

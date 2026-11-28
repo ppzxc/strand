@@ -14,7 +14,7 @@ class EndpointPartialRequestCertaintyTest {
         connect(client, server);
 
         client.request(257, new byte[] {1, 2, 3});
-        final EndpointOutput request = client.nextOutput();
+        final EndpointOutput request = Drive.nextOutput(client);
         final int firstPart = 5;
         deliver(client, server, request, 0, firstPart);
 
@@ -37,7 +37,7 @@ class EndpointPartialRequestCertaintyTest {
         connect(client, server);
 
         client.request(257, new byte[] {1, 2, 3});
-        final EndpointOutput request = client.nextOutput();
+        final EndpointOutput request = Drive.nextOutput(client);
         deliver(client, server, request, 0, 5);
 
         client.disconnect();
@@ -54,7 +54,7 @@ class EndpointPartialRequestCertaintyTest {
         connect(client, server);
 
         client.request(257, new byte[] {1, 2, 3});
-        final EndpointOutput request = client.nextOutput();
+        final EndpointOutput request = Drive.nextOutput(client);
         deliver(client, server, request, 0, 5);
 
         client.close(ErrorCode.NO_ERROR);
@@ -88,7 +88,7 @@ class EndpointPartialRequestCertaintyTest {
         connect(client, server);
 
         client.request(257, new byte[] {1, 2, 3});
-        final EndpointOutput request = client.nextOutput();
+        final EndpointOutput request = Drive.nextOutput(client);
         deliver(client, server, request, 0, request.length());
 
         client.close(ErrorCode.INTERNAL_ERROR);

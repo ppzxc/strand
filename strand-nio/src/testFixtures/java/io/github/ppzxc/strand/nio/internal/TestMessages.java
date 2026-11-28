@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.WeakHashMap;
 
 public final class TestMessages {
@@ -84,7 +85,10 @@ public final class TestMessages {
     }
 
     public static OutboundMessage firstMessage() {
-        return Endpoint.client(EndpointConfig.defaults()).nextOutput().message();
+        return Objects.requireNonNull(
+                        Endpoint.client(EndpointConfig.defaults()).nextOutput(),
+                        "fresh client emits its connection preface")
+                .message();
     }
 
     public static List<OutboundMessage> largeRequests() {

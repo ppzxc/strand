@@ -2883,7 +2883,9 @@ class EndpointTest {
     void configMaxFrameSizeAcceptsTheLowerBoundAndRejectsBelowIt() {
         final EndpointConfig defaults = EndpointConfig.defaults();
 
-        assertThatThrownBy(() -> defaults.maxFrameSize(MIN_MAX_FRAME_SIZE - 1))
+        assertThatThrownBy(() -> assertThat(
+                                defaults.maxFrameSize(MIN_MAX_FRAME_SIZE - 1).maxFrameSize())
+                        .isEqualTo(MIN_MAX_FRAME_SIZE - 1))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("16384");
         assertThat(defaults.maxFrameSize(MIN_MAX_FRAME_SIZE).maxFrameSize()).isEqualTo(MIN_MAX_FRAME_SIZE);
@@ -2893,18 +2895,43 @@ class EndpointTest {
     void configRejectsOutOfRangeValues() {
         final EndpointConfig defaults = EndpointConfig.defaults();
 
-        assertThatThrownBy(() -> defaults.maxFrameSize(10)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.maxConcurrentStreams(-1)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.ackTimeoutMs(0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.authTimeoutMs(0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.idleIntervalMs(-1)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.nextStreamId(0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.maxFrameSize(1_048_577)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.maxConcurrentStreams(0x1_0000_0000L))
+        assertThatThrownBy(() ->
+                        assertThat(defaults.maxFrameSize(10).maxFrameSize()).isEqualTo(10L))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.ackTimeoutMs(Long.MAX_VALUE)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.authTimeoutMs(Long.MAX_VALUE)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> defaults.idleIntervalMs(Long.MAX_VALUE)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> assertThat(defaults.maxConcurrentStreams(-1).maxConcurrentStreams())
+                        .isEqualTo(-1L))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() ->
+                        assertThat(defaults.ackTimeoutMs(0).ackTimeoutMs()).isEqualTo(0L))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() ->
+                        assertThat(defaults.authTimeoutMs(0).authTimeoutMs()).isEqualTo(0L))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() ->
+                        assertThat(defaults.idleIntervalMs(-1).idleIntervalMs()).isEqualTo(-1L))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() ->
+                        assertThat(defaults.nextStreamId(0).firstStreamId(1)).isEqualTo(0L))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> assertThat(defaults.maxFrameSize(1_048_577).maxFrameSize())
+                        .isEqualTo(1_048_577L))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> assertThat(
+                                defaults.maxConcurrentStreams(0x1_0000_0000L).maxConcurrentStreams())
+                        .isEqualTo(0x1_0000_0000L))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                        () -> assertThat(defaults.ackTimeoutMs(Long.MAX_VALUE).ackTimeoutMs())
+                                .isEqualTo(Long.MAX_VALUE))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                        () -> assertThat(defaults.authTimeoutMs(Long.MAX_VALUE).authTimeoutMs())
+                                .isEqualTo(Long.MAX_VALUE))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                        () -> assertThat(defaults.idleIntervalMs(Long.MAX_VALUE).idleIntervalMs())
+                                .isEqualTo(Long.MAX_VALUE))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

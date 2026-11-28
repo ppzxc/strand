@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 
+/// Describes whether shutdown completed or reached its deadline.
 public final class ShutdownResult implements Serializable {
     private static final long serialVersionUID = 1L;
     private final ShutdownKind kind;
@@ -19,18 +20,22 @@ public final class ShutdownResult implements Serializable {
         this.remaining = Collections.unmodifiableMap(snapshot);
     }
 
+    /// Creates a result for shutdown completed before its deadline.
     public static ShutdownResult completed() {
         return new ShutdownResult(ShutdownKind.COMPLETED, Collections.emptyMap());
     }
 
+    /// Creates a result with the resources still reserved at the deadline.
     public static ShutdownResult deadlineExceeded(final Map<Resource, Long> remaining) {
         return new ShutdownResult(ShutdownKind.DEADLINE_EXCEEDED, remaining);
     }
 
+    /// Returns whether shutdown completed or exceeded its deadline.
     public ShutdownKind kind() {
         return kind;
     }
 
+    /// Returns a snapshot of resources that remained reserved at shutdown.
     public Map<Resource, Long> remainingResources() {
         return remaining;
     }

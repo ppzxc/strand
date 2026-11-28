@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.nio.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -21,10 +22,22 @@ public final class InMemoryPassage implements Passage {
             this.second = second;
         }
 
+        @SuppressWarnings("EI_EXPOSE_REP")
+        @PolicyException(
+                rule = "EI_EXPOSE_REP",
+                reason = "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         public InMemoryPassage first() {
             return first;
         }
 
+        @SuppressWarnings("EI_EXPOSE_REP")
+        @PolicyException(
+                rule = "EI_EXPOSE_REP",
+                reason = "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         public InMemoryPassage second() {
             return second;
         }

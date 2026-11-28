@@ -23,6 +23,7 @@ public final class MinimumProgressSpace {
         this.tlsControl = tlsControl;
     }
 
+    /// Creates a non-negative per-resource progress reservation.
     public static MinimumProgressSpace of(
             final long frame,
             final long control,
@@ -36,6 +37,7 @@ public final class MinimumProgressSpace {
         return new MinimumProgressSpace(frame, control, result, plaintext, ciphertext, tlsControl);
     }
 
+    /// Returns the required progress reservation for a resource.
     public long get(final Resource resource) {
         switch (resource) {
             case FRAME_ASSEMBLY_BYTES:

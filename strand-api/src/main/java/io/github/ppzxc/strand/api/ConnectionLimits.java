@@ -40,10 +40,12 @@ public final class ConnectionLimits {
         }
     }
 
+    /// Creates a builder for per-connection resource limits.
     public static Builder builder() {
         return new Builder();
     }
 
+    /// Builds immutable resource limits for one connection.
     public static final class Builder extends LimitBuilder<Builder> {
         @Override
         Builder self() {

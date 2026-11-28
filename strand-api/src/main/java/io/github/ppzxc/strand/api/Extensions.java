@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 
+/// Encodes optional request fields and returns defensive copies of their values.
 public final class Extensions {
     private final Map<Integer, byte[]> values;
 
@@ -15,10 +16,12 @@ public final class Extensions {
         this.values = Collections.unmodifiableMap(values);
     }
 
+    /// Creates a builder for extension values.
     public static Builder builder() {
         return new Builder();
     }
 
+    /// Encodes the extension values in tag order.
     public byte[] toWire() {
         final TreeMap<Integer, byte[]> sorted = new TreeMap<>(values);
         int size = 0;
@@ -37,6 +40,7 @@ public final class Extensions {
         return out;
     }
 
+    /// Parses extension values from their wire representation.
     public static Extensions fromWire(final byte[] wire) {
         Objects.requireNonNull(wire, "wire");
         final Builder builder = builder();
@@ -55,11 +59,13 @@ public final class Extensions {
         return builder.build();
     }
 
+    /// Returns a copy of the value for a tag, if present.
     public Optional<byte[]> get(final int tag) {
         final byte[] value = values.get(tag);
         return value == null ? Optional.empty() : Optional.of(value.clone());
     }
 
+    /// Collects and validates extension values before encoding.
     public static final class Builder {
         private final Map<Integer, byte[]> values = new HashMap<>();
 
