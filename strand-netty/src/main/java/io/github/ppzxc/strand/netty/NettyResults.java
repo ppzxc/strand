@@ -8,7 +8,7 @@ import java.util.Objects;
 public final class NettyResults {
     private NettyResults() {}
 
-    public static Future<RequestResult> toFuture(Result<RequestResult> result) {
+    public static Future<RequestResult> toFuture(final Result<RequestResult> result) {
         Objects.requireNonNull(result);
         if (!(result instanceof LoopBoundResult)) {
             throw new IllegalArgumentException("not a result of a Netty strand request");

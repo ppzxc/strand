@@ -37,31 +37,32 @@ final class NettyServerRig implements AutoCloseable {
 
     private java.util.concurrent.CountDownLatch gateRelease;
 
-    NettyServerRig(RequestHandler handler) throws Exception {
+    NettyServerRig(final RequestHandler handler) throws Exception {
         this(handler, null);
     }
 
-    NettyServerRig(RequestHandler handler, java.util.function.UnaryOperator<Executor> wrapExecutor) throws Exception {
-        EndpointConfig config = EndpointConfig.defaults()
+    NettyServerRig(final RequestHandler handler, final java.util.function.UnaryOperator<Executor> wrapExecutor)
+            throws Exception {
+        final EndpointConfig config = EndpointConfig.defaults()
                 .knownTypes(Collections.singleton(AppFixture.TYPE))
                 .maxConcurrentStreams(8)
                 .ackTimeoutMs(HOUR_MS)
                 .idleIntervalMs(HOUR_MS * 24);
         owner = new OwnerBudgets(fixture.limits);
-        ConnectionBudgets budgets = owner.newConnection(fixture.limits);
-        ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
+        final ConnectionBudgets budgets = owner.newConnection(fixture.limits);
+        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
         if (ConnectionEngine.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
         listener = ServerSocketChannel.open();
         listener.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
-        int port = ((InetSocketAddress) listener.getLocalAddress()).getPort();
+        final int port = ((InetSocketAddress) listener.getLocalAddress()).getPort();
         socket = new Socket(InetAddress.getLoopbackAddress(), port);
-        SocketChannel accepted = listener.accept();
+        final SocketChannel accepted = listener.accept();
         channel = new NettyRig.LimitedChannel(accepted);
         channel.config().setTcpNoDelay(true);
-        Executor executor = wrapExecutor == null ? fixture.executor : wrapExecutor.apply(fixture.executor);
-        ConnectionParams params = new ConnectionParams(
+        final Executor executor = wrapExecutor == null ? fixture.executor : wrapExecutor.apply(fixture.executor);
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.SERVER,
                 config,
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), socket.getLocalPort()),
@@ -94,17 +95,17 @@ final class NettyServerRig implements AutoCloseable {
         awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
     }
 
-    long peerRequest(byte[] body) {
-        long[] ticket = new long[1];
+    long peerRequest(final byte[] body) {
+        final long[] ticket = new long[1];
         peer.run(endpoint -> ticket[0] = endpoint.request(AppFixture.TYPE, body));
         return ticket[0];
     }
 
-    void peerCancel(long ticket) {
+    void peerCancel(final long ticket) {
         peer.run(endpoint -> endpoint.cancelRequest(ticket));
     }
 
-    void writeCapacity(long bytes) {
+    void writeCapacity(final long bytes) {
         channel.capacity(bytes);
     }
 
@@ -113,8 +114,8 @@ final class NettyServerRig implements AutoCloseable {
     }
 
     void closeGate() throws InterruptedException {
-        java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
-        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
         gateRelease = release;
         loop.execute(() -> {
             entered.countDown();
@@ -130,18 +131,18 @@ final class NettyServerRig implements AutoCloseable {
     }
 
     void openGate() {
-        java.util.concurrent.CountDownLatch release = gateRelease;
+        final java.util.concurrent.CountDownLatch release = gateRelease;
         gateRelease = null;
         if (release != null) {
             release.countDown();
         }
     }
 
-    long used(Resource resource) {
+    long used(final Resource resource) {
         return connection.resourceUsage(resource).current();
     }
 
-    static void awaitTrue(BooleanSupplier condition) throws Exception {
+    static void awaitTrue(final BooleanSupplier condition) throws Exception {
         NettyRig.awaitTrue(condition);
     }
 

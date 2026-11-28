@@ -40,8 +40,8 @@ class NettyOutputReferenceReturnTest {
     void outgoingBytesStayReservedWhileTheFrameOfACancelledRequestIsPartiallyWrittenThenReturnOnce() throws Exception {
         client = NettyRig.client();
         client.writeCapacity(50);
-        long stalls = client.stalls();
-        RequestHandle handle = client.connection.request(Request.of(NettyRig.TYPE, BODY));
+        final long stalls = client.stalls();
+        final RequestHandle handle = client.connection.request(Request.of(NettyRig.TYPE, BODY));
         NettyRig.awaitTrue(() -> client.stalls() > stalls);
 
         handle.cancel();
@@ -63,8 +63,8 @@ class NettyOutputReferenceReturnTest {
     void outgoingBytesReturnWhenTheFrameIsWithdrawnBeforeAnyByteWasWritten() throws Exception {
         client = NettyRig.client();
         client.writeCapacity(0);
-        long stalls = client.stalls();
-        RequestHandle handle = client.connection.request(Request.of(NettyRig.TYPE, BODY));
+        final long stalls = client.stalls();
+        final RequestHandle handle = client.connection.request(Request.of(NettyRig.TYPE, BODY));
         NettyRig.awaitTrue(() -> client.stalls() > stalls);
 
         handle.cancel();
@@ -80,8 +80,8 @@ class NettyOutputReferenceReturnTest {
     void outgoingBytesOfAPartiallyWrittenFrameReturnWhenTheConnectionEndsNotBefore() throws Exception {
         client = NettyRig.client();
         client.writeCapacity(50);
-        long stalls = client.stalls();
-        RequestHandle handle = client.connection.request(Request.of(NettyRig.TYPE, BODY));
+        final long stalls = client.stalls();
+        final RequestHandle handle = client.connection.request(Request.of(NettyRig.TYPE, BODY));
         NettyRig.awaitTrue(() -> client.stalls() > stalls);
         handle.cancel();
         NettyRig.awaitTrue(() -> handle.result().isDone());
@@ -98,10 +98,10 @@ class NettyOutputReferenceReturnTest {
     void cancellingARequestWhoseFrameIsQueuedBehindAPartiallyWrittenOneReturnsItsBytesAtOnce() throws Exception {
         client = NettyRig.client();
         client.writeCapacity(50);
-        long stalls = client.stalls();
-        RequestHandle writing = client.connection.request(Request.of(NettyRig.TYPE, BODY));
+        final long stalls = client.stalls();
+        final RequestHandle writing = client.connection.request(Request.of(NettyRig.TYPE, BODY));
         NettyRig.awaitTrue(() -> client.stalls() > stalls);
-        RequestHandle queued = client.connection.request(Request.of(NettyRig.TYPE, BODY));
+        final RequestHandle queued = client.connection.request(Request.of(NettyRig.TYPE, BODY));
         NettyRig.awaitTrue(() -> client.used(Resource.OUTGOING_REQUESTS) == 2);
 
         queued.cancel();
@@ -113,22 +113,22 @@ class NettyOutputReferenceReturnTest {
         assertThat(writing.result().isDone()).isFalse();
     }
 
-    private IncomingRequest receiveOne(BlockingQueue<IncomingRequest> received) throws Exception {
+    private IncomingRequest receiveOne(final BlockingQueue<IncomingRequest> received) throws Exception {
         server.peerRequest(new byte[] {1});
-        IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(request).isNotNull();
         return request;
     }
 
     @Test
     void responseBytesStayReservedUntilTheAcceptedResponseFrameIsFullyWritten() throws Exception {
-        BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
+        final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
         server = new NettyServerRig(received::add);
-        IncomingRequest request = receiveOne(received);
+        final IncomingRequest request = receiveOne(received);
         server.writeCapacity(30);
-        long stalls = server.stalls();
+        final long stalls = server.stalls();
 
-        Result<ResponseAcceptance> acceptance = request.respond(Status.OK, BODY);
+        final Result<ResponseAcceptance> acceptance = request.respond(Status.OK, BODY);
         NettyServerRig.awaitTrue(() -> server.stalls() > stalls);
 
         assertThat(acceptance.resultNow().kind()).isEqualTo(AcceptanceKind.ACCEPTED);
@@ -144,12 +144,12 @@ class NettyOutputReferenceReturnTest {
 
     @Test
     void responseBytesOfAFrameThatNeverGotWrittenReturnWhenTheConnectionEnds() throws Exception {
-        BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
+        final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
         server = new NettyServerRig(received::add);
-        IncomingRequest request = receiveOne(received);
+        final IncomingRequest request = receiveOne(received);
         server.writeCapacity(0);
-        long stalls = server.stalls();
-        Result<ResponseAcceptance> acceptance = request.respond(Status.OK, BODY);
+        final long stalls = server.stalls();
+        final Result<ResponseAcceptance> acceptance = request.respond(Status.OK, BODY);
         NettyServerRig.awaitTrue(() -> server.stalls() > stalls);
         assertThat(acceptance.resultNow().kind()).isEqualTo(AcceptanceKind.ACCEPTED);
         assertThat(server.used(Resource.RESPONSE_BYTES)).isEqualTo(BODY.length);
@@ -163,15 +163,15 @@ class NettyOutputReferenceReturnTest {
 
     @Test
     void responseBytesOfAFrameQueuedBehindTheOneBeingWrittenReturnWhenTheConnectionEnds() throws Exception {
-        BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
+        final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
         server = new NettyServerRig(received::add);
-        IncomingRequest first = receiveOne(received);
-        IncomingRequest second = receiveOne(received);
+        final IncomingRequest first = receiveOne(received);
+        final IncomingRequest second = receiveOne(received);
         server.writeCapacity(0);
-        long stalls = server.stalls();
+        final long stalls = server.stalls();
         first.respond(Status.OK, BODY);
         NettyServerRig.awaitTrue(() -> server.stalls() > stalls);
-        Result<ResponseAcceptance> queued = second.respond(Status.OK, BODY);
+        final Result<ResponseAcceptance> queued = second.respond(Status.OK, BODY);
         NettyServerRig.awaitTrue(queued::isDone);
         assertThat(server.used(Resource.RESPONSE_BYTES)).isEqualTo(2L * BODY.length);
 
@@ -187,12 +187,12 @@ class NettyOutputReferenceReturnTest {
         private final Queue<Runnable> held = new ArrayDeque<>();
         private volatile boolean holding;
 
-        HeldExecutor(Executor delegate) {
+        HeldExecutor(final Executor delegate) {
             this.delegate = delegate;
         }
 
         @Override
-        public void execute(Runnable task) {
+        public void execute(final Runnable task) {
             if (holding) {
                 synchronized (held) {
                     held.add(task);
@@ -222,14 +222,14 @@ class NettyOutputReferenceReturnTest {
 
     @Test
     void receivedBytesStayReservedWhileAQueuedHandlerTaskStillHoldsTheBodyEvenAfterTheRequestEnded() throws Exception {
-        AtomicInteger started = new AtomicInteger();
-        HeldExecutor[] executor = new HeldExecutor[1];
+        final AtomicInteger started = new AtomicInteger();
+        final HeldExecutor[] executor = new HeldExecutor[1];
         server = new NettyServerRig(request -> started.incrementAndGet(), delegate -> {
             executor[0] = new HeldExecutor(delegate);
             return executor[0];
         });
         executor[0].hold();
-        long ticket = server.peerRequest(new byte[] {1, 2, 3});
+        final long ticket = server.peerRequest(new byte[] {1, 2, 3});
         NettyServerRig.awaitTrue(() -> server.used(Resource.INCOMING_BYTES) == 3);
         assertThat(server.used(Resource.HANDLER_TASKS)).isEqualTo(1);
 
@@ -249,9 +249,9 @@ class NettyOutputReferenceReturnTest {
 
     @Test
     void receivedBytesAreNotReturnedBeforeTheRequestEndsEvenAfterTheHandlerReturned() throws Exception {
-        BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
+        final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
         server = new NettyServerRig(received::add);
-        IncomingRequest request = receiveOne(received);
+        final IncomingRequest request = receiveOne(received);
         NettyServerRig.awaitTrue(() -> server.used(Resource.HANDLER_TASKS) == 0);
 
         assertThat(request.ended().isDone()).isFalse();

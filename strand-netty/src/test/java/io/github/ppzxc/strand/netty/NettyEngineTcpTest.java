@@ -27,8 +27,8 @@ class NettyEngineTcpTest {
     }
 
     private RequestHandle sendHeldRequest() throws Exception {
-        RequestHandle handle = rig.connection.request(Request.of(AppFixture.TYPE, SMALL));
-        IncomingRequest request = rig.received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final RequestHandle handle = rig.connection.request(Request.of(AppFixture.TYPE, SMALL));
+        final IncomingRequest request = rig.received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(request).as("서버 핸들러가 요청을 받았다").isNotNull();
         return handle;
     }
@@ -36,11 +36,11 @@ class NettyEngineTcpTest {
     @Test
     void whenThePeerEndsTheConnectionPendingRequestsEndAndTheNoticeCarriesTheEndOfStream() throws Exception {
         rig = new NettyRealRig(false);
-        RequestHandle pending = sendHeldRequest();
+        final RequestHandle pending = sendHeldRequest();
 
         rig.relay.killConnections();
 
-        CloseNotice notice = rig.fixture.result(rig.connection.closed());
+        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).get().isInstanceOf(EOFException.class);
         assertThat(rig.fixture.result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
@@ -50,11 +50,11 @@ class NettyEngineTcpTest {
     @Test
     void whenThePeerResetsTheConnectionPendingRequestsEndAndTheNoticeCarriesTheIoError() throws Exception {
         rig = new NettyRealRig(false);
-        RequestHandle pending = sendHeldRequest();
+        final RequestHandle pending = sendHeldRequest();
 
         rig.relay.resetConnections();
 
-        CloseNotice notice = rig.fixture.result(rig.connection.closed());
+        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).get().isNotInstanceOf(EOFException.class);
         assertThat(rig.fixture.result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
@@ -65,7 +65,7 @@ class NettyEngineTcpTest {
     void immediateCloseEndsEvenWhileAWriteIsBlockedByAPeerThatDoesNotRead() throws Exception {
         rig = new NettyRealRig(false);
         rig.relay.pause();
-        List<RequestHandle> handles = new ArrayList<>();
+        final List<RequestHandle> handles = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
             handles.add(rig.connection.request(Request.of(AppFixture.TYPE, new byte[60_000])));
         }
@@ -73,10 +73,10 @@ class NettyEngineTcpTest {
 
         rig.connection.abort();
 
-        CloseNotice notice = rig.fixture.result(rig.connection.closed());
+        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).isEmpty();
-        for (RequestHandle handle : handles) {
+        for (final RequestHandle handle : handles) {
             assertThat(rig.fixture.result(handle.result()).status()).isEqualTo(Status.UNAVAILABLE);
         }
     }

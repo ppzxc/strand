@@ -31,7 +31,7 @@ final class WsPeer implements AutoCloseable {
     private volatile boolean silent;
     private final boolean autoPump;
 
-    private WsPeer(Socket socket, InputStream in, EndpointConfig config, boolean autoPump) {
+    private WsPeer(final Socket socket, final InputStream in, final EndpointConfig config, final boolean autoPump) {
         this.socket = socket;
         this.in = in;
         this.autoPump = autoPump;
@@ -41,32 +41,33 @@ final class WsPeer implements AutoCloseable {
                 .eventBatch(1024)
                 .eagerEvents(true)
                 .messageChannel(true);
-        Thread thread = new Thread(this::readLoop, "ws-peer");
+        final Thread thread = new Thread(this::readLoop, "ws-peer");
         thread.setDaemon(true);
         thread.start();
     }
 
-    static WsPeer connect(int port, String path) throws Exception {
+    static WsPeer connect(final int port, final String path) throws Exception {
         return connect(port, path, EndpointConfig.defaults().maxConcurrentStreams(8), true);
     }
 
-    static WsPeer connect(int port, String path, EndpointConfig config, boolean sendPreface) throws Exception {
-        Socket socket = new Socket(InetAddress.getLoopbackAddress(), port);
+    static WsPeer connect(final int port, final String path, final EndpointConfig config, final boolean sendPreface)
+            throws Exception {
+        final Socket socket = new Socket(InetAddress.getLoopbackAddress(), port);
         socket.setTcpNoDelay(true);
-        String key = RawWebSocket.newKey();
+        final String key = RawWebSocket.newKey();
         socket.getOutputStream()
                 .write(RawWebSocket.upgradeRequest(path, "localhost:" + port, key, "strand")
                         .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         socket.getOutputStream().flush();
-        InputStream in = socket.getInputStream();
-        String response = RawWebSocket.readHeaders(in);
+        final InputStream in = socket.getInputStream();
+        final String response = RawWebSocket.readHeaders(in);
         if (!response.startsWith("HTTP/1.1 101")
                 || !RawWebSocket.acceptFor(key).equals(RawWebSocket.header(response, "sec-websocket-accept"))
                 || !"strand".equals(RawWebSocket.header(response, "sec-websocket-protocol"))) {
             socket.close();
             throw new AssertionError("업그레이드가 기대와 다르다:\n" + response);
         }
-        WsPeer peer = new WsPeer(socket, in, config, sendPreface);
+        final WsPeer peer = new WsPeer(socket, in, config, sendPreface);
         if (sendPreface) {
             peer.pump();
         }
@@ -76,7 +77,7 @@ final class WsPeer implements AutoCloseable {
     private void readLoop() {
         try {
             for (; ; ) {
-                RawWebSocket.Frame frame = RawWebSocket.read(in);
+                final RawWebSocket.Frame frame = RawWebSocket.read(in);
                 arrivals.add(describe(frame));
                 switch (frame.opcode) {
                     case RawWebSocket.BINARY:
@@ -102,7 +103,7 @@ final class WsPeer implements AutoCloseable {
         ended = true;
     }
 
-    private static String describe(RawWebSocket.Frame frame) {
+    private static String describe(final RawWebSocket.Frame frame) {
         switch (frame.opcode) {
             case RawWebSocket.BINARY:
                 return "BINARY";
@@ -127,13 +128,13 @@ final class WsPeer implements AutoCloseable {
         return new ArrayList<>(arrivals);
     }
 
-    void sendPing(byte[] payload) throws IOException {
+    void sendPing(final byte[] payload) throws IOException {
         sendRaw(RawWebSocket.encode(RawWebSocket.PING, true, payload, true));
     }
 
     synchronized void pump() {
         try {
-            for (OutboundMessage message : driver.flush()) {
+            for (final OutboundMessage message : driver.flush()) {
                 RawWebSocket.write(
                         socket.getOutputStream(),
                         RawWebSocket.encode(RawWebSocket.BINARY, true, message.bytes(), true));
@@ -144,45 +145,45 @@ final class WsPeer implements AutoCloseable {
         events.addAll(driver.takeEvents());
     }
 
-    synchronized void run(java.util.function.Consumer<Endpoint> action) {
+    synchronized void run(final java.util.function.Consumer<Endpoint> action) {
         action.accept(driver.endpoint());
         pump();
     }
 
-    synchronized List<byte[]> runDetached(java.util.function.Consumer<Endpoint> action) {
+    synchronized List<byte[]> runDetached(final java.util.function.Consumer<Endpoint> action) {
         action.accept(driver.endpoint());
-        List<byte[]> captured = new ArrayList<>();
-        for (OutboundMessage message : driver.flush()) {
+        final List<byte[]> captured = new ArrayList<>();
+        for (final OutboundMessage message : driver.flush()) {
             captured.add(message.bytes());
         }
         events.addAll(driver.takeEvents());
         return captured;
     }
 
-    synchronized void sendRaw(byte[] bytes) throws IOException {
+    synchronized void sendRaw(final byte[] bytes) throws IOException {
         RawWebSocket.write(socket.getOutputStream(), bytes);
     }
 
-    void sendBinary(byte[] payload) throws IOException {
+    void sendBinary(final byte[] payload) throws IOException {
         sendRaw(RawWebSocket.encode(RawWebSocket.BINARY, true, payload, true));
     }
 
-    void sendText(String text) throws IOException {
+    void sendText(final String text) throws IOException {
         sendRaw(RawWebSocket.encode(
                 RawWebSocket.TEXT, true, text.getBytes(java.nio.charset.StandardCharsets.UTF_8), true));
     }
 
-    void sendClose(int status) throws IOException {
+    void sendClose(final int status) throws IOException {
         sendRaw(RawWebSocket.encode(RawWebSocket.CLOSE, true, RawWebSocket.closePayload(status), true));
     }
 
-    void sendFragmented(byte[] payload, int parts) throws IOException {
-        int size = (payload.length + parts - 1) / parts;
+    void sendFragmented(final byte[] payload, final int parts) throws IOException {
+        final int size = (payload.length + parts - 1) / parts;
         for (int i = 0; i < parts; i++) {
-            int from = i * size;
-            int to = Math.min(payload.length, from + size);
-            byte[] piece = java.util.Arrays.copyOfRange(payload, from, to);
-            boolean last = i == parts - 1;
+            final int from = i * size;
+            final int to = Math.min(payload.length, from + size);
+            final byte[] piece = java.util.Arrays.copyOfRange(payload, from, to);
+            final boolean last = i == parts - 1;
             sendRaw(RawWebSocket.encode(i == 0 ? RawWebSocket.BINARY : RawWebSocket.CONTINUATION, last, piece, true));
         }
     }
@@ -192,8 +193,8 @@ final class WsPeer implements AutoCloseable {
     }
 
     List<RawWebSocket.Frame> closes() {
-        List<RawWebSocket.Frame> closes = new ArrayList<>();
-        for (RawWebSocket.Frame frame : controlFrames) {
+        final List<RawWebSocket.Frame> closes = new ArrayList<>();
+        for (final RawWebSocket.Frame frame : controlFrames) {
             if (frame.opcode == RawWebSocket.CLOSE) {
                 closes.add(frame);
             }
@@ -202,8 +203,8 @@ final class WsPeer implements AutoCloseable {
     }
 
     List<RawWebSocket.Frame> pongs() {
-        List<RawWebSocket.Frame> pongs = new ArrayList<>();
-        for (RawWebSocket.Frame frame : controlFrames) {
+        final List<RawWebSocket.Frame> pongs = new ArrayList<>();
+        for (final RawWebSocket.Frame frame : controlFrames) {
             if (frame.opcode == RawWebSocket.PONG) {
                 pongs.add(frame);
             }
@@ -231,8 +232,8 @@ final class WsPeer implements AutoCloseable {
         return events().stream().anyMatch(event -> event.kind() == Event.Kind.CLOSED);
     }
 
-    static void await(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    static void await(final BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("기다리던 조건이 15초 안에 이뤄지지 않았다");

@@ -25,7 +25,7 @@ class TransportTest {
 
     @Test
     void webSocketKeepsTheGivenPath() {
-        Transport transport = Transport.webSocket("/strand/v1");
+        final Transport transport = Transport.webSocket("/strand/v1");
         assertThat(transport.path()).isEqualTo("/strand/v1");
         assertThat(transport).isNotEqualTo(Transport.tcp()).isNotEqualTo(Transport.webSocket());
         assertThat(transport.hashCode())
@@ -36,7 +36,7 @@ class TransportTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "strand", "/a b", "/a?x=1", "/a#f", "/한글", "/a\n"})
-    void rejectsPathsThatAreNotRequestPaths(String path) {
+    void rejectsPathsThatAreNotRequestPaths(final String path) {
         assertThatThrownBy(() -> Transport.webSocket(path)).isInstanceOf(IllegalArgumentException.class);
     }
 

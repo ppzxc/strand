@@ -23,12 +23,12 @@ class NettyEngineFailureTest {
     @Test
     void anUnexpectedErrorFromTheChannelEndsTheConnectionAndKeepsTheCauseAsTheClosedResult() throws Exception {
         rig = NettyEngineRig.client();
-        UnsupportedOperationException boom = new UnsupportedOperationException("쓰기를 지원하지 않는 채널");
+        final UnsupportedOperationException boom = new UnsupportedOperationException("쓰기를 지원하지 않는 채널");
         rig.channel.failWritesUnexpectedly(boom);
 
-        RequestHandle pending = rig.connection.request(Request.of(NettyEngineRig.TYPE, new byte[20]));
+        final RequestHandle pending = rig.connection.request(Request.of(NettyEngineRig.TYPE, new byte[20]));
 
-        CloseNotice notice = rig.fixture.result(rig.connection.closed());
+        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).containsSame(boom);
         assertThat(rig.fixture.result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);

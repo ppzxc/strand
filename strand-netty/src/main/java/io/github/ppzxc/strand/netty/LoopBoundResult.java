@@ -15,13 +15,13 @@ final class LoopBoundResult implements Result<RequestResult> {
     private final ResultCompletion<RequestResult> delegate;
     private final EventLoop loop;
 
-    LoopBoundResult(ResultCompletion<RequestResult> delegate, EventLoop loop) {
+    LoopBoundResult(final ResultCompletion<RequestResult> delegate, final EventLoop loop) {
         this.delegate = delegate;
         this.loop = loop;
     }
 
     Future<RequestResult> toFuture() {
-        ConversionPromise promise = new ConversionPromise(loop);
+        final ConversionPromise promise = new ConversionPromise(loop);
         try {
             promise.listening = delegate.listen(promise::trySuccess);
         } catch (Throwable error) {
@@ -33,13 +33,13 @@ final class LoopBoundResult implements Result<RequestResult> {
     private static final class ConversionPromise extends DefaultPromise<RequestResult> {
         volatile ResultCompletion.Listening listening = () -> {};
 
-        ConversionPromise(EventLoop loop) {
+        ConversionPromise(final EventLoop loop) {
             super(loop);
         }
 
         @Override
-        public boolean cancel(boolean mayInterruptIfRunning) {
-            boolean cancelled = super.cancel(mayInterruptIfRunning);
+        public boolean cancel(final boolean mayInterruptIfRunning) {
+            final boolean cancelled = super.cancel(mayInterruptIfRunning);
             if (cancelled) listening.cancel();
             return cancelled;
         }
@@ -56,17 +56,17 @@ final class LoopBoundResult implements Result<RequestResult> {
     }
 
     @Override
-    public Observation observe(Consumer<? super RequestResult> observer) {
+    public Observation observe(final Consumer<? super RequestResult> observer) {
         return delegate.observe(observer);
     }
 
     @Override
-    public Observation observe(Executor executor, Consumer<? super RequestResult> observer) {
+    public Observation observe(final Executor executor, final Consumer<? super RequestResult> observer) {
         return delegate.observe(executor, observer);
     }
 
     @Override
-    public CompletionStage<RequestResult> toCompletionStage(Executor executor) {
+    public CompletionStage<RequestResult> toCompletionStage(final Executor executor) {
         return delegate.toCompletionStage(executor);
     }
 }

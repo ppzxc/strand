@@ -41,7 +41,7 @@ final class OwnerShutdown {
     private final Promise<Void> stopped;
     private final Promise<Void> terminated;
 
-    OwnerShutdown(CommonSettings.Common common, @Nullable UnreleasedHandlers unreleased) {
+    OwnerShutdown(final CommonSettings.Common common, final @Nullable UnreleasedHandlers unreleased) {
         this.owner = common.owner;
         this.unreleased = unreleased;
         this.graceNanos = common.shutdownGrace.toNanos();
@@ -51,7 +51,7 @@ final class OwnerShutdown {
                 common.executor,
                 new ObservationBudget(common.owner.usage(Resource.OBSERVATIONS).limit()),
                 common.owner.observationBudget());
-        io.netty.channel.EventLoop loop = common.group.next();
+        final io.netty.channel.EventLoop loop = common.group.next();
         this.stopped = loop.newPromise();
         this.terminated = loop.newPromise();
         stopped.setUncancellable();
@@ -68,7 +68,7 @@ final class OwnerShutdown {
         }
     }
 
-    boolean register(NettyStrandConnection connection) {
+    boolean register(final NettyStrandConnection connection) {
         synchronized (lock) {
             if (shuttingDown) {
                 return false;
@@ -78,7 +78,7 @@ final class OwnerShutdown {
         }
     }
 
-    void unregister(NettyStrandConnection connection) {
+    void unregister(final NettyStrandConnection connection) {
         synchronized (lock) {
             connections.remove(connection);
             signalChange();
@@ -86,7 +86,7 @@ final class OwnerShutdown {
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
-    boolean register(Listener listener) {
+    boolean register(final Listener listener) {
         synchronized (lock) {
             if (shuttingDown) {
                 return false;
@@ -110,9 +110,9 @@ final class OwnerShutdown {
     }
 
     Future<Void> shutdown() {
-        List<NettyStrandConnection> toClose = new ArrayList<>();
-        List<Listener> toStop = new ArrayList<>();
-        boolean first;
+        final List<NettyStrandConnection> toClose = new ArrayList<>();
+        final List<Listener> toStop = new ArrayList<>();
+        final boolean first;
         synchronized (lock) {
             first = !shuttingDown;
             if (first) {
@@ -126,7 +126,7 @@ final class OwnerShutdown {
         if (first) {
             toStop.forEach(Listener::close);
             toClose.forEach(NettyStrandConnection::shutdownClose);
-            Thread thread = new Thread(this::supervise, "strand-netty-shutdown");
+            final Thread thread = new Thread(this::supervise, "strand-netty-shutdown");
             thread.setDaemon(true);
             thread.start();
         }
@@ -142,8 +142,8 @@ final class OwnerShutdown {
     }
 
     private void supervise() {
-        long graceAt = Saturating.add(startedAt, graceNanos);
-        long deadlineAt = Saturating.add(startedAt, deadlineNanos);
+        final long graceAt = Saturating.add(startedAt, graceNanos);
+        final long deadlineAt = Saturating.add(startedAt, deadlineNanos);
         boolean aborted = false;
         boolean resultFixed = false;
         boolean interrupted = false;
@@ -157,7 +157,7 @@ final class OwnerShutdown {
                     done = true;
                     fix = resultFixed ? null : ShutdownResult.completed();
                 } else {
-                    long now = clock.getAsLong();
+                    final long now = clock.getAsLong();
                     if (!aborted && now - graceAt >= 0) {
                         aborted = true;
                         toAbort = new ArrayList<>(connections);
@@ -212,7 +212,7 @@ final class OwnerShutdown {
     }
 
     private void completeStopped() {
-        ShutdownResult fixed = result.resultNow();
+        final ShutdownResult fixed = result.resultNow();
         if (fixed.kind() == ShutdownKind.COMPLETED) {
             stopped.trySuccess(null);
         } else {
@@ -224,12 +224,12 @@ final class OwnerShutdown {
         if (!connections.isEmpty()) {
             return false;
         }
-        for (Listener listener : listeners) {
+        for (final Listener listener : listeners) {
             if (!listener.terminated().isDone()) {
                 return false;
             }
         }
-        for (Resource task : TASKS) {
+        for (final Resource task : TASKS) {
             if (owner.current(task) > 0) {
                 return false;
             }
@@ -238,23 +238,23 @@ final class OwnerShutdown {
     }
 
     private Map<Resource, Long> remaining() {
-        Map<Resource, Long> remaining = new EnumMap<>(Resource.class);
+        final Map<Resource, Long> remaining = new EnumMap<>(Resource.class);
         put(remaining, Resource.TRANSPORTS, connections.size());
         long openListeners = 0;
-        for (Listener listener : listeners) {
+        for (final Listener listener : listeners) {
             if (!listener.terminated().isDone()) {
                 openListeners++;
             }
         }
         put(remaining, Resource.LISTENERS, openListeners);
-        for (Resource task : TASKS) {
+        for (final Resource task : TASKS) {
             put(remaining, task, owner.current(task));
         }
         put(remaining, Resource.UNRELEASED_HANDLERS, unreleased == null ? 0 : unreleased.size());
         return remaining;
     }
 
-    private static void put(Map<Resource, Long> into, Resource resource, long count) {
+    private static void put(final Map<Resource, Long> into, final Resource resource, final long count) {
         if (count > 0) {
             into.put(resource, count);
         }

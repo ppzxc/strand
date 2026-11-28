@@ -22,12 +22,12 @@ class TlsPipeTest {
         boolean failing;
 
         @Override
-        public int write(ByteBuffer source) throws IOException {
+        public int write(final ByteBuffer source) throws IOException {
             if (failing) {
                 throw new IOException("선이 끊겼다");
             }
-            int count = Math.min(source.remaining(), budget);
-            byte[] copy = new byte[count];
+            final int count = Math.min(source.remaining(), budget);
+            final byte[] copy = new byte[count];
             source.get(copy);
             bytes.write(copy);
             budget = budget == Integer.MAX_VALUE ? budget : budget - count;
@@ -35,7 +35,7 @@ class TlsPipeTest {
         }
 
         byte[] take() {
-            byte[] taken = bytes.toByteArray();
+            final byte[] taken = bytes.toByteArray();
             bytes.reset();
             return taken;
         }
@@ -48,7 +48,8 @@ class TlsPipeTest {
     private TlsPipe client;
     private TlsPipe server;
 
-    private void pipes(SSLEngine clientEngine, SSLEngine serverEngine, ByteBufAllocator clientAllocator)
+    private void pipes(
+            final SSLEngine clientEngine, final SSLEngine serverEngine, final ByteBufAllocator clientAllocator)
             throws Exception {
         sizes = TlsSizes.of(TestTls.client());
         client = new TlsPipe(clientEngine, sizes, clientAllocator, toServer);
@@ -59,11 +60,11 @@ class TlsPipeTest {
         pipes(TlsEngines.client(TestTls.client(), "localhost", 1), TlsEngines.server(TestTls.server()), allocator);
     }
 
-    private void deliver(Wire from, TlsPipe to) throws IOException {
-        byte[] all = from.take();
+    private void deliver(final Wire from, final TlsPipe to) throws IOException {
+        final byte[] all = from.take();
         for (int offset = 0; offset < all.length; offset += sizes.packetBufferSize()) {
-            int length = Math.min(sizes.packetBufferSize(), all.length - offset);
-            byte[] piece = new byte[length];
+            final int length = Math.min(sizes.packetBufferSize(), all.length - offset);
+            final byte[] piece = new byte[length];
             System.arraycopy(all, offset, piece, 0, length);
             to.feed(piece);
         }
@@ -85,7 +86,7 @@ class TlsPipeTest {
         pipes();
         handshake();
 
-        int consumed = client.writePlain(HELLO, 0, HELLO.length);
+        final int consumed = client.writePlain(HELLO, 0, HELLO.length);
         deliver(toServer, server);
 
         assertThat(consumed).isEqualTo(HELLO.length);
@@ -110,8 +111,8 @@ class TlsPipeTest {
         handshake();
         toServer.budget = 5;
 
-        int first = client.writePlain(HELLO, 0, HELLO.length);
-        int whileBlocked = client.writePlain(HELLO, 0, HELLO.length);
+        final int first = client.writePlain(HELLO, 0, HELLO.length);
+        final int whileBlocked = client.writePlain(HELLO, 0, HELLO.length);
 
         assertThat(first).isEqualTo(HELLO.length);
         assertThat(client.pendingOutput()).isTrue();
@@ -152,7 +153,7 @@ class TlsPipeTest {
 
     @Test
     void aPeerThatDoesNotNegotiateTheStrandProtocolIsRejectedAfterTheHandshake() throws Exception {
-        SSLEngine noAlpn = TestTls.client().createSSLEngine("localhost", 1);
+        final SSLEngine noAlpn = TestTls.client().createSSLEngine("localhost", 1);
         noAlpn.setUseClientMode(true);
         pipes(noAlpn, TlsEngines.server(TestTls.server()), allocator);
 
@@ -161,8 +162,8 @@ class TlsPipeTest {
 
     @Test
     void renegotiationAfterTheHandshakeIsRefusedOnTls12() throws Exception {
-        SSLEngine clientEngine = TlsEngines.client(TestTls.client(), "localhost", 1);
-        SSLEngine serverEngine = TlsEngines.server(TestTls.server());
+        final SSLEngine clientEngine = TlsEngines.client(TestTls.client(), "localhost", 1);
+        final SSLEngine serverEngine = TlsEngines.server(TestTls.server());
         clientEngine.setEnabledProtocols(new String[] {"TLSv1.2"});
         serverEngine.setEnabledProtocols(new String[] {"TLSv1.2"});
         pipes(clientEngine, serverEngine, allocator);
@@ -175,7 +176,7 @@ class TlsPipeTest {
 
     @Test
     void aPostHandshakeMessageOnTls13IsNotRenegotiation() throws Exception {
-        SSLEngine clientEngine = TlsEngines.client(TestTls.client(), "localhost", 1);
+        final SSLEngine clientEngine = TlsEngines.client(TestTls.client(), "localhost", 1);
         pipes(clientEngine, TlsEngines.server(TestTls.server()), allocator);
         handshake();
         assertThat(clientEngine.getSession().getProtocol()).isEqualTo("TLSv1.3");
@@ -208,7 +209,7 @@ class TlsPipeTest {
     @Test
     void thePeerPrincipalIsTheCertificateSubjectAfterTheHandshakeAndTheFallbackBefore() throws Exception {
         pipes();
-        Object fallback = new Object();
+        final Object fallback = new Object();
 
         assertThat(client.peerPrincipalOr(fallback)).isSameAs(fallback);
         handshake();
@@ -233,7 +234,7 @@ class TlsPipeTest {
     void readingStopsOnceMoreThanOnePacketOfAnUnfinishedRecordIsHeld() throws Exception {
         pipes();
         assertThat(client.canAcceptRead()).isTrue();
-        byte[] first = new byte[sizes.packetBufferSize()];
+        final byte[] first = new byte[sizes.packetBufferSize()];
         first[0] = 22;
         first[1] = 3;
         first[2] = 3;

@@ -22,7 +22,7 @@ class NettyConnectAttemptChannelTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
@@ -31,8 +31,8 @@ class NettyConnectAttemptChannelTest {
         return Stream.of("tcp", "tls");
     }
 
-    private static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static void awaitTrue(final BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
@@ -43,14 +43,14 @@ class NettyConnectAttemptChannelTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void aCancelledAttemptReturnsItsBuffersAndLeavesTheAppEventLoopGroupAndExecutorRunning(String transport)
+    void aCancelledAttemptReturnsItsBuffersAndLeavesTheAppEventLoopGroupAndExecutorRunning(final String transport)
             throws Exception {
-        AppFixture fixture = transport.equals("tls") ? AppFixture.tls() : AppFixture.plain();
+        final AppFixture fixture = transport.equals("tls") ? AppFixture.tls() : AppFixture.plain();
         closeables.add(fixture);
-        UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
-        CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch hold = new CountDownLatch(1);
-        NettyStrandServer server = fixture.serverBuilder()
+        final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch hold = new CountDownLatch(1);
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> {
                     entered.countDown();
                     hold.await();
@@ -58,10 +58,11 @@ class NettyConnectAttemptChannelTest {
                 })
                 .handler(request -> request.respond(Status.OK, new byte[0]))
                 .build();
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
-        NettyStrandClient client = fixture.clientBuilder().allocator(allocator).build();
-        NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NettyStrandClient client =
+                fixture.clientBuilder().allocator(allocator).build();
+        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
         assertThat(entered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
         assertThat(attempt.cancel()).isTrue();
@@ -77,7 +78,7 @@ class NettyConnectAttemptChannelTest {
         awaitTrue(() -> server.resourceUsage(Resource.AUTHENTICATION_TASKS).current() == 0);
         assertThat(fixture.group.isShuttingDown()).isFalse();
         assertThat(fixture.pool.isShutdown()).isFalse();
-        NettyStrandConnection again = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection again = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         assertThat(fixture.result(again.request(Request.of(AppFixture.TYPE, new byte[0]))
                                 .result())
                         .status())

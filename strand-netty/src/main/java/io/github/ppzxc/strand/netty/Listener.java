@@ -31,7 +31,7 @@ public final class Listener {
         closed.setUncancellable();
         channel.pipeline().addLast(new ChannelInboundHandlerAdapter() {
             @Override
-            public void channelUnregistered(ChannelHandlerContext ctx) throws Exception {
+            public void channelUnregistered(final ChannelHandlerContext ctx) throws Exception {
                 super.channelUnregistered(ctx);
                 ctx.executor().execute(() -> settleWhenReleased(loop));
             }
@@ -87,7 +87,7 @@ public final class Listener {
     }
 
     @SuppressWarnings("EmptyCatch")
-    private void settleWhenReleased(EventLoop loop) {
+    private void settleWhenReleased(final EventLoop loop) {
         if (channel.socketHeld() && !loop.isShuttingDown()) {
             try {
                 loop.schedule(() -> settleWhenReleased(loop), RELEASE_POLL_NANOS, TimeUnit.NANOSECONDS)

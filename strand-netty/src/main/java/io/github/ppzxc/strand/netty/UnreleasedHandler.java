@@ -9,7 +9,8 @@ public final class UnreleasedHandler {
     private final Runnable releaseReservation;
     private final AtomicBoolean claimed = new AtomicBoolean();
 
-    UnreleasedHandler(PreparedHandler prepared, UnreleasedHandlers registry, Runnable releaseReservation) {
+    UnreleasedHandler(
+            final PreparedHandler prepared, final UnreleasedHandlers registry, final Runnable releaseReservation) {
         this.prepared = prepared;
         this.registry = registry;
         this.releaseReservation = releaseReservation;

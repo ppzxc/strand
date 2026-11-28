@@ -22,8 +22,8 @@ class NettyStrandEventLoopOwnershipTest {
         }
     }
 
-    private static CompletableFuture<String> completionThread(Future<?> future) {
-        CompletableFuture<String> thread = new CompletableFuture<>();
+    private static CompletableFuture<String> completionThread(final Future<?> future) {
+        final CompletableFuture<String> thread = new CompletableFuture<>();
         future.addListener(done -> thread.complete(Thread.currentThread().getName()));
         return thread;
     }
@@ -31,17 +31,17 @@ class NettyStrandEventLoopOwnershipTest {
     @Test
     void listenAndConnectFuturesCompleteOnAnEventLoopOfTheAppGroup() throws Exception {
         fixture = AppFixture.plain();
-        NettyStrandServer server = fixture.serverBuilder()
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        Future<Listener> listening = server.listen(AppFixture.anyLoopback());
-        CompletableFuture<String> listenThread = completionThread(listening);
-        Listener listener = AppFixture.get(listening);
-        Future<NettyStrandConnection> connecting =
+        final Future<Listener> listening = server.listen(AppFixture.anyLoopback());
+        final CompletableFuture<String> listenThread = completionThread(listening);
+        final Listener listener = AppFixture.get(listening);
+        final Future<NettyStrandConnection> connecting =
                 fixture.clientBuilder().build().connect(AppFixture.loopback(listener));
-        CompletableFuture<String> connectThread = completionThread(connecting);
-        NettyStrandConnection connection = AppFixture.get(connecting);
+        final CompletableFuture<String> connectThread = completionThread(connecting);
+        final NettyStrandConnection connection = AppFixture.get(connecting);
 
         assertThat(listenThread.get(15, TimeUnit.SECONDS)).startsWith("nioEventLoopGroup");
         assertThat(connectThread.get(15, TimeUnit.SECONDS)).startsWith("nioEventLoopGroup");
@@ -52,21 +52,21 @@ class NettyStrandEventLoopOwnershipTest {
     @Test
     void closingEverythingLeavesTheAppEventLoopGroupAndExecutorRunning() throws Exception {
         fixture = AppFixture.plain();
-        CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
-        NettyStrandServer server = fixture.serverBuilder()
+        final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> request.respond(Status.OK, request.payload()));
                 })
                 .build();
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        NettyStrandConnection connection =
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final NettyStrandConnection connection =
                 AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
         fixture.requestWhenServed(connection, Request.of(TYPE, new byte[0]));
 
         connection.close();
-        CloseNotice notice = fixture.result(connection.closed());
+        final CloseNotice notice = fixture.result(connection.closed());
         fixture.result(AppFixture.get(accepted).closed());
         listener.close();
 
@@ -80,12 +80,12 @@ class NettyStrandEventLoopOwnershipTest {
     @Test
     void anAbortedConnectionAlsoLeavesTheAppResourcesAlone() throws Exception {
         fixture = AppFixture.plain();
-        NettyStrandServer server = fixture.serverBuilder()
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        NettyStrandConnection connection =
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final NettyStrandConnection connection =
                 AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
 
         connection.abort();

@@ -7,17 +7,17 @@ public final class PreparedHandler {
     private final Runnable disposal;
     private final java.util.concurrent.atomic.AtomicBoolean disposed = new java.util.concurrent.atomic.AtomicBoolean();
 
-    private PreparedHandler(RequestHandler handler, Runnable disposal) {
+    private PreparedHandler(final RequestHandler handler, final Runnable disposal) {
         this.handler = handler;
         this.disposal = disposal;
     }
 
-    public static PreparedHandler of(RequestHandler handler, Runnable disposal) {
+    public static PreparedHandler of(final RequestHandler handler, final Runnable disposal) {
         return new PreparedHandler(
                 Objects.requireNonNull(handler, "handler"), Objects.requireNonNull(disposal, "disposal"));
     }
 
-    public static PreparedHandler of(RequestHandler handler) {
+    public static PreparedHandler of(final RequestHandler handler) {
         return of(handler, () -> {});
     }
 

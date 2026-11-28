@@ -22,7 +22,7 @@ class NettyStrandLargeBodyTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
@@ -33,21 +33,22 @@ class NettyStrandLargeBodyTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void concurrentLargeBodiesAreEchoedIntactAndEveryReservationIsReturned(String transport) throws Exception {
-        AppFixture.Spec spec = new AppFixture.Spec().maxFrameSize(1_048_576).bodyBytes(8L << 20);
-        AppFixture fixture = transport.equals("tls") ? spec.tls() : spec.plain();
+    void concurrentLargeBodiesAreEchoedIntactAndEveryReservationIsReturned(final String transport) throws Exception {
+        final AppFixture.Spec spec =
+                new AppFixture.Spec().maxFrameSize(1_048_576).bodyBytes(8L << 20);
+        final AppFixture fixture = transport.equals("tls") ? spec.tls() : spec.plain();
         closeables.add(fixture);
-        NettyStrandServer server = fixture.serverBuilder()
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
-        NettyStrandClient client = fixture.clientBuilder().build();
-        NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandClient client = fixture.clientBuilder().build();
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         closeables.add(connection::abort);
-        byte[][] bodies = new byte[6][];
-        RequestHandle[] handles = new RequestHandle[bodies.length];
+        final byte[][] bodies = new byte[6][];
+        final RequestHandle[] handles = new RequestHandle[bodies.length];
         final Random random = new Random(0);
         for (int i = 0; i < bodies.length; i++) {
             bodies[i] = new byte[900_000];
@@ -60,7 +61,7 @@ class NettyStrandLargeBodyTest {
         }
 
         for (int i = 0; i < bodies.length; i++) {
-            RequestResult result = fixture.result(handles[i].result());
+            final RequestResult result = fixture.result(handles[i].result());
             assertThat(result.status())
                     .as("status of %d (%s)", i, result.resource())
                     .isEqualTo(Status.OK);

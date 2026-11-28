@@ -11,11 +11,11 @@ public class StrandChannel extends NioSocketChannel {
         super();
     }
 
-    public StrandChannel(Channel parent, SocketChannel socket) {
+    public StrandChannel(final Channel parent, final SocketChannel socket) {
         super(parent, socket);
     }
 
-    public int writeAttempt(ByteBuffer bytes) throws IOException {
+    public int writeAttempt(final ByteBuffer bytes) throws IOException {
         return javaChannel().write(bytes);
     }
 

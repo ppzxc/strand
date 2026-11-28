@@ -31,7 +31,7 @@ final class AppFixture implements AutoCloseable {
         final java.util.concurrent.atomic.AtomicInteger acceptRemaining =
                 new java.util.concurrent.atomic.AtomicInteger(Integer.MAX_VALUE);
 
-        ToggleExecutor(java.util.concurrent.Executor delegate) {
+        ToggleExecutor(final java.util.concurrent.Executor delegate) {
             this.delegate = delegate;
         }
 
@@ -44,9 +44,9 @@ final class AppFixture implements AutoCloseable {
         }
 
         private static String caller() {
-            StringBuilder where = new StringBuilder();
-            for (StackTraceElement e : new Throwable().getStackTrace()) {
-                String cls = e.getClassName();
+            final StringBuilder where = new StringBuilder();
+            for (final StackTraceElement e : new Throwable().getStackTrace()) {
+                final String cls = e.getClassName();
                 if (cls.contains("ppzxc") && !cls.contains("AppFixture")) {
                     where.append(cls.substring(cls.lastIndexOf('.') + 1))
                             .append('.')
@@ -62,7 +62,7 @@ final class AppFixture implements AutoCloseable {
             return where.toString();
         }
 
-        void rejectTaskNumber(int number) {
+        void rejectTaskNumber(final int number) {
             rejectedNumbers.add(number);
         }
 
@@ -80,7 +80,7 @@ final class AppFixture implements AutoCloseable {
         }
 
         private static boolean fromReadyNotification() {
-            for (StackTraceElement e : new Throwable().getStackTrace()) {
+            for (final StackTraceElement e : new Throwable().getStackTrace()) {
                 if (e.getMethodName().equals("notifyReady")) {
                     return true;
                 }
@@ -89,10 +89,10 @@ final class AppFixture implements AutoCloseable {
         }
 
         @Override
-        public void execute(Runnable task) {
-            int number = submitted.incrementAndGet();
-            boolean rejectReady = rejectReadyNotification && fromReadyNotification();
-            boolean reject = rejectNext.compareAndSet(true, false)
+        public void execute(final Runnable task) {
+            final int number = submitted.incrementAndGet();
+            final boolean rejectReady = rejectReadyNotification && fromReadyNotification();
+            final boolean reject = rejectNext.compareAndSet(true, false)
                     || rejectReady
                     || rejecting
                     || acceptRemaining.getAndDecrement() <= 0
@@ -115,14 +115,18 @@ final class AppFixture implements AutoCloseable {
     long maxFrameSize = EndpointConfig.DEFAULT_MAX_FRAME_SIZE;
     final ResourceLimits limits;
 
-    private AppFixture(boolean tls, ResourceLimits limits, NettySecurity serverSecurity, NettySecurity clientSecurity) {
+    private AppFixture(
+            final boolean tls,
+            final ResourceLimits limits,
+            final NettySecurity serverSecurity,
+            final NettySecurity clientSecurity) {
         this.tls = tls;
         this.limits = limits;
         this.serverSecurity = serverSecurity;
         this.clientSecurity = clientSecurity;
-        AtomicInteger count = new AtomicInteger();
-        ThreadFactory factory = task -> {
-            Thread thread = new Thread(task, "app-executor-" + count.incrementAndGet());
+        final AtomicInteger count = new AtomicInteger();
+        final ThreadFactory factory = task -> {
+            final Thread thread = new Thread(task, "app-executor-" + count.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         };
@@ -134,7 +138,7 @@ final class AppFixture implements AutoCloseable {
         return plain(8, 8, 4);
     }
 
-    static AppFixture plain(long perConnection, long owner, long connections) {
+    static AppFixture plain(final long perConnection, final long owner, final long connections) {
         return new AppFixture(
                 false,
                 limits(perConnection, owner, connections, NettySecurity.externallySecured()),
@@ -143,7 +147,7 @@ final class AppFixture implements AutoCloseable {
     }
 
     static AppFixture tls() throws Exception {
-        NettySecurity client = NettySecurity.tls(TestTls.client());
+        final NettySecurity client = NettySecurity.tls(TestTls.client());
         return new AppFixture(true, limits(8, 8, 4, client), NettySecurity.tls(TestTls.server()), client);
     }
 
@@ -168,17 +172,17 @@ final class AppFixture implements AutoCloseable {
         long perConnectionPreparationBytes = 1 << 16;
         long ownerPreparationBytes = 1 << 20;
 
-        Spec perConnection(long value) {
+        Spec perConnection(final long value) {
             this.perConnection = value;
             return this;
         }
 
-        Spec maxFrameSize(long value) {
+        Spec maxFrameSize(final long value) {
             this.maxFrameSize = value;
             return this;
         }
 
-        Spec bodyBytes(long value) {
+        Spec bodyBytes(final long value) {
             this.bodyBytes = value;
             this.ownerIncomingBytes = value * 8;
             this.ownerOutgoingBytes = value * 8;
@@ -186,67 +190,67 @@ final class AppFixture implements AutoCloseable {
             return this;
         }
 
-        Spec preparationBytes(long perConnection, long owner) {
+        Spec preparationBytes(final long perConnection, final long owner) {
             this.perConnectionPreparationBytes = perConnection;
             this.ownerPreparationBytes = owner;
             return this;
         }
 
-        Spec connections(long value) {
+        Spec connections(final long value) {
             this.connections = value;
             return this;
         }
 
-        Spec preparing(long value) {
+        Spec preparing(final long value) {
             this.preparing = value;
             return this;
         }
 
-        Spec preparationTasks(long auth, long factory) {
+        Spec preparationTasks(final long auth, final long factory) {
             this.authTasks = auth;
             this.factoryTasks = factory;
             return this;
         }
 
-        Spec ownerIncoming(long count, long bytes) {
+        Spec ownerIncoming(final long count, final long bytes) {
             this.ownerIncomingCount = count;
             this.ownerIncomingBytes = bytes;
             return this;
         }
 
-        Spec ownerHandlerTasks(long value) {
+        Spec ownerHandlerTasks(final long value) {
             this.ownerHandlerTasks = value;
             return this;
         }
 
-        Spec connectionHandlerTasks(long value) {
+        Spec connectionHandlerTasks(final long value) {
             this.connectionHandlerTasks = value;
             return this;
         }
 
-        Spec ownerOutgoingBytes(long value) {
+        Spec ownerOutgoingBytes(final long value) {
             this.ownerOutgoingBytes = value;
             return this;
         }
 
-        Spec ownerResponseBytes(long value) {
+        Spec ownerResponseBytes(final long value) {
             this.ownerResponseBytes = value;
             return this;
         }
 
-        Spec ownerProgressConnections(long value) {
+        Spec ownerProgressConnections(final long value) {
             this.ownerProgressConnections = value;
             return this;
         }
 
-        Spec observations(long perConnection, long owner) {
+        Spec observations(final long perConnection, final long owner) {
             this.perConnectionObservations = perConnection;
             this.ownerObservations = owner;
             return this;
         }
 
         AppFixture plain() {
-            AppFixture fixture = new AppFixture(
+            final AppFixture fixture = new AppFixture(
                     false,
                     build(NettySecurity.externallySecured()),
                     NettySecurity.externallySecured(),
@@ -256,15 +260,16 @@ final class AppFixture implements AutoCloseable {
         }
 
         AppFixture tls() throws Exception {
-            NettySecurity client = NettySecurity.tls(TestTls.client());
-            AppFixture fixture = new AppFixture(true, build(client), NettySecurity.tls(TestTls.server()), client);
+            final NettySecurity client = NettySecurity.tls(TestTls.client());
+            final AppFixture fixture = new AppFixture(true, build(client), NettySecurity.tls(TestTls.server()), client);
             fixture.maxFrameSize = maxFrameSize;
             return fixture;
         }
 
-        ResourceLimits build(NettySecurity security) {
-            MinimumProgressSpace space = NettyMinimumProgress.of(security, maxFrameSize, perConnection, perConnection);
-            long[] min = {
+        ResourceLimits build(final NettySecurity security) {
+            final MinimumProgressSpace space =
+                    NettyMinimumProgress.of(security, maxFrameSize, perConnection, perConnection);
+            final long[] min = {
                 space.get(Resource.FRAME_ASSEMBLY_BYTES),
                 space.get(Resource.CONTROL_OUTPUT_BYTES),
                 space.get(Resource.RESULT_EVENT_BYTES),
@@ -272,7 +277,7 @@ final class AppFixture implements AutoCloseable {
                 space.get(Resource.TLS_CIPHERTEXT_BYTES),
                 space.get(Resource.TLS_CONTROL_BYTES)
             };
-            long progressConnections = ownerProgressConnections < 0 ? connections : ownerProgressConnections;
+            final long progressConnections = ownerProgressConnections < 0 ? connections : ownerProgressConnections;
             return ResourceLimits.builder()
                     .perConnection(ConnectionLimits.builder()
                             .outgoingRequests(perConnection, bodyBytes)
@@ -310,8 +315,9 @@ final class AppFixture implements AutoCloseable {
         }
     }
 
-    static ResourceLimits limits(long perConnection, long owner, long connections, NettySecurity security) {
-        Spec spec = new Spec().perConnection(perConnection).connections(connections);
+    static ResourceLimits limits(
+            final long perConnection, final long owner, final long connections, final NettySecurity security) {
+        final Spec spec = new Spec().perConnection(perConnection).connections(connections);
         spec.owner = owner;
         return spec.build(security);
     }
@@ -340,7 +346,7 @@ final class AppFixture implements AutoCloseable {
                 .security(clientSecurity);
     }
 
-    static InetSocketAddress loopback(Listener listener) {
+    static InetSocketAddress loopback(final Listener listener) {
         return new InetSocketAddress(
                 InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort());
     }
@@ -349,16 +355,16 @@ final class AppFixture implements AutoCloseable {
         return new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
     }
 
-    static <T> T get(Future<T> future) throws Exception {
+    static <T> T get(final Future<T> future) throws Exception {
         return future.get(WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
-    static <T> T get(CompletableFuture<T> future) throws Exception {
+    static <T> T get(final CompletableFuture<T> future) throws Exception {
         return future.get(WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
-    static <T> CompletableFuture<T> cf(Future<T> future) {
-        CompletableFuture<T> result = new CompletableFuture<>();
+    static <T> CompletableFuture<T> cf(final Future<T> future) {
+        final CompletableFuture<T> result = new CompletableFuture<>();
         future.addListener(done -> {
             if (done.isSuccess()) {
                 result.complete(future.getNow());
@@ -369,19 +375,21 @@ final class AppFixture implements AutoCloseable {
         return result;
     }
 
-    <T> CompletableFuture<T> resultFuture(Result<T> result) {
+    <T> CompletableFuture<T> resultFuture(final Result<T> result) {
         return result.toCompletionStage(pool).toCompletableFuture();
     }
 
-    <T> T result(Result<T> result) throws Exception {
+    <T> T result(final Result<T> result) throws Exception {
         return result.toCompletionStage(pool).toCompletableFuture().get(WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
     void requestWhenServed(
-            NettyStrandConnection connection, io.github.ppzxc.strand.api.Request request, boolean unanswered)
+            final NettyStrandConnection connection,
+            final io.github.ppzxc.strand.api.Request request,
+            boolean unanswered)
             throws Exception {
         for (int attempt = 0; attempt < 100; attempt++) {
-            io.github.ppzxc.strand.api.RequestHandle handle = connection.request(request);
+            final io.github.ppzxc.strand.api.RequestHandle handle = connection.request(request);
             Thread.sleep(50);
             if (!handle.result().isDone()) {
                 return;
@@ -394,9 +402,9 @@ final class AppFixture implements AutoCloseable {
     }
 
     io.github.ppzxc.strand.api.RequestResult requestWhenServed(
-            NettyStrandConnection connection, io.github.ppzxc.strand.api.Request request) throws Exception {
+            final NettyStrandConnection connection, final io.github.ppzxc.strand.api.Request request) throws Exception {
         for (int attempt = 0; attempt < 100; attempt++) {
-            io.github.ppzxc.strand.api.RequestResult result =
+            final io.github.ppzxc.strand.api.RequestResult result =
                     result(connection.request(request).result());
             if (result.status() != io.github.ppzxc.strand.api.Status.UNAVAILABLE) {
                 return result;

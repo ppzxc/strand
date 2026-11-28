@@ -28,22 +28,22 @@ class NettyWebSocketLifecycleTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
     private AppFixture fixture() {
-        AppFixture fixture = AppFixture.plain();
+        final AppFixture fixture = AppFixture.plain();
         closeables.add(fixture);
         return fixture;
     }
 
-    private static RequestResult requestWhenReady(AppFixture fixture, NettyStrandConnection connection, byte[] body)
-            throws Exception {
+    private static RequestResult requestWhenReady(
+            final AppFixture fixture, final NettyStrandConnection connection, final byte[] body) throws Exception {
         RequestResult result =
                 fixture.result(connection.request(Request.of(TYPE, body)).result());
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (result.status() == Status.UNAVAILABLE && System.nanoTime() < limit) {
             Thread.sleep(10);
             result = fixture.result(connection.request(Request.of(TYPE, body)).result());
@@ -52,13 +52,13 @@ class NettyWebSocketLifecycleTest {
     }
 
     private ServerSocket silentServer() throws IOException {
-        ServerSocket server = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
+        final ServerSocket server = new ServerSocket(0, 4, InetAddress.getLoopbackAddress());
         closeables.add(server);
-        Thread accept = new Thread(
+        final Thread accept = new Thread(
                 () -> {
                     try {
                         for (; ; ) {
-                            Socket socket = server.accept();
+                            final Socket socket = server.accept();
                             closeables.add(socket);
                         }
                     } catch (IOException e) {
@@ -72,22 +72,22 @@ class NettyWebSocketLifecycleTest {
 
     @Test
     void authenticationSucceedsAndFailsLikeTcp() throws Exception {
-        AppFixture fixture = fixture();
-        NettyStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture();
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> "OK".equals(credentials.mechanism())
                         ? AuthenticationResult.accepted("alice")
                         : AuthenticationResult.rejected())
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket()));
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket()));
         closeables.add(listener::close);
 
-        NettyStrandConnection accepted = AppFixture.get(fixture.clientBuilder()
+        final NettyStrandConnection accepted = AppFixture.get(fixture.clientBuilder()
                 .credentials(Credentials.of("OK", new byte[] {1}))
                 .build()
                 .connect(AppFixture.loopback(listener), Transport.webSocket()));
         closeables.add(accepted::abort);
-        ExecutionException rejected = org.junit.jupiter.api.Assertions.assertThrows(
+        final ExecutionException rejected = org.junit.jupiter.api.Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(fixture.clientBuilder()
                         .credentials(Credentials.of("BAD", new byte[] {1}))
@@ -101,15 +101,15 @@ class NettyWebSocketLifecycleTest {
 
     @Test
     void aConnectionStuckInTheUpgradeEndsByThePreparationDeadline() throws Exception {
-        AppFixture fixture = fixture();
-        AtomicReference<PreparationFailure> failure = new AtomicReference<>();
-        NettyStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture();
+        final AtomicReference<PreparationFailure> failure = new AtomicReference<>();
+        final NettyStrandServer server = fixture.serverBuilder()
                 .preparationDeadline(Duration.ofMillis(400))
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handler(request -> {})
                 .onConnectionFailure(failure::set)
                 .build();
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
         closeables.add(listener::close);
 
         try (Socket socket = new Socket(
@@ -127,10 +127,10 @@ class NettyWebSocketLifecycleTest {
 
     @Test
     void theClientPreparationDeadlineCoversTheUpgrade() throws Exception {
-        AppFixture fixture = fixture();
-        ServerSocket silent = silentServer();
+        final AppFixture fixture = fixture();
+        final ServerSocket silent = silentServer();
 
-        ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
+        final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(fixture.clientBuilder()
                         .preparationDeadline(Duration.ofMillis(400))
@@ -139,16 +139,16 @@ class NettyWebSocketLifecycleTest {
                                 new InetSocketAddress(InetAddress.getLoopbackAddress(), silent.getLocalPort()),
                                 Transport.webSocket())));
 
-        PreparationFailure preparation = ((PreparationFailedException) failure.getCause()).failure();
+        final PreparationFailure preparation = ((PreparationFailedException) failure.getCause()).failure();
         assertThat(preparation.stage()).isEqualTo(PreparationStage.UPGRADE);
         assertThat(preparation.cause()).isInstanceOf(PreparationDeadlineExceededException.class);
     }
 
     @Test
     void cancellingDuringTheUpgradeEndsTheAttemptAndReleasesTheChannel() throws Exception {
-        AppFixture fixture = fixture();
-        ServerSocket silent = silentServer();
-        NettyConnectAttempt attempt = fixture.clientBuilder()
+        final AppFixture fixture = fixture();
+        final ServerSocket silent = silentServer();
+        final NettyConnectAttempt attempt = fixture.clientBuilder()
                 .build()
                 .connectAttempt(
                         new InetSocketAddress(InetAddress.getLoopbackAddress(), silent.getLocalPort()),
@@ -157,26 +157,26 @@ class NettyWebSocketLifecycleTest {
 
         assertThat(attempt.cancel()).isTrue();
 
-        ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
+        final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
                 ExecutionException.class, () -> AppFixture.get(attempt.result()));
-        PreparationFailure preparation = ((PreparationFailedException) failure.getCause()).failure();
+        final PreparationFailure preparation = ((PreparationFailedException) failure.getCause()).failure();
         assertThat(preparation.cause()).isInstanceOf(ConnectionAttemptCancelledException.class);
         AppFixture.get(attempt.transportReleased());
     }
 
     @Test
     void oneServerRunsTcpAndWebSocketListenersAndShutdownClosesBoth() throws Exception {
-        AppFixture fixture = fixture();
-        NettyStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture();
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        Listener tcp = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.tcp()));
-        Listener webSocket = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
-        NettyStrandClient client = fixture.clientBuilder().build();
+        final Listener tcp = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.tcp()));
+        final Listener webSocket = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
+        final NettyStrandClient client = fixture.clientBuilder().build();
 
-        NettyStrandConnection overTcp = AppFixture.get(client.connect(AppFixture.loopback(tcp), Transport.tcp()));
-        NettyStrandConnection overWs =
+        final NettyStrandConnection overTcp = AppFixture.get(client.connect(AppFixture.loopback(tcp), Transport.tcp()));
+        final NettyStrandConnection overWs =
                 AppFixture.get(client.connect(AppFixture.loopback(webSocket), Transport.webSocket("/s")));
 
         assertThat(requestWhenReady(fixture, overTcp, new byte[] {1}).payload()).containsExactly(1);
@@ -189,7 +189,7 @@ class NettyWebSocketLifecycleTest {
         AppFixture.get(tcp.closed());
         AppFixture.get(webSocket.closed());
         assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
-        CompletableFuture<?> bothEnded =
+        final CompletableFuture<?> bothEnded =
                 CompletableFuture.allOf(fixture.resultFuture(overTcp.closed()), fixture.resultFuture(overWs.closed()));
         bothEnded.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         AppFixture.get(client.shutdown());
@@ -197,16 +197,16 @@ class NettyWebSocketLifecycleTest {
 
     @Test
     void aWebSocketPortDoesNotAnswerATcpClientAndViceVersa() throws Exception {
-        AppFixture fixture = fixture();
-        NettyStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture();
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handler(request -> {})
                 .build();
-        Listener tcp = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.tcp()));
+        final Listener tcp = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.tcp()));
         closeables.add(tcp::close);
-        Listener webSocket = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
+        final Listener webSocket = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
         closeables.add(webSocket::close);
-        NettyStrandClient client = fixture.clientBuilder()
+        final NettyStrandClient client = fixture.clientBuilder()
                 .preparationDeadline(Duration.ofSeconds(3))
                 .build();
 

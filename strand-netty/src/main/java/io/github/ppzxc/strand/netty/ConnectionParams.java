@@ -24,7 +24,7 @@ final class ConnectionParams {
 
         void failed(PreparationFailure failure);
 
-        default void rejected(PreparationFailure failure) {
+        default void rejected(final PreparationFailure failure) {
             failed(failure);
         }
     }
@@ -35,7 +35,7 @@ final class ConnectionParams {
         final @Nullable String clientHost;
         final int clientPort;
 
-        Tls(SSLContext context, TlsSizes sizes, @Nullable String clientHost, int clientPort) {
+        Tls(final SSLContext context, final TlsSizes sizes, final @Nullable String clientHost, final int clientPort) {
             this.context = context;
             this.sizes = sizes;
             this.clientHost = clientHost;
@@ -82,25 +82,25 @@ final class ConnectionParams {
     Transport transport = Transport.tcp();
 
     ConnectionParams(
-            Role role,
-            EndpointConfig config,
-            SocketAddress remoteAddress,
-            EventLoop loop,
-            SerialExecutor executor,
-            Executor appExecutor,
-            ConnectionBudgets budgets,
-            ProgressSpace space,
-            long maxFrameSize,
-            long preparationDeadlineAtNanos,
-            long closeFinishNanos,
-            long writeQueueBytes,
-            LongSupplier nanoClock,
-            PreparationObserver observer,
-            @Nullable RequestHandler handler,
-            @Nullable ConnectionHandlerFactory factory,
-            @Nullable CredentialVerifier verifier,
-            @Nullable Tls tls,
-            ByteBufAllocator allocator) {
+            final Role role,
+            final EndpointConfig config,
+            final SocketAddress remoteAddress,
+            final EventLoop loop,
+            final SerialExecutor executor,
+            final Executor appExecutor,
+            final ConnectionBudgets budgets,
+            final ProgressSpace space,
+            final long maxFrameSize,
+            final long preparationDeadlineAtNanos,
+            final long closeFinishNanos,
+            final long writeQueueBytes,
+            final LongSupplier nanoClock,
+            final PreparationObserver observer,
+            final @Nullable RequestHandler handler,
+            final @Nullable ConnectionHandlerFactory factory,
+            final @Nullable CredentialVerifier verifier,
+            final @Nullable Tls tls,
+            final ByteBufAllocator allocator) {
         this.role = role;
         this.config = config;
         this.remoteAddress = remoteAddress;

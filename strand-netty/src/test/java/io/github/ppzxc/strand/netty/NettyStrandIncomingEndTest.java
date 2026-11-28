@@ -40,14 +40,14 @@ class NettyStrandIncomingEndTest {
         }
     }
 
-    private void startServerWithRawClient(RequestHandler handler) throws Exception {
+    private void startServerWithRawClient(final RequestHandler handler) throws Exception {
         fixture = AppFixture.plain();
-        NettyStrandServer server = fixture.serverBuilder()
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(handler)
                 .build();
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        Socket socket = new Socket(
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Socket socket = new Socket(
                 java.net.InetAddress.getLoopbackAddress(),
                 ((java.net.InetSocketAddress) listener.localAddress()).getPort());
         peer = new PeerLink(Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(8)), socket);
@@ -56,19 +56,20 @@ class NettyStrandIncomingEndTest {
     }
 
     private IncomingRequest takeReceived() throws Exception {
-        IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(request).as("핸들러가 요청을 받았다").isNotNull();
         return request;
     }
 
     private static AcceptanceKind kindOf(
-            io.github.ppzxc.strand.api.Result<io.github.ppzxc.strand.api.ResponseAcceptance> result) throws Exception {
+            final io.github.ppzxc.strand.api.Result<io.github.ppzxc.strand.api.ResponseAcceptance> result)
+            throws Exception {
         NettyRig.awaitTrue(result::isDone);
         return result.resultNow().kind();
     }
 
-    private void sendReset(long streamId, long errorCode) throws Exception {
-        ByteBuffer frame = ByteBuffer.allocate(24);
+    private void sendReset(final long streamId, final long errorCode) throws Exception {
+        final ByteBuffer frame = ByteBuffer.allocate(24);
         frame.putInt(20).putShort((short) 4).put((byte) 0).put((byte) 0).putLong(streamId);
         frame.putShort((short) 0).putShort((short) 0).putInt((int) errorCode);
         peer.writeRaw(frame.array());
@@ -80,21 +81,22 @@ class NettyStrandIncomingEndTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void aPeerCancelEndsTheReceivedRequestAsPeerResetAndReturnsItsReservations(String transport) throws Exception {
+    void aPeerCancelEndsTheReceivedRequestAsPeerResetAndReturnsItsReservations(final String transport)
+            throws Exception {
         fixture = transport.equals("tls") ? AppFixture.tls() : AppFixture.plain();
-        CompletableFuture<IncomingRequest> received = new CompletableFuture<>();
-        NettyStrandServer server = fixture.serverBuilder()
+        final CompletableFuture<IncomingRequest> received = new CompletableFuture<>();
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(received::complete)
                 .build();
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        NettyStrandConnection connection =
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final NettyStrandConnection connection =
                 AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        RequestHandle handle = connection.request(Request.of(AppFixture.TYPE, new byte[] {1}));
-        IncomingRequest request = AppFixture.get(received);
+        final RequestHandle handle = connection.request(Request.of(AppFixture.TYPE, new byte[] {1}));
+        final IncomingRequest request = AppFixture.get(received);
 
         handle.cancel();
-        RequestEnd end = fixture.result(request.ended());
+        final RequestEnd end = fixture.result(request.ended());
 
         assertThat(end.isPeerReset()).isTrue();
         assertThat(end.errorCode()).isEqualTo(OptionalLong.of(4));
@@ -110,10 +112,10 @@ class NettyStrandIncomingEndTest {
     void aPeerResetEndsTheReceivedRequestAsPeerResetWithItsErrorCode() throws Exception {
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
-        IncomingRequest request = takeReceived();
+        final IncomingRequest request = takeReceived();
 
         sendReset(1, 0x1234);
-        RequestEnd end = fixture.result(request.ended());
+        final RequestEnd end = fixture.result(request.ended());
 
         assertThat(end.isPeerReset()).isTrue();
         assertThat(end.isResponseAccepted()).isFalse();
@@ -132,7 +134,7 @@ class NettyStrandIncomingEndTest {
     void respondingToARequestThePeerResetReportsRequestEndedAndLeavesTheEndAsPeerReset() throws Exception {
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
-        IncomingRequest request = takeReceived();
+        final IncomingRequest request = takeReceived();
         sendReset(1, 4);
         fixture.result(request.ended());
 
@@ -144,10 +146,10 @@ class NettyStrandIncomingEndTest {
     void anAcceptedResponseEndsTheRequestAsResponseAcceptedAndALaterResetChangesNothing() throws Exception {
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
-        IncomingRequest request = takeReceived();
+        final IncomingRequest request = takeReceived();
 
         assertThat(kindOf(request.respond(Status.OK, new byte[] {2}))).isEqualTo(AcceptanceKind.ACCEPTED);
-        RequestEnd end = fixture.result(request.ended());
+        final RequestEnd end = fixture.result(request.ended());
         sendReset(1, 4);
         assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.ALREADY_RESPONDED);
 
@@ -160,7 +162,7 @@ class NettyStrandIncomingEndTest {
     void aConnectionEndEndsTheRequestAsConnectionEndAndIsPreservedBeforeTheClosedResult() throws Exception {
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
-        IncomingRequest request = takeReceived();
+        final IncomingRequest request = takeReceived();
 
         peer.disconnect();
         fixture.result(request.connection().closed());
@@ -173,23 +175,23 @@ class NettyStrandIncomingEndTest {
 
     @org.junit.jupiter.api.Test
     void aRequestThatEndedWhileWaitingForTheHandlerExecutorNeverStartsItsHandler() throws Exception {
-        CountDownLatch firstStarted = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        AtomicInteger started = new AtomicInteger();
+        final CountDownLatch firstStarted = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final AtomicInteger started = new AtomicInteger();
         startServerWithRawClient(request -> {
             received.add(request);
             started.incrementAndGet();
             firstStarted.countDown();
             release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         });
-        long[] second = new long[1];
+        final long[] second = new long[1];
         peer.run(endpoint -> {
             endpoint.request(AppFixture.TYPE, new byte[] {1});
             second[0] = endpoint.request(AppFixture.TYPE, new byte[] {2});
         });
         assertThat(firstStarted.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isTrue();
-        IncomingRequest first = takeReceived();
+        final IncomingRequest first = takeReceived();
         NettyRig.awaitTrue(
                 () -> first.connection().resourceUsage(Resource.HANDLER_TASKS).current() == 2);
 

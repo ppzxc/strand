@@ -41,12 +41,13 @@ class NettyEngineConnectionEndTest {
     }
 
     private RequestHandle sendAndAwaitPeer() throws Exception {
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.awaitPeerRequests(1);
         return handle;
     }
 
-    private void assertOutcome(RequestHandle handle, int status, Certainty certainty) throws Exception {
+    private void assertOutcome(final RequestHandle handle, final int status, final Certainty certainty)
+            throws Exception {
         assertThat(rig.fixture.result(handle.result()).status()).isEqualTo(status);
         assertThat(handle.result().resultNow().certainty()).isEqualTo(certainty);
     }
@@ -54,7 +55,7 @@ class NettyEngineConnectionEndTest {
     @Test
     void closingTheConnectionLetsPendingStreamsFinishThenBothSidesAreToldItWasAClose() throws Exception {
         client();
-        RequestHandle pending = sendAndAwaitPeer();
+        final RequestHandle pending = sendAndAwaitPeer();
 
         rig.connection.close();
         rig.settleLoop();
@@ -65,7 +66,7 @@ class NettyEngineConnectionEndTest {
 
         NettyRig.awaitTrue(rig.peer::ended);
         rig.peerHangsUp();
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.LOCAL);
         assertThat(rig.peer.events()).extracting(Event::kind).contains(Event.Kind.CLOSED);
@@ -74,11 +75,11 @@ class NettyEngineConnectionEndTest {
     @Test
     void aRequestIssuedWhileClosingEndsWithTheUnavailableResultNotAnException() throws Exception {
         client();
-        RequestHandle pending = sendAndAwaitPeer();
+        final RequestHandle pending = sendAndAwaitPeer();
         rig.connection.close();
         rig.settleLoop();
 
-        RequestHandle late = send();
+        final RequestHandle late = send();
 
         assertOutcome(late, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
         assertThat(pending.result().isDone()).isFalse();
@@ -87,7 +88,7 @@ class NettyEngineConnectionEndTest {
     @Test
     void cancellingWhileClosingEndsWithTheCancelledResult() throws Exception {
         client();
-        RequestHandle pending = sendAndAwaitPeer();
+        final RequestHandle pending = sendAndAwaitPeer();
         rig.connection.close();
         rig.settleLoop();
 
@@ -99,11 +100,11 @@ class NettyEngineConnectionEndTest {
     @Test
     void whenThePeerDropsTheConnectionTheNoticeCarriesTheEndOfStreamException() throws Exception {
         client();
-        RequestHandle pending = sendAndAwaitPeer();
+        final RequestHandle pending = sendAndAwaitPeer();
 
         rig.peerHangsUp();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).get().isInstanceOf(EOFException.class);
         assertOutcome(pending, Status.UNAVAILABLE, Certainty.UNKNOWN);
@@ -112,13 +113,13 @@ class NettyEngineConnectionEndTest {
     @Test
     void whenThePeerHangsUpWhileClosingTheNoticeIsOneDisconnectWithTheEndOfStreamException() throws Exception {
         client();
-        RequestHandle pending = sendAndAwaitPeer();
+        final RequestHandle pending = sendAndAwaitPeer();
         rig.connection.close();
         rig.settleLoop();
 
         rig.peerHangsUp();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).get().isInstanceOf(EOFException.class);
         assertOutcome(pending, Status.UNAVAILABLE, Certainty.UNKNOWN);
@@ -127,11 +128,11 @@ class NettyEngineConnectionEndTest {
     @Test
     void aReadFailureIsCarriedInTheNotice() throws Exception {
         client();
-        IOException failure = new IOException("읽기 실패");
+        final IOException failure = new IOException("읽기 실패");
 
         rig.onLoop(() -> rig.channel.pipeline().fireExceptionCaught(failure));
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).containsSame(failure);
     }
@@ -143,7 +144,7 @@ class NettyEngineConnectionEndTest {
 
         send();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).get().isInstanceOf(IOException.class);
     }
@@ -159,7 +160,7 @@ class NettyEngineConnectionEndTest {
 
         rig.peerHangsUp();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.cause()).isEmpty();
     }
@@ -172,7 +173,7 @@ class NettyEngineConnectionEndTest {
 
         rig.onLoop(() -> rig.channel.pipeline().fireExceptionCaught(new IOException("읽기 실패")));
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.cause()).isEmpty();
     }
@@ -185,7 +186,7 @@ class NettyEngineConnectionEndTest {
         rig.inject(rig.peer.runDetached(endpoint -> endpoint.close(0)));
         rig.tick(FINISH_MS + 5);
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
         assertThat(notice.cause()).isEmpty();
@@ -197,7 +198,7 @@ class NettyEngineConnectionEndTest {
         rig.inject(rig.peer.runDetached(endpoint -> endpoint.close(0)));
         rig.peerHangsUp();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
 
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
@@ -207,12 +208,12 @@ class NettyEngineConnectionEndTest {
     @Test
     void anInputTheEndpointRejectsEndsTheConnectionAndPendingRequestsGetTheCoreResult() throws Exception {
         client();
-        RequestHandle pending = sendAndAwaitPeer();
+        final RequestHandle pending = sendAndAwaitPeer();
 
         rig.inject(new byte[] {0, 0, 0, 1, 0, 0, 0, 0});
         rig.tick(FINISH_MS + 5);
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.LOCAL);
         assertOutcome(pending, Status.UNAVAILABLE, Certainty.UNKNOWN);
@@ -221,9 +222,9 @@ class NettyEngineConnectionEndTest {
     @Test
     void aRequestOverThePeersConcurrentStreamLimitEndsAtOnceWithUnavailableAndNotProcessed() throws Exception {
         rig = NettyEngineRig.client(new NettyEngineRig.Tuning().peerConfig(config -> config.maxConcurrentStreams(1)));
-        RequestHandle first = sendAndAwaitPeer();
+        final RequestHandle first = sendAndAwaitPeer();
 
-        RequestHandle second = send();
+        final RequestHandle second = send();
 
         assertOutcome(second, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
         assertThat(first.result().isDone()).isFalse();

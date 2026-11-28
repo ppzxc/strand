@@ -7,7 +7,7 @@ public final class ConnectionEndedException extends RuntimeException {
 
     private final transient CloseNotice notice;
 
-    ConnectionEndedException(CloseNotice notice) {
+    ConnectionEndedException(final CloseNotice notice) {
         super("준비 중 연결이 끝났다: " + notice.kind());
         this.notice = notice;
     }

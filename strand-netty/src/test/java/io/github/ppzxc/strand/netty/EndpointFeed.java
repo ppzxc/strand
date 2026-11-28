@@ -16,7 +16,7 @@ final class EndpointFeed {
 
     private EndpointFeed() {}
 
-    private static EndpointDriver driver(Endpoint endpoint) {
+    private static EndpointDriver driver(final Endpoint endpoint) {
         return DRIVERS.computeIfAbsent(
                 endpoint,
                 e -> EndpointDriver.of(e)
@@ -27,13 +27,13 @@ final class EndpointFeed {
                         .unitsPerReceive(64));
     }
 
-    static List<Event> receive(Endpoint endpoint, byte[] bytes) {
-        EndpointDriver driver = driver(endpoint);
+    static List<Event> receive(final Endpoint endpoint, final byte[] bytes) {
+        final EndpointDriver driver = driver(endpoint);
         driver.receiveStream(bytes);
         return driver.takeEvents();
     }
 
-    static List<Event> drain(Endpoint endpoint) {
+    static List<Event> drain(final Endpoint endpoint) {
         return driver(endpoint).takeEvents();
     }
 }

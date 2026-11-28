@@ -85,7 +85,7 @@ class NettyEngineClosedFinishTest {
         assertThat(rig.closed()).isFalse();
 
         rig.tick(1);
-        CloseNotice notice = ended();
+        final CloseNotice notice = ended();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
     }
@@ -101,14 +101,14 @@ class NettyEngineClosedFinishTest {
         assertThat(rig.closed()).isFalse();
 
         rig.tick(1);
-        CloseNotice notice = ended();
+        final CloseNotice notice = ended();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
     }
 
     @Test
     void aVeryLargeLimitDoesNotOverflowAndTheConnectionStaysUntilThePeerHangsUp() throws Exception {
-        NettyEngineRig.Tuning tuning = tuning();
+        final NettyEngineRig.Tuning tuning = tuning();
         tuning.closeFinishNanos = Long.MAX_VALUE;
         rig = NettyEngineRig.client(tuning);
         closeAndAwaitClosed();
@@ -142,7 +142,7 @@ class NettyEngineClosedFinishTest {
         rig.channel.addCapacity(PLENTY);
         rig.peerHangsUp();
 
-        CloseNotice notice = ended();
+        final CloseNotice notice = ended();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
     }

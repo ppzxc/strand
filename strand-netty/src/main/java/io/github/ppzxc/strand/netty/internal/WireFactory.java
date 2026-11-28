@@ -15,8 +15,8 @@ public final class WireFactory {
         requireCodec(WireFactory.class.getClassLoader());
     }
 
-    static void requireCodec(ClassLoader loader) {
-        for (String name : REQUIRED) {
+    static void requireCodec(final ClassLoader loader) {
+        for (final String name : REQUIRED) {
             try {
                 Class.forName(name, false, loader);
             } catch (ClassNotFoundException | LinkageError e) {
@@ -28,11 +28,11 @@ public final class WireFactory {
         }
     }
 
-    public static MessageWire server(String path, int maxMessageBytes) {
+    public static MessageWire server(final String path, final int maxMessageBytes) {
         return WebSocketWire.server(path, maxMessageBytes);
     }
 
-    public static MessageWire client(URI uri, int maxMessageBytes) {
+    public static MessageWire client(final URI uri, final int maxMessageBytes) {
         return WebSocketWire.client(uri, maxMessageBytes);
     }
 }

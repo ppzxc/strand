@@ -20,17 +20,17 @@ class NoCodecTest {
     @Test
     void tcpWorksWithoutTheCodec() throws Exception {
         try (AppFixture fixture = AppFixture.plain()) {
-            NettyStrandServer server = fixture.serverBuilder()
+            final NettyStrandServer server = fixture.serverBuilder()
                     .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                     .handler(request -> request.respond(Status.OK, request.payload()))
                     .build();
-            Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-            NettyStrandConnection connection =
+            final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+            final NettyStrandConnection connection =
                     AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
             try {
                 RequestResult result = fixture.result(
                         connection.request(Request.of(TYPE, new byte[] {7})).result());
-                long limit = System.nanoTime() + 15_000_000_000L;
+                final long limit = System.nanoTime() + 15_000_000_000L;
                 while (result.status() == Status.UNAVAILABLE && System.nanoTime() < limit) {
                     Thread.sleep(10);
                     result = fixture.result(
@@ -48,12 +48,12 @@ class NoCodecTest {
     @Test
     void choosingWebSocketFailsWithAClearError() throws Exception {
         try (AppFixture fixture = AppFixture.plain()) {
-            NettyStrandServer server = fixture.serverBuilder()
+            final NettyStrandServer server = fixture.serverBuilder()
                     .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                     .handler(request -> request.respond(Status.OK, request.payload()))
                     .build();
-            NettyStrandClient client = fixture.clientBuilder().build();
-            java.net.InetSocketAddress address = AppFixture.anyLoopback();
+            final NettyStrandClient client = fixture.clientBuilder().build();
+            final java.net.InetSocketAddress address = AppFixture.anyLoopback();
 
             assertThatThrownBy(() -> server.listen(address, Transport.webSocket()))
                     .isInstanceOf(IllegalStateException.class)

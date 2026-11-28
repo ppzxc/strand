@@ -11,8 +11,8 @@ final class Budget {
     private long highWater;
     private long rejections;
 
-    Budget(Resource resource, long limit) {
-        boolean tls = resource == Resource.TLS_PLAINTEXT_BYTES
+    Budget(final Resource resource, final long limit) {
+        final boolean tls = resource == Resource.TLS_PLAINTEXT_BYTES
                 || resource == Resource.TLS_CIPHERTEXT_BYTES
                 || resource == Resource.TLS_CONTROL_BYTES;
         if (limit < 0 || (limit == 0 && !tls)) {
@@ -26,7 +26,7 @@ final class Budget {
         return resource;
     }
 
-    synchronized boolean tryAcquire(long amount) {
+    synchronized boolean tryAcquire(final long amount) {
         if (amount < 0) {
             throw new IllegalArgumentException("예약량은 음수일 수 없다: " + amount);
         }
@@ -42,7 +42,7 @@ final class Budget {
         return true;
     }
 
-    synchronized void release(long amount) {
+    synchronized void release(final long amount) {
         if (amount < 0) {
             throw new IllegalArgumentException("반환량은 음수일 수 없다: " + amount);
         }

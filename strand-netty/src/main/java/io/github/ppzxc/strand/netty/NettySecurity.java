@@ -7,11 +7,11 @@ import org.jspecify.annotations.Nullable;
 public final class NettySecurity {
     private final @Nullable SSLContext tlsContext;
 
-    private NettySecurity(@Nullable SSLContext tlsContext) {
+    private NettySecurity(final @Nullable SSLContext tlsContext) {
         this.tlsContext = tlsContext;
     }
 
-    public static NettySecurity tls(SSLContext context) {
+    public static NettySecurity tls(final SSLContext context) {
         return new NettySecurity(Objects.requireNonNull(context, "context"));
     }
 

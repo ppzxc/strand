@@ -7,7 +7,8 @@ public final class NettyConnectAttempt {
     private final Future<Void> released;
     private final ConnectAttemptState state;
 
-    NettyConnectAttempt(Future<NettyStrandConnection> result, Future<Void> released, ConnectAttemptState state) {
+    NettyConnectAttempt(
+            final Future<NettyStrandConnection> result, final Future<Void> released, final ConnectAttemptState state) {
         this.result = result;
         this.released = released;
         this.state = state;

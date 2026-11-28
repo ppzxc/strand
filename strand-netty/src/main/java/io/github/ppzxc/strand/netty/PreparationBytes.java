@@ -7,11 +7,11 @@ final class PreparationBytes {
     private final ConnectionBudgets budgets;
     private long held;
 
-    PreparationBytes(ConnectionBudgets budgets) {
+    PreparationBytes(final ConnectionBudgets budgets) {
         this.budgets = budgets;
     }
 
-    synchronized boolean tryReserve(long bytes) {
+    synchronized boolean tryReserve(final long bytes) {
         if (!budgets.tryReserve(Resource.PREPARATION_BYTES, bytes)) {
             return false;
         }
@@ -19,7 +19,7 @@ final class PreparationBytes {
         return true;
     }
 
-    synchronized void release(long bytes) {
+    synchronized void release(final long bytes) {
         if (bytes > 0) {
             budgets.release(Resource.PREPARATION_BYTES, bytes);
             held -= bytes;

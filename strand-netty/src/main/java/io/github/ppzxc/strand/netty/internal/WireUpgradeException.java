@@ -7,12 +7,12 @@ public final class WireUpgradeException extends IOException {
 
     private final int httpStatus;
 
-    WireUpgradeException(String message, int httpStatus, Throwable cause) {
+    WireUpgradeException(final String message, final int httpStatus, final Throwable cause) {
         super(message, cause);
         this.httpStatus = httpStatus;
     }
 
-    WireUpgradeException(String message, int httpStatus) {
+    WireUpgradeException(final String message, final int httpStatus) {
         super(message);
         this.httpStatus = httpStatus;
     }

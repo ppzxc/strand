@@ -14,16 +14,16 @@ public final class WireMessage {
     private final Kind kind;
     private final byte[] bytes;
 
-    private WireMessage(Kind kind, byte[] bytes) {
+    private WireMessage(final Kind kind, final byte[] bytes) {
         this.kind = kind;
         this.bytes = bytes;
     }
 
-    public static WireMessage binary(byte[] bytes) {
+    public static WireMessage binary(final byte[] bytes) {
         return new WireMessage(Kind.BINARY, bytes.clone());
     }
 
-    static WireMessage binaryOwned(byte[] bytes) {
+    static WireMessage binaryOwned(final byte[] bytes) {
         return new WireMessage(Kind.BINARY, bytes);
     }
 

@@ -27,16 +27,20 @@ class NettyWebSocketCloseTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
-    private void startServer(CredentialVerifier verifier, ConnectionHandlerFactory factory, Duration idle, Duration ack)
+    private void startServer(
+            final CredentialVerifier verifier,
+            final ConnectionHandlerFactory factory,
+            final Duration idle,
+            final Duration ack)
             throws Exception {
         fixture = AppFixture.plain();
         closeables.add(fixture);
-        NettyStrandServer.Builder builder =
+        final NettyStrandServer.Builder builder =
                 fixture.serverBuilder().authenticate(verifier).handlerFactory(factory);
         if (idle != null) {
             builder.idlePingInterval(idle);
@@ -44,7 +48,8 @@ class NettyWebSocketCloseTest {
         if (ack != null) {
             builder.ackTimeout(ack);
         }
-        Listener listener = AppFixture.get(builder.build().listen(AppFixture.anyLoopback(), Transport.webSocket(PATH)));
+        final Listener listener =
+                AppFixture.get(builder.build().listen(AppFixture.anyLoopback(), Transport.webSocket(PATH)));
         closeables.add(listener::close);
         port = AppFixture.loopback(listener).getPort();
     }
@@ -61,41 +66,41 @@ class NettyWebSocketCloseTest {
     }
 
     private WsPeer peer() throws Exception {
-        WsPeer peer = WsPeer.connect(port, PATH);
+        final WsPeer peer = WsPeer.connect(port, PATH);
         closeables.add(peer);
         return peer;
     }
 
-    private static void awaitOpen(WsPeer peer) throws Exception {
+    private static void awaitOpen(final WsPeer peer) throws Exception {
         WsPeer.await(() -> peer.events().stream().anyMatch(event -> event.kind() == Event.Kind.AUTHENTICATED));
     }
 
-    private static void awaitWebSocketClose(WsPeer peer) throws Exception {
+    private static void awaitWebSocketClose(final WsPeer peer) throws Exception {
         WsPeer.await(() -> !peer.closes().isEmpty());
     }
 
-    private static int status(WsPeer peer) {
+    private static int status(final WsPeer peer) {
         return peer.closes().get(0).closeStatus();
     }
 
-    private static String lastArrival(WsPeer peer) {
-        List<String> arrivals = peer.arrivals();
+    private static String lastArrival(final WsPeer peer) {
+        final List<String> arrivals = peer.arrivals();
         return arrivals.get(arrivals.size() - 1);
     }
 
     @Test
     void normalCloseEndsWithConnectionCloseThenWebSocketClose1000() throws Exception {
         startServer();
-        WsPeer peer = peer();
+        final WsPeer peer = peer();
         awaitOpen(peer);
-        NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 
         connection.close();
 
         awaitWebSocketClose(peer);
         assertThat(status(peer)).isEqualTo(1000);
         assertThat(peer.closes().get(0).closeReason()).isEmpty();
-        List<String> arrivals = peer.arrivals();
+        final List<String> arrivals = peer.arrivals();
         assertThat(arrivals.indexOf("CLOSE:1000")).isGreaterThan(arrivals.lastIndexOf("BINARY"));
         assertThat(peer.events())
                 .anyMatch(event -> event.kind() == Event.Kind.CLOSED
@@ -105,10 +110,10 @@ class NettyWebSocketCloseTest {
     @Test
     void remainingOutputIsSentBeforeTheWebSocketClose() throws Exception {
         startServer();
-        WsPeer peer = peer();
+        final WsPeer peer = peer();
         awaitOpen(peer);
-        NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        int before = peer.binaryMessages().size();
+        final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final int before = peer.binaryMessages().size();
 
         for (int i = 0; i < 4; i++) {
             connection.request(Request.of(AppFixture.TYPE, new byte[64 * 1024]));
@@ -128,11 +133,11 @@ class NettyWebSocketCloseTest {
         "UNRESPONSIVE, 1011",
         "UNAUTHENTICATED, 1008",
     })
-    void aPeerSentErrorCloseUsesTheSameTable(String code, int expectedStatus) throws Exception {
+    void aPeerSentErrorCloseUsesTheSameTable(final String code, final int expectedStatus) throws Exception {
         startServer();
-        WsPeer peer = peer();
+        final WsPeer peer = peer();
         awaitOpen(peer);
-        int errorCode = errorCodeOf(code);
+        final int errorCode = errorCodeOf(code);
 
         peer.run(endpoint -> endpoint.close(errorCode));
 
@@ -142,7 +147,7 @@ class NettyWebSocketCloseTest {
         assertThat(peer.closes().get(0).closeReason()).isEmpty();
     }
 
-    private static int errorCodeOf(String name) {
+    private static int errorCodeOf(final String name) {
         switch (name) {
             case "PROTOCOL_ERROR":
                 return ErrorCode.PROTOCOL_ERROR;
@@ -160,9 +165,9 @@ class NettyWebSocketCloseTest {
     @Test
     void excessiveUseCloseSentByTheServerUses1008() throws Exception {
         startServer();
-        WsPeer peer = peer();
+        final WsPeer peer = peer();
         awaitOpen(peer);
-        NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 
         connection.closeExcessiveUse();
 
@@ -178,7 +183,7 @@ class NettyWebSocketCloseTest {
                 connection -> PreparedHandler.of(request -> request.respond(Status.OK, request.payload())),
                 null,
                 null);
-        WsPeer peer = peer();
+        final WsPeer peer = peer();
 
         awaitWebSocketClose(peer);
 
@@ -198,22 +203,22 @@ class NettyWebSocketCloseTest {
                 },
                 Duration.ofMillis(100),
                 Duration.ofMillis(200));
-        WsPeer peer = peer();
+        final WsPeer peer = peer();
         awaitOpen(peer);
 
         peer.goSilent();
 
         awaitWebSocketClose(peer);
         assertThat(status(peer)).isEqualTo(1011);
-        NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        CloseNotice notice = fixture.result(connection.closed());
+        final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final CloseNotice notice = fixture.result(connection.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
     }
 
     @Test
     void closeWithoutAConnectionCloseUses1002() throws Exception {
         startServer();
-        WsPeer peer = peer();
+        final WsPeer peer = peer();
         awaitOpen(peer);
 
         peer.sendText("not binary");
@@ -226,7 +231,8 @@ class NettyWebSocketCloseTest {
     @Test
     void aPrefaceErrorClosesWith1002() throws Exception {
         startServer();
-        WsPeer peer = WsPeer.connect(port, PATH, io.github.ppzxc.strand.core.internal.EndpointConfig.defaults(), false);
+        final WsPeer peer =
+                WsPeer.connect(port, PATH, io.github.ppzxc.strand.core.internal.EndpointConfig.defaults(), false);
         closeables.add(peer);
 
         peer.sendBinary(new byte[8]);
@@ -238,7 +244,7 @@ class NettyWebSocketCloseTest {
     @Test
     void aWebSocketPingIsAnsweredButIsNotALivenessProbe() throws Exception {
         startServer();
-        WsPeer peer = peer();
+        final WsPeer peer = peer();
         awaitOpen(peer);
 
         peer.sendPing(new byte[] {1, 2, 3});
@@ -255,11 +261,11 @@ class NettyWebSocketCloseTest {
                 connection -> PreparedHandler.of(request -> request.respond(Status.OK, request.payload())),
                 Duration.ofMillis(300),
                 null);
-        WsPeer peer = peer();
+        final WsPeer peer = peer();
         awaitOpen(peer);
-        int framesBefore = peer.binaryMessages().size();
+        final int framesBefore = peer.binaryMessages().size();
 
-        long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(900);
+        final long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(900);
         while (System.nanoTime() < until) {
             peer.sendPing(new byte[0]);
             Thread.sleep(40);

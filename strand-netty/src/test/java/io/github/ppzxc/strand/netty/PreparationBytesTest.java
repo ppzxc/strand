@@ -40,9 +40,9 @@ class PreparationBytesTest {
 
     @Test
     void reservesOnlyWhatFitsAndReturnsEverythingExactlyOnce() {
-        OwnerBudgets owner = new OwnerBudgets(limits());
-        ConnectionBudgets budgets = owner.newConnection(limits());
-        PreparationBytes bytes = new PreparationBytes(budgets);
+        final OwnerBudgets owner = new OwnerBudgets(limits());
+        final ConnectionBudgets budgets = owner.newConnection(limits());
+        final PreparationBytes bytes = new PreparationBytes(budgets);
 
         assertThat(bytes.tryReserve(8)).isTrue();
         assertThat(bytes.tryReserve(8)).isFalse();

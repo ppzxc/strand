@@ -36,7 +36,8 @@ public final class TlsPipe {
     private boolean peerEnded;
     private boolean closeNotified;
 
-    public TlsPipe(SSLEngine engine, TlsSizes sizes, ByteBufAllocator allocator, Sink sink) throws SSLException {
+    public TlsPipe(final SSLEngine engine, final TlsSizes sizes, final ByteBufAllocator allocator, final Sink sink)
+            throws SSLException {
         this(engine, sizes, allocator, sink, true);
     }
 
@@ -50,7 +51,12 @@ public final class TlsPipe {
                     "ConnectionEngine transfers this connection's engine and channel write sink to its private TLS pipe; neither reference is returned.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    public TlsPipe(SSLEngine engine, TlsSizes sizes, ByteBufAllocator allocator, Sink sink, boolean requireAlpn)
+    public TlsPipe(
+            final SSLEngine engine,
+            final TlsSizes sizes,
+            final ByteBufAllocator allocator,
+            final Sink sink,
+            final boolean requireAlpn)
             throws SSLException {
         this.requireAlpn = requireAlpn;
         this.engine = engine;
@@ -75,7 +81,7 @@ public final class TlsPipe {
         return peerEnded;
     }
 
-    public void feed(byte[] cipher) throws IOException {
+    public void feed(final byte[] cipher) throws IOException {
         netIn.compact();
         if (cipher.length > netIn.remaining()) {
             netIn.flip();
@@ -90,13 +96,13 @@ public final class TlsPipe {
         return readyPlain.poll();
     }
 
-    public int writePlain(byte[] bytes, int offset, int length) throws IOException {
+    public int writePlain(final byte[] bytes, final int offset, final int length) throws IOException {
         pump();
         if (!handshakeDone || dataOut != null || length <= 0) {
             return 0;
         }
-        ByteBuf slot = allocator.directBuffer(packetSize, packetSize);
-        SSLEngineResult result;
+        final ByteBuf slot = allocator.directBuffer(packetSize, packetSize);
+        final SSLEngineResult result;
         try {
             result = engine.wrap(ByteBuffer.wrap(bytes, offset, length), slot.nioBuffer(0, packetSize));
         } catch (SSLException | RuntimeException e) {
@@ -111,7 +117,7 @@ public final class TlsPipe {
         return result.bytesConsumed();
     }
 
-    public Object peerPrincipalOr(Object fallback) {
+    public Object peerPrincipalOr(final Object fallback) {
         try {
             return engine.getSession().getPeerPrincipal();
         } catch (SSLException e) {
@@ -157,8 +163,8 @@ public final class TlsPipe {
         if (controlOut != null) {
             return false;
         }
-        ByteBuf slot = allocator.directBuffer(packetSize, packetSize);
-        SSLEngineResult result;
+        final ByteBuf slot = allocator.directBuffer(packetSize, packetSize);
+        final SSLEngineResult result;
         try {
             result = engine.wrap(NOTHING, slot.nioBuffer(0, packetSize));
         } catch (SSLException | RuntimeException e) {
@@ -179,19 +185,19 @@ public final class TlsPipe {
                 netIn.position(netIn.limit());
                 break;
             }
-            HandshakeStatus status = engine.getHandshakeStatus();
+            final HandshakeStatus status = engine.getHandshakeStatus();
             if (status == HandshakeStatus.NEED_WRAP || status == HandshakeStatus.NEED_TASK) {
                 break;
             }
             appBuffer.clear();
-            SSLEngineResult result;
+            final SSLEngineResult result;
             try {
                 result = engine.unwrap(netIn, appBuffer);
             } finally {
                 appBuffer.flip();
             }
             if (appBuffer.hasRemaining()) {
-                byte[] plain = new byte[appBuffer.remaining()];
+                final byte[] plain = new byte[appBuffer.remaining()];
                 appBuffer.get(plain);
                 readyPlain.add(plain);
             }
@@ -216,10 +222,10 @@ public final class TlsPipe {
         return progress;
     }
 
-    private void afterResult(SSLEngineResult result) throws SSLException {
+    private void afterResult(final SSLEngineResult result) throws SSLException {
         if (!handshakeDone && result.getHandshakeStatus() == HandshakeStatus.FINISHED) {
             handshakeDone = true;
-            String protocol = TlsEngines.negotiatedProtocol(engine);
+            final String protocol = TlsEngines.negotiatedProtocol(engine);
             if (requireAlpn && !TlsEngines.ALPN_IDENTIFIER.equals(protocol)) {
                 throw new SSLException("ALPN 식별자 " + TlsEngines.ALPN_IDENTIFIER + "가 협상되지 않았다");
             }
@@ -241,7 +247,7 @@ public final class TlsPipe {
         ByteBuf head = outQueue.peek();
         while (head != null) {
             while (head.isReadable()) {
-                int accepted = sink.write(head.nioBuffer());
+                final int accepted = sink.write(head.nioBuffer());
                 if (accepted == 0) {
                     return;
                 }

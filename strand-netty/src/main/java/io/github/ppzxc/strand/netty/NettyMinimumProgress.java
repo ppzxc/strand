@@ -10,10 +10,13 @@ public final class NettyMinimumProgress {
     private NettyMinimumProgress() {}
 
     public static MinimumProgressSpace of(
-            NettySecurity security, long maxFrameSize, long outgoingRequests, long incomingRequests) {
+            final NettySecurity security,
+            final long maxFrameSize,
+            final long outgoingRequests,
+            final long incomingRequests) {
         Objects.requireNonNull(security, "security");
-        SSLContext context = security.tlsContext();
-        ProgressSpace space = ProgressSpace.derive(
+        final SSLContext context = security.tlsContext();
+        final ProgressSpace space = ProgressSpace.derive(
                 outgoingRequests, incomingRequests, maxFrameSize, context == null ? null : TlsSizes.of(context));
         return space.toApi();
     }

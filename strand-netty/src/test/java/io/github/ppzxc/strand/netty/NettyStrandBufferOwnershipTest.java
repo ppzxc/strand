@@ -22,7 +22,7 @@ class NettyStrandBufferOwnershipTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
@@ -33,14 +33,15 @@ class NettyStrandBufferOwnershipTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void everyInternalBufferIsReturnedWhenTheChannelIsCleanedUp(String transport) throws Exception {
-        AppFixture.Spec spec = new AppFixture.Spec().maxFrameSize(1_048_576).bodyBytes(8L << 20);
-        AppFixture fixture = transport.equals("tls") ? spec.tls() : spec.plain();
+    void everyInternalBufferIsReturnedWhenTheChannelIsCleanedUp(final String transport) throws Exception {
+        final AppFixture.Spec spec =
+                new AppFixture.Spec().maxFrameSize(1_048_576).bodyBytes(8L << 20);
+        final AppFixture fixture = transport.equals("tls") ? spec.tls() : spec.plain();
         closeables.add(fixture);
-        UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
-        java.util.concurrent.CompletableFuture<NettyStrandConnection> accepted =
+        final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
+        final java.util.concurrent.CompletableFuture<NettyStrandConnection> accepted =
                 new java.util.concurrent.CompletableFuture<>();
-        NettyStrandServer server = fixture.serverBuilder()
+        final NettyStrandServer server = fixture.serverBuilder()
                 .allocator(allocator)
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handlerFactory(connection -> {
@@ -48,12 +49,13 @@ class NettyStrandBufferOwnershipTest {
                     return PreparedHandler.of(request -> request.respond(Status.OK, request.payload()));
                 })
                 .build();
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
-        NettyStrandClient client = fixture.clientBuilder().allocator(allocator).build();
-        NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        byte[][] bodies = new byte[4][];
-        RequestHandle[] handles = new RequestHandle[bodies.length];
+        final NettyStrandClient client =
+                fixture.clientBuilder().allocator(allocator).build();
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final byte[][] bodies = new byte[4][];
+        final RequestHandle[] handles = new RequestHandle[bodies.length];
         final Random random = new Random(0);
         fixture.requestWhenServed(connection, Request.of(TYPE, new byte[0]));
         for (int i = 0; i < bodies.length; i++) {
@@ -62,11 +64,11 @@ class NettyStrandBufferOwnershipTest {
             handles[i] = connection.request(Request.of(TYPE, bodies[i]));
         }
         for (int i = 0; i < bodies.length; i++) {
-            RequestResult result = fixture.result(handles[i].result());
+            final RequestResult result = fixture.result(handles[i].result());
             assertThat(result.status()).isEqualTo(Status.OK);
             assertThat(java.util.Arrays.equals(result.payload(), bodies[i])).isTrue();
         }
-        NettyStrandConnection peer = AppFixture.get(accepted);
+        final NettyStrandConnection peer = AppFixture.get(accepted);
 
         connection.close();
         fixture.result(connection.closed());

@@ -8,7 +8,7 @@ class ConnectAttemptStateTest {
 
     @Test
     void aCancelBeforeConfirmationIsAcceptedRepeatedly() {
-        ConnectAttemptState state = new ConnectAttemptState();
+        final ConnectAttemptState state = new ConnectAttemptState();
 
         assertThat(state.cancel()).isTrue();
         assertThat(state.cancel()).isTrue();
@@ -16,7 +16,7 @@ class ConnectAttemptStateTest {
 
     @Test
     void aCancelAfterConfirmationIsNotAccepted() {
-        ConnectAttemptState state = new ConnectAttemptState();
+        final ConnectAttemptState state = new ConnectAttemptState();
 
         state.confirm();
 

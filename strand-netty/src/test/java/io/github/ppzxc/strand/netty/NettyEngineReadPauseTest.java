@@ -39,14 +39,14 @@ class NettyEngineReadPauseTest {
         }
     }
 
-    private static UnaryOperator<EndpointConfig> config(long maxConcurrentStreams) {
+    private static UnaryOperator<EndpointConfig> config(final long maxConcurrentStreams) {
         return config -> config.maxFrameSize(MAX_FRAME_SIZE)
                 .maxConcurrentStreams(maxConcurrentStreams)
                 .ackTimeoutMs(ACK_TIMEOUT_MS)
                 .idleIntervalMs(IDLE_INTERVAL_MS);
     }
 
-    private static NettyEngineRig.Tuning tuning(long ownStreams, long peerStreams) {
+    private static NettyEngineRig.Tuning tuning(final long ownStreams, final long peerStreams) {
         return new NettyEngineRig.Tuning()
                 .config(config(ownStreams))
                 .peerConfig(config(peerStreams))
@@ -54,9 +54,10 @@ class NettyEngineReadPauseTest {
                 .closeFinish(Duration.ofMillis(FINISH_MS));
     }
 
-    private static byte[] frame(int type, int flags, int status, long streamId, byte[] payload) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        int length = HEADER - 4 + payload.length;
+    private static byte[] frame(
+            final int type, final int flags, final int status, final long streamId, final byte[] payload) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final int length = HEADER - 4 + payload.length;
         out.write(length >>> 24);
         out.write(length >>> 16);
         out.write(length >>> 8);
@@ -80,11 +81,11 @@ class NettyEngineReadPauseTest {
         return frame(PING_TYPE, 0, 0, 0, new byte[8]);
     }
 
-    private static byte[] requestToClient(int index) {
+    private static byte[] requestToClient(final int index) {
         return frame(NettyEngineRig.TYPE, 0, 0, 2L * (index + 1), new byte[100]);
     }
 
-    private static byte[] requestToServer(int index) {
+    private static byte[] requestToServer(final int index) {
         return frame(NettyEngineRig.TYPE, 0, 0, 2L * index + 1, new byte[100]);
     }
 
@@ -100,7 +101,7 @@ class NettyEngineReadPauseTest {
         assertThat(rig.closed()).isFalse();
         rig.tick(1);
         rig.tick(FINISH_MS);
-        CloseNotice notice = rig.fixture.result(rig.connection.closed());
+        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
     }
@@ -110,10 +111,10 @@ class NettyEngineReadPauseTest {
         rig = NettyEngineRig.client(tuning(2, 2));
         rig.channel.capacity(0);
 
-        CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
+        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
         awaitReadPaused();
 
-        long limitFrames = (2L * 2 * MAX_FRAME_SIZE + MAX_FRAME_SIZE) / PING_FRAME;
+        final long limitFrames = (2L * 2 * MAX_FRAME_SIZE + MAX_FRAME_SIZE) / PING_FRAME;
         assertThat(flood.isDone()).isFalse();
         assertThat(rig.flooded()).isBetween((int) limitFrames - 100, (int) limitFrames + SOCKET_SLACK_FRAMES);
 
@@ -125,7 +126,7 @@ class NettyEngineReadPauseTest {
         rig = NettyEngineRig.client(tuning(0, 2));
         rig.channel.capacity(0);
 
-        CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToClient);
+        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToClient);
         awaitReadPaused();
 
         assertThat(flood.isDone()).isFalse();
@@ -139,7 +140,7 @@ class NettyEngineReadPauseTest {
         rig = NettyEngineRig.server(request -> request.respond(0, new byte[100]), tuning(2, 2));
         rig.channel.capacity(0);
 
-        CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToServer);
+        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToServer);
         awaitReadPaused();
 
         assertThat(flood.isDone()).isFalse();
@@ -152,7 +153,7 @@ class NettyEngineReadPauseTest {
     void readingStartsAgainWhenTheQueueDropsBelowTheLimit() throws Exception {
         rig = NettyEngineRig.client(tuning(2, 2));
         rig.channel.capacity(0);
-        CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
+        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
         awaitReadPaused();
         assertThat(flood.isDone()).isFalse();
 
@@ -166,9 +167,9 @@ class NettyEngineReadPauseTest {
 
     @Test
     void twoCompliantPeersThatFillTheFlowControlLimitDoNotTripTheReadPauseOrDeadlock() throws Exception {
-        int concurrent = 2;
-        List<IncomingRequest> received = new CopyOnWriteArrayList<>();
-        byte[] body = new byte[MAX_FRAME_SIZE - HEADER];
+        final int concurrent = 2;
+        final List<IncomingRequest> received = new CopyOnWriteArrayList<>();
+        final byte[] body = new byte[MAX_FRAME_SIZE - HEADER];
         rig = NettyEngineRig.server(
                 request -> {
                     received.add(request);
@@ -176,7 +177,7 @@ class NettyEngineReadPauseTest {
                 },
                 tuning(concurrent, concurrent));
         rig.channel.capacity(0);
-        List<RequestHandle> mine = new ArrayList<>();
+        final List<RequestHandle> mine = new ArrayList<>();
         for (int i = 0; i < concurrent; i++) {
             mine.add(rig.connection.request(Request.of(NettyEngineRig.TYPE, body)));
             rig.peer.run(endpoint -> endpoint.request(NettyEngineRig.TYPE, body));
@@ -187,10 +188,10 @@ class NettyEngineReadPauseTest {
         assertThat(rig.channel.config().isAutoRead()).isTrue();
 
         rig.channel.addCapacity(PLENTY);
-        for (long stream : rig.awaitPeerRequests(concurrent)) {
+        for (final long stream : rig.awaitPeerRequests(concurrent)) {
             rig.peerRespond(stream, 0, new byte[] {1});
         }
-        for (RequestHandle handle : mine) {
+        for (final RequestHandle handle : mine) {
             assertThat(rig.fixture.result(handle.result()).certainty()).isNotNull();
         }
         assertThat(rig.closed()).isFalse();
@@ -202,10 +203,10 @@ class NettyEngineReadPauseTest {
         rig = NettyEngineRig.client(tuning(2, 2).writeQueueBytes(MAX_FRAME_SIZE));
         rig.channel.capacity(0);
 
-        CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
+        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
         awaitReadPaused();
 
-        int capFrames = MAX_FRAME_SIZE / PING_FRAME;
+        final int capFrames = MAX_FRAME_SIZE / PING_FRAME;
         assertThat(flood.isDone()).isFalse();
         assertThat(rig.flooded()).isBetween(capFrames - 100, capFrames + SOCKET_SLACK_FRAMES);
         assertThat(rig.flooded()).isLessThan(2925 - 100);

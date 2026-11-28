@@ -55,15 +55,15 @@ public final class WebSocketWire implements MessageWire {
     private boolean closeSent;
     private boolean released;
 
-    private WebSocketWire(boolean client, int maxMessageBytes, EmbeddedChannel handshake) {
+    private WebSocketWire(final boolean client, final int maxMessageBytes, final EmbeddedChannel handshake) {
         this.maxMessageBytes = maxMessageBytes;
         this.handshake = handshake;
         this.encoder = new EmbeddedChannel(new WebSocket13FrameEncoder(client));
     }
 
-    public static WebSocketWire server(String path, int maxMessageBytes) {
-        WebSocketWire[] self = new WebSocketWire[1];
-        EmbeddedChannel channel = new EmbeddedChannel(
+    public static WebSocketWire server(final String path, final int maxMessageBytes) {
+        final WebSocketWire[] self = new WebSocketWire[1];
+        final EmbeddedChannel channel = new EmbeddedChannel(
                 new HttpServerCodec(),
                 new HttpObjectAggregator(MAX_HTTP_BYTES),
                 new ServerUpgrade(() -> self[0], path, maxMessageBytes));
@@ -71,11 +71,11 @@ public final class WebSocketWire implements MessageWire {
         return self[0];
     }
 
-    public static WebSocketWire client(URI uri, int maxMessageBytes) {
-        WebSocketWire[] self = new WebSocketWire[1];
-        WebSocketClientHandshaker handshaker = WebSocketClientHandshakerFactory.newHandshaker(
+    public static WebSocketWire client(final URI uri, final int maxMessageBytes) {
+        final WebSocketWire[] self = new WebSocketWire[1];
+        final WebSocketClientHandshaker handshaker = WebSocketClientHandshakerFactory.newHandshaker(
                 uri, WebSocketVersion.V13, SUBPROTOCOL, false, null, maxMessageBytes);
-        EmbeddedChannel channel = new EmbeddedChannel(
+        final EmbeddedChannel channel = new EmbeddedChannel(
                 new HttpClientCodec(),
                 new HttpObjectAggregator(MAX_HTTP_BYTES),
                 new ClientUpgrade(() -> self[0], handshaker));
@@ -84,15 +84,15 @@ public final class WebSocketWire implements MessageWire {
         return self[0];
     }
 
-    public static WebSocketWire established(boolean client, int maxMessageBytes) {
-        EmbeddedChannel channel = new EmbeddedChannel(
+    public static WebSocketWire established(final boolean client, final int maxMessageBytes) {
+        final EmbeddedChannel channel = new EmbeddedChannel(
                 frameDecoder(client, maxMessageBytes), new WebSocketFrameAggregator(maxMessageBytes));
-        WebSocketWire wire = new WebSocketWire(client, maxMessageBytes, channel);
+        final WebSocketWire wire = new WebSocketWire(client, maxMessageBytes, channel);
         wire.established = true;
         return wire;
     }
 
-    private static WebSocket13FrameDecoder frameDecoder(boolean client, int maxMessageBytes) {
+    private static WebSocket13FrameDecoder frameDecoder(final boolean client, final int maxMessageBytes) {
         return new WebSocket13FrameDecoder(WebSocketDecoderConfig.newBuilder()
                 .expectMaskedFrames(!client)
                 .allowMaskMismatch(false)
@@ -105,7 +105,7 @@ public final class WebSocketWire implements MessageWire {
     @Override
     @SuppressWarnings("FutureReturnValueIgnored")
     public void start() throws IOException {
-        WebSocketClientHandshaker handshaker = clientHandshaker;
+        final WebSocketClientHandshaker handshaker = clientHandshaker;
         if (handshaker == null) {
             return;
         }
@@ -117,11 +117,11 @@ public final class WebSocketWire implements MessageWire {
     }
 
     @Override
-    public void feed(byte[] bytes) throws IOException {
+    public void feed(final byte[] bytes) throws IOException {
         if (broken || released) {
             return;
         }
-        boolean wasEstablished = established;
+        final boolean wasEstablished = established;
         try {
             handshake.writeInbound(Unpooled.wrappedBuffer(bytes));
         } catch (Exception e) {
@@ -164,7 +164,7 @@ public final class WebSocketWire implements MessageWire {
         if (!wirePending()) {
             return null;
         }
-        ByteBuf out = Unpooled.buffer();
+        final ByteBuf out = Unpooled.buffer();
         try {
             drain(handshake, out, !established || pendingHandshakeResponse);
             pendingHandshakeResponse = false;
@@ -180,11 +180,11 @@ public final class WebSocketWire implements MessageWire {
 
     private boolean pendingHandshakeResponse;
 
-    private static void drain(EmbeddedChannel channel, ByteBuf into, boolean keep) {
+    private static void drain(final EmbeddedChannel channel, final ByteBuf into, final boolean keep) {
         Object next = channel.readOutbound();
         while (next != null) {
             if (next instanceof ByteBuf) {
-                ByteBuf buffer = (ByteBuf) next;
+                final ByteBuf buffer = (ByteBuf) next;
                 if (keep) {
                     into.writeBytes(buffer);
                 }
@@ -198,12 +198,13 @@ public final class WebSocketWire implements MessageWire {
 
     @Override
     public boolean wirePending() {
-        boolean handshakeBytes = !handshake.outboundMessages().isEmpty() && (!established || pendingHandshakeResponse);
+        final boolean handshakeBytes =
+                !handshake.outboundMessages().isEmpty() && (!established || pendingHandshakeResponse);
         return handshakeBytes || !encoder.outboundMessages().isEmpty();
     }
 
     @Override
-    public void sendMessage(byte[] bytes) throws IOException {
+    public void sendMessage(final byte[] bytes) throws IOException {
         if (!established || closeSent || released) {
             throw new IOException("메시지를 보낼 수 없다");
         }
@@ -211,7 +212,7 @@ public final class WebSocketWire implements MessageWire {
     }
 
     @Override
-    public void sendClose(int status) {
+    public void sendClose(final int status) {
         if (!established || closeSent || released) {
             return;
         }
@@ -249,7 +250,7 @@ public final class WebSocketWire implements MessageWire {
                     }
                 } else if (next instanceof PongWebSocketFrame) {
                 } else if (next instanceof CloseWebSocketFrame) {
-                    CloseWebSocketFrame close = (CloseWebSocketFrame) next;
+                    final CloseWebSocketFrame close = (CloseWebSocketFrame) next;
                     sendClose(close.statusCode());
                     messages.add(WireMessage.peerClosed());
                     broken = true;
@@ -277,19 +278,19 @@ public final class WebSocketWire implements MessageWire {
         private final String path;
         private final int maxMessageBytes;
 
-        ServerUpgrade(Supplier<WebSocketWire> wire, String path, int maxMessageBytes) {
+        ServerUpgrade(final Supplier<WebSocketWire> wire, final String path, final int maxMessageBytes) {
             this.wire = wire;
             this.path = path;
             this.maxMessageBytes = maxMessageBytes;
         }
 
         @Override
-        public void channelRead(ChannelHandlerContext ctx, Object message) {
+        public void channelRead(final ChannelHandlerContext ctx, final Object message) {
             if (!(message instanceof FullHttpRequest)) {
                 ReferenceCountUtil.release(message);
                 return;
             }
-            FullHttpRequest request = (FullHttpRequest) message;
+            final FullHttpRequest request = (FullHttpRequest) message;
             try {
                 handle(ctx, request);
             } finally {
@@ -297,8 +298,8 @@ public final class WebSocketWire implements MessageWire {
             }
         }
 
-        private void handle(ChannelHandlerContext ctx, FullHttpRequest request) {
-            WebSocketWire self = wire.get();
+        private void handle(final ChannelHandlerContext ctx, final FullHttpRequest request) {
+            final WebSocketWire self = wire.get();
             if (request.decoderResult().isFailure()) {
                 reject(ctx, self, HttpResponseStatus.BAD_REQUEST, "형식이 어긋난 HTTP 요청");
             } else if (!path.equals(new QueryStringDecoder(request.uri()).rawPath())) {
@@ -312,18 +313,18 @@ public final class WebSocketWire implements MessageWire {
             }
         }
 
-        private static boolean isUpgrade(FullHttpRequest request) {
+        private static boolean isUpgrade(final FullHttpRequest request) {
             return HttpMethod.GET.equals(request.method())
                     && request.headers().containsValue(HttpHeaderNames.CONNECTION, HttpHeaderValues.UPGRADE, true)
                     && request.headers().containsValue(HttpHeaderNames.UPGRADE, HttpHeaderValues.WEBSOCKET, true);
         }
 
-        private static boolean offersStrand(FullHttpRequest request) {
-            for (String header : request.headers().getAll(HttpHeaderNames.SEC_WEBSOCKET_PROTOCOL)) {
+        private static boolean offersStrand(final FullHttpRequest request) {
+            for (final String header : request.headers().getAll(HttpHeaderNames.SEC_WEBSOCKET_PROTOCOL)) {
                 int from = 0;
                 while (from <= header.length()) {
-                    int comma = header.indexOf(',', from);
-                    int to = comma < 0 ? header.length() : comma;
+                    final int comma = header.indexOf(',', from);
+                    final int to = comma < 0 ? header.length() : comma;
                     if (SUBPROTOCOL.equals(header.substring(from, to).trim())) {
                         return true;
                     }
@@ -334,9 +335,9 @@ public final class WebSocketWire implements MessageWire {
         }
 
         @SuppressWarnings("FutureReturnValueIgnored")
-        private void upgrade(ChannelHandlerContext ctx, WebSocketWire self, FullHttpRequest request) {
-            String host = request.headers().get(HttpHeaderNames.HOST, "localhost");
-            WebSocketServerHandshaker handshaker = new WebSocketServerHandshakerFactory(
+        private void upgrade(final ChannelHandlerContext ctx, final WebSocketWire self, final FullHttpRequest request) {
+            final String host = request.headers().get(HttpHeaderNames.HOST, "localhost");
+            final WebSocketServerHandshaker handshaker = new WebSocketServerHandshakerFactory(
                             "ws://" + host + path, SUBPROTOCOL, false, maxMessageBytes)
                     .newHandshaker(request);
             if (handshaker == null) {
@@ -357,8 +358,11 @@ public final class WebSocketWire implements MessageWire {
 
         @SuppressWarnings("FutureReturnValueIgnored")
         private static void reject(
-                ChannelHandlerContext ctx, WebSocketWire self, HttpResponseStatus status, String reason) {
-            FullHttpResponse response =
+                final ChannelHandlerContext ctx,
+                final WebSocketWire self,
+                final HttpResponseStatus status,
+                final String reason) {
+            final FullHttpResponse response =
                     new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status, Unpooled.EMPTY_BUFFER);
             response.headers()
                     .set(HttpHeaderNames.CONTENT_LENGTH, 0)
@@ -372,19 +376,19 @@ public final class WebSocketWire implements MessageWire {
         private final Supplier<WebSocketWire> wire;
         private final WebSocketClientHandshaker handshaker;
 
-        ClientUpgrade(Supplier<WebSocketWire> wire, WebSocketClientHandshaker handshaker) {
+        ClientUpgrade(final Supplier<WebSocketWire> wire, final WebSocketClientHandshaker handshaker) {
             this.wire = wire;
             this.handshaker = handshaker;
         }
 
         @Override
-        public void channelRead(ChannelHandlerContext ctx, Object message) {
+        public void channelRead(final ChannelHandlerContext ctx, final Object message) {
             if (!(message instanceof FullHttpResponse)) {
                 ReferenceCountUtil.release(message);
                 return;
             }
-            FullHttpResponse response = (FullHttpResponse) message;
-            WebSocketWire self = wire.get();
+            final FullHttpResponse response = (FullHttpResponse) message;
+            final WebSocketWire self = wire.get();
             try {
                 handshaker.finishHandshake(ctx.channel(), response);
                 if (!SUBPROTOCOL.equals(handshaker.actualSubprotocol())) {

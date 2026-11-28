@@ -34,23 +34,23 @@ class NettyWebSocketTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
     private AppFixture fixture() {
-        AppFixture fixture = AppFixture.plain();
+        final AppFixture fixture = AppFixture.plain();
         closeables.add(fixture);
         return fixture;
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    private NettyStrandServer echoServer(AppFixture fixture, AtomicReference<PreparationFailure> failure) {
-        NettyStrandServer.Builder builder = fixture.serverBuilder()
+    private NettyStrandServer echoServer(final AppFixture fixture, final AtomicReference<PreparationFailure> failure) {
+        final NettyStrandServer.Builder builder = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handler(request -> request.respond(Status.OK, request.payload()));
         if (failure != null) {
@@ -59,17 +59,17 @@ class NettyWebSocketTest {
         return builder.build();
     }
 
-    private Listener listen(NettyStrandServer server, Transport transport) throws Exception {
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), transport));
+    private Listener listen(final NettyStrandServer server, final Transport transport) throws Exception {
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), transport));
         closeables.add(listener::close);
         return listener;
     }
 
-    private static RequestResult requestWhenReady(AppFixture fixture, NettyStrandConnection connection, byte[] body)
-            throws Exception {
+    private static RequestResult requestWhenReady(
+            final AppFixture fixture, final NettyStrandConnection connection, final byte[] body) throws Exception {
         RequestResult result =
                 fixture.result(connection.request(Request.of(TYPE, body)).result());
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (result.status() == Status.UNAVAILABLE
                 && result.certainty() == Certainty.NOT_PROCESSED
                 && System.nanoTime() < limit) {
@@ -79,15 +79,15 @@ class NettyWebSocketTest {
         return result;
     }
 
-    private static String httpStatusLine(int port, String request) throws Exception {
+    private static String httpStatusLine(final int port, final String request) throws Exception {
         try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
             socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
-            OutputStream out = socket.getOutputStream();
+            final OutputStream out = socket.getOutputStream();
             out.write(request.getBytes(StandardCharsets.US_ASCII));
             out.flush();
-            ByteArrayOutputStream response = new ByteArrayOutputStream();
-            byte[] buffer = new byte[1024];
-            InputStream in = socket.getInputStream();
+            final ByteArrayOutputStream response = new ByteArrayOutputStream();
+            final byte[] buffer = new byte[1024];
+            final InputStream in = socket.getInputStream();
             int count;
             try {
                 while ((count = in.read(buffer)) >= 0) {
@@ -95,12 +95,12 @@ class NettyWebSocketTest {
                 }
             } catch (IOException ignored) {
             }
-            String text = new String(response.toByteArray(), StandardCharsets.US_ASCII);
+            final String text = new String(response.toByteArray(), StandardCharsets.US_ASCII);
             return text.contains("\r\n") ? text.substring(0, text.indexOf("\r\n")) : text;
         }
     }
 
-    private static String upgradeRequest(String path, String subprotocol) {
+    private static String upgradeRequest(final String path, final String subprotocol) {
         return "GET " + path + " HTTP/1.1\r\n"
                 + "Host: localhost\r\n"
                 + "Upgrade: websocket\r\n"
@@ -113,14 +113,14 @@ class NettyWebSocketTest {
 
     @Test
     void clientAndServerExchangeRequestsAndResponsesOverWebSocket() throws Exception {
-        AppFixture fixture = fixture();
-        Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
-        NettyStrandClient client = fixture.clientBuilder().build();
+        final AppFixture fixture = fixture();
+        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
+        final NettyStrandClient client = fixture.clientBuilder().build();
 
-        NettyStrandConnection connection =
+        final NettyStrandConnection connection =
                 AppFixture.get(client.connect(AppFixture.loopback(listener), Transport.webSocket("/strand")));
         closeables.add(connection::abort);
-        RequestResult result = requestWhenReady(fixture, connection, bytes("hello"));
+        final RequestResult result = requestWhenReady(fixture, connection, bytes("hello"));
 
         assertThat(result.status()).isEqualTo(Status.OK);
         assertThat(result.certainty()).isEqualTo(Certainty.RESPONSE);
@@ -129,12 +129,12 @@ class NettyWebSocketTest {
 
     @Test
     void connectAttemptWithATransportConnects() throws Exception {
-        AppFixture fixture = fixture();
-        Listener listener = listen(echoServer(fixture, null), Transport.webSocket());
-        NettyStrandClient client = fixture.clientBuilder().build();
+        final AppFixture fixture = fixture();
+        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket());
+        final NettyStrandClient client = fixture.clientBuilder().build();
 
-        NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener), Transport.webSocket());
-        NettyStrandConnection connection = AppFixture.get(attempt.result());
+        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener), Transport.webSocket());
+        final NettyStrandConnection connection = AppFixture.get(attempt.result());
         closeables.add(connection::abort);
 
         assertThat(requestWhenReady(fixture, connection, bytes("x")).status()).isEqualTo(Status.OK);
@@ -142,13 +142,13 @@ class NettyWebSocketTest {
 
     @Test
     void callsWithoutATransportStayTcp() throws Exception {
-        AppFixture fixture = fixture();
-        NettyStrandServer server = echoServer(fixture, null);
-        Listener tcpListener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final AppFixture fixture = fixture();
+        final NettyStrandServer server = echoServer(fixture, null);
+        final Listener tcpListener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(tcpListener::close);
-        NettyStrandClient client = fixture.clientBuilder().build();
+        final NettyStrandClient client = fixture.clientBuilder().build();
 
-        NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(tcpListener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(tcpListener)));
         closeables.add(connection::abort);
 
         assertThat(requestWhenReady(fixture, connection, bytes("tcp")).payload())
@@ -157,9 +157,9 @@ class NettyWebSocketTest {
 
     @Test
     void serverRejectsAPathThatDoesNotMatchExactlyWith404() throws Exception {
-        AppFixture fixture = fixture();
-        Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
-        int port = AppFixture.loopback(listener).getPort();
+        final AppFixture fixture = fixture();
+        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
+        final int port = AppFixture.loopback(listener).getPort();
 
         assertThat(httpStatusLine(port, upgradeRequest("/other", "strand"))).contains(" 404");
         assertThat(httpStatusLine(port, upgradeRequest("/strand/", "strand"))).contains(" 404");
@@ -168,20 +168,20 @@ class NettyWebSocketTest {
 
     @Test
     void serverRejectsAnHttpRequestThatIsNotAnUpgradeWith404() throws Exception {
-        AppFixture fixture = fixture();
-        Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
-        int port = AppFixture.loopback(listener).getPort();
+        final AppFixture fixture = fixture();
+        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
+        final int port = AppFixture.loopback(listener).getPort();
 
-        String plain = "GET /strand HTTP/1.1\r\nHost: localhost\r\n\r\n";
+        final String plain = "GET /strand HTTP/1.1\r\nHost: localhost\r\n\r\n";
 
         assertThat(httpStatusLine(port, plain)).contains(" 404");
     }
 
     @Test
     void serverRejectsAnUpgradeWithoutTheStrandSubprotocolWith400() throws Exception {
-        AppFixture fixture = fixture();
-        Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
-        int port = AppFixture.loopback(listener).getPort();
+        final AppFixture fixture = fixture();
+        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
+        final int port = AppFixture.loopback(listener).getPort();
 
         assertThat(httpStatusLine(port, upgradeRequest("/strand", null))).contains(" 400");
         assertThat(httpStatusLine(port, upgradeRequest("/strand", "chat, superchat")))
@@ -190,9 +190,9 @@ class NettyWebSocketTest {
 
     @Test
     void serverAcceptsAnUpgradeThatOffersStrandAmongOtherSubprotocols() throws Exception {
-        AppFixture fixture = fixture();
-        Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
-        int port = AppFixture.loopback(listener).getPort();
+        final AppFixture fixture = fixture();
+        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket("/strand"));
+        final int port = AppFixture.loopback(listener).getPort();
 
         assertThat(httpStatusLine(port, upgradeRequest("/strand", "chat, strand")))
                 .contains(" 101");
@@ -200,9 +200,9 @@ class NettyWebSocketTest {
 
     @Test
     void aRejectedUpgradeIsReportedAsAPreparationFailureAtTheUpgradeStage() throws Exception {
-        AppFixture fixture = fixture();
-        AtomicReference<PreparationFailure> failure = new AtomicReference<>();
-        Listener listener = listen(echoServer(fixture, failure), Transport.webSocket("/strand"));
+        final AppFixture fixture = fixture();
+        final AtomicReference<PreparationFailure> failure = new AtomicReference<>();
+        final Listener listener = listen(echoServer(fixture, failure), Transport.webSocket("/strand"));
 
         httpStatusLine(AppFixture.loopback(listener).getPort(), upgradeRequest("/other", "strand"));
         awaitNotNull(failure);
@@ -215,31 +215,31 @@ class NettyWebSocketTest {
 
     @Test
     void clientFailsPreparationWhenTheServerDoesNotSelectStrand() throws Exception {
-        AppFixture fixture = fixture();
+        final AppFixture fixture = fixture();
         try (ServerSocket fake = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            Thread server = new Thread(() -> answerUpgradeWithoutSubprotocol(fake), "fake-ws-server");
+            final Thread server = new Thread(() -> answerUpgradeWithoutSubprotocol(fake), "fake-ws-server");
             server.setDaemon(true);
             server.start();
-            NettyStrandClient client = fixture.clientBuilder().build();
+            final NettyStrandClient client = fixture.clientBuilder().build();
 
-            CompletableFuture<NettyStrandConnection> result = AppFixture.cf(client.connect(
+            final CompletableFuture<NettyStrandConnection> result = AppFixture.cf(client.connect(
                     new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort()),
                     Transport.webSocket("/strand")));
 
-            ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
+            final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
                     ExecutionException.class, () -> result.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS));
             assertThat(failure.getCause()).isInstanceOf(PreparationFailedException.class);
-            PreparationFailure preparation = ((PreparationFailedException) failure.getCause()).failure();
+            final PreparationFailure preparation = ((PreparationFailedException) failure.getCause()).failure();
             assertThat(preparation.stage()).isEqualTo(PreparationStage.UPGRADE);
         }
     }
 
     @Test
     void clientRequestsTheStrandSubprotocolPathAndHost() throws Exception {
-        AppFixture fixture = fixture();
-        AtomicReference<String> seen = new AtomicReference<>();
+        final AppFixture fixture = fixture();
+        final AtomicReference<String> seen = new AtomicReference<>();
         try (ServerSocket fake = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            Thread server = new Thread(
+            final Thread server = new Thread(
                     () -> {
                         try (Socket socket = fake.accept()) {
                             seen.set(readHeaders(socket));
@@ -249,13 +249,14 @@ class NettyWebSocketTest {
                     "fake-ws-server");
             server.setDaemon(true);
             server.start();
-            NettyStrandClient client = fixture.clientBuilder().build();
-            InetSocketAddress address = new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort());
+            final NettyStrandClient client = fixture.clientBuilder().build();
+            final InetSocketAddress address =
+                    new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort());
 
             AppFixture.cf(client.connect(address, Transport.webSocket("/strand/v1")));
             awaitNotNull(seen);
 
-            String request = seen.get();
+            final String request = seen.get();
             assertThat(request).startsWith("GET /strand/v1 HTTP/1.1\r\n");
             assertThat(request.toLowerCase(java.util.Locale.ROOT))
                     .contains("sec-websocket-protocol: strand\r\n")
@@ -264,12 +265,12 @@ class NettyWebSocketTest {
         }
     }
 
-    private static String readHeaders(Socket socket) throws IOException {
+    private static String readHeaders(final Socket socket) throws IOException {
         socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
-        StringBuilder text = new StringBuilder();
-        InputStream in = socket.getInputStream();
+        final StringBuilder text = new StringBuilder();
+        final InputStream in = socket.getInputStream();
         while (!text.toString().endsWith("\r\n\r\n")) {
-            int next = in.read();
+            final int next = in.read();
             if (next < 0) {
                 break;
             }
@@ -278,16 +279,16 @@ class NettyWebSocketTest {
         return text.toString();
     }
 
-    private static void answerUpgradeWithoutSubprotocol(ServerSocket fake) {
+    private static void answerUpgradeWithoutSubprotocol(final ServerSocket fake) {
         try (Socket socket = fake.accept()) {
-            String request = readHeaders(socket);
+            final String request = readHeaders(socket);
             String key = null;
-            for (String line : request.split("\r\n", -1)) {
+            for (final String line : request.split("\r\n", -1)) {
                 if (line.toLowerCase(java.util.Locale.ROOT).startsWith("sec-websocket-key:")) {
                     key = line.substring(line.indexOf(':') + 1).trim();
                 }
             }
-            String accept = Base64.getEncoder()
+            final String accept = Base64.getEncoder()
                     .encodeToString(MessageDigest.getInstance("SHA-1")
                             .digest((key + GUID).getBytes(StandardCharsets.US_ASCII)));
             socket.getOutputStream()
@@ -302,8 +303,8 @@ class NettyWebSocketTest {
         }
     }
 
-    static <T> void awaitNotNull(AtomicReference<T> reference) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    static <T> void awaitNotNull(final AtomicReference<T> reference) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (reference.get() == null && System.nanoTime() < limit) {
             Thread.sleep(10);
         }

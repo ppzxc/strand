@@ -20,12 +20,12 @@ public final class NettyStrandConnection {
     private volatile @Nullable AuthenticatedPeer peer;
     private volatile OptionalLong credentialLifetime = OptionalLong.empty();
 
-    NettyStrandConnection(ConnectionParams params, StrandChannel channel) {
+    NettyStrandConnection(final ConnectionParams params, final StrandChannel channel) {
         this.remoteAddress = params.remoteAddress;
         this.engine = new ConnectionEngine(this, params, channel);
     }
 
-    void startClient(InetSocketAddress target) {
+    void startClient(final InetSocketAddress target) {
         engine.startClient(target);
     }
 
@@ -33,11 +33,11 @@ public final class NettyStrandConnection {
         engine.startServer();
     }
 
-    public RequestHandle request(Request request) {
+    public RequestHandle request(final Request request) {
         return engine.request(Objects.requireNonNull(request, "request"), RequestOptions.noDeadline());
     }
 
-    public RequestHandle request(Request request, RequestOptions options) {
+    public RequestHandle request(final Request request, final RequestOptions options) {
         return engine.request(Objects.requireNonNull(request, "request"), Objects.requireNonNull(options, "options"));
     }
 
@@ -77,7 +77,7 @@ public final class NettyStrandConnection {
         return remoteAddress;
     }
 
-    public ResourceUsage resourceUsage(Resource resource) {
+    public ResourceUsage resourceUsage(final Resource resource) {
         return engine.usage(resource);
     }
 
@@ -89,11 +89,11 @@ public final class NettyStrandConnection {
         engine.shutdownAbort();
     }
 
-    void announcedCredentialLifetime(OptionalLong value) {
+    void announcedCredentialLifetime(final OptionalLong value) {
         this.credentialLifetime = value;
     }
 
-    void authenticated(AuthenticatedPeer value) {
+    void authenticated(final AuthenticatedPeer value) {
         this.peer = value;
     }
 }

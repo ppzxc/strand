@@ -7,7 +7,7 @@ public final class AuthenticatedPeer {
     private final Object principal;
     private final SocketAddress remoteAddress;
 
-    AuthenticatedPeer(Object principal, SocketAddress remoteAddress) {
+    AuthenticatedPeer(final Object principal, final SocketAddress remoteAddress) {
         this.principal = Objects.requireNonNull(principal);
         this.remoteAddress = Objects.requireNonNull(remoteAddress);
     }

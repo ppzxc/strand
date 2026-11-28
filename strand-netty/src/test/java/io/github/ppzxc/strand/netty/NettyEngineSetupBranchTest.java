@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 class NettyEngineSetupBranchTest {
 
-    private static Throwable failureOf(NettyRig rig) {
+    private static Throwable failureOf(final NettyRig rig) {
         assertThatThrownBy(() -> rig.ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isInstanceOf(ExecutionException.class);
         try {
@@ -54,7 +54,7 @@ class NettyEngineSetupBranchTest {
     @Test
     void aCancelRequestedBeforeTheEngineIsBoundIsDeliveredWhenItBinds() throws Exception {
         try (NettyRig rig = NettyRig.idle()) {
-            ConnectAttemptState state = new ConnectAttemptState();
+            final ConnectAttemptState state = new ConnectAttemptState();
             rig.params.attempt = state;
             assertThat(state.cancel()).isTrue();
 
@@ -67,9 +67,9 @@ class NettyEngineSetupBranchTest {
     @Test
     void aCancelDeliveredAfterThePreparationEndedChangesNothing() throws Exception {
         try (NettyRig rig = NettyRig.client()) {
-            java.lang.reflect.Field field = NettyStrandConnection.class.getDeclaredField("engine");
+            final java.lang.reflect.Field field = NettyStrandConnection.class.getDeclaredField("engine");
             field.setAccessible(true);
-            ConnectionEngine engine = (ConnectionEngine) field.get(rig.connection);
+            final ConnectionEngine engine = (ConnectionEngine) field.get(rig.connection);
 
             engine.cancelAttempt();
             rig.settle();
@@ -124,7 +124,7 @@ class NettyEngineSetupBranchTest {
     @Test
     void anUnresolvedTargetFailsWhenNoResolveSlotIsLeft() throws Exception {
         try (NettyRig rig = NettyRig.idle()) {
-            long limit = rig.fixture.limits.perOwner().get(Resource.RESOLVE_TASKS);
+            final long limit = rig.fixture.limits.perOwner().get(Resource.RESOLVE_TASKS);
             assertThat(rig.owner.tryReserve(Resource.RESOLVE_TASKS, limit)).isTrue();
 
             rig.connection.startClient(InetSocketAddress.createUnresolved("some-host", rig.target.getPort()));

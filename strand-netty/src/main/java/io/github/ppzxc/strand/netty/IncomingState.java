@@ -15,7 +15,7 @@ final class IncomingState {
     private boolean bytesReturned;
     private boolean handlerSettled;
 
-    IncomingState(long streamId, long reservedBytes, ResultCompletion<RequestEnd> ended) {
+    IncomingState(final long streamId, final long reservedBytes, final ResultCompletion<RequestEnd> ended) {
         this.streamId = streamId;
         this.reservedBytes = reservedBytes;
         this.ended = ended;

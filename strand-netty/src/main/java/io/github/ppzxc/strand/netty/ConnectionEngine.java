@@ -122,7 +122,7 @@ final class ConnectionEngine {
     private @Nullable Throwable connectFailure;
     private final Map<Long, HeldBytes> heldBytes = new HashMap<>();
 
-    ConnectionEngine(NettyStrandConnection facade, ConnectionParams params, StrandChannel channel) {
+    ConnectionEngine(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         this.facade = facade;
         this.p = params;
         this.channel = channel;
@@ -140,8 +140,8 @@ final class ConnectionEngine {
         installChannel(channel);
     }
 
-    private void installChannel(StrandChannel installed) {
-        int chunk = p.tls == null ? TCP_READ_CHUNK_BYTES : p.tls.sizes.packetBufferSize();
+    private void installChannel(final StrandChannel installed) {
+        final int chunk = p.tls == null ? TCP_READ_CHUNK_BYTES : p.tls.sizes.packetBufferSize();
         installed.config().setAllocator(p.allocator);
         installed.config().setRecvByteBufAllocator(new FixedRecvByteBufAllocator(chunk));
         installed.pipeline().addLast(new Handler());
@@ -152,11 +152,11 @@ final class ConnectionEngine {
         });
     }
 
-    private long usageLimit(Resource resource) {
+    private long usageLimit(final Resource resource) {
         return p.budgets.usage(resource).limit();
     }
 
-    void startClient(InetSocketAddress target) {
+    void startClient(final InetSocketAddress target) {
         if (p.attempt != null) {
             p.attempt.bind(this);
         }
@@ -177,7 +177,7 @@ final class ConnectionEngine {
         }
     }
 
-    private void resolveThenConnect(InetSocketAddress target) {
+    private void resolveThenConnect(final InetSocketAddress target) {
         InetAddress[] addresses = null;
         Throwable failure = null;
         try {
@@ -191,8 +191,8 @@ final class ConnectionEngine {
             setupFailed(failure);
             return;
         }
-        List<InetSocketAddress> targets = new ArrayList<>();
-        for (InetAddress each : addresses == null ? new InetAddress[0] : addresses) {
+        final List<InetSocketAddress> targets = new ArrayList<>();
+        for (final InetAddress each : addresses == null ? new InetAddress[0] : addresses) {
             targets.add(new InetSocketAddress(each, target.getPort()));
         }
         if (targets.isEmpty()) {
@@ -200,10 +200,10 @@ final class ConnectionEngine {
             return;
         }
         long bytes = 0;
-        for (InetSocketAddress each : targets) {
+        for (final InetSocketAddress each : targets) {
             bytes += each.getAddress().getAddress().length;
         }
-        long reserve = bytes;
+        final long reserve = bytes;
         runOnLoop(() -> connectTo(targets, reserve));
     }
 
@@ -211,11 +211,11 @@ final class ConnectionEngine {
         return connectFailure != null || tornDown.get();
     }
 
-    private void connectTo(List<InetSocketAddress> targets, long bytes) {
+    private void connectTo(final List<InetSocketAddress> targets, final long bytes) {
         if (attemptEnded()) {
             return;
         }
-        PreparationBytes preparationBytes = p.preparationBytes;
+        final PreparationBytes preparationBytes = p.preparationBytes;
         if (preparationBytes != null) {
             if (!preparationBytes.tryReserve(bytes)) {
                 setupFailed(new ResourceExhaustedException(Resource.PREPARATION_BYTES));
@@ -228,15 +228,15 @@ final class ConnectionEngine {
     }
 
     private void connectNext() {
-        InetSocketAddress target = pendingTargets.remove();
-        long remaining = p.preparationDeadlineAtNanos - p.nanoClock.getAsLong();
+        final InetSocketAddress target = pendingTargets.remove();
+        final long remaining = p.preparationDeadlineAtNanos - p.nanoClock.getAsLong();
         if (remaining <= 0) {
             setupFailed(new PreparationDeadlineExceededException());
             return;
         }
-        StrandChannel current = channel;
+        final StrandChannel current = channel;
         current.config().setConnectTimeoutMillis((int) Math.min(remaining / NANOS_PER_MILLI + 1, Integer.MAX_VALUE));
-        ChannelFuture registration;
+        final ChannelFuture registration;
         try {
             registration = loop.register(current);
         } catch (RuntimeException e) {
@@ -257,7 +257,7 @@ final class ConnectionEngine {
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
-    private void connectFailed(StrandChannel failed, Throwable cause) {
+    private void connectFailed(final StrandChannel failed, final Throwable cause) {
         if (attemptEnded()) {
             return;
         }
@@ -265,7 +265,7 @@ final class ConnectionEngine {
             setupFailed(cause);
             return;
         }
-        StrandChannel next = new StrandChannel();
+        final StrandChannel next = new StrandChannel();
         next.config().setTcpNoDelay(true);
         channel = next;
         installChannel(next);
@@ -275,7 +275,7 @@ final class ConnectionEngine {
 
     void startServer() {
         armPreparationTimer();
-        ChannelFuture registration;
+        final ChannelFuture registration;
         try {
             registration = loop.register(channel);
         } catch (RuntimeException e) {
@@ -289,8 +289,8 @@ final class ConnectionEngine {
         });
     }
 
-    private void setupFailed(Throwable cause) {
-        Runnable fail = () -> {
+    private void setupFailed(final Throwable cause) {
+        final Runnable fail = () -> {
             if (connectFailure == null) {
                 connectFailure = cause;
                 finalNotice = CloseNotice.disconnected(cause);
@@ -304,7 +304,7 @@ final class ConnectionEngine {
         }
     }
 
-    private void runOnLoop(Runnable task) {
+    private void runOnLoop(final Runnable task) {
         try {
             loop.execute(task);
         } catch (RuntimeException e) {
@@ -314,12 +314,13 @@ final class ConnectionEngine {
 
     @SuppressWarnings({"FutureReturnValueIgnored", "EmptyCatch"})
     private void armPreparationTimer() {
-        long remaining = Math.max(0, p.preparationDeadlineAtNanos - p.nanoClock.getAsLong());
+        final long remaining = Math.max(0, p.preparationDeadlineAtNanos - p.nanoClock.getAsLong());
         try {
             loop.schedule(
                     () -> {
                         if (active == null && preparation.isPreparing()) {
-                            PreparationDeadlineExceededException deadline = new PreparationDeadlineExceededException();
+                            final PreparationDeadlineExceededException deadline =
+                                    new PreparationDeadlineExceededException();
                             setupFailed(deadline);
                         }
                     },
@@ -346,7 +347,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void channelRead(ChannelHandlerContext ctx, Object message) {
+        public void channelRead(ChannelHandlerContext ctx, final Object message) {
             try {
                 if (message instanceof ByteBuf) {
                     onRead((ByteBuf) message);
@@ -357,7 +358,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+        public void exceptionCaught(final ChannelHandlerContext ctx, final Throwable cause) {
             if (ctx.channel().equals(channel)) {
                 onException(cause);
             }
@@ -374,7 +375,7 @@ final class ConnectionEngine {
             stage = p.tls != null
                     ? PreparationStage.SECURITY
                     : p.transport.isWebSocket() ? PreparationStage.UPGRADE : PreparationStage.HELLO;
-            Loop created = new Loop();
+            final Loop created = new Loop();
             active = created;
             created.drive();
         } catch (IOException | RuntimeException e) {
@@ -384,18 +385,18 @@ final class ConnectionEngine {
         }
     }
 
-    private void onRead(ByteBuf buffer) {
-        Loop current = active;
+    private void onRead(final ByteBuf buffer) {
+        final Loop current = active;
         if (current == null || stopped) {
             return;
         }
-        byte[] bytes = new byte[buffer.readableBytes()];
+        final byte[] bytes = new byte[buffer.readableBytes()];
         buffer.readBytes(bytes);
         current.accept(bytes);
     }
 
-    private void onException(Throwable cause) {
-        Loop current = active;
+    private void onException(final Throwable cause) {
+        final Loop current = active;
         if (current == null) {
             setupFailed(cause);
             return;
@@ -411,7 +412,7 @@ final class ConnectionEngine {
         }
         Throwable fatal = null;
         try {
-            Loop current = active;
+            final Loop current = active;
             if (current != null) {
                 current.channelClosed();
             }
@@ -422,7 +423,7 @@ final class ConnectionEngine {
             try {
                 abandonRemaining();
                 failLeftovers();
-                Throwable cause = fatal != null ? fatal : connectFailure;
+                final Throwable cause = fatal != null ? fatal : connectFailure;
                 failPreparation(stage, cause != null ? cause : new IllegalStateException("연결이 준비 중에 끝났다"));
             } finally {
                 runOnLoop(this::complete);
@@ -461,8 +462,8 @@ final class ConnectionEngine {
                 .forEach(request -> finishIncoming(request.state(), RequestEnd.connectionEnd()));
     }
 
-    static @Nullable Resource admit(ConnectionBudgets budgets, ProgressSpace space) {
-        OwnerBudgets owner = budgets.owner();
+    static @Nullable Resource admit(final ConnectionBudgets budgets, final ProgressSpace space) {
+        final OwnerBudgets owner = budgets.owner();
         if (!owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)) {
             return Resource.PREPARING_CONNECTIONS;
         }
@@ -470,7 +471,7 @@ final class ConnectionEngine {
             owner.release(Resource.PREPARING_CONNECTIONS, 1);
             return Resource.TOTAL_CONNECTIONS;
         }
-        Resource failed = reserveProgress(budgets, space);
+        final Resource failed = reserveProgress(budgets, space);
         if (failed != null) {
             owner.release(Resource.TOTAL_CONNECTIONS, 1);
             owner.release(Resource.PREPARING_CONNECTIONS, 1);
@@ -489,7 +490,7 @@ final class ConnectionEngine {
         };
     }
 
-    private static long[] progressAmounts(ProgressSpace space) {
+    private static long[] progressAmounts(final ProgressSpace space) {
         return new long[] {
             space.frameAssembly(),
             space.controlOutput(),
@@ -500,9 +501,9 @@ final class ConnectionEngine {
         };
     }
 
-    private static @Nullable Resource reserveProgress(ConnectionBudgets budgets, ProgressSpace space) {
-        Resource[] kinds = progressKinds();
-        long[] amounts = progressAmounts(space);
+    private static @Nullable Resource reserveProgress(final ConnectionBudgets budgets, final ProgressSpace space) {
+        final Resource[] kinds = progressKinds();
+        final long[] amounts = progressAmounts(space);
         for (int i = 0; i < kinds.length; i++) {
             if (!budgets.tryReserve(kinds[i], amounts[i])) {
                 releaseProgress(budgets, space, i);
@@ -512,22 +513,22 @@ final class ConnectionEngine {
         return null;
     }
 
-    static void cancelAdmission(ConnectionBudgets budgets, ProgressSpace space) {
+    static void cancelAdmission(final ConnectionBudgets budgets, final ProgressSpace space) {
         releaseProgress(budgets, space, progressKinds().length);
         budgets.owner().release(Resource.TOTAL_CONNECTIONS, 1);
         budgets.owner().release(Resource.PREPARING_CONNECTIONS, 1);
     }
 
-    private static void releaseProgress(ConnectionBudgets budgets, ProgressSpace space, int count) {
-        Resource[] kinds = progressKinds();
-        long[] amounts = progressAmounts(space);
+    private static void releaseProgress(final ConnectionBudgets budgets, final ProgressSpace space, final int count) {
+        final Resource[] kinds = progressKinds();
+        final long[] amounts = progressAmounts(space);
         for (int i = 0; i < count; i++) {
             budgets.release(kinds[i], amounts[i]);
         }
     }
 
     private void releaseResolvedBytes() {
-        PreparationBytes preparationBytes = p.preparationBytes;
+        final PreparationBytes preparationBytes = p.preparationBytes;
         if (preparationBytes != null && resolvedBytes > 0) {
             preparationBytes.release(resolvedBytes);
             resolvedBytes = 0;
@@ -538,27 +539,27 @@ final class ConnectionEngine {
         final Resource resource;
         final long amount;
 
-        HeldBytes(Resource resource, long amount) {
+        HeldBytes(final Resource resource, final long amount) {
             this.resource = resource;
             this.amount = amount;
         }
     }
 
-    private void holdBytes(long streamId, Resource resource, long amount) {
+    private void holdBytes(final long streamId, final Resource resource, final long amount) {
         if (amount > 0) {
             heldBytes.put(streamId, new HeldBytes(resource, amount));
         }
     }
 
-    private void returnHeldBytes(long streamId) {
-        HeldBytes held = heldBytes.remove(streamId);
+    private void returnHeldBytes(final long streamId) {
+        final HeldBytes held = heldBytes.remove(streamId);
         if (held != null) {
             p.budgets.release(held.resource, held.amount);
         }
     }
 
     private void returnAllHeldBytes() {
-        for (HeldBytes held : heldBytes.values()) {
+        for (final HeldBytes held : heldBytes.values()) {
             p.budgets.release(held.resource, held.amount);
         }
         heldBytes.clear();
@@ -579,7 +580,7 @@ final class ConnectionEngine {
         preparation.releaseSlot(() -> p.budgets.owner().release(Resource.PREPARING_CONNECTIONS, 1));
     }
 
-    ResourceUsage usage(Resource resource) {
+    ResourceUsage usage(final Resource resource) {
         return p.budgets.usage(resource);
     }
 
@@ -607,7 +608,7 @@ final class ConnectionEngine {
         submit(new EndpointCall(endpoint -> endpoint.close(ErrorCode.EXCESSIVE_USE)));
     }
 
-    private void requireServer(String operation) {
+    private void requireServer(final String operation) {
         if (p.role != ConnectionParams.Role.SERVER) {
             throw new IllegalStateException(operation + "은 서버 연결에서만 부를 수 있다");
         }
@@ -645,33 +646,33 @@ final class ConnectionEngine {
         });
     }
 
-    RequestHandle request(Request request, RequestOptions options) {
-        byte[] extensions = request.extensions().toWire();
-        long bytes = (long) request.payloadLength() + extensions.length;
-        long deadlineAt = options.deadline().isPresent()
+    RequestHandle request(final Request request, final RequestOptions options) {
+        final byte[] extensions = request.extensions().toWire();
+        final long bytes = (long) request.payloadLength() + extensions.length;
+        final long deadlineAt = options.deadline().isPresent()
                 ? deadlineAfter(options.deadline().get())
                 : NO_DEADLINE;
-        ResultCompletion<RequestResult> result = new ResultCompletion<>(
+        final ResultCompletion<RequestResult> result = new ResultCompletion<>(
                 p.executor, p.budgets.observationBudget(), p.budgets.owner().observationBudget());
         if (stopped) {
-            OutgoingEntry rejected = new OutgoingEntry(result, request.type(), EMPTY, EMPTY, bytes, deadlineAt);
+            final OutgoingEntry rejected = new OutgoingEntry(result, request.type(), EMPTY, EMPTY, bytes, deadlineAt);
             rejected.finishLocally(Status.UNAVAILABLE, Certainty.NOT_PROCESSED, null);
             return new Handle(rejected);
         }
-        Resource exhausted = reserveOutgoing(bytes);
+        final Resource exhausted = reserveOutgoing(bytes);
         if (exhausted != null) {
-            OutgoingEntry rejected = new OutgoingEntry(result, request.type(), EMPTY, EMPTY, bytes, deadlineAt);
+            final OutgoingEntry rejected = new OutgoingEntry(result, request.type(), EMPTY, EMPTY, bytes, deadlineAt);
             rejected.finishLocally(0, null, exhausted);
             return new Handle(rejected);
         }
-        OutgoingEntry entry =
+        final OutgoingEntry entry =
                 new OutgoingEntry(result, request.type(), extensions, request.payload(), bytes, deadlineAt);
         entry.reserved = true;
         submit(new RequestCommand(entry));
         return new Handle(entry);
     }
 
-    private long deadlineAfter(java.time.Duration duration) {
+    private long deadlineAfter(final java.time.Duration duration) {
         long nanos;
         try {
             nanos = duration.toNanos();
@@ -681,7 +682,7 @@ final class ConnectionEngine {
         return Saturating.add(p.nanoClock.getAsLong(), nanos);
     }
 
-    private @Nullable Resource reserveOutgoing(long bytes) {
+    private @Nullable Resource reserveOutgoing(final long bytes) {
         if (!p.budgets.tryReserve(Resource.OUTGOING_REQUESTS, 1)) {
             return Resource.OUTGOING_REQUESTS;
         }
@@ -692,16 +693,16 @@ final class ConnectionEngine {
         return null;
     }
 
-    private void releaseOutgoing(long bytes) {
+    private void releaseOutgoing(final long bytes) {
         p.budgets.release(Resource.OUTGOING_BYTES, bytes);
         p.budgets.release(Resource.OUTGOING_REQUESTS, 1);
     }
 
-    Result<ResponseAcceptance> respond(IncomingRequest request, int status, byte[] body) {
-        IncomingState state = request.state();
-        ResultCompletion<ResponseAcceptance> result = new ResultCompletion<>(
+    Result<ResponseAcceptance> respond(final IncomingRequest request, final int status, final byte[] body) {
+        final IncomingState state = request.state();
+        final ResultCompletion<ResponseAcceptance> result = new ResultCompletion<>(
                 p.executor, p.budgets.observationBudget(), p.budgets.owner().observationBudget());
-        ResponseAcceptance ended = endedAcceptance(state);
+        final ResponseAcceptance ended = endedAcceptance(state);
         if (ended != null) {
             result.complete(ended);
             return result;
@@ -712,7 +713,7 @@ final class ConnectionEngine {
         }
         if (!p.budgets.tryReserve(Resource.RESPONSE_BYTES, body.length)) {
             state.responding.set(false);
-            ResponseAcceptance nowEnded = endedAcceptance(state);
+            final ResponseAcceptance nowEnded = endedAcceptance(state);
             result.complete(
                     nowEnded != null ? nowEnded : ResponseAcceptance.resourceExhausted(Resource.RESPONSE_BYTES));
             return result;
@@ -721,7 +722,7 @@ final class ConnectionEngine {
         return result;
     }
 
-    private static @Nullable ResponseAcceptance endedAcceptance(IncomingState state) {
+    private static @Nullable ResponseAcceptance endedAcceptance(final IncomingState state) {
         if (!state.ended.isDone()) {
             return null;
         }
@@ -735,7 +736,7 @@ final class ConnectionEngine {
         private final AtomicBoolean cancelSubmitted = new AtomicBoolean();
         private final LoopBoundResult result;
 
-        Handle(OutgoingEntry entry) {
+        Handle(final OutgoingEntry entry) {
             this.entry = entry;
             this.result = new LoopBoundResult(entry.result, loop);
         }
@@ -762,12 +763,12 @@ final class ConnectionEngine {
     private static final class EndpointCall implements Command {
         private final Consumer<Endpoint> call;
 
-        EndpointCall(Consumer<Endpoint> call) {
+        EndpointCall(final Consumer<Endpoint> call) {
             this.call = call;
         }
 
         @Override
-        public void execute(Loop loop) {
+        public void execute(final Loop loop) {
             call.accept(loop.endpoint);
         }
 
@@ -778,16 +779,16 @@ final class ConnectionEngine {
     private final class RequestCommand implements Command {
         private final OutgoingEntry entry;
 
-        RequestCommand(OutgoingEntry entry) {
+        RequestCommand(final OutgoingEntry entry) {
             this.entry = entry;
         }
 
         @Override
-        public void execute(Loop loop) {
+        public void execute(final Loop loop) {
             loop.advanceClock();
             long remainingMs = 0;
             if (entry.deadlineAtNanos != NO_DEADLINE) {
-                long remaining = entry.deadlineAtNanos - p.nanoClock.getAsLong();
+                final long remaining = entry.deadlineAtNanos - p.nanoClock.getAsLong();
                 if (remaining <= 0) {
                     entry.finish(Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED, EMPTY);
                     return;
@@ -795,7 +796,7 @@ final class ConnectionEngine {
                 remainingMs = remaining / NANOS_PER_MILLI + 1;
             }
             try {
-                long ticket = loop.endpoint.request(entry.type, entry.extensions, entry.payload, remainingMs);
+                final long ticket = loop.endpoint.request(entry.type, entry.extensions, entry.payload, remainingMs);
                 entry.releaseBody();
                 entry.ticket = ticket;
                 pending.put(ticket, entry);
@@ -813,12 +814,12 @@ final class ConnectionEngine {
     private static final class CancelCommand implements Command {
         private final ConnectionEngine.OutgoingEntry entry;
 
-        CancelCommand(ConnectionEngine.OutgoingEntry entry) {
+        CancelCommand(final ConnectionEngine.OutgoingEntry entry) {
             this.entry = entry;
         }
 
         @Override
-        public void execute(Loop loop) {
+        public void execute(final Loop loop) {
             loop.endpoint.cancelRequest(entry.ticket);
         }
 
@@ -832,7 +833,11 @@ final class ConnectionEngine {
         private final byte[] body;
         private final ResultCompletion<ResponseAcceptance> result;
 
-        RespondCommand(IncomingState state, int status, byte[] body, ResultCompletion<ResponseAcceptance> result) {
+        RespondCommand(
+                final IncomingState state,
+                final int status,
+                final byte[] body,
+                final ResultCompletion<ResponseAcceptance> result) {
             this.state = state;
             this.status = status;
             this.body = body;
@@ -840,7 +845,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(Loop loop) {
+        public void execute(final Loop loop) {
             ResponseAcceptance acceptance;
             boolean accepted = false;
             try {
@@ -880,9 +885,9 @@ final class ConnectionEngine {
 
     private final class CancelAttemptCommand implements Command {
         @Override
-        public void execute(Loop loop) {
+        public void execute(final Loop loop) {
             if (preparation.isPreparing()) {
-                ConnectionAttemptCancelledException cancelled = new ConnectionAttemptCancelledException();
+                final ConnectionAttemptCancelledException cancelled = new ConnectionAttemptCancelledException();
                 loop.endCause = cancelled;
                 failPreparation(stage, cancelled);
                 loop.endpoint.disconnect();
@@ -898,14 +903,15 @@ final class ConnectionEngine {
         private final AuthenticationResult result;
         private final @Nullable Throwable failure;
 
-        AuthenticationCompleteCommand(long id, @Nullable AuthenticationResult result, @Nullable Throwable failure) {
+        AuthenticationCompleteCommand(
+                final long id, final @Nullable AuthenticationResult result, final @Nullable Throwable failure) {
             this.id = id;
             this.result = result == null ? AuthenticationResult.unavailable() : result;
             this.failure = failure;
         }
 
         @Override
-        public void execute(Loop loop) {
+        public void execute(final Loop loop) {
             if (failure != null) {
                 loop.endpoint.completeAuthentication(id, AuthDecision.TRANSIENT_FAILURE);
                 failPreparation(PreparationStage.AUTHENTICATION, failure);
@@ -937,17 +943,17 @@ final class ConnectionEngine {
         private final @Nullable PreparedHandler prepared;
         private final @Nullable Throwable failure;
 
-        FactoryCompleteCommand(@Nullable PreparedHandler prepared, @Nullable Throwable failure) {
+        FactoryCompleteCommand(final @Nullable PreparedHandler prepared, final @Nullable Throwable failure) {
             this.prepared = prepared;
             this.failure = failure;
         }
 
         @Override
-        public void execute(Loop loop) {
-            PreparedHandler handler = prepared;
+        public void execute(final Loop loop) {
+            final PreparedHandler handler = prepared;
             if (handler == null) {
                 p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
-                Throwable cause = failure == null ? new IllegalStateException("팩터리가 핸들러를 돌려주지 않았다") : failure;
+                final Throwable cause = failure == null ? new IllegalStateException("팩터리가 핸들러를 돌려주지 않았다") : failure;
                 failPreparation(PreparationStage.HANDLER_FACTORY, cause);
                 loop.endpoint.close(ErrorCode.INTERNAL_ERROR);
                 return;
@@ -966,7 +972,7 @@ final class ConnectionEngine {
 
         @Override
         public void abandon() {
-            PreparedHandler handler = prepared;
+            final PreparedHandler handler = prepared;
             if (handler == null) {
                 p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
             } else {
@@ -975,7 +981,7 @@ final class ConnectionEngine {
         }
     }
 
-    private void dispose(PreparedHandler handler) {
+    private void dispose(final PreparedHandler handler) {
         try {
             p.appExecutor.execute(() -> {
                 try {
@@ -985,13 +991,13 @@ final class ConnectionEngine {
                 }
             });
         } catch (RuntimeException | Error e) {
-            UnreleasedHandlers registry = Objects.requireNonNull(p.unreleased);
+            final UnreleasedHandlers registry = Objects.requireNonNull(p.unreleased);
             registry.add(new UnreleasedHandler(
                     handler, registry, () -> p.budgets.owner().release(Resource.FACTORY_TASKS, 1)));
         }
     }
 
-    private void submit(Command command) {
+    private void submit(final Command command) {
         commands.add(command);
         wake();
         if (stopped) {
@@ -1014,7 +1020,7 @@ final class ConnectionEngine {
         try {
             loop.execute(() -> {
                 wakeQueued.set(false);
-                Loop current = active;
+                final Loop current = active;
                 if (current != null) {
                     current.drive();
                 }
@@ -1025,12 +1031,12 @@ final class ConnectionEngine {
         }
     }
 
-    private void failPreparation(PreparationStage at, Throwable cause) {
+    private void failPreparation(final PreparationStage at, final Throwable cause) {
         if (preparation.finish()) {
             dropEarlyRequests(true);
             confirmAttempt();
             releasePreparingSlot();
-            PreparationFailure failure = new PreparationFailure(p.remoteAddress, at, cause);
+            final PreparationFailure failure = new PreparationFailure(p.remoteAddress, at, cause);
             notifyFailed(failure);
         }
     }
@@ -1042,7 +1048,7 @@ final class ConnectionEngine {
     }
 
     private void completeReleased() {
-        io.netty.util.concurrent.Promise<Void> released = p.released;
+        final io.netty.util.concurrent.Promise<Void> released = p.released;
         if (released == null || releasedNotified) {
             return;
         }
@@ -1054,7 +1060,7 @@ final class ConnectionEngine {
         }
     }
 
-    private void notifyReady(Loop loop) {
+    private void notifyReady(final Loop loop) {
         try {
             p.appExecutor.execute(() -> p.observer.ready(facade));
         } catch (RuntimeException | Error e) {
@@ -1066,7 +1072,7 @@ final class ConnectionEngine {
     }
 
     @SuppressWarnings("EmptyCatch")
-    private void notifyFailed(PreparationFailure failure) {
+    private void notifyFailed(final PreparationFailure failure) {
         try {
             p.appExecutor.execute(() -> p.observer.failed(failure));
         } catch (RuntimeException | Error e) {
@@ -1098,11 +1104,11 @@ final class ConnectionEngine {
         }
     }
 
-    private static long earlyCost(Event event) {
+    private static long earlyCost(final Event event) {
         return (long) event.body().length + event.extensions().length + EARLY_REQUEST_OVERHEAD;
     }
 
-    private boolean holdEarlyRequest(Event event) {
+    private boolean holdEarlyRequest(final Event event) {
         if (!preparation.isPreparing() || !p.budgets.tryReserve(Resource.PREPARATION_BYTES, earlyCost(event))) {
             return false;
         }
@@ -1110,8 +1116,8 @@ final class ConnectionEngine {
         return true;
     }
 
-    private void dropEarlyRequests(boolean refuse) {
-        Endpoint endpoint = loopEndpoint;
+    private void dropEarlyRequests(final boolean refuse) {
+        final Endpoint endpoint = loopEndpoint;
         Event early;
         while ((early = earlyRequests.poll()) != null) {
             if (refuse && endpoint != null) {
@@ -1121,8 +1127,8 @@ final class ConnectionEngine {
         }
     }
 
-    private void startFactory(Loop loop) {
-        ConnectionHandlerFactory factory = p.factory;
+    private void startFactory(final Loop loop) {
+        final ConnectionHandlerFactory factory = p.factory;
         if (factory == null) {
             activate(loop, p.handler);
             return;
@@ -1142,7 +1148,7 @@ final class ConnectionEngine {
         }
     }
 
-    private void runFactory(ConnectionHandlerFactory factory) {
+    private void runFactory(final ConnectionHandlerFactory factory) {
         PreparedHandler prepared = null;
         Throwable failure = null;
         try {
@@ -1153,7 +1159,8 @@ final class ConnectionEngine {
         submit(new FactoryCompleteCommand(prepared, failure));
     }
 
-    private void runAuthentication(long id, Credentials credentials, CredentialVerifier verifier, long retained) {
+    private void runAuthentication(
+            final long id, final Credentials credentials, final CredentialVerifier verifier, final long retained) {
         AuthenticationResult result = null;
         Throwable failure = null;
         try {
@@ -1167,30 +1174,30 @@ final class ConnectionEngine {
         submit(new AuthenticationCompleteCommand(id, result, failure));
     }
 
-    private void onRequestReceived(Loop loop, Event event) {
-        long streamId = event.streamId();
-        byte[] body = event.body();
-        byte[] wireExtensions = event.extensions();
+    private void onRequestReceived(final Loop loop, final Event event) {
+        final long streamId = event.streamId();
+        final byte[] body = event.body();
+        final byte[] wireExtensions = event.extensions();
         if (!handlerPrepared) {
             if (!holdEarlyRequest(event)) {
                 loop.endpoint.refuseRequest(streamId);
             }
             return;
         }
-        RequestHandler handler = activeHandler;
+        final RequestHandler handler = activeHandler;
         if (handler == null) {
             loop.endpoint.respond(streamId, Status.UNIMPLEMENTED, EMPTY);
             return;
         }
-        long bytes = (long) body.length + wireExtensions.length;
+        final long bytes = (long) body.length + wireExtensions.length;
         if (!reserveIncoming(bytes)) {
             loop.endpoint.refuseRequest(streamId);
             return;
         }
-        ResultCompletion<RequestEnd> ended = new ResultCompletion<>(
+        final ResultCompletion<RequestEnd> ended = new ResultCompletion<>(
                 p.executor, p.budgets.observationBudget(), p.budgets.owner().observationBudget());
-        IncomingState state = new IncomingState(streamId, bytes, ended);
-        IncomingRequest request = new IncomingRequest(
+        final IncomingState state = new IncomingState(streamId, bytes, ended);
+        final IncomingRequest request = new IncomingRequest(
                 this, facade, state, event.type(), Extensions.fromWire(wireExtensions), body, ended);
         incoming.put(streamId, request);
         try {
@@ -1204,9 +1211,9 @@ final class ConnectionEngine {
         }
     }
 
-    private void onRequestReset(Event event) {
+    private void onRequestReset(final Event event) {
         if (earlyRequests.removeIf(early -> {
-            boolean same = early.streamId() == event.streamId();
+            final boolean same = early.streamId() == event.streamId();
             if (same) {
                 p.budgets.release(Resource.PREPARATION_BYTES, earlyCost(early));
             }
@@ -1214,14 +1221,14 @@ final class ConnectionEngine {
         })) {
             return;
         }
-        IncomingRequest request = incoming.get(event.streamId());
+        final IncomingRequest request = incoming.get(event.streamId());
         if (request != null) {
             finishIncoming(
                     request.state(), RequestEnd.peerReset(event.resetErrorCode().getAsLong()));
         }
     }
 
-    private boolean reserveIncoming(long bytes) {
+    private boolean reserveIncoming(final long bytes) {
         if (!p.budgets.tryReserve(Resource.INCOMING_REQUESTS, 1)) {
             return false;
         }
@@ -1237,26 +1244,26 @@ final class ConnectionEngine {
         return true;
     }
 
-    private void returnIncoming(IncomingState state) {
+    private void returnIncoming(final IncomingState state) {
         if (state.claimCountReturn()) {
             p.budgets.release(Resource.INCOMING_REQUESTS, 1);
         }
         returnIncomingBytes(state);
     }
 
-    private void returnIncomingBytes(IncomingState state) {
+    private void returnIncomingBytes(final IncomingState state) {
         if (state.claimBytesReturn()) {
             p.budgets.release(Resource.INCOMING_BYTES, state.reservedBytes);
         }
     }
 
-    private void finishIncoming(IncomingState state, RequestEnd end) {
+    private void finishIncoming(final IncomingState state, final RequestEnd end) {
         incoming.remove(state.streamId);
         returnIncoming(state);
         state.ended.complete(end);
     }
 
-    private void runHandler(IncomingRequest request, RequestHandler handler) {
+    private void runHandler(final IncomingRequest request, final RequestHandler handler) {
         try {
             if (request.ended().isDone() || stopped) {
                 return;
@@ -1283,24 +1290,24 @@ final class ConnectionEngine {
             reason = "정제된 Throwable로 스택과 중첩 cause만 보존하고 메시지는 제외한다.",
             approvedBy = "Codex independent review",
             reviewBy = "2027-02-23")
-    private void diagnoseHandlerFailure(IncomingRequest request, Throwable failure) {
+    private void diagnoseHandlerFailure(final IncomingRequest request, final Throwable failure) {
         try {
             LOGGER.log(Level.WARNING, "받은 요청 핸들러가 예외를 던졌다(type=" + request.type() + ")", sanitizedFailure(failure));
         } catch (RuntimeException ignored) {
         }
     }
 
-    private static Throwable sanitizedFailure(Throwable failure) {
-        Throwable copy = new Throwable(failure.getClass().getName());
+    private static Throwable sanitizedFailure(final Throwable failure) {
+        final Throwable copy = new Throwable(failure.getClass().getName());
         copy.setStackTrace(failure.getStackTrace());
-        IdentityHashMap<Throwable, Boolean> seen = new IdentityHashMap<>();
+        final IdentityHashMap<Throwable, Boolean> seen = new IdentityHashMap<>();
         seen.put(failure, Boolean.TRUE);
         Throwable tail = copy;
         for (Throwable cause = failure.getCause();
                 cause != null && !seen.containsKey(cause);
                 cause = cause.getCause()) {
             seen.put(cause, Boolean.TRUE);
-            Throwable causeCopy = new Throwable(cause.getClass().getName());
+            final Throwable causeCopy = new Throwable(cause.getClass().getName());
             causeCopy.setStackTrace(cause.getStackTrace());
             tail.initCause(causeCopy);
             tail = causeCopy;
@@ -1432,14 +1439,14 @@ final class ConnectionEngine {
             this.endpoint =
                     p.role == ConnectionParams.Role.CLIENT ? Endpoint.client(p.config) : Endpoint.server(p.config);
             loopEndpoint = this.endpoint;
-            ConnectionParams.Tls security = p.tls;
+            final ConnectionParams.Tls security = p.tls;
             if (security == null) {
                 this.tls = null;
             } else {
-                boolean alpn = !p.transport.isWebSocket();
-                SSLEngine engine;
+                final boolean alpn = !p.transport.isWebSocket();
+                final SSLEngine engine;
                 if (p.role == ConnectionParams.Role.CLIENT) {
-                    String host = Objects.requireNonNull(security.clientHost);
+                    final String host = Objects.requireNonNull(security.clientHost);
                     engine = alpn
                             ? TlsEngines.client(security.context, host, security.clientPort)
                             : TlsEngines.clientWithoutAlpn(security.context, host, security.clientPort);
@@ -1450,7 +1457,7 @@ final class ConnectionEngine {
                 this.tls = new TlsPipe(engine, security.sizes, p.allocator, channel::writeAttempt, alpn);
             }
             if (p.transport.isWebSocket()) {
-                MessageWire wire = createWire();
+                final MessageWire wire = createWire();
                 if (p.role == ConnectionParams.Role.CLIENT) {
                     wire.start();
                 }
@@ -1463,14 +1470,14 @@ final class ConnectionEngine {
         }
 
         private MessageWire createWire() throws IOException {
-            int maxMessage = (int) p.maxFrameSize;
-            String path = Objects.requireNonNull(p.transport.path());
+            final int maxMessage = (int) p.maxFrameSize;
+            final String path = Objects.requireNonNull(p.transport.path());
             if (p.role == ConnectionParams.Role.SERVER) {
                 return WireFactory.server(path, maxMessage);
             }
-            InetSocketAddress target = (InetSocketAddress) p.remoteAddress;
+            final InetSocketAddress target = (InetSocketAddress) p.remoteAddress;
             try {
-                URI uri = new URI(
+                final URI uri = new URI(
                         p.tls != null ? "wss" : "ws", null, target.getHostString(), target.getPort(), path, null, null);
                 return WireFactory.client(uri, maxMessage);
             } catch (URISyntaxException e) {
@@ -1478,7 +1485,7 @@ final class ConnectionEngine {
             }
         }
 
-        void accept(byte[] bytes) {
+        void accept(final byte[] bytes) {
             try {
                 if (tls != null) {
                     tls.feed(bytes);
@@ -1545,7 +1552,7 @@ final class ConnectionEngine {
         }
 
         void advanceClock() {
-            long elapsed = Math.max(lastElapsed, p.nanoClock.getAsLong() - origin);
+            final long elapsed = Math.max(lastElapsed, p.nanoClock.getAsLong() - origin);
             lastElapsed = elapsed;
             endpoint.advanceTo(elapsed);
         }
@@ -1559,7 +1566,7 @@ final class ConnectionEngine {
         }
 
         private void updateRead() {
-            boolean want = !transportGone
+            final boolean want = !transportGone
                     && !inbound.hasPendingInput()
                     && (tls == null || tls.canAcceptRead())
                     && !backlogged();
@@ -1580,7 +1587,7 @@ final class ConnectionEngine {
 
         private long waitLimitNanos() {
             long limitNanos = Long.MAX_VALUE;
-            OptionalLong next = endpoint.nextDeadlineNanos();
+            final OptionalLong next = endpoint.nextDeadlineNanos();
             if (next.isPresent()) {
                 limitNanos = next.getAsLong() - (p.nanoClock.getAsLong() - origin);
             }
@@ -1597,14 +1604,14 @@ final class ConnectionEngine {
         }
 
         private void scheduleTimer() {
-            long limit = waitLimitNanos();
+            final long limit = waitLimitNanos();
             if (limit == Long.MAX_VALUE) {
                 cancelTimer();
                 return;
             }
-            long delayNanos = limit <= 0 ? 0 : limit;
-            long at = p.nanoClock.getAsLong() + delayNanos;
-            ScheduledFuture<?> current = timer;
+            final long delayNanos = limit <= 0 ? 0 : limit;
+            final long at = p.nanoClock.getAsLong() + delayNanos;
+            final ScheduledFuture<?> current = timer;
             if (current != null && !current.isDone() && timerAtNanos - at <= 0) {
                 return;
             }
@@ -1618,7 +1625,7 @@ final class ConnectionEngine {
         }
 
         private void cancelTimer() {
-            ScheduledFuture<?> current = timer;
+            final ScheduledFuture<?> current = timer;
             if (current != null) {
                 current.cancel(false);
                 timer = null;
@@ -1654,7 +1661,7 @@ final class ConnectionEngine {
             private int inputPos;
 
             @Override
-            public void offer(byte[] plain) {
+            public void offer(final byte[] plain) {
                 inputQueue.add(plain);
             }
 
@@ -1685,14 +1692,14 @@ final class ConnectionEngine {
             public void process() throws IOException {
                 while (!transportGone && !abandoned) {
                     if (inputPos >= input.length) {
-                        byte[] next = inputQueue.poll();
+                        final byte[] next = inputQueue.poll();
                         if (next == null) {
                             return;
                         }
                         input = next;
                         inputPos = 0;
                     }
-                    ReceiveProgress progress = endpoint.receiveBounded(
+                    final ReceiveProgress progress = endpoint.receiveBounded(
                             input, inputPos, input.length - inputPos, MAX_UNITS_PER_STEP, collectionSpace);
                     inputPos += progress.consumed();
                     collectEvents();
@@ -1702,7 +1709,7 @@ final class ConnectionEngine {
                         return;
                     }
                     if (progress.collectionRequired()) {
-                        boolean progressed = writeOutputs();
+                        final boolean progressed = writeOutputs();
                         collectEvents();
                         if (!progressed) {
                             return;
@@ -1719,12 +1726,12 @@ final class ConnectionEngine {
             private final ArrayDeque<byte[]> inputQueue = new ArrayDeque<>();
             private @Nullable WireMessage pendingMessage;
 
-            private MessageInbound(MessageWire messages) {
+            private MessageInbound(final MessageWire messages) {
                 this.messages = messages;
             }
 
             @Override
-            public void offer(byte[] plain) {
+            public void offer(final byte[] plain) {
                 inputQueue.add(plain);
             }
 
@@ -1761,7 +1768,7 @@ final class ConnectionEngine {
                         message = messages.pollMessage();
                     }
                     if (message == null) {
-                        byte[] chunk = inputQueue.poll();
+                        final byte[] chunk = inputQueue.poll();
                         if (chunk == null) {
                             return;
                         }
@@ -1785,13 +1792,13 @@ final class ConnectionEngine {
                     if (closedSeen) {
                         continue;
                     }
-                    ReceiveProgress progress = message.kind() == WireMessage.Kind.BINARY
+                    final ReceiveProgress progress = message.kind() == WireMessage.Kind.BINARY
                             ? endpoint.receiveUnit(message.bytes(), 0, message.length(), collectionSpace)
                             : endpoint.receiveUnsupportedInput(collectionSpace);
                     collectEvents();
                     if (progress.collectionRequired()) {
                         pendingMessage = message;
-                        boolean progressed = writeOutputs();
+                        final boolean progressed = writeOutputs();
                         collectEvents();
                         if (!progressed) {
                             return;
@@ -1826,7 +1833,7 @@ final class ConnectionEngine {
             public boolean write() throws IOException {
                 boolean progressed = false;
                 for (; ; ) {
-                    EndpointOutput output = endpoint.nextOutput();
+                    final EndpointOutput output = endpoint.nextOutput();
                     if (output == null) {
                         release();
                         returnAllHeldBytes();
@@ -1838,13 +1845,13 @@ final class ConnectionEngine {
                         writingBytes = output.readOnlyBytes();
                         writingOffset = 0;
                         if (tls == null) {
-                            ByteBuf buffer = p.allocator.directBuffer(writingBytes.length);
+                            final ByteBuf buffer = p.allocator.directBuffer(writingBytes.length);
                             buffer.writeBytes(writingBytes);
                             writingBuffer = buffer;
                         }
                     }
-                    int remaining = writingBytes.length - writingOffset;
-                    int count = writeSome(remaining);
+                    final int remaining = writingBytes.length - writingOffset;
+                    final int count = writeSome(remaining);
                     if (count > 0) {
                         endpoint.outputProgress(output.id(), count);
                         writingOffset += count;
@@ -1859,12 +1866,12 @@ final class ConnectionEngine {
                 }
             }
 
-            private int writeSome(int remaining) throws IOException {
+            private int writeSome(final int remaining) throws IOException {
                 if (tls != null) {
                     return tls.writePlain(writingBytes, writingOffset, remaining);
                 }
-                ByteBuf buffer = Objects.requireNonNull(writingBuffer);
-                int count = channel.writeAttempt(buffer.nioBuffer());
+                final ByteBuf buffer = Objects.requireNonNull(writingBuffer);
+                final int count = channel.writeAttempt(buffer.nioBuffer());
                 buffer.skipBytes(count);
                 return count;
             }
@@ -1880,7 +1887,7 @@ final class ConnectionEngine {
             }
 
             @Override
-            public boolean isWriting(long streamId) {
+            public boolean isWriting(final long streamId) {
                 return writing != null && writing.applicationStreamId() == streamId;
             }
 
@@ -1891,13 +1898,13 @@ final class ConnectionEngine {
 
             @Override
             public void release() {
-                EndpointOutput released = writing;
+                final EndpointOutput released = writing;
                 writing = null;
                 writingBytes = EMPTY;
                 if (released != null) {
                     returnHeldBytes(released.applicationStreamId());
                 }
-                ByteBuf buffer = writingBuffer;
+                final ByteBuf buffer = writingBuffer;
                 if (buffer != null) {
                     writingBuffer = null;
                     buffer.release();
@@ -1911,7 +1918,7 @@ final class ConnectionEngine {
 
             private int pendingOffset;
 
-            private MessageOutbound(MessageWire messages) {
+            private MessageOutbound(final MessageWire messages) {
                 this.messages = messages;
             }
 
@@ -1925,12 +1932,12 @@ final class ConnectionEngine {
                     if (!messages.established()) {
                         return true;
                     }
-                    EndpointOutput output = endpoint.nextOutput();
+                    final EndpointOutput output = endpoint.nextOutput();
                     if (output == null) {
                         returnAllHeldBytes();
                         return true;
                     }
-                    byte[] frame = output.readOnlyBytes();
+                    final byte[] frame = output.readOnlyBytes();
                     messages.sendMessage(frame);
                     endpoint.outputProgress(output.id(), frame.length);
                     returnHeldBytes(output.applicationStreamId());
@@ -1949,8 +1956,8 @@ final class ConnectionEngine {
                         pendingBytes = bytes;
                         pendingOffset = 0;
                     }
-                    int remaining = bytes.length - pendingOffset;
-                    int count = tls != null
+                    final int remaining = bytes.length - pendingOffset;
+                    final int count = tls != null
                             ? tls.writePlain(bytes, pendingOffset, remaining)
                             : channel.writeAttempt(ByteBuffer.wrap(bytes, pendingOffset, remaining));
                     pendingOffset += count;
@@ -1980,9 +1987,9 @@ final class ConnectionEngine {
             }
 
             @Override
-            public boolean finishClose(CloseReason reason) throws IOException {
+            public boolean finishClose(final CloseReason reason) throws IOException {
                 if (messages.established()) {
-                    int status = WebSocketStatus.of(reason);
+                    final int status = WebSocketStatus.of(reason);
                     if (status != WebSocketStatus.NONE) {
                         messages.sendClose(status);
                     }
@@ -1997,11 +2004,11 @@ final class ConnectionEngine {
 
         private void collectEvents() {
             for (; ; ) {
-                List<Event> batch = endpoint.drainEvents(1024);
+                final List<Event> batch = endpoint.drainEvents(1024);
                 if (batch.isEmpty()) {
                     return;
                 }
-                for (Event event : batch) {
+                for (final Event event : batch) {
                     dispatch(event);
                 }
             }
@@ -2013,7 +2020,7 @@ final class ConnectionEngine {
             finished = true;
         }
 
-        private void dispatch(Event event) {
+        private void dispatch(final Event event) {
             if (abandoned && event.kind() != Event.Kind.CLOSED && event.kind() != Event.Kind.RESULT) {
                 return;
             }
@@ -2041,8 +2048,8 @@ final class ConnectionEngine {
             }
         }
 
-        private void onResult(Event event) {
-            OutgoingEntry entry = pending.remove(event.ticket().getAsLong());
+        private void onResult(final Event event) {
+            final OutgoingEntry entry = pending.remove(event.ticket().getAsLong());
             if (entry != null) {
                 entry.finish(
                         event.status(),
@@ -2052,27 +2059,27 @@ final class ConnectionEngine {
             }
         }
 
-        private boolean isBeingWritten(long streamId) {
+        private boolean isBeingWritten(final long streamId) {
             return streamId > 0 && outbound.isWriting(streamId);
         }
 
-        private void onClientAuthenticated(Event event) {
+        private void onClientAuthenticated(final Event event) {
             facade.announcedCredentialLifetime(event.credentialLifetime());
-            Object principal = tls != null ? tls.peerPrincipalOr(p.remoteAddress) : p.remoteAddress;
+            final Object principal = tls != null ? tls.peerPrincipalOr(p.remoteAddress) : p.remoteAddress;
             facade.authenticated(new AuthenticatedPeer(principal, p.remoteAddress));
             activate(this, p.handler);
         }
 
-        private void onAuthenticationRequired(Event event) {
+        private void onAuthenticationRequired(final Event event) {
             stage = PreparationStage.AUTHENTICATION;
-            CredentialVerifier verifier = Objects.requireNonNull(p.verifier);
-            long id = event.authenticationId();
-            long retained = (long) event.authenticationMechanism().get().length() + event.body().length;
+            final CredentialVerifier verifier = Objects.requireNonNull(p.verifier);
+            final long id = event.authenticationId();
+            final long retained = (long) event.authenticationMechanism().get().length() + event.body().length;
             if (!p.budgets.tryReserve(Resource.PREPARATION_BYTES, retained)) {
                 rejectAuthentication(id, new ResourceExhaustedException(Resource.PREPARATION_BYTES));
                 return;
             }
-            Credentials credentials =
+            final Credentials credentials =
                     Credentials.of(event.authenticationMechanism().get(), event.body());
             if (!p.budgets.owner().tryReserve(Resource.AUTHENTICATION_TASKS, 1)) {
                 p.budgets.release(Resource.PREPARATION_BYTES, retained);
@@ -2088,21 +2095,21 @@ final class ConnectionEngine {
             }
         }
 
-        private void rejectAuthentication(long id, Throwable cause) {
+        private void rejectAuthentication(final long id, final Throwable cause) {
             endpoint.completeAuthentication(id, AuthDecision.TRANSIENT_FAILURE);
             failPreparation(PreparationStage.AUTHENTICATION, cause);
         }
 
-        private void onClosed(Event event) {
-            CloseReason reason = event.closeReason().get();
-            Throwable cause = ioFailure != null ? ioFailure : endCause;
-            CloseNotice notice = notice(reason, cause);
+        private void onClosed(final Event event) {
+            final CloseReason reason = event.closeReason().get();
+            final Throwable cause = ioFailure != null ? ioFailure : endCause;
+            final CloseNotice notice = notice(reason, cause);
             finalNotice = notice;
             finishDeadline = Saturating.add(p.nanoClock.getAsLong(), p.closeFinishNanos);
             closedSeen = true;
             closeReason = reason;
             if (preparation.isPreparing()) {
-                PreparationStage at = isAuthenticationEnd(reason) ? PreparationStage.AUTHENTICATION : stage;
+                final PreparationStage at = isAuthenticationEnd(reason) ? PreparationStage.AUTHENTICATION : stage;
                 failPreparation(at, cause != null ? cause : new ConnectionEndedException(notice));
             }
             if (transportGone || reason.kind() == CloseReason.Kind.DISCONNECTED) {
@@ -2110,7 +2117,7 @@ final class ConnectionEngine {
             }
         }
 
-        private boolean isAuthenticationEnd(CloseReason reason) {
+        private boolean isAuthenticationEnd(final CloseReason reason) {
             if (reason.errorCode() == ErrorCode.UNAUTHENTICATED) {
                 return true;
             }
@@ -2119,7 +2126,7 @@ final class ConnectionEngine {
                     && peerSent(reason);
         }
 
-        private CloseNotice notice(CloseReason reason, @Nullable Throwable cause) {
+        private CloseNotice notice(final CloseReason reason, final @Nullable Throwable cause) {
             switch (reason.kind()) {
                 case CLOSE:
                     return CloseNotice.close(sender(reason));
@@ -2130,15 +2137,15 @@ final class ConnectionEngine {
             }
         }
 
-        private boolean peerSent(CloseReason reason) {
+        private boolean peerSent(final CloseReason reason) {
             return reason.sender().equals(Optional.of(CloseReason.Sender.PEER));
         }
 
-        private CloseNotice.Sender sender(CloseReason reason) {
+        private CloseNotice.Sender sender(final CloseReason reason) {
             return peerSent(reason) ? CloseNotice.Sender.PEER : CloseNotice.Sender.LOCAL;
         }
 
-        void transportFailed(Throwable cause) {
+        void transportFailed(final Throwable cause) {
             transportGone = true;
             if (closedSeen) {
                 finished = true;
@@ -2162,7 +2169,7 @@ final class ConnectionEngine {
                 stage = PreparationStage.HELLO;
             }
             if (p.nanoClock.getAsLong() - p.preparationDeadlineAtNanos >= 0) {
-                PreparationDeadlineExceededException deadline = new PreparationDeadlineExceededException();
+                final PreparationDeadlineExceededException deadline = new PreparationDeadlineExceededException();
                 endCause = deadline;
                 failPreparation(stage, deadline);
                 endpoint.disconnect();
@@ -2220,7 +2227,7 @@ final class ConnectionEngine {
             }
         }
 
-        void abort(Throwable original) {
+        void abort(final Throwable original) {
             endCause = original;
             try {
                 endpoint.disconnect();
@@ -2232,7 +2239,7 @@ final class ConnectionEngine {
         }
     }
 
-    private static Certainty map(io.github.ppzxc.strand.core.internal.Certainty certainty) {
+    private static Certainty map(final io.github.ppzxc.strand.core.internal.Certainty certainty) {
         switch (certainty) {
             case RESPONSE:
                 return Certainty.RESPONSE;
@@ -2269,12 +2276,12 @@ final class ConnectionEngine {
         boolean reserved;
 
         OutgoingEntry(
-                ResultCompletion<RequestResult> result,
-                int type,
-                byte[] extensions,
-                byte[] payload,
-                long bytes,
-                long deadlineAtNanos) {
+                final ResultCompletion<RequestResult> result,
+                final int type,
+                final byte[] extensions,
+                final byte[] payload,
+                final long bytes,
+                final long deadlineAtNanos) {
             this.result = result;
             this.type = type;
             this.extensions = extensions;
@@ -2283,11 +2290,11 @@ final class ConnectionEngine {
             this.deadlineAtNanos = deadlineAtNanos;
         }
 
-        void finish(int status, Certainty certainty, byte[] body) {
+        void finish(final int status, final Certainty certainty, final byte[] body) {
             finish(status, certainty, body, NO_STREAM);
         }
 
-        void finish(int status, Certainty certainty, byte[] body, long heldStreamId) {
+        void finish(final int status, final Certainty certainty, final byte[] body, final long heldStreamId) {
             releaseBody();
             if (heldStreamId != NO_STREAM && reserved) {
                 reserved = false;
@@ -2299,7 +2306,7 @@ final class ConnectionEngine {
             result.complete(new RequestResult(status, certainty, body));
         }
 
-        void finishLocally(int status, @Nullable Certainty certainty, @Nullable Resource exhausted) {
+        void finishLocally(final int status, final @Nullable Certainty certainty, final @Nullable Resource exhausted) {
             releaseBody();
             returnReservation();
             result.complete(

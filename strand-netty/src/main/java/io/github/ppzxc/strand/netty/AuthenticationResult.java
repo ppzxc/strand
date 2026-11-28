@@ -16,18 +16,18 @@ public final class AuthenticationResult {
     private final @Nullable Object principal;
     private final OptionalLong lifetime;
 
-    private AuthenticationResult(Kind kind, @Nullable Object principal, OptionalLong lifetime) {
+    private AuthenticationResult(final Kind kind, final @Nullable Object principal, final OptionalLong lifetime) {
         this.kind = kind;
         this.principal = principal;
         this.lifetime = lifetime;
     }
 
-    public static AuthenticationResult accepted(Object principal) {
+    public static AuthenticationResult accepted(final Object principal) {
         return new AuthenticationResult(
                 Kind.ACCEPTED, Objects.requireNonNull(principal, "principal"), OptionalLong.empty());
     }
 
-    public static AuthenticationResult accepted(Object principal, long lifetimeSeconds) {
+    public static AuthenticationResult accepted(final Object principal, final long lifetimeSeconds) {
         if (!EndpointConfig.isUnsigned32(lifetimeSeconds)) {
             throw new IllegalArgumentException("수명은 부호 없는 32비트 정수여야 한다: " + lifetimeSeconds);
         }

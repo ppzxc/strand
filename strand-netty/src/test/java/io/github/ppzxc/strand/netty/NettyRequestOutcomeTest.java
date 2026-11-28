@@ -28,7 +28,7 @@ class NettyRequestOutcomeTest {
         }
     }
 
-    private RequestHandle send(Duration deadline) {
+    private RequestHandle send(final Duration deadline) {
         return rig.connection.request(Request.of(NettyRig.TYPE, BODY), RequestOptions.deadlineAfter(deadline));
     }
 
@@ -36,24 +36,25 @@ class NettyRequestOutcomeTest {
         return rig.connection.request(Request.of(NettyRig.TYPE, BODY));
     }
 
-    private static RequestResult assertOutcome(RequestHandle handle, int status, Certainty certainty) throws Exception {
+    private static RequestResult assertOutcome(final RequestHandle handle, final int status, final Certainty certainty)
+            throws Exception {
         NettyRig.awaitTrue(() -> handle.result().isDone());
-        RequestResult result = handle.result().resultNow();
+        final RequestResult result = handle.result().resultNow();
         assertThat(result.status()).isEqualTo(status);
         assertThat(result.certainty()).isEqualTo(certainty);
         return result;
     }
 
-    private long awaitPeerStream(int count) throws Exception {
+    private long awaitPeerStream(final int count) throws Exception {
         NettyRig.awaitTrue(() -> rig.peerRequestStreams().size() >= count);
         return rig.peerRequestStreams().get(count - 1);
     }
 
-    private RequestHandle sendWithWriteLimit(long bytes, Duration deadline) throws Exception {
-        long writtenBefore = rig.written();
-        long stallsBefore = rig.stalls();
+    private RequestHandle sendWithWriteLimit(final long bytes, final Duration deadline) throws Exception {
+        final long writtenBefore = rig.written();
+        final long stallsBefore = rig.stalls();
         rig.writeCapacity(bytes);
-        RequestHandle handle = deadline == null ? send() : send(deadline);
+        final RequestHandle handle = deadline == null ? send() : send(deadline);
         NettyRig.awaitTrue(() -> rig.stalls() > stallsBefore);
         assertThat(rig.written() - writtenBefore).isEqualTo(Math.min(bytes, frameBytes()));
         return handle;
@@ -75,9 +76,9 @@ class NettyRequestOutcomeTest {
     @Test
     void aDeadlineOfZeroEndsAtOnceAsDeadlineExceededNotProcessedAndWritesNothing() throws Exception {
         rig = NettyRig.client();
-        long before = rig.written();
+        final long before = rig.written();
 
-        RequestHandle handle = send(Duration.ZERO);
+        final RequestHandle handle = send(Duration.ZERO);
 
         assertOutcome(handle, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED);
         assertThat(rig.written()).isEqualTo(before);
@@ -90,7 +91,7 @@ class NettyRequestOutcomeTest {
     @Test
     void aRequestWithoutADeadlineNeverExpiresNoMatterHowFarTheClockGoes() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         awaitPeerStream(1);
 
         rig.advance(Duration.ofHours(10));
@@ -104,9 +105,9 @@ class NettyRequestOutcomeTest {
     void theDeadlineCountsWhileTheCallWaitsForTheTransportBeforeCoreRegistration() throws Exception {
         rig = NettyRig.client();
         rig.closeGate();
-        long before = rig.written();
+        final long before = rig.written();
 
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         rig.advance(DEADLINE.plusMillis(1));
         rig.openGate();
 
@@ -122,7 +123,7 @@ class NettyRequestOutcomeTest {
         rig = NettyRig.client();
         rig.closeGate();
 
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         rig.advance(DEADLINE.minusMillis(5));
         rig.openGate();
 
@@ -133,13 +134,13 @@ class NettyRequestOutcomeTest {
     @Test
     void aResponseReadInTheSameStepBeatsACancelQueuedForThatStep() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send();
-        long stream = awaitPeerStream(1);
-        byte[] response = rig.detachedResponse(stream, Status.OK, new byte[] {7});
+        final RequestHandle handle = send();
+        final long stream = awaitPeerStream(1);
+        final byte[] response = rig.detachedResponse(stream, Status.OK, new byte[] {7});
 
         rig.inSameStep(handle::cancel, response);
 
-        RequestResult result = assertOutcome(handle, Status.OK, Certainty.RESPONSE);
+        final RequestResult result = assertOutcome(handle, Status.OK, Certainty.RESPONSE);
         assertThat(result.payload()).containsExactly(7);
         rig.settle();
         assertThat(rig.peerResets()).isEmpty();
@@ -148,9 +149,9 @@ class NettyRequestOutcomeTest {
     @Test
     void aResponseReadInTheSameStepBeatsAnExpiryOfTheSameStep() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send(DEADLINE);
-        long stream = awaitPeerStream(1);
-        byte[] response = rig.detachedResponse(stream, Status.OK, BODY);
+        final RequestHandle handle = send(DEADLINE);
+        final long stream = awaitPeerStream(1);
+        final byte[] response = rig.detachedResponse(stream, Status.OK, BODY);
 
         rig.inSameStep(() -> rig.advance(DEADLINE.plusMillis(5)), response);
 
@@ -162,7 +163,7 @@ class NettyRequestOutcomeTest {
     @Test
     void aCancelQueuedWithAnExpiryOfTheSameStepIsDecidedByTheClockFirstAndKeepsASingleResult() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         awaitPeerStream(1);
         rig.closeGate();
 
@@ -179,9 +180,9 @@ class NettyRequestOutcomeTest {
     @Test
     void aLateResponseAfterACancelDoesNotChangeTheResult() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send();
-        long stream = awaitPeerStream(1);
-        byte[] late = rig.detachedResponse(stream, Status.OK, BODY);
+        final RequestHandle handle = send();
+        final long stream = awaitPeerStream(1);
+        final byte[] late = rig.detachedResponse(stream, Status.OK, BODY);
 
         handle.cancel();
         assertOutcome(handle, Status.CANCELLED, Certainty.UNKNOWN);
@@ -193,9 +194,9 @@ class NettyRequestOutcomeTest {
     @Test
     void aLateResponseAfterAnExpiryDoesNotChangeTheResult() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send(DEADLINE);
-        long stream = awaitPeerStream(1);
-        byte[] late = rig.detachedResponse(stream, Status.OK, BODY);
+        final RequestHandle handle = send(DEADLINE);
+        final long stream = awaitPeerStream(1);
+        final byte[] late = rig.detachedResponse(stream, Status.OK, BODY);
 
         rig.advance(DEADLINE.plusMillis(5));
         assertOutcome(handle, Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN);
@@ -207,7 +208,7 @@ class NettyRequestOutcomeTest {
     @Test
     void cancelBeforeAnyByteOfTheFrameWasWrittenIsCancelledNotProcessedWithoutReset() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = sendWithWriteLimit(0, null);
+        final RequestHandle handle = sendWithWriteLimit(0, null);
 
         handle.cancel();
         assertOutcome(handle, Status.CANCELLED, Certainty.NOT_PROCESSED);
@@ -221,7 +222,7 @@ class NettyRequestOutcomeTest {
     @Test
     void cancelAfterPartialProgressFinishesTheFrameThenResetsAndIsCancelledUnknown() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = sendWithWriteLimit(50, null);
+        final RequestHandle handle = sendWithWriteLimit(50, null);
 
         handle.cancel();
         assertOutcome(handle, Status.CANCELLED, Certainty.UNKNOWN);
@@ -241,7 +242,7 @@ class NettyRequestOutcomeTest {
     @Test
     void cancelAfterTheWholeFrameWasWrittenSendsResetAndIsCancelledUnknown() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         awaitPeerStream(1);
 
         handle.cancel();
@@ -253,7 +254,7 @@ class NettyRequestOutcomeTest {
     @Test
     void expiryBeforeAnyByteOfTheFrameWasWrittenIsDeadlineExceededNotProcessedWithoutReset() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = sendWithWriteLimit(0, DEADLINE);
+        final RequestHandle handle = sendWithWriteLimit(0, DEADLINE);
 
         rig.advance(DEADLINE.plusMillis(5));
         assertOutcome(handle, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED);
@@ -267,7 +268,7 @@ class NettyRequestOutcomeTest {
     @Test
     void expiryAfterPartialProgressFinishesTheFrameThenResetsAndIsDeadlineExceededUnknown() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = sendWithWriteLimit(50, DEADLINE);
+        final RequestHandle handle = sendWithWriteLimit(50, DEADLINE);
 
         rig.advance(DEADLINE.plusMillis(5));
         assertOutcome(handle, Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN);
@@ -280,8 +281,8 @@ class NettyRequestOutcomeTest {
     @Test
     void expiryAfterTheWholeFrameWasWrittenSendsResetAndIsDeadlineExceededUnknown() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send(DEADLINE);
-        long stream = awaitPeerStream(1);
+        final RequestHandle handle = send(DEADLINE);
+        final long stream = awaitPeerStream(1);
 
         rig.advance(DEADLINE.plusMillis(5));
 
@@ -293,7 +294,7 @@ class NettyRequestOutcomeTest {
     @Test
     void aDisconnectBeforeAnyByteOfTheFrameWasWrittenIsUnavailableNotProcessed() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = sendWithWriteLimit(0, null);
+        final RequestHandle handle = sendWithWriteLimit(0, null);
 
         endConnection();
 
@@ -303,7 +304,7 @@ class NettyRequestOutcomeTest {
     @Test
     void aDisconnectBeforeTheLastByteOfTheFrameWasWrittenIsUnavailableNotProcessed() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = sendWithWriteLimit(50, null);
+        final RequestHandle handle = sendWithWriteLimit(50, null);
 
         endConnection();
 
@@ -313,7 +314,7 @@ class NettyRequestOutcomeTest {
     @Test
     void aDisconnectAfterTheLastByteOfTheFrameWasWrittenIsUnavailableUnknown() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         awaitPeerStream(1);
 
         endConnection();
@@ -324,11 +325,11 @@ class NettyRequestOutcomeTest {
     @Test
     void aWriteFailureAfterTheWholeFrameWasWrittenIsUnavailableUnknown() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         awaitPeerStream(1);
 
         rig.failWrites();
-        RequestHandle next = send();
+        final RequestHandle next = send();
 
         assertOutcome(handle, Status.UNAVAILABLE, Certainty.UNKNOWN);
         assertOutcome(next, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
@@ -337,7 +338,7 @@ class NettyRequestOutcomeTest {
     @Test
     void aWriteFailureAfterAResponseWasPreservedDoesNotChangeThatResult() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.peerRespond(awaitPeerStream(1), Status.OK, new byte[] {1});
         assertOutcome(handle, Status.OK, Certainty.RESPONSE);
 
@@ -351,7 +352,7 @@ class NettyRequestOutcomeTest {
     @Test
     void aDisconnectAfterAnExpiryDoesNotChangeThatResult() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         awaitPeerStream(1);
         rig.advance(DEADLINE.plusMillis(5));
         assertOutcome(handle, Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN);
@@ -366,7 +367,7 @@ class NettyRequestOutcomeTest {
         rig = NettyRig.client();
         endConnection();
 
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         assertOutcome(handle, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
         handle.cancel();
 
@@ -376,7 +377,7 @@ class NettyRequestOutcomeTest {
     @Test
     void cancelOfAnAnsweredRequestKeepsTheResponseAsTheRetainedResult() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.peerRespond(awaitPeerStream(1), Status.OK, new byte[] {9});
         assertOutcome(handle, Status.OK, Certainty.RESPONSE);
 
@@ -390,9 +391,9 @@ class NettyRequestOutcomeTest {
     @Test
     void cancelDoesNotReportWhetherTheCancelWorkedTheRetainedResultTellsIt() throws Exception {
         rig = NettyRig.client();
-        RequestHandle handle = send();
-        long stream = awaitPeerStream(1);
-        byte[] response = rig.detachedResponse(stream, Status.NOT_FOUND, BODY);
+        final RequestHandle handle = send();
+        final long stream = awaitPeerStream(1);
+        final byte[] response = rig.detachedResponse(stream, Status.NOT_FOUND, BODY);
 
         rig.inSameStep(handle::cancel, response);
 
@@ -402,9 +403,9 @@ class NettyRequestOutcomeTest {
     @Test
     void everyPendingResultIsPreservedBeforeTheClosedResultCompletes() throws Exception {
         rig = NettyRig.client();
-        RequestHandle written = send();
+        final RequestHandle written = send();
         awaitPeerStream(1);
-        RequestHandle unwritten = sendWithWriteLimit(0, null);
+        final RequestHandle unwritten = sendWithWriteLimit(0, null);
 
         endConnection();
 

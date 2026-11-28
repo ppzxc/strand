@@ -7,12 +7,12 @@ public final class WebSocketUpgradeException extends IOException {
 
     private final int httpStatus;
 
-    WebSocketUpgradeException(String message, int httpStatus, Throwable cause) {
+    WebSocketUpgradeException(final String message, final int httpStatus, final Throwable cause) {
         super(message, cause);
         this.httpStatus = httpStatus;
     }
 
-    WebSocketUpgradeException(String message, int httpStatus) {
+    WebSocketUpgradeException(final String message, final int httpStatus) {
         super(message);
         this.httpStatus = httpStatus;
     }

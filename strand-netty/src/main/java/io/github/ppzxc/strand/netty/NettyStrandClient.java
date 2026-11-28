@@ -28,11 +28,11 @@ public final class NettyStrandClient {
     private final OwnerShutdown lifecycle;
 
     private NettyStrandClient(
-            CommonSettings.Common common,
-            EndpointConfigSource configSource,
-            @Nullable RequestHandler handler,
-            HostResolver resolver,
-            long credentialBytes) {
+            final CommonSettings.Common common,
+            final EndpointConfigSource configSource,
+            final @Nullable RequestHandler handler,
+            final HostResolver resolver,
+            final long credentialBytes) {
         this.credentialBytes = credentialBytes;
         this.common = common;
         this.configSource = configSource;
@@ -56,7 +56,7 @@ public final class NettyStrandClient {
 
         private Builder() {}
 
-        Builder resolver(HostResolver value) {
+        Builder resolver(final HostResolver value) {
             this.resolver = Objects.requireNonNull(value, "resolver");
             return this;
         }
@@ -69,23 +69,23 @@ public final class NettyStrandClient {
         @Override
         void collectMissing(List<String> missing) {}
 
-        public Builder credentials(Credentials value) {
+        public Builder credentials(final Credentials value) {
             this.credentials = Objects.requireNonNull(value, "credentials");
             return this;
         }
 
-        public Builder handler(RequestHandler value) {
+        public Builder handler(final RequestHandler value) {
             this.handler = Objects.requireNonNull(value, "handler");
             return this;
         }
 
         public NettyStrandClient build() {
-            Common common = validate();
-            Credentials auth = credentials;
+            final Common common = validate();
+            final Credentials auth = credentials;
             return new NettyStrandClient(
                     common,
                     () -> {
-                        EndpointConfig config = common.endpointConfig();
+                        final EndpointConfig config = common.endpointConfig();
                         return auth == null ? config : config.auth(auth.mechanism(), auth.secret());
                     },
                     handler,
@@ -94,19 +94,19 @@ public final class NettyStrandClient {
         }
     }
 
-    public Future<NettyStrandConnection> connect(SocketAddress address) {
+    public Future<NettyStrandConnection> connect(final SocketAddress address) {
         return connect(address, Transport.tcp());
     }
 
-    public Future<NettyStrandConnection> connect(SocketAddress address, Transport transport) {
+    public Future<NettyStrandConnection> connect(final SocketAddress address, final Transport transport) {
         return connectAttempt(address, transport).result();
     }
 
-    public NettyConnectAttempt connectAttempt(SocketAddress address) {
+    public NettyConnectAttempt connectAttempt(final SocketAddress address) {
         return connectAttempt(address, Transport.tcp());
     }
 
-    public NettyConnectAttempt connectAttempt(SocketAddress address, Transport transport) {
+    public NettyConnectAttempt connectAttempt(final SocketAddress address, final Transport transport) {
         Objects.requireNonNull(transport, "transport");
         if (transport.isWebSocket()) {
             WireFactory.requireCodec();
@@ -114,28 +114,28 @@ public final class NettyStrandClient {
         if (!(Objects.requireNonNull(address, "address") instanceof InetSocketAddress)) {
             throw new IllegalArgumentException("TCP 주소(InetSocketAddress)여야 한다");
         }
-        InetSocketAddress target = (InetSocketAddress) address;
-        EventLoop loop = common.group.next();
-        Promise<NettyStrandConnection> promise = loop.newPromise();
+        final InetSocketAddress target = (InetSocketAddress) address;
+        final EventLoop loop = common.group.next();
+        final Promise<NettyStrandConnection> promise = loop.newPromise();
         promise.setUncancellable();
-        Promise<Void> released = loop.newPromise();
+        final Promise<Void> released = loop.newPromise();
         released.setUncancellable();
-        ConnectAttemptState state = new ConnectAttemptState();
-        NettyConnectAttempt attempt = new NettyConnectAttempt(promise, released, state);
+        final ConnectAttemptState state = new ConnectAttemptState();
+        final NettyConnectAttempt attempt = new NettyConnectAttempt(promise, released, state);
         if (!lifecycle.accepting()) {
             failShutdown(promise, released, target);
             return attempt;
         }
-        long now = common.nanoClock.getAsLong();
-        ConnectionBudgets budgets = common.owner.newConnection(common.limits);
-        Resource denied = ConnectionEngine.admit(budgets, common.space);
+        final long now = common.nanoClock.getAsLong();
+        final ConnectionBudgets budgets = common.owner.newConnection(common.limits);
+        final Resource denied = ConnectionEngine.admit(budgets, common.space);
         if (denied != null) {
             promise.tryFailure(new PreparationFailedException(new PreparationFailure(
                     target, PreparationStage.CONNECTION, new ResourceExhaustedException(denied))));
             released.trySuccess(null);
             return attempt;
         }
-        PreparationBytes preparationBytes = new PreparationBytes(budgets);
+        final PreparationBytes preparationBytes = new PreparationBytes(budgets);
         if (!preparationBytes.tryReserve(retainedInputBytes(target))) {
             ConnectionEngine.cancelAdmission(budgets, common.space);
             promise.tryFailure(new PreparationFailedException(new PreparationFailure(
@@ -143,7 +143,7 @@ public final class NettyStrandClient {
             released.trySuccess(null);
             return attempt;
         }
-        ConnectionParams params = new ConnectionParams(
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 configSource.create(),
                 target,
@@ -168,8 +168,8 @@ public final class NettyStrandClient {
         params.preparationBytes = preparationBytes;
         params.resolver = resolver;
         params.transport = transport;
-        StrandChannel channel = new StrandChannel();
-        NettyStrandConnection connection = new NettyStrandConnection(params, channel);
+        final StrandChannel channel = new StrandChannel();
+        final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
         params.terminated = () -> lifecycle.unregister(connection);
         if (!lifecycle.register(connection)) {
             preparationBytes.releaseAll();
@@ -191,7 +191,9 @@ public final class NettyStrandClient {
     }
 
     private static void failShutdown(
-            Promise<NettyStrandConnection> promise, Promise<Void> released, InetSocketAddress target) {
+            final Promise<NettyStrandConnection> promise,
+            final Promise<Void> released,
+            final InetSocketAddress target) {
         promise.tryFailure(new PreparationFailedException(new PreparationFailure(
                 target, PreparationStage.CONNECTION, new IllegalStateException("전체 종료를 시작해 새 연결 시도를 받지 않는다"))));
         released.trySuccess(null);
@@ -201,24 +203,24 @@ public final class NettyStrandClient {
             final Promise<NettyStrandConnection> promise) {
         return new ConnectionParams.PreparationObserver() {
             @Override
-            public void ready(NettyStrandConnection connection) {
+            public void ready(final NettyStrandConnection connection) {
                 promise.trySuccess(connection);
             }
 
             @Override
-            public void failed(PreparationFailure failure) {
+            public void failed(final PreparationFailure failure) {
                 promise.tryFailure(new PreparationFailedException(failure));
             }
         };
     }
 
-    private long retainedInputBytes(InetSocketAddress target) {
-        long bytes = target.getHostString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+    private long retainedInputBytes(final InetSocketAddress target) {
+        final long bytes = target.getHostString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
         return bytes + credentialBytes;
     }
 
     /** Returns the current and peak usage of an owner-scoped resource. */
-    public ResourceUsage resourceUsage(Resource resource) {
+    public ResourceUsage resourceUsage(final Resource resource) {
         return common.owner.usage(resource);
     }
 

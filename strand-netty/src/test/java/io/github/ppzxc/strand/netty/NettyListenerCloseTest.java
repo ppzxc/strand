@@ -32,35 +32,36 @@ class NettyListenerCloseTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
-    private AppFixture track(AppFixture fixture) {
+    private AppFixture track(final AppFixture fixture) {
         closeables.add(fixture);
         return fixture;
     }
 
-    private NettyStrandServer.Builder acceptingServer(AppFixture fixture) {
+    private NettyStrandServer.Builder acceptingServer(final AppFixture fixture) {
         return fixture.serverBuilder().authenticate(c -> AuthenticationResult.accepted("p"));
     }
 
-    private Listener listen(NettyStrandServer server) throws Exception {
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+    private Listener listen(final NettyStrandServer server) throws Exception {
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
         return listener;
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
     @Test
     void closedIsNotDoneBeforeCloseAndCompletesAfterTheListeningSocketIsReleased() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(fixture).handler(r -> {}).build());
-        int port = ((InetSocketAddress) listener.localAddress()).getPort();
+        final AppFixture fixture = track(AppFixture.plain());
+        final Listener listener =
+                listen(acceptingServer(fixture).handler(r -> {}).build());
+        final int port = ((InetSocketAddress) listener.localAddress()).getPort();
 
         assertThat(listener.closed().isDone()).isFalse();
         listener.close();
@@ -76,8 +77,9 @@ class NettyListenerCloseTest {
 
     @Test
     void closeIsIdempotentAndEveryClosedViewCompletes() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(fixture).handler(r -> {}).build());
+        final AppFixture fixture = track(AppFixture.plain());
+        final Listener listener =
+                listen(acceptingServer(fixture).handler(r -> {}).build());
 
         listener.close();
         listener.close();
@@ -89,8 +91,9 @@ class NettyListenerCloseTest {
 
     @Test
     void closedViewCannotBeForgedOrCancelledByTheApp() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(fixture).handler(r -> {}).build());
+        final AppFixture fixture = track(AppFixture.plain());
+        final Listener listener =
+                listen(acceptingServer(fixture).handler(r -> {}).build());
 
         assertThat(((Promise<@Nullable Void>) listener.closed()).trySuccess(null)
                         && !listener.closed().isDone()
@@ -104,8 +107,9 @@ class NettyListenerCloseTest {
 
     @Test
     void closedCompletesEvenWhenTheAppExecutorRejectsEverything() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(fixture).handler(r -> {}).build());
+        final AppFixture fixture = track(AppFixture.plain());
+        final Listener listener =
+                listen(acceptingServer(fixture).handler(r -> {}).build());
         fixture.executor.rejecting = true;
 
         listener.close();
@@ -115,31 +119,31 @@ class NettyListenerCloseTest {
 
     @Test
     void registeredActiveConnectionsSurviveListenerCloseAndClosedDoesNotWaitForThem() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(server)
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final Listener listener = listen(acceptingServer(server)
                 .handler(request -> request.respond(Status.OK, bytes("still")))
                 .build());
-        NettyStrandClient client = clientFixture.clientBuilder().build();
-        NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandClient client = clientFixture.clientBuilder().build();
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         closeables.add(connection::abort);
 
         listener.close();
         AppFixture.get(listener.closed());
 
         assertThat(connection.closed().isDone()).isFalse();
-        RequestResult result = clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("q")));
+        final RequestResult result = clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("q")));
         assertThat(result.status()).isEqualTo(Status.OK);
         assertThat(new String(result.payload(), StandardCharsets.UTF_8)).isEqualTo("still");
     }
 
     @Test
     void aConnectionStillPreparingWhenTheListenerClosesIsKept() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch authStarted = new CountDownLatch(1);
-        CompletableFuture<Void> finishAuth = new CompletableFuture<>();
-        Listener listener = listen(server.serverBuilder()
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CountDownLatch authStarted = new CountDownLatch(1);
+        final CompletableFuture<Void> finishAuth = new CompletableFuture<>();
+        final Listener listener = listen(server.serverBuilder()
                 .authenticate(c -> {
                     authStarted.countDown();
                     finishAuth.get(30, TimeUnit.SECONDS);
@@ -147,8 +151,8 @@ class NettyListenerCloseTest {
                 })
                 .handler(r -> {})
                 .build());
-        NettyStrandClient client = clientFixture.clientBuilder().build();
-        CompletableFuture<NettyStrandConnection> connecting =
+        final NettyStrandClient client = clientFixture.clientBuilder().build();
+        final CompletableFuture<NettyStrandConnection> connecting =
                 AppFixture.cf(client.connect(AppFixture.loopback(listener)));
         assertThat(authStarted.await(15, TimeUnit.SECONDS)).isTrue();
 
@@ -157,19 +161,20 @@ class NettyListenerCloseTest {
         assertThat(connecting.isDone()).isFalse();
         finishAuth.complete(null);
 
-        NettyStrandConnection connection = connecting.get(15, TimeUnit.SECONDS);
+        final NettyStrandConnection connection = connecting.get(15, TimeUnit.SECONDS);
         closeables.add(connection::abort);
         assertThat(connection.closed().isDone()).isFalse();
     }
 
     @Test
     void aNewConnectionAfterCloseIsNotAccepted() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(server).handler(r -> {}).build());
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final Listener listener =
+                listen(acceptingServer(server).handler(r -> {}).build());
         listener.close();
         AppFixture.get(listener.closed());
-        NettyStrandClient client = clientFixture.clientBuilder().build();
+        final NettyStrandClient client = clientFixture.clientBuilder().build();
 
         assertThatThrownBy(() -> AppFixture.get(client.connect(AppFixture.loopback(listener))))
                 .isInstanceOf(ExecutionException.class)
@@ -178,14 +183,15 @@ class NettyListenerCloseTest {
 
     @Test
     void anAcceptedChannelThatRacesTheCloseIsCleanedUpAndNeverRegistered() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        NettyStrandServer server = acceptingServer(fixture).handler(r -> {}).build();
-        NettyStrandServer.Acceptor acceptor = server.new Acceptor();
-        EmbeddedChannel listening = new EmbeddedChannel(acceptor);
+        final AppFixture fixture = track(AppFixture.plain());
+        final NettyStrandServer server =
+                acceptingServer(fixture).handler(r -> {}).build();
+        final NettyStrandServer.Acceptor acceptor = server.new Acceptor();
+        final EmbeddedChannel listening = new EmbeddedChannel(acceptor);
         closeables.add(listening::finishAndReleaseAll);
-        ChannelHandlerContext context = listening.pipeline().context(acceptor);
+        final ChannelHandlerContext context = listening.pipeline().context(acceptor);
         listening.close();
-        SocketChannel socket = SocketChannel.open();
+        final SocketChannel socket = SocketChannel.open();
         closeables.add(socket::close);
 
         acceptor.channelRead(context, new StrandChannel(listening, socket));
@@ -198,9 +204,9 @@ class NettyListenerCloseTest {
 
     @Test
     void aListenerThatWasNeverRegisteredIsClosedAtOnceAndKeepsOneCompletion() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        StrandServerChannel channel = new StrandServerChannel();
-        Listener listener = new Listener(channel, fixture.group.next());
+        final AppFixture fixture = track(AppFixture.plain());
+        final StrandServerChannel channel = new StrandServerChannel();
+        final Listener listener = new Listener(channel, fixture.group.next());
 
         assertThat(listener.closed().isDone()).isFalse();
         listener.close();

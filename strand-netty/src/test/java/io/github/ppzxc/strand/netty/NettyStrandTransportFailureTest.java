@@ -29,8 +29,8 @@ class NettyStrandTransportFailureTest {
         }
     }
 
-    private static Thread resettingPeer(ServerSocket server) {
-        Thread thread = new Thread(() -> {
+    private static Thread resettingPeer(final ServerSocket server) {
+        final Thread thread = new Thread(() -> {
             try (Socket socket = server.accept()) {
                 socket.getInputStream().read();
                 socket.setSoLinger(true, 0);
@@ -45,25 +45,25 @@ class NettyStrandTransportFailureTest {
     @Test
     void aPeerThatResetsTheConnectionDuringTheHelloIsAPreparationFailureAndTheSlotsComeBack() throws Exception {
         fixture = AppFixture.plain();
-        NettyStrandClient client = fixture.clientBuilder().build();
+        final NettyStrandClient client = fixture.clientBuilder().build();
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             resettingPeer(server);
 
-            Future<NettyStrandConnection> connecting =
+            final Future<NettyStrandConnection> connecting =
                     client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()));
-            CompletableFuture<NettyStrandConnection> result = AppFixture.cf(connecting);
+            final CompletableFuture<NettyStrandConnection> result = AppFixture.cf(connecting);
 
             try {
                 result.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
                 throw new AssertionError("연결이 성공했다");
             } catch (ExecutionException e) {
                 assertThat(e.getCause()).isInstanceOf(PreparationFailedException.class);
-                PreparationFailure failure = ((PreparationFailedException) e.getCause()).failure();
+                final PreparationFailure failure = ((PreparationFailedException) e.getCause()).failure();
                 assertThat(failure.stage()).isEqualTo(PreparationStage.HELLO);
                 assertThat(failure.cause()).isInstanceOf(IOException.class);
             }
         }
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() != 0 && System.nanoTime() < deadline) {
             Thread.sleep(10);
         }
@@ -75,9 +75,9 @@ class NettyStrandTransportFailureTest {
     @Test
     void anAdmissionThatCannotStartTheConnectionReturnsEveryReservation() {
         fixture = AppFixture.plain();
-        OwnerBudgets owner = new OwnerBudgets(fixture.limits);
-        ConnectionBudgets budgets = owner.newConnection(fixture.limits);
-        ProgressSpace space = ProgressSpace.derive(8, 8, fixture.maxFrameSize, null);
+        final OwnerBudgets owner = new OwnerBudgets(fixture.limits);
+        final ConnectionBudgets budgets = owner.newConnection(fixture.limits);
+        final ProgressSpace space = ProgressSpace.derive(8, 8, fixture.maxFrameSize, null);
 
         assertThat(ConnectionEngine.admit(budgets, space)).isNull();
         assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isEqualTo(1);

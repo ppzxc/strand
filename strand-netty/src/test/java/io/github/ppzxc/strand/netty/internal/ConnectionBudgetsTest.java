@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class ConnectionBudgetsTest {
 
-    static ResourceLimits limits(long connectionCount, long ownerCount) {
+    static ResourceLimits limits(final long connectionCount, final long ownerCount) {
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(connectionCount, 100)
@@ -38,8 +38,8 @@ class ConnectionBudgetsTest {
 
     @Test
     void reservesInBothScopesAndReleasesBoth() {
-        OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
-        ConnectionBudgets connection = owner.newConnection(limits(2, 3));
+        final OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
+        final ConnectionBudgets connection = owner.newConnection(limits(2, 3));
 
         assertThat(connection.tryReserve(Resource.OUTGOING_REQUESTS, 1)).isTrue();
 
@@ -52,8 +52,8 @@ class ConnectionBudgetsTest {
 
     @Test
     void connectionScopeRejectionLeavesTheOwnerUntouched() {
-        OwnerBudgets owner = new OwnerBudgets(limits(1, 3));
-        ConnectionBudgets connection = owner.newConnection(limits(1, 3));
+        final OwnerBudgets owner = new OwnerBudgets(limits(1, 3));
+        final ConnectionBudgets connection = owner.newConnection(limits(1, 3));
         connection.tryReserve(Resource.HANDLER_TASKS, 1);
 
         assertThat(connection.tryReserve(Resource.HANDLER_TASKS, 1)).isFalse();
@@ -64,9 +64,9 @@ class ConnectionBudgetsTest {
 
     @Test
     void ownerScopeRejectionReturnsTheConnectionShare() {
-        OwnerBudgets owner = new OwnerBudgets(limits(2, 1));
-        ConnectionBudgets first = owner.newConnection(limits(2, 1));
-        ConnectionBudgets second = owner.newConnection(limits(2, 1));
+        final OwnerBudgets owner = new OwnerBudgets(limits(2, 1));
+        final ConnectionBudgets first = owner.newConnection(limits(2, 1));
+        final ConnectionBudgets second = owner.newConnection(limits(2, 1));
         first.tryReserve(Resource.HANDLER_TASKS, 1);
 
         assertThat(second.tryReserve(Resource.HANDLER_TASKS, 1)).isFalse();
@@ -77,7 +77,7 @@ class ConnectionBudgetsTest {
 
     @Test
     void ownerOnlyResourcesAreReservedOnTheOwner() {
-        OwnerBudgets owner = new OwnerBudgets(limits(1, 1));
+        final OwnerBudgets owner = new OwnerBudgets(limits(1, 1));
 
         assertThat(owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)).isTrue();
         assertThat(owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)).isFalse();
@@ -87,8 +87,8 @@ class ConnectionBudgetsTest {
 
     @Test
     void observationBudgetsAreSharedWithTheResultObservationApi() {
-        OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
-        ConnectionBudgets connection = owner.newConnection(limits(2, 3));
+        final OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
+        final ConnectionBudgets connection = owner.newConnection(limits(2, 3));
 
         assertThat(connection.observationBudget().usage().limit()).isEqualTo(2);
         assertThat(owner.observationBudget().usage().limit()).isEqualTo(3);
@@ -98,8 +98,8 @@ class ConnectionBudgetsTest {
 
     @Test
     void resourcesOutsideTheScopeAreRejectedAsProgrammingErrors() {
-        OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
-        ConnectionBudgets connection = owner.newConnection(limits(2, 3));
+        final OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
+        final ConnectionBudgets connection = owner.newConnection(limits(2, 3));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> owner.tryReserve(Resource.PEER_FRAME_SIZE, 1))
                 .isInstanceOf(IllegalArgumentException.class);

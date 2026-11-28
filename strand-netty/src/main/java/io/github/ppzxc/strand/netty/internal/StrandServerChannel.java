@@ -6,8 +6,8 @@ import java.util.List;
 
 public final class StrandServerChannel extends NioServerSocketChannel {
     @Override
-    protected int doReadMessages(List<Object> buf) throws Exception {
-        SocketChannel accepted = javaChannel().accept();
+    protected int doReadMessages(final List<Object> buf) throws Exception {
+        final SocketChannel accepted = javaChannel().accept();
         if (accepted == null) {
             return 0;
         }

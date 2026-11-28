@@ -28,15 +28,15 @@ public final class ConnectionBudgets {
     private final Map<Resource, Budget> budgets = new EnumMap<>(Resource.class);
     private final ObservationBudget observations;
 
-    ConnectionBudgets(OwnerBudgets owner, ResourceLimits limits) {
+    ConnectionBudgets(final OwnerBudgets owner, final ResourceLimits limits) {
         this.owner = owner;
-        for (Resource resource : SHARED) {
+        for (final Resource resource : SHARED) {
             budgets.put(resource, new Budget(resource, limits.perConnection().get(resource)));
         }
         this.observations = new ObservationBudget(limits.perConnection().get(Resource.OBSERVATIONS));
     }
 
-    public boolean tryReserve(Resource resource, long amount) {
+    public boolean tryReserve(final Resource resource, final long amount) {
         if (!budget(resource).tryAcquire(amount)) {
             return false;
         }
@@ -47,19 +47,19 @@ public final class ConnectionBudgets {
         return false;
     }
 
-    public void release(Resource resource, long amount) {
+    public void release(final Resource resource, final long amount) {
         owner.release(resource, amount);
         budget(resource).release(amount);
     }
 
-    public ResourceUsage usage(Resource resource) {
+    public ResourceUsage usage(final Resource resource) {
         return resource == Resource.OBSERVATIONS
                 ? observations.usage()
                 : budget(resource).usage();
     }
 
-    private Budget budget(Resource resource) {
-        Budget budget = budgets.get(resource);
+    private Budget budget(final Resource resource) {
+        final Budget budget = budgets.get(resource);
         if (budget == null) {
             throw new IllegalArgumentException("연결 범위에 없는 종류: " + resource);
         }

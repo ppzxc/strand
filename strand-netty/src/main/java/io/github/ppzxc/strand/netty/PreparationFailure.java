@@ -10,7 +10,7 @@ public final class PreparationFailure {
     private final PreparationStage stage;
     private final Throwable cause;
 
-    PreparationFailure(SocketAddress remoteAddress, PreparationStage stage, Throwable cause) {
+    PreparationFailure(final SocketAddress remoteAddress, final PreparationStage stage, final Throwable cause) {
         this.remoteAddress = Objects.requireNonNull(remoteAddress);
         this.stage = Objects.requireNonNull(stage);
         this.cause = Objects.requireNonNull(cause);

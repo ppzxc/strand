@@ -33,13 +33,13 @@ class NettyPreparationInputTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
-    private static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static void awaitTrue(final BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
@@ -48,9 +48,9 @@ class NettyPreparationInputTest {
         }
     }
 
-    private static byte[] frame(int type, int flags, long streamId, byte[] payload) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        int length = 16 + payload.length;
+    private static byte[] frame(final int type, final int flags, final long streamId, final byte[] payload) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final int length = 16 + payload.length;
         out.write(length >>> 24);
         out.write(length >>> 16);
         out.write(length >>> 8);
@@ -75,14 +75,14 @@ class NettyPreparationInputTest {
         private final DataInputStream in;
         private final OutputStream out;
 
-        RawPeer(InetSocketAddress address) throws IOException {
+        RawPeer(final InetSocketAddress address) throws IOException {
             socket = new Socket(address.getAddress(), address.getPort());
             socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
             in = new DataInputStream(socket.getInputStream());
             out = socket.getOutputStream();
         }
 
-        void write(byte[] bytes) throws IOException {
+        void write(final byte[] bytes) throws IOException {
             out.write(bytes);
             out.flush();
         }
@@ -92,9 +92,9 @@ class NettyPreparationInputTest {
             write(frame(HELLO, 0, 0, new byte[0]));
             readUntil(HELLO, 0);
             write(frame(HELLO, ACK, 0, new byte[0]));
-            byte[] mechanism = "TOKEN".getBytes(StandardCharsets.US_ASCII);
-            byte[] creds = "secret".getBytes(StandardCharsets.UTF_8);
-            ByteArrayOutputStream payload = new ByteArrayOutputStream();
+            final byte[] mechanism = "TOKEN".getBytes(StandardCharsets.US_ASCII);
+            final byte[] creds = "secret".getBytes(StandardCharsets.UTF_8);
+            final ByteArrayOutputStream payload = new ByteArrayOutputStream();
             payload.write(mechanism.length);
             payload.write(mechanism, 0, mechanism.length);
             payload.write(creds, 0, creds.length);
@@ -102,13 +102,13 @@ class NettyPreparationInputTest {
             readUntil(AUTH, ACK);
         }
 
-        byte[] readUntil(int type, int flags) throws IOException {
+        byte[] readUntil(final int type, final int flags) throws IOException {
             while (true) {
-                byte[] frame = readFrame();
+                final byte[] frame = readFrame();
                 if (frame == null) {
                     return null;
                 }
-                int gotType = ((frame[4] & 0xFF) << 8) | (frame[5] & 0xFF);
+                final int gotType = ((frame[4] & 0xFF) << 8) | (frame[5] & 0xFF);
                 if (gotType == type && (frame[6] & 0xFF) == flags) {
                     return frame;
                 }
@@ -116,15 +116,15 @@ class NettyPreparationInputTest {
         }
 
         byte[] readFrame() throws IOException {
-            byte[] head = new byte[4];
+            final byte[] head = new byte[4];
             try {
                 in.readFully(head);
             } catch (java.io.EOFException e) {
                 return null;
             }
-            int length =
+            final int length =
                     ((head[0] & 0xFF) << 24) | ((head[1] & 0xFF) << 16) | ((head[2] & 0xFF) << 8) | (head[3] & 0xFF);
-            byte[] frame = new byte[4 + length];
+            final byte[] frame = new byte[4 + length];
             System.arraycopy(head, 0, frame, 0, 4);
             in.readFully(frame, 4, length);
             return frame;
@@ -157,7 +157,7 @@ class NettyPreparationInputTest {
                     })
                     .onConnectionFailure(failures::add)
                     .build();
-            Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+            final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
             closeables.add(listener::close);
             address = AppFixture.loopback(listener);
         }
@@ -165,15 +165,15 @@ class NettyPreparationInputTest {
 
     @Test
     void aPingDuringPreparationIsAcknowledgedAndARequestBeforeTheHandlerIsHeldUntilItIsActivated() throws Exception {
-        BlockedFactoryServer blocked = new BlockedFactoryServer();
+        final BlockedFactoryServer blocked = new BlockedFactoryServer();
         try (RawPeer peer = new RawPeer(blocked.address)) {
             peer.handshakeAndAuthenticate();
             assertThat(blocked.factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isTrue();
 
-            byte[] pingPayload = {1, 2, 3, 4, 5, 6, 7, 8};
+            final byte[] pingPayload = {1, 2, 3, 4, 5, 6, 7, 8};
             peer.write(frame(PING, 0, 0, pingPayload));
-            byte[] ack = peer.readUntil(PING, ACK);
+            final byte[] ack = peer.readUntil(PING, ACK);
             peer.write(frame(0x0100, 0, 1, new byte[0]));
 
             assertThat(ack).isNotNull();
@@ -192,18 +192,18 @@ class NettyPreparationInputTest {
 
     @Test
     void aSecondAuthDuringPreparationIsAConnectionErrorThatFailsThePreparation() throws Exception {
-        BlockedFactoryServer blocked = new BlockedFactoryServer();
+        final BlockedFactoryServer blocked = new BlockedFactoryServer();
         try (RawPeer peer = new RawPeer(blocked.address)) {
             peer.handshakeAndAuthenticate();
             assertThat(blocked.factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isTrue();
 
             peer.write(frame(AUTH, 0, 0, new byte[] {1, 'X'}));
-            byte[] close = peer.readUntil(CLOSE, 0);
+            final byte[] close = peer.readUntil(CLOSE, 0);
 
             assertThat(close).isNotNull();
             assertThat(close[23] & 0xFF).isEqualTo(PROTOCOL_ERROR);
-            PreparationFailure failure = blocked.failures.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+            final PreparationFailure failure = blocked.failures.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
             assertThat(failure).isNotNull();
             assertThat(failure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
             awaitTrue(() ->
@@ -217,17 +217,17 @@ class NettyPreparationInputTest {
 
     @Test
     void aCloseDuringPreparationFailsThePreparationAtTheFactoryStage() throws Exception {
-        BlockedFactoryServer blocked = new BlockedFactoryServer();
+        final BlockedFactoryServer blocked = new BlockedFactoryServer();
         try (RawPeer peer = new RawPeer(blocked.address)) {
             peer.handshakeAndAuthenticate();
             assertThat(blocked.factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isTrue();
 
-            ByteArrayOutputStream payload = new ByteArrayOutputStream();
+            final ByteArrayOutputStream payload = new ByteArrayOutputStream();
             payload.write(new byte[12]);
             peer.write(frame(CLOSE, 0, 0, payload.toByteArray()));
 
-            PreparationFailure failure = blocked.failures.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+            final PreparationFailure failure = blocked.failures.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
             assertThat(failure).isNotNull();
             assertThat(failure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
             assertThat(failure.cause()).isInstanceOf(ConnectionEndedException.class);

@@ -11,14 +11,14 @@ class BudgetTest {
 
     @Test
     void acquiresUpToTheLimitAndCountsRejections() {
-        Budget budget = new Budget(Resource.OUTGOING_BYTES, 10);
+        final Budget budget = new Budget(Resource.OUTGOING_BYTES, 10);
 
         assertThat(budget.tryAcquire(6)).isTrue();
         assertThat(budget.tryAcquire(4)).isTrue();
         assertThat(budget.tryAcquire(1)).isFalse();
         assertThat(budget.tryAcquire(1)).isFalse();
 
-        ResourceUsage usage = budget.usage();
+        final ResourceUsage usage = budget.usage();
         assertThat(usage.limit()).isEqualTo(10);
         assertThat(usage.current()).isEqualTo(10);
         assertThat(usage.highWater()).isEqualTo(10);
@@ -27,7 +27,7 @@ class BudgetTest {
 
     @Test
     void releaseFreesSpaceAndKeepsHighWater() {
-        Budget budget = new Budget(Resource.OUTGOING_REQUESTS, 3);
+        final Budget budget = new Budget(Resource.OUTGOING_REQUESTS, 3);
         budget.tryAcquire(3);
 
         budget.release(2);
@@ -39,7 +39,7 @@ class BudgetTest {
 
     @Test
     void zeroAmountAlwaysFitsAndLeavesNoTrace() {
-        Budget budget = new Budget(Resource.RESPONSE_BYTES, 1);
+        final Budget budget = new Budget(Resource.RESPONSE_BYTES, 1);
         budget.tryAcquire(1);
 
         assertThat(budget.tryAcquire(0)).isTrue();
@@ -48,7 +48,7 @@ class BudgetTest {
 
     @Test
     void amountLargerThanTheLimitIsRejectedWithoutOverflow() {
-        Budget budget = new Budget(Resource.OUTGOING_BYTES, Long.MAX_VALUE);
+        final Budget budget = new Budget(Resource.OUTGOING_BYTES, Long.MAX_VALUE);
         budget.tryAcquire(Long.MAX_VALUE - 1);
 
         assertThat(budget.tryAcquire(Long.MAX_VALUE)).isFalse();
@@ -57,7 +57,7 @@ class BudgetTest {
 
     @Test
     void releasingMoreThanHeldIsABug() {
-        Budget budget = new Budget(Resource.HANDLER_TASKS, 2);
+        final Budget budget = new Budget(Resource.HANDLER_TASKS, 2);
         budget.tryAcquire(1);
 
         assertThatThrownBy(() -> budget.release(2)).isInstanceOf(IllegalStateException.class);
@@ -65,7 +65,7 @@ class BudgetTest {
 
     @Test
     void negativeAmountsAreRejected() {
-        Budget budget = new Budget(Resource.HANDLER_TASKS, 2);
+        final Budget budget = new Budget(Resource.HANDLER_TASKS, 2);
 
         assertThatThrownBy(() -> budget.tryAcquire(-1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> budget.release(-1)).isInstanceOf(IllegalArgumentException.class);

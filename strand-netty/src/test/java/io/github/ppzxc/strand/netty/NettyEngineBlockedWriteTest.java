@@ -49,7 +49,7 @@ class NettyEngineBlockedWriteTest {
         rig.tick(FINISH_MS - 1);
         assertThat(rig.closed()).isFalse();
         rig.tick(1);
-        CloseNotice notice = rig.fixture.result(rig.connection.closed());
+        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
     }
@@ -58,7 +58,7 @@ class NettyEngineBlockedWriteTest {
     void aPeerThatDoesNotReadEndsTheConnectionWhenTheAckWaitRunsOut() throws Exception {
         rig = NettyEngineRig.client(tuning());
         rig.channel.capacity(10);
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.awaitStalls(1);
 
         assertEndsAsUnresponsiveRightAfterTheAckWait();
@@ -79,7 +79,7 @@ class NettyEngineBlockedWriteTest {
     void aRequestDeadlineStillPassesWhileTheWriteIsBlockedAfterAPartialWrite() throws Exception {
         rig = NettyEngineRig.client(tuning());
         rig.channel.capacity(10);
-        RequestHandle handle = rig.connection.request(
+        final RequestHandle handle = rig.connection.request(
                 Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
         rig.awaitStalls(1);
 
@@ -95,7 +95,7 @@ class NettyEngineBlockedWriteTest {
     void aRequestDeadlineThatPassesBeforeAnyByteWasWrittenIsNotProcessed() throws Exception {
         rig = NettyEngineRig.client(tuning());
         rig.channel.capacity(0);
-        RequestHandle handle = rig.connection.request(
+        final RequestHandle handle = rig.connection.request(
                 Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
         rig.awaitStalls(1);
 
@@ -109,12 +109,12 @@ class NettyEngineBlockedWriteTest {
     void timeThatFlowedWhileBlockedIsNotAdvancedAgainWhenTheBlockClears() throws Exception {
         rig = NettyEngineRig.client(tuning());
         rig.channel.capacity(0);
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.awaitStalls(1);
         rig.tick(ACK_TIMEOUT_MS - 400);
 
         rig.channel.addCapacity(PLENTY);
-        long stream = rig.awaitPeerRequests(1).get(0);
+        final long stream = rig.awaitPeerRequests(1).get(0);
         rig.tick(ACK_TIMEOUT_MS - 400);
 
         assertThat(rig.closed()).isFalse();
@@ -125,7 +125,7 @@ class NettyEngineBlockedWriteTest {
 
     @Test
     void thePeersMessagesAreStillReadWhileTheWriteIsBlocked() throws Exception {
-        BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
+        final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
         rig = NettyEngineRig.server(received::add, tuning());
         rig.channel.capacity(0);
 
@@ -139,7 +139,7 @@ class NettyEngineBlockedWriteTest {
         rig = NettyEngineRig.client(tuning());
         rig.channel.capacity(0);
 
-        RequestHandle pending = send();
+        final RequestHandle pending = send();
         rig.awaitStalls(1);
         rig.connection.close();
         rig.settleLoop();
@@ -155,7 +155,7 @@ class NettyEngineBlockedWriteTest {
     void aWriteFailureWhileBlockedEndsTheConnectionAndTheWaitingRequest() throws Exception {
         rig = NettyEngineRig.client(tuning());
         rig.channel.capacity(10);
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.awaitStalls(1);
 
         rig.channel.failWrites();

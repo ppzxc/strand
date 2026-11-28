@@ -35,7 +35,7 @@ class NettyEngineClockTest {
     }
 
     private static NettyEngineRig.Tuning tuning(
-            UnaryOperator<io.github.ppzxc.strand.core.internal.EndpointConfig> config) {
+            final UnaryOperator<io.github.ppzxc.strand.core.internal.EndpointConfig> config) {
         return new NettyEngineRig.Tuning().config(config);
     }
 
@@ -44,17 +44,17 @@ class NettyEngineClockTest {
     }
 
     private int pingsWritten() {
-        byte[] more = rig.channel.swallowedBytes();
+        final byte[] more = rig.channel.swallowedBytes();
         swallowed.write(more, 0, more.length);
-        byte[] all = swallowed.toByteArray();
+        final byte[] all = swallowed.toByteArray();
         int count = 0;
         for (int offset = 0; offset + FRAME_HEADER_SIZE <= all.length; ) {
-            int length = ((all[offset] & 0xFF) << 24)
+            final int length = ((all[offset] & 0xFF) << 24)
                     | ((all[offset + 1] & 0xFF) << 16)
                     | ((all[offset + 2] & 0xFF) << 8)
                     | (all[offset + 3] & 0xFF);
-            int type = ((all[offset + 4] & 0xFF) << 8) | (all[offset + 5] & 0xFF);
-            boolean ack = (all[offset + 6] & ACK_FLAG) != 0;
+            final int type = ((all[offset + 4] & 0xFF) << 8) | (all[offset + 5] & 0xFF);
+            final boolean ack = (all[offset + 6] & ACK_FLAG) != 0;
             if (type == PING_FRAME_TYPE && !ack) {
                 count++;
             }
@@ -64,8 +64,8 @@ class NettyEngineClockTest {
     }
 
     private static byte[] pingFrame() {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        int length = FRAME_HEADER_SIZE - 4 + 8;
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final int length = FRAME_HEADER_SIZE - 4 + 8;
         out.write(length >>> 24);
         out.write(length >>> 16);
         out.write(length >>> 8);
@@ -77,7 +77,7 @@ class NettyEngineClockTest {
         for (int i = 0; i < 12; i++) {
             out.write(0);
         }
-        byte[] payload = new byte[8];
+        final byte[] payload = new byte[8];
         out.write(payload, 0, payload.length);
         return out.toByteArray();
     }
@@ -88,8 +88,8 @@ class NettyEngineClockTest {
                 tuning(config -> config.ackTimeoutMs(ACK_TIMEOUT_MS).idleIntervalMs(IDLE_INTERVAL_MS))
                         .closeFinish(Duration.ofMillis(100)));
         rig.channel.mute();
-        RequestHandle first = send();
-        RequestHandle second = send();
+        final RequestHandle first = send();
+        final RequestHandle second = send();
         rig.settleLoop();
 
         rig.tick(IDLE_INTERVAL_MS);
@@ -109,15 +109,15 @@ class NettyEngineClockTest {
                         .closeFinish(Duration.ofMillis(100)));
         rig.channel.mute();
         rig.tick(IDLE_INTERVAL_MS);
-        byte[] ping = rig.channel.swallowedBytes();
+        final byte[] ping = rig.channel.swallowedBytes();
         assertThat(ping).isNotEmpty();
-        byte[] acknowledgement = rig.peer.runDetached(endpoint -> EndpointFeed.receive(endpoint, ping));
+        final byte[] acknowledgement = rig.peer.runDetached(endpoint -> EndpointFeed.receive(endpoint, ping));
         assertThat(acknowledgement).isNotEmpty();
 
         rig.inSameStep(() -> rig.clock.addAndGet(TimeUnit.SECONDS.toNanos(5)), acknowledgement);
         rig.tick(200);
 
-        byte[] after = rig.channel.swallowedBytes();
+        final byte[] after = rig.channel.swallowedBytes();
         assertThat(after).hasSize(PING_FRAME);
         assertThat(((after[4] & 0xFF) << 8) | (after[5] & 0xFF)).isEqualTo(PING_FRAME_TYPE);
         assertThat(rig.closed()).isFalse();
@@ -139,7 +139,7 @@ class NettyEngineClockTest {
     @Test
     void theEngineWakesItselfForTheNextDeadlineWithoutAnyInput() throws Exception {
         rig = NettyEngineRig.client(tuning(config -> config.idleIntervalMs(0)));
-        RequestHandle handle = rig.connection.request(
+        final RequestHandle handle = rig.connection.request(
                 Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
         rig.awaitPeerRequests(1);
 
@@ -154,14 +154,14 @@ class NettyEngineClockTest {
                         config.maxFrameSize(16_384).maxConcurrentStreams(2).idleIntervalMs(0))
                 .perConnection(10_000));
         rig.channel.capacity(0);
-        RequestHandle handle = rig.connection.request(
+        final RequestHandle handle = rig.connection.request(
                 Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
         rig.awaitStalls(1);
-        AtomicLong writtenWhenEnded = new AtomicLong(-1);
+        final AtomicLong writtenWhenEnded = new AtomicLong(-1);
         handle.result().observe(result -> writtenWhenEnded.set(rig.channel.written()));
 
         rig.clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(105));
-        java.util.concurrent.CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, index -> pingFrame());
+        final java.util.concurrent.CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, index -> pingFrame());
 
         assertThat(rig.fixture.result(handle.result()).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
         NettyRig.awaitTrue(() -> !rig.channel.config().isAutoRead());

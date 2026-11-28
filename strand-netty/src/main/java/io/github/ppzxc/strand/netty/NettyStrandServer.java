@@ -33,11 +33,11 @@ public final class NettyStrandServer {
     private final OwnerShutdown lifecycle;
 
     private NettyStrandServer(
-            CommonSettings.Common common,
-            CredentialVerifier verifier,
-            @Nullable RequestHandler handler,
-            @Nullable ConnectionHandlerFactory factory,
-            @Nullable Consumer<PreparationFailure> failureListener) {
+            final CommonSettings.Common common,
+            final CredentialVerifier verifier,
+            final @Nullable RequestHandler handler,
+            final @Nullable ConnectionHandlerFactory factory,
+            final @Nullable Consumer<PreparationFailure> failureListener) {
         this.common = common;
         this.verifier = verifier;
         this.handler = handler;
@@ -64,7 +64,7 @@ public final class NettyStrandServer {
         }
 
         @Override
-        void collectMissing(List<String> missing) {
+        void collectMissing(final List<String> missing) {
             if (verifier == null) {
                 missing.add("authenticate");
             }
@@ -73,22 +73,22 @@ public final class NettyStrandServer {
             }
         }
 
-        public Builder authenticate(CredentialVerifier value) {
+        public Builder authenticate(final CredentialVerifier value) {
             this.verifier = Objects.requireNonNull(value, "authenticate");
             return this;
         }
 
-        public Builder handler(RequestHandler value) {
+        public Builder handler(final RequestHandler value) {
             this.handler = Objects.requireNonNull(value, "handler");
             return this;
         }
 
-        public Builder handlerFactory(ConnectionHandlerFactory value) {
+        public Builder handlerFactory(final ConnectionHandlerFactory value) {
             this.factory = Objects.requireNonNull(value, "handlerFactory");
             return this;
         }
 
-        public Builder onConnectionFailure(Consumer<PreparationFailure> value) {
+        public Builder onConnectionFailure(final Consumer<PreparationFailure> value) {
             this.failureListener = Objects.requireNonNull(value, "onConnectionFailure");
             return this;
         }
@@ -97,26 +97,26 @@ public final class NettyStrandServer {
             if (handler != null && factory != null) {
                 throw new IllegalArgumentException("handler와 handlerFactory는 함께 쓸 수 없다");
             }
-            Common common = validate();
+            final Common common = validate();
             return new NettyStrandServer(common, Objects.requireNonNull(verifier), handler, factory, failureListener);
         }
     }
 
-    public Future<Listener> listen(SocketAddress address) {
+    public Future<Listener> listen(final SocketAddress address) {
         return listen(address, Transport.tcp());
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
-    public Future<Listener> listen(SocketAddress address, Transport transport) {
+    public Future<Listener> listen(final SocketAddress address, final Transport transport) {
         Objects.requireNonNull(address, "address");
         Objects.requireNonNull(transport, "transport");
         if (transport.isWebSocket()) {
             WireFactory.requireCodec();
         }
-        EventLoop loop = common.group.next();
-        Promise<Listener> promise = loop.newPromise();
-        StrandServerChannel server = new StrandServerChannel();
-        Listener listener = new Listener(server, loop);
+        final EventLoop loop = common.group.next();
+        final Promise<Listener> promise = loop.newPromise();
+        final StrandServerChannel server = new StrandServerChannel();
+        final Listener listener = new Listener(server, loop);
         if (!lifecycle.register(listener)) {
             listener.close();
             promise.tryFailure(new IllegalStateException("전체 종료를 시작해 새 리스닝을 받지 않는다"));
@@ -155,13 +155,13 @@ public final class NettyStrandServer {
             this(Transport.tcp());
         }
 
-        Acceptor(Transport transport) {
+        Acceptor(final Transport transport) {
             this.transport = transport;
         }
 
         @Override
-        public void channelRead(ChannelHandlerContext ctx, Object message) {
-            StrandChannel accepted = (StrandChannel) message;
+        public void channelRead(final ChannelHandlerContext ctx, final Object message) {
+            final StrandChannel accepted = (StrandChannel) message;
             if (!ctx.channel().isOpen()) {
                 accepted.unsafe().closeForcibly();
                 return;
@@ -177,18 +177,18 @@ public final class NettyStrandServer {
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
     }
 
-    private void admit(StrandChannel channel, Transport transport) {
-        long now = common.nanoClock.getAsLong();
-        SocketAddress remote = Objects.requireNonNull(channel.remoteAddress());
-        ConnectionBudgets budgets = common.owner.newConnection(common.limits);
-        Resource denied = ConnectionEngine.admit(budgets, common.space);
+    private void admit(final StrandChannel channel, final Transport transport) {
+        final long now = common.nanoClock.getAsLong();
+        final SocketAddress remote = Objects.requireNonNull(channel.remoteAddress());
+        final ConnectionBudgets budgets = common.owner.newConnection(common.limits);
+        final Resource denied = ConnectionEngine.admit(budgets, common.space);
         if (denied != null) {
             channel.unsafe().closeForcibly();
             report(new PreparationFailure(remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied)));
             return;
         }
-        EventLoop loop = common.group.next();
-        ConnectionParams params = new ConnectionParams(
+        final EventLoop loop = common.group.next();
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.SERVER,
                 common.endpointConfig(),
                 remote,
@@ -207,7 +207,7 @@ public final class NettyStrandServer {
                     public void ready(NettyStrandConnection connection) {}
 
                     @Override
-                    public void failed(PreparationFailure failure) {
+                    public void failed(final PreparationFailure failure) {
                         deliver(failure);
                     }
 
@@ -221,7 +221,7 @@ public final class NettyStrandServer {
                 common.allocator);
         params.unreleased = unreleased;
         params.transport = transport;
-        NettyStrandConnection connection = new NettyStrandConnection(params, channel);
+        final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
         params.terminated = () -> lifecycle.unregister(connection);
         if (!lifecycle.register(connection)) {
             ConnectionEngine.cancelAdmission(budgets, common.space);
@@ -239,7 +239,7 @@ public final class NettyStrandServer {
     }
 
     @SuppressWarnings("EmptyCatch")
-    private void report(PreparationFailure failure) {
+    private void report(final PreparationFailure failure) {
         try {
             common.executor.execute(() -> deliver(failure));
         } catch (RuntimeException ignored) {
@@ -247,8 +247,8 @@ public final class NettyStrandServer {
     }
 
     @SuppressWarnings("EmptyCatch")
-    private void deliver(PreparationFailure failure) {
-        Consumer<PreparationFailure> listener = failureListener;
+    private void deliver(final PreparationFailure failure) {
+        final Consumer<PreparationFailure> listener = failureListener;
         if (listener == null) {
             return;
         }
@@ -262,7 +262,7 @@ public final class NettyStrandServer {
         return unreleased.snapshot();
     }
 
-    public ResourceUsage resourceUsage(Resource resource) {
+    public ResourceUsage resourceUsage(final Resource resource) {
         return common.owner.usage(resource);
     }
 

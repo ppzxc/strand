@@ -37,9 +37,9 @@ final class NettyRealRig implements AutoCloseable {
         final AtomicLong stalls = new AtomicLong();
 
         @Override
-        public int writeAttempt(ByteBuffer bytes) throws IOException {
-            int wanted = bytes.remaining();
-            int count = super.writeAttempt(bytes);
+        public int writeAttempt(final ByteBuffer bytes) throws IOException {
+            final int wanted = bytes.remaining();
+            final int count = super.writeAttempt(bytes);
             consumed.addAndGet(count);
             if (wanted > 0 && count < wanted) {
                 stalls.incrementAndGet();
@@ -55,11 +55,11 @@ final class NettyRealRig implements AutoCloseable {
         private volatile boolean paused;
         private volatile boolean closed;
 
-        PausableRelay(int targetPort) throws IOException {
+        PausableRelay(final int targetPort) throws IOException {
             this.targetPort = targetPort;
             listener.setReceiveBufferSize(2048);
             listener.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
-            Thread accept = new Thread(this::acceptLoop, "relay-accept");
+            final Thread accept = new Thread(this::acceptLoop, "relay-accept");
             accept.setDaemon(true);
             accept.start();
         }
@@ -79,8 +79,8 @@ final class NettyRealRig implements AutoCloseable {
         private void acceptLoop() {
             try {
                 while (!closed) {
-                    Socket client = listener.accept();
-                    Socket server = new Socket(InetAddress.getLoopbackAddress(), targetPort);
+                    final Socket client = listener.accept();
+                    final Socket server = new Socket(InetAddress.getLoopbackAddress(), targetPort);
                     client.setTcpNoDelay(true);
                     server.setTcpNoDelay(true);
                     synchronized (sockets) {
@@ -94,18 +94,18 @@ final class NettyRealRig implements AutoCloseable {
             }
         }
 
-        private void pump(Socket from, Socket to, boolean upstream) {
-            Thread thread = new Thread(
+        private void pump(final Socket from, final Socket to, final boolean upstream) {
+            final Thread thread = new Thread(
                     () -> {
-                        byte[] buffer = new byte[4096];
+                        final byte[] buffer = new byte[4096];
                         try {
-                            InputStream in = from.getInputStream();
-                            OutputStream out = to.getOutputStream();
+                            final InputStream in = from.getInputStream();
+                            final OutputStream out = to.getOutputStream();
                             for (; ; ) {
                                 while (upstream && paused && !closed) {
                                     Thread.sleep(2);
                                 }
-                                int count = in.read(buffer);
+                                final int count = in.read(buffer);
                                 if (count < 0) {
                                     break;
                                 }
@@ -130,7 +130,7 @@ final class NettyRealRig implements AutoCloseable {
 
         void resetConnections() {
             synchronized (sockets) {
-                for (Socket socket : sockets) {
+                for (final Socket socket : sockets) {
                     try {
                         socket.setSoLinger(true, 0);
                     } catch (IOException ignored) {
@@ -140,7 +140,7 @@ final class NettyRealRig implements AutoCloseable {
             }
         }
 
-        private static void closeQuietly(Socket socket) {
+        private static void closeQuietly(final Socket socket) {
             try {
                 socket.close();
             } catch (IOException ignored) {
@@ -166,7 +166,7 @@ final class NettyRealRig implements AutoCloseable {
     final RecordingChannel recording = new RecordingChannel();
     NettyStrandConnection connection;
 
-    NettyRealRig(boolean tls) throws Exception {
+    NettyRealRig(final boolean tls) throws Exception {
         try {
             start(tls);
         } catch (Exception | Error e) {
@@ -175,8 +175,9 @@ final class NettyRealRig implements AutoCloseable {
         }
     }
 
-    private void start(boolean tls) throws Exception {
-        AppFixture.Spec spec = new AppFixture.Spec().maxFrameSize(1L << 20).bodyBytes(1 << 20);
+    private void start(final boolean tls) throws Exception {
+        final AppFixture.Spec spec =
+                new AppFixture.Spec().maxFrameSize(1L << 20).bodyBytes(1 << 20);
         fixture = tls ? spec.tls() : spec.plain();
         server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
@@ -184,19 +185,19 @@ final class NettyRealRig implements AutoCloseable {
                 .build();
         listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         relay = new PausableRelay(((InetSocketAddress) listener.localAddress()).getPort());
-        InetSocketAddress relayAddress = new InetSocketAddress(InetAddress.getLoopbackAddress(), relay.port());
-        OwnerBudgets owner = new OwnerBudgets(fixture.limits);
-        ConnectionBudgets budgets = owner.newConnection(fixture.limits);
-        TlsSizes sizes = tls ? TlsSizes.of(TestTls.client()) : null;
-        ProgressSpace space = ProgressSpace.derive(8, 8, fixture.maxFrameSize, sizes);
+        final InetSocketAddress relayAddress = new InetSocketAddress(InetAddress.getLoopbackAddress(), relay.port());
+        final OwnerBudgets owner = new OwnerBudgets(fixture.limits);
+        final ConnectionBudgets budgets = owner.newConnection(fixture.limits);
+        final TlsSizes sizes = tls ? TlsSizes.of(TestTls.client()) : null;
+        final ProgressSpace space = ProgressSpace.derive(8, 8, fixture.maxFrameSize, sizes);
         if (ConnectionEngine.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
-        ConnectionParams.Tls security = tls
+        final ConnectionParams.Tls security = tls
                 ? new ConnectionParams.Tls(TestTls.client(), sizes, relayAddress.getHostString(), relay.port())
                 : null;
-        CompletableFuture<NettyStrandConnection> ready = new CompletableFuture<>();
-        ConnectionParams params = new ConnectionParams(
+        final CompletableFuture<NettyStrandConnection> ready = new CompletableFuture<>();
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 EndpointConfig.defaults().maxFrameSize(fixture.maxFrameSize).maxConcurrentStreams(8),
                 relayAddress,
@@ -212,12 +213,12 @@ final class NettyRealRig implements AutoCloseable {
                 System::nanoTime,
                 new ConnectionParams.PreparationObserver() {
                     @Override
-                    public void ready(NettyStrandConnection value) {
+                    public void ready(final NettyStrandConnection value) {
                         ready.complete(value);
                     }
 
                     @Override
-                    public void failed(PreparationFailure failure) {
+                    public void failed(final PreparationFailure failure) {
                         ready.completeExceptionally(failure.cause());
                     }
                 },
@@ -228,7 +229,7 @@ final class NettyRealRig implements AutoCloseable {
                 ByteBufAllocator.DEFAULT);
         recording.config().setOption(ChannelOption.SO_SNDBUF, 4096);
         recording.config().setTcpNoDelay(true);
-        NettyStrandConnection created = new NettyStrandConnection(params, recording);
+        final NettyStrandConnection created = new NettyStrandConnection(params, recording);
         created.startClient(relayAddress);
         connection = ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         awaitServerHandler();
@@ -236,9 +237,9 @@ final class NettyRealRig implements AutoCloseable {
 
     private void awaitServerHandler() throws Exception {
         for (int attempt = 0; attempt < 100; attempt++) {
-            RequestHandle probe = connection.request(Request.of(AppFixture.TYPE, new byte[0]));
+            final RequestHandle probe = connection.request(Request.of(AppFixture.TYPE, new byte[0]));
             IncomingRequest request = null;
-            long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+            final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
             while (request == null && !probe.result().isDone() && System.nanoTime() < limit) {
                 request = received.poll(5, TimeUnit.MILLISECONDS);
             }
@@ -253,15 +254,15 @@ final class NettyRealRig implements AutoCloseable {
         throw new AssertionError("서버가 핸들러를 활성화하지 않았다");
     }
 
-    void awaitStalls(long count) throws Exception {
+    void awaitStalls(final long count) throws Exception {
         awaitTrue(() -> recording.stalls.get() >= count);
     }
 
-    static void awaitTrue(BooleanSupplier condition) throws Exception {
+    static void awaitTrue(final BooleanSupplier condition) throws Exception {
         NettyRig.awaitTrue(condition);
     }
 
-    long used(Resource resource) {
+    long used(final Resource resource) {
         return connection.resourceUsage(resource).current();
     }
 

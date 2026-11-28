@@ -27,46 +27,48 @@ class NettyWebSocketTlsTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
     private AppFixture tlsFixture() throws Exception {
-        AppFixture fixture = AppFixture.tls();
+        final AppFixture fixture = AppFixture.tls();
         closeables.add(fixture);
         return fixture;
     }
 
     private AppFixture plainFixture() {
-        AppFixture fixture = AppFixture.plain();
+        final AppFixture fixture = AppFixture.plain();
         closeables.add(fixture);
         return fixture;
     }
 
-    private Listener listen(AppFixture fixture, AtomicReference<PreparationFailure> failure) throws Exception {
-        NettyStrandServer.Builder builder = fixture.serverBuilder()
+    private Listener listen(final AppFixture fixture, final AtomicReference<PreparationFailure> failure)
+            throws Exception {
+        final NettyStrandServer.Builder builder = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handler(request -> request.respond(Status.OK, request.payload()));
         if (failure != null) {
             builder.onConnectionFailure(failure::set);
         }
-        Listener listener = AppFixture.get(builder.build().listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
+        final Listener listener =
+                AppFixture.get(builder.build().listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
         closeables.add(listener::close);
         return listener;
     }
 
     @Test
     void tlsWebSocketServerAndClientExchangeRequestsWithoutAlpn() throws Exception {
-        AppFixture fixture = tlsFixture();
-        Listener listener = listen(fixture, null);
+        final AppFixture fixture = tlsFixture();
+        final Listener listener = listen(fixture, null);
 
-        NettyStrandConnection connection = AppFixture.get(
+        final NettyStrandConnection connection = AppFixture.get(
                 fixture.clientBuilder().build().connect(AppFixture.loopback(listener), Transport.webSocket("/s")));
         closeables.add(connection::abort);
         RequestResult result = fixture.result(
                 connection.request(Request.of(TYPE, new byte[] {4, 2})).result());
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (result.status() == Status.UNAVAILABLE && System.nanoTime() < limit) {
             Thread.sleep(10);
             result = fixture.result(
@@ -79,23 +81,23 @@ class NettyWebSocketTlsTest {
 
     @Test
     void aTlsWebSocketServerDoesNotNegotiateAlpnWithAClientThatOffersIt() throws Exception {
-        AppFixture fixture = tlsFixture();
-        Listener listener = listen(fixture, null);
-        SSLContext context = TestTls.client();
+        final AppFixture fixture = tlsFixture();
+        final Listener listener = listen(fixture, null);
+        final SSLContext context = TestTls.client();
 
         try (SSLSocket socket = (SSLSocket) context.getSocketFactory()
                 .createSocket(
                         InetAddress.getLoopbackAddress(),
                         AppFixture.loopback(listener).getPort())) {
             socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
-            SSLParameters parameters = socket.getSSLParameters();
+            final SSLParameters parameters = socket.getSSLParameters();
             parameters.setEndpointIdentificationAlgorithm("HTTPS");
             offerAlpn(parameters);
             socket.setSSLParameters(parameters);
             socket.startHandshake();
 
             assertThat(negotiated(socket)).isNullOrEmpty();
-            String key = RawWebSocket.newKey();
+            final String key = RawWebSocket.newKey();
             socket.getOutputStream()
                     .write(RawWebSocket.upgradeRequest("/s", "localhost", key, "strand")
                             .getBytes(StandardCharsets.US_ASCII));
@@ -104,23 +106,23 @@ class NettyWebSocketTlsTest {
         }
     }
 
-    private static void offerAlpn(SSLParameters parameters) throws Exception {
+    private static void offerAlpn(final SSLParameters parameters) throws Exception {
         SSLParameters.class.getMethod("setApplicationProtocols", String[].class).invoke(parameters, (Object)
                 new String[] {"strand"});
     }
 
-    private static String negotiated(SSLSocket socket) throws Exception {
+    private static String negotiated(final SSLSocket socket) throws Exception {
         return (String) SSLSocket.class.getMethod("getApplicationProtocol").invoke(socket);
     }
 
     @Test
     void aPlaintextClientAgainstATlsServerFailsPreparationOnBothSides() throws Exception {
-        AppFixture tls = tlsFixture();
-        AtomicReference<PreparationFailure> serverFailure = new AtomicReference<>();
-        Listener listener = listen(tls, serverFailure);
-        AppFixture plain = plainFixture();
+        final AppFixture tls = tlsFixture();
+        final AtomicReference<PreparationFailure> serverFailure = new AtomicReference<>();
+        final Listener listener = listen(tls, serverFailure);
+        final AppFixture plain = plainFixture();
 
-        ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
+        final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(plain.clientBuilder()
                         .preparationDeadline(Duration.ofSeconds(5))
@@ -134,19 +136,19 @@ class NettyWebSocketTlsTest {
 
     @Test
     void aTlsClientAgainstAPlaintextServerFailsPreparationOnBothSides() throws Exception {
-        AppFixture plain = plainFixture();
-        AtomicReference<PreparationFailure> serverFailure = new AtomicReference<>();
-        Listener listener = listen(plain, serverFailure);
-        AppFixture tls = tlsFixture();
+        final AppFixture plain = plainFixture();
+        final AtomicReference<PreparationFailure> serverFailure = new AtomicReference<>();
+        final Listener listener = listen(plain, serverFailure);
+        final AppFixture tls = tlsFixture();
 
-        ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
+        final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(tls.clientBuilder()
                         .preparationDeadline(Duration.ofSeconds(5))
                         .build()
                         .connect(AppFixture.loopback(listener), Transport.webSocket("/s"))));
 
-        PreparationFailure clientFailure = ((PreparationFailedException) failure.getCause()).failure();
+        final PreparationFailure clientFailure = ((PreparationFailedException) failure.getCause()).failure();
         assertThat(clientFailure.stage()).isEqualTo(PreparationStage.SECURITY);
         NettyWebSocketTest.awaitNotNull(serverFailure);
         assertThat(serverFailure.get().stage()).isEqualTo(PreparationStage.UPGRADE);
@@ -154,7 +156,7 @@ class NettyWebSocketTlsTest {
 
     @Test
     void leavingSecurityUnsetIsTheSameConfigurationErrorAsForTcp() throws Exception {
-        AppFixture fixture = plainFixture();
+        final AppFixture fixture = plainFixture();
 
         assertThatThrownBy(() -> NettyStrandServer.builder()
                         .eventLoopGroup(fixture.group)

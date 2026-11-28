@@ -8,15 +8,15 @@ public final class TlsSizes {
     private final int applicationBufferSize;
     private final int packetBufferSize;
 
-    private TlsSizes(int applicationBufferSize, int packetBufferSize) {
+    private TlsSizes(final int applicationBufferSize, final int packetBufferSize) {
         this.applicationBufferSize = applicationBufferSize;
         this.packetBufferSize = packetBufferSize;
     }
 
-    public static TlsSizes of(SSLContext context) {
-        SSLEngine engine = context.createSSLEngine();
+    public static TlsSizes of(final SSLContext context) {
+        final SSLEngine engine = context.createSSLEngine();
         try {
-            SSLSession session = engine.getSession();
+            final SSLSession session = engine.getSession();
             return new TlsSizes(session.getApplicationBufferSize(), session.getPacketBufferSize());
         } finally {
             engine.closeOutbound();

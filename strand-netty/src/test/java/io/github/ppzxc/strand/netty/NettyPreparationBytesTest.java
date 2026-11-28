@@ -26,24 +26,24 @@ class NettyPreparationBytesTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
-    private AppFixture track(AppFixture fixture) {
+    private AppFixture track(final AppFixture fixture) {
         closeables.add(fixture);
         return fixture;
     }
 
-    private Listener listen(NettyStrandServer server) throws Exception {
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+    private Listener listen(final NettyStrandServer server) throws Exception {
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
         return listener;
     }
 
-    private static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static void awaitTrue(final BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
@@ -52,7 +52,7 @@ class NettyPreparationBytesTest {
         }
     }
 
-    private static PreparationFailure failureOf(CompletableFuture<?> stage) throws Exception {
+    private static PreparationFailure failureOf(final CompletableFuture<?> stage) throws Exception {
         try {
             stage.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
@@ -64,20 +64,20 @@ class NettyPreparationBytesTest {
 
     @Test
     void theClientReservesPreparationBytesBeforeResolvingAndReturnsThemWhenTheConnectionEnds() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer app = server.serverBuilder()
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NettyStrandServer app = server.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(request -> {})
                 .build();
-        Listener listener = listen(app);
-        byte[] secret = "client-secret".getBytes(StandardCharsets.UTF_8);
-        NettyStrandClient client = clientFixture
+        final Listener listener = listen(app);
+        final byte[] secret = "client-secret".getBytes(StandardCharsets.UTF_8);
+        final NettyStrandClient client = clientFixture
                 .clientBuilder()
                 .credentials(Credentials.of("TOKEN", secret))
                 .build();
 
-        NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
 
         assertThat(client.resourceUsage(Resource.PREPARATION_BYTES).highWater()).isGreaterThanOrEqualTo(secret.length);
         connection.abort();
@@ -87,12 +87,13 @@ class NettyPreparationBytesTest {
 
     @Test
     void aClientWithoutEnoughPreparationBytesFailsLocallyAndReservesNothing() throws Exception {
-        AppFixture fixture = track(new AppFixture.Spec().preparationBytes(4, 4).plain());
-        NettyStrandClient client = fixture.clientBuilder()
+        final AppFixture fixture =
+                track(new AppFixture.Spec().preparationBytes(4, 4).plain());
+        final NettyStrandClient client = fixture.clientBuilder()
                 .credentials(Credentials.of("TOKEN", "far-too-long-for-four-bytes".getBytes(StandardCharsets.UTF_8)))
                 .build();
 
-        PreparationFailure failure =
+        final PreparationFailure failure =
                 failureOf(AppFixture.cf(client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), 9))));
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
@@ -106,12 +107,13 @@ class NettyPreparationBytesTest {
 
     @Test
     void resolvedAddressesAreReservedAsPreparationBytesBeforeTheyAreKept() throws Exception {
-        AppFixture fixture = track(new AppFixture.Spec().preparationBytes(4, 4).plain());
-        NettyStrandClient client = fixture.clientBuilder()
+        final AppFixture fixture =
+                track(new AppFixture.Spec().preparationBytes(4, 4).plain());
+        final NettyStrandClient client = fixture.clientBuilder()
                 .resolver(host -> new InetAddress[] {InetAddress.getLoopbackAddress()})
                 .build();
 
-        PreparationFailure failure =
+        final PreparationFailure failure =
                 failureOf(AppFixture.cf(client.connect(InetSocketAddress.createUnresolved("h", 9))));
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
@@ -124,22 +126,22 @@ class NettyPreparationBytesTest {
     @Test
     void theResolvedAddressBytesAreReturnedOnceTheConnectionIsOpenWhileTheNameAndCredentialsStayReserved()
             throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer app = server.serverBuilder()
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NettyStrandServer app = server.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(request -> {})
                 .build();
-        Listener listener = listen(app);
-        int port = ((InetSocketAddress) listener.localAddress()).getPort();
-        byte[] secret = "secret".getBytes(StandardCharsets.UTF_8);
-        NettyStrandClient client = clientFixture
+        final Listener listener = listen(app);
+        final int port = ((InetSocketAddress) listener.localAddress()).getPort();
+        final byte[] secret = "secret".getBytes(StandardCharsets.UTF_8);
+        final NettyStrandClient client = clientFixture
                 .clientBuilder()
                 .credentials(Credentials.of("TOKEN", secret))
                 .resolver(host -> new InetAddress[] {InetAddress.getLoopbackAddress()})
                 .build();
 
-        NettyStrandConnection connection =
+        final NettyStrandConnection connection =
                 AppFixture.get(client.connect(InetSocketAddress.createUnresolved("name", port)));
 
         awaitTrue(() -> client.resourceUsage(Resource.PREPARATION_BYTES).current() == 4 + 5 + secret.length);
@@ -149,12 +151,12 @@ class NettyPreparationBytesTest {
 
     @Test
     void theServerReservesTheCredentialBytesBeforeCopyingThemAndReturnsThemWhenTheVerifierReturns() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch hold = new CountDownLatch(1);
-        byte[] secret = "server-side-secret".getBytes(StandardCharsets.UTF_8);
-        NettyStrandServer app = server.serverBuilder()
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch hold = new CountDownLatch(1);
+        final byte[] secret = "server-side-secret".getBytes(StandardCharsets.UTF_8);
+        final NettyStrandServer app = server.serverBuilder()
                 .authenticate(credentials -> {
                     entered.countDown();
                     hold.await();
@@ -162,12 +164,13 @@ class NettyPreparationBytesTest {
                 })
                 .handler(request -> {})
                 .build();
-        Listener listener = listen(app);
-        NettyStrandClient client = clientFixture
+        final Listener listener = listen(app);
+        final NettyStrandClient client = clientFixture
                 .clientBuilder()
                 .credentials(Credentials.of("TOKEN", secret))
                 .build();
-        CompletableFuture<NettyStrandConnection> attempt = AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+        final CompletableFuture<NettyStrandConnection> attempt =
+                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
         assertThat(entered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
         assertThat(app.resourceUsage(Resource.PREPARATION_BYTES).current()).isEqualTo(secret.length + "TOKEN".length());
@@ -178,11 +181,12 @@ class NettyPreparationBytesTest {
 
     @Test
     void theServerRefusesPreparationWhenTheCredentialBytesDoNotFit() throws Exception {
-        AppFixture server = track(new AppFixture.Spec().preparationBytes(4, 4).plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
-        AtomicInteger verified = new AtomicInteger();
-        NettyStrandServer app = server.serverBuilder()
+        final AppFixture server =
+                track(new AppFixture.Spec().preparationBytes(4, 4).plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
+        final AtomicInteger verified = new AtomicInteger();
+        final NettyStrandServer app = server.serverBuilder()
                 .authenticate(credentials -> {
                     verified.incrementAndGet();
                     return AuthenticationResult.accepted("p");
@@ -190,14 +194,15 @@ class NettyPreparationBytesTest {
                 .handler(request -> {})
                 .onConnectionFailure(failures::add)
                 .build();
-        Listener listener = listen(app);
-        NettyStrandClient client = clientFixture
+        final Listener listener = listen(app);
+        final NettyStrandClient client = clientFixture
                 .clientBuilder()
                 .credentials(Credentials.of("TOKEN", "far-too-long-for-four-bytes".getBytes(StandardCharsets.UTF_8)))
                 .build();
-        CompletableFuture<NettyStrandConnection> attempt = AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+        final CompletableFuture<NettyStrandConnection> attempt =
+                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
 
-        PreparationFailure failure = failures.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final PreparationFailure failure = failures.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 
         assertThat(failure).isNotNull();
         assertThat(failure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);

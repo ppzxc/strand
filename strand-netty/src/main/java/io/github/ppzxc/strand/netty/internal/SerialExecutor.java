@@ -11,19 +11,19 @@ public final class SerialExecutor implements Executor {
     private final ArrayDeque<Runnable> queue = new ArrayDeque<>();
     private boolean scheduled;
 
-    public SerialExecutor(Executor backing) {
+    public SerialExecutor(final Executor backing) {
         this.backing = Objects.requireNonNull(backing);
     }
 
     @Override
-    public void execute(Runnable task) {
+    public void execute(final Runnable task) {
         Objects.requireNonNull(task);
         synchronized (this) {
             queue.add(task);
             if (!scheduled) {
                 scheduled = true;
                 try {
-                    Thread submitter = Thread.currentThread();
+                    final Thread submitter = Thread.currentThread();
                     backing.execute(() -> drain(submitter));
                 } catch (RuntimeException | Error e) {
                     scheduled = false;
@@ -39,12 +39,12 @@ public final class SerialExecutor implements Executor {
     }
 
     @SuppressWarnings("EmptyCatch")
-    private void drain(Thread submitter) {
+    private void drain(final Thread submitter) {
         if (Thread.currentThread() == submitter) {
             throw new RejectedExecutionException("실행기가 제출 스레드에서 바로 실행했다");
         }
         for (; ; ) {
-            Runnable task;
+            final Runnable task;
             synchronized (this) {
                 task = queue.poll();
                 if (task == null) {
@@ -59,9 +59,9 @@ public final class SerialExecutor implements Executor {
         }
     }
 
-    public static void requireNotDirect(Executor executor) {
-        Thread caller = Thread.currentThread();
-        AtomicReference<Thread> ranOn = new AtomicReference<>();
+    public static void requireNotDirect(final Executor executor) {
+        final Thread caller = Thread.currentThread();
+        final AtomicReference<Thread> ranOn = new AtomicReference<>();
         try {
             executor.execute(() -> ranOn.compareAndSet(null, Thread.currentThread()));
         } catch (RuntimeException e) {

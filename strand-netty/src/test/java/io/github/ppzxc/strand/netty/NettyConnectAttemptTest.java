@@ -28,32 +28,32 @@ class NettyConnectAttemptTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
-    private AppFixture track(AppFixture fixture) {
+    private AppFixture track(final AppFixture fixture) {
         closeables.add(fixture);
         return fixture;
     }
 
-    private Listener listen(NettyStrandServer server) throws Exception {
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+    private Listener listen(final NettyStrandServer server) throws Exception {
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
         return listener;
     }
 
-    private static InetAddress loopback(int last) throws java.net.UnknownHostException {
+    private static InetAddress loopback(final int last) throws java.net.UnknownHostException {
         return InetAddress.getByAddress(new byte[] {127, 0, 0, (byte) last});
     }
 
-    private static NettyStrandServer.Builder accepting(AppFixture fixture) {
+    private static NettyStrandServer.Builder accepting(final AppFixture fixture) {
         return fixture.serverBuilder().authenticate(credentials -> AuthenticationResult.accepted("peer"));
     }
 
-    private static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static void awaitTrue(final BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
@@ -62,11 +62,11 @@ class NettyConnectAttemptTest {
         }
     }
 
-    private static PreparationFailure failureOf(NettyConnectAttempt attempt) throws Exception {
+    private static PreparationFailure failureOf(final NettyConnectAttempt attempt) throws Exception {
         return failureOf(AppFixture.cf(attempt.result()));
     }
 
-    private static PreparationFailure failureOf(CompletableFuture<?> stage) throws Exception {
+    private static PreparationFailure failureOf(final CompletableFuture<?> stage) throws Exception {
         try {
             stage.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
@@ -78,11 +78,11 @@ class NettyConnectAttemptTest {
 
     @Test
     void cancellingAnAttemptStuckInAuthenticationFailsItAsCancelledAndReleasesTheTransport() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch hold = new CountDownLatch(1);
-        AtomicInteger factoryRuns = new AtomicInteger();
-        NettyStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = track(AppFixture.plain());
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch hold = new CountDownLatch(1);
+        final AtomicInteger factoryRuns = new AtomicInteger();
+        final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> {
                     entered.countDown();
                     hold.await();
@@ -93,14 +93,14 @@ class NettyConnectAttemptTest {
                     return PreparedHandler.of(r -> {});
                 })
                 .build();
-        Listener listener = listen(server);
-        NettyStrandClient client = fixture.clientBuilder().build();
-        NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final Listener listener = listen(server);
+        final NettyStrandClient client = fixture.clientBuilder().build();
+        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
         assertThat(entered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
         assertThat(attempt.cancel()).isTrue();
 
-        PreparationFailure failure = failureOf(attempt);
+        final PreparationFailure failure = failureOf(attempt);
         assertThat(failure.cause()).isInstanceOf(ConnectionAttemptCancelledException.class);
         AppFixture.get(attempt.transportReleased());
         assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
@@ -116,15 +116,15 @@ class NettyConnectAttemptTest {
 
     @Test
     void aCancelThatArrivesAfterSuccessHasNoEffectAndTheConnectionStaysUsable() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer app = accepting(server)
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NettyStrandServer app = accepting(server)
                 .handler(request -> request.respond(Status.OK, new byte[0]))
                 .build();
-        Listener listener = listen(app);
-        NettyStrandClient client = clientFixture.clientBuilder().build();
-        NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
-        NettyStrandConnection connection = AppFixture.get(attempt.result());
+        final Listener listener = listen(app);
+        final NettyStrandClient client = clientFixture.clientBuilder().build();
+        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NettyStrandConnection connection = AppFixture.get(attempt.result());
 
         assertThat(attempt.cancel()).isFalse();
 
@@ -141,32 +141,32 @@ class NettyConnectAttemptTest {
 
     @Test
     void cancellingTheResultFutureDoesNotCancelTheAttempt() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer app = accepting(server).handler(request -> {}).build();
-        Listener listener = listen(app);
-        NettyStrandClient client = clientFixture.clientBuilder().build();
-        NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NettyStrandServer app = accepting(server).handler(request -> {}).build();
+        final Listener listener = listen(app);
+        final NettyStrandClient client = clientFixture.clientBuilder().build();
+        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
 
         assertThat(attempt.result().cancel(true)).isFalse();
         assertThat(attempt.transportReleased().cancel(true)).isFalse();
 
-        NettyStrandConnection connection = AppFixture.get(attempt.result());
+        final NettyStrandConnection connection = AppFixture.get(attempt.result());
         assertThat(connection).isNotNull();
         connection.abort();
     }
 
     @Test
     void addressesAreTriedOneAtATimeInOrderAndTheFirstThatConnectsWins() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer app = accepting(server)
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NettyStrandServer app = accepting(server)
                 .handler(request -> request.respond(Status.OK, new byte[0]))
                 .build();
-        Listener listener = listen(app);
-        int port = ((InetSocketAddress) listener.localAddress()).getPort();
-        List<String> tried = new CopyOnWriteArrayList<>();
-        NettyStrandClient client = clientFixture
+        final Listener listener = listen(app);
+        final int port = ((InetSocketAddress) listener.localAddress()).getPort();
+        final List<String> tried = new CopyOnWriteArrayList<>();
+        final NettyStrandClient client = clientFixture
                 .clientBuilder()
                 .resolver(host -> {
                     tried.add(host);
@@ -174,7 +174,7 @@ class NettyConnectAttemptTest {
                 })
                 .build();
 
-        NettyStrandConnection connection =
+        final NettyStrandConnection connection =
                 AppFixture.get(client.connect(InetSocketAddress.createUnresolved("some-host", port)));
 
         assertThat(tried).containsExactly("some-host");
@@ -189,12 +189,12 @@ class NettyConnectAttemptTest {
 
     @Test
     void theLastAddressFailureIsReportedWhenEveryAddressFails() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        NettyStrandClient client = fixture.clientBuilder()
+        final AppFixture fixture = track(AppFixture.plain());
+        final NettyStrandClient client = fixture.clientBuilder()
                 .resolver(host -> new InetAddress[] {loopback(2), loopback(3)})
                 .build();
 
-        PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 1)));
+        final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 1)));
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         assertThat(failure.cause()).isInstanceOf(java.net.ConnectException.class);
@@ -205,11 +205,11 @@ class NettyConnectAttemptTest {
 
     @Test
     void theDeadlineIncludesAddressResolutionAndALateResolutionNeverOpensASocket() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        CountDownLatch hold = new CountDownLatch(1);
+        final AppFixture fixture = track(AppFixture.plain());
+        final CountDownLatch hold = new CountDownLatch(1);
         try (ServerSocket watcher = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             watcher.setSoTimeout(700);
-            NettyStrandClient client = fixture.clientBuilder()
+            final NettyStrandClient client = fixture.clientBuilder()
                     .preparationDeadline(Duration.ofMillis(300))
                     .resolver(host -> {
                         try {
@@ -221,7 +221,7 @@ class NettyConnectAttemptTest {
                     })
                     .build();
 
-            PreparationFailure failure = failureOf(
+            final PreparationFailure failure = failureOf(
                     client.connectAttempt(InetSocketAddress.createUnresolved("slow-host", watcher.getLocalPort())));
 
             assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
@@ -240,10 +240,10 @@ class NettyConnectAttemptTest {
 
     @Test
     void cancellingWhileResolvingEndsTheAttemptAtOnceAndTheResolveSlotStaysUntilItReturns() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch hold = new CountDownLatch(1);
-        NettyStrandClient client = fixture.clientBuilder()
+        final AppFixture fixture = track(AppFixture.plain());
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch hold = new CountDownLatch(1);
+        final NettyStrandClient client = fixture.clientBuilder()
                 .resolver(host -> {
                     entered.countDown();
                     try {
@@ -254,7 +254,7 @@ class NettyConnectAttemptTest {
                     return new InetAddress[] {InetAddress.getLoopbackAddress()};
                 })
                 .build();
-        NettyConnectAttempt attempt = client.connectAttempt(InetSocketAddress.createUnresolved("slow-host", 9));
+        final NettyConnectAttempt attempt = client.connectAttempt(InetSocketAddress.createUnresolved("slow-host", 9));
         assertThat(entered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
         assertThat(attempt.cancel()).isTrue();
@@ -269,11 +269,11 @@ class NettyConnectAttemptTest {
 
     @Test
     void anExecutorThatRejectsTheResolutionFailsTheConnectionStageAndReturnsTheSlot() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        NettyStrandClient client = fixture.clientBuilder().build();
+        final AppFixture fixture = track(AppFixture.plain());
+        final NettyStrandClient client = fixture.clientBuilder().build();
         fixture.executor.rejecting = true;
 
-        PreparationFailure failure =
+        final PreparationFailure failure =
                 failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("localhost", 9)));
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
@@ -284,15 +284,15 @@ class NettyConnectAttemptTest {
 
     @Test
     void aResolverThatThrowsFailsTheConnectionStageWithThatCauseAndReturnsTheSlot() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        IllegalStateException boom = new IllegalStateException("resolver bug");
-        NettyStrandClient client = fixture.clientBuilder()
+        final AppFixture fixture = track(AppFixture.plain());
+        final IllegalStateException boom = new IllegalStateException("resolver bug");
+        final NettyStrandClient client = fixture.clientBuilder()
                 .resolver(host -> {
                     throw boom;
                 })
                 .build();
 
-        PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
+        final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         assertThat(failure.cause()).isSameAs(boom);
@@ -301,14 +301,14 @@ class NettyConnectAttemptTest {
 
     @Test
     void whenTheExecutorRejectsTheNotificationTheStageFailsWithTheRejectionAndNoThreadIsSpawned() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer app = accepting(server).handler(request -> {}).build();
-        Listener listener = listen(app);
-        NettyStrandClient client = clientFixture.clientBuilder().build();
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NettyStrandServer app = accepting(server).handler(request -> {}).build();
+        final Listener listener = listen(app);
+        final NettyStrandClient client = clientFixture.clientBuilder().build();
         clientFixture.executor.rejecting = true;
 
-        PreparationFailure failure = failureOf(client.connectAttempt(AppFixture.loopback(listener)));
+        final PreparationFailure failure = failureOf(client.connectAttempt(AppFixture.loopback(listener)));
 
         assertThat(rootCauses(failure.cause())).anyMatch(t -> t instanceof RejectedExecutionException);
         assertThat(Thread.getAllStackTraces().keySet())
@@ -319,10 +319,10 @@ class NettyConnectAttemptTest {
     @Test
     void aPeerRequestCoalescedWithTheAuthAckInOneReadNeverReachesTheClientHandlerAfterTheRejectedNotification()
             throws Exception {
-        AppFixture clientFixture = track(AppFixture.plain());
-        AtomicInteger handled = new AtomicInteger();
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final AtomicInteger handled = new AtomicInteger();
         try (CoalescingPeer peer = new CoalescingPeer(AppFixture.TYPE)) {
-            NettyStrandClient client = clientFixture
+            final NettyStrandClient client = clientFixture
                     .clientBuilder()
                     .handler(request -> {
                         handled.incrementAndGet();
@@ -330,9 +330,9 @@ class NettyConnectAttemptTest {
                     })
                     .build();
             clientFixture.executor.rejectNextReadyNotification();
-            java.net.InetSocketAddress addr = peer.address();
+            final java.net.InetSocketAddress addr = peer.address();
 
-            PreparationFailure failure = failureOf(client.connectAttempt(addr));
+            final PreparationFailure failure = failureOf(client.connectAttempt(addr));
             Thread.sleep(300);
 
             assertThat(rootCauses(failure.cause())).anyMatch(t -> t instanceof RejectedExecutionException);
@@ -343,13 +343,13 @@ class NettyConnectAttemptTest {
 
     @Test
     void aPeerRequestArrivingAfterTheRejectedReadyNotificationNeverReachesTheClientHandler() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        AtomicInteger handled = new AtomicInteger();
-        CountDownLatch stop = new CountDownLatch(1);
-        NettyStrandServer app = accepting(server)
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final AtomicInteger handled = new AtomicInteger();
+        final CountDownLatch stop = new CountDownLatch(1);
+        final NettyStrandServer app = accepting(server)
                 .handlerFactory(connection -> {
-                    Thread sender = new Thread(() -> {
+                    final Thread sender = new Thread(() -> {
                         try {
                             while (!stop.await(1, TimeUnit.MILLISECONDS)) {
                                 connection.request(Request.of(AppFixture.TYPE, new byte[0]));
@@ -363,8 +363,8 @@ class NettyConnectAttemptTest {
                     return PreparedHandler.of(request -> {});
                 })
                 .build();
-        Listener listener = listen(app);
-        NettyStrandClient client = clientFixture
+        final Listener listener = listen(app);
+        final NettyStrandClient client = clientFixture
                 .clientBuilder()
                 .handler(request -> {
                     handled.incrementAndGet();
@@ -373,7 +373,7 @@ class NettyConnectAttemptTest {
                 .build();
         clientFixture.executor.rejectNextReadyNotification();
 
-        PreparationFailure failure = failureOf(client.connectAttempt(AppFixture.loopback(listener)));
+        final PreparationFailure failure = failureOf(client.connectAttempt(AppFixture.loopback(listener)));
         Thread.sleep(300);
         stop.countDown();
 
@@ -384,11 +384,11 @@ class NettyConnectAttemptTest {
 
     @Test
     void aResolverThatFindsNoAddressFailsTheConnectionStageAsAnUnknownHost() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        NettyStrandClient client =
+        final AppFixture fixture = track(AppFixture.plain());
+        final NettyStrandClient client =
                 fixture.clientBuilder().resolver(host -> new InetAddress[0]).build();
 
-        PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
+        final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         assertThat(failure.cause()).isInstanceOf(java.net.UnknownHostException.class);
@@ -397,21 +397,21 @@ class NettyConnectAttemptTest {
 
     @Test
     void aResolverThatReturnsNothingIsTreatedAsFindingNoAddress() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        NettyStrandClient client =
+        final AppFixture fixture = track(AppFixture.plain());
+        final NettyStrandClient client =
                 fixture.clientBuilder().resolver(host -> null).build();
 
-        PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
+        final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
 
         assertThat(failure.cause()).isInstanceOf(java.net.UnknownHostException.class);
     }
 
     @Test
     void repeatingACancelBeforeTheAttemptEndsIsAcceptedAgainWithoutExtraEffect() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch hold = new CountDownLatch(1);
-        NettyStrandClient client = fixture.clientBuilder()
+        final AppFixture fixture = track(AppFixture.plain());
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch hold = new CountDownLatch(1);
+        final NettyStrandClient client = fixture.clientBuilder()
                 .resolver(host -> {
                     entered.countDown();
                     try {
@@ -422,7 +422,7 @@ class NettyConnectAttemptTest {
                     return new InetAddress[] {InetAddress.getLoopbackAddress()};
                 })
                 .build();
-        NettyConnectAttempt attempt = client.connectAttempt(InetSocketAddress.createUnresolved("slow", 9));
+        final NettyConnectAttempt attempt = client.connectAttempt(InetSocketAddress.createUnresolved("slow", 9));
         assertThat(entered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
         assertThat(attempt.cancel()).isTrue();
@@ -435,15 +435,15 @@ class NettyConnectAttemptTest {
 
     @Test
     void aServerWhoseExecutorRejectsTheReadyNotificationKeepsTheConnection() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer app = accepting(server)
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NettyStrandServer app = accepting(server)
                 .handlerFactory(connection -> PreparedHandler.of(request -> request.respond(Status.OK, new byte[0])))
                 .build();
-        Listener listener = listen(app);
+        final Listener listener = listen(app);
         server.executor.rejectTaskNumber(4);
 
-        NettyStrandConnection connection =
+        final NettyStrandConnection connection =
                 AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
 
         assertThat(clientFixture
@@ -455,13 +455,13 @@ class NettyConnectAttemptTest {
 
     @Test
     void cancellingWhileTheTcpConnectIsPendingEndsTheAttemptAsCancelledAndClosesTheChannel() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
+        final AppFixture fixture = track(AppFixture.plain());
         try (ServerSocket silent = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
                 java.net.Socket first = new java.net.Socket(InetAddress.getLoopbackAddress(), silent.getLocalPort());
                 java.net.Socket second = new java.net.Socket()) {
             second.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), silent.getLocalPort()), 1000);
-            NettyStrandClient client = fixture.clientBuilder().build();
-            NettyConnectAttempt attempt = client.connectAttempt(
+            final NettyStrandClient client = fixture.clientBuilder().build();
+            final NettyConnectAttempt attempt = client.connectAttempt(
                     new InetSocketAddress(InetAddress.getLoopbackAddress(), silent.getLocalPort()));
             Thread.sleep(300);
 
@@ -474,8 +474,8 @@ class NettyConnectAttemptTest {
         }
     }
 
-    private static List<Throwable> rootCauses(Throwable failure) {
-        List<Throwable> chain = new java.util.ArrayList<>();
+    private static List<Throwable> rootCauses(final Throwable failure) {
+        final List<Throwable> chain = new java.util.ArrayList<>();
         for (Throwable t = failure; t != null; t = t.getCause()) {
             chain.add(t);
         }

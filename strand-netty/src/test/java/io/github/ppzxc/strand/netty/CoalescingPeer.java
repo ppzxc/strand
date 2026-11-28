@@ -18,7 +18,7 @@ final class CoalescingPeer implements AutoCloseable {
     private final Thread thread;
     private volatile Socket socket;
 
-    CoalescingPeer(int requestType) throws IOException {
+    CoalescingPeer(final int requestType) throws IOException {
         listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
         thread = new Thread(() -> serve(requestType), "coalescing-peer");
         thread.setDaemon(true);
@@ -29,21 +29,21 @@ final class CoalescingPeer implements AutoCloseable {
         return new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort());
     }
 
-    private void serve(int requestType) {
+    private void serve(final int requestType) {
         try (Socket accepted = listener.accept()) {
             socket = accepted;
-            Endpoint endpoint = Endpoint.server(EndpointConfig.defaults());
+            final Endpoint endpoint = Endpoint.server(EndpointConfig.defaults());
             endpoint.request(requestType, new byte[0]);
-            InputStream in = accepted.getInputStream();
-            OutputStream out = accepted.getOutputStream();
-            byte[] buffer = new byte[4096];
+            final InputStream in = accepted.getInputStream();
+            final OutputStream out = accepted.getOutputStream();
+            final byte[] buffer = new byte[4096];
             int count;
             while ((count = in.read(buffer)) >= 0) {
-                byte[] received = new byte[count];
+                final byte[] received = new byte[count];
                 System.arraycopy(buffer, 0, received, 0, count);
                 EndpointFeed.receive(endpoint, received);
                 EndpointFeed.drain(endpoint);
-                ByteArrayOutputStream burst = new ByteArrayOutputStream();
+                final ByteArrayOutputStream burst = new ByteArrayOutputStream();
                 for (EndpointOutput output = endpoint.nextOutput(); output != null; output = endpoint.nextOutput()) {
                     burst.write(output.bytes());
                     endpoint.outputProgress(output.id(), output.length());
@@ -60,7 +60,7 @@ final class CoalescingPeer implements AutoCloseable {
     @Override
     public void close() throws IOException {
         listener.close();
-        Socket current = socket;
+        final Socket current = socket;
         if (current != null) {
             current.close();
         }

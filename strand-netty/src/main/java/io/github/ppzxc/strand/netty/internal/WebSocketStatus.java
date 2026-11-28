@@ -13,7 +13,7 @@ public final class WebSocketStatus {
 
     private WebSocketStatus() {}
 
-    public static int of(CloseReason reason) {
+    public static int of(final CloseReason reason) {
         switch (reason.kind()) {
             case CLOSE:
                 return NORMAL;
@@ -24,7 +24,7 @@ public final class WebSocketStatus {
         }
     }
 
-    private static int ofError(long errorCode) {
+    private static int ofError(final long errorCode) {
         if (errorCode == ErrorCode.EXCESSIVE_USE || errorCode == ErrorCode.UNAUTHENTICATED) {
             return POLICY_VIOLATION;
         }
