@@ -32,11 +32,11 @@ final class LoadTls {
                 "-Djdk.tls.server.cipherSuites=" + CIPHER_SUITE);
     }
 
-    static Path createKeystore(Path dir) throws IOException, InterruptedException {
-        Path store = dir.resolve("load-ks.p12");
-        String keytool =
+    static Path createKeystore(final Path dir) throws IOException, InterruptedException {
+        final Path store = dir.resolve("load-ks.p12");
+        final String keytool =
                 Paths.get(System.getProperty("java.home"), "bin", "keytool").toString();
-        Process process = new ProcessBuilder(Arrays.asList(
+        final Process process = new ProcessBuilder(Arrays.asList(
                         keytool,
                         "-genkeypair",
                         "-alias",
@@ -78,25 +78,25 @@ final class LoadTls {
         }
     }
 
-    static SSLContext serverContext(Path store) throws Exception {
-        KeyStore keyStore = load(store);
-        KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+    static SSLContext serverContext(final Path store) throws Exception {
+        final KeyStore keyStore = load(store);
+        final KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         keys.init(keyStore, PASSWORD);
-        SSLContext context = SSLContext.getInstance("TLS");
+        final SSLContext context = SSLContext.getInstance("TLS");
         context.init(keys.getKeyManagers(), null, null);
         return context;
     }
 
-    static SSLContext clientContext(Path store) throws Exception {
-        TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+    static SSLContext clientContext(final Path store) throws Exception {
+        final TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         trust.init(load(store));
-        SSLContext context = SSLContext.getInstance("TLS");
+        final SSLContext context = SSLContext.getInstance("TLS");
         context.init(null, trust.getTrustManagers(), null);
         return context;
     }
 
-    private static KeyStore load(Path store) throws Exception {
-        KeyStore keyStore = KeyStore.getInstance("PKCS12");
+    private static KeyStore load(final Path store) throws Exception {
+        final KeyStore keyStore = KeyStore.getInstance("PKCS12");
         try (InputStream in = Files.newInputStream(store)) {
             keyStore.load(in, PASSWORD);
         }

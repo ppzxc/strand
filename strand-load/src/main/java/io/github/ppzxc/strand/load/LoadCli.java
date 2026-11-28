@@ -7,19 +7,19 @@ import java.util.List;
 public final class LoadCli {
     private LoadCli() {}
 
-    public static void main(String[] args) {
-        int exit = execute(args, System.out, System.err);
+    public static void main(final String[] args) {
+        final int exit = execute(args, System.out, System.err);
 
         System.exit(exit);
     }
 
-    public static int execute(String[] args, PrintStream out, PrintStream err) {
+    public static int execute(final String[] args, final PrintStream out, final PrintStream err) {
         if (args.length == 0) {
             err.println("사용법: run|server|loadgen [옵션]. 자세한 옵션은 strand-load/README.md");
             return 2;
         }
-        String command = args[0];
-        List<String> rest = Arrays.asList(args).subList(1, args.length);
+        final String command = args[0];
+        final List<String> rest = Arrays.asList(args).subList(1, args.length);
         try {
             switch (command) {
                 case "run":
@@ -29,7 +29,7 @@ public final class LoadCli {
                     Matrix.parse(rest, out).run();
                     return 0;
                 case "stall": {
-                    java.util.List<String> withFlag = new java.util.ArrayList<>(rest);
+                    final java.util.List<String> withFlag = new java.util.ArrayList<>(rest);
                     withFlag.add("--stall");
                     new Orchestrator(RunConfig.parse(withFlag), out).runStall();
                     return 0;
@@ -41,7 +41,7 @@ public final class LoadCli {
                 case "server":
                     return ServerRole.run(RunConfig.parse(withoutPort(rest)), out);
                 case "loadgen": {
-                    int port = portOf(rest);
+                    final int port = portOf(rest);
                     return LoadGenRole.run(RunConfig.parse(withoutPort(rest)), port, out);
                 }
                 default:
@@ -60,14 +60,14 @@ public final class LoadCli {
         }
     }
 
-    private static int soak(List<String> args, PrintStream out) throws Exception {
-        java.util.List<String> translated = new java.util.ArrayList<>();
+    private static int soak(final List<String> args, final PrintStream out) throws Exception {
+        final java.util.List<String> translated = new java.util.ArrayList<>();
         boolean plan = false;
         boolean longRun = false;
         String duration = null;
         String rate = "1000";
         for (int i = 0; i < args.size(); i++) {
-            String arg = args.get(i);
+            final String arg = args.get(i);
             switch (arg) {
                 case "--plan":
                     plan = true;
@@ -95,10 +95,10 @@ public final class LoadCli {
         }
         translated.addAll(java.util.List.of(
                 "--load-model", "open", "--rate", rate, "--repetitions", "1", "--measure", duration, "--soak"));
-        RunConfig config = RunConfig.parse(translated);
+        final RunConfig config = RunConfig.parse(translated);
         if (plan) {
-            com.google.gson.JsonObject json = new com.google.gson.JsonObject();
-            com.google.gson.JsonObject c = new com.google.gson.JsonObject();
+            final com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+            final com.google.gson.JsonObject c = new com.google.gson.JsonObject();
             c.addProperty("durationMillis", config.measure.toMillis());
             c.addProperty("sampleIntervalMillis", config.sampleInterval.toMillis());
             c.addProperty("rateTargetPerSecond", config.rate);
@@ -115,24 +115,27 @@ public final class LoadCli {
         return 0;
     }
 
-    private static String valueOf(List<String> args, int index, String name) throws RunConfig.Invalid {
+    private static String valueOf(final List<String> args, final int index, final String name)
+            throws RunConfig.Invalid {
         if (index >= args.size()) {
             throw new RunConfig.Invalid(name + " 값이 없다");
         }
         return args.get(index);
     }
 
-    private static int table(List<String> args, PrintStream out, PrintStream err) throws java.io.IOException {
+    private static int table(final List<String> args, final PrintStream out, final PrintStream err)
+            throws java.io.IOException {
         if (args.size() != 2 || !args.get(0).equals("--input")) {
             err.println("사용법: table --input <matrix.json>");
             return 2;
         }
-        java.nio.file.Path input = java.nio.file.Paths.get(args.get(1));
+        final java.nio.file.Path input = java.nio.file.Paths.get(args.get(1));
         if (!java.nio.file.Files.isRegularFile(input)) {
             err.println("설정 오류: 입력 파일이 없다: " + input);
             return 2;
         }
-        com.google.gson.JsonObject json = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(input))
+        final com.google.gson.JsonObject json = com.google.gson.JsonParser.parseString(
+                        java.nio.file.Files.readString(input))
                 .getAsJsonObject();
         if (!json.has("status") || !json.get("status").getAsString().equals("OK")) {
             err.println("설정 오류: 측정 결과가 아닌 파일이다(--plan 출력 등). status=" + json.get("status"));
@@ -142,9 +145,9 @@ public final class LoadCli {
         return 0;
     }
 
-    private static List<String> withoutPort(List<String> args) {
-        List<String> result = new java.util.ArrayList<>(args);
-        int index = result.indexOf("--port");
+    private static List<String> withoutPort(final List<String> args) {
+        final List<String> result = new java.util.ArrayList<>(args);
+        final int index = result.indexOf("--port");
         if (index >= 0) {
             result.remove(index + 1);
             result.remove(index);
@@ -152,8 +155,8 @@ public final class LoadCli {
         return result;
     }
 
-    private static int portOf(List<String> args) throws RunConfig.Invalid {
-        int index = args.indexOf("--port");
+    private static int portOf(final List<String> args) throws RunConfig.Invalid {
+        final int index = args.indexOf("--port");
         if (index < 0) {
             throw new RunConfig.Invalid("--port 값이 필요하다");
         }

@@ -18,29 +18,31 @@ import org.junit.jupiter.api.Test;
 class ObservationMonitorTest {
     @Test
     void slotExhaustionIsReportedOnceWithoutRunningTheResultCallback() throws Exception {
-        ObservationBudget connectionBudget = new ObservationBudget(1);
-        ObservationBudget ownerBudget = new ObservationBudget(1);
-        ResultCompletion<RequestResult> result = new ResultCompletion<>(Runnable::run, connectionBudget, ownerBudget);
+        final ObservationBudget connectionBudget = new ObservationBudget(1);
+        final ObservationBudget ownerBudget = new ObservationBudget(1);
+        final ResultCompletion<RequestResult> result =
+                new ResultCompletion<>(Runnable::run, connectionBudget, ownerBudget);
         result.observe(value -> {});
         result.observe(value -> {});
-        Observation observation = result.observe(value -> {});
+        final Observation observation = result.observe(value -> {});
         assertThat(observation.failureNow()).isPresent();
         assertFailureReportedOnce(observation);
     }
 
     @Test
     void delayedCallbackSubmissionRejectionIsReportedOnce() throws Exception {
-        ObservationBudget connectionBudget = new ObservationBudget(1);
-        ObservationBudget ownerBudget = new ObservationBudget(1);
-        ResultCompletion<RequestResult> result = new ResultCompletion<>(Runnable::run, connectionBudget, ownerBudget);
-        java.util.concurrent.Executor rejected = command -> {
+        final ObservationBudget connectionBudget = new ObservationBudget(1);
+        final ObservationBudget ownerBudget = new ObservationBudget(1);
+        final ResultCompletion<RequestResult> result =
+                new ResultCompletion<>(Runnable::run, connectionBudget, ownerBudget);
+        final java.util.concurrent.Executor rejected = command -> {
             throw new java.util.concurrent.RejectedExecutionException("executor stopped");
         };
-        Observation observation = result.observe(rejected, value -> {});
+        final Observation observation = result.observe(rejected, value -> {});
         try (var scheduler = Executors.newSingleThreadScheduledExecutor()) {
-            AtomicBoolean completed = new AtomicBoolean();
-            AtomicInteger failures = new AtomicInteger();
-            CountDownLatch failed = new CountDownLatch(1);
+            final AtomicBoolean completed = new AtomicBoolean();
+            final AtomicInteger failures = new AtomicInteger();
+            final CountDownLatch failed = new CountDownLatch(1);
             ObservationMonitor.watch(observation, scheduler, completed, () -> {
                 failures.incrementAndGet();
                 failed.countDown();
@@ -54,11 +56,11 @@ class ObservationMonitorTest {
         }
     }
 
-    private static void assertFailureReportedOnce(Observation observation) throws Exception {
+    private static void assertFailureReportedOnce(final Observation observation) throws Exception {
         try (var scheduler = Executors.newSingleThreadScheduledExecutor()) {
-            AtomicBoolean completed = new AtomicBoolean();
-            AtomicInteger failures = new AtomicInteger();
-            CountDownLatch failed = new CountDownLatch(1);
+            final AtomicBoolean completed = new AtomicBoolean();
+            final AtomicInteger failures = new AtomicInteger();
+            final CountDownLatch failed = new CountDownLatch(1);
             ObservationMonitor.watch(observation, scheduler, completed, () -> {
                 failures.incrementAndGet();
                 failed.countDown();

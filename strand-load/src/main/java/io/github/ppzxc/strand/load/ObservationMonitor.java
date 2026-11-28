@@ -11,7 +11,10 @@ final class ObservationMonitor {
     private ObservationMonitor() {}
 
     static void watch(
-            Observation observation, ScheduledExecutorService scheduler, AtomicBoolean completed, Runnable onFailure) {
+            final Observation observation,
+            final ScheduledExecutorService scheduler,
+            final AtomicBoolean completed,
+            final Runnable onFailure) {
         if (completed.get()) return;
         if (observation.isDone()) {
             if (observation.failureNow().isPresent() && completed.compareAndSet(false, true)) {

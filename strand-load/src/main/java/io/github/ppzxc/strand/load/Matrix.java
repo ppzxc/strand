@@ -37,14 +37,14 @@ final class Matrix {
     private final String output;
     private final PrintStream out;
 
-    private Matrix(Map<String, String> options, PrintStream out) throws RunConfig.Invalid {
+    private Matrix(final Map<String, String> options, final PrintStream out) throws RunConfig.Invalid {
         this.extended = options.containsKey("--extended");
         this.planOnly = options.containsKey("--plan");
         this.connections = ints(options, "--connections-list", extended ? EXTENDED_CONNECTIONS : CORE_CONNECTIONS);
         this.bodies = ints(options, "--bodies-list", extended ? EXTENDED_BODIES : CORE_BODIES);
-        String t = options.get("--transports");
+        final String t = options.get("--transports");
         this.transports = t == null ? TRANSPORTS : Arrays.asList(t.split(","));
-        for (String transport : transports) {
+        for (final String transport : transports) {
             if (!RunConfig.TRANSPORTS.contains(transport) && !BINDING_TRANSPORTS.contains(transport)) {
                 throw new RunConfig.Invalid("--transports 값 '" + transport + "'을(를) 지원하지 않는다");
             }
@@ -58,8 +58,8 @@ final class Matrix {
         RunConfig.parse(List.of("--warmup", warmup, "--measure", measure, "--repetitions", repetitions));
     }
 
-    static Matrix parse(List<String> args, PrintStream out) throws RunConfig.Invalid {
-        Set<String> known = Set.of(
+    static Matrix parse(final List<String> args, final PrintStream out) throws RunConfig.Invalid {
+        final Set<String> known = Set.of(
                 "--connections-list",
                 "--bodies-list",
                 "--transports",
@@ -69,10 +69,10 @@ final class Matrix {
                 "--measure",
                 "--repetitions",
                 "--output");
-        Set<String> flags = Set.of("--extended", "--plan");
-        Map<String, String> options = new HashMap<>();
+        final Set<String> flags = Set.of("--extended", "--plan");
+        final Map<String, String> options = new HashMap<>();
         for (int i = 0; i < args.size(); i++) {
-            String name = args.get(i);
+            final String name = args.get(i);
             if (!known.contains(name)) {
                 throw new RunConfig.Invalid("모르는 옵션 " + name);
             }
@@ -87,16 +87,17 @@ final class Matrix {
         return new Matrix(options, out);
     }
 
-    private static List<Integer> ints(Map<String, String> options, String name, List<Integer> fallback)
+    private static List<Integer> ints(
+            final Map<String, String> options, final String name, final List<Integer> fallback)
             throws RunConfig.Invalid {
-        String raw = options.get(name);
+        final String raw = options.get(name);
         if (raw == null) {
             return fallback;
         }
-        List<Integer> values = new ArrayList<>();
-        for (String part : raw.split(",")) {
+        final List<Integer> values = new ArrayList<>();
+        for (final String part : raw.split(",")) {
             try {
-                int value = Integer.parseInt(part.trim());
+                final int value = Integer.parseInt(part.trim());
                 if (value <= 0) {
                     throw new RunConfig.Invalid(name + "의 값은 1 이상이어야 한다: " + raw);
                 }
@@ -111,10 +112,10 @@ final class Matrix {
     private record Cell(String transport, boolean tls, int connections, int bodyBytes) {}
 
     private List<Cell> cells() {
-        List<Cell> cells = new ArrayList<>();
-        for (int c : connections) {
-            for (int b : bodies) {
-                for (String t : transports) {
+        final List<Cell> cells = new ArrayList<>();
+        for (final int c : connections) {
+            for (final int b : bodies) {
+                for (final String t : transports) {
                     cells.add(new Cell(t, true, c, b));
                     if (extended) {
 
@@ -127,30 +128,30 @@ final class Matrix {
     }
 
     void run() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        List<Cell> cells = cells();
-        JsonObject result = new JsonObject();
+        final List<Cell> cells = cells();
+        final JsonObject result = new JsonObject();
         result.addProperty("schemaVersion", 1);
         result.addProperty("kind", "matrix");
-        JsonObject metadata = Orchestrator.environmentMetadata();
+        final JsonObject metadata = Orchestrator.environmentMetadata();
         metadata.addProperty("extended", extended);
         metadata.addProperty("warmup", warmup);
         metadata.addProperty("measure", measure);
         metadata.addProperty("repetitions", Integer.parseInt(repetitions));
         result.add("metadata", metadata);
 
-        JsonArray cellArray = new JsonArray();
+        final JsonArray cellArray = new JsonArray();
         if (planOnly) {
             result.addProperty("status", "PLAN");
-            for (Cell cell : cells) {
+            for (final Cell cell : cells) {
                 cellArray.add(cellHeader(cell));
             }
         } else {
-            Path keystoreDir = Files.createTempDirectory("strand-load-matrix");
+            final Path keystoreDir = Files.createTempDirectory("strand-load-matrix");
             try {
-                String keystore = cells.stream().anyMatch(Cell::tls)
+                final String keystore = cells.stream().anyMatch(Cell::tls)
                         ? LoadTls.createKeystore(keystoreDir).toString()
                         : null;
-                for (Cell cell : cells) {
+                for (final Cell cell : cells) {
                     cellArray.add(runCell(cell, keystore));
                 }
             } finally {
@@ -160,12 +161,12 @@ final class Matrix {
         }
         result.add("cells", cellArray);
 
-        String json = GSON.toJson(result);
+        final String json = GSON.toJson(result);
         if (output == null) {
             out.println(json);
         } else {
-            Path path = Paths.get(output);
-            Path parent = path.toAbsolutePath().getParent();
+            final Path path = Paths.get(output);
+            final Path parent = path.toAbsolutePath().getParent();
             if (parent != null) {
                 Files.createDirectories(parent);
             }
@@ -176,8 +177,8 @@ final class Matrix {
         }
     }
 
-    private static JsonObject cellHeader(Cell cell) {
-        JsonObject json = new JsonObject();
+    private static JsonObject cellHeader(final Cell cell) {
+        final JsonObject json = new JsonObject();
         json.addProperty("transport", cell.transport());
         json.addProperty("tls", cell.tls());
         json.addProperty("connections", cell.connections());
@@ -185,9 +186,9 @@ final class Matrix {
         return json;
     }
 
-    private JsonObject runCell(Cell cell, String keystore)
+    private JsonObject runCell(final Cell cell, final String keystore)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        List<String> base = new ArrayList<>(List.of(
+        final List<String> base = new ArrayList<>(List.of(
                 "--transport",
                 cell.transport().startsWith("netty-") ? "netty" : cell.transport(),
                 "--connections",
@@ -211,31 +212,31 @@ final class Matrix {
         if (!cell.tls()) {
             base.add("--plaintext");
         }
-        JsonObject closed = new Orchestrator(RunConfig.parse(base), out, keystore).execute();
-        double saturation = closed.getAsJsonObject("summary")
+        final JsonObject closed = new Orchestrator(RunConfig.parse(base), out, keystore).execute();
+        final double saturation = closed.getAsJsonObject("summary")
                 .getAsJsonObject("throughputPerSecond")
                 .get("median")
                 .getAsDouble();
 
-        JsonObject open = new JsonObject();
-        for (String percent : new String[] {"50", "80"}) {
-            List<String> args = new ArrayList<>(base);
+        final JsonObject open = new JsonObject();
+        for (final String percent : new String[] {"50", "80"}) {
+            final List<String> args = new ArrayList<>(base);
             args.addAll(List.of(
                     "--load-model", "open", "--rate", percent + "%", "--saturation", Double.toString(saturation)));
             open.add(percent, scenario(new Orchestrator(RunConfig.parse(args), out, keystore).execute()));
         }
 
-        JsonObject json = cellHeader(cell);
-        JsonObject closedScenario = scenario(closed);
+        final JsonObject json = cellHeader(cell);
+        final JsonObject closedScenario = scenario(closed);
         json.add("closedLoop", closedScenario);
         json.add("openLoop", open);
         long errors = 0;
         long unknown = 0;
-        List<JsonObject> scenarios = new ArrayList<>(List.of(closedScenario));
+        final List<JsonObject> scenarios = new ArrayList<>(List.of(closedScenario));
         open.entrySet().forEach(e -> scenarios.add(e.getValue().getAsJsonObject()));
-        for (JsonObject scenario : scenarios) {
-            for (var run : scenario.getAsJsonArray("runs")) {
-                JsonObject measurement = run.getAsJsonObject().getAsJsonObject("measurement");
+        for (final JsonObject scenario : scenarios) {
+            for (final var run : scenario.getAsJsonArray("runs")) {
+                final JsonObject measurement = run.getAsJsonObject().getAsJsonObject("measurement");
                 errors += measurement.get("errors").getAsLong();
                 unknown += measurement.get("unknown").getAsLong();
             }
@@ -245,8 +246,8 @@ final class Matrix {
         return json;
     }
 
-    private static JsonObject scenario(JsonObject result) {
-        JsonObject json = new JsonObject();
+    private static JsonObject scenario(final JsonObject result) {
+        final JsonObject json = new JsonObject();
         json.add("config", result.getAsJsonObject("metadata").getAsJsonObject("config"));
         json.add("runs", result.getAsJsonArray("runs"));
         json.add("summary", result.getAsJsonObject("summary"));

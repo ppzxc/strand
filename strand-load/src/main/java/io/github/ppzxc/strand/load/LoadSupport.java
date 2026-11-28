@@ -31,12 +31,13 @@ final class LoadSupport {
 
     private LoadSupport() {}
 
-    static long maxFrameSize(int bodyBytes) {
+    static long maxFrameSize(final int bodyBytes) {
         return Math.max(65_536L, 2L * bodyBytes);
     }
 
-    static ResourceLimits limits(MinimumProgressSpace space, int connections, int inflight, int bodyBytes) {
-        long[] progress = {
+    static ResourceLimits limits(
+            final MinimumProgressSpace space, final int connections, final int inflight, final int bodyBytes) {
+        final long[] progress = {
             space.get(Resource.FRAME_ASSEMBLY_BYTES),
             space.get(Resource.CONTROL_OUTPUT_BYTES),
             space.get(Resource.RESULT_EVENT_BYTES),
@@ -44,12 +45,12 @@ final class LoadSupport {
             space.get(Resource.TLS_CIPHERTEXT_BYTES),
             space.get(Resource.TLS_CONTROL_BYTES)
         };
-        long requests = inflight;
-        long bodyBudget = requests * (bodyBytes + 1024L) * 2;
-        long preparationBytes = 1 << 16;
-        long observations = Math.max(64, 2L * inflight);
+        final long requests = inflight;
+        final long bodyBudget = requests * (bodyBytes + 1024L) * 2;
+        final long preparationBytes = 1 << 16;
+        final long observations = Math.max(64, 2L * inflight);
 
-        long owners = connections + 1L;
+        final long owners = connections + 1L;
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(requests, bodyBudget)
@@ -81,9 +82,9 @@ final class LoadSupport {
                 .build();
     }
 
-    static ExecutorService newExecutor(String name) {
+    static ExecutorService newExecutor(final String name) {
         return Executors.newCachedThreadPool(runnable -> {
-            Thread thread = new Thread(runnable, name);
+            final Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;
         });

@@ -24,8 +24,8 @@ class LoadCliTest {
         String err;
     }
 
-    private Outcome run(String... args) {
-        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(args));
+    private Outcome run(final String... args) {
+        final java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(args));
         if (!all.contains("--tls-on")) {
             all.add("--plaintext");
         } else {
@@ -34,16 +34,16 @@ class LoadCliTest {
         return execute(all.toArray(new String[0]));
     }
 
-    private Outcome runTls(String... args) {
-        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(args));
+    private Outcome runTls(final String... args) {
+        final java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(args));
         all.add("--tls-on");
         return run(all.toArray(new String[0]));
     }
 
-    private Outcome execute(String... args) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ByteArrayOutputStream err = new ByteArrayOutputStream();
-        Outcome outcome = new Outcome();
+    private Outcome execute(final String... args) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final ByteArrayOutputStream err = new ByteArrayOutputStream();
+        final Outcome outcome = new Outcome();
         outcome.exit = LoadCli.execute(
                 args,
                 new PrintStream(out, true, StandardCharsets.UTF_8),
@@ -53,18 +53,18 @@ class LoadCliTest {
         return outcome;
     }
 
-    private JsonObject readResult(Path file) throws Exception {
+    private JsonObject readResult(final Path file) throws Exception {
         return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
     }
 
-    private static JsonObject firstRun(JsonObject json) {
+    private static JsonObject firstRun(final JsonObject json) {
         return json.getAsJsonArray("runs").get(0).getAsJsonObject();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"missing", "empty", "not-a-number", "zero", "too-large"})
-    void invalidLoadgenPortIsReportedAsConfigurationError(String invalidPort) {
-        String[] args = invalidPort.equals("missing")
+    void invalidLoadgenPortIsReportedAsConfigurationError(final String invalidPort) {
+        final String[] args = invalidPort.equals("missing")
                 ? new String[] {"loadgen"}
                 : invalidPort.equals("empty")
                         ? new String[] {"loadgen", "--port"}
@@ -74,7 +74,7 @@ class LoadCliTest {
                             invalidPort.equals("not-a-number") ? "abc" : invalidPort.equals("zero") ? "0" : "65536"
                         };
 
-        Outcome outcome = execute(args);
+        final Outcome outcome = execute(args);
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("설정 오류", "--port");
@@ -82,10 +82,10 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(String transport) throws Exception {
-        Path result = dir.resolve("result.json");
+    void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(final String transport) throws Exception {
+        final Path result = dir.resolve("result.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--transport",
                 transport,
@@ -103,15 +103,15 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.get("schemaVersion").getAsInt()).isEqualTo(1);
         assertThat(json.get("status").getAsString()).isEqualTo("OK");
-        JsonObject metadata = json.getAsJsonObject("metadata");
+        final JsonObject metadata = json.getAsJsonObject("metadata");
         assertThat(metadata.get("jdk").getAsString()).isNotBlank();
         assertThat(metadata.get("os").getAsString()).isNotBlank();
         assertThat(metadata.get("cores").getAsInt()).isPositive();
         assertThat(metadata.has("gitSha")).isTrue();
-        JsonObject config = metadata.getAsJsonObject("config");
+        final JsonObject config = metadata.getAsJsonObject("config");
         assertThat(config.get("transport").getAsString()).isEqualTo(transport);
 
         assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("nio");
@@ -120,8 +120,8 @@ class LoadCliTest {
         assertThat(config.get("loadModel").getAsString()).isEqualTo("closed-loop");
         assertThat(config.get("tls").getAsBoolean()).isFalse();
 
-        JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
-        long requests = measurement.get("requests").getAsLong();
+        final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
+        final long requests = measurement.get("requests").getAsLong();
         assertThat(requests).isPositive();
         assertThat(measurement.get("responses").getAsLong()).isEqualTo(requests);
         assertThat(measurement.get("errors").getAsLong()).isZero();
@@ -131,15 +131,15 @@ class LoadCliTest {
 
     @Test
     void processesAreGoneAfterTheRun() throws Exception {
-        Path result = dir.resolve("result.json");
+        final Path result = dir.resolve("result.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run", "--warmup", "200ms", "--measure", "500ms", "--repetitions", "1", "--output", result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject processes = firstRun(readResult(result)).getAsJsonObject("processes");
-        for (String role : new String[] {"server", "loadgen"}) {
-            long pid = processes.get(role).getAsLong();
+        final JsonObject processes = firstRun(readResult(result)).getAsJsonObject("processes");
+        for (final String role : new String[] {"server", "loadgen"}) {
+            final long pid = processes.get(role).getAsLong();
             assertThat(ProcessHandle.of(pid).filter(ProcessHandle::isAlive))
                     .as(role + " pid " + pid)
                     .isEmpty();
@@ -148,9 +148,9 @@ class LoadCliTest {
 
     @Test
     void invalidConfigurationFailsBeforeAnyProcessStarts() {
-        Path result = dir.resolve("result.json");
+        final Path result = dir.resolve("result.json");
 
-        Outcome outcome = run("run", "--connections", "0", "--output", result.toString());
+        final Outcome outcome = run("run", "--connections", "0", "--output", result.toString());
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--connections");
@@ -159,7 +159,7 @@ class LoadCliTest {
 
     @Test
     void unknownTransportFailsWithAClearMessage() {
-        Outcome outcome = run("run", "--transport", "carrier-pigeon");
+        final Outcome outcome = run("run", "--transport", "carrier-pigeon");
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--transport").contains("carrier-pigeon");
@@ -167,7 +167,7 @@ class LoadCliTest {
 
     @Test
     void unknownOptionFailsWithAClearMessage() {
-        Outcome outcome = run("run", "--no-such-option", "1");
+        final Outcome outcome = run("run", "--no-such-option", "1");
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--no-such-option");
@@ -175,9 +175,9 @@ class LoadCliTest {
 
     @Test
     void abnormalServerExitFailsTheWholeRunAndLeavesNoPartialResult() {
-        Path result = dir.resolve("result.json");
+        final Path result = dir.resolve("result.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--warmup",
                 "300ms",
@@ -193,9 +193,9 @@ class LoadCliTest {
         assertThat(result).doesNotExist();
     }
 
-    private JsonObject openRun(String... extra) throws Exception {
-        Path result = dir.resolve("open.json");
-        java.util.List<String> args = new java.util.ArrayList<>(java.util.List.of(
+    private JsonObject openRun(final String... extra) throws Exception {
+        final Path result = dir.resolve("open.json");
+        final java.util.List<String> args = new java.util.ArrayList<>(java.util.List.of(
                 "run",
                 "--load-model",
                 "open",
@@ -210,12 +210,12 @@ class LoadCliTest {
                 "--output",
                 result.toString()));
         args.addAll(java.util.Arrays.asList(extra));
-        Outcome outcome = run(args.toArray(new String[0]));
+        final Outcome outcome = run(args.toArray(new String[0]));
         assertThat(outcome.exit).as(outcome.err).isZero();
         return readResult(result);
     }
 
-    private static double latencyMicros(JsonObject run, String percentile) {
+    private static double latencyMicros(final JsonObject run, final String percentile) {
         return run.getAsJsonObject("measurement")
                 .getAsJsonObject("latencyMicros")
                 .get(percentile)
@@ -224,18 +224,18 @@ class LoadCliTest {
 
     @Test
     void openLoopReportsPercentilesAndKeepsTheScheduledRate() throws Exception {
-        JsonObject json = openRun();
+        final JsonObject json = openRun();
 
         assertThat(json.getAsJsonObject("metadata")
                         .getAsJsonObject("config")
                         .get("loadModel")
                         .getAsString())
                 .isEqualTo("open-loop");
-        JsonObject run = firstRun(json);
+        final JsonObject run = firstRun(json);
         assertThat(latencyMicros(run, "p50")).isPositive();
         assertThat(latencyMicros(run, "p99")).isGreaterThanOrEqualTo(latencyMicros(run, "p50"));
         assertThat(latencyMicros(run, "p999")).isGreaterThanOrEqualTo(latencyMicros(run, "p99"));
-        JsonObject measurement = run.getAsJsonObject("measurement");
+        final JsonObject measurement = run.getAsJsonObject("measurement");
         assertThat(measurement.get("errors").getAsLong()).isZero();
         assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
@@ -245,7 +245,7 @@ class LoadCliTest {
 
     @Test
     void openLoopP99ReflectsInjectedServerDelay() throws Exception {
-        JsonObject delayed = openRun("--server-delay", "100ms");
+        final JsonObject delayed = openRun("--server-delay", "100ms");
 
         assertThat(latencyMicros(firstRun(delayed), "p99")).isGreaterThanOrEqualTo(95_000);
         assertThat(firstRun(delayed)
@@ -257,9 +257,9 @@ class LoadCliTest {
 
     @Test
     void repetitionsAreSummarizedAsMedianAndRange() throws Exception {
-        Path result = dir.resolve("reps.json");
+        final Path result = dir.resolve("reps.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--load-model",
                 "open",
@@ -275,9 +275,9 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.getAsJsonArray("runs")).hasSize(3);
-        JsonObject p99 =
+        final JsonObject p99 =
                 json.getAsJsonObject("summary").getAsJsonObject("latencyMicros").getAsJsonObject("p99");
         assertThat(p99.get("min").getAsDouble())
                 .isLessThanOrEqualTo(p99.get("median").getAsDouble());
@@ -291,10 +291,10 @@ class LoadCliTest {
 
     @Test
     void rateAsPercentOfSaturationIsResolvedFromAClosedLoopRun() throws Exception {
-        JsonObject json = openRun("--rate", "50%");
+        final JsonObject json = openRun("--rate", "50%");
 
-        JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
-        double saturation = config.get("saturationThroughputPerSecond").getAsDouble();
+        final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
+        final double saturation = config.get("saturationThroughputPerSecond").getAsDouble();
         assertThat(saturation).isPositive();
         assertThat(config.get("rateTargetPerSecond").getAsDouble())
                 .isCloseTo(saturation * 0.5, org.assertj.core.data.Offset.offset(1.0));
@@ -303,7 +303,7 @@ class LoadCliTest {
     @Test
     void generatorThatCannotKeepTheScheduleIsFlagged() throws Exception {
 
-        JsonObject json = openRun("--rate", "50000000");
+        final JsonObject json = openRun("--rate", "50000000");
 
         assertThat(firstRun(json)
                         .getAsJsonObject("measurement")
@@ -314,7 +314,7 @@ class LoadCliTest {
 
     @Test
     void openLoopWithoutRateIsAConfigurationError() {
-        Outcome outcome = run("run", "--load-model", "open");
+        final Outcome outcome = run("run", "--load-model", "open");
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--rate");
@@ -322,10 +322,10 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(String transport) throws Exception {
-        Path result = dir.resolve("tls-" + transport + ".json");
+    void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(final String transport) throws Exception {
+        final Path result = dir.resolve("tls-" + transport + ".json");
 
-        Outcome outcome = runTls(
+        final Outcome outcome = runTls(
                 "run",
                 "--transport",
                 transport,
@@ -339,53 +339,53 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
-        JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
+        final JsonObject json = readResult(result);
+        final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
         assertThat(config.get("tls").getAsBoolean()).isTrue();
-        JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
+        final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
         assertThat(measurement.get("errors").getAsLong()).isZero();
         assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
 
-        JsonObject negotiated = measurement.getAsJsonObject("negotiatedTls");
+        final JsonObject negotiated = measurement.getAsJsonObject("negotiatedTls");
         assertThat(negotiated.get("protocol").getAsString()).isEqualTo("TLSv1.3");
         assertThat(negotiated.get("cipherSuite").getAsString()).isEqualTo("TLS_AES_128_GCM_SHA256");
     }
 
     @Test
     void plaintextIsMarkedAsAHarnessOnlyControl() throws Exception {
-        Path result = dir.resolve("plain.json");
+        final Path result = dir.resolve("plain.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run", "--warmup", "100ms", "--measure", "500ms", "--repetitions", "1", "--output", result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject config = readResult(result).getAsJsonObject("metadata").getAsJsonObject("config");
+        final JsonObject config = readResult(result).getAsJsonObject("metadata").getAsJsonObject("config");
         assertThat(config.get("tls").getAsBoolean()).isFalse();
         assertThat(config.get("plaintextControl").getAsBoolean()).isTrue();
         assertThat(firstRun(readResult(result)).getAsJsonObject("measurement").has("negotiatedTls"))
                 .isFalse();
     }
 
-    private JsonObject plan(String... extra) throws Exception {
-        Path result = dir.resolve("plan.json");
-        java.util.List<String> args =
+    private JsonObject plan(final String... extra) throws Exception {
+        final Path result = dir.resolve("plan.json");
+        final java.util.List<String> args =
                 new java.util.ArrayList<>(java.util.List.of("matrix", "--plan", "--output", result.toString()));
         args.addAll(java.util.Arrays.asList(extra));
-        Outcome outcome = execute(args.toArray(new String[0]));
+        final Outcome outcome = execute(args.toArray(new String[0]));
         assertThat(outcome.exit).as(outcome.err).isZero();
         return readResult(result);
     }
 
     @Test
     void coreMatrixPlanIsTheEightTlsCells() throws Exception {
-        JsonObject json = plan();
+        final JsonObject json = plan();
 
-        com.google.gson.JsonArray cells = json.getAsJsonArray("cells");
+        final com.google.gson.JsonArray cells = json.getAsJsonArray("cells");
         assertThat(cells).hasSize(8);
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (com.google.gson.JsonElement element : cells) {
-            JsonObject cell = element.getAsJsonObject();
+        final java.util.Set<String> seen = new java.util.HashSet<>();
+        for (final com.google.gson.JsonElement element : cells) {
+            final JsonObject cell = element.getAsJsonObject();
             assertThat(cell.get("tls").getAsBoolean()).isTrue();
             seen.add(cell.get("transport").getAsString() + "/"
                     + cell.get("connections").getAsInt() + "/"
@@ -405,13 +405,13 @@ class LoadCliTest {
 
     @Test
     void extendedMatrixAddsThousandConnectionsLargeBodiesAndPlaintext() throws Exception {
-        JsonObject json = plan("--extended");
+        final JsonObject json = plan("--extended");
 
         boolean thousand = false;
         boolean large = false;
         boolean plaintext = false;
-        for (com.google.gson.JsonElement element : json.getAsJsonArray("cells")) {
-            JsonObject cell = element.getAsJsonObject();
+        for (final com.google.gson.JsonElement element : json.getAsJsonArray("cells")) {
+            final JsonObject cell = element.getAsJsonObject();
             thousand |= cell.get("connections").getAsInt() == 1000;
             large |= cell.get("bodyBytes").getAsInt() == 65536;
             plaintext |= !cell.get("tls").getAsBoolean();
@@ -422,9 +422,9 @@ class LoadCliTest {
 
     @Test
     void matrixRunProducesCellsWithMedianRangeErrorsAndATableFromTheJson() throws Exception {
-        Path result = dir.resolve("matrix.json");
+        final Path result = dir.resolve("matrix.json");
 
-        Outcome outcome = execute(
+        final Outcome outcome = execute(
                 "matrix",
                 "--connections-list",
                 "1",
@@ -440,14 +440,14 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.get("status").getAsString()).isEqualTo("OK");
         assertThat(json.getAsJsonObject("metadata").get("jdk").getAsString()).isNotBlank();
-        com.google.gson.JsonArray cells = json.getAsJsonArray("cells");
+        final com.google.gson.JsonArray cells = json.getAsJsonArray("cells");
         assertThat(cells).hasSize(2);
-        for (com.google.gson.JsonElement element : cells) {
-            JsonObject cell = element.getAsJsonObject();
-            JsonObject closed = cell.getAsJsonObject("closedLoop");
+        for (final com.google.gson.JsonElement element : cells) {
+            final JsonObject cell = element.getAsJsonObject();
+            final JsonObject closed = cell.getAsJsonObject("closedLoop");
             assertThat(closed.getAsJsonObject("summary")
                             .getAsJsonObject("throughputPerSecond")
                             .has("median"))
@@ -456,7 +456,7 @@ class LoadCliTest {
                             .getAsJsonObject("throughputPerSecond")
                             .has("min"))
                     .isTrue();
-            JsonObject open = cell.getAsJsonObject("openLoop");
+            final JsonObject open = cell.getAsJsonObject("openLoop");
             assertThat(open.has("50") && open.has("80")).isTrue();
             assertThat(open.getAsJsonObject("50")
                             .getAsJsonObject("config")
@@ -467,14 +467,15 @@ class LoadCliTest {
             assertThat(cell.has("unknown")).isTrue();
         }
 
-        Outcome table = execute("table", "--input", result.toString());
+        final Outcome table = execute("table", "--input", result.toString());
         assertThat(table.exit).as(table.err).isZero();
         assertThat(table.out).contains("| transport").contains("nio").contains("netty");
     }
 
     @Test
     void tableOfAMissingFileFailsWithAClearMessage() {
-        Outcome outcome = execute("table", "--input", dir.resolve("absent.json").toString());
+        final Outcome outcome =
+                execute("table", "--input", dir.resolve("absent.json").toString());
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("absent.json");
@@ -482,10 +483,10 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void resultCarriesResourceUsageNextToThroughput(String transport) throws Exception {
-        Path result = dir.resolve("resources.json");
+    void resultCarriesResourceUsageNextToThroughput(final String transport) throws Exception {
+        final Path result = dir.resolve("resources.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--transport",
                 transport,
@@ -499,11 +500,11 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject measurement = firstRun(readResult(result)).getAsJsonObject("measurement");
+        final JsonObject measurement = firstRun(readResult(result)).getAsJsonObject("measurement");
         assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
-        JsonObject resources = measurement.getAsJsonObject("resources");
-        for (String role : new String[] {"server", "loadgen"}) {
-            JsonObject r = resources.getAsJsonObject(role);
+        final JsonObject resources = measurement.getAsJsonObject("resources");
+        for (final String role : new String[] {"server", "loadgen"}) {
+            final JsonObject r = resources.getAsJsonObject(role);
             assertThat(r.get("cpuSeconds").getAsDouble()).as(role + " cpu").isPositive();
             assertThat(r.get("cpuCores").getAsDouble()).isPositive();
             assertThat(r.get("rssBytes").getAsLong()).as(role + " rss").isPositive();
@@ -517,10 +518,10 @@ class LoadCliTest {
 
     @Test
     void jfrOptionRecordsBothProcesses() throws Exception {
-        Path result = dir.resolve("jfr.json");
-        Path profiles = dir.resolve("profiles");
+        final Path result = dir.resolve("jfr.json");
+        final Path profiles = dir.resolve("profiles");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--warmup",
                 "200ms",
@@ -536,7 +537,7 @@ class LoadCliTest {
 
         assertThat(outcome.exit).as(outcome.err).isZero();
         try (var files = Files.list(profiles)) {
-            java.util.List<String> names =
+            final java.util.List<String> names =
                     files.map(p -> p.getFileName().toString()).toList();
             assertThat(names).anyMatch(n -> n.startsWith("server-") && n.endsWith(".jfr"));
             assertThat(names).anyMatch(n -> n.startsWith("loadgen-") && n.endsWith(".jfr"));
@@ -545,7 +546,7 @@ class LoadCliTest {
 
     @Test
     void missingAsyncProfilerLibraryFailsWithAClearMessage() {
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run", "--async-profiler", dir.resolve("libasyncProfiler.so").toString());
 
         assertThat(outcome.exit).isEqualTo(2);
@@ -554,10 +555,10 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(String transport) throws Exception {
-        Path result = dir.resolve("stall-" + transport + ".json");
+    void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(final String transport) throws Exception {
+        final Path result = dir.resolve("stall-" + transport + ".json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "stall",
                 "--transport",
                 transport,
@@ -571,16 +572,16 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.get("kind").getAsString()).isEqualTo("write-stall");
-        JsonObject stall = json.getAsJsonObject("stall");
+        final JsonObject stall = json.getAsJsonObject("stall");
         assertThat(stall.get("detected").getAsBoolean()).isTrue();
 
         assertThat(stall.get("detectionMillis").getAsLong()).isBetween(1L, 30_000L);
-        JsonObject close = stall.getAsJsonObject("close");
+        final JsonObject close = stall.getAsJsonObject("close");
         assertThat(close.get("kind").getAsString()).isNotBlank();
         assertThat(close.has("cause")).isTrue();
-        JsonObject memory = stall.getAsJsonObject("memory");
+        final JsonObject memory = stall.getAsJsonObject("memory");
         assertThat(memory.get("baselineRssBytes").getAsLong()).isPositive();
         assertThat(memory.get("peakRssBytes").getAsLong())
                 .isGreaterThanOrEqualTo(memory.get("baselineRssBytes").getAsLong());
@@ -590,7 +591,7 @@ class LoadCliTest {
     @Test
     void stallScenarioFailsWhenTheStalledPeerIsNeverDetected() {
 
-        Outcome outcome = run("stall", "--idle-ping", "0s", "--ack-timeout", "1s", "--max-wait", "4s");
+        final Outcome outcome = run("stall", "--idle-ping", "0s", "--ack-timeout", "1s", "--max-wait", "4s");
 
         assertThat(outcome.exit).isEqualTo(1);
         assertThat(outcome.err).contains("감지");
@@ -598,8 +599,8 @@ class LoadCliTest {
 
     @Test
     void soakDefaultsToOneHourAndLongSelectsEightHours() throws Exception {
-        Path normal = dir.resolve("soak-plan.json");
-        Path longer = dir.resolve("soak-plan-long.json");
+        final Path normal = dir.resolve("soak-plan.json");
+        final Path longer = dir.resolve("soak-plan-long.json");
 
         assertThat(execute("soak", "--plan", "--output", normal.toString()).exit)
                 .isZero();
@@ -620,10 +621,10 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void soakRecordsResourceTrendsAndLeakCount(String transport) throws Exception {
-        Path result = dir.resolve("soak-" + transport + ".json");
+    void soakRecordsResourceTrendsAndLeakCount(final String transport) throws Exception {
+        final Path result = dir.resolve("soak-" + transport + ".json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "soak",
                 "--transport",
                 transport,
@@ -639,12 +640,13 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.get("kind").getAsString()).isEqualTo("soak");
-        for (String role : new String[] {"server", "loadgen"}) {
-            com.google.gson.JsonArray series = json.getAsJsonObject("series").getAsJsonArray(role);
+        for (final String role : new String[] {"server", "loadgen"}) {
+            final com.google.gson.JsonArray series =
+                    json.getAsJsonObject("series").getAsJsonArray(role);
             assertThat(series.size()).as(role + " samples").isGreaterThanOrEqualTo(4);
-            JsonObject last = series.get(series.size() - 1).getAsJsonObject();
+            final JsonObject last = series.get(series.size() - 1).getAsJsonObject();
             assertThat(last.get("rssBytes").getAsLong()).isPositive();
             assertThat(last.get("threads").getAsInt()).isPositive();
             assertThat(last.get("tSeconds").getAsDouble()).isGreaterThan(3.0);
@@ -658,10 +660,10 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"tcp", "websocket"})
-    void nettyBindingsRunWithANettyClientAndRecordTheBinding(String binding) throws Exception {
-        Path result = dir.resolve("binding-" + binding + ".json");
+    void nettyBindingsRunWithANettyClientAndRecordTheBinding(final String binding) throws Exception {
+        final Path result = dir.resolve("binding-" + binding + ".json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--transport",
                 "netty",
@@ -679,11 +681,11 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
-        JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
+        final JsonObject json = readResult(result);
+        final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
         assertThat(config.get("binding").getAsString()).isEqualTo(binding);
         assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("netty");
-        JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
+        final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
         assertThat(measurement.get("errors").getAsLong()).isZero();
         assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
@@ -692,7 +694,7 @@ class LoadCliTest {
 
     @Test
     void websocketBindingNeedsNettyOnBothSides() {
-        Outcome outcome = run("run", "--transport", "nio", "--binding", "websocket");
+        final Outcome outcome = run("run", "--transport", "nio", "--binding", "websocket");
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--binding");
@@ -700,9 +702,9 @@ class LoadCliTest {
 
     @Test
     void tcpAndWebSocketBindingsComeOutInTheSameSchema() throws Exception {
-        Path result = dir.resolve("bindings.json");
+        final Path result = dir.resolve("bindings.json");
 
-        Outcome outcome = execute(
+        final Outcome outcome = execute(
                 "matrix",
                 "--transports",
                 "netty-tcp,netty-ws",
@@ -720,10 +722,10 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        com.google.gson.JsonArray cells = readResult(result).getAsJsonArray("cells");
+        final com.google.gson.JsonArray cells = readResult(result).getAsJsonArray("cells");
         assertThat(cells).hasSize(2);
-        JsonObject tcp = cells.get(0).getAsJsonObject();
-        JsonObject ws = cells.get(1).getAsJsonObject();
+        final JsonObject tcp = cells.get(0).getAsJsonObject();
+        final JsonObject ws = cells.get(1).getAsJsonObject();
         assertThat(tcp.get("transport").getAsString()).isEqualTo("netty-tcp");
         assertThat(ws.get("transport").getAsString()).isEqualTo("netty-ws");
         assertThat(ws.keySet()).isEqualTo(tcp.keySet());
@@ -736,11 +738,11 @@ class LoadCliTest {
 
     @Test
     void tableOfAPlanFileIsAConfigurationError() throws Exception {
-        Path plan = dir.resolve("plan-for-table.json");
+        final Path plan = dir.resolve("plan-for-table.json");
         assertThat(execute("matrix", "--plan", "--output", plan.toString()).exit)
                 .isZero();
 
-        Outcome outcome = execute("table", "--input", plan.toString());
+        final Outcome outcome = execute("table", "--input", plan.toString());
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("status");

@@ -36,7 +36,7 @@ final class LoadGenRole {
     private final ExecutorService executor = LoadSupport.newExecutor("strand-load-client");
     private final java.util.concurrent.ScheduledExecutorService retry =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor(runnable -> {
-                Thread thread = new Thread(runnable, "strand-load-client-retry");
+                final Thread thread = new Thread(runnable, "strand-load-client-retry");
                 thread.setDaemon(true);
                 return thread;
             });
@@ -70,29 +70,29 @@ final class LoadGenRole {
     private volatile boolean sampling;
     private volatile int phase = WARMUP;
 
-    private LoadGenRole(RunConfig config) {
+    private LoadGenRole(final RunConfig config) {
         this.config = config;
         this.body = new byte[config.bodyBytes];
         this.echo = Request.of(LoadSupport.ECHO_TYPE, body);
     }
 
-    static int run(RunConfig config, int port, PrintStream out) throws Exception {
-        LoadGenRole role = new LoadGenRole(config);
+    static int run(final RunConfig config, final int port, final PrintStream out) throws Exception {
+        final LoadGenRole role = new LoadGenRole(config);
         role.control = out;
         return role.execute(port, out);
     }
 
-    private int execute(int port, PrintStream out) throws Exception {
-        javax.net.ssl.SSLContext tlsContext =
+    private int execute(final int port, final PrintStream out) throws Exception {
+        final javax.net.ssl.SSLContext tlsContext =
                 config.tls ? LoadTls.clientContext(java.nio.file.Paths.get(config.keystore)) : null;
-        InetSocketAddress address = new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
-        JsonObject negotiated = config.tls ? probeTls(tlsContext, address) : null;
-        ClientSide clientSide = config.loadgenTransport.equals("netty")
+        final InetSocketAddress address = new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
+        final JsonObject negotiated = config.tls ? probeTls(tlsContext, address) : null;
+        final ClientSide clientSide = config.loadgenTransport.equals("netty")
                 ? new NettyClientSide(config, executor, tlsContext)
                 : new NioClientSide(config, executor, tlsContext);
-        List<LoadConnection> connections = new ArrayList<>();
+        final List<LoadConnection> connections = new ArrayList<>();
         for (int i = 0; i < config.connections; i++) {
-            LoadConnection connection = clientSide.connect(address);
+            final LoadConnection connection = clientSide.connect(address);
             awaitServerReady(connection);
             connections.add(connection);
         }
@@ -110,9 +110,9 @@ final class LoadGenRole {
         }
         final Measurement measurement =
                 config.openLoop ? runOpen(connections) : new Measurement(runClosed(connections), false);
-        JsonObject resources = ResourceSampler.delta(resourceStart, resourceEnd);
+        final JsonObject resources = ResourceSampler.delta(resourceStart, resourceEnd);
 
-        JsonObject result = new JsonObject();
+        final JsonObject result = new JsonObject();
         result.addProperty("requests", sent.get());
         result.addProperty("responses", responded.get());
         result.addProperty("windowResponses", respondedInWindow.get());
@@ -122,7 +122,7 @@ final class LoadGenRole {
         result.addProperty("measureNanos", measurement.measureNanos());
         result.add("resources", resources);
         if (config.soak) {
-            com.google.gson.JsonArray samples = new com.google.gson.JsonArray();
+            final com.google.gson.JsonArray samples = new com.google.gson.JsonArray();
             synchronized (soakSamples) {
                 soakSamples.forEach(samples::add);
             }
@@ -131,7 +131,7 @@ final class LoadGenRole {
         if (negotiated != null) {
             result.add("tls", negotiated);
         }
-        JsonObject latencyMicros = new JsonObject();
+        final JsonObject latencyMicros = new JsonObject();
         latencyMicros.addProperty("p50", latency.getValueAtPercentile(50.0));
         latencyMicros.addProperty("p99", latency.getValueAtPercentile(99.0));
         latencyMicros.addProperty("p999", latency.getValueAtPercentile(99.9));
@@ -140,14 +140,14 @@ final class LoadGenRole {
         result.add("latencyMicros", latencyMicros);
 
         result.addProperty("latencyBasis", config.openLoop ? "scheduled" : "send");
-        long lagP99 = sendLag.getValueAtPercentile(99.0);
+        final long lagP99 = sendLag.getValueAtPercentile(99.0);
         result.addProperty("sendLagP99Micros", lagP99);
         result.addProperty(
                 "loadgenBottleneck", config.openLoop && (measurement.gaveUp() || lagP99 > BOTTLENECK_LAG_MICROS));
         out.println(result);
         out.flush();
 
-        for (LoadConnection connection : connections) {
+        for (final LoadConnection connection : connections) {
             connection.close();
         }
         clientSide.shutdown();
@@ -155,16 +155,17 @@ final class LoadGenRole {
         return 0;
     }
 
-    private static JsonObject probeTls(javax.net.ssl.SSLContext context, InetSocketAddress address) throws Exception {
+    private static JsonObject probeTls(final javax.net.ssl.SSLContext context, final InetSocketAddress address)
+            throws Exception {
         try (javax.net.ssl.SSLSocket socket = (javax.net.ssl.SSLSocket)
                 context.getSocketFactory().createSocket(address.getAddress(), address.getPort())) {
-            javax.net.ssl.SSLParameters parameters = socket.getSSLParameters();
+            final javax.net.ssl.SSLParameters parameters = socket.getSSLParameters();
             parameters.setApplicationProtocols(new String[] {LoadTls.ALPN});
             socket.setSSLParameters(parameters);
             socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(LoadSupport.WAIT_SECONDS));
             socket.startHandshake();
-            javax.net.ssl.SSLSession session = socket.getSession();
-            JsonObject tls = new JsonObject();
+            final javax.net.ssl.SSLSession session = socket.getSession();
+            final JsonObject tls = new JsonObject();
             tls.addProperty("protocol", session.getProtocol());
             tls.addProperty("cipherSuite", session.getCipherSuite());
             tls.addProperty("alpn", socket.getApplicationProtocol());
@@ -188,7 +189,7 @@ final class LoadGenRole {
         control.flush();
     }
 
-    private int runStalledPeer(LoadConnection connection, PrintStream out) throws Exception {
+    private int runStalledPeer(final LoadConnection connection, final PrintStream out) throws Exception {
         connection
                 .request(Request.of(LoadSupport.STALL_TYPE, new byte[0]))
                 .result()
@@ -197,7 +198,7 @@ final class LoadGenRole {
                 .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
         out.println("PEER_READY");
         out.flush();
-        byte[] buffer = new byte[64];
+        final byte[] buffer = new byte[64];
         while (System.in.read(buffer) >= 0) {}
 
         return 0;
@@ -205,7 +206,7 @@ final class LoadGenRole {
 
     private void startSoakSampler() {
         sampling = true;
-        Thread thread = new Thread(() -> {
+        final Thread thread = new Thread(() -> {
             while (sampling) {
                 try {
                     soakSamples.add(ResourceSampler.sample());
@@ -219,21 +220,21 @@ final class LoadGenRole {
         thread.start();
     }
 
-    private long runClosed(List<LoadConnection> connections) throws Exception {
-        for (LoadConnection connection : connections) {
+    private long runClosed(final List<LoadConnection> connections) throws Exception {
+        for (final LoadConnection connection : connections) {
             for (int i = 0; i < config.inflight; i++) {
                 send(connection, System.nanoTime());
             }
         }
         sleep(config.warmup);
-        long measureStart = System.nanoTime();
+        final long measureStart = System.nanoTime();
         windowStart = measureStart;
         markMeasureStart();
         phase = MEASURE;
         sleep(config.measure);
-        long measureEnd = System.nanoTime();
+        final long measureEnd = System.nanoTime();
         windowEnd = measureEnd;
-        long measureNanos = measureEnd - measureStart;
+        final long measureNanos = measureEnd - measureStart;
         markMeasureEnd();
         phase = DRAIN;
         stopped.set(true);
@@ -241,17 +242,17 @@ final class LoadGenRole {
         return measureNanos;
     }
 
-    private Measurement runOpen(List<LoadConnection> connections) throws Exception {
-        double intervalNanos = 1e9 / config.rate;
-        long start = System.nanoTime();
-        long warmupEnd = start + config.warmup.toNanos();
+    private Measurement runOpen(final List<LoadConnection> connections) throws Exception {
+        final double intervalNanos = 1e9 / config.rate;
+        final long start = System.nanoTime();
+        final long warmupEnd = start + config.warmup.toNanos();
         long measureEnd = warmupEnd + config.measure.toNanos();
-        long measureBegin = warmupEnd;
+        final long measureBegin = warmupEnd;
         boolean gaveUp = false;
         windowStart = measureBegin;
         windowEnd = measureEnd;
         for (long i = 0; ; i++) {
-            long intended = start + (long) (i * intervalNanos);
+            final long intended = start + (long) (i * intervalNanos);
             if (intended >= measureEnd) {
                 break;
             }
@@ -263,14 +264,14 @@ final class LoadGenRole {
                 break;
             }
             while ((now = System.nanoTime()) < intended) {
-                long remaining = intended - now;
+                final long remaining = intended - now;
                 if (remaining > 200_000) {
                     LockSupport.parkNanos(remaining - 100_000);
                 } else {
                     Thread.onSpinWait();
                 }
             }
-            int next = intended < warmupEnd ? WARMUP : MEASURE;
+            final int next = intended < warmupEnd ? WARMUP : MEASURE;
             if (next == MEASURE && phase != MEASURE) {
                 markMeasureStart();
             }
@@ -290,12 +291,12 @@ final class LoadGenRole {
 
     private record Measurement(long measureNanos, boolean gaveUp) {}
 
-    private void awaitServerReady(LoadConnection connection) throws Exception {
-        long limit =
+    private void awaitServerReady(final LoadConnection connection) throws Exception {
+        final long limit =
                 System.nanoTime() + Duration.ofSeconds(LoadSupport.WAIT_SECONDS).toNanos();
         long pauseMillis = 5;
         while (true) {
-            RequestResult result = connection
+            final RequestResult result = connection
                     .request(
                             Request.of(LoadSupport.ECHO_TYPE, body),
                             RequestOptions.deadlineAfter(LoadSupport.PREPARATION_DEADLINE))
@@ -303,7 +304,8 @@ final class LoadGenRole {
                     .toCompletionStage(executor)
                     .toCompletableFuture()
                     .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-            boolean refused = result.status() == Status.UNAVAILABLE && result.certainty() == Certainty.NOT_PROCESSED;
+            final boolean refused =
+                    result.status() == Status.UNAVAILABLE && result.certainty() == Certainty.NOT_PROCESSED;
             if (!refused) {
                 return;
             }
@@ -315,11 +317,11 @@ final class LoadGenRole {
         }
     }
 
-    private void send(LoadConnection connection, long intended) {
+    private void send(final LoadConnection connection, final long intended) {
         if (stopped.get()) {
             return;
         }
-        int tag = phase;
+        final int tag = phase;
         outstanding.incrementAndGet();
         if (tag == MEASURE) {
             sent.incrementAndGet();
@@ -327,22 +329,22 @@ final class LoadGenRole {
                 sendLag.recordValue(Math.max(0, (System.nanoTime() - intended) / 1_000));
             }
         }
-        java.util.concurrent.atomic.AtomicBoolean completed = new java.util.concurrent.atomic.AtomicBoolean();
-        io.github.ppzxc.strand.api.Observation observation = connection
+        final java.util.concurrent.atomic.AtomicBoolean completed = new java.util.concurrent.atomic.AtomicBoolean();
+        final io.github.ppzxc.strand.api.Observation observation = connection
                 .request(echo)
                 .result()
                 .observe(result -> {
                     if (!completed.compareAndSet(false, true)) {
                         return;
                     }
-                    long done = System.nanoTime();
+                    final long done = System.nanoTime();
                     if (tag == MEASURE && classify(result)) {
                         if (inMeasurementWindow(done, windowStart, windowEnd)) {
                             respondedInWindow.incrementAndGet();
                         }
                         latency.recordValue(Math.max(0, (done - intended) / 1_000));
                     }
-                    boolean failed = result.certainty() != Certainty.RESPONSE || result.status() != Status.OK;
+                    final boolean failed = result.certainty() != Certainty.RESPONSE || result.status() != Status.OK;
                     outstanding.decrementAndGet();
                     if (!config.openLoop && !stopped.get()) {
 
@@ -366,11 +368,11 @@ final class LoadGenRole {
         });
     }
 
-    static boolean inMeasurementWindow(long completedAt, long start, long end) {
+    static boolean inMeasurementWindow(final long completedAt, final long start, final long end) {
         return completedAt >= start && completedAt < end;
     }
 
-    private boolean classify(RequestResult result) {
+    private boolean classify(final RequestResult result) {
         if (result.certainty() == Certainty.UNKNOWN) {
             unknown.incrementAndGet();
             return false;
@@ -386,14 +388,14 @@ final class LoadGenRole {
     }
 
     private void drain() throws InterruptedException {
-        long limit =
+        final long limit =
                 System.nanoTime() + Duration.ofSeconds(LoadSupport.WAIT_SECONDS).toNanos();
         while (outstanding.get() > 0 && System.nanoTime() < limit) {
             Thread.sleep(5);
         }
     }
 
-    private static void sleep(Duration duration) throws InterruptedException {
+    private static void sleep(final Duration duration) throws InterruptedException {
         if (!duration.isZero()) {
             Thread.sleep(duration.toMillis());
         }
@@ -413,16 +415,17 @@ final class LoadGenRole {
         void shutdown() throws Exception;
     }
 
-    private static ResourceLimits clientLimits(RunConfig config, MinimumProgressSpace space) {
+    private static ResourceLimits clientLimits(final RunConfig config, final MinimumProgressSpace space) {
         return LoadSupport.limits(space, config.connections, config.requestLimit(), config.bodyBytes);
     }
 
     private static final class NioClientSide implements ClientSide {
         private final NioStrandClient client;
 
-        NioClientSide(RunConfig config, ExecutorService executor, javax.net.ssl.SSLContext tlsContext) {
-            NioSecurity security = config.tls ? NioSecurity.tls(tlsContext) : NioSecurity.externallySecured();
-            MinimumProgressSpace space = NioMinimumProgress.of(
+        NioClientSide(
+                final RunConfig config, final ExecutorService executor, final javax.net.ssl.SSLContext tlsContext) {
+            final NioSecurity security = config.tls ? NioSecurity.tls(tlsContext) : NioSecurity.externallySecured();
+            final MinimumProgressSpace space = NioMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
             this.client = NioStrandClient.builder()
                     .executor(executor)
@@ -440,19 +443,20 @@ final class LoadGenRole {
         }
 
         @Override
-        public LoadConnection connect(InetSocketAddress address) throws Exception {
-            NioStrandConnection connection = client.connectAttempt(address)
+        public LoadConnection connect(final InetSocketAddress address) throws Exception {
+            final NioStrandConnection connection = client.connectAttempt(address)
                     .result()
                     .toCompletableFuture()
                     .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             return new LoadConnection() {
                 @Override
-                public io.github.ppzxc.strand.api.RequestHandle request(Request request) {
+                public io.github.ppzxc.strand.api.RequestHandle request(final Request request) {
                     return connection.request(request);
                 }
 
                 @Override
-                public io.github.ppzxc.strand.api.RequestHandle request(Request request, RequestOptions options) {
+                public io.github.ppzxc.strand.api.RequestHandle request(
+                        final Request request, final RequestOptions options) {
                     return connection.request(request, options);
                 }
 
@@ -476,11 +480,12 @@ final class LoadGenRole {
         private final io.github.ppzxc.strand.netty.NettyStrandClient client;
         private final io.github.ppzxc.strand.netty.Transport transport;
 
-        NettyClientSide(RunConfig config, ExecutorService executor, javax.net.ssl.SSLContext tlsContext) {
-            io.github.ppzxc.strand.netty.NettySecurity security = config.tls
+        NettyClientSide(
+                final RunConfig config, final ExecutorService executor, final javax.net.ssl.SSLContext tlsContext) {
+            final io.github.ppzxc.strand.netty.NettySecurity security = config.tls
                     ? io.github.ppzxc.strand.netty.NettySecurity.tls(tlsContext)
                     : io.github.ppzxc.strand.netty.NettySecurity.externallySecured();
-            MinimumProgressSpace space = io.github.ppzxc.strand.netty.NettyMinimumProgress.of(
+            final MinimumProgressSpace space = io.github.ppzxc.strand.netty.NettyMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
             this.transport = config.binding.equals("websocket")
                     ? io.github.ppzxc.strand.netty.Transport.webSocket(LoadSupport.WS_PATH)
@@ -503,17 +508,18 @@ final class LoadGenRole {
         }
 
         @Override
-        public LoadConnection connect(InetSocketAddress address) throws Exception {
-            io.github.ppzxc.strand.netty.NettyStrandConnection connection =
+        public LoadConnection connect(final InetSocketAddress address) throws Exception {
+            final io.github.ppzxc.strand.netty.NettyStrandConnection connection =
                     client.connectAttempt(address, transport).result().get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             return new LoadConnection() {
                 @Override
-                public io.github.ppzxc.strand.api.RequestHandle request(Request request) {
+                public io.github.ppzxc.strand.api.RequestHandle request(final Request request) {
                     return connection.request(request);
                 }
 
                 @Override
-                public io.github.ppzxc.strand.api.RequestHandle request(Request request, RequestOptions options) {
+                public io.github.ppzxc.strand.api.RequestHandle request(
+                        final Request request, final RequestOptions options) {
                     return connection.request(request, options);
                 }
 

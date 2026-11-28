@@ -13,7 +13,7 @@ final class RunConfig {
     static final class Invalid extends Exception {
         private static final long serialVersionUID = 1L;
 
-        Invalid(String message) {
+        Invalid(final String message) {
             super(message);
         }
     }
@@ -64,7 +64,7 @@ final class RunConfig {
     final String output;
     final Duration chaosKillServerAfter;
 
-    private RunConfig(Map<String, String> options) throws Invalid {
+    private RunConfig(final Map<String, String> options) throws Invalid {
         this.transport = options.getOrDefault("--transport", "nio");
         if (!TRANSPORTS.contains(transport)) {
             throw new Invalid("--transport 값 '" + transport + "'을(를) 지원하지 않는다. 지원: " + new ArrayList<>(TRANSPORTS));
@@ -93,12 +93,12 @@ final class RunConfig {
         this.maxWait = duration(options, "--max-wait", Duration.ofSeconds(60), false);
         this.warmup = duration(options, "--warmup", Duration.ofSeconds(30), true);
         this.measure = duration(options, "--measure", Duration.ofSeconds(60), false);
-        String model = options.getOrDefault("--load-model", "closed");
+        final String model = options.getOrDefault("--load-model", "closed");
         if (!model.equals("closed") && !model.equals("open")) {
             throw new Invalid("--load-model 값 '" + model + "'을(를) 지원하지 않는다. 지원: closed, open");
         }
         this.openLoop = model.equals("open");
-        String rawRate = options.get("--rate");
+        final String rawRate = options.get("--rate");
         if (openLoop && rawRate == null) {
             throw new Invalid("--load-model open에는 --rate(요청/초 또는 포화 처리량의 비율 예: 50%)가 필요하다");
         }
@@ -127,7 +127,7 @@ final class RunConfig {
         this.rate = parsedRate;
         this.rateFraction = parsedFraction;
         this.repetitions = positiveInt(options, "--repetitions", 3);
-        String sat = options.get("--saturation");
+        final String sat = options.get("--saturation");
         double parsedSaturation = 0;
         if (sat != null) {
             try {
@@ -140,7 +140,7 @@ final class RunConfig {
             }
         }
         this.saturation = parsedSaturation;
-        String delay = options.get("--server-delay");
+        final String delay = options.get("--server-delay");
         this.serverDelay = delay == null ? Duration.ZERO : parseDuration("--server-delay", delay, true);
         this.tls = !options.containsKey("--plaintext");
         this.keystore = options.get("--keystore");
@@ -157,17 +157,17 @@ final class RunConfig {
             throw new Invalid("--async-profiler 라이브러리를 찾을 수 없다: " + asyncProfiler
                     + " (async-profiler는 선택 사항이다. 받은 libasyncProfiler 경로를 주거나 옵션을 뺀다)");
         }
-        String unavailable = ResourceSampler.unavailableReason();
+        final String unavailable = ResourceSampler.unavailableReason();
         if (unavailable != null) {
             throw new Invalid(unavailable);
         }
         this.output = options.get("--output");
-        String chaos = options.get("--chaos-kill-server-after");
+        final String chaos = options.get("--chaos-kill-server-after");
         this.chaosKillServerAfter = chaos == null ? null : parseDuration("--chaos-kill-server-after", chaos, false);
     }
 
-    static RunConfig parse(List<String> args) throws Invalid {
-        Set<String> known = Set.of(
+    static RunConfig parse(final List<String> args) throws Invalid {
+        final Set<String> known = Set.of(
                 "--transport",
                 "--connections",
                 "--body-bytes",
@@ -195,10 +195,10 @@ final class RunConfig {
                 "--plaintext",
                 "--keystore",
                 "--child");
-        Map<String, String> options = new HashMap<>();
-        Set<String> flags = Set.of("--plaintext", "--child", "--jfr", "--stall", "--soak");
+        final Map<String, String> options = new HashMap<>();
+        final Set<String> flags = Set.of("--plaintext", "--child", "--jfr", "--stall", "--soak");
         for (int i = 0; i < args.size(); i++) {
-            String name = args.get(i);
+            final String name = args.get(i);
             if (!known.contains(name)) {
                 throw new Invalid(
                         "모르는 옵션 " + name + ". 지원: " + known.stream().sorted().toList());
@@ -215,13 +215,14 @@ final class RunConfig {
         return new RunConfig(options);
     }
 
-    private static int positiveInt(Map<String, String> options, String name, int fallback) throws Invalid {
-        String raw = options.get(name);
+    private static int positiveInt(final Map<String, String> options, final String name, final int fallback)
+            throws Invalid {
+        final String raw = options.get(name);
         if (raw == null) {
             return fallback;
         }
         try {
-            int value = Integer.parseInt(raw);
+            final int value = Integer.parseInt(raw);
             if (value <= 0) {
                 throw new Invalid(name + "은(는) 1 이상이어야 한다: " + raw);
             }
@@ -231,15 +232,16 @@ final class RunConfig {
         }
     }
 
-    private static Duration duration(Map<String, String> options, String name, Duration fallback, boolean zeroAllowed)
+    private static Duration duration(
+            final Map<String, String> options, final String name, final Duration fallback, final boolean zeroAllowed)
             throws Invalid {
-        String raw = options.get(name);
+        final String raw = options.get(name);
         return raw == null ? fallback : parseDuration(name, raw, zeroAllowed);
     }
 
-    static Duration parseDuration(String name, String raw, boolean zeroAllowed) throws Invalid {
-        long multiplierMillis;
-        String number;
+    static Duration parseDuration(final String name, final String raw, final boolean zeroAllowed) throws Invalid {
+        final long multiplierMillis;
+        final String number;
         if (raw.endsWith("ms")) {
             multiplierMillis = 1;
             number = raw.substring(0, raw.length() - 2);
@@ -253,7 +255,7 @@ final class RunConfig {
             throw new Invalid(name + " 시간 형식이 아니다(예: 500ms, 30s, 2m): " + raw);
         }
         try {
-            long value = Long.parseLong(number);
+            final long value = Long.parseLong(number);
             if (value < 0 || (value == 0 && !zeroAllowed)) {
                 throw new Invalid(name + "은(는) " + (zeroAllowed ? "0 이상" : "양수") + "여야 한다: " + raw);
             }
@@ -271,8 +273,8 @@ final class RunConfig {
         return openLoop ? Math.max(inflight, 1024) : inflight;
     }
 
-    List<String> childArgs(double resolvedRate, boolean closedOverride, String keystorePath) {
-        List<String> args = new ArrayList<>(Arrays.asList(
+    List<String> childArgs(final double resolvedRate, final boolean closedOverride, final String keystorePath) {
+        final List<String> args = new ArrayList<>(Arrays.asList(
                 "--transport",
                 transport,
                 "--connections",

@@ -22,17 +22,18 @@ final class ResourceSampler {
     }
 
     static JsonObject sample() throws IOException {
-        JsonObject sample = new JsonObject();
+        final JsonObject sample = new JsonObject();
         sample.addProperty("nanoTime", System.nanoTime());
         sample.addProperty(
                 "cpuNanos",
                 ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean())
                         .getProcessCpuTime());
         sample.addProperty("rssBytes", rssBytes());
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        final com.sun.management.ThreadMXBean threads =
+                (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
         sample.addProperty("threads", threads.getThreadCount());
         long allocated = 0;
-        for (long bytes : threads.getThreadAllocatedBytes(threads.getAllThreadIds())) {
+        for (final long bytes : threads.getThreadAllocatedBytes(threads.getAllThreadIds())) {
             allocated += Math.max(0, bytes);
         }
         sample.addProperty("allocatedBytes", allocated);
@@ -41,7 +42,7 @@ final class ResourceSampler {
                 ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed());
         long gcCount = 0;
         long gcTime = 0;
-        for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+        for (final GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
             gcCount += Math.max(0, gc.getCollectionCount());
             gcTime += Math.max(0, gc.getCollectionTime());
         }
@@ -50,12 +51,12 @@ final class ResourceSampler {
         return sample;
     }
 
-    static JsonObject delta(JsonObject start, JsonObject end) {
-        double wallSeconds =
+    static JsonObject delta(final JsonObject start, final JsonObject end) {
+        final double wallSeconds =
                 (end.get("nanoTime").getAsLong() - start.get("nanoTime").getAsLong()) / 1e9;
-        double cpuSeconds =
+        final double cpuSeconds =
                 (end.get("cpuNanos").getAsLong() - start.get("cpuNanos").getAsLong()) / 1e9;
-        JsonObject resources = new JsonObject();
+        final JsonObject resources = new JsonObject();
         resources.addProperty("cpuSeconds", cpuSeconds);
         resources.addProperty("cpuCores", wallSeconds > 0 ? cpuSeconds / wallSeconds : 0);
         resources.addProperty("rssBytes", end.get("rssBytes").getAsLong());
@@ -79,9 +80,9 @@ final class ResourceSampler {
     }
 
     private static long rssBytes() throws IOException {
-        for (String line : Files.readAllLines(PROC_STATUS, StandardCharsets.UTF_8)) {
+        for (final String line : Files.readAllLines(PROC_STATUS, StandardCharsets.UTF_8)) {
             if (line.startsWith("VmRSS:")) {
-                String digits = line.replaceAll("[^0-9]", "");
+                final String digits = line.replaceAll("[^0-9]", "");
                 return Long.parseLong(digits) * 1024;
             }
         }

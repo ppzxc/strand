@@ -12,14 +12,15 @@ import org.junit.jupiter.api.Test;
 class MatrixDtoTest {
     @Test
     void matrixCellIsARecordInTheJava25LoadSourceSet() {
-        JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
+        final JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
 
         classes()
                 .that()
                 .haveFullyQualifiedName("io.github.ppzxc.strand.load.Matrix$Cell")
                 .should(new ArchCondition<>("be a record") {
                     @Override
-                    public void check(com.tngtech.archunit.core.domain.JavaClass item, ConditionEvents events) {
+                    public void check(
+                            final com.tngtech.archunit.core.domain.JavaClass item, final ConditionEvents events) {
                         events.add(
                                 new SimpleConditionEvent(item, item.isRecord(), item.getName() + " is not a record"));
                     }

@@ -7,15 +7,15 @@ import java.util.Locale;
 final class TableReport {
     private TableReport() {}
 
-    static String markdown(JsonObject matrix) {
-        StringBuilder table = new StringBuilder();
+    static String markdown(final JsonObject matrix) {
+        final StringBuilder table = new StringBuilder();
         table.append(
                 "| transport | tls | conns | body(B) | throughput/s median [min–max] | @50% p50/p99/p99.9 µs | @80% p50/p99/p99.9 µs | errors | unknown |\n");
         table.append("|---|---|---|---|---|---|---|---|---|\n");
-        for (JsonElement element : matrix.getAsJsonArray("cells")) {
-            JsonObject cell = element.getAsJsonObject();
-            JsonObject closed = cell.getAsJsonObject("closedLoop");
-            JsonObject open = cell.getAsJsonObject("openLoop");
+        for (final JsonElement element : matrix.getAsJsonArray("cells")) {
+            final JsonObject cell = element.getAsJsonObject();
+            final JsonObject closed = cell.getAsJsonObject("closedLoop");
+            final JsonObject open = cell.getAsJsonObject("openLoop");
             table.append(String.format(
                     Locale.ROOT,
                     "| %s | %s | %d | %d | %s | %s | %s | %d | %d |%n",
@@ -32,8 +32,8 @@ final class TableReport {
         return table.toString();
     }
 
-    private static String throughput(JsonObject scenario) {
-        JsonObject stats = scenario.getAsJsonObject("summary").getAsJsonObject("throughputPerSecond");
+    private static String throughput(final JsonObject scenario) {
+        final JsonObject stats = scenario.getAsJsonObject("summary").getAsJsonObject("throughputPerSecond");
         return String.format(
                 Locale.ROOT,
                 "%.0f [%.0f–%.0f]",
@@ -42,8 +42,8 @@ final class TableReport {
                 stats.get("max").getAsDouble());
     }
 
-    private static String latency(JsonObject scenario) {
-        JsonObject latency = scenario.getAsJsonObject("summary").getAsJsonObject("latencyMicros");
+    private static String latency(final JsonObject scenario) {
+        final JsonObject latency = scenario.getAsJsonObject("summary").getAsJsonObject("latencyMicros");
         return String.format(
                 Locale.ROOT,
                 "%.0f / %.0f / %.0f",
