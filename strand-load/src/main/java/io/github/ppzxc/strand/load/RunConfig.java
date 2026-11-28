@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.load;
 
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,6 +17,10 @@ final class RunConfig {
 
         Invalid(final String message) {
             super(message);
+        }
+
+        Invalid(final String message, final Throwable cause) {
+            super(message, cause);
         }
     }
 
@@ -121,7 +127,7 @@ final class RunConfig {
                     }
                 }
             } catch (NumberFormatException e) {
-                throw new Invalid("--rate는 숫자 또는 비율(예: 50%)이어야 한다: " + rawRate);
+                throw new Invalid("--rate는 숫자 또는 비율(예: 50%)이어야 한다: " + rawRate, e);
             }
         }
         this.rate = parsedRate;
@@ -133,7 +139,7 @@ final class RunConfig {
             try {
                 parsedSaturation = Double.parseDouble(sat);
             } catch (NumberFormatException e) {
-                throw new Invalid("--saturation은 숫자여야 한다: " + sat);
+                throw new Invalid("--saturation은 숫자여야 한다: " + sat, e);
             }
             if (!(parsedSaturation > 0) || Double.isInfinite(parsedSaturation)) {
                 throw new Invalid("--saturation은 양수여야 한다: " + sat);
@@ -153,7 +159,7 @@ final class RunConfig {
         if (jfr && ModuleLayer.boot().findModule("jdk.jfr").isEmpty()) {
             throw new Invalid("--jfr: 이 JVM에는 JFR(jdk.jfr 모듈)이 없다. JFR이 있는 JDK로 실행한다");
         }
-        if (asyncProfiler != null && !java.nio.file.Files.isRegularFile(java.nio.file.Paths.get(asyncProfiler))) {
+        if (asyncProfiler != null && !Files.isRegularFile(Paths.get(asyncProfiler))) {
             throw new Invalid("--async-profiler 라이브러리를 찾을 수 없다: " + asyncProfiler
                     + " (async-profiler는 선택 사항이다. 받은 libasyncProfiler 경로를 주거나 옵션을 뺀다)");
         }
@@ -167,7 +173,7 @@ final class RunConfig {
     }
 
     static RunConfig parse(final List<String> args) throws Invalid {
-        final Set<String> known = Set.of(
+        final var known = Set.of(
                 "--transport",
                 "--connections",
                 "--body-bytes",
@@ -196,7 +202,7 @@ final class RunConfig {
                 "--keystore",
                 "--child");
         final Map<String, String> options = new HashMap<>();
-        final Set<String> flags = Set.of("--plaintext", "--child", "--jfr", "--stall", "--soak");
+        final var flags = Set.of("--plaintext", "--child", "--jfr", "--stall", "--soak");
         for (int i = 0; i < args.size(); i++) {
             final String name = args.get(i);
             if (!known.contains(name)) {
@@ -228,7 +234,7 @@ final class RunConfig {
             }
             return value;
         } catch (NumberFormatException e) {
-            throw new Invalid(name + "은(는) 정수여야 한다: " + raw);
+            throw new Invalid(name + "은(는) 정수여야 한다: " + raw, e);
         }
     }
 
@@ -261,7 +267,7 @@ final class RunConfig {
             }
             return Duration.ofMillis(Math.multiplyExact(value, multiplierMillis));
         } catch (NumberFormatException | ArithmeticException e) {
-            throw new Invalid(name + " 시간 형식이 아니다(예: 500ms, 30s, 2m): " + raw);
+            throw new Invalid(name + " 시간 형식이 아니다(예: 500ms, 30s, 2m): " + raw, e);
         }
     }
 

@@ -8,7 +8,7 @@ final class TableReport {
     private TableReport() {}
 
     static String markdown(final JsonObject matrix) {
-        final StringBuilder table = new StringBuilder();
+        final var table = new StringBuilder();
         table.append(
                 "| transport | tls | conns | body(B) | throughput/s median [min–max] | @50% p50/p99/p99.9 µs | @80% p50/p99/p99.9 µs | errors | unknown |\n");
         table.append("|---|---|---|---|---|---|---|---|---|\n");

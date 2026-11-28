@@ -1,29 +1,48 @@
 package io.github.ppzxc.strand.load;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
+import io.github.ppzxc.strand.api.Observation;
 import io.github.ppzxc.strand.api.Request;
+import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.netty.NettyMinimumProgress;
+import io.github.ppzxc.strand.netty.NettySecurity;
+import io.github.ppzxc.strand.netty.NettyStrandClient;
+import io.github.ppzxc.strand.netty.NettyStrandConnection;
+import io.github.ppzxc.strand.netty.Transport;
 import io.github.ppzxc.strand.nio.Credentials;
 import io.github.ppzxc.strand.nio.NioMinimumProgress;
 import io.github.ppzxc.strand.nio.NioSecurity;
 import io.github.ppzxc.strand.nio.NioStrandClient;
 import io.github.ppzxc.strand.nio.NioStrandConnection;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.nio.NioEventLoopGroup;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocket;
 import org.HdrHistogram.ConcurrentHistogram;
 import org.HdrHistogram.Histogram;
 
@@ -34,12 +53,11 @@ final class LoadGenRole {
 
     private final RunConfig config;
     private final ExecutorService executor = LoadSupport.newExecutor("strand-load-client");
-    private final java.util.concurrent.ScheduledExecutorService retry =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(runnable -> {
-                final Thread thread = new Thread(runnable, "strand-load-client-retry");
-                thread.setDaemon(true);
-                return thread;
-            });
+    private final ScheduledExecutorService retry = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        final var thread = new Thread(runnable, "strand-load-client-retry");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final byte[] body;
 
     private final Request echo;
@@ -66,7 +84,7 @@ final class LoadGenRole {
     private PrintStream control;
     private JsonObject resourceStart;
     private JsonObject resourceEnd;
-    private final java.util.List<JsonObject> soakSamples = java.util.Collections.synchronizedList(new ArrayList<>());
+    private final List<JsonObject> soakSamples = Collections.synchronizedList(new ArrayList<>());
     private volatile boolean sampling;
     private volatile int phase = WARMUP;
 
@@ -77,15 +95,14 @@ final class LoadGenRole {
     }
 
     static int run(final RunConfig config, final int port, final PrintStream out) throws Exception {
-        final LoadGenRole role = new LoadGenRole(config);
+        final var role = new LoadGenRole(config);
         role.control = out;
         return role.execute(port, out);
     }
 
     private int execute(final int port, final PrintStream out) throws Exception {
-        final javax.net.ssl.SSLContext tlsContext =
-                config.tls ? LoadTls.clientContext(java.nio.file.Paths.get(config.keystore)) : null;
-        final InetSocketAddress address = new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
+        final SSLContext tlsContext = config.tls ? LoadTls.clientContext(Paths.get(config.keystore)) : null;
+        final var address = new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
         final JsonObject negotiated = config.tls ? probeTls(tlsContext, address) : null;
         final ClientSide clientSide = config.loadgenTransport.equals("netty")
                 ? new NettyClientSide(config, executor, tlsContext)
@@ -112,7 +129,7 @@ final class LoadGenRole {
                 config.openLoop ? runOpen(connections) : new Measurement(runClosed(connections), false);
         final JsonObject resources = ResourceSampler.delta(resourceStart, resourceEnd);
 
-        final JsonObject result = new JsonObject();
+        final var result = new JsonObject();
         result.addProperty("requests", sent.get());
         result.addProperty("responses", responded.get());
         result.addProperty("windowResponses", respondedInWindow.get());
@@ -122,7 +139,7 @@ final class LoadGenRole {
         result.addProperty("measureNanos", measurement.measureNanos());
         result.add("resources", resources);
         if (config.soak) {
-            final com.google.gson.JsonArray samples = new com.google.gson.JsonArray();
+            final var samples = new JsonArray();
             synchronized (soakSamples) {
                 soakSamples.forEach(samples::add);
             }
@@ -131,7 +148,7 @@ final class LoadGenRole {
         if (negotiated != null) {
             result.add("tls", negotiated);
         }
-        final JsonObject latencyMicros = new JsonObject();
+        final var latencyMicros = new JsonObject();
         latencyMicros.addProperty("p50", latency.getValueAtPercentile(50.0));
         latencyMicros.addProperty("p99", latency.getValueAtPercentile(99.0));
         latencyMicros.addProperty("p999", latency.getValueAtPercentile(99.9));
@@ -155,17 +172,16 @@ final class LoadGenRole {
         return 0;
     }
 
-    private static JsonObject probeTls(final javax.net.ssl.SSLContext context, final InetSocketAddress address)
-            throws Exception {
-        try (javax.net.ssl.SSLSocket socket = (javax.net.ssl.SSLSocket)
-                context.getSocketFactory().createSocket(address.getAddress(), address.getPort())) {
-            final javax.net.ssl.SSLParameters parameters = socket.getSSLParameters();
+    private static JsonObject probeTls(final SSLContext context, final InetSocketAddress address) throws Exception {
+        try (SSLSocket socket =
+                (SSLSocket) context.getSocketFactory().createSocket(address.getAddress(), address.getPort())) {
+            final SSLParameters parameters = socket.getSSLParameters();
             parameters.setApplicationProtocols(new String[] {LoadTls.ALPN});
             socket.setSSLParameters(parameters);
             socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(LoadSupport.WAIT_SECONDS));
             socket.startHandshake();
-            final javax.net.ssl.SSLSession session = socket.getSession();
-            final JsonObject tls = new JsonObject();
+            final SSLSession session = socket.getSession();
+            final var tls = new JsonObject();
             tls.addProperty("protocol", session.getProtocol());
             tls.addProperty("cipherSuite", session.getCipherSuite());
             tls.addProperty("alpn", socket.getApplicationProtocol());
@@ -173,7 +189,7 @@ final class LoadGenRole {
         }
     }
 
-    private void markMeasureStart() throws java.io.IOException {
+    private void markMeasureStart() throws IOException {
         resourceStart = ResourceSampler.sample();
         if (config.soak) {
             startSoakSampler();
@@ -182,7 +198,7 @@ final class LoadGenRole {
         control.flush();
     }
 
-    private void markMeasureEnd() throws java.io.IOException {
+    private void markMeasureEnd() throws IOException {
         resourceEnd = ResourceSampler.sample();
         sampling = false;
         control.println("PHASE MEASURE_END");
@@ -206,12 +222,12 @@ final class LoadGenRole {
 
     private void startSoakSampler() {
         sampling = true;
-        final Thread thread = new Thread(() -> {
+        final var thread = new Thread(() -> {
             while (sampling) {
                 try {
                     soakSamples.add(ResourceSampler.sample());
                     Thread.sleep(config.sampleInterval.toMillis());
-                } catch (java.io.IOException | InterruptedException e) {
+                } catch (IOException | InterruptedException e) {
                     return;
                 }
             }
@@ -329,35 +345,32 @@ final class LoadGenRole {
                 sendLag.recordValue(Math.max(0, (System.nanoTime() - intended) / 1_000));
             }
         }
-        final java.util.concurrent.atomic.AtomicBoolean completed = new java.util.concurrent.atomic.AtomicBoolean();
-        final io.github.ppzxc.strand.api.Observation observation = connection
-                .request(echo)
-                .result()
-                .observe(result -> {
-                    if (!completed.compareAndSet(false, true)) {
-                        return;
-                    }
-                    final long done = System.nanoTime();
-                    if (tag == MEASURE && classify(result)) {
-                        if (inMeasurementWindow(done, windowStart, windowEnd)) {
-                            respondedInWindow.incrementAndGet();
-                        }
-                        latency.recordValue(Math.max(0, (done - intended) / 1_000));
-                    }
-                    final boolean failed = result.certainty() != Certainty.RESPONSE || result.status() != Status.OK;
-                    outstanding.decrementAndGet();
-                    if (!config.openLoop && !stopped.get()) {
+        final var completed = new AtomicBoolean();
+        final Observation observation = connection.request(echo).result().observe(result -> {
+            if (!completed.compareAndSet(false, true)) {
+                return;
+            }
+            final long done = System.nanoTime();
+            if (tag == MEASURE && classify(result)) {
+                if (inMeasurementWindow(done, windowStart, windowEnd)) {
+                    respondedInWindow.incrementAndGet();
+                }
+                latency.recordValue(Math.max(0, (done - intended) / 1_000));
+            }
+            final boolean failed = result.certainty() != Certainty.RESPONSE || result.status() != Status.OK;
+            outstanding.decrementAndGet();
+            if (!config.openLoop && !stopped.get()) {
 
-                        if (failed) {
-                            retry.schedule(
-                                    () -> executor.execute(() -> send(connection, System.nanoTime())),
-                                    10,
-                                    TimeUnit.MILLISECONDS);
-                        } else {
-                            executor.execute(() -> send(connection, System.nanoTime()));
-                        }
-                    }
-                });
+                if (failed) {
+                    retry.schedule(
+                            () -> executor.execute(() -> send(connection, System.nanoTime())),
+                            10,
+                            TimeUnit.MILLISECONDS);
+                } else {
+                    executor.execute(() -> send(connection, System.nanoTime()));
+                }
+            }
+        });
         ObservationMonitor.watch(observation, retry, completed, () -> {
             observationFailures.incrementAndGet();
             outstanding.decrementAndGet();
@@ -402,9 +415,9 @@ final class LoadGenRole {
     }
 
     interface LoadConnection {
-        io.github.ppzxc.strand.api.RequestHandle request(Request request);
+        RequestHandle request(Request request);
 
-        io.github.ppzxc.strand.api.RequestHandle request(Request request, RequestOptions options);
+        RequestHandle request(Request request, RequestOptions options);
 
         void close();
     }
@@ -422,8 +435,7 @@ final class LoadGenRole {
     private static final class NioClientSide implements ClientSide {
         private final NioStrandClient client;
 
-        NioClientSide(
-                final RunConfig config, final ExecutorService executor, final javax.net.ssl.SSLContext tlsContext) {
+        NioClientSide(final RunConfig config, final ExecutorService executor, final SSLContext tlsContext) {
             final NioSecurity security = config.tls ? NioSecurity.tls(tlsContext) : NioSecurity.externallySecured();
             final MinimumProgressSpace space = NioMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
@@ -450,13 +462,12 @@ final class LoadGenRole {
                     .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             return new LoadConnection() {
                 @Override
-                public io.github.ppzxc.strand.api.RequestHandle request(final Request request) {
+                public RequestHandle request(final Request request) {
                     return connection.request(request);
                 }
 
                 @Override
-                public io.github.ppzxc.strand.api.RequestHandle request(
-                        final Request request, final RequestOptions options) {
+                public RequestHandle request(final Request request, final RequestOptions options) {
                     return connection.request(request, options);
                 }
 
@@ -475,22 +486,18 @@ final class LoadGenRole {
 
     private static final class NettyClientSide implements ClientSide {
         private static final int EVENT_LOOPS = 2;
-        private final io.netty.channel.EventLoopGroup eventLoops =
-                new io.netty.channel.nio.NioEventLoopGroup(EVENT_LOOPS);
-        private final io.github.ppzxc.strand.netty.NettyStrandClient client;
-        private final io.github.ppzxc.strand.netty.Transport transport;
+        private final EventLoopGroup eventLoops = new NioEventLoopGroup(EVENT_LOOPS);
+        private final NettyStrandClient client;
+        private final Transport transport;
 
-        NettyClientSide(
-                final RunConfig config, final ExecutorService executor, final javax.net.ssl.SSLContext tlsContext) {
-            final io.github.ppzxc.strand.netty.NettySecurity security = config.tls
-                    ? io.github.ppzxc.strand.netty.NettySecurity.tls(tlsContext)
-                    : io.github.ppzxc.strand.netty.NettySecurity.externallySecured();
-            final MinimumProgressSpace space = io.github.ppzxc.strand.netty.NettyMinimumProgress.of(
+        NettyClientSide(final RunConfig config, final ExecutorService executor, final SSLContext tlsContext) {
+            final NettySecurity security =
+                    config.tls ? NettySecurity.tls(tlsContext) : NettySecurity.externallySecured();
+            final MinimumProgressSpace space = NettyMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
-            this.transport = config.binding.equals("websocket")
-                    ? io.github.ppzxc.strand.netty.Transport.webSocket(LoadSupport.WS_PATH)
-                    : io.github.ppzxc.strand.netty.Transport.tcp();
-            this.client = io.github.ppzxc.strand.netty.NettyStrandClient.builder()
+            this.transport =
+                    config.binding.equals("websocket") ? Transport.webSocket(LoadSupport.WS_PATH) : Transport.tcp();
+            this.client = NettyStrandClient.builder()
                     .eventLoopGroup(eventLoops)
                     .executor(executor)
                     .resourceLimits(clientLimits(config, space))
@@ -509,17 +516,16 @@ final class LoadGenRole {
 
         @Override
         public LoadConnection connect(final InetSocketAddress address) throws Exception {
-            final io.github.ppzxc.strand.netty.NettyStrandConnection connection =
+            final NettyStrandConnection connection =
                     client.connectAttempt(address, transport).result().get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             return new LoadConnection() {
                 @Override
-                public io.github.ppzxc.strand.api.RequestHandle request(final Request request) {
+                public RequestHandle request(final Request request) {
                     return connection.request(request);
                 }
 
                 @Override
-                public io.github.ppzxc.strand.api.RequestHandle request(
-                        final Request request, final RequestOptions options) {
+                public RequestHandle request(final Request request, final RequestOptions options) {
                     return connection.request(request, options);
                 }
 

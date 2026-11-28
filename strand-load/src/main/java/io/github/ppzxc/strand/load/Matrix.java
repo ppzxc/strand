@@ -10,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +42,7 @@ final class Matrix {
         this.connections = ints(options, "--connections-list", extended ? EXTENDED_CONNECTIONS : CORE_CONNECTIONS);
         this.bodies = ints(options, "--bodies-list", extended ? EXTENDED_BODIES : CORE_BODIES);
         final String t = options.get("--transports");
-        this.transports = t == null ? TRANSPORTS : Arrays.asList(t.split(","));
+        this.transports = t == null ? TRANSPORTS : List.of(t.split(",", -1));
         for (final String transport : transports) {
             if (!RunConfig.TRANSPORTS.contains(transport) && !BINDING_TRANSPORTS.contains(transport)) {
                 throw new RunConfig.Invalid("--transports 값 '" + transport + "'을(를) 지원하지 않는다");
@@ -59,7 +58,7 @@ final class Matrix {
     }
 
     static Matrix parse(final List<String> args, final PrintStream out) throws RunConfig.Invalid {
-        final Set<String> known = Set.of(
+        final var known = Set.of(
                 "--connections-list",
                 "--bodies-list",
                 "--transports",
@@ -69,7 +68,7 @@ final class Matrix {
                 "--measure",
                 "--repetitions",
                 "--output");
-        final Set<String> flags = Set.of("--extended", "--plan");
+        final var flags = Set.of("--extended", "--plan");
         final Map<String, String> options = new HashMap<>();
         for (int i = 0; i < args.size(); i++) {
             final String name = args.get(i);
@@ -95,7 +94,7 @@ final class Matrix {
             return fallback;
         }
         final List<Integer> values = new ArrayList<>();
-        for (final String part : raw.split(",")) {
+        for (final String part : raw.split(",", -1)) {
             try {
                 final int value = Integer.parseInt(part.trim());
                 if (value <= 0) {
@@ -103,10 +102,10 @@ final class Matrix {
                 }
                 values.add(value);
             } catch (NumberFormatException e) {
-                throw new RunConfig.Invalid(name + "은(는) 쉼표로 구분한 정수여야 한다: " + raw);
+                throw new RunConfig.Invalid(name + "은(는) 쉼표로 구분한 정수여야 한다: " + raw, e);
             }
         }
-        return values;
+        return List.copyOf(values);
     }
 
     private record Cell(String transport, boolean tls, int connections, int bodyBytes) {}
@@ -129,7 +128,7 @@ final class Matrix {
 
     void run() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final List<Cell> cells = cells();
-        final JsonObject result = new JsonObject();
+        final var result = new JsonObject();
         result.addProperty("schemaVersion", 1);
         result.addProperty("kind", "matrix");
         final JsonObject metadata = Orchestrator.environmentMetadata();
@@ -139,7 +138,7 @@ final class Matrix {
         metadata.addProperty("repetitions", Integer.parseInt(repetitions));
         result.add("metadata", metadata);
 
-        final JsonArray cellArray = new JsonArray();
+        final var cellArray = new JsonArray();
         if (planOnly) {
             result.addProperty("status", "PLAN");
             for (final Cell cell : cells) {
@@ -178,7 +177,7 @@ final class Matrix {
     }
 
     private static JsonObject cellHeader(final Cell cell) {
-        final JsonObject json = new JsonObject();
+        final var json = new JsonObject();
         json.addProperty("transport", cell.transport());
         json.addProperty("tls", cell.tls());
         json.addProperty("connections", cell.connections());
@@ -218,7 +217,7 @@ final class Matrix {
                 .get("median")
                 .getAsDouble();
 
-        final JsonObject open = new JsonObject();
+        final var open = new JsonObject();
         for (final String percent : new String[] {"50", "80"}) {
             final List<String> args = new ArrayList<>(base);
             args.addAll(List.of(
@@ -247,7 +246,7 @@ final class Matrix {
     }
 
     private static JsonObject scenario(final JsonObject result) {
-        final JsonObject json = new JsonObject();
+        final var json = new JsonObject();
         json.add("config", result.getAsJsonObject("metadata").getAsJsonObject("config"));
         json.add("runs", result.getAsJsonArray("runs"));
         json.add("summary", result.getAsJsonObject("summary"));

@@ -1,6 +1,13 @@
 package io.github.ppzxc.strand.load;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -22,31 +29,37 @@ public final class LoadCli {
         final List<String> rest = Arrays.asList(args).subList(1, args.length);
         try {
             switch (command) {
-                case "run":
+                case "run" -> {
                     new Orchestrator(RunConfig.parse(rest), out).run();
                     return 0;
-                case "matrix":
+                }
+                case "matrix" -> {
                     Matrix.parse(rest, out).run();
                     return 0;
-                case "stall": {
-                    final java.util.List<String> withFlag = new java.util.ArrayList<>(rest);
+                }
+                case "stall" -> {
+                    final List<String> withFlag = new ArrayList<>(rest);
                     withFlag.add("--stall");
                     new Orchestrator(RunConfig.parse(withFlag), out).runStall();
                     return 0;
                 }
-                case "soak":
+                case "soak" -> {
                     return soak(rest, out);
-                case "table":
+                }
+                case "table" -> {
                     return table(rest, out, err);
-                case "server":
+                }
+                case "server" -> {
                     return ServerRole.run(RunConfig.parse(withoutPort(rest)), out);
-                case "loadgen": {
+                }
+                case "loadgen" -> {
                     final int port = portOf(rest);
                     return LoadGenRole.run(RunConfig.parse(withoutPort(rest)), port, out);
                 }
-                default:
+                default -> {
                     err.println("모르는 명령 '" + command + "'. 지원: run, matrix, stall, soak, table");
                     return 2;
+                }
             }
         } catch (RunConfig.Invalid e) {
             err.println("설정 오류: " + e.getMessage());
@@ -61,7 +74,7 @@ public final class LoadCli {
     }
 
     private static int soak(final List<String> args, final PrintStream out) throws Exception {
-        final java.util.List<String> translated = new java.util.ArrayList<>();
+        final List<String> translated = new ArrayList<>();
         boolean plan = false;
         boolean longRun = false;
         String duration = null;
@@ -69,21 +82,11 @@ public final class LoadCli {
         for (int i = 0; i < args.size(); i++) {
             final String arg = args.get(i);
             switch (arg) {
-                case "--plan":
-                    plan = true;
-                    break;
-                case "--long":
-                    longRun = true;
-                    break;
-                case "--duration":
-                    duration = valueOf(args, ++i, arg);
-                    break;
-                case "--rate":
-                    rate = valueOf(args, ++i, arg);
-                    break;
-                default:
-                    translated.add(arg);
-                    break;
+                case "--plan" -> plan = true;
+                case "--long" -> longRun = true;
+                case "--duration" -> duration = valueOf(args, ++i, arg);
+                case "--rate" -> rate = valueOf(args, ++i, arg);
+                default -> translated.add(arg);
             }
         }
         if (rate.endsWith("%")) {
@@ -93,12 +96,12 @@ public final class LoadCli {
         if (duration == null) {
             duration = longRun ? "480m" : "60m";
         }
-        translated.addAll(java.util.List.of(
-                "--load-model", "open", "--rate", rate, "--repetitions", "1", "--measure", duration, "--soak"));
+        translated.addAll(
+                List.of("--load-model", "open", "--rate", rate, "--repetitions", "1", "--measure", duration, "--soak"));
         final RunConfig config = RunConfig.parse(translated);
         if (plan) {
-            final com.google.gson.JsonObject json = new com.google.gson.JsonObject();
-            final com.google.gson.JsonObject c = new com.google.gson.JsonObject();
+            final var json = new JsonObject();
+            final var c = new JsonObject();
             c.addProperty("durationMillis", config.measure.toMillis());
             c.addProperty("sampleIntervalMillis", config.sampleInterval.toMillis());
             c.addProperty("rateTargetPerSecond", config.rate);
@@ -107,7 +110,7 @@ public final class LoadCli {
             if (config.output == null) {
                 out.println(json);
             } else {
-                java.nio.file.Files.writeString(java.nio.file.Paths.get(config.output), json + System.lineSeparator());
+                Files.writeString(Paths.get(config.output), json + System.lineSeparator());
             }
             return 0;
         }
@@ -123,20 +126,17 @@ public final class LoadCli {
         return args.get(index);
     }
 
-    private static int table(final List<String> args, final PrintStream out, final PrintStream err)
-            throws java.io.IOException {
+    private static int table(final List<String> args, final PrintStream out, final PrintStream err) throws IOException {
         if (args.size() != 2 || !args.get(0).equals("--input")) {
             err.println("사용법: table --input <matrix.json>");
             return 2;
         }
-        final java.nio.file.Path input = java.nio.file.Paths.get(args.get(1));
-        if (!java.nio.file.Files.isRegularFile(input)) {
+        final Path input = Paths.get(args.get(1));
+        if (!Files.isRegularFile(input)) {
             err.println("설정 오류: 입력 파일이 없다: " + input);
             return 2;
         }
-        final com.google.gson.JsonObject json = com.google.gson.JsonParser.parseString(
-                        java.nio.file.Files.readString(input))
-                .getAsJsonObject();
+        final JsonObject json = JsonParser.parseString(Files.readString(input)).getAsJsonObject();
         if (!json.has("status") || !json.get("status").getAsString().equals("OK")) {
             err.println("설정 오류: 측정 결과가 아닌 파일이다(--plan 출력 등). status=" + json.get("status"));
             return 2;
@@ -146,7 +146,7 @@ public final class LoadCli {
     }
 
     private static List<String> withoutPort(final List<String> args) {
-        final List<String> result = new java.util.ArrayList<>(args);
+        final List<String> result = new ArrayList<>(args);
         final int index = result.indexOf("--port");
         if (index >= 0) {
             result.remove(index + 1);
@@ -167,7 +167,7 @@ public final class LoadCli {
         try {
             port = Integer.parseInt(args.get(index + 1));
         } catch (NumberFormatException e) {
-            throw new RunConfig.Invalid("--port는 정수여야 한다: " + args.get(index + 1));
+            throw new RunConfig.Invalid("--port는 정수여야 한다: " + args.get(index + 1), e);
         }
         if (port < 1 || port > 65535) {
             throw new RunConfig.Invalid("--port는 1~65535 범위여야 한다: " + port);

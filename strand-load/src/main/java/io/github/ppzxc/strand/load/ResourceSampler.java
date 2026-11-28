@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
+import com.sun.management.OperatingSystemMXBean;
+import com.sun.management.ThreadMXBean;
 import java.io.IOException;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
@@ -22,15 +24,12 @@ final class ResourceSampler {
     }
 
     static JsonObject sample() throws IOException {
-        final JsonObject sample = new JsonObject();
+        final var sample = new JsonObject();
         sample.addProperty("nanoTime", System.nanoTime());
         sample.addProperty(
-                "cpuNanos",
-                ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean())
-                        .getProcessCpuTime());
+                "cpuNanos", ((OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getProcessCpuTime());
         sample.addProperty("rssBytes", rssBytes());
-        final com.sun.management.ThreadMXBean threads =
-                (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        final var threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         sample.addProperty("threads", threads.getThreadCount());
         long allocated = 0;
         for (final long bytes : threads.getThreadAllocatedBytes(threads.getAllThreadIds())) {
@@ -56,7 +55,7 @@ final class ResourceSampler {
                 (end.get("nanoTime").getAsLong() - start.get("nanoTime").getAsLong()) / 1e9;
         final double cpuSeconds =
                 (end.get("cpuNanos").getAsLong() - start.get("cpuNanos").getAsLong()) / 1e9;
-        final JsonObject resources = new JsonObject();
+        final var resources = new JsonObject();
         resources.addProperty("cpuSeconds", cpuSeconds);
         resources.addProperty("cpuCores", wallSeconds > 0 ? cpuSeconds / wallSeconds : 0);
         resources.addProperty("rssBytes", end.get("rssBytes").getAsLong());

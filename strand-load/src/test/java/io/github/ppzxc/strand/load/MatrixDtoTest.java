@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.load;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchCondition;
@@ -19,8 +20,7 @@ class MatrixDtoTest {
                 .haveFullyQualifiedName("io.github.ppzxc.strand.load.Matrix$Cell")
                 .should(new ArchCondition<>("be a record") {
                     @Override
-                    public void check(
-                            final com.tngtech.archunit.core.domain.JavaClass item, final ConditionEvents events) {
+                    public void check(final JavaClass item, final ConditionEvents events) {
                         events.add(
                                 new SimpleConditionEvent(item, item.isRecord(), item.getName() + " is not a record"));
                     }

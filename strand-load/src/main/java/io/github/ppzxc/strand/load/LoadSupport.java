@@ -84,7 +84,7 @@ final class LoadSupport {
 
     static ExecutorService newExecutor(final String name) {
         return Executors.newCachedThreadPool(runnable -> {
-            final Thread thread = new Thread(runnable, name);
+            final var thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;
         });

@@ -1,7 +1,10 @@
 package io.github.ppzxc.strand.load;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.ByteArrayOutputStream;
@@ -9,7 +12,13 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,7 +35,7 @@ class LoadCliTest {
     }
 
     private Outcome run(final String... args) {
-        final java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(args));
+        final List<String> all = new ArrayList<>(Arrays.asList(args));
         if (!all.contains("--tls-on")) {
             all.add("--plaintext");
         } else {
@@ -36,15 +45,15 @@ class LoadCliTest {
     }
 
     private Outcome runTls(final String... args) {
-        final java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(args));
+        final List<String> all = new ArrayList<>(Arrays.asList(args));
         all.add("--tls-on");
         return run(all.toArray(new String[0]));
     }
 
     private Outcome execute(final String... args) {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        final ByteArrayOutputStream err = new ByteArrayOutputStream();
-        final Outcome outcome = new Outcome();
+        final var out = new ByteArrayOutputStream();
+        final var err = new ByteArrayOutputStream();
+        final var outcome = new Outcome();
         outcome.exit = LoadCli.execute(
                 args,
                 new PrintStream(out, true, StandardCharsets.UTF_8),
@@ -196,7 +205,7 @@ class LoadCliTest {
 
     private JsonObject openRun(final String... extra) throws Exception {
         final Path result = dir.resolve("open.json");
-        final java.util.List<String> args = new java.util.ArrayList<>(java.util.List.of(
+        final List<String> args = new ArrayList<>(List.of(
                 "run",
                 "--load-model",
                 "open",
@@ -210,7 +219,7 @@ class LoadCliTest {
                 "1",
                 "--output",
                 result.toString()));
-        args.addAll(java.util.Arrays.asList(extra));
+        args.addAll(Arrays.asList(extra));
         final Outcome outcome = run(args.toArray(new String[0]));
         assertThat(outcome.exit).as(outcome.err).isZero();
         return readResult(result);
@@ -297,8 +306,7 @@ class LoadCliTest {
         final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
         final double saturation = config.get("saturationThroughputPerSecond").getAsDouble();
         assertThat(saturation).isPositive();
-        assertThat(config.get("rateTargetPerSecond").getAsDouble())
-                .isCloseTo(saturation * 0.5, org.assertj.core.data.Offset.offset(1.0));
+        assertThat(config.get("rateTargetPerSecond").getAsDouble()).isCloseTo(saturation * 0.5, Offset.offset(1.0));
     }
 
     @Test
@@ -370,9 +378,8 @@ class LoadCliTest {
 
     private JsonObject plan(final String... extra) throws Exception {
         final Path result = dir.resolve("plan.json");
-        final java.util.List<String> args =
-                new java.util.ArrayList<>(java.util.List.of("matrix", "--plan", "--output", result.toString()));
-        args.addAll(java.util.Arrays.asList(extra));
+        final List<String> args = new ArrayList<>(List.of("matrix", "--plan", "--output", result.toString()));
+        args.addAll(Arrays.asList(extra));
         final Outcome outcome = execute(args.toArray(new String[0]));
         assertThat(outcome.exit).as(outcome.err).isZero();
         return readResult(result);
@@ -382,10 +389,10 @@ class LoadCliTest {
     void coreMatrixPlanIsTheEightTlsCells() throws Exception {
         final JsonObject json = plan();
 
-        final com.google.gson.JsonArray cells = json.getAsJsonArray("cells");
+        final JsonArray cells = json.getAsJsonArray("cells");
         assertThat(cells).hasSize(8);
-        final java.util.Set<String> seen = new java.util.HashSet<>();
-        for (final com.google.gson.JsonElement element : cells) {
+        final Set<String> seen = new HashSet<>();
+        for (final JsonElement element : cells) {
             final JsonObject cell = element.getAsJsonObject();
             assertThat(cell.get("tls").getAsBoolean()).isTrue();
             seen.add(cell.get("transport").getAsString() + "/"
@@ -411,7 +418,7 @@ class LoadCliTest {
         boolean thousand = false;
         boolean large = false;
         boolean plaintext = false;
-        for (final com.google.gson.JsonElement element : json.getAsJsonArray("cells")) {
+        for (final JsonElement element : json.getAsJsonArray("cells")) {
             final JsonObject cell = element.getAsJsonObject();
             thousand |= cell.get("connections").getAsInt() == 1000;
             large |= cell.get("bodyBytes").getAsInt() == 65536;
@@ -444,9 +451,9 @@ class LoadCliTest {
         final JsonObject json = readResult(result);
         assertThat(json.get("status").getAsString()).isEqualTo("OK");
         assertThat(json.getAsJsonObject("metadata").get("jdk").getAsString()).isNotBlank();
-        final com.google.gson.JsonArray cells = json.getAsJsonArray("cells");
+        final JsonArray cells = json.getAsJsonArray("cells");
         assertThat(cells).hasSize(2);
-        for (final com.google.gson.JsonElement element : cells) {
+        for (final JsonElement element : cells) {
             final JsonObject cell = element.getAsJsonObject();
             final JsonObject closed = cell.getAsJsonObject("closedLoop");
             assertThat(closed.getAsJsonObject("summary")
@@ -538,7 +545,7 @@ class LoadCliTest {
 
         assertThat(outcome.exit).as(outcome.err).isZero();
         try (var files = Files.list(profiles)) {
-            final java.util.List<String> names = files.map(
+            final List<String> names = files.map(
                             p -> Objects.requireNonNull(p.getFileName()).toString())
                     .toList();
             assertThat(names).anyMatch(n -> n.startsWith("server-") && n.endsWith(".jfr"));
@@ -645,8 +652,7 @@ class LoadCliTest {
         final JsonObject json = readResult(result);
         assertThat(json.get("kind").getAsString()).isEqualTo("soak");
         for (final String role : new String[] {"server", "loadgen"}) {
-            final com.google.gson.JsonArray series =
-                    json.getAsJsonObject("series").getAsJsonArray(role);
+            final JsonArray series = json.getAsJsonObject("series").getAsJsonArray(role);
             assertThat(series.size()).as(role + " samples").isGreaterThanOrEqualTo(4);
             final JsonObject last = series.get(series.size() - 1).getAsJsonObject();
             assertThat(last.get("rssBytes").getAsLong()).isPositive();
@@ -703,6 +709,37 @@ class LoadCliTest {
     }
 
     @Test
+    void invalidRateRetainsItsParsingCause() {
+        assertThatThrownBy(() -> RunConfig.parse(List.of("--load-model", "open", "--rate", "invalid")))
+                .isInstanceOf(RunConfig.Invalid.class)
+                .hasCauseInstanceOf(NumberFormatException.class);
+    }
+
+    @Test
+    void matrixRejectsTrailingEmptyTransport() {
+        assertThat(execute(
+                        "matrix",
+                        "--transports",
+                        "netty-tcp,",
+                        "--connections-list",
+                        "1",
+                        "--bodies-list",
+                        "64",
+                        "--plan"))
+                .as("matrix rejects empty transport items")
+                .extracting(outcome -> outcome.exit == 2, outcome -> outcome.err.contains("--transports"))
+                .containsExactly(true, true);
+    }
+
+    @Test
+    void matrixRejectsTrailingEmptyConnection() {
+        assertThat(execute("matrix", "--connections-list", "1,", "--bodies-list", "64", "--plan"))
+                .as("matrix rejects empty connection items")
+                .extracting(outcome -> outcome.exit == 2, outcome -> outcome.err.contains("--connections-list"))
+                .containsExactly(true, true);
+    }
+
+    @Test
     void tcpAndWebSocketBindingsComeOutInTheSameSchema() throws Exception {
         final Path result = dir.resolve("bindings.json");
 
@@ -724,7 +761,7 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        final com.google.gson.JsonArray cells = readResult(result).getAsJsonArray("cells");
+        final JsonArray cells = readResult(result).getAsJsonArray("cells");
         assertThat(cells).hasSize(2);
         final JsonObject tcp = cells.get(0).getAsJsonObject();
         final JsonObject ws = cells.get(1).getAsJsonObject();

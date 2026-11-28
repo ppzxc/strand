@@ -1,34 +1,52 @@
 package io.github.ppzxc.strand.load;
 
+import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
+import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.netty.NettyMinimumProgress;
+import io.github.ppzxc.strand.netty.NettySecurity;
+import io.github.ppzxc.strand.netty.NettyStrandConnection;
+import io.github.ppzxc.strand.netty.NettyStrandServer;
+import io.github.ppzxc.strand.netty.Transport;
+import io.github.ppzxc.strand.nio.NioMinimumProgress;
+import io.github.ppzxc.strand.nio.NioSecurity;
+import io.github.ppzxc.strand.nio.NioStrandConnection;
+import io.github.ppzxc.strand.nio.NioStrandServer;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 final class ServerRole {
 
     static final int NETTY_EVENT_LOOPS = 2;
 
-    private static final java.util.concurrent.ScheduledExecutorService DELAYS =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(runnable -> {
-                final Thread thread = new Thread(runnable, "strand-load-server-delay");
-                thread.setDaemon(true);
-                return thread;
-            });
+    private static final ScheduledExecutorService DELAYS = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        final var thread = new Thread(runnable, "strand-load-server-delay");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private ServerRole() {}
 
-    private static void push(final io.github.ppzxc.strand.nio.NioStrandConnection connection, final int bodyBytes) {
+    private static void push(final NioStrandConnection connection, final int bodyBytes) {
         connection
-                .request(io.github.ppzxc.strand.api.Request.of(LoadSupport.ECHO_TYPE, new byte[bodyBytes]))
+                .request(Request.of(LoadSupport.ECHO_TYPE, new byte[bodyBytes]))
                 .result()
                 .observe(result -> {
                     if (result.status() == Status.OK) {
@@ -37,9 +55,9 @@ final class ServerRole {
                 });
     }
 
-    private static void push(final io.github.ppzxc.strand.netty.NettyStrandConnection connection, final int bodyBytes) {
+    private static void push(final NettyStrandConnection connection, final int bodyBytes) {
         connection
-                .request(io.github.ppzxc.strand.api.Request.of(LoadSupport.ECHO_TYPE, new byte[bodyBytes]))
+                .request(Request.of(LoadSupport.ECHO_TYPE, new byte[bodyBytes]))
                 .result()
                 .observe(result -> {
                     if (result.status() == Status.OK) {
@@ -48,8 +66,8 @@ final class ServerRole {
                 });
     }
 
-    private static void announceClosed(final PrintStream out, final io.github.ppzxc.strand.api.CloseNotice notice) {
-        final com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+    private static void announceClosed(final PrintStream out, final CloseNotice notice) {
+        final var json = new JsonObject();
         json.addProperty("kind", notice.kind().name());
         json.addProperty("errorCode", notice.errorCode());
         json.addProperty("sender", notice.sender().map(Enum::name).orElse("none"));
@@ -79,7 +97,7 @@ final class ServerRole {
 
     static int run(final RunConfig config, final PrintStream out) throws Exception {
         final ExecutorService executor = LoadSupport.newExecutor("strand-load-server");
-        final Backend backend = "netty".equals(config.transport)
+        final Backend backend = Objects.equals(config.transport, "netty")
                 ? new NettyBackend(config, executor, out)
                 : new NioBackend(config, executor, out);
         try {
@@ -95,8 +113,7 @@ final class ServerRole {
     }
 
     private static void serveControl(final PrintStream out) throws IOException {
-        final java.io.BufferedReader reader = new java.io.BufferedReader(
-                new java.io.InputStreamReader(System.in, java.nio.charset.StandardCharsets.UTF_8));
+        final var reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         String line;
         while ((line = reader.readLine()) != null) {
             if (line.equals("SAMPLE")) {
@@ -107,19 +124,18 @@ final class ServerRole {
     }
 
     private static final class NioBackend implements Backend {
-        private final io.github.ppzxc.strand.nio.NioStrandServer server;
+        private final NioStrandServer server;
         private io.github.ppzxc.strand.nio.Listener listener;
 
         NioBackend(final RunConfig config, final ExecutorService executor, final PrintStream out) throws Exception {
-            final io.github.ppzxc.strand.nio.NioSecurity security = config.tls
-                    ? io.github.ppzxc.strand.nio.NioSecurity.tls(
-                            LoadTls.serverContext(java.nio.file.Paths.get(config.keystore)))
-                    : io.github.ppzxc.strand.nio.NioSecurity.externallySecured();
-            final MinimumProgressSpace space = io.github.ppzxc.strand.nio.NioMinimumProgress.of(
+            final NioSecurity security = config.tls
+                    ? NioSecurity.tls(LoadTls.serverContext(Paths.get(config.keystore)))
+                    : NioSecurity.externallySecured();
+            final MinimumProgressSpace space = NioMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
             final ResourceLimits limits =
                     LoadSupport.limits(space, config.connections, config.requestLimit(), config.bodyBytes);
-            this.server = io.github.ppzxc.strand.nio.NioStrandServer.builder()
+            this.server = NioStrandServer.builder()
                     .executor(executor)
                     .resourceLimits(limits)
                     .preparationDeadline(LoadSupport.PREPARATION_DEADLINE)
@@ -131,7 +147,7 @@ final class ServerRole {
                     .closeFinishDeadline(LoadSupport.CLOSE_FINISH_DEADLINE)
                     .maxFrameSize(LoadSupport.maxFrameSize(config.bodyBytes))
                     .security(security)
-                    .authenticate(credentials -> LoadSupport.AUTH_MECHANISM.equals(credentials.mechanism())
+                    .authenticate(credentials -> Objects.equals(credentials.mechanism(), LoadSupport.AUTH_MECHANISM)
                                     && Arrays.equals(LoadSupport.AUTH_SECRET, credentials.secret())
                             ? io.github.ppzxc.strand.nio.AuthenticationResult.accepted(LoadSupport.PRINCIPAL)
                             : io.github.ppzxc.strand.nio.AuthenticationResult.rejected())
@@ -174,20 +190,19 @@ final class ServerRole {
     private static final class NettyBackend implements Backend {
         private final EventLoopGroup eventLoops = new NioEventLoopGroup(NETTY_EVENT_LOOPS);
         private final RunConfig config;
-        private final io.github.ppzxc.strand.netty.NettyStrandServer server;
+        private final NettyStrandServer server;
         private io.github.ppzxc.strand.netty.Listener listener;
 
         NettyBackend(final RunConfig config, final ExecutorService executor, final PrintStream out) throws Exception {
             this.config = config;
-            final io.github.ppzxc.strand.netty.NettySecurity security = config.tls
-                    ? io.github.ppzxc.strand.netty.NettySecurity.tls(
-                            LoadTls.serverContext(java.nio.file.Paths.get(config.keystore)))
-                    : io.github.ppzxc.strand.netty.NettySecurity.externallySecured();
-            final MinimumProgressSpace space = io.github.ppzxc.strand.netty.NettyMinimumProgress.of(
+            final NettySecurity security = config.tls
+                    ? NettySecurity.tls(LoadTls.serverContext(Paths.get(config.keystore)))
+                    : NettySecurity.externallySecured();
+            final MinimumProgressSpace space = NettyMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
             final ResourceLimits limits =
                     LoadSupport.limits(space, config.connections, config.requestLimit(), config.bodyBytes);
-            this.server = io.github.ppzxc.strand.netty.NettyStrandServer.builder()
+            this.server = NettyStrandServer.builder()
                     .eventLoopGroup(eventLoops)
                     .executor(executor)
                     .resourceLimits(limits)
@@ -200,7 +215,7 @@ final class ServerRole {
                     .closeFinishDeadline(LoadSupport.CLOSE_FINISH_DEADLINE)
                     .maxFrameSize(LoadSupport.maxFrameSize(config.bodyBytes))
                     .security(security)
-                    .authenticate(credentials -> LoadSupport.AUTH_MECHANISM.equals(credentials.mechanism())
+                    .authenticate(credentials -> Objects.equals(credentials.mechanism(), LoadSupport.AUTH_MECHANISM)
                                     && Arrays.equals(LoadSupport.AUTH_SECRET, credentials.secret())
                             ? io.github.ppzxc.strand.netty.AuthenticationResult.accepted(LoadSupport.PRINCIPAL)
                             : io.github.ppzxc.strand.netty.AuthenticationResult.rejected())
@@ -230,8 +245,8 @@ final class ServerRole {
             listener = server.listen(
                             new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),
                             config.binding.equals("websocket")
-                                    ? io.github.ppzxc.strand.netty.Transport.webSocket(LoadSupport.WS_PATH)
-                                    : io.github.ppzxc.strand.netty.Transport.tcp())
+                                    ? Transport.webSocket(LoadSupport.WS_PATH)
+                                    : Transport.tcp())
                     .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             return ((InetSocketAddress) listener.localAddress()).getPort();
         }

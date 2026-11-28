@@ -6,10 +6,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyStore;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.net.ssl.KeyManagerFactory;
@@ -61,7 +61,7 @@ final class LoadTls {
                         new String(PASSWORD)))
                 .redirectErrorStream(true)
                 .start();
-        if (!process.waitFor(60, TimeUnit.SECONDS) || process.exitValue() != 0) {
+        if (!process.waitFor(Duration.ofSeconds(60)) || process.exitValue() != 0) {
             process.destroyForcibly();
             throw new IOException("keytool로 키 저장소를 만들지 못했다");
         }

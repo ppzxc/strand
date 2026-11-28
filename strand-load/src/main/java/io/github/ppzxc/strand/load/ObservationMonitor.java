@@ -15,7 +15,9 @@ final class ObservationMonitor {
             final ScheduledExecutorService scheduler,
             final AtomicBoolean completed,
             final Runnable onFailure) {
-        if (completed.get()) return;
+        if (completed.get()) {
+            return;
+        }
         if (observation.isDone()) {
             if (observation.failureNow().isPresent() && completed.compareAndSet(false, true)) {
                 onFailure.run();

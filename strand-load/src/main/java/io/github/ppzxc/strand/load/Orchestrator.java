@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.BufferedReader;
@@ -9,14 +10,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.ToDoubleFunction;
 
 final class Orchestrator {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -30,6 +37,10 @@ final class Orchestrator {
 
         RunFailed(final String message) {
             super(message);
+        }
+
+        RunFailed(final String message, final Throwable cause) {
+            super(message, cause);
         }
     }
 
@@ -96,22 +107,22 @@ final class Orchestrator {
             final JsonObject run = runOnce(config.rate, false);
             final JsonObject measurement = run.getAsJsonObject("measurement");
 
-            final JsonObject series = new JsonObject();
+            final var series = new JsonObject();
             series.add("server", seriesJson(serverSeries));
-            final com.google.gson.JsonArray loadgenSamples =
-                    lastRaw.has("samples") ? lastRaw.getAsJsonArray("samples") : new com.google.gson.JsonArray();
+            final JsonArray loadgenSamples =
+                    lastRaw.has("samples") ? lastRaw.getAsJsonArray("samples") : new JsonArray();
             final List<JsonObject> loadgen = new ArrayList<>();
             loadgenSamples.forEach(e -> loadgen.add(e.getAsJsonObject()));
             series.add("loadgen", seriesJson(loadgen));
 
-            final JsonObject trend = new JsonObject();
+            final var trend = new JsonObject();
             trend.add("server", trendJson(serverSeries));
             trend.add("loadgen", trendJson(loadgen));
 
-            final JsonObject leaks = new JsonObject();
+            final var leaks = new JsonObject();
             lastServerErr.drain();
             leaks.addProperty("count", lastServerErr.leakCount());
-            final com.google.gson.JsonArray leakLines = new com.google.gson.JsonArray();
+            final var leakLines = new JsonArray();
             lastServerErr.leakLines().forEach(leakLines::add);
             leaks.add("lines", leakLines);
             leaks.addProperty("detector", "netty ResourceLeakDetector(paranoid), 서버 표준 오류의 LEAK: 줄");
@@ -119,7 +130,7 @@ final class Orchestrator {
             leaks.addProperty("lowerBound", true);
             leaks.addProperty("applicable", config.transport.equals("netty"));
 
-            final JsonObject load = new JsonObject();
+            final var load = new JsonObject();
             for (final String key : new String[] {
                 "requests", "responses", "errors", "unknown", "observationFailures", "throughputPerSecond"
             }) {
@@ -127,7 +138,7 @@ final class Orchestrator {
             }
             load.add("latencyMicros", measurement.get("latencyMicros"));
 
-            final JsonObject soakConfig = new JsonObject();
+            final var soakConfig = new JsonObject();
             soakConfig.addProperty("transport", config.transport);
             soakConfig.addProperty("tls", config.tls);
             soakConfig.addProperty("connections", config.connections);
@@ -136,7 +147,7 @@ final class Orchestrator {
             soakConfig.addProperty("durationMillis", config.measure.toMillis());
             soakConfig.addProperty("sampleIntervalMillis", config.sampleInterval.toMillis());
 
-            final JsonObject result = new JsonObject();
+            final var result = new JsonObject();
             result.addProperty("schemaVersion", 1);
             result.addProperty("kind", "soak");
             result.addProperty("status", "OK");
@@ -156,14 +167,14 @@ final class Orchestrator {
         emit(executeSoak());
     }
 
-    private static com.google.gson.JsonArray seriesJson(final List<JsonObject> samples) {
-        final com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+    private static JsonArray seriesJson(final List<JsonObject> samples) {
+        final var array = new JsonArray();
         if (samples.isEmpty()) {
             return array;
         }
         final long t0 = samples.get(0).get("nanoTime").getAsLong();
         for (final JsonObject sample : samples) {
-            final JsonObject point = new JsonObject();
+            final var point = new JsonObject();
             point.addProperty("tSeconds", (sample.get("nanoTime").getAsLong() - t0) / 1e9);
             point.addProperty("rssBytes", sample.get("rssBytes").getAsLong());
             point.addProperty("threads", sample.get("threads").getAsInt());
@@ -177,7 +188,7 @@ final class Orchestrator {
     }
 
     private static JsonObject trendJson(final List<JsonObject> samples) {
-        final JsonObject trend = new JsonObject();
+        final var trend = new JsonObject();
         if (samples.size() < 2) {
             return trend;
         }
@@ -242,15 +253,15 @@ final class Orchestrator {
         try {
             final List<String> args = config.childArgs(0, true, keystorePath);
             server = start(List.of("server"), args);
-            final StderrCapture serverErr = new StderrCapture(server.getErrorStream());
-            final Lines serverLines = new Lines(server.getInputStream());
+            final var serverErr = new StderrCapture(server.getErrorStream());
+            final var serverLines = new Lines(server.getInputStream());
             final int port = awaitReady(server, serverLines, serverErr);
 
             final List<String> peerArgs = new ArrayList<>(args);
             peerArgs.addAll(List.of("--port", String.valueOf(port)));
             peer = start(List.of("loadgen"), peerArgs);
-            final StderrCapture peerErr = new StderrCapture(peer.getErrorStream());
-            final Lines peerLines = new Lines(peer.getInputStream());
+            final var peerErr = new StderrCapture(peer.getErrorStream());
+            final var peerLines = new Lines(peer.getInputStream());
             awaitLine(peerLines, "PEER_READY", peer, peerErr, Duration.ofSeconds(60), "상대");
 
             final long baseline =
@@ -293,11 +304,11 @@ final class Orchestrator {
                         + (peak - baseline) + "바이트");
             }
 
-            final JsonObject stall = new JsonObject();
+            final var stall = new JsonObject();
             stall.addProperty("detected", true);
             stall.addProperty("detectionMillis", Math.max(1, (detectedAt - stoppedAt) / 1_000_000));
             stall.add("close", JsonParser.parseString(closedJson).getAsJsonObject());
-            final JsonObject memory = new JsonObject();
+            final var memory = new JsonObject();
             memory.addProperty("baselineRssBytes", baseline);
             memory.addProperty("peakRssBytes", peak);
             memory.addProperty("peakGrowthBytes", peak - baseline);
@@ -308,7 +319,7 @@ final class Orchestrator {
             stall.addProperty("maxWaitMillis", config.maxWait.toMillis());
             stall.addProperty("bodyBytes", config.bodyBytes);
 
-            final JsonObject result = new JsonObject();
+            final var result = new JsonObject();
             result.addProperty("schemaVersion", 1);
             result.addProperty("kind", "write-stall");
             result.addProperty("status", "OK");
@@ -333,7 +344,7 @@ final class Orchestrator {
     }
 
     private JsonObject stallMetadata() {
-        final JsonObject config = new JsonObject();
+        final var config = new JsonObject();
         config.addProperty("transport", this.config.transport);
         config.addProperty("tls", this.config.tls);
         if (!this.config.tls) {
@@ -349,7 +360,7 @@ final class Orchestrator {
             final Process kill = new ProcessBuilder("kill", "-" + signal, String.valueOf(process.pid()))
                     .redirectErrorStream(true)
                     .start();
-            if (!kill.waitFor(10, TimeUnit.SECONDS) || kill.exitValue() != 0) {
+            if (!kill.waitFor(Duration.ofSeconds(10)) || kill.exitValue() != 0) {
                 throw new RunFailed("kill -" + signal + " 실패: 쓰기 정체 시나리오는 kill 명령이 있는 Linux가 필요하다");
             }
         } catch (IOException e) {
@@ -395,9 +406,9 @@ final class Orchestrator {
         try {
             final List<String> args = config.childArgs(rate, closedOverride, keystorePath);
             server = start(List.of("server"), args);
-            final StderrCapture serverErr = new StderrCapture(server.getErrorStream());
+            final var serverErr = new StderrCapture(server.getErrorStream());
             lastServerErr = serverErr;
-            final Lines serverLines = new Lines(server.getInputStream());
+            final var serverLines = new Lines(server.getInputStream());
             final int port = awaitReady(server, serverLines, serverErr);
 
             if (config.chaosKillServerAfter != null) {
@@ -407,8 +418,8 @@ final class Orchestrator {
             final List<String> loadgenArgs = new ArrayList<>(args);
             loadgenArgs.addAll(List.of("--port", String.valueOf(port)));
             loadgen = start(List.of("loadgen"), loadgenArgs);
-            final StderrCapture loadgenErr = new StderrCapture(loadgen.getErrorStream());
-            final Lines loadgenLines = new Lines(loadgen.getInputStream());
+            final var loadgenErr = new StderrCapture(loadgen.getErrorStream());
+            final var loadgenLines = new Lines(loadgen.getInputStream());
             final LoadGenOutcome outcome =
                     awaitLoadGen(loadgen, loadgenLines, loadgenErr, server, serverLines, serverErr);
             lastRaw = JsonParser.parseString(outcome.resultLine).getAsJsonObject();
@@ -429,7 +440,7 @@ final class Orchestrator {
         final double seconds = measureNanos / 1e9;
         final long responses = raw.get("responses").getAsLong();
         final long windowResponses = raw.get("windowResponses").getAsLong();
-        final JsonObject measurement = new JsonObject();
+        final var measurement = new JsonObject();
         measurement.addProperty("requests", raw.get("requests").getAsLong());
         measurement.addProperty("responses", responses);
         measurement.addProperty("errors", raw.get("errors").getAsLong());
@@ -444,14 +455,14 @@ final class Orchestrator {
         if (raw.has("tls")) {
             measurement.add("negotiatedTls", raw.get("tls"));
         }
-        final JsonObject resources = new JsonObject();
+        final var resources = new JsonObject();
         resources.add("server", serverResources);
         resources.add("loadgen", raw.get("resources"));
         measurement.add("resources", resources);
-        final JsonObject processes = new JsonObject();
+        final var processes = new JsonObject();
         processes.addProperty("server", serverPid);
         processes.addProperty("loadgen", loadgenPid);
-        final JsonObject run = new JsonObject();
+        final var run = new JsonObject();
         run.add("measurement", measurement);
         run.add("processes", processes);
         return run;
@@ -518,12 +529,9 @@ final class Orchestrator {
             final Process server,
             final Lines serverLines,
             final StderrCapture serverErr)
-            throws RunFailed, IOException, InterruptedException {
+            throws RunFailed, InterruptedException {
         final long limit = System.nanoTime()
-                + config.warmup
-                        .plus(config.measure)
-                        .plus(Duration.ofSeconds(120))
-                        .toNanos();
+                + config.warmup.plus(config.measure).plus(Duration.ofMinutes(2)).toNanos();
         JsonObject serverStart = null;
         JsonObject serverEnd = null;
         String resultLine = null;
@@ -541,14 +549,14 @@ final class Orchestrator {
                 continue;
             }
             if (line.equals(Lines.EOF)) {
-                loadgen.waitFor(10, TimeUnit.SECONDS);
+                loadgen.waitFor(Duration.ofSeconds(10));
                 if (loadgen.isAlive() || loadgen.exitValue() != 0) {
                     throw new RunFailed("부하 생성기 프로세스가 비정상 종료했다(종료 코드 " + exitCode(loadgen) + "): " + loadgenErr.text());
                 }
                 if (resultLine == null || serverStart == null || serverEnd == null) {
                     throw new RunFailed("부하 생성기가 결과를 내지 않았다: " + loadgenErr.text());
                 }
-                final LoadGenOutcome outcome = new LoadGenOutcome();
+                final var outcome = new LoadGenOutcome();
                 outcome.resultLine = resultLine;
                 outcome.serverResources = ResourceSampler.delta(serverStart, serverEnd);
                 return outcome;
@@ -573,7 +581,7 @@ final class Orchestrator {
             server.getOutputStream().write("SAMPLE\n".getBytes(StandardCharsets.UTF_8));
             server.getOutputStream().flush();
         } catch (IOException e) {
-            throw new RunFailed("서버 프로세스가 비정상 종료했다(종료 코드 " + exitCode(server) + "): " + serverErr.text());
+            throw new RunFailed("서버 프로세스가 비정상 종료했다(종료 코드 " + exitCode(server) + "): " + serverErr.text(), e);
         }
         final long limit = System.nanoTime() + Duration.ofSeconds(10).toNanos();
         while (System.nanoTime() < limit) {
@@ -597,11 +605,10 @@ final class Orchestrator {
 
     private static final class Lines {
         static final String EOF = "\u0000EOF";
-        private final java.util.concurrent.BlockingQueue<String> queue =
-                new java.util.concurrent.LinkedBlockingQueue<>();
+        private final BlockingQueue<String> queue = new LinkedBlockingQueue<>();
 
         Lines(final InputStream stream) {
-            final Thread thread = new Thread(() -> {
+            final var thread = new Thread(() -> {
                 try (BufferedReader reader =
                         new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
                     String line;
@@ -623,17 +630,17 @@ final class Orchestrator {
     }
 
     private JsonObject buildResult(final List<JsonObject> runs, final Double saturation, final double rate) {
-        final JsonObject config = new JsonObject();
+        final var config = new JsonObject();
 
         config.addProperty("transport", this.config.transport);
         config.addProperty("loadgenTransport", this.config.loadgenTransport);
         config.addProperty("binding", this.config.binding);
-        if ("netty".equals(this.config.transport)) {
+        if (Objects.equals(this.config.transport, "netty")) {
             config.addProperty("nettyEventLoops", ServerRole.NETTY_EVENT_LOOPS);
         }
         config.addProperty("tls", this.config.tls);
         if (this.config.tls) {
-            final JsonObject policy = new JsonObject();
+            final var policy = new JsonObject();
             policy.addProperty("protocol", LoadTls.PROTOCOL);
             policy.addProperty("cipherSuite", LoadTls.CIPHER_SUITE);
             policy.addProperty("provider", "JDK default");
@@ -663,10 +670,10 @@ final class Orchestrator {
         final JsonObject metadata = environmentMetadata();
         metadata.add("config", config);
 
-        final com.google.gson.JsonArray runArray = new com.google.gson.JsonArray();
+        final var runArray = new JsonArray();
         runs.forEach(runArray::add);
 
-        final JsonObject result = new JsonObject();
+        final var result = new JsonObject();
         result.addProperty("schemaVersion", 1);
         result.addProperty("status", "OK");
         result.add("metadata", metadata);
@@ -691,11 +698,11 @@ final class Orchestrator {
     }
 
     private static JsonObject summary(final List<JsonObject> runs) {
-        final JsonObject summary = new JsonObject();
+        final var summary = new JsonObject();
         summary.add(
                 "throughputPerSecond",
                 stats(runs, m -> m.get("throughputPerSecond").getAsDouble()));
-        final JsonObject latency = new JsonObject();
+        final var latency = new JsonObject();
         for (final String percentile : new String[] {"p50", "p99", "p999", "max"}) {
             latency.add(
                     percentile,
@@ -709,15 +716,14 @@ final class Orchestrator {
         return summary;
     }
 
-    private static JsonObject stats(
-            final List<JsonObject> runs, final java.util.function.ToDoubleFunction<JsonObject> value) {
+    private static JsonObject stats(final List<JsonObject> runs, final ToDoubleFunction<JsonObject> value) {
         final double[] values = runs.stream()
                 .mapToDouble(run -> value.applyAsDouble(run.getAsJsonObject("measurement")))
                 .sorted()
                 .toArray();
         final int n = values.length;
         final double median = n % 2 == 1 ? values[n / 2] : (values[n / 2 - 1] + values[n / 2]) / 2.0;
-        final JsonObject stats = new JsonObject();
+        final var stats = new JsonObject();
         stats.addProperty("median", median);
         stats.addProperty("min", values[0]);
         stats.addProperty("max", values[n - 1]);
@@ -725,7 +731,7 @@ final class Orchestrator {
     }
 
     static JsonObject environmentMetadata() {
-        final JsonObject metadata = new JsonObject();
+        final var metadata = new JsonObject();
         metadata.addProperty("jdk", System.getProperty("java.vm.name") + " " + System.getProperty("java.version"));
         metadata.addProperty("os", System.getProperty("os.name") + " " + System.getProperty("os.version"));
         metadata.addProperty("cores", Runtime.getRuntime().availableProcessors());
@@ -747,7 +753,7 @@ final class Orchestrator {
             final Process process = new ProcessBuilder("git", "rev-parse", "HEAD")
                     .redirectErrorStream(true)
                     .start();
-            if (!process.waitFor(5, TimeUnit.SECONDS)) {
+            if (!process.waitFor(Duration.ofSeconds(5))) {
                 process.destroyForcibly();
                 return "unknown";
             }
@@ -759,7 +765,7 @@ final class Orchestrator {
     }
 
     private static void scheduleKill(final Process server, final Duration after) {
-        final Thread killer = new Thread(() -> {
+        final var killer = new Thread(() -> {
             try {
                 Thread.sleep(after.toMillis());
             } catch (InterruptedException e) {
@@ -781,9 +787,9 @@ final class Orchestrator {
         } catch (IOException ignored) {
 
         }
-        if (!process.waitFor(10, TimeUnit.SECONDS)) {
+        if (!process.waitFor(Duration.ofSeconds(10))) {
             process.destroyForcibly();
-            process.waitFor(10, TimeUnit.SECONDS);
+            process.waitFor(Duration.ofSeconds(10));
         }
     }
 
@@ -795,19 +801,19 @@ final class Orchestrator {
         private static final int MAX_LOG_LINES = 20;
         private static final int MAX_LINE_CHARS = 2_048;
         private static final int MAX_LOG_CHARS = 16_384;
-        private final java.util.ArrayDeque<String> lines = new java.util.ArrayDeque<>();
-        private final java.util.ArrayDeque<String> leakLines = new java.util.ArrayDeque<>();
+        private final ArrayDeque<String> lines = new ArrayDeque<>();
+        private final ArrayDeque<String> leakLines = new ArrayDeque<>();
         private long leakCount;
 
         private final Thread reader;
 
         StderrCapture(final InputStream stream) {
-            final Thread thread = new Thread(() -> {
-                final StringBuilder line = new StringBuilder();
-                final StringBuilder marker = new StringBuilder();
+            final var thread = new Thread(() -> {
+                final var line = new StringBuilder();
+                final var marker = new StringBuilder();
                 boolean leak = false;
                 try {
-                    final java.io.Reader input = new java.io.InputStreamReader(stream, StandardCharsets.UTF_8);
+                    final Reader input = new InputStreamReader(stream, StandardCharsets.UTF_8);
                     int ch;
                     while ((ch = input.read()) >= 0) {
                         if (ch == '\n') {
@@ -818,8 +824,12 @@ final class Orchestrator {
                             continue;
                         }
                         final char value = (char) ch;
-                        if (line.length() < MAX_LINE_CHARS) line.append(value);
-                        if (marker.length() == 5) marker.deleteCharAt(0);
+                        if (line.length() < MAX_LINE_CHARS) {
+                            line.append(value);
+                        }
+                        if (marker.length() == 5) {
+                            marker.deleteCharAt(0);
+                        }
                         marker.append(value);
                         final boolean wasLeak = leak;
                         leak |= marker.indexOf("LEAK:") >= 0;
@@ -828,7 +838,9 @@ final class Orchestrator {
                             line.append("LEAK:");
                         }
                     }
-                    if (!line.isEmpty() || leak) record(line, leak);
+                    if (!line.isEmpty() || leak) {
+                        record(line, leak);
+                    }
                 } catch (IOException ignored) {
 
                 }
@@ -844,11 +856,15 @@ final class Orchestrator {
 
         private synchronized void record(final StringBuilder line, final boolean leak) {
             final String text = line.toString();
-            if (lines.size() == MAX_LOG_LINES) lines.removeFirst();
+            if (lines.size() == MAX_LOG_LINES) {
+                lines.removeFirst();
+            }
             lines.addLast(text);
             if (leak) {
                 leakCount++;
-                if (leakLines.size() == MAX_LOG_LINES) leakLines.removeFirst();
+                if (leakLines.size() == MAX_LOG_LINES) {
+                    leakLines.removeFirst();
+                }
                 leakLines.addLast(text);
             }
         }
@@ -857,13 +873,15 @@ final class Orchestrator {
             return leakCount;
         }
 
-        synchronized java.util.List<String> leakLines() {
-            return java.util.List.copyOf(leakLines);
+        synchronized List<String> leakLines() {
+            return List.copyOf(leakLines);
         }
 
         synchronized String text() {
             String text = String.join("\n", lines);
-            if (text.length() > MAX_LOG_CHARS) text = text.substring(text.length() - MAX_LOG_CHARS);
+            if (text.length() > MAX_LOG_CHARS) {
+                text = text.substring(text.length() - MAX_LOG_CHARS);
+            }
             return text.isEmpty() ? "(표준 오류 없음)" : text;
         }
     }
