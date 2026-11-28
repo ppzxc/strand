@@ -9,6 +9,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -537,8 +538,9 @@ class LoadCliTest {
 
         assertThat(outcome.exit).as(outcome.err).isZero();
         try (var files = Files.list(profiles)) {
-            final java.util.List<String> names =
-                    files.map(p -> p.getFileName().toString()).toList();
+            final java.util.List<String> names = files.map(
+                            p -> Objects.requireNonNull(p.getFileName()).toString())
+                    .toList();
             assertThat(names).anyMatch(n -> n.startsWith("server-") && n.endsWith(".jfr"));
             assertThat(names).anyMatch(n -> n.startsWith("loadgen-") && n.endsWith(".jfr"));
         }
