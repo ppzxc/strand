@@ -19,15 +19,17 @@ public final class ResultCompletion<T> implements Result<T> {
     private boolean done;
 
     public ResultCompletion(
-            Executor defaultExecutor, ObservationBudget connectionBudget, ObservationBudget ownerBudget) {
+            final Executor defaultExecutor,
+            final ObservationBudget connectionBudget,
+            final ObservationBudget ownerBudget) {
         this(defaultExecutor, connectionBudget, ownerBudget, null);
     }
 
     public ResultCompletion(
-            Executor defaultExecutor,
-            ObservationBudget connectionBudget,
-            ObservationBudget ownerBudget,
-            @Nullable ObservationBudget dedicated) {
+            final Executor defaultExecutor,
+            final ObservationBudget connectionBudget,
+            final ObservationBudget ownerBudget,
+            final @Nullable ObservationBudget dedicated) {
         this.defaultExecutor = Objects.requireNonNull(defaultExecutor);
         this.connectionBudget = Objects.requireNonNull(connectionBudget);
         this.ownerBudget = Objects.requireNonNull(ownerBudget);
@@ -35,7 +37,7 @@ public final class ResultCompletion<T> implements Result<T> {
     }
 
     private @Nullable Runnable reserve() {
-        ObservationBudget slot = dedicated;
+        final ObservationBudget slot = dedicated;
         if (slot != null && slot.acquire()) {
             return slot::release;
         }
@@ -51,9 +53,9 @@ public final class ResultCompletion<T> implements Result<T> {
     }
 
     @SuppressWarnings("EmptyCatch")
-    public boolean complete(T result) {
+    public boolean complete(final T result) {
         Objects.requireNonNull(result);
-        List<Consumer<T>> pending;
+        final List<Consumer<T>> pending;
         synchronized (this) {
             if (done) return false;
             value = result;
@@ -61,7 +63,7 @@ public final class ResultCompletion<T> implements Result<T> {
             pending = new ArrayList<>(listeners);
             listeners.clear();
         }
-        for (Consumer<T> listener : pending) {
+        for (final Consumer<T> listener : pending) {
             try {
                 listener.accept(result);
             } catch (Throwable ignored) {
@@ -82,8 +84,8 @@ public final class ResultCompletion<T> implements Result<T> {
         return Objects.requireNonNull(value);
     }
 
-    private void register(Consumer<T> listener) {
-        T current;
+    private void register(final Consumer<T> listener) {
+        final T current;
         synchronized (this) {
             if (!done) {
                 listeners.add(listener);
@@ -95,16 +97,16 @@ public final class ResultCompletion<T> implements Result<T> {
     }
 
     @Override
-    public Observation observe(Consumer<? super T> observer) {
+    public Observation observe(final Consumer<? super T> observer) {
         return observe(defaultExecutor, observer);
     }
 
     @Override
-    public Observation observe(Executor executor, Consumer<? super T> observer) {
+    public Observation observe(final Executor executor, final Consumer<? super T> observer) {
         Objects.requireNonNull(executor);
         Objects.requireNonNull(observer);
-        Observation observation = new Observation();
-        Runnable release = reserve();
+        final Observation observation = new Observation();
+        final Runnable release = reserve();
         if (release == null) {
             observation.finish(new ResourceExhaustedException(Resource.OBSERVATIONS));
             return observation;
@@ -135,11 +137,11 @@ public final class ResultCompletion<T> implements Result<T> {
     }
 
     @SuppressWarnings("EmptyCatch")
-    public Listening listen(Consumer<? super T> listener) {
+    public Listening listen(final Consumer<? super T> listener) {
         Objects.requireNonNull(listener);
-        Runnable release = reserve();
+        final Runnable release = reserve();
         if (release == null) throw new ResourceExhaustedException(Resource.OBSERVATIONS);
-        Consumer<T> registered = result -> {
+        final Consumer<T> registered = result -> {
             try {
                 listener.accept(result);
             } catch (Throwable ignored) {
@@ -150,7 +152,7 @@ public final class ResultCompletion<T> implements Result<T> {
         };
         register(registered);
         return () -> {
-            boolean removed;
+            final boolean removed;
             synchronized (this) {
                 removed = listeners.remove(registered);
             }
@@ -160,15 +162,15 @@ public final class ResultCompletion<T> implements Result<T> {
 
     @Override
     @SuppressWarnings("FutureReturnValueIgnored")
-    public CompletionStage<T> toCompletionStage(Executor executor) {
+    public CompletionStage<T> toCompletionStage(final Executor executor) {
         Objects.requireNonNull(executor);
-        CompletableFuture<T> future = new CompletableFuture<>();
-        Runnable release = reserve();
+        final CompletableFuture<T> future = new CompletableFuture<>();
+        final Runnable release = reserve();
         if (release == null) {
             future.completeExceptionally(new ResourceExhaustedException(Resource.OBSERVATIONS));
             return future;
         }
-        Consumer<T> listener = result -> {
+        final Consumer<T> listener = result -> {
             try {
                 executor.execute(() -> {
                     try {
@@ -185,7 +187,7 @@ public final class ResultCompletion<T> implements Result<T> {
         register(listener);
         future.whenComplete((value, error) -> {
             if (future.isCancelled()) {
-                boolean removed;
+                final boolean removed;
                 synchronized (this) {
                     removed = listeners.remove(listener);
                 }

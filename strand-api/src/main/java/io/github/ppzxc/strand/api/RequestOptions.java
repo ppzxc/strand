@@ -7,7 +7,7 @@ import java.util.Optional;
 public final class RequestOptions {
     private final Optional<Duration> deadline;
 
-    private RequestOptions(Optional<Duration> deadline) {
+    private RequestOptions(final Optional<Duration> deadline) {
         this.deadline = deadline;
     }
 
@@ -15,7 +15,7 @@ public final class RequestOptions {
         return new RequestOptions(Optional.empty());
     }
 
-    public static RequestOptions deadlineAfter(Duration duration) {
+    public static RequestOptions deadlineAfter(final Duration duration) {
         Objects.requireNonNull(duration, "duration");
         if (duration.isNegative()) {
             throw new IllegalArgumentException("deadline must not be negative");

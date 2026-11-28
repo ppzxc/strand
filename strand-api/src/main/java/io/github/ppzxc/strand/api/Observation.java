@@ -7,7 +7,7 @@ public final class Observation {
     private boolean done;
     private @Nullable Throwable failure;
 
-    synchronized void finish(@Nullable Throwable error) {
+    synchronized void finish(final @Nullable Throwable error) {
         failure = error;
         done = true;
     }

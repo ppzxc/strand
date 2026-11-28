@@ -6,7 +6,7 @@ public final class ObservationBudget {
     private long highWater;
     private long rejections;
 
-    public ObservationBudget(long limit) {
+    public ObservationBudget(final long limit) {
         if (limit <= 0) throw new IllegalArgumentException("limit must be positive");
         this.limit = limit;
     }

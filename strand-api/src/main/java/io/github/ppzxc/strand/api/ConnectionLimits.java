@@ -7,17 +7,22 @@ import java.util.Objects;
 public final class ConnectionLimits {
     private final Map<Resource, Long> values;
 
-    private ConnectionLimits(Map<Resource, Long> values) {
+    private ConnectionLimits(final Map<Resource, Long> values) {
         this.values = Collections.unmodifiableMap(values);
     }
 
-    public long get(Resource resource) {
+    public long get(final Resource resource) {
         return Objects.requireNonNull(values.get(resource), "resource is not connection-scoped");
     }
 
     public void requireProgress(
-            long frame, long control, long result, long plaintext, long ciphertext, long tlsControl) {
-        Resource[] kinds = {
+            final long frame,
+            final long control,
+            final long result,
+            final long plaintext,
+            final long ciphertext,
+            final long tlsControl) {
+        final Resource[] kinds = {
             Resource.FRAME_ASSEMBLY_BYTES,
             Resource.CONTROL_OUTPUT_BYTES,
             Resource.RESULT_EVENT_BYTES,
@@ -25,9 +30,9 @@ public final class ConnectionLimits {
             Resource.TLS_CIPHERTEXT_BYTES,
             Resource.TLS_CONTROL_BYTES
         };
-        long[] minimum = {frame, control, result, plaintext, ciphertext, tlsControl};
+        final long[] minimum = {frame, control, result, plaintext, ciphertext, tlsControl};
         for (int i = 0; i < kinds.length; i++) {
-            boolean mayBeZero = kinds[i].isTlsProgress();
+            final boolean mayBeZero = kinds[i].isTlsProgress();
             if (minimum[i] < 0 || (!mayBeZero && minimum[i] == 0) || get(kinds[i]) < minimum[i]) {
                 throw new IllegalArgumentException("insufficient progress space: " + kinds[i] + " scope=per-connection"
                         + " required=" + minimum[i] + " configured=" + get(kinds[i]));

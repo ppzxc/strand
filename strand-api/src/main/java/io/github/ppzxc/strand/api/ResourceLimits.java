@@ -7,7 +7,7 @@ public final class ResourceLimits {
     private final ConnectionLimits connection;
     private final OwnerLimits owner;
 
-    private ResourceLimits(ConnectionLimits connection, OwnerLimits owner) {
+    private ResourceLimits(final ConnectionLimits connection, final OwnerLimits owner) {
         this.connection = connection;
         this.owner = owner;
     }
@@ -21,9 +21,14 @@ public final class ResourceLimits {
     }
 
     public void requireProgress(
-            long frame, long control, long result, long plaintext, long ciphertext, long tlsControl) {
+            final long frame,
+            final long control,
+            final long result,
+            final long plaintext,
+            final long ciphertext,
+            final long tlsControl) {
         connection.requireProgress(frame, control, result, plaintext, ciphertext, tlsControl);
-        Resource[] kinds = {
+        final Resource[] kinds = {
             Resource.FRAME_ASSEMBLY_BYTES,
             Resource.CONTROL_OUTPUT_BYTES,
             Resource.RESULT_EVENT_BYTES,
@@ -31,7 +36,7 @@ public final class ResourceLimits {
             Resource.TLS_CIPHERTEXT_BYTES,
             Resource.TLS_CONTROL_BYTES
         };
-        long[] minimum = {frame, control, result, plaintext, ciphertext, tlsControl};
+        final long[] minimum = {frame, control, result, plaintext, ciphertext, tlsControl};
         for (int i = 0; i < kinds.length; i++) {
             if (owner.get(kinds[i]) < minimum[i]) {
                 throw new IllegalArgumentException("insufficient progress space: " + kinds[i]
@@ -48,12 +53,12 @@ public final class ResourceLimits {
         private @Nullable ConnectionLimits connection;
         private @Nullable OwnerLimits owner;
 
-        public Builder perConnection(ConnectionLimits value) {
+        public Builder perConnection(final ConnectionLimits value) {
             connection = Objects.requireNonNull(value);
             return this;
         }
 
-        public Builder perOwner(OwnerLimits value) {
+        public Builder perOwner(final OwnerLimits value) {
             owner = Objects.requireNonNull(value);
             return this;
         }

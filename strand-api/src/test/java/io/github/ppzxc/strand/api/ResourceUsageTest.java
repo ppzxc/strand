@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 class ResourceUsageTest {
     @Test
     void retainsCapacityCurrentHighWaterAndRejections() {
-        ResourceUsage usage = new ResourceUsage(10, 3, 8, 4);
+        final ResourceUsage usage = new ResourceUsage(10, 3, 8, 4);
         assertEquals(10, usage.limit());
         assertEquals(3, usage.current());
         assertEquals(8, usage.highWater());

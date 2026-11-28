@@ -12,7 +12,7 @@ public final class RequestEnd {
     private final Kind kind;
     private final long errorCode;
 
-    private RequestEnd(Kind kind, long errorCode) {
+    private RequestEnd(final Kind kind, final long errorCode) {
         this.kind = kind;
         this.errorCode = errorCode;
     }
@@ -25,7 +25,7 @@ public final class RequestEnd {
         return new RequestEnd(Kind.CONNECTION_END, 0);
     }
 
-    public static RequestEnd peerReset(long errorCode) {
+    public static RequestEnd peerReset(final long errorCode) {
         if (errorCode < 0 || errorCode > 0xffffffffL) throw new IllegalArgumentException("invalid error code");
         return new RequestEnd(Kind.PEER_RESET, errorCode);
     }

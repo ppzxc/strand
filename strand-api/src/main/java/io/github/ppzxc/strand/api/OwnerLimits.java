@@ -7,11 +7,11 @@ import java.util.Objects;
 public final class OwnerLimits {
     private final Map<Resource, Long> values;
 
-    private OwnerLimits(Map<Resource, Long> values) {
+    private OwnerLimits(final Map<Resource, Long> values) {
         this.values = Collections.unmodifiableMap(values);
     }
 
-    public long get(Resource resource) {
+    public long get(final Resource resource) {
         return Objects.requireNonNull(values.get(resource));
     }
 
@@ -25,17 +25,17 @@ public final class OwnerLimits {
             return this;
         }
 
-        public Builder preparingConnections(long count) {
+        public Builder preparingConnections(final long count) {
             set(Resource.PREPARING_CONNECTIONS, count);
             return this;
         }
 
-        public Builder totalConnections(long count) {
+        public Builder totalConnections(final long count) {
             set(Resource.TOTAL_CONNECTIONS, count);
             return this;
         }
 
-        public Builder preparationTasks(long resolve, long authentication, long factory) {
+        public Builder preparationTasks(final long resolve, final long authentication, final long factory) {
             set(Resource.RESOLVE_TASKS, resolve);
             set(Resource.AUTHENTICATION_TASKS, authentication);
             set(Resource.FACTORY_TASKS, factory);

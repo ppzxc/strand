@@ -7,9 +7,9 @@ import org.junit.jupiter.api.Test;
 class RequestTest {
     @Test
     void attachesWireExtensionsWithoutAddingLocalTimeout() {
-        Extensions extensions =
+        final Extensions extensions =
                 Extensions.builder().idempotencyKey(new byte[] {9}).build();
-        Request request = Request.of(256, new byte[0]).extensions(extensions);
+        final Request request = Request.of(256, new byte[0]).extensions(extensions);
         assertArrayEquals(new byte[] {9}, request.extensions().get(3).get());
         assertFalse(request.extensions().get(1).isPresent());
     }
@@ -24,8 +24,8 @@ class RequestTest {
 
     @Test
     void ownsPayloadCopy() {
-        byte[] body = {1, 2};
-        Request request = Request.of(256, body);
+        final byte[] body = {1, 2};
+        final Request request = Request.of(256, body);
         body[0] = 9;
         request.payload()[1] = 9;
         assertArrayEquals(new byte[] {1, 2}, request.payload());

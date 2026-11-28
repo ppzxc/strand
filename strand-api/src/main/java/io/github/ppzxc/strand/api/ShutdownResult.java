@@ -11,9 +11,9 @@ public final class ShutdownResult implements java.io.Serializable {
     @SuppressWarnings("serial")
     private final Map<Resource, Long> remaining;
 
-    private ShutdownResult(ShutdownKind kind, Map<Resource, Long> remaining) {
+    private ShutdownResult(final ShutdownKind kind, final Map<Resource, Long> remaining) {
         this.kind = kind;
-        EnumMap<Resource, Long> snapshot = new EnumMap<>(Resource.class);
+        final EnumMap<Resource, Long> snapshot = new EnumMap<>(Resource.class);
         snapshot.putAll(remaining);
         this.remaining = Collections.unmodifiableMap(snapshot);
     }
@@ -22,7 +22,7 @@ public final class ShutdownResult implements java.io.Serializable {
         return new ShutdownResult(ShutdownKind.COMPLETED, Collections.emptyMap());
     }
 
-    public static ShutdownResult deadlineExceeded(Map<Resource, Long> remaining) {
+    public static ShutdownResult deadlineExceeded(final Map<Resource, Long> remaining) {
         return new ShutdownResult(ShutdownKind.DEADLINE_EXCEEDED, remaining);
     }
 

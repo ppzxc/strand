@@ -10,11 +10,12 @@ public final class RequestResult {
     private final byte[] payload;
     private final @Nullable Resource resource;
 
-    public RequestResult(int status, Certainty certainty, byte[] payload) {
+    public RequestResult(final int status, final Certainty certainty, final byte[] payload) {
         this(status, certainty, payload, null);
     }
 
-    private RequestResult(int status, Certainty certainty, byte[] payload, @Nullable Resource resource) {
+    private RequestResult(
+            final int status, final Certainty certainty, final byte[] payload, final @Nullable Resource resource) {
         if (status < 0 || status > 255) throw new IllegalArgumentException("invalid status");
         this.status = status;
         this.resource = resource;
@@ -22,7 +23,7 @@ public final class RequestResult {
         this.payload = Objects.requireNonNull(payload).clone();
     }
 
-    public static RequestResult resourceExhausted(Resource resource) {
+    public static RequestResult resourceExhausted(final Resource resource) {
         return new RequestResult(
                 Status.RESOURCE_EXHAUSTED, Certainty.NOT_PROCESSED, new byte[0], Objects.requireNonNull(resource));
     }

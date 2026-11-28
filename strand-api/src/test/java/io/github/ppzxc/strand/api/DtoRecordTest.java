@@ -28,14 +28,14 @@ class DtoRecordTest {
                         .check(new ClassFileImporter().importClasses(UnregisteredDto.class)));
     }
 
-    private static ArchRule recordRule(String dtoName, boolean approvedJava8Exception) {
+    private static ArchRule recordRule(final String dtoName, final boolean approvedJava8Exception) {
         return classes()
                 .that()
                 .haveFullyQualifiedName(dtoName)
                 .should(new ArchCondition<JavaClass>("be a record or approved Java 8 DTO") {
                     @Override
-                    public void check(JavaClass item, ConditionEvents events) {
-                        boolean valid = item.isRecord() || approvedJava8Exception;
+                    public void check(final JavaClass item, final ConditionEvents events) {
+                        final boolean valid = item.isRecord() || approvedJava8Exception;
                         events.add(new SimpleConditionEvent(
                                 item, valid, item.getName() + " must be a record or approved Java 8 DTO"));
                     }

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 class ResourceLimitsTest {
     @Test
     void validatesRuntimeProgressRequirements() {
-        ConnectionLimits limits = ConnectionLimits.builder()
+        final ConnectionLimits limits = ConnectionLimits.builder()
                 .outgoingRequests(1, 100)
                 .incomingRequests(1, 100)
                 .responseBytes(100)
@@ -23,7 +23,7 @@ class ResourceLimitsTest {
 
     @Test
     void allowsOwnerCapSmallerThanConnectionCapWhenMinimumFits() {
-        ConnectionLimits connection = ConnectionLimits.builder()
+        final ConnectionLimits connection = ConnectionLimits.builder()
                 .outgoingRequests(1, 100)
                 .incomingRequests(1, 100)
                 .responseBytes(100)
@@ -32,7 +32,7 @@ class ResourceLimitsTest {
                 .preparationBytes(100)
                 .progressBytes(200, 100, 100, 100, 100, 100)
                 .build();
-        OwnerLimits owner = OwnerLimits.builder()
+        final OwnerLimits owner = OwnerLimits.builder()
                 .preparingConnections(1)
                 .totalConnections(1)
                 .preparationTasks(1, 1, 1)
@@ -44,7 +44,7 @@ class ResourceLimitsTest {
                 .preparationBytes(100)
                 .progressBytes(100, 100, 100, 100, 100, 100)
                 .build();
-        ResourceLimits limits = ResourceLimits.builder()
+        final ResourceLimits limits = ResourceLimits.builder()
                 .perConnection(connection)
                 .perOwner(owner)
                 .build();
@@ -76,7 +76,7 @@ class ResourceLimitsTest {
                 IllegalStateException.class, () -> ConnectionLimits.builder().build());
         assertThrows(
                 IllegalArgumentException.class, () -> ConnectionLimits.builder().handlerTasks(0));
-        ConnectionLimits connection = ConnectionLimits.builder()
+        final ConnectionLimits connection = ConnectionLimits.builder()
                 .outgoingRequests(1, 100)
                 .incomingRequests(1, 100)
                 .responseBytes(100)
@@ -92,7 +92,7 @@ class ResourceLimitsTest {
 
     @Test
     void minimumProgressSpaceReportsEachResourceAndRejectsOthers() {
-        MinimumProgressSpace space = MinimumProgressSpace.of(11, 22, 33, 0, 0, 0);
+        final MinimumProgressSpace space = MinimumProgressSpace.of(11, 22, 33, 0, 0, 0);
         assertEquals(11, space.get(Resource.FRAME_ASSEMBLY_BYTES));
         assertEquals(22, space.get(Resource.CONTROL_OUTPUT_BYTES));
         assertEquals(33, space.get(Resource.RESULT_EVENT_BYTES));
@@ -104,7 +104,7 @@ class ResourceLimitsTest {
 
     @Test
     void shortfallMessageNamesResourceScopeRequiredAndConfigured() {
-        ConnectionLimits connection = ConnectionLimits.builder()
+        final ConnectionLimits connection = ConnectionLimits.builder()
                 .outgoingRequests(1, 100)
                 .incomingRequests(1, 100)
                 .responseBytes(100)
@@ -113,7 +113,7 @@ class ResourceLimitsTest {
                 .preparationBytes(100)
                 .progressBytes(100, 100, 100, 100, 100, 100)
                 .build();
-        IllegalArgumentException e = assertThrows(
+        final IllegalArgumentException e = assertThrows(
                 IllegalArgumentException.class, () -> connection.requireProgress(100, 100, 101, 100, 100, 100));
         assertTrue(e.getMessage().contains("RESULT_EVENT_BYTES"), e.getMessage());
         assertTrue(e.getMessage().contains("per-connection"), e.getMessage());

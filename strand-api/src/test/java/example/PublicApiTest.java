@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class PublicApiTest {
     @Test
     void applicationCanConfigureBothScopes() {
-        ConnectionLimits connection = ConnectionLimits.builder()
+        final ConnectionLimits connection = ConnectionLimits.builder()
                 .outgoingRequests(1, 100)
                 .incomingRequests(1, 100)
                 .responseBytes(100)
@@ -21,7 +21,7 @@ class PublicApiTest {
                 .preparationBytes(100)
                 .progressBytes(100, 100, 100, 100, 100, 100)
                 .build();
-        OwnerLimits owner = OwnerLimits.builder()
+        final OwnerLimits owner = OwnerLimits.builder()
                 .preparingConnections(1)
                 .totalConnections(1)
                 .preparationTasks(1, 1, 1)
@@ -33,7 +33,7 @@ class PublicApiTest {
                 .preparationBytes(100)
                 .progressBytes(100, 100, 100, 100, 100, 100)
                 .build();
-        ResourceLimits limits = ResourceLimits.builder()
+        final ResourceLimits limits = ResourceLimits.builder()
                 .perConnection(connection)
                 .perOwner(owner)
                 .build();

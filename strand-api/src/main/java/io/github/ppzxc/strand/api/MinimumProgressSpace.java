@@ -9,7 +9,12 @@ public final class MinimumProgressSpace {
     private final long tlsControl;
 
     private MinimumProgressSpace(
-            long frame, long control, long result, long plaintext, long ciphertext, long tlsControl) {
+            final long frame,
+            final long control,
+            final long result,
+            final long plaintext,
+            final long ciphertext,
+            final long tlsControl) {
         this.frame = frame;
         this.control = control;
         this.result = result;
@@ -19,14 +24,19 @@ public final class MinimumProgressSpace {
     }
 
     public static MinimumProgressSpace of(
-            long frame, long control, long result, long plaintext, long ciphertext, long tlsControl) {
+            final long frame,
+            final long control,
+            final long result,
+            final long plaintext,
+            final long ciphertext,
+            final long tlsControl) {
         if (frame < 0 || control < 0 || result < 0 || plaintext < 0 || ciphertext < 0 || tlsControl < 0) {
             throw new IllegalArgumentException("minimum progress space cannot be negative");
         }
         return new MinimumProgressSpace(frame, control, result, plaintext, ciphertext, tlsControl);
     }
 
-    public long get(Resource resource) {
+    public long get(final Resource resource) {
         switch (resource) {
             case FRAME_ASSEMBLY_BYTES:
                 return frame;

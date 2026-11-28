@@ -6,11 +6,16 @@ public final class ResourceUsage {
     private final long highWater;
     private final long rejections;
 
-    public ResourceUsage(long limit, long current, long highWater, long rejections) {
+    public ResourceUsage(final long limit, final long current, final long highWater, final long rejections) {
         this(1, limit, current, highWater, rejections);
     }
 
-    private ResourceUsage(long minimumLimit, long limit, long current, long highWater, long rejections) {
+    private ResourceUsage(
+            final long minimumLimit,
+            final long limit,
+            final long current,
+            final long highWater,
+            final long rejections) {
         if (limit < minimumLimit || current < 0 || current > highWater || highWater > limit || rejections < 0) {
             throw new IllegalArgumentException("inconsistent resource usage");
         }
@@ -20,7 +25,12 @@ public final class ResourceUsage {
         this.rejections = rejections;
     }
 
-    public static ResourceUsage of(Resource resource, long limit, long current, long highWater, long rejections) {
+    public static ResourceUsage of(
+            final Resource resource,
+            final long limit,
+            final long current,
+            final long highWater,
+            final long rejections) {
         return new ResourceUsage(resource.isTlsProgress() ? 0 : 1, limit, current, highWater, rejections);
     }
 

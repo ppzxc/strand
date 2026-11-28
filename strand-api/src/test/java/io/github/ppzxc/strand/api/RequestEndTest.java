@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 class RequestEndTest {
     @Test
     void distinguishesPeerResetFromConnectionEndAndAcceptance() {
-        RequestEnd reset = RequestEnd.peerReset(4);
+        final RequestEnd reset = RequestEnd.peerReset(4);
         assertTrue(reset.isPeerReset());
         assertEquals(4, reset.errorCode().getAsLong());
         assertFalse(reset.isConnectionEnd());

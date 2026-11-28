@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 class ResponseAcceptanceTest {
     @Test
     void identifiesExhaustedResource() {
-        ResponseAcceptance shortage = ResponseAcceptance.resourceExhausted(Resource.RESPONSE_BYTES);
+        final ResponseAcceptance shortage = ResponseAcceptance.resourceExhausted(Resource.RESPONSE_BYTES);
         assertEquals(AcceptanceKind.RESOURCE_EXHAUSTED, shortage.kind());
         assertEquals(Resource.RESPONSE_BYTES, shortage.resource().get());
         assertFalse(ResponseAcceptance.accepted().resource().isPresent());

@@ -6,7 +6,7 @@ public final class ResourceExhaustedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
     private final Resource resource;
 
-    public ResourceExhaustedException(Resource resource) {
+    public ResourceExhaustedException(final Resource resource) {
         super("resource exhausted: " + Objects.requireNonNull(resource));
         this.resource = resource;
     }

@@ -7,7 +7,7 @@ public final class ShutdownDeadlineExceededException extends RuntimeException {
     private static final long serialVersionUID = 1L;
     private final ShutdownResult result;
 
-    public ShutdownDeadlineExceededException(ShutdownResult result) {
+    public ShutdownDeadlineExceededException(final ShutdownResult result) {
         super("shutdown deadline exceeded");
         this.result = Objects.requireNonNull(result);
         if (result.kind() != ShutdownKind.DEADLINE_EXCEEDED)

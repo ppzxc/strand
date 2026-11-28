@@ -8,7 +8,7 @@ public final class ResponseAcceptance {
     private final AcceptanceKind kind;
     private final @Nullable Resource resource;
 
-    private ResponseAcceptance(AcceptanceKind kind, @Nullable Resource resource) {
+    private ResponseAcceptance(final AcceptanceKind kind, final @Nullable Resource resource) {
         this.kind = kind;
         this.resource = resource;
     }
@@ -25,7 +25,7 @@ public final class ResponseAcceptance {
         return new ResponseAcceptance(AcceptanceKind.REQUEST_ENDED, null);
     }
 
-    public static ResponseAcceptance resourceExhausted(Resource resource) {
+    public static ResponseAcceptance resourceExhausted(final Resource resource) {
         return new ResponseAcceptance(AcceptanceKind.RESOURCE_EXHAUSTED, Objects.requireNonNull(resource));
     }
 

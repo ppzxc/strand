@@ -21,23 +21,24 @@ public final class CloseNotice {
     private final @Nullable Sender sender;
     private final @Nullable Throwable cause;
 
-    private CloseNotice(Kind kind, long errorCode, @Nullable Sender sender, @Nullable Throwable cause) {
+    private CloseNotice(
+            final Kind kind, final long errorCode, final @Nullable Sender sender, final @Nullable Throwable cause) {
         this.kind = kind;
         this.errorCode = errorCode;
         this.sender = sender;
         this.cause = cause;
     }
 
-    public static CloseNotice close(Sender sender) {
+    public static CloseNotice close(final Sender sender) {
         return new CloseNotice(Kind.CLOSE, 0, Objects.requireNonNull(sender), null);
     }
 
-    public static CloseNotice errorClose(long errorCode, Sender sender, @Nullable Throwable cause) {
+    public static CloseNotice errorClose(final long errorCode, final Sender sender, final @Nullable Throwable cause) {
         if (errorCode <= 0 || errorCode > 0xffffffffL) throw new IllegalArgumentException("invalid error code");
         return new CloseNotice(Kind.ERROR_CLOSE, errorCode, Objects.requireNonNull(sender), cause);
     }
 
-    public static CloseNotice disconnected(@Nullable Throwable cause) {
+    public static CloseNotice disconnected(final @Nullable Throwable cause) {
         return new CloseNotice(Kind.DISCONNECTED, 0, null, cause);
     }
 
