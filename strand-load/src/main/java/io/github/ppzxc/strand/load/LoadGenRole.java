@@ -32,10 +32,13 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
@@ -206,7 +209,8 @@ final class LoadGenRole {
         control.flush();
     }
 
-    private int runStalledPeer(final LoadConnection connection, final PrintStream out) throws Exception {
+    private int runStalledPeer(final LoadConnection connection, final PrintStream out)
+            throws ExecutionException, IOException, InterruptedException, TimeoutException {
         connection
                 .request(Request.of(LoadSupport.STALL_TYPE, new byte[0]))
                 .result()
@@ -237,7 +241,7 @@ final class LoadGenRole {
         thread.start();
     }
 
-    private long runClosed(final List<LoadConnection> connections) throws Exception {
+    private long runClosed(final List<LoadConnection> connections) throws IOException, InterruptedException {
         for (final LoadConnection connection : connections) {
             for (int i = 0; i < config.inflight; i++) {
                 send(connection, System.nanoTime());
@@ -259,7 +263,7 @@ final class LoadGenRole {
         return measureNanos;
     }
 
-    private Measurement runOpen(final List<LoadConnection> connections) throws Exception {
+    private Measurement runOpen(final List<LoadConnection> connections) throws IOException, InterruptedException {
         final double intervalNanos = 1e9 / config.rate;
         final long start = System.nanoTime();
         final long warmupEnd = start + config.warmup.toNanos();
@@ -319,7 +323,8 @@ final class LoadGenRole {
         }
     }
 
-    private void awaitServerReady(final LoadConnection connection) throws Exception {
+    private void awaitServerReady(final LoadConnection connection)
+            throws ExecutionException, InterruptedException, TimeoutException {
         final long limit =
                 System.nanoTime() + Duration.ofSeconds(LoadSupport.WAIT_SECONDS).toNanos();
         long pauseMillis = 5;
@@ -374,10 +379,8 @@ final class LoadGenRole {
             if (!config.openLoop && !stopped.get()) {
 
                 if (failed) {
-                    retry.schedule(
-                            () -> executor.execute(() -> send(connection, System.nanoTime())),
-                            10,
-                            TimeUnit.MILLISECONDS);
+                    CompletableFuture.delayedExecutor(10, TimeUnit.MILLISECONDS, retry)
+                            .execute(() -> executor.execute(() -> send(connection, System.nanoTime())));
                 } else {
                     executor.execute(() -> send(connection, System.nanoTime()));
                 }
@@ -387,8 +390,8 @@ final class LoadGenRole {
             observationFailures.incrementAndGet();
             outstanding.decrementAndGet();
             if (!config.openLoop && !stopped.get()) {
-                retry.schedule(
-                        () -> executor.execute(() -> send(connection, System.nanoTime())), 10, TimeUnit.MILLISECONDS);
+                CompletableFuture.delayedExecutor(10, TimeUnit.MILLISECONDS, retry)
+                        .execute(() -> executor.execute(() -> send(connection, System.nanoTime())));
             }
         });
     }
@@ -435,9 +438,10 @@ final class LoadGenRole {
     }
 
     interface ClientSide {
-        LoadConnection connect(InetSocketAddress address) throws Exception;
+        LoadConnection connect(InetSocketAddress address)
+                throws ExecutionException, InterruptedException, TimeoutException;
 
-        void shutdown() throws Exception;
+        void shutdown() throws ExecutionException, InterruptedException, TimeoutException;
     }
 
     private static ResourceLimits clientLimits(final RunConfig config, final MinimumProgressSpace space) {
@@ -467,7 +471,8 @@ final class LoadGenRole {
         }
 
         @Override
-        public LoadConnection connect(final InetSocketAddress address) throws Exception {
+        public LoadConnection connect(final InetSocketAddress address)
+                throws ExecutionException, InterruptedException, TimeoutException {
             final NioStrandConnection connection = client.connectAttempt(address)
                     .result()
                     .toCompletableFuture()
@@ -491,7 +496,7 @@ final class LoadGenRole {
         }
 
         @Override
-        public void shutdown() throws Exception {
+        public void shutdown() throws ExecutionException, InterruptedException, TimeoutException {
             client.shutdown().toCompletableFuture().get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
         }
     }
@@ -527,7 +532,8 @@ final class LoadGenRole {
         }
 
         @Override
-        public LoadConnection connect(final InetSocketAddress address) throws Exception {
+        public LoadConnection connect(final InetSocketAddress address)
+                throws ExecutionException, InterruptedException, TimeoutException {
             final NettyStrandConnection connection =
                     client.connectAttempt(address, transport).result().get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             return new LoadConnection() {
@@ -549,7 +555,7 @@ final class LoadGenRole {
         }
 
         @Override
-        public void shutdown() throws Exception {
+        public void shutdown() throws ExecutionException, InterruptedException, TimeoutException {
             client.shutdown().get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             eventLoops.shutdownGracefully(0, 2, TimeUnit.SECONDS).syncUninterruptibly();
         }

@@ -61,13 +61,18 @@ public final class LoadCli {
         } catch (Orchestrator.RunFailed e) {
             err.println("실행 실패: " + e.getMessage());
             return 1;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            err.println("실행 실패: " + e);
+            return 1;
         } catch (Exception e) {
             err.println("실행 실패: " + e);
             return 1;
         }
     }
 
-    private static int soak(final List<String> args, final PrintStream out) throws Exception {
+    private static int soak(final List<String> args, final PrintStream out)
+            throws IOException, InterruptedException, Orchestrator.RunFailed, RunConfig.Invalid {
         final List<String> translated = new ArrayList<>();
         boolean plan = false;
         boolean longRun = false;

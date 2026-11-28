@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.load;
 
 import io.github.ppzxc.strand.api.Observation;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -24,7 +25,7 @@ final class ObservationMonitor {
             }
             return;
         }
-        scheduler.schedule(
-                () -> watch(observation, scheduler, completed, onFailure), POLL_MILLIS, TimeUnit.MILLISECONDS);
+        CompletableFuture.delayedExecutor(POLL_MILLIS, TimeUnit.MILLISECONDS, scheduler)
+                .execute(() -> watch(observation, scheduler, completed, onFailure));
     }
 }

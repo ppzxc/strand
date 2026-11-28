@@ -27,10 +27,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 final class ServerRole {
 
@@ -84,15 +87,16 @@ final class ServerRole {
         if (config.serverDelay.isZero()) {
             respond.run();
         } else {
-            DELAYS.schedule(respond, config.serverDelay.toNanos(), TimeUnit.NANOSECONDS);
+            CompletableFuture.delayedExecutor(config.serverDelay.toNanos(), TimeUnit.NANOSECONDS, DELAYS)
+                    .execute(respond);
         }
     }
 
     private interface Backend {
 
-        int listen() throws Exception;
+        int listen() throws ExecutionException, InterruptedException, TimeoutException;
 
-        void shutdown() throws Exception;
+        void shutdown() throws ExecutionException, InterruptedException, TimeoutException;
     }
 
     static int run(final RunConfig config, final PrintStream out) throws Exception {
@@ -173,7 +177,7 @@ final class ServerRole {
         }
 
         @Override
-        public int listen() throws Exception {
+        public int listen() throws ExecutionException, InterruptedException, TimeoutException {
             listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
                     .toCompletableFuture()
                     .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
@@ -181,7 +185,7 @@ final class ServerRole {
         }
 
         @Override
-        public void shutdown() throws Exception {
+        public void shutdown() throws ExecutionException, InterruptedException, TimeoutException {
             listener.close();
             server.shutdown().toCompletableFuture().get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
         }
@@ -241,7 +245,7 @@ final class ServerRole {
         }
 
         @Override
-        public int listen() throws Exception {
+        public int listen() throws ExecutionException, InterruptedException, TimeoutException {
             listener = server.listen(
                             new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),
                             config.binding.equals("websocket")
@@ -252,7 +256,7 @@ final class ServerRole {
         }
 
         @Override
-        public void shutdown() throws Exception {
+        public void shutdown() throws ExecutionException, InterruptedException, TimeoutException {
             listener.close();
             server.shutdown().get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             eventLoops.shutdownGracefully(0, 2, TimeUnit.SECONDS).syncUninterruptibly();
