@@ -9,6 +9,7 @@ import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.Status;
+import java.io.IOException;
 import java.net.BindException;
 import java.net.ConnectException;
 import java.net.InetAddress;
@@ -211,7 +212,7 @@ class NioStrandPreparationFailureTest {
     void aFactoryFailureIsReportedAtTheFactoryStage() throws Exception {
         final AppFixture fixture = fixture(false);
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        final IllegalStateException boom = new IllegalStateException("상태 생성 실패");
+        final Exception boom = new IOException("상태 생성 실패");
         final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handlerFactory(connection -> {

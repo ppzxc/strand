@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
@@ -152,6 +153,13 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         return targets;
     }
 
+    @SuppressWarnings("THROWS_METHOD_THROWS_RUNTIMEEXCEPTION")
+    @PolicyException(
+            rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
+            reason =
+                    "Resolver failures preserve the original unchecked cause's type and identity, while checked causes become IO failures; wrapping the unchecked cause changes connection failure behavior.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private InetAddress[] await(final CompletableFuture<InetAddress[]> resolved, final long deadline)
             throws IOException {
         try {

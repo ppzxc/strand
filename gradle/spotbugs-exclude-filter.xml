@@ -55,4 +55,24 @@
     <Method name="doReadMessages" params="java.util.List"/>
     <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
   </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.ConnectionHandlerFactory"/>
+    <Method name="create" params="io.github.ppzxc.strand.nio.NioStrandConnection"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.CredentialVerifier"/>
+    <Method name="verify" params="io.github.ppzxc.strand.nio.Credentials"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.RequestHandler"/>
+    <Method name="handle" params="io.github.ppzxc.strand.nio.IncomingRequest"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.TcpConnector"/>
+    <Method name="await" params="java.util.concurrent.CompletableFuture,long"/>
+    <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
+  </Match>
 </FindBugsFilter>

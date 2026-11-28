@@ -1,7 +1,16 @@
 package io.github.ppzxc.strand.nio;
 
+import io.github.ppzxc.strand.api.PolicyException;
+
 @FunctionalInterface
 public interface RequestHandler {
 
+    @SuppressWarnings("THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION")
+    @PolicyException(
+            rule = "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION",
+            reason =
+                    "Request callbacks may throw checked application failures that ConnectionEngine captures and handles as failed requests; narrowing would reject supported callbacks.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void handle(IncomingRequest request) throws Exception;
 }
