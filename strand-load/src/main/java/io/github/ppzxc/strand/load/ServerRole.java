@@ -25,6 +25,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
+import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -34,7 +35,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class ServerRole {
 
     static final int NETTY_EVENT_LOOPS = 2;
@@ -99,11 +103,12 @@ final class ServerRole {
         void shutdown() throws ExecutionException, InterruptedException, TimeoutException;
     }
 
-    static int run(final RunConfig config, final PrintStream out) throws Exception {
+    static int run(final RunConfig config, final PrintStream out, final PrintStream err)
+            throws IOException, GeneralSecurityException, ExecutionException, InterruptedException, TimeoutException {
         final ExecutorService executor = LoadSupport.newExecutor("strand-load-server");
         final Backend backend = Objects.equals(config.transport, "netty")
-                ? new NettyBackend(config, executor, out)
-                : new NioBackend(config, executor, out);
+                ? new NettyBackend(config, executor, out, err)
+                : new NioBackend(config, executor, out, err);
         try {
             final int port = backend.listen();
             out.println("READY " + port);
@@ -129,11 +134,12 @@ final class ServerRole {
 
     private static final class NioBackend implements Backend {
         private final NioStrandServer server;
-        private io.github.ppzxc.strand.nio.Listener listener;
+        private io.github.ppzxc.strand.nio.@Nullable Listener listener;
 
-        NioBackend(final RunConfig config, final ExecutorService executor, final PrintStream out) throws Exception {
+        NioBackend(final RunConfig config, final ExecutorService executor, final PrintStream out, final PrintStream err)
+                throws IOException, GeneralSecurityException {
             final NioSecurity security = config.tls
-                    ? NioSecurity.tls(LoadTls.serverContext(Paths.get(config.keystore)))
+                    ? NioSecurity.tls(LoadTls.serverContext(Paths.get(Objects.requireNonNull(config.keystore))))
                     : NioSecurity.externallySecured();
             final MinimumProgressSpace space = NioMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
@@ -172,21 +178,23 @@ final class ServerRole {
                                 },
                                 () -> {});
                     })
-                    .onConnectionFailure(failure -> System.err.println("준비 실패: " + failure))
+                    .onConnectionFailure(failure -> err.println("준비 실패: " + failure))
                     .build();
         }
 
         @Override
         public int listen() throws ExecutionException, InterruptedException, TimeoutException {
-            listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+            final io.github.ppzxc.strand.nio.Listener opened = server.listen(
+                            new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
                     .toCompletableFuture()
                     .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-            return ((InetSocketAddress) listener.localAddress()).getPort();
+            listener = opened;
+            return ((InetSocketAddress) opened.localAddress()).getPort();
         }
 
         @Override
         public void shutdown() throws ExecutionException, InterruptedException, TimeoutException {
-            listener.close();
+            Objects.requireNonNull(listener).close();
             server.shutdown().toCompletableFuture().get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
         }
     }
@@ -195,12 +203,14 @@ final class ServerRole {
         private final EventLoopGroup eventLoops = new NioEventLoopGroup(NETTY_EVENT_LOOPS);
         private final RunConfig config;
         private final NettyStrandServer server;
-        private io.github.ppzxc.strand.netty.Listener listener;
+        private io.github.ppzxc.strand.netty.@Nullable Listener listener;
 
-        NettyBackend(final RunConfig config, final ExecutorService executor, final PrintStream out) throws Exception {
+        NettyBackend(
+                final RunConfig config, final ExecutorService executor, final PrintStream out, final PrintStream err)
+                throws IOException, GeneralSecurityException {
             this.config = config;
             final NettySecurity security = config.tls
-                    ? NettySecurity.tls(LoadTls.serverContext(Paths.get(config.keystore)))
+                    ? NettySecurity.tls(LoadTls.serverContext(Paths.get(Objects.requireNonNull(config.keystore))))
                     : NettySecurity.externallySecured();
             final MinimumProgressSpace space = NettyMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
@@ -240,24 +250,25 @@ final class ServerRole {
                                 },
                                 () -> {});
                     })
-                    .onConnectionFailure(failure -> System.err.println("준비 실패: " + failure))
+                    .onConnectionFailure(failure -> err.println("준비 실패: " + failure))
                     .build();
         }
 
         @Override
         public int listen() throws ExecutionException, InterruptedException, TimeoutException {
-            listener = server.listen(
+            final io.github.ppzxc.strand.netty.Listener opened = server.listen(
                             new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),
                             config.binding.equals("websocket")
                                     ? Transport.webSocket(LoadSupport.WS_PATH)
                                     : Transport.tcp())
                     .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-            return ((InetSocketAddress) listener.localAddress()).getPort();
+            listener = opened;
+            return ((InetSocketAddress) opened.localAddress()).getPort();
         }
 
         @Override
         public void shutdown() throws ExecutionException, InterruptedException, TimeoutException {
-            listener.close();
+            Objects.requireNonNull(listener).close();
             server.shutdown().get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             eventLoops.shutdownGracefully(0, 2, TimeUnit.SECONDS).syncUninterruptibly();
         }

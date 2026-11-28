@@ -9,7 +9,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class LoadSupport {
 
     static final int ECHO_TYPE = 256;

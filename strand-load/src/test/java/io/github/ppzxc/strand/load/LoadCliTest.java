@@ -13,27 +13,28 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import org.assertj.core.data.Offset;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@NullMarked
 class LoadCliTest {
     @TempDir
     Path dir;
 
-    private static final class Outcome {
-        int exit;
-        String out;
-        String err;
-    }
+    private record Outcome(int exit, String out, String err) {}
 
     private static Outcome run(final String... args) {
         final List<String> all = new ArrayList<>(Arrays.asList(args));
@@ -54,14 +55,11 @@ class LoadCliTest {
     private static Outcome execute(final String... args) {
         final var out = new ByteArrayOutputStream();
         final var err = new ByteArrayOutputStream();
-        final var outcome = new Outcome();
-        outcome.exit = LoadCli.execute(
-                args,
+        final int exit = LoadCli.execute(
+                Arrays.asList(args),
                 new PrintStream(out, true, StandardCharsets.UTF_8),
                 new PrintStream(err, true, StandardCharsets.UTF_8));
-        outcome.out = out.toString(StandardCharsets.UTF_8);
-        outcome.err = err.toString(StandardCharsets.UTF_8);
-        return outcome;
+        return new Outcome(exit, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
     }
 
     private static JsonObject readResult(final Path file) throws IOException {
@@ -93,7 +91,8 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(final String transport) throws Exception {
+    void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(final String transport)
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run(
@@ -141,7 +140,8 @@ class LoadCliTest {
     }
 
     @Test
-    void processesAreGoneAfterTheRun() throws Exception {
+    void processesAreGoneAfterTheRun()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run(
@@ -204,7 +204,8 @@ class LoadCliTest {
         assertThat(result).doesNotExist();
     }
 
-    private JsonObject openRun(final String... extra) throws Exception {
+    private JsonObject openRun(final String... extra)
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("open.json");
         final List<String> args = new ArrayList<>(List.of(
                 "run",
@@ -234,7 +235,8 @@ class LoadCliTest {
     }
 
     @Test
-    void openLoopReportsPercentilesAndKeepsTheScheduledRate() throws Exception {
+    void openLoopReportsPercentilesAndKeepsTheScheduledRate()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = openRun();
 
         assertThat(json.getAsJsonObject("metadata")
@@ -255,7 +257,8 @@ class LoadCliTest {
     }
 
     @Test
-    void openLoopP99ReflectsInjectedServerDelay() throws Exception {
+    void openLoopP99ReflectsInjectedServerDelay()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject delayed = openRun("--server-delay", "100ms");
 
         assertThat(latencyMicros(firstRun(delayed), "p99")).isGreaterThanOrEqualTo(95_000);
@@ -267,7 +270,8 @@ class LoadCliTest {
     }
 
     @Test
-    void repetitionsAreSummarizedAsMedianAndRange() throws Exception {
+    void repetitionsAreSummarizedAsMedianAndRange()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("reps.json");
 
         final Outcome outcome = run(
@@ -301,7 +305,8 @@ class LoadCliTest {
     }
 
     @Test
-    void rateAsPercentOfSaturationIsResolvedFromAClosedLoopRun() throws Exception {
+    void rateAsPercentOfSaturationIsResolvedFromAClosedLoopRun()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = openRun("--rate", "50%");
 
         final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
@@ -311,7 +316,8 @@ class LoadCliTest {
     }
 
     @Test
-    void generatorThatCannotKeepTheScheduleIsFlagged() throws Exception {
+    void generatorThatCannotKeepTheScheduleIsFlagged()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
 
         final JsonObject json = openRun("--rate", "50000000");
 
@@ -332,7 +338,8 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(final String transport) throws Exception {
+    void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(final String transport)
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("tls-" + transport + ".json");
 
         final Outcome outcome = runTls(
@@ -363,7 +370,7 @@ class LoadCliTest {
     }
 
     @Test
-    void plaintextIsMarkedAsAHarnessOnlyControl() throws Exception {
+    void plaintextIsMarkedAsAHarnessOnlyControl() throws IOException {
         final Path result = dir.resolve("plain.json");
 
         final Outcome outcome = run(
@@ -377,7 +384,8 @@ class LoadCliTest {
                 .isFalse();
     }
 
-    private JsonObject plan(final String... extra) throws Exception {
+    private JsonObject plan(final String... extra)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("plan.json");
         final List<String> args = new ArrayList<>(List.of("matrix", "--plan", "--output", result.toString()));
         args.addAll(Arrays.asList(extra));
@@ -387,7 +395,8 @@ class LoadCliTest {
     }
 
     @Test
-    void coreMatrixPlanIsTheEightTlsCells() throws Exception {
+    void coreMatrixPlanIsTheEightTlsCells()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = plan();
 
         final JsonArray cells = json.getAsJsonArray("cells");
@@ -413,7 +422,8 @@ class LoadCliTest {
     }
 
     @Test
-    void extendedMatrixAddsThousandConnectionsLargeBodiesAndPlaintext() throws Exception {
+    void extendedMatrixAddsThousandConnectionsLargeBodiesAndPlaintext()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = plan("--extended");
 
         boolean thousand = false;
@@ -430,7 +440,8 @@ class LoadCliTest {
     }
 
     @Test
-    void matrixRunProducesCellsWithMedianRangeErrorsAndATableFromTheJson() throws Exception {
+    void matrixRunProducesCellsWithMedianRangeErrorsAndATableFromTheJson()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("matrix.json");
 
         final Outcome outcome = execute(
@@ -492,7 +503,8 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void resultCarriesResourceUsageNextToThroughput(final String transport) throws Exception {
+    void resultCarriesResourceUsageNextToThroughput(final String transport)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("resources.json");
 
         final Outcome outcome = run(
@@ -526,7 +538,7 @@ class LoadCliTest {
     }
 
     @Test
-    void jfrOptionRecordsBothProcesses() throws Exception {
+    void jfrOptionRecordsBothProcesses() throws IOException, InterruptedException {
         final Path result = dir.resolve("jfr.json");
         final Path profiles = dir.resolve("profiles");
 
@@ -565,7 +577,8 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(final String transport) throws Exception {
+    void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(final String transport)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("stall-" + transport + ".json");
 
         final Outcome outcome = run(
@@ -608,7 +621,8 @@ class LoadCliTest {
     }
 
     @Test
-    void soakDefaultsToOneHourAndLongSelectsEightHours() throws Exception {
+    void soakDefaultsToOneHourAndLongSelectsEightHours()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path normal = dir.resolve("soak-plan.json");
         final Path longer = dir.resolve("soak-plan-long.json");
 
@@ -631,7 +645,8 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void soakRecordsResourceTrendsAndLeakCount(final String transport) throws Exception {
+    void soakRecordsResourceTrendsAndLeakCount(final String transport)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("soak-" + transport + ".json");
 
         final Outcome outcome = run(
@@ -669,7 +684,8 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"tcp", "websocket"})
-    void nettyBindingsRunWithANettyClientAndRecordTheBinding(final String binding) throws Exception {
+    void nettyBindingsRunWithANettyClientAndRecordTheBinding(final String binding)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("binding-" + binding + ".json");
 
         final Outcome outcome = run(
@@ -741,7 +757,8 @@ class LoadCliTest {
     }
 
     @Test
-    void tcpAndWebSocketBindingsComeOutInTheSameSchema() throws Exception {
+    void tcpAndWebSocketBindingsComeOutInTheSameSchema()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("bindings.json");
 
         final Outcome outcome = execute(
@@ -777,7 +794,7 @@ class LoadCliTest {
     }
 
     @Test
-    void tableOfAPlanFileIsAConfigurationError() throws Exception {
+    void tableOfAPlanFileIsAConfigurationError() throws IOException, InterruptedException {
         final Path plan = dir.resolve("plan-for-table.json");
         assertThat(execute("matrix", "--plan", "--output", plan.toString()).exit)
                 .isZero();

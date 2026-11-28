@@ -15,11 +15,13 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ObservationMonitorTest {
     @Test
-    void slotExhaustionIsReportedOnceWithoutRunningTheResultCallback() throws Exception {
+    void slotExhaustionIsReportedOnceWithoutRunningTheResultCallback() throws InterruptedException {
         final var connectionBudget = new ObservationBudget(1);
         final var ownerBudget = new ObservationBudget(1);
         final ResultCompletion<RequestResult> result =
@@ -32,7 +34,7 @@ class ObservationMonitorTest {
     }
 
     @Test
-    void delayedCallbackSubmissionRejectionIsReportedOnce() throws Exception {
+    void delayedCallbackSubmissionRejectionIsReportedOnce() throws InterruptedException {
         final var connectionBudget = new ObservationBudget(1);
         final var ownerBudget = new ObservationBudget(1);
         final ResultCompletion<RequestResult> result =
@@ -58,7 +60,7 @@ class ObservationMonitorTest {
         }
     }
 
-    private static void assertFailureReportedOnce(final Observation observation) throws Exception {
+    private static void assertFailureReportedOnce(final Observation observation) throws InterruptedException {
         try (var scheduler = Executors.newSingleThreadScheduledExecutor()) {
             final var completed = new AtomicBoolean();
             final var failures = new AtomicInteger();

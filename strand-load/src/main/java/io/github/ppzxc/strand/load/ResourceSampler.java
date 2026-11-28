@@ -10,13 +10,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class ResourceSampler {
     private static final Path PROC_STATUS = Paths.get("/proc/self/status");
 
     private ResourceSampler() {}
 
-    static String unavailableReason() {
+    static @Nullable String unavailableReason() {
         if (!Files.isReadable(PROC_STATUS)) {
             return "자원 수집(RSS)은 /proc/self/status가 필요하다(Linux). 이 환경에는 없다";
         }

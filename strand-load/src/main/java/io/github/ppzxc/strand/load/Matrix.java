@@ -14,7 +14,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class Matrix {
     private enum Security {
         TLS,
@@ -28,8 +31,6 @@ final class Matrix {
     private static final List<Integer> EXTENDED_BODIES = List.of(64, 1024, 65_536);
     private static final List<String> TRANSPORTS = List.of("nio", "netty");
 
-    private static final List<String> BINDING_TRANSPORTS = List.of("netty-tcp", "netty-ws");
-
     private final List<Integer> connections;
     private final List<Integer> bodies;
     private final List<String> transports;
@@ -38,7 +39,7 @@ final class Matrix {
     private final String warmup;
     private final String measure;
     private final String repetitions;
-    private final String output;
+    private final @Nullable String output;
     private final PrintStream out;
 
     private Matrix(final Map<String, String> options, final PrintStream out) throws RunConfig.Invalid {
@@ -49,7 +50,9 @@ final class Matrix {
         final String t = options.get("--transports");
         this.transports = t == null ? TRANSPORTS : List.of(t.split(",", -1));
         for (final String transport : transports) {
-            if (!RunConfig.TRANSPORTS.contains(transport) && !BINDING_TRANSPORTS.contains(transport)) {
+            if (!RunConfig.TRANSPORTS.contains(transport)
+                    && !transport.equals("netty-tcp")
+                    && !transport.equals("netty-ws")) {
                 throw new RunConfig.Invalid("--transports 값 '" + transport + "'을(를) 지원하지 않는다");
             }
         }
@@ -194,7 +197,7 @@ final class Matrix {
         return json;
     }
 
-    private JsonObject runCell(final Cell cell, final String keystore)
+    private JsonObject runCell(final Cell cell, final @Nullable String keystore)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final List<String> base = new ArrayList<>(List.of(
                 "--transport",

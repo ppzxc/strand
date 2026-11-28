@@ -24,8 +24,12 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.ToDoubleFunction;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class Orchestrator {
+    private static final System.Logger LOGGER = System.getLogger(Orchestrator.class.getName());
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static final long UNRESPONSIVE = 6;
@@ -47,19 +51,19 @@ final class Orchestrator {
     private final RunConfig config;
     private final PrintStream out;
 
-    private final String presetKeystore;
+    private final @Nullable String presetKeystore;
 
     Orchestrator(final RunConfig config, final PrintStream out) {
         this(config, out, null);
     }
 
-    Orchestrator(final RunConfig config, final PrintStream out, final String presetKeystore) {
+    Orchestrator(final RunConfig config, final PrintStream out, final @Nullable String presetKeystore) {
         this.config = config;
         this.out = out;
         this.presetKeystore = presetKeystore;
     }
 
-    private Path keystoreDir;
+    private @Nullable Path keystoreDir;
     private String keystorePath = "";
 
     void run() throws RunFailed, IOException, InterruptedException {
@@ -95,8 +99,8 @@ final class Orchestrator {
         if (keystoreDir != null) {
             try {
                 LoadTls.deleteTree(keystoreDir);
-            } catch (IOException ignored) {
-
+            } catch (IOException failure) {
+                LOGGER.log(System.Logger.Level.WARNING, "임시 TLS 키 저장소 삭제 실패: " + keystoreDir, failure);
             }
         }
     }
@@ -215,7 +219,7 @@ final class Orchestrator {
 
     private JsonObject runAll() throws RunFailed, IOException, InterruptedException {
         double rate = config.rate;
-        Double saturation = null;
+        @Nullable Double saturation = null;
         if (config.openLoop && config.rateFraction > 0) {
             if (config.saturation > 0) {
 
@@ -331,8 +335,8 @@ final class Orchestrator {
                 if (peer != null) {
                     stopProcess(peer, "CONT");
                 }
-            } catch (RunFailed ignored) {
-
+            } catch (RunFailed failure) {
+                LOGGER.log(System.Logger.Level.WARNING, "stall 테스트 상대 프로세스 재개 실패", failure);
             } finally {
                 try {
                     terminate(peer);
@@ -393,10 +397,10 @@ final class Orchestrator {
     }
 
     private final List<JsonObject> serverSeries = new ArrayList<>();
-    private StderrCapture lastServerErr;
-    private JsonObject lastRaw;
+    private @Nullable StderrCapture lastServerErr;
+    private @Nullable JsonObject lastRaw;
 
-    private String lastClosed;
+    private @Nullable String lastClosed;
 
     private JsonObject runOnce(final double rate, final RunConfig.LoadModelMode loadModelMode)
             throws RunFailed, IOException, InterruptedException {
@@ -615,8 +619,8 @@ final class Orchestrator {
                     while ((line = reader.readLine()) != null) {
                         queue.add(line);
                     }
-                } catch (IOException ignored) {
-
+                } catch (IOException failure) {
+                    LOGGER.log(System.Logger.Level.DEBUG, "부하 자식 프로세스 표준 출력 읽기 실패", failure);
                 }
                 queue.add(EOF);
             });
@@ -624,12 +628,13 @@ final class Orchestrator {
             thread.start();
         }
 
+        @Nullable
         String poll(final long millis) throws InterruptedException {
             return queue.poll(millis, TimeUnit.MILLISECONDS);
         }
     }
 
-    private JsonObject buildResult(final List<JsonObject> runs, final Double saturation, final double rate) {
+    private JsonObject buildResult(final List<JsonObject> runs, final @Nullable Double saturation, final double rate) {
         final var config = new JsonObject();
 
         config.addProperty("transport", this.config.transport);
@@ -776,15 +781,15 @@ final class Orchestrator {
         killer.start();
     }
 
-    private static void terminate(final Process process) throws InterruptedException {
+    private static void terminate(final @Nullable Process process) throws InterruptedException {
         if (process == null) {
             return;
         }
 
         try {
             process.getOutputStream().close();
-        } catch (IOException ignored) {
-
+        } catch (IOException failure) {
+            LOGGER.log(System.Logger.Level.DEBUG, "부하 자식 프로세스 입력 종료 실패", failure);
         }
         if (!process.waitFor(Duration.ofSeconds(10))) {
             process.destroyForcibly();
@@ -839,8 +844,8 @@ final class Orchestrator {
                     if (!line.isEmpty() || leak) {
                         record(line, leak);
                     }
-                } catch (IOException ignored) {
-
+                } catch (IOException failure) {
+                    LOGGER.log(System.Logger.Level.DEBUG, "부하 자식 프로세스 표준 오류 읽기 실패", failure);
                 }
             });
             thread.setDaemon(true);

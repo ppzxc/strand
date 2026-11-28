@@ -3,7 +3,9 @@ package io.github.ppzxc.strand.load;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Locale;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class TableReport {
     private TableReport() {}
 

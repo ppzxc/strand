@@ -2,8 +2,10 @@ package io.github.ppzxc.strand.load;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class MeasurementWindowTest {
     @Test
     void includesStartAndExcludesEnd() {

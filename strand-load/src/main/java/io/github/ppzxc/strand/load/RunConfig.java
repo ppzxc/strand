@@ -9,7 +9,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class RunConfig {
     enum LoadModelMode {
         CONFIGURED,
@@ -53,7 +56,7 @@ final class RunConfig {
 
     final boolean tls;
 
-    final String keystore;
+    final @Nullable String keystore;
 
     final boolean stall;
 
@@ -71,13 +74,13 @@ final class RunConfig {
 
     final boolean jfr;
 
-    final String asyncProfiler;
+    final @Nullable String asyncProfiler;
 
     final String profileDir;
 
     final Duration serverDelay;
-    final String output;
-    final Duration chaosKillServerAfter;
+    final @Nullable String output;
+    final @Nullable Duration chaosKillServerAfter;
 
     private RunConfig(final Map<String, String> options) throws Invalid {
         this.transport = options.getOrDefault("--transport", "nio");

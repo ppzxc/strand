@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.time.Duration;
 import java.util.Arrays;
@@ -15,7 +16,9 @@ import java.util.stream.Stream;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class LoadTls {
     static final String PROTOCOL = "TLSv1.3";
     static final String CIPHER_SUITE = "TLS_AES_128_GCM_SHA256";
@@ -78,7 +81,7 @@ final class LoadTls {
         }
     }
 
-    static SSLContext serverContext(final Path store) throws Exception {
+    static SSLContext serverContext(final Path store) throws IOException, GeneralSecurityException {
         final KeyStore keyStore = load(store);
         final KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         keys.init(keyStore, PASSWORD);
@@ -87,7 +90,7 @@ final class LoadTls {
         return context;
     }
 
-    static SSLContext clientContext(final Path store) throws Exception {
+    static SSLContext clientContext(final Path store) throws IOException, GeneralSecurityException {
         final TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         trust.init(load(store));
         final SSLContext context = SSLContext.getInstance("TLS");
@@ -95,7 +98,7 @@ final class LoadTls {
         return context;
     }
 
-    private static KeyStore load(final Path store) throws Exception {
+    private static KeyStore load(final Path store) throws IOException, GeneralSecurityException {
         final KeyStore keyStore = KeyStore.getInstance("PKCS12");
         try (InputStream in = Files.newInputStream(store)) {
             keyStore.load(in, PASSWORD);

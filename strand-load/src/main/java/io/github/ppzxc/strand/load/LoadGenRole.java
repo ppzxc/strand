@@ -27,11 +27,14 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.nio.file.Paths;
+import java.security.GeneralSecurityException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -48,7 +51,10 @@ import javax.net.ssl.SSLSession;
 import javax.net.ssl.SSLSocket;
 import org.HdrHistogram.ConcurrentHistogram;
 import org.HdrHistogram.Histogram;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class LoadGenRole {
     private static final int WARMUP = 0;
     private static final int MEASURE = 1;
@@ -84,9 +90,9 @@ final class LoadGenRole {
 
     private static final long GIVE_UP_LAG_NANOS = 1_000_000_000L;
 
-    private PrintStream control;
-    private JsonObject resourceStart;
-    private JsonObject resourceEnd;
+    private @Nullable PrintStream control;
+    private @Nullable JsonObject resourceStart;
+    private @Nullable JsonObject resourceEnd;
     private final List<JsonObject> soakSamples = Collections.synchronizedList(new ArrayList<>());
     private volatile boolean sampling;
     private volatile int phase = WARMUP;
@@ -97,16 +103,19 @@ final class LoadGenRole {
         this.echo = Request.of(LoadSupport.ECHO_TYPE, body);
     }
 
-    static int run(final RunConfig config, final int port, final PrintStream out) throws Exception {
+    static int run(final RunConfig config, final int port, final PrintStream out)
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final var role = new LoadGenRole(config);
         role.control = out;
         return role.execute(port, out);
     }
 
-    private int execute(final int port, final PrintStream out) throws Exception {
-        final SSLContext tlsContext = config.tls ? LoadTls.clientContext(Paths.get(config.keystore)) : null;
+    private int execute(final int port, final PrintStream out)
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final SSLContext tlsContext =
+                config.tls ? LoadTls.clientContext(Paths.get(Objects.requireNonNull(config.keystore))) : null;
         final var address = new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
-        final JsonObject negotiated = config.tls ? probeTls(tlsContext, address) : null;
+        final JsonObject negotiated = config.tls ? probeTls(Objects.requireNonNull(tlsContext), address) : null;
         final ClientSide clientSide = config.loadgenTransport.equals("netty")
                 ? new NettyClientSide(config, executor, tlsContext)
                 : new NioClientSide(config, executor, tlsContext);
@@ -131,7 +140,8 @@ final class LoadGenRole {
         final Measurement measurement = config.openLoop
                 ? runOpen(connections)
                 : new Measurement(runClosed(connections), MeasurementCompletion.COMPLETED);
-        final JsonObject resources = ResourceSampler.delta(resourceStart, resourceEnd);
+        final JsonObject resources =
+                ResourceSampler.delta(Objects.requireNonNull(resourceStart), Objects.requireNonNull(resourceEnd));
 
         final var result = new JsonObject();
         result.addProperty("requests", sent.get());
@@ -176,9 +186,11 @@ final class LoadGenRole {
         return 0;
     }
 
-    private static JsonObject probeTls(final SSLContext context, final InetSocketAddress address) throws Exception {
-        try (SSLSocket socket =
-                (SSLSocket) context.getSocketFactory().createSocket(address.getAddress(), address.getPort())) {
+    private static JsonObject probeTls(final SSLContext context, final InetSocketAddress address) throws IOException {
+        try (Socket connected = context.getSocketFactory().createSocket(address.getAddress(), address.getPort())) {
+            if (!(connected instanceof SSLSocket socket)) {
+                throw new IOException("TLS socket factory returned a non-TLS socket");
+            }
             final SSLParameters parameters = socket.getSSLParameters();
             parameters.setApplicationProtocols(new String[] {LoadTls.ALPN});
             socket.setSSLParameters(parameters);
@@ -198,15 +210,17 @@ final class LoadGenRole {
         if (config.soak) {
             startSoakSampler();
         }
-        control.println("PHASE MEASURE_START");
-        control.flush();
+        final PrintStream commandOutput = Objects.requireNonNull(control);
+        commandOutput.println("PHASE MEASURE_START");
+        commandOutput.flush();
     }
 
     private void markMeasureEnd() throws IOException {
         resourceEnd = ResourceSampler.sample();
         sampling = false;
-        control.println("PHASE MEASURE_END");
-        control.flush();
+        final PrintStream commandOutput = Objects.requireNonNull(control);
+        commandOutput.println("PHASE MEASURE_END");
+        commandOutput.flush();
     }
 
     private int runStalledPeer(final LoadConnection connection, final PrintStream out)
@@ -451,8 +465,9 @@ final class LoadGenRole {
     private static final class NioClientSide implements ClientSide {
         private final NioStrandClient client;
 
-        NioClientSide(final RunConfig config, final ExecutorService executor, final SSLContext tlsContext) {
-            final NioSecurity security = config.tls ? NioSecurity.tls(tlsContext) : NioSecurity.externallySecured();
+        NioClientSide(final RunConfig config, final ExecutorService executor, final @Nullable SSLContext tlsContext) {
+            final NioSecurity security =
+                    config.tls ? NioSecurity.tls(Objects.requireNonNull(tlsContext)) : NioSecurity.externallySecured();
             final MinimumProgressSpace space = NioMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
             this.client = NioStrandClient.builder()
@@ -507,9 +522,10 @@ final class LoadGenRole {
         private final NettyStrandClient client;
         private final Transport transport;
 
-        NettyClientSide(final RunConfig config, final ExecutorService executor, final SSLContext tlsContext) {
-            final NettySecurity security =
-                    config.tls ? NettySecurity.tls(tlsContext) : NettySecurity.externallySecured();
+        NettyClientSide(final RunConfig config, final ExecutorService executor, final @Nullable SSLContext tlsContext) {
+            final NettySecurity security = config.tls
+                    ? NettySecurity.tls(Objects.requireNonNull(tlsContext))
+                    : NettySecurity.externallySecured();
             final MinimumProgressSpace space = NettyMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
             this.transport =

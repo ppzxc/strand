@@ -2,31 +2,46 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.NullMarked;
 
+/// Command-line entry point for load generation and result reporting.
+@NullMarked
 public final class LoadCli {
     private LoadCli() {}
 
+    /// Starts the load command with the process streams.
+    @SuppressWarnings("SystemOut")
+    @PolicyException(
+            rule = "SystemOut",
+            reason = "The JVM entry point binds injectable command streams to the process standard streams.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public static void main(final String[] args) {
-        final int exit = execute(args, System.out, System.err);
+        final int exit = execute(Arrays.asList(args), System.out, System.err);
 
         System.exit(exit);
     }
 
-    public static int execute(final String[] args, final PrintStream out, final PrintStream err) {
-        if (args.length == 0) {
+    /// Runs a load command with injectable input and output streams.
+    public static int execute(final List<String> args, final PrintStream out, final PrintStream err) {
+        if (args.isEmpty()) {
             err.println("사용법: run|server|loadgen [옵션]. 자세한 옵션은 strand-load/README.md");
             return 2;
         }
-        final String command = args[0];
-        final List<String> rest = Arrays.asList(args).subList(1, args.length);
+        final String command = args.get(0);
+        final List<String> rest = args.subList(1, args.size());
         try {
             return switch (command) {
                 case "run" -> {
@@ -45,7 +60,7 @@ public final class LoadCli {
                 }
                 case "soak" -> soak(rest, out);
                 case "table" -> table(rest, out, err);
-                case "server" -> ServerRole.run(RunConfig.parse(withoutPort(rest)), out);
+                case "server" -> ServerRole.run(RunConfig.parse(withoutPort(rest)), out, err);
                 case "loadgen" -> {
                     final int port = portOf(rest);
                     yield LoadGenRole.run(RunConfig.parse(withoutPort(rest)), port, out);
@@ -65,7 +80,7 @@ public final class LoadCli {
             Thread.currentThread().interrupt();
             err.println("실행 실패: " + e);
             return 1;
-        } catch (Exception e) {
+        } catch (IOException | GeneralSecurityException | ExecutionException | TimeoutException | RuntimeException e) {
             err.println("실행 실패: " + e);
             return 1;
         }

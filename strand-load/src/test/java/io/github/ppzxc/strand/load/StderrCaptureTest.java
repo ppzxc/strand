@@ -3,12 +3,15 @@ package io.github.ppzxc.strand.load;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class StderrCaptureTest {
     @Test
-    void countsLeaksBeyondRetainedLogAndLeakExamples() throws Exception {
+    void countsLeaksBeyondRetainedLogAndLeakExamples() throws IOException, InterruptedException {
         final var input = new StringBuilder();
         for (int i = 0; i < 100; i++) {
             input.append("LEAK: message ").append(i).append('\n');
@@ -25,7 +28,7 @@ class StderrCaptureTest {
     }
 
     @Test
-    void truncatesAnUnterminatedOversizedLineWhileDetectingLeakMarker() throws Exception {
+    void truncatesAnUnterminatedOversizedLineWhileDetectingLeakMarker() throws IOException, InterruptedException {
         final String input = "x".repeat(50_000) + "LEAK: oversized";
         final var capture =
                 new Orchestrator.StderrCapture(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
