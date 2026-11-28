@@ -2,7 +2,10 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class BenchSupport {
 
     static final int REQUEST_TYPE = 0x0100;
@@ -58,7 +61,7 @@ final class BenchSupport {
 
     static List<OutboundMessage> drainMessages(final Endpoint endpoint) {
         final List<OutboundMessage> drained = new ArrayList<>();
-        EndpointOutput output;
+        @Nullable EndpointOutput output;
         while ((output = endpoint.nextOutput()) != null) {
             drained.add(output.message());
             endpoint.outputProgress(output.id(), output.length());

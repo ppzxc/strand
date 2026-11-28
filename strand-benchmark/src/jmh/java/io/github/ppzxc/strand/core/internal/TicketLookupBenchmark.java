@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Level;
 import org.openjdk.jmh.annotations.Param;
@@ -10,6 +12,7 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.infra.Blackhole;
 
 @State(Scope.Benchmark)
+@NullMarked
 public class TicketLookupBenchmark {
 
     static final int LOOKUPS = 1000;
@@ -45,7 +48,7 @@ public class TicketLookupBenchmark {
     @Setup(Level.Trial)
     public void prepare() {
         final EndpointConfig config = EndpointConfig.defaults().maxConcurrentStreams(pending);
-        Endpoint peer = null;
+        @Nullable Endpoint peer = null;
         if (kind == Kind.UNNUMBERED) {
             endpoint = Endpoint.client(config);
         } else {

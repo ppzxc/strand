@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Level;
 import org.openjdk.jmh.annotations.Param;
@@ -10,6 +11,7 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.infra.Blackhole;
 
 @State(Scope.Benchmark)
+@NullMarked
 public class OutboxBenchmark {
 
     private static final byte[] EMPTY = new byte[0];

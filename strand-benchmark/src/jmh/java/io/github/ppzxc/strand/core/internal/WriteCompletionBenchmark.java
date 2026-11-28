@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Level;
 import org.openjdk.jmh.annotations.Param;
@@ -9,6 +10,7 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 @State(Scope.Benchmark)
+@NullMarked
 public class WriteCompletionBenchmark {
 
     static final int BATCH = 200;
