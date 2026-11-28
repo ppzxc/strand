@@ -22,7 +22,7 @@ final class ExampleSupport {
         return Credentials.of(AUTH_MECHANISM, AUTH_CREDENTIALS);
     }
 
-    static void handleResult(RequestResult result) {
+    static void handleResult(final RequestResult result) {
         switch (result.certainty()) {
             case RESPONSE:
                 System.out.println("  -> 응답을 받았다. status=" + result.status() + " body="
@@ -38,7 +38,7 @@ final class ExampleSupport {
         }
     }
 
-    static String arg(String[] args, int index, String fallback) {
+    static String arg(final String[] args, final int index, final String fallback) {
         return args.length > index ? args[index] : fallback;
     }
 }

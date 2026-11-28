@@ -35,40 +35,43 @@ public final class NettyAppExample {
     private NettyAppExample() {}
 
     public static void main(String[] args) throws Exception {
-        AppExampleSupport.Outcome outcome = run(NettySecurity.externallySecured(), NettySecurity.externallySecured());
+        final AppExampleSupport.Outcome outcome =
+                run(NettySecurity.externallySecured(), NettySecurity.externallySecured());
         System.out.println(
                 "echo=" + outcome.echoBody + " reverse=" + outcome.reverseBody + " close=" + outcome.closeKind);
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    static AppExampleSupport.Outcome run(NettySecurity serverSecurity, NettySecurity clientSecurity) throws Exception {
+    static AppExampleSupport.Outcome run(final NettySecurity serverSecurity, final NettySecurity clientSecurity)
+            throws Exception {
         return run(serverSecurity, clientSecurity, Transport.tcp());
     }
 
     static AppExampleSupport.Outcome run(
-            NettySecurity serverSecurity, NettySecurity clientSecurity, Transport transport) throws Exception {
-        AppExampleSupport.Outcome outcome = new AppExampleSupport.Outcome();
+            final NettySecurity serverSecurity, final NettySecurity clientSecurity, final Transport transport)
+            throws Exception {
+        final AppExampleSupport.Outcome outcome = new AppExampleSupport.Outcome();
 
-        ExecutorService appExecutor = AppExampleSupport.newAppExecutor("strand-netty-app-example");
+        final ExecutorService appExecutor = AppExampleSupport.newAppExecutor("strand-netty-app-example");
 
-        EventLoopGroup appEventLoops = new NioEventLoopGroup(2);
+        final EventLoopGroup appEventLoops = new NioEventLoopGroup(2);
         try {
 
-            MinimumProgressSpace space = NettyMinimumProgress.of(
+            final MinimumProgressSpace space = NettyMinimumProgress.of(
                     clientSecurity,
                     AppExampleSupport.MAX_FRAME_SIZE,
                     AppExampleSupport.REQUESTS_PER_CONNECTION,
                     AppExampleSupport.REQUESTS_PER_CONNECTION);
-            ResourceLimits limits = AppExampleSupport.limits(space);
+            final ResourceLimits limits = AppExampleSupport.limits(space);
 
-            CompletableFuture<Void> stateReleased = new CompletableFuture<>();
-            CompletableFuture<Void> reversed = new CompletableFuture<>();
-            CompletableFuture<Void> holding = new CompletableFuture<>();
-            CompletableFuture<Void> gate = new CompletableFuture<>();
-            NettyStrandServer server = NettyStrandServer.builder()
+            final CompletableFuture<Void> stateReleased = new CompletableFuture<>();
+            final CompletableFuture<Void> reversed = new CompletableFuture<>();
+            final CompletableFuture<Void> holding = new CompletableFuture<>();
+            final CompletableFuture<Void> gate = new CompletableFuture<>();
+            final NettyStrandServer server = NettyStrandServer.builder()
                     .eventLoopGroup(appEventLoops)
                     .executor(appExecutor)
                     .resourceLimits(limits)
@@ -127,12 +130,13 @@ public final class NettyAppExample {
                     })
                     .onConnectionFailure(failure -> System.err.println("준비 실패: " + failure))
                     .build();
-            Listener listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), transport)
+            final Listener listener = server.listen(
+                            new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), transport)
                     .get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-            InetSocketAddress address = new InetSocketAddress(
+            final InetSocketAddress address = new InetSocketAddress(
                     InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort());
 
-            NettyStrandClient client = NettyStrandClient.builder()
+            final NettyStrandClient client = NettyStrandClient.builder()
                     .eventLoopGroup(appEventLoops)
                     .executor(appExecutor)
                     .resourceLimits(limits)
@@ -147,11 +151,12 @@ public final class NettyAppExample {
                     .handler(request -> request.respond(Status.OK, bytes("ack")))
                     .build();
 
-            NettyConnectAttempt attempt = client.connectAttempt(address, transport);
-            NettyStrandConnection connection = attempt.result().get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
+            final NettyConnectAttempt attempt = client.connectAttempt(address, transport);
+            final NettyStrandConnection connection =
+                    attempt.result().get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             attempt.transportReleased().get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
 
-            RequestResult echoed = AppExampleSupport.requestAfterRefusal(() -> connection
+            final RequestResult echoed = AppExampleSupport.requestAfterRefusal(() -> connection
                     .request(
                             Request.of(AppExampleSupport.ECHO_TYPE, bytes("hello")),
                             RequestOptions.deadlineAfter(AppExampleSupport.PREPARATION_DEADLINE))
@@ -170,18 +175,19 @@ public final class NettyAppExample {
                     .get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             reversed.get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
 
-            RequestHandle converted = connection.request(Request.of(AppExampleSupport.GATED_TYPE, bytes("converted")));
-            Future<RequestResult> conversion = NettyResults.toFuture(converted.result());
+            final RequestHandle converted =
+                    connection.request(Request.of(AppExampleSupport.GATED_TYPE, bytes("converted")));
+            final Future<RequestResult> conversion = NettyResults.toFuture(converted.result());
             conversion.cancel(false);
             gate.complete(null);
-            RequestResult kept = converted
+            final RequestResult kept = converted
                     .result()
                     .toCompletionStage(appExecutor)
                     .toCompletableFuture()
                     .get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             outcome.conversionCancelKeptRequest = conversion.isCancelled() && kept.status() == Status.OK;
 
-            RequestHandle held = connection.request(Request.of(AppExampleSupport.HOLD_TYPE, bytes("hold")));
+            final RequestHandle held = connection.request(Request.of(AppExampleSupport.HOLD_TYPE, bytes("hold")));
             held.cancel();
             outcome.cancelledStatus = held.result()
                     .toCompletionStage(appExecutor)

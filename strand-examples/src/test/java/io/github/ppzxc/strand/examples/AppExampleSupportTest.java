@@ -13,9 +13,9 @@ class AppExampleSupportTest {
 
     @Test
     void aRefusedRequestIsSentAgainUntilTheServerHandlerIsReady() throws Exception {
-        AtomicInteger calls = new AtomicInteger();
+        final AtomicInteger calls = new AtomicInteger();
 
-        RequestResult result = AppExampleSupport.requestAfterRefusal(() -> calls.incrementAndGet() < 3
+        final RequestResult result = AppExampleSupport.requestAfterRefusal(() -> calls.incrementAndGet() < 3
                 ? new RequestResult(Status.UNAVAILABLE, Certainty.NOT_PROCESSED, EMPTY)
                 : new RequestResult(Status.OK, Certainty.RESPONSE, EMPTY));
 
@@ -25,9 +25,9 @@ class AppExampleSupportTest {
 
     @Test
     void anAnswerThatIsNotARefusalIsReturnedAtOnce() throws Exception {
-        AtomicInteger calls = new AtomicInteger();
+        final AtomicInteger calls = new AtomicInteger();
 
-        RequestResult result = AppExampleSupport.requestAfterRefusal(() -> {
+        final RequestResult result = AppExampleSupport.requestAfterRefusal(() -> {
             calls.incrementAndGet();
             return new RequestResult(Status.UNAVAILABLE, Certainty.UNKNOWN, EMPTY);
         });

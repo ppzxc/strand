@@ -33,22 +33,22 @@ public final class NettyWebSocketExample {
         System.out.println("echo=" + run(NettySecurity.externallySecured(), NettySecurity.externallySecured()));
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    static String run(NettySecurity serverSecurity, NettySecurity clientSecurity) throws Exception {
-        ExecutorService appExecutor = AppExampleSupport.newAppExecutor("strand-netty-websocket-example");
-        EventLoopGroup appEventLoops = new NioEventLoopGroup(2);
+    static String run(final NettySecurity serverSecurity, final NettySecurity clientSecurity) throws Exception {
+        final ExecutorService appExecutor = AppExampleSupport.newAppExecutor("strand-netty-websocket-example");
+        final EventLoopGroup appEventLoops = new NioEventLoopGroup(2);
         try {
-            MinimumProgressSpace space = NettyMinimumProgress.of(
+            final MinimumProgressSpace space = NettyMinimumProgress.of(
                     clientSecurity,
                     AppExampleSupport.MAX_FRAME_SIZE,
                     AppExampleSupport.REQUESTS_PER_CONNECTION,
                     AppExampleSupport.REQUESTS_PER_CONNECTION);
-            ResourceLimits limits = AppExampleSupport.limits(space);
+            final ResourceLimits limits = AppExampleSupport.limits(space);
 
-            NettyStrandServer server = NettyStrandServer.builder()
+            final NettyStrandServer server = NettyStrandServer.builder()
                     .eventLoopGroup(appEventLoops)
                     .executor(appExecutor)
                     .resourceLimits(limits)
@@ -65,13 +65,13 @@ public final class NettyWebSocketExample {
                             Status.OK, bytes("echo:" + new String(request.payload(), StandardCharsets.UTF_8))))
                     .build();
 
-            Listener listener = server.listen(
+            final Listener listener = server.listen(
                             new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), Transport.webSocket(PATH))
                     .get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-            InetSocketAddress address = new InetSocketAddress(
+            final InetSocketAddress address = new InetSocketAddress(
                     InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort());
 
-            NettyStrandClient client = NettyStrandClient.builder()
+            final NettyStrandClient client = NettyStrandClient.builder()
                     .eventLoopGroup(appEventLoops)
                     .executor(appExecutor)
                     .resourceLimits(limits)
@@ -83,9 +83,9 @@ public final class NettyWebSocketExample {
                     .credentials(Credentials.of(AppExampleSupport.AUTH_MECHANISM, AppExampleSupport.AUTH_SECRET))
                     .build();
 
-            NettyStrandConnection connection = client.connect(address, Transport.webSocket(PATH))
+            final NettyStrandConnection connection = client.connect(address, Transport.webSocket(PATH))
                     .get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-            RequestResult echoed = AppExampleSupport.requestAfterRefusal(() -> connection
+            final RequestResult echoed = AppExampleSupport.requestAfterRefusal(() -> connection
                     .request(Request.of(AppExampleSupport.ECHO_TYPE, bytes("hello")))
                     .result()
                     .toCompletionStage(appExecutor)

@@ -18,21 +18,21 @@ public final class TcpClientExample {
 
     private TcpClientExample() {}
 
-    public static void main(String[] args) throws Exception {
+    public static void main(final String[] args) throws Exception {
         System.out.println("strand core " + StrandVersion.get());
         run(ExampleSupport.arg(args, 0, "localhost"), Integer.parseInt(ExampleSupport.arg(args, 1, "9000")));
     }
 
-    static RequestResult run(String host, int port) throws Exception {
+    static RequestResult run(final String host, final int port) throws Exception {
 
-        ExecutorService executor = AppExampleSupport.newAppExecutor("strand-tcp-client-example");
-        NioSecurity security = NioSecurity.externallySecured();
-        MinimumProgressSpace space = NioMinimumProgress.of(
+        final ExecutorService executor = AppExampleSupport.newAppExecutor("strand-tcp-client-example");
+        final NioSecurity security = NioSecurity.externallySecured();
+        final MinimumProgressSpace space = NioMinimumProgress.of(
                 security,
                 AppExampleSupport.MAX_FRAME_SIZE,
                 AppExampleSupport.REQUESTS_PER_CONNECTION,
                 AppExampleSupport.REQUESTS_PER_CONNECTION);
-        NioStrandClient client = NioStrandClient.builder()
+        final NioStrandClient client = NioStrandClient.builder()
                 .executor(executor)
                 .resourceLimits(AppExampleSupport.limits(space))
                 .preparationDeadline(AppExampleSupport.PREPARATION_DEADLINE)
@@ -44,11 +44,11 @@ public final class TcpClientExample {
                 .build();
         try {
 
-            NioStrandConnection connection = client.connect(new InetSocketAddress(host, port))
+            final NioStrandConnection connection = client.connect(new InetSocketAddress(host, port))
                     .toCompletableFuture()
                     .get(ExampleSupport.TIMEOUT_SECONDS, TimeUnit.SECONDS);
             System.out.println("[클라이언트] AUTH 통과");
-            RequestResult result = connection
+            final RequestResult result = connection
                     .request(Request.of(ExampleSupport.DEMO_REQUEST_TYPE, "hello".getBytes(StandardCharsets.UTF_8)))
                     .result()
                     .toCompletionStage(executor)
@@ -57,7 +57,7 @@ public final class TcpClientExample {
             ExampleSupport.handleResult(result);
 
             connection.close();
-            CloseNotice notice = connection
+            final CloseNotice notice = connection
                     .closed()
                     .toCompletionStage(executor)
                     .toCompletableFuture()

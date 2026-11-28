@@ -46,7 +46,7 @@ final class AppExampleSupport {
 
     private AppExampleSupport() {}
 
-    static ResourceLimits limits(io.github.ppzxc.strand.api.MinimumProgressSpace space) {
+    static ResourceLimits limits(final io.github.ppzxc.strand.api.MinimumProgressSpace space) {
         return limits(new long[] {
             space.get(io.github.ppzxc.strand.api.Resource.FRAME_ASSEMBLY_BYTES),
             space.get(io.github.ppzxc.strand.api.Resource.CONTROL_OUTPUT_BYTES),
@@ -57,7 +57,7 @@ final class AppExampleSupport {
         });
     }
 
-    static ResourceLimits limits(long[] progress) {
+    static ResourceLimits limits(final long[] progress) {
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(REQUESTS_PER_CONNECTION, BODY_BYTES)
@@ -89,9 +89,9 @@ final class AppExampleSupport {
                 .build();
     }
 
-    static ExecutorService newAppExecutor(String name) {
+    static ExecutorService newAppExecutor(final String name) {
         return Executors.newCachedThreadPool(runnable -> {
-            Thread thread = new Thread(runnable, name);
+            final Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;
         });
@@ -112,8 +112,8 @@ final class AppExampleSupport {
         volatile boolean stateReleased;
     }
 
-    static RequestResult requestAfterRefusal(Callable<RequestResult> attempt) throws Exception {
-        long limit = System.nanoTime() + Duration.ofSeconds(WAIT_SECONDS).toNanos();
+    static RequestResult requestAfterRefusal(final Callable<RequestResult> attempt) throws Exception {
+        final long limit = System.nanoTime() + Duration.ofSeconds(WAIT_SECONDS).toNanos();
         long pauseMillis = 5;
         RequestResult result = attempt.call();
         while (result.status() == Status.UNAVAILABLE

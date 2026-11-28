@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class AppExamplesTest {
 
-    private static void assertFullFlow(AppExampleSupport.Outcome outcome) {
+    private static void assertFullFlow(final AppExampleSupport.Outcome outcome) {
         assertThat(outcome.authenticatedPrincipal).isEqualTo(AppExampleSupport.PRINCIPAL);
         assertThat(outcome.echoStatus).isEqualTo(Status.OK);
         assertThat(outcome.echoBody).isEqualTo("echo:hello");
@@ -38,7 +38,7 @@ class AppExamplesTest {
 
     @Test
     void nettyExampleRunsOverPlainTcp() throws Exception {
-        AppExampleSupport.Outcome outcome =
+        final AppExampleSupport.Outcome outcome =
                 NettyAppExample.run(NettySecurity.externallySecured(), NettySecurity.externallySecured());
         assertFullFlow(outcome);
         assertThat(outcome.conversionCancelKeptRequest).isTrue();
@@ -46,7 +46,7 @@ class AppExamplesTest {
 
     @Test
     void nettyExampleRunsOverTls() throws Exception {
-        AppExampleSupport.Outcome outcome =
+        final AppExampleSupport.Outcome outcome =
                 NettyAppExample.run(NettySecurity.tls(TestTls.server()), NettySecurity.tls(TestTls.client()));
         assertFullFlow(outcome);
         assertThat(outcome.conversionCancelKeptRequest).isTrue();
@@ -54,7 +54,7 @@ class AppExamplesTest {
 
     @Test
     void nettyExampleRunsTheFullFlowOverPlainWebSocket() throws Exception {
-        AppExampleSupport.Outcome outcome = NettyAppExample.run(
+        final AppExampleSupport.Outcome outcome = NettyAppExample.run(
                 NettySecurity.externallySecured(), NettySecurity.externallySecured(), Transport.webSocket("/strand"));
         assertFullFlow(outcome);
         assertThat(outcome.conversionCancelKeptRequest).isTrue();
@@ -62,7 +62,7 @@ class AppExamplesTest {
 
     @Test
     void nettyExampleRunsTheFullFlowOverTlsWebSocket() throws Exception {
-        AppExampleSupport.Outcome outcome = NettyAppExample.run(
+        final AppExampleSupport.Outcome outcome = NettyAppExample.run(
                 NettySecurity.tls(TestTls.server()), NettySecurity.tls(TestTls.client()), Transport.webSocket());
         assertFullFlow(outcome);
     }

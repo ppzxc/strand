@@ -30,32 +30,33 @@ public final class NioAppExample {
     private NioAppExample() {}
 
     public static void main(String[] args) throws Exception {
-        AppExampleSupport.Outcome outcome = run(NioSecurity.externallySecured(), NioSecurity.externallySecured());
+        final AppExampleSupport.Outcome outcome = run(NioSecurity.externallySecured(), NioSecurity.externallySecured());
         System.out.println(
                 "echo=" + outcome.echoBody + " reverse=" + outcome.reverseBody + " close=" + outcome.closeKind);
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    static AppExampleSupport.Outcome run(NioSecurity serverSecurity, NioSecurity clientSecurity) throws Exception {
-        AppExampleSupport.Outcome outcome = new AppExampleSupport.Outcome();
+    static AppExampleSupport.Outcome run(final NioSecurity serverSecurity, final NioSecurity clientSecurity)
+            throws Exception {
+        final AppExampleSupport.Outcome outcome = new AppExampleSupport.Outcome();
 
-        ExecutorService appExecutor = AppExampleSupport.newAppExecutor("strand-nio-app-example");
+        final ExecutorService appExecutor = AppExampleSupport.newAppExecutor("strand-nio-app-example");
         try {
 
-            MinimumProgressSpace space = NioMinimumProgress.of(
+            final MinimumProgressSpace space = NioMinimumProgress.of(
                     clientSecurity,
                     AppExampleSupport.MAX_FRAME_SIZE,
                     AppExampleSupport.REQUESTS_PER_CONNECTION,
                     AppExampleSupport.REQUESTS_PER_CONNECTION);
-            ResourceLimits limits = AppExampleSupport.limits(space);
+            final ResourceLimits limits = AppExampleSupport.limits(space);
 
-            CompletableFuture<Void> stateReleased = new CompletableFuture<>();
-            CompletableFuture<Void> reversed = new CompletableFuture<>();
-            CompletableFuture<Void> holding = new CompletableFuture<>();
-            NioStrandServer server = NioStrandServer.builder()
+            final CompletableFuture<Void> stateReleased = new CompletableFuture<>();
+            final CompletableFuture<Void> reversed = new CompletableFuture<>();
+            final CompletableFuture<Void> holding = new CompletableFuture<>();
+            final NioStrandServer server = NioStrandServer.builder()
                     .executor(appExecutor)
                     .resourceLimits(limits)
                     .preparationDeadline(AppExampleSupport.PREPARATION_DEADLINE)
@@ -107,13 +108,13 @@ public final class NioAppExample {
                     })
                     .onConnectionFailure(failure -> System.err.println("준비 실패: " + failure))
                     .build();
-            Listener listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+            final Listener listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
                     .toCompletableFuture()
                     .get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-            InetSocketAddress address = new InetSocketAddress(
+            final InetSocketAddress address = new InetSocketAddress(
                     InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort());
 
-            NioStrandClient client = NioStrandClient.builder()
+            final NioStrandClient client = NioStrandClient.builder()
                     .executor(appExecutor)
                     .resourceLimits(limits)
                     .preparationDeadline(AppExampleSupport.PREPARATION_DEADLINE)
@@ -127,12 +128,12 @@ public final class NioAppExample {
                     .handler(request -> request.respond(Status.OK, bytes("ack")))
                     .build();
 
-            NioConnectAttempt attempt = client.connectAttempt(address);
-            NioStrandConnection connection =
+            final NioConnectAttempt attempt = client.connectAttempt(address);
+            final NioStrandConnection connection =
                     attempt.result().toCompletableFuture().get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             attempt.transportReleased().toCompletableFuture().get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
 
-            RequestResult echoed = AppExampleSupport.requestAfterRefusal(() -> connection
+            final RequestResult echoed = AppExampleSupport.requestAfterRefusal(() -> connection
                     .request(
                             Request.of(AppExampleSupport.ECHO_TYPE, bytes("hello")),
                             RequestOptions.deadlineAfter(AppExampleSupport.PREPARATION_DEADLINE))
@@ -151,7 +152,7 @@ public final class NioAppExample {
                     .get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
             reversed.get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
 
-            RequestHandle held = connection.request(Request.of(AppExampleSupport.HOLD_TYPE, bytes("hold")));
+            final RequestHandle held = connection.request(Request.of(AppExampleSupport.HOLD_TYPE, bytes("hold")));
             held.cancel();
             outcome.cancelledStatus = held.result()
                     .toCompletionStage(appExecutor)

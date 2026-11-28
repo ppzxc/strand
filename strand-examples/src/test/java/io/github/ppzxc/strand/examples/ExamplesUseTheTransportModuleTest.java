@@ -58,9 +58,9 @@ class ExamplesUseTheTransportModuleTest {
 
     @Test
     void noExampleImportsAnInternalPackage() throws IOException {
-        Pattern internalImport = Pattern.compile("(?m)^import\\s+(static\\s+)?[\\w.]*\\.internal\\.");
-        for (Path source : exampleSources()) {
-            String text = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
+        final Pattern internalImport = Pattern.compile("(?m)^import\\s+(static\\s+)?[\\w.]*\\.internal\\.");
+        for (final Path source : exampleSources()) {
+            final String text = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
             assertThat(internalImport.matcher(text).find())
                     .as(source.getFileName() + "가 internal 패키지를 import한다")
                     .isFalse();
@@ -70,9 +70,9 @@ class ExamplesUseTheTransportModuleTest {
     @Test
     void noExampleReferencesTheEndpointTypeItself() throws IOException {
 
-        Pattern endpointType = Pattern.compile("\\bEndpoint\\b");
-        for (Path source : exampleSources()) {
-            String text = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
+        final Pattern endpointType = Pattern.compile("\\bEndpoint\\b");
+        for (final Path source : exampleSources()) {
+            final String text = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
             assertThat(endpointType.matcher(text).find())
                     .as(source.getFileName() + "가 Endpoint 타입을 참조한다")
                     .isFalse();
@@ -81,9 +81,9 @@ class ExamplesUseTheTransportModuleTest {
 
     @Test
     void noExampleCallsTheEndpointDirectly() throws IOException {
-        for (Path source : exampleSources()) {
-            String text = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
-            for (String call : DRIVE_CALLS) {
+        for (final Path source : exampleSources()) {
+            final String text = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
+            for (final String call : DRIVE_CALLS) {
                 assertThat(text).as(source.getFileName() + "의 " + call).doesNotContain(call);
             }
         }

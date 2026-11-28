@@ -17,22 +17,22 @@ public final class ServerExample {
 
     private ServerExample() {}
 
-    public static void main(String[] args) throws Exception {
-        Server server = start(Integer.parseInt(ExampleSupport.arg(args, 0, "9000")));
+    public static void main(final String[] args) throws Exception {
+        final Server server = start(Integer.parseInt(ExampleSupport.arg(args, 0, "9000")));
         System.out.println("대기 중 " + server.port());
         Thread.currentThread().join();
     }
 
-    static Server start(int port) throws Exception {
+    static Server start(final int port) throws Exception {
 
-        ExecutorService executor = AppExampleSupport.newAppExecutor("strand-server-example");
-        NioSecurity security = NioSecurity.externallySecured();
-        MinimumProgressSpace space = NioMinimumProgress.of(
+        final ExecutorService executor = AppExampleSupport.newAppExecutor("strand-server-example");
+        final NioSecurity security = NioSecurity.externallySecured();
+        final MinimumProgressSpace space = NioMinimumProgress.of(
                 security,
                 AppExampleSupport.MAX_FRAME_SIZE,
                 AppExampleSupport.REQUESTS_PER_CONNECTION,
                 AppExampleSupport.REQUESTS_PER_CONNECTION);
-        NioStrandServer server = NioStrandServer.builder()
+        final NioStrandServer server = NioStrandServer.builder()
                 .executor(executor)
                 .resourceLimits(AppExampleSupport.limits(space))
                 .preparationDeadline(AppExampleSupport.PREPARATION_DEADLINE)
@@ -45,13 +45,13 @@ public final class ServerExample {
                         ? AuthenticationResult.accepted(AppExampleSupport.PRINCIPAL)
                         : AuthenticationResult.rejected())
                 .handler(request -> {
-                    String body = new String(request.payload(), StandardCharsets.UTF_8);
+                    final String body = new String(request.payload(), StandardCharsets.UTF_8);
                     System.out.println("[서버] 요청 type=" + request.type() + " body=" + body);
                     request.respond(Status.OK, ("echo:" + body).getBytes(StandardCharsets.UTF_8));
                 })
                 .build();
         try {
-            Listener listener = server.listen(new InetSocketAddress(port))
+            final Listener listener = server.listen(new InetSocketAddress(port))
                     .toCompletableFuture()
                     .get(ExampleSupport.TIMEOUT_SECONDS, TimeUnit.SECONDS);
             return new Server(server, listener, executor);
@@ -66,7 +66,7 @@ public final class ServerExample {
         private final Listener listener;
         private final ExecutorService executor;
 
-        private Server(NioStrandServer server, Listener listener, ExecutorService executor) {
+        private Server(final NioStrandServer server, final Listener listener, final ExecutorService executor) {
             this.server = server;
             this.listener = listener;
             this.executor = executor;

@@ -23,7 +23,7 @@ class TcpExamplesTest {
         server.close();
     }
 
-    private static void assertEchoed(RequestResult result) {
+    private static void assertEchoed(final RequestResult result) {
         assertThat(result.certainty()).isEqualTo(Certainty.RESPONSE);
         assertThat(result.status()).isEqualTo(ExampleSupport.STATUS_OK);
         assertThat(new String(result.payload(), StandardCharsets.UTF_8)).isEqualTo("echo:hello");
