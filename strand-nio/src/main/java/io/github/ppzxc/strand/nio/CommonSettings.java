@@ -41,67 +41,67 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
 
     abstract B self();
 
-    public B executor(Executor value) {
+    public B executor(final Executor value) {
         this.executor = Objects.requireNonNull(value, "executor");
         return self();
     }
 
-    public B resourceLimits(ResourceLimits value) {
+    public B resourceLimits(final ResourceLimits value) {
         this.limits = Objects.requireNonNull(value, "resourceLimits");
         return self();
     }
 
-    public B preparationDeadline(Duration value) {
+    public B preparationDeadline(final Duration value) {
         this.preparationDeadline = Objects.requireNonNull(value, "preparationDeadline");
         return self();
     }
 
-    public B shutdownGrace(Duration value) {
+    public B shutdownGrace(final Duration value) {
         this.shutdownGrace = Objects.requireNonNull(value, "shutdownGrace");
         return self();
     }
 
-    public B shutdownDeadline(Duration value) {
+    public B shutdownDeadline(final Duration value) {
         this.shutdownDeadline = Objects.requireNonNull(value, "shutdownDeadline");
         return self();
     }
 
-    public B writeQueueBytes(long value) {
+    public B writeQueueBytes(final long value) {
         this.writeQueueBytes = value;
         return self();
     }
 
-    public B closeFinishDeadline(Duration value) {
+    public B closeFinishDeadline(final Duration value) {
         this.closeFinishDeadline = Objects.requireNonNull(value, "closeFinishDeadline");
         return self();
     }
 
-    public B security(NioSecurity value) {
+    public B security(final NioSecurity value) {
         this.security = Objects.requireNonNull(value, "security");
         return self();
     }
 
-    public B maxFrameSize(long value) {
+    public B maxFrameSize(final long value) {
         this.maxFrameSize = value;
         return self();
     }
 
-    public B idlePingInterval(Duration value) {
+    public B idlePingInterval(final Duration value) {
         this.idlePingInterval = Objects.requireNonNull(value, "idlePingInterval");
         return self();
     }
 
-    public B ackTimeout(Duration value) {
+    public B ackTimeout(final Duration value) {
         this.ackTimeout = Objects.requireNonNull(value, "ackTimeout");
         return self();
     }
 
-    B passageWrapper(PassageWrapping.Wrapper value) {
+    B passageWrapper(final PassageWrapping.Wrapper value) {
         this.passageWrapper = Objects.requireNonNull(value);
         return self();
     }
 
-    B nanoClock(LongSupplier value) {
+    B nanoClock(final LongSupplier value) {
         this.nanoClock = Objects.requireNonNull(value);
         return self();
     }
@@ -109,7 +109,7 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
     abstract void collectMissing(List<String> missing);
 
     final Common validate() {
-        List<String> missing = new ArrayList<>();
+        final List<String> missing = new ArrayList<>();
         if (executor == null) {
             missing.add("executor");
         }
@@ -132,14 +132,14 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
         if (!missing.isEmpty()) {
             throw new IllegalStateException("필수 설정이 없다: " + missing);
         }
-        Executor appExecutor = Objects.requireNonNull(executor);
-        ResourceLimits resourceLimits = Objects.requireNonNull(limits);
-        long preparationNanos = positiveNanos("preparationDeadline", Objects.requireNonNull(preparationDeadline));
-        Duration grace = Objects.requireNonNull(shutdownGrace);
+        final Executor appExecutor = Objects.requireNonNull(executor);
+        final ResourceLimits resourceLimits = Objects.requireNonNull(limits);
+        final long preparationNanos = positiveNanos("preparationDeadline", Objects.requireNonNull(preparationDeadline));
+        final Duration grace = Objects.requireNonNull(shutdownGrace);
         if (grace.isNegative()) {
             throw new IllegalArgumentException("shutdownGrace는 0 이상이어야 한다: " + grace);
         }
-        Duration deadline = Objects.requireNonNull(shutdownDeadline);
+        final Duration deadline = Objects.requireNonNull(shutdownDeadline);
         positiveNanos("shutdownDeadline", deadline);
         if (deadline.compareTo(grace) <= 0) {
             throw new IllegalArgumentException("shutdownDeadline은 shutdownGrace보다 커야 한다");
@@ -148,12 +148,13 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
             throw new IllegalArgumentException(
                     "writeQueueBytes는 " + EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT + " 이상이어야 한다: " + writeQueueBytes);
         }
-        long closeFinishNanos = positiveNanos("closeFinishDeadline", closeFinishDeadline);
+        final long closeFinishNanos = positiveNanos("closeFinishDeadline", closeFinishDeadline);
 
         EndpointConfig.validateMaxFrameSize(maxFrameSize);
-        long idleIntervalMs = coreMillis("idlePingInterval", idlePingInterval, EndpointConfig::isValidIdleIntervalMs);
-        long ackTimeoutMs = coreMillis("ackTimeout", ackTimeout, EndpointConfig::isPositiveTimeoutMs);
-        NioSecurity channelSecurity = Objects.requireNonNull(security);
+        final long idleIntervalMs =
+                coreMillis("idlePingInterval", idlePingInterval, EndpointConfig::isValidIdleIntervalMs);
+        final long ackTimeoutMs = coreMillis("ackTimeout", ackTimeout, EndpointConfig::isPositiveTimeoutMs);
+        final NioSecurity channelSecurity = Objects.requireNonNull(security);
         TlsSizes tlsSizes = null;
         if (channelSecurity.tlsContext() != null) {
             if (!TlsEngines.alpnSupported()) {
@@ -161,13 +162,13 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
             }
             tlsSizes = TlsSizes.of(Objects.requireNonNull(channelSecurity.tlsContext()));
         }
-        long outgoing = resourceLimits.perConnection().get(Resource.OUTGOING_REQUESTS);
-        long incoming = resourceLimits.perConnection().get(Resource.INCOMING_REQUESTS);
-        ProgressSpace space = ProgressSpace.derive(outgoing, incoming, maxFrameSize, tlsSizes);
+        final long outgoing = resourceLimits.perConnection().get(Resource.OUTGOING_REQUESTS);
+        final long incoming = resourceLimits.perConnection().get(Resource.INCOMING_REQUESTS);
+        final ProgressSpace space = ProgressSpace.derive(outgoing, incoming, maxFrameSize, tlsSizes);
         space.require(resourceLimits);
         SerialExecutor.requireNotDirect(appExecutor);
-        Executor checkedExecutor = task -> {
-            Thread caller = Thread.currentThread();
+        final Executor checkedExecutor = task -> {
+            final Thread caller = Thread.currentThread();
             appExecutor.execute(() -> {
                 if (Thread.currentThread() == caller) {
                     throw new java.util.concurrent.RejectedExecutionException("실행기가 호출 스레드에서 작업을 실행했다");
@@ -194,8 +195,8 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
                 passageWrapper);
     }
 
-    private static long coreMillis(String name, Duration value, LongPredicate inRange) {
-        long millis;
+    private static long coreMillis(final String name, final Duration value, final LongPredicate inRange) {
+        final long millis;
         try {
             if (value.toNanos() % 1_000_000 != 0) {
                 throw new IllegalArgumentException(name + "은 밀리초 단위여야 한다: " + value);
@@ -210,7 +211,7 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
         return millis;
     }
 
-    private static long positiveNanos(String name, Duration value) {
+    private static long positiveNanos(final String name, final Duration value) {
         if (value.isZero() || value.isNegative()) {
             throw new IllegalArgumentException(name + "은 양수여야 한다: " + value);
         }
@@ -240,22 +241,22 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
         final PassageWrapping.@Nullable Wrapper passageWrapper;
 
         Common(
-                Executor executor,
-                ResourceLimits limits,
-                OwnerBudgets owner,
-                ProgressSpace space,
-                NioSecurity security,
-                long preparationNanos,
-                long closeFinishNanos,
-                long writeQueueBytes,
-                long maxFrameSize,
-                long incomingRequests,
-                Duration shutdownGrace,
-                Duration shutdownDeadline,
-                LongSupplier nanoClock,
-                long idleIntervalMs,
-                long ackTimeoutMs,
-                PassageWrapping.@Nullable Wrapper passageWrapper) {
+                final Executor executor,
+                final ResourceLimits limits,
+                final OwnerBudgets owner,
+                final ProgressSpace space,
+                final NioSecurity security,
+                final long preparationNanos,
+                final long closeFinishNanos,
+                final long writeQueueBytes,
+                final long maxFrameSize,
+                final long incomingRequests,
+                final Duration shutdownGrace,
+                final Duration shutdownDeadline,
+                final LongSupplier nanoClock,
+                final long idleIntervalMs,
+                final long ackTimeoutMs,
+                final PassageWrapping.@Nullable Wrapper passageWrapper) {
             this.executor = executor;
             this.limits = limits;
             this.owner = owner;
@@ -282,7 +283,7 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
                     .ackTimeoutMs(ackTimeoutMs);
         }
 
-        long deadlineAt(long now) {
+        long deadlineAt(final long now) {
             return Saturating.add(now, preparationNanos);
         }
     }

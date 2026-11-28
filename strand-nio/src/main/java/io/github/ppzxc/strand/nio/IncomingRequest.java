@@ -17,13 +17,13 @@ public final class IncomingRequest {
     private final ResultCompletion<RequestEnd> ended;
 
     IncomingRequest(
-            ConnectionEngine engine,
-            NioStrandConnection connection,
-            IncomingState state,
-            int type,
-            Extensions extensions,
-            byte[] payload,
-            ResultCompletion<RequestEnd> ended) {
+            final ConnectionEngine engine,
+            final NioStrandConnection connection,
+            final IncomingState state,
+            final int type,
+            final Extensions extensions,
+            final byte[] payload,
+            final ResultCompletion<RequestEnd> ended) {
         this.engine = engine;
         this.connection = connection;
         this.state = state;
@@ -49,7 +49,7 @@ public final class IncomingRequest {
         return connection;
     }
 
-    public Result<ResponseAcceptance> respond(int status, byte[] body) {
+    public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
         if (!io.github.ppzxc.strand.core.internal.Status.isValid(status)) {
             throw new IllegalArgumentException("status는 0~16이어야 한다: " + status);
         }

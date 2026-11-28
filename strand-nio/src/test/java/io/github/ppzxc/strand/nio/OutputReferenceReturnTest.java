@@ -32,8 +32,8 @@ class OutputReferenceReturnTest {
         }
     }
 
-    private static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static void awaitTrue(final BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
@@ -46,7 +46,7 @@ class OutputReferenceReturnTest {
     void outgoingBytesStayReservedWhileTheFrameOfACancelledRequestIsPartiallyWrittenThenReturnOnce() throws Exception {
         rig = EngineRig.client();
         rig.client.writeCapacity(50);
-        RequestHandle handle = rig.connection.request(Request.of(EngineRig.TYPE, BODY));
+        final RequestHandle handle = rig.connection.request(Request.of(EngineRig.TYPE, BODY));
         rig.settle();
 
         handle.cancel();
@@ -71,7 +71,7 @@ class OutputReferenceReturnTest {
     void outgoingBytesReturnAtOnceWhenTheFrameIsWithdrawnBeforeAnyByteWasWritten() throws Exception {
         rig = EngineRig.client();
         rig.client.writeCapacity(0);
-        RequestHandle handle = rig.connection.request(Request.of(EngineRig.TYPE, BODY));
+        final RequestHandle handle = rig.connection.request(Request.of(EngineRig.TYPE, BODY));
         rig.settle();
 
         handle.cancel();
@@ -86,7 +86,7 @@ class OutputReferenceReturnTest {
     void outgoingBytesOfAPartiallyWrittenFrameReturnWhenTheConnectionEndsNotBefore() throws Exception {
         rig = EngineRig.client();
         rig.client.writeCapacity(50);
-        RequestHandle handle = rig.connection.request(Request.of(EngineRig.TYPE, BODY));
+        final RequestHandle handle = rig.connection.request(Request.of(EngineRig.TYPE, BODY));
         rig.settle();
         handle.cancel();
         rig.settle();
@@ -100,22 +100,22 @@ class OutputReferenceReturnTest {
         assertThat(rig.owner.usage(Resource.OUTGOING_BYTES).current()).isZero();
     }
 
-    private IncomingRequest receiveOne(BlockingQueue<IncomingRequest> received) throws Exception {
+    private IncomingRequest receiveOne(final BlockingQueue<IncomingRequest> received) throws Exception {
         rig.peer.request(EngineRig.TYPE, new byte[] {1});
         rig.settle();
-        IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(request).isNotNull();
         return request;
     }
 
     @Test
     void responseBytesStayReservedUntilTheAcceptedResponseFrameIsFullyWritten() throws Exception {
-        BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
+        final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
         rig = EngineRig.server(received::add);
-        IncomingRequest request = receiveOne(received);
+        final IncomingRequest request = receiveOne(received);
         rig.client.writeCapacity(30);
 
-        Result<ResponseAcceptance> acceptance = request.respond(Status.OK, BODY);
+        final Result<ResponseAcceptance> acceptance = request.respond(Status.OK, BODY);
         awaitTrue(acceptance::isDone);
         rig.settle();
 
@@ -134,11 +134,11 @@ class OutputReferenceReturnTest {
 
     @Test
     void responseBytesOfAFrameThatNeverGotWrittenReturnWhenTheConnectionEnds() throws Exception {
-        BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
+        final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
         rig = EngineRig.server(received::add);
-        IncomingRequest request = receiveOne(received);
+        final IncomingRequest request = receiveOne(received);
         rig.client.writeCapacity(0);
-        Result<ResponseAcceptance> acceptance = request.respond(Status.OK, BODY);
+        final Result<ResponseAcceptance> acceptance = request.respond(Status.OK, BODY);
         awaitTrue(acceptance::isDone);
         rig.settle();
         assertThat(rig.used(Resource.RESPONSE_BYTES)).isEqualTo(BODY.length);
@@ -158,12 +158,12 @@ class OutputReferenceReturnTest {
         private final java.util.concurrent.atomic.AtomicInteger delegated =
                 new java.util.concurrent.atomic.AtomicInteger();
 
-        HeldExecutor(Executor delegate) {
+        HeldExecutor(final Executor delegate) {
             this.delegate = delegate;
         }
 
         @Override
-        public void execute(Runnable task) {
+        public void execute(final Runnable task) {
             if (holding) {
                 synchronized (held) {
                     held.add(task);
@@ -206,12 +206,12 @@ class OutputReferenceReturnTest {
 
     @Test
     void receivedBytesStayReservedWhileAQueuedHandlerTaskStillHoldsTheBodyEvenAfterTheRequestEnded() throws Exception {
-        AppFixture fixture = AppFixture.plain();
-        HeldExecutor executor = new HeldExecutor(fixture.executor);
-        java.util.concurrent.atomic.AtomicInteger started = new java.util.concurrent.atomic.AtomicInteger();
+        final AppFixture fixture = AppFixture.plain();
+        final HeldExecutor executor = new HeldExecutor(fixture.executor);
+        final java.util.concurrent.atomic.AtomicInteger started = new java.util.concurrent.atomic.AtomicInteger();
         rig = EngineRig.server(request -> started.incrementAndGet(), executor);
         executor.hold();
-        long ticket = rig.peer.request(EngineRig.TYPE, new byte[] {1, 2, 3});
+        final long ticket = rig.peer.request(EngineRig.TYPE, new byte[] {1, 2, 3});
         rig.settle();
         assertThat(rig.used(Resource.HANDLER_TASKS)).isEqualTo(1);
         assertThat(rig.used(Resource.INCOMING_BYTES)).isEqualTo(3);
@@ -234,9 +234,9 @@ class OutputReferenceReturnTest {
 
     @Test
     void receivedBytesAreNotReturnedBeforeTheRequestEndsEvenAfterTheHandlerReturned() throws Exception {
-        BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
+        final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
         rig = EngineRig.server(received::add);
-        IncomingRequest request = receiveOne(received);
+        final IncomingRequest request = receiveOne(received);
         awaitTrue(() -> rig.used(Resource.HANDLER_TASKS) == 0);
 
         assertThat(request.ended().isDone()).isFalse();

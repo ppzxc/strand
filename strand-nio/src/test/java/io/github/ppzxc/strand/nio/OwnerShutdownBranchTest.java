@@ -34,8 +34,8 @@ class OwnerShutdownBranchTest {
         fixture.close();
     }
 
-    private CommonSettings.Common common(Duration grace, Duration deadline, LongSupplier clock) {
-        ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
+    private CommonSettings.Common common(final Duration grace, final Duration deadline, final LongSupplier clock) {
+        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
         return new CommonSettings.Common(
                 fixture.executor,
                 fixture.limits,
@@ -55,7 +55,7 @@ class OwnerShutdownBranchTest {
                 null);
     }
 
-    private Listener listener(ServerSocketChannel server, CountDownLatch inAccept) {
+    private Listener listener(final ServerSocketChannel server, final CountDownLatch inAccept) {
         return new Listener(
                 server,
                 local(server),
@@ -72,7 +72,7 @@ class OwnerShutdownBranchTest {
                 TimeUnit.SECONDS.toNanos(5));
     }
 
-    private static java.net.SocketAddress local(ServerSocketChannel server) {
+    private static java.net.SocketAddress local(final ServerSocketChannel server) {
         try {
             return server.getLocalAddress();
         } catch (java.io.IOException e) {
@@ -80,9 +80,9 @@ class OwnerShutdownBranchTest {
         }
     }
 
-    private NioStrandConnection connection(CommonSettings.Common common) {
-        ConnectionBudgets budgets = common.owner.newConnection(fixture.limits);
-        ConnectionParams params = new ConnectionParams(
+    private NioStrandConnection connection(final CommonSettings.Common common) {
+        final ConnectionBudgets budgets = common.owner.newConnection(fixture.limits);
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 EndpointConfig.defaults().maxConcurrentStreams(8),
                 remaining -> {
@@ -113,9 +113,9 @@ class OwnerShutdownBranchTest {
 
     @Test
     void nothingIsRecordedOnceShutdownHasStarted() throws Exception {
-        LongSupplier clock = () -> 0;
-        CommonSettings.Common common = common(Duration.ofSeconds(1), Duration.ofSeconds(2), clock);
-        OwnerShutdown shutdown = new OwnerShutdown(common, null);
+        final LongSupplier clock = () -> 0;
+        final CommonSettings.Common common = common(Duration.ofSeconds(1), Duration.ofSeconds(2), clock);
+        final OwnerShutdown shutdown = new OwnerShutdown(common, null);
         assertThat(shutdown.accepting()).isTrue();
 
         shutdown.shutdown().toCompletableFuture().get(15, TimeUnit.SECONDS);
@@ -124,7 +124,7 @@ class OwnerShutdownBranchTest {
         assertThat(shutdown.register(connection(common))).isFalse();
         try (ServerSocketChannel server = ServerSocketChannel.open()) {
             server.bind(AppFixture.anyLoopback());
-            Listener listener = listener(server, new CountDownLatch(1));
+            final Listener listener = listener(server, new CountDownLatch(1));
             assertThat(shutdown.register(listener)).isFalse();
             listener.close();
         }
@@ -133,17 +133,18 @@ class OwnerShutdownBranchTest {
     @Test
     void aStuckListenerAndAnUnreleasedResultAreCountedAsRemainingUntilTheyResolve() throws Exception {
 
-        AtomicLong reads = new AtomicLong();
-        LongSupplier clock = () -> reads.getAndIncrement() * SECOND;
-        CommonSettings.Common common = common(Duration.ZERO, Duration.ofMillis(1500), clock);
-        UnreleasedHandlers unreleased = new UnreleasedHandlers();
-        UnreleasedHandler handler = new UnreleasedHandler(PreparedHandler.of(request -> {}), unreleased, () -> {});
+        final AtomicLong reads = new AtomicLong();
+        final LongSupplier clock = () -> reads.getAndIncrement() * SECOND;
+        final CommonSettings.Common common = common(Duration.ZERO, Duration.ofMillis(1500), clock);
+        final UnreleasedHandlers unreleased = new UnreleasedHandlers();
+        final UnreleasedHandler handler =
+                new UnreleasedHandler(PreparedHandler.of(request -> {}), unreleased, () -> {});
         unreleased.add(handler);
-        OwnerShutdown shutdown = new OwnerShutdown(common, unreleased);
-        CountDownLatch inAccept = new CountDownLatch(1);
-        ServerSocketChannel server = ServerSocketChannel.open();
+        final OwnerShutdown shutdown = new OwnerShutdown(common, unreleased);
+        final CountDownLatch inAccept = new CountDownLatch(1);
+        final ServerSocketChannel server = ServerSocketChannel.open();
         server.bind(AppFixture.anyLoopback());
-        Listener listener = listener(server, inAccept);
+        final Listener listener = listener(server, inAccept);
         assertThat(shutdown.register(listener)).isTrue();
         try (SocketChannel client = SocketChannel.open(server.getLocalAddress())) {
             assertThat(client.isConnected()).isTrue();
@@ -166,7 +167,7 @@ class OwnerShutdownBranchTest {
 
     @Test
     void anEmptyUnreleasedRegistryDoesNotHoldBackTermination() throws Exception {
-        OwnerShutdown shutdown = new OwnerShutdown(
+        final OwnerShutdown shutdown = new OwnerShutdown(
                 common(Duration.ofSeconds(1), Duration.ofSeconds(2), () -> 0), new UnreleasedHandlers());
 
         shutdown.shutdown().toCompletableFuture().get(15, TimeUnit.SECONDS);
@@ -177,11 +178,11 @@ class OwnerShutdownBranchTest {
 
     @Test
     void withoutAnUnreleasedRegistryTheRemainingCountOmitsIt() throws Exception {
-        AtomicLong reads = new AtomicLong();
-        LongSupplier clock = () -> reads.getAndIncrement() * SECOND;
-        OwnerShutdown shutdown = new OwnerShutdown(common(Duration.ZERO, Duration.ofMillis(1500), clock), null);
-        CountDownLatch inAccept = new CountDownLatch(1);
-        ServerSocketChannel server = ServerSocketChannel.open();
+        final AtomicLong reads = new AtomicLong();
+        final LongSupplier clock = () -> reads.getAndIncrement() * SECOND;
+        final OwnerShutdown shutdown = new OwnerShutdown(common(Duration.ZERO, Duration.ofMillis(1500), clock), null);
+        final CountDownLatch inAccept = new CountDownLatch(1);
+        final ServerSocketChannel server = ServerSocketChannel.open();
         server.bind(AppFixture.anyLoopback());
         assertThat(shutdown.register(listener(server, inAccept))).isTrue();
         try (SocketChannel client = SocketChannel.open(server.getLocalAddress())) {
@@ -199,12 +200,14 @@ class OwnerShutdownBranchTest {
 
     @Test
     void anUnreleasedResultAloneHoldsBackTerminationUntilItIsClaimed() throws Exception {
-        AtomicLong reads = new AtomicLong();
-        LongSupplier clock = () -> reads.getAndIncrement() * SECOND;
-        UnreleasedHandlers unreleased = new UnreleasedHandlers();
-        UnreleasedHandler handler = new UnreleasedHandler(PreparedHandler.of(request -> {}), unreleased, () -> {});
+        final AtomicLong reads = new AtomicLong();
+        final LongSupplier clock = () -> reads.getAndIncrement() * SECOND;
+        final UnreleasedHandlers unreleased = new UnreleasedHandlers();
+        final UnreleasedHandler handler =
+                new UnreleasedHandler(PreparedHandler.of(request -> {}), unreleased, () -> {});
         unreleased.add(handler);
-        OwnerShutdown shutdown = new OwnerShutdown(common(Duration.ZERO, Duration.ofMillis(1500), clock), unreleased);
+        final OwnerShutdown shutdown =
+                new OwnerShutdown(common(Duration.ZERO, Duration.ofMillis(1500), clock), unreleased);
 
         assertThatThrownBy(() -> shutdown.shutdown().toCompletableFuture().get(15, TimeUnit.SECONDS))
                 .hasCauseInstanceOf(ShutdownDeadlineExceededException.class);

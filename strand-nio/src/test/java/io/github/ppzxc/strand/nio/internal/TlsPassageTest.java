@@ -50,17 +50,18 @@ class TlsPassageTest {
         assertThat(inbound.data()).containsExactly(1, 2, 3);
     }
 
-    private void openPair(javax.net.ssl.SSLContext clientContext, String host, boolean alpn) throws Exception {
-        TcpLoopback pair = TcpLoopback.open();
+    private void openPair(final javax.net.ssl.SSLContext clientContext, final String host, final boolean alpn)
+            throws Exception {
+        final TcpLoopback pair = TcpLoopback.open();
         sizes = TlsSizes.of(TestTls.client());
-        int port = ((InetSocketAddress) pair.client.getRemoteAddress()).getPort();
-        SSLEngine clientEngine;
+        final int port = ((InetSocketAddress) pair.client.getRemoteAddress()).getPort();
+        final SSLEngine clientEngine;
         if (alpn) {
             clientEngine = TlsEngines.client(clientContext, host, port);
         } else {
             clientEngine = clientContext.createSSLEngine(host, port);
             clientEngine.setUseClientMode(true);
-            SSLParameters parameters = clientEngine.getSSLParameters();
+            final SSLParameters parameters = clientEngine.getSSLParameters();
             parameters.setEndpointIdentificationAlgorithm("HTTPS");
             clientEngine.setSSLParameters(parameters);
         }
@@ -69,19 +70,20 @@ class TlsPassageTest {
                 TcpPassage.of(pair.accepted, sizes.packetBufferSize()), TlsEngines.server(TestTls.server()), sizes);
     }
 
-    private static CompletableFuture<byte[]> drive(TlsPassage passage, byte[] toWrite, int expectedRead) {
+    private static CompletableFuture<byte[]> drive(
+            final TlsPassage passage, final byte[] toWrite, final int expectedRead) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                ByteArrayOutputStream read = new ByteArrayOutputStream();
+                final ByteArrayOutputStream read = new ByteArrayOutputStream();
                 int offset = 0;
-                long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+                final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
                 while ((!passage.handshakeComplete()
                                 || offset < toWrite.length
                                 || read.size() < expectedRead
                                 || passage.pendingOutput())
                         && System.nanoTime() < limit) {
                     offset += passage.writeBytes(toWrite, offset, toWrite.length - offset);
-                    Inbound in = passage.await(20, true, offset < toWrite.length || passage.pendingOutput());
+                    final Inbound in = passage.await(20, true, offset < toWrite.length || passage.pendingOutput());
                     if (in.kind() == Inbound.Kind.BYTES) {
                         read.write(in.data(), 0, in.data().length);
                     }
@@ -93,8 +95,8 @@ class TlsPassageTest {
         });
     }
 
-    private static void pumpUntilFailure(TlsPassage passage) throws IOException {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    private static void pumpUntilFailure(final TlsPassage passage) throws IOException {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < limit) {
             passage.await(20, true, false);
         }
@@ -103,11 +105,11 @@ class TlsPassageTest {
     @Test
     void handshakeCompletesAndPlaintextRoundTripsInBothDirections() throws Exception {
         openPair();
-        byte[] toServer = {1, 2, 3, 4, 5};
-        byte[] toClient = {9, 8, 7};
+        final byte[] toServer = {1, 2, 3, 4, 5};
+        final byte[] toClient = {9, 8, 7};
 
-        CompletableFuture<byte[]> clientRead = drive(client, toServer, toClient.length);
-        CompletableFuture<byte[]> serverRead = drive(server, toClient, toServer.length);
+        final CompletableFuture<byte[]> clientRead = drive(client, toServer, toClient.length);
+        final CompletableFuture<byte[]> serverRead = drive(server, toClient, toServer.length);
 
         assertThat(serverRead.get(25, TimeUnit.SECONDS)).isEqualTo(toServer);
         assertThat(clientRead.get(25, TimeUnit.SECONDS)).isEqualTo(toClient);
@@ -118,17 +120,17 @@ class TlsPassageTest {
     @Test
     void writeConsumesAtMostOneRecordPerCallAndReportsExactlyWhatWasConsumed() throws Exception {
         openPair();
-        byte[] payload = new byte[100_000];
+        final byte[] payload = new byte[100_000];
         for (int index = 0; index < payload.length; index++) {
             payload[index] = (byte) (index * 31 + 7);
         }
-        CompletableFuture<byte[]> serverRead = drive(server, new byte[0], payload.length);
+        final CompletableFuture<byte[]> serverRead = drive(server, new byte[0], payload.length);
 
         int offset = 0;
         int largest = 0;
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while ((offset < payload.length || client.pendingOutput()) && System.nanoTime() < limit) {
-            int consumed = client.writeBytes(payload, offset, payload.length - offset);
+            final int consumed = client.writeBytes(payload, offset, payload.length - offset);
             assertThat(consumed).isBetween(0, payload.length - offset);
             largest = Math.max(largest, consumed);
             offset += consumed;
@@ -151,14 +153,15 @@ class TlsPassageTest {
 
     @Test
     void serverRejectsAClientThatDoesNotOfferTheStrandAlpnIdentifier() throws Exception {
-        TcpLoopback pair = TcpLoopback.open();
+        final TcpLoopback pair = TcpLoopback.open();
         sizes = TlsSizes.of(TestTls.client());
         server = new TlsPassage(
                 TcpPassage.of(pair.accepted, sizes.packetBufferSize()), TlsEngines.server(TestTls.server()), sizes);
-        int port = ((InetSocketAddress) pair.client.getRemoteAddress()).getPort();
-        SSLEngine plainClient = TestTls.client().createSSLEngine("localhost", port);
+        final int port = ((InetSocketAddress) pair.client.getRemoteAddress()).getPort();
+        final SSLEngine plainClient = TestTls.client().createSSLEngine("localhost", port);
         plainClient.setUseClientMode(true);
-        CompletableFuture<Void> rawClient = CompletableFuture.runAsync(() -> rawHandshake(pair.client, plainClient));
+        final CompletableFuture<Void> rawClient =
+                CompletableFuture.runAsync(() -> rawHandshake(pair.client, plainClient));
 
         assertThatThrownBy(() -> pumpUntilFailure(server))
                 .isInstanceOf(SSLException.class)
@@ -167,13 +170,13 @@ class TlsPassageTest {
         rawClient.cancel(true);
     }
 
-    private static void rawHandshake(java.nio.channels.SocketChannel channel, SSLEngine engine) {
+    private static void rawHandshake(final java.nio.channels.SocketChannel channel, final SSLEngine engine) {
         try {
             engine.beginHandshake();
-            java.nio.ByteBuffer in = java.nio.ByteBuffer.allocate(64 * 1024);
-            java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(64 * 1024);
-            java.nio.ByteBuffer app = java.nio.ByteBuffer.allocate(64 * 1024);
-            long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            final java.nio.ByteBuffer in = java.nio.ByteBuffer.allocate(64 * 1024);
+            final java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(64 * 1024);
+            final java.nio.ByteBuffer app = java.nio.ByteBuffer.allocate(64 * 1024);
+            final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             while (System.nanoTime() < limit) {
                 switch (engine.getHandshakeStatus()) {
                     case NEED_TASK:
@@ -193,7 +196,7 @@ class TlsPassageTest {
                         break;
                     case NEED_UNWRAP:
                         in.flip();
-                        javax.net.ssl.SSLEngineResult result = in.hasRemaining() ? engine.unwrap(in, app) : null;
+                        final javax.net.ssl.SSLEngineResult result = in.hasRemaining() ? engine.unwrap(in, app) : null;
                         in.compact();
                         if (result == null
                                 || result.getStatus() == javax.net.ssl.SSLEngineResult.Status.BUFFER_UNDERFLOW) {
@@ -215,7 +218,7 @@ class TlsPassageTest {
     @Test
     void clientRejectsAServerWhoseCertificateDoesNotMatchTheHostName() throws Exception {
         openPair(TestTls.client(), "wrong.example.invalid", true);
-        CompletableFuture<Void> serverSide = CompletableFuture.runAsync(() -> {
+        final CompletableFuture<Void> serverSide = CompletableFuture.runAsync(() -> {
             try {
                 pumpUntilFailure(server);
             } catch (IOException e) {
@@ -230,7 +233,7 @@ class TlsPassageTest {
     @Test
     void clientRejectsAnUntrustedServerCertificate() throws Exception {
         openPair(TestTls.stranger(), "localhost", true);
-        CompletableFuture<Void> serverSide = CompletableFuture.runAsync(() -> {
+        final CompletableFuture<Void> serverSide = CompletableFuture.runAsync(() -> {
             try {
                 pumpUntilFailure(server);
             } catch (IOException e) {
@@ -244,8 +247,8 @@ class TlsPassageTest {
 
     @Test
     void enginesNeverEnableProtocolsBelowTls12() throws Exception {
-        SSLEngine clientEngine = TlsEngines.client(TestTls.client(), "localhost", 1);
-        SSLEngine serverEngine = TlsEngines.server(TestTls.server());
+        final SSLEngine clientEngine = TlsEngines.client(TestTls.client(), "localhost", 1);
+        final SSLEngine serverEngine = TlsEngines.server(TestTls.server());
 
         assertThat(Arrays.asList(clientEngine.getEnabledProtocols()))
                 .isSubsetOf("TLSv1.2", "TLSv1.3")
@@ -262,14 +265,14 @@ class TlsPassageTest {
     @Test
     void peerCloseIsReportedAsEnd() throws Exception {
         openPair();
-        CompletableFuture<byte[]> serverDone = drive(server, new byte[0], 0);
+        final CompletableFuture<byte[]> serverDone = drive(server, new byte[0], 0);
         drive(client, new byte[0], 0).get(25, TimeUnit.SECONDS);
         serverDone.get(25, TimeUnit.SECONDS);
 
         client.shutdownOutput();
 
         Inbound seen = Inbound.none();
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (seen.kind() != Inbound.Kind.END && System.nanoTime() < limit) {
             seen = server.await(50, true, false);
         }
@@ -286,12 +289,12 @@ class TlsPassageTest {
     @Test
     void waitingOnlyForWriteReturnsAtOnceWhenThePassageCanTakePlaintextAndZeroLengthWritesNothing() throws Exception {
         openPair();
-        CompletableFuture<byte[]> serverDone = drive(server, new byte[0], 0);
+        final CompletableFuture<byte[]> serverDone = drive(server, new byte[0], 0);
         drive(client, new byte[0], 0).get(25, TimeUnit.SECONDS);
         serverDone.get(25, TimeUnit.SECONDS);
 
-        long start = System.nanoTime();
-        Inbound inbound = client.await(5_000, false, true);
+        final long start = System.nanoTime();
+        final Inbound inbound = client.await(5_000, false, true);
 
         assertThat(inbound.kind()).isEqualTo(Inbound.Kind.NONE);
         assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).isLessThan(2_000);
@@ -301,14 +304,14 @@ class TlsPassageTest {
     @Test
     void ciphertextThePeerDoesNotReadStaysPendingAndFurtherPlaintextIsNotConsumed() throws Exception {
         openPair();
-        CompletableFuture<byte[]> serverDone = drive(server, new byte[0], 0);
+        final CompletableFuture<byte[]> serverDone = drive(server, new byte[0], 0);
         drive(client, new byte[0], 0).get(25, TimeUnit.SECONDS);
         serverDone.get(25, TimeUnit.SECONDS);
-        byte[] chunk = new byte[1 << 20];
+        final byte[] chunk = new byte[1 << 20];
         long consumed = 0;
         boolean blocked = false;
         for (int i = 0; i < 400 && !blocked; i++) {
-            int count = client.writeBytes(chunk, 0, chunk.length);
+            final int count = client.writeBytes(chunk, 0, chunk.length);
             consumed += count;
 
             blocked = count == 0 && client.pendingOutput();

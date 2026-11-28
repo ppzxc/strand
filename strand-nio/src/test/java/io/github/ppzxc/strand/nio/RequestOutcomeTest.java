@@ -26,7 +26,7 @@ class RequestOutcomeTest {
         }
     }
 
-    private RequestHandle send(Duration deadline) {
+    private RequestHandle send(final Duration deadline) {
         return rig.connection.request(Request.of(EngineRig.TYPE, BODY), RequestOptions.deadlineAfter(deadline));
     }
 
@@ -34,17 +34,17 @@ class RequestOutcomeTest {
         return rig.connection.request(Request.of(EngineRig.TYPE, BODY));
     }
 
-    private static void assertOutcome(RequestHandle handle, int status, Certainty certainty) {
+    private static void assertOutcome(final RequestHandle handle, final int status, final Certainty certainty) {
         assertThat(handle.result().isDone()).isTrue();
-        RequestResult result = handle.result().resultNow();
+        final RequestResult result = handle.result().resultNow();
         assertThat(result.status()).isEqualTo(status);
         assertThat(result.certainty()).isEqualTo(certainty);
     }
 
-    private RequestHandle sendWithWriteLimit(long bytes, Duration deadline) {
-        long before = rig.client.writtenBytes().length;
+    private RequestHandle sendWithWriteLimit(final long bytes, final Duration deadline) {
+        final long before = rig.client.writtenBytes().length;
         rig.client.writeCapacity(bytes);
-        RequestHandle handle = deadline == null ? send() : send(deadline);
+        final RequestHandle handle = deadline == null ? send() : send(deadline);
         rig.settle();
         assertThat(rig.client.writtenBytes().length - before).isEqualTo((int) Math.min(bytes, frameBytes()));
         return handle;
@@ -63,9 +63,9 @@ class RequestOutcomeTest {
     @Test
     void aDeadlineOfZeroEndsAtOnceAsDeadlineExceededNotProcessedAndWritesNothing() throws Exception {
         rig = EngineRig.client();
-        int before = rig.client.writtenBytes().length;
+        final int before = rig.client.writtenBytes().length;
 
-        RequestHandle handle = send(Duration.ZERO);
+        final RequestHandle handle = send(Duration.ZERO);
         rig.settle();
 
         assertOutcome(handle, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED);
@@ -79,7 +79,7 @@ class RequestOutcomeTest {
     @Test
     void aRequestWithoutADeadlineNeverExpiresNoMatterHowFarTheClockGoes() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
 
         rig.advance(Duration.ofHours(10));
@@ -93,9 +93,9 @@ class RequestOutcomeTest {
     void theDeadlineCountsWhileTheCallWaitsForTheTransportThreadBeforeCoreRegistration() throws Exception {
         rig = EngineRig.client();
         rig.gate.closeGate();
-        int before = rig.client.writtenBytes().length;
+        final int before = rig.client.writtenBytes().length;
 
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         rig.advance(DEADLINE.plusMillis(1));
         rig.gate.openGate();
         rig.settle();
@@ -111,7 +111,7 @@ class RequestOutcomeTest {
         rig = EngineRig.client();
         rig.gate.closeGate();
 
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         rig.advance(DEADLINE.minusMillis(5));
         rig.gate.openGate();
         rig.settle();
@@ -123,9 +123,9 @@ class RequestOutcomeTest {
     @Test
     void aResponseReadInTheSameStepBeatsACancelQueuedForThatStep() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
-        long stream = rig.peerRequestStreams().get(0);
+        final long stream = rig.peerRequestStreams().get(0);
         rig.gate.closeGate();
         rig.peer.respond(stream, Status.OK, new byte[] {7});
         rig.pumpPeer();
@@ -142,9 +142,9 @@ class RequestOutcomeTest {
     @Test
     void aResponseReadInTheSameStepBeatsAnExpiryOfTheSameStep() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         rig.settle();
-        long stream = rig.peerRequestStreams().get(0);
+        final long stream = rig.peerRequestStreams().get(0);
         rig.gate.closeGate();
         rig.peer.respond(stream, Status.OK, BODY);
         rig.pumpPeer();
@@ -160,7 +160,7 @@ class RequestOutcomeTest {
     @Test
     void aCancelQueuedWithAnExpiryOfTheSameStepIsDecidedByTheClockFirstAndKeepsASingleResult() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         rig.settle();
         rig.gate.closeGate();
 
@@ -176,9 +176,9 @@ class RequestOutcomeTest {
     @Test
     void aLateResponseAfterACancelDoesNotChangeTheResult() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
-        long stream = rig.peerRequestStreams().get(0);
+        final long stream = rig.peerRequestStreams().get(0);
 
         handle.cancel();
         rig.settle();
@@ -190,9 +190,9 @@ class RequestOutcomeTest {
     @Test
     void aLateResponseAfterAnExpiryDoesNotChangeTheResult() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         rig.settle();
-        long stream = rig.peerRequestStreams().get(0);
+        final long stream = rig.peerRequestStreams().get(0);
 
         assertThat(rig.peer.respond(stream, Status.OK, BODY)).isTrue();
         rig.advance(DEADLINE.plusMillis(5));
@@ -206,7 +206,7 @@ class RequestOutcomeTest {
     @Test
     void cancelBeforeAnyByteOfTheFrameWasWrittenIsCancelledNotProcessedWithoutReset() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = sendWithWriteLimit(0, null);
+        final RequestHandle handle = sendWithWriteLimit(0, null);
 
         handle.cancel();
         rig.client.writeCapacity(Long.MAX_VALUE);
@@ -221,7 +221,7 @@ class RequestOutcomeTest {
     @Test
     void cancelAfterPartialProgressFinishesTheFrameThenResetsAndIsCancelledUnknown() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = sendWithWriteLimit(50, null);
+        final RequestHandle handle = sendWithWriteLimit(50, null);
 
         handle.cancel();
         rig.settle();
@@ -246,7 +246,7 @@ class RequestOutcomeTest {
     @Test
     void cancelAfterTheWholeFrameWasWrittenSendsResetAndIsCancelledUnknown() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
 
         handle.cancel();
@@ -259,7 +259,7 @@ class RequestOutcomeTest {
     @Test
     void expiryBeforeAnyByteOfTheFrameWasWrittenIsDeadlineExceededNotProcessedWithoutReset() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = sendWithWriteLimit(0, DEADLINE);
+        final RequestHandle handle = sendWithWriteLimit(0, DEADLINE);
 
         rig.advance(DEADLINE.plusMillis(5));
         rig.client.writeCapacity(Long.MAX_VALUE);
@@ -273,7 +273,7 @@ class RequestOutcomeTest {
     @Test
     void expiryAfterPartialProgressFinishesTheFrameThenResetsAndIsDeadlineExceededUnknown() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = sendWithWriteLimit(50, DEADLINE);
+        final RequestHandle handle = sendWithWriteLimit(50, DEADLINE);
 
         rig.advance(DEADLINE.plusMillis(5));
         rig.settle();
@@ -289,9 +289,9 @@ class RequestOutcomeTest {
     @Test
     void expiryAfterTheWholeFrameWasWrittenSendsResetAndIsDeadlineExceededUnknown() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         rig.settle();
-        long stream = rig.peerRequestStreams().get(0);
+        final long stream = rig.peerRequestStreams().get(0);
 
         rig.advance(DEADLINE.plusMillis(5));
         rig.settle();
@@ -304,7 +304,7 @@ class RequestOutcomeTest {
     @Test
     void aDisconnectBeforeAnyByteOfTheFrameWasWrittenIsUnavailableNotProcessed() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = sendWithWriteLimit(0, null);
+        final RequestHandle handle = sendWithWriteLimit(0, null);
 
         endConnection();
 
@@ -314,7 +314,7 @@ class RequestOutcomeTest {
     @Test
     void aDisconnectBeforeTheLastByteOfTheFrameWasWrittenIsUnavailableNotProcessed() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = sendWithWriteLimit(50, null);
+        final RequestHandle handle = sendWithWriteLimit(50, null);
 
         endConnection();
 
@@ -324,7 +324,7 @@ class RequestOutcomeTest {
     @Test
     void aDisconnectAfterTheLastByteOfTheFrameWasWrittenIsUnavailableUnknown() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
 
         endConnection();
@@ -335,11 +335,11 @@ class RequestOutcomeTest {
     @Test
     void aWriteFailureAfterTheWholeFrameWasWrittenIsUnavailableUnknown() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
 
         rig.client.failWrites();
-        RequestHandle next = send();
+        final RequestHandle next = send();
         rig.settle();
 
         assertOutcome(handle, Status.UNAVAILABLE, Certainty.UNKNOWN);
@@ -349,7 +349,7 @@ class RequestOutcomeTest {
     @Test
     void aWriteFailureAfterAResponseWasPreservedDoesNotChangeThatResult() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
         rig.peerRespond(rig.peerRequestStreams().get(0), Status.OK, new byte[] {1});
 
@@ -363,7 +363,7 @@ class RequestOutcomeTest {
     @Test
     void aDisconnectAfterAnExpiryDoesNotChangeThatResult() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send(DEADLINE);
+        final RequestHandle handle = send(DEADLINE);
         rig.settle();
         rig.advance(DEADLINE.plusMillis(5));
         rig.settle();
@@ -379,7 +379,7 @@ class RequestOutcomeTest {
         endConnection();
         rig.fixture.result(rig.connection.closed());
 
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         assertOutcome(handle, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
         handle.cancel();
         rig.settle();
@@ -390,7 +390,7 @@ class RequestOutcomeTest {
     @Test
     void cancelOfAnAnsweredRequestKeepsTheResponseAsTheRetainedResult() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
         rig.peerRespond(rig.peerRequestStreams().get(0), Status.OK, new byte[] {9});
 
@@ -404,9 +404,9 @@ class RequestOutcomeTest {
     @Test
     void cancelDoesNotReportWhetherTheCancelWorkedTheRetainedResultTellsIt() throws Exception {
         rig = EngineRig.client();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
-        long stream = rig.peerRequestStreams().get(0);
+        final long stream = rig.peerRequestStreams().get(0);
         rig.gate.closeGate();
         rig.peer.respond(stream, Status.NOT_FOUND, BODY);
         rig.pumpPeer();
@@ -421,9 +421,9 @@ class RequestOutcomeTest {
     @Test
     void everyPendingResultIsPreservedBeforeTheClosedResultCompletes() throws Exception {
         rig = EngineRig.client();
-        RequestHandle written = send();
+        final RequestHandle written = send();
         rig.settle();
-        RequestHandle unwritten = sendWithWriteLimit(0, null);
+        final RequestHandle unwritten = sendWithWriteLimit(0, null);
 
         endConnection();
 

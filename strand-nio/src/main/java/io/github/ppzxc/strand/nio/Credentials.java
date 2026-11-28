@@ -9,12 +9,12 @@ public final class Credentials {
     private final String mechanism;
     private final byte[] secret;
 
-    private Credentials(String mechanism, byte[] secret) {
+    private Credentials(final String mechanism, final byte[] secret) {
         this.mechanism = mechanism;
         this.secret = secret;
     }
 
-    public static Credentials of(String mechanism, byte[] secret) {
+    public static Credentials of(final String mechanism, final byte[] secret) {
         Objects.requireNonNull(mechanism, "mechanism");
         Objects.requireNonNull(secret, "secret");
         if (!MECHANISM.matcher(mechanism).matches()) {

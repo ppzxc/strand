@@ -27,12 +27,12 @@ class ConnectionEngineAttemptTest {
     }
 
     private NioStrandConnection silentPeerConnection() {
-        OwnerBudgets owner = new OwnerBudgets(fixture.limits);
-        ConnectionBudgets budgets = owner.newConnection(fixture.limits);
-        ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
+        final OwnerBudgets owner = new OwnerBudgets(fixture.limits);
+        final ConnectionBudgets budgets = owner.newConnection(fixture.limits);
+        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
         assertThat(ConnectionEngine.admit(budgets, space)).isNull();
-        InMemoryPassage passage = InMemoryPassage.streams().first();
-        ConnectionParams params = new ConnectionParams(
+        final InMemoryPassage passage = InMemoryPassage.streams().first();
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 EndpointConfig.defaults().maxConcurrentStreams(8),
                 remaining -> passage,
@@ -51,7 +51,7 @@ class ConnectionEngineAttemptTest {
                     public void ready(NioStrandConnection connection) {}
 
                     @Override
-                    public void failed(PreparationFailure value) {
+                    public void failed(final PreparationFailure value) {
                         failure.complete(value);
                     }
                 },
@@ -64,7 +64,7 @@ class ConnectionEngineAttemptTest {
 
     @Test
     void aCancelAcceptedBeforeTheEngineStartsIsDeliveredWhenTheEngineIsBound() throws Exception {
-        NioStrandConnection connection = silentPeerConnection();
+        final NioStrandConnection connection = silentPeerConnection();
         assertThat(attempt.cancel()).isTrue();
 
         connection.start();
@@ -75,7 +75,7 @@ class ConnectionEngineAttemptTest {
 
     @Test
     void anOwnerShutdownCloseCancelsThePreparingAttempt() throws Exception {
-        NioStrandConnection connection = silentPeerConnection();
+        final NioStrandConnection connection = silentPeerConnection();
         connection.start();
 
         connection.shutdownClose();
@@ -87,7 +87,7 @@ class ConnectionEngineAttemptTest {
 
     @Test
     void anOwnerShutdownAbortCancelsThePreparingAttempt() throws Exception {
-        NioStrandConnection connection = silentPeerConnection();
+        final NioStrandConnection connection = silentPeerConnection();
         connection.start();
 
         connection.shutdownAbort();

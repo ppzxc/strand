@@ -16,7 +16,7 @@ class InMemoryPassageContractTest {
 
         @Override
         protected Passage create() {
-            InMemoryPassage.Pair pair = InMemoryPassage.streams();
+            final InMemoryPassage.Pair pair = InMemoryPassage.streams();
             peer = pair.second();
             return pair.first();
         }
@@ -28,14 +28,14 @@ class InMemoryPassageContractTest {
 
         @Override
         protected Passage createBlockable() {
-            InMemoryPassage.Pair pair = InMemoryPassage.streams();
+            final InMemoryPassage.Pair pair = InMemoryPassage.streams();
             peer = pair.second();
             pair.first().writeCapacity(BLOCKED_AFTER_BYTES);
             return pair.first();
         }
 
         @Override
-        protected byte[] unblockWrites(Passage blocked) {
+        protected byte[] unblockWrites(final Passage blocked) {
             ((InMemoryPassage) blocked).addWriteCapacity(BLOCKED_AFTER_BYTES);
             return new byte[0];
         }
@@ -47,7 +47,7 @@ class InMemoryPassageContractTest {
 
         @Override
         protected Passage create() {
-            InMemoryPassage.Pair pair = InMemoryPassage.streams();
+            final InMemoryPassage.Pair pair = InMemoryPassage.streams();
             peer = pair.second();
             return pair.first().manualTime();
         }
@@ -59,14 +59,14 @@ class InMemoryPassageContractTest {
 
         @Override
         protected Passage createBlockable() {
-            InMemoryPassage.Pair pair = InMemoryPassage.streams();
+            final InMemoryPassage.Pair pair = InMemoryPassage.streams();
             peer = pair.second();
             pair.first().writeCapacity(BLOCKED_AFTER_BYTES);
             return pair.first().manualTime();
         }
 
         @Override
-        protected byte[] unblockWrites(Passage blocked) {
+        protected byte[] unblockWrites(final Passage blocked) {
             ((InMemoryPassage) blocked).addWriteCapacity(BLOCKED_AFTER_BYTES);
             return new byte[0];
         }
@@ -79,8 +79,8 @@ class InMemoryPassageContractTest {
 
     @Test
     void deliveriesHeldBackAreNotReadUntilReleasedTogether() throws IOException {
-        InMemoryPassage.Pair pair = InMemoryPassage.streams();
-        InMemoryPassage reader = pair.first().manualTime();
+        final InMemoryPassage.Pair pair = InMemoryPassage.streams();
+        final InMemoryPassage reader = pair.first().manualTime();
         reader.holdDeliveries();
 
         pair.second().shutdownOutput();

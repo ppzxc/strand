@@ -21,7 +21,7 @@ public final class Inbound {
     private final Kind kind;
     private final byte[] data;
 
-    private Inbound(Kind kind, byte[] data) {
+    private Inbound(final Kind kind, final byte[] data) {
         this.kind = kind;
         this.data = data;
     }
@@ -34,15 +34,15 @@ public final class Inbound {
         return END;
     }
 
-    public static Inbound bytes(byte[] bytes) {
+    public static Inbound bytes(final byte[] bytes) {
         return new Inbound(Kind.BYTES, bytes.clone());
     }
 
-    static Inbound bytesOwned(byte[] bytes) {
+    static Inbound bytesOwned(final byte[] bytes) {
         return new Inbound(Kind.BYTES, bytes);
     }
 
-    public static Inbound unit(byte[] bytes) {
+    public static Inbound unit(final byte[] bytes) {
         return new Inbound(Kind.UNIT, bytes.clone());
     }
 

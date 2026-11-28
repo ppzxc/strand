@@ -38,10 +38,10 @@ public final class TlsPassage implements Passage {
                     "PassageFactory transfers this connection's transport and engine to its private TLS wrapper, which never returns either reference.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    public TlsPassage(Passage transport, SSLEngine engine, TlsSizes sizes) throws SSLException {
+    public TlsPassage(final Passage transport, final SSLEngine engine, final TlsSizes sizes) throws SSLException {
         this.transport = transport;
         this.engine = engine;
-        int packet = sizes.packetBufferSize();
+        final int packet = sizes.packetBufferSize();
         this.netIn = ByteBuffer.allocate(2 * packet);
         this.netIn.flip();
         this.dataOut = emptyReadMode(packet);
@@ -50,8 +50,8 @@ public final class TlsPassage implements Passage {
         engine.beginHandshake();
     }
 
-    private static ByteBuffer emptyReadMode(int capacity) {
-        ByteBuffer buffer = ByteBuffer.allocate(capacity);
+    private static ByteBuffer emptyReadMode(final int capacity) {
+        final ByteBuffer buffer = ByteBuffer.allocate(capacity);
         buffer.flip();
         return buffer;
     }
@@ -61,16 +61,17 @@ public final class TlsPassage implements Passage {
     }
 
     @Override
-    public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
+    public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
+            throws IOException {
         pump();
-        Inbound ready = nextReady();
+        final Inbound ready = nextReady();
         if (ready != null) {
             return ready;
         }
         if (peerEnded || transportEnded) {
             return Inbound.end();
         }
-        boolean writeBlocked = pendingOutput() || (waitForWrite && !canWrapData());
+        final boolean writeBlocked = pendingOutput() || (waitForWrite && !canWrapData());
         if (waitForWrite && !writeBlocked && !waitForRead) {
             return Inbound.none();
         }
@@ -78,7 +79,7 @@ public final class TlsPassage implements Passage {
 
             return transportPoll();
         }
-        Inbound received = transport.await(timeoutMs, waitForRead, pendingOutput());
+        final Inbound received = transport.await(timeoutMs, waitForRead, pendingOutput());
         return accept(received);
     }
 
@@ -86,17 +87,17 @@ public final class TlsPassage implements Passage {
         return accept(transport.await(0, true, false));
     }
 
-    private Inbound accept(Inbound received) throws IOException {
+    private Inbound accept(final Inbound received) throws IOException {
         switch (received.kind()) {
             case BYTES:
                 feed(received.data());
                 pump();
-                Inbound ready = nextReady();
+                final Inbound ready = nextReady();
                 return ready == null ? Inbound.none() : ready;
             case END:
                 transportEnded = true;
                 pump();
-                Inbound last = nextReady();
+                final Inbound last = nextReady();
                 return last == null ? Inbound.end() : last;
             default:
                 return Inbound.none();
@@ -104,11 +105,11 @@ public final class TlsPassage implements Passage {
     }
 
     private @Nullable Inbound nextReady() {
-        byte[] plain = readyPlain.poll();
+        final byte[] plain = readyPlain.poll();
         return plain == null ? null : Inbound.bytesOwned(plain);
     }
 
-    private void feed(byte[] cipher) throws IOException {
+    private void feed(final byte[] cipher) throws IOException {
         netIn.compact();
         if (cipher.length > netIn.remaining()) {
             netIn.flip();
@@ -119,13 +120,13 @@ public final class TlsPassage implements Passage {
     }
 
     @Override
-    public int writeBytes(byte[] bytes, int offset, int length) throws IOException {
+    public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
         pump();
         if (!handshakeDone || !canWrapData() || length <= 0) {
             return 0;
         }
         dataOut.clear();
-        SSLEngineResult result;
+        final SSLEngineResult result;
         try {
             result = engine.wrap(ByteBuffer.wrap(bytes, offset, length), dataOut);
         } finally {
@@ -137,7 +138,7 @@ public final class TlsPassage implements Passage {
         return result.bytesConsumed();
     }
 
-    public Object peerPrincipalOr(Object fallback) {
+    public Object peerPrincipalOr(final Object fallback) {
         try {
             return engine.getSession().getPeerPrincipal();
         } catch (SSLException e) {
@@ -189,7 +190,7 @@ public final class TlsPassage implements Passage {
             return false;
         }
         controlOut.clear();
-        SSLEngineResult result;
+        final SSLEngineResult result;
         try {
             result = engine.wrap(ByteBuffer.allocate(0), controlOut);
         } finally {
@@ -203,19 +204,19 @@ public final class TlsPassage implements Passage {
     private boolean unwrapBuffered() throws SSLException {
         boolean progress = false;
         while (netIn.hasRemaining()) {
-            HandshakeStatus status = engine.getHandshakeStatus();
+            final HandshakeStatus status = engine.getHandshakeStatus();
             if (status == HandshakeStatus.NEED_WRAP || status == HandshakeStatus.NEED_TASK) {
                 break;
             }
             appBuffer.clear();
-            SSLEngineResult result;
+            final SSLEngineResult result;
             try {
                 result = engine.unwrap(netIn, appBuffer);
             } finally {
                 appBuffer.flip();
             }
             if (appBuffer.hasRemaining()) {
-                byte[] plain = new byte[appBuffer.remaining()];
+                final byte[] plain = new byte[appBuffer.remaining()];
                 appBuffer.get(plain);
                 readyPlain.add(plain);
             }
@@ -240,10 +241,10 @@ public final class TlsPassage implements Passage {
         return progress;
     }
 
-    private void afterResult(SSLEngineResult result) throws SSLException {
+    private void afterResult(final SSLEngineResult result) throws SSLException {
         if (!handshakeDone && result.getHandshakeStatus() == HandshakeStatus.FINISHED) {
             handshakeDone = true;
-            String protocol = TlsEngines.negotiatedProtocol(engine);
+            final String protocol = TlsEngines.negotiatedProtocol(engine);
             if (!TlsEngines.ALPN_IDENTIFIER.equals(protocol)) {
                 throw new SSLException("ALPN 식별자 " + TlsEngines.ALPN_IDENTIFIER + "가 협상되지 않았다");
             }
@@ -264,7 +265,7 @@ public final class TlsPassage implements Passage {
         ByteBuffer head = outQueue.peek();
         while (head != null) {
             while (head.hasRemaining()) {
-                int accepted =
+                final int accepted =
                         transport.writeBytes(head.array(), head.arrayOffset() + head.position(), head.remaining());
                 if (accepted == 0) {
                     return;

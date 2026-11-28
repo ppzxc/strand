@@ -38,28 +38,28 @@ class NioStrandPreparationFailureTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
-    private AppFixture fixture(boolean tls) throws Exception {
-        AppFixture fixture = tls ? AppFixture.tls() : AppFixture.plain();
+    private AppFixture fixture(final boolean tls) throws Exception {
+        final AppFixture fixture = tls ? AppFixture.tls() : AppFixture.plain();
         closeables.add(fixture);
         return fixture;
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    private Listener listen(NioStrandServer server) throws Exception {
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+    private Listener listen(final NioStrandServer server) throws Exception {
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
         return listener;
     }
 
-    private static PreparationFailure failureOf(CompletableFuture<?> stage) throws Exception {
+    private static PreparationFailure failureOf(final CompletableFuture<?> stage) throws Exception {
         try {
             stage.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
@@ -73,8 +73,8 @@ class NioStrandPreparationFailureTest {
         throw new AssertionError("연결이 성공했다");
     }
 
-    private static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static void awaitTrue(final BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
@@ -83,7 +83,7 @@ class NioStrandPreparationFailureTest {
         }
     }
 
-    private static void assertNoSecret(Throwable failure) {
+    private static void assertNoSecret(final Throwable failure) {
         for (Throwable t = failure; t != null; t = t.getCause()) {
             assertThat(String.valueOf(t.getMessage())).doesNotContain(SECRET);
             assertThat(t.toString()).doesNotContain(SECRET);
@@ -92,18 +92,18 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void listenFailureIsAnAsynchronousFailureOfTheStage() throws Exception {
-        AppFixture fixture = fixture(false);
-        NioStrandServer first = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final NioStrandServer first = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(first);
-        NioStrandServer second = fixture.serverBuilder()
+        final Listener listener = listen(first);
+        final NioStrandServer second = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .build();
 
-        CompletableFuture<Listener> stage =
+        final CompletableFuture<Listener> stage =
                 second.listen(listener.localAddress()).toCompletableFuture();
 
         assertThatThrownBy(() -> stage.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
@@ -113,13 +113,13 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void listenSucceedsAtBindingWithoutAnyConnectionAndReportsTheBoundAddress() throws Exception {
-        AppFixture fixture = fixture(false);
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .build();
 
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
 
         assertThat(((InetSocketAddress) listener.localAddress()).getPort()).isPositive();
         listener.close();
@@ -128,21 +128,21 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void rejectedCredentialsFailBothSidesAtTheAuthenticationStageWithoutLeakingTheSecret() throws Exception {
-        AppFixture fixture = fixture(false);
-        BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.rejected())
                 .handler(r -> {})
                 .onConnectionFailure(serverFailures::add)
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = fixture.clientBuilder()
+        final Listener listener = listen(server);
+        final NioStrandClient client = fixture.clientBuilder()
                 .credentials(Credentials.of("BEARER", bytes(SECRET)))
                 .build();
 
-        PreparationFailure clientFailure =
+        final PreparationFailure clientFailure =
                 failureOf(client.connect(AppFixture.loopback(listener)).toCompletableFuture());
-        PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
+        final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
         assertThat(serverFailure).isNotNull();
@@ -163,23 +163,23 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void aVerifierThatThrowsIsAPreparationFailureWithThatCause() throws Exception {
-        AppFixture fixture = fixture(false);
-        BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        IllegalStateException boom = new IllegalStateException("인증 저장소 오류");
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
+        final IllegalStateException boom = new IllegalStateException("인증 저장소 오류");
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> {
                     throw boom;
                 })
                 .handler(r -> {})
                 .onConnectionFailure(serverFailures::add)
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
 
-        PreparationFailure clientFailure = failureOf(fixture.clientBuilder()
+        final PreparationFailure clientFailure = failureOf(fixture.clientBuilder()
                 .build()
                 .connect(AppFixture.loopback(listener))
                 .toCompletableFuture());
-        PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
+        final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
         assertThat(serverFailure).isNotNull();
@@ -189,16 +189,16 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void anUnavailableAuthenticationServiceFailsThePreparation() throws Exception {
-        AppFixture fixture = fixture(false);
-        BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.unavailable())
                 .handler(r -> {})
                 .onConnectionFailure(serverFailures::add)
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
 
-        PreparationFailure clientFailure = failureOf(fixture.clientBuilder()
+        final PreparationFailure clientFailure = failureOf(fixture.clientBuilder()
                 .build()
                 .connect(AppFixture.loopback(listener))
                 .toCompletableFuture());
@@ -209,21 +209,21 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void aFactoryFailureIsReportedAtTheFactoryStage() throws Exception {
-        AppFixture fixture = fixture(false);
-        BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        IllegalStateException boom = new IllegalStateException("상태 생성 실패");
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
+        final IllegalStateException boom = new IllegalStateException("상태 생성 실패");
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handlerFactory(connection -> {
                     throw boom;
                 })
                 .onConnectionFailure(serverFailures::add)
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = fixture.clientBuilder().build();
+        final Listener listener = listen(server);
+        final NioStrandClient client = fixture.clientBuilder().build();
 
-        NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
+        final NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         assertThat(serverFailure).isNotNull();
         assertThat(serverFailure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
@@ -235,12 +235,12 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void aFactoryResultThatCouldNotBeActivatedIsDisposedAndNeverHandlesRequests() throws Exception {
-        AppFixture fixture = fixture(false);
-        CountDownLatch factoryEntered = new CountDownLatch(1);
-        CountDownLatch releaseFactory = new CountDownLatch(1);
-        AtomicBoolean disposed = new AtomicBoolean();
-        AtomicBoolean handled = new AtomicBoolean();
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final CountDownLatch factoryEntered = new CountDownLatch(1);
+        final CountDownLatch releaseFactory = new CountDownLatch(1);
+        final AtomicBoolean disposed = new AtomicBoolean();
+        final AtomicBoolean handled = new AtomicBoolean();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handlerFactory(connection -> {
                     factoryEntered.countDown();
@@ -248,8 +248,8 @@ class NioStrandPreparationFailureTest {
                     return PreparedHandler.of(request -> handled.set(true), () -> disposed.set(true));
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection =
+        final Listener listener = listen(server);
+        final NioStrandConnection connection =
                 AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
         assertThat(factoryEntered.await(15, TimeUnit.SECONDS)).isTrue();
 
@@ -265,21 +265,21 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void tlsHandshakeFailureForAnUntrustedServerIsReportedAtTheSecurityStage() throws Exception {
-        AppFixture fixture = fixture(true);
-        BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(true);
+        final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .onConnectionFailure(serverFailures::add)
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = fixture.clientBuilder()
+        final Listener listener = listen(server);
+        final NioStrandClient client = fixture.clientBuilder()
                 .security(NioSecurity.tls(io.github.ppzxc.strand.nio.internal.TestTls.stranger()))
                 .build();
 
-        PreparationFailure clientFailure =
+        final PreparationFailure clientFailure =
                 failureOf(client.connect(AppFixture.loopback(listener)).toCompletableFuture());
-        PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
+        final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         assertThat(clientFailure.stage()).isEqualTo(PreparationStage.SECURITY);
         assertThat(clientFailure.cause()).isInstanceOf(SSLException.class);
@@ -290,17 +290,17 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void tlsHostNameVerificationFailureIsReportedAtTheSecurityStage() throws Exception {
-        AppFixture fixture = fixture(true);
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(true);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        InetSocketAddress wrongName = new InetSocketAddress(
+        final Listener listener = listen(server);
+        final InetSocketAddress wrongName = new InetSocketAddress(
                 InetAddress.getByAddress("wrong.example.invalid", new byte[] {127, 0, 0, 1}),
                 ((InetSocketAddress) listener.localAddress()).getPort());
 
-        PreparationFailure failure =
+        final PreparationFailure failure =
                 failureOf(fixture.clientBuilder().build().connect(wrongName).toCompletableFuture());
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.SECURITY);
@@ -309,23 +309,23 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void aPlaintextClientNeverTalksToATlsServerAndFailsWithoutFallingBackToPlaintext() throws Exception {
-        AppFixture tlsFixture = fixture(true);
-        AppFixture plainFixture = fixture(false);
-        BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        NioStrandServer server = tlsFixture
+        final AppFixture tlsFixture = fixture(true);
+        final AppFixture plainFixture = fixture(false);
+        final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
+        final NioStrandServer server = tlsFixture
                 .serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .onConnectionFailure(serverFailures::add)
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
 
-        PreparationFailure clientFailure = failureOf(plainFixture
+        final PreparationFailure clientFailure = failureOf(plainFixture
                 .clientBuilder()
                 .build()
                 .connect(AppFixture.loopback(listener))
                 .toCompletableFuture());
-        PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
+        final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         assertThat(clientFailure.stage()).isIn(PreparationStage.HELLO, PreparationStage.AUTHENTICATION);
         assertThat(serverFailure).isNotNull();
@@ -334,16 +334,16 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void aTlsClientNeverFallsBackToPlaintextAgainstAPlaintextServer() throws Exception {
-        AppFixture tlsFixture = fixture(true);
-        AppFixture plainFixture = fixture(false);
-        NioStrandServer server = plainFixture
+        final AppFixture tlsFixture = fixture(true);
+        final AppFixture plainFixture = fixture(false);
+        final NioStrandServer server = plainFixture
                 .serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
 
-        PreparationFailure clientFailure = failureOf(tlsFixture
+        final PreparationFailure clientFailure = failureOf(tlsFixture
                 .clientBuilder()
                 .build()
                 .connect(AppFixture.loopback(listener))
@@ -354,21 +354,21 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void theClientPreparationDeadlineCountsFromTheConnectCallAndEndsAStuckAuthentication() throws Exception {
-        AppFixture fixture = fixture(false);
-        CountDownLatch never = new CountDownLatch(1);
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final CountDownLatch never = new CountDownLatch(1);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> {
                     never.await();
                     return AuthenticationResult.accepted("late");
                 })
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = fixture.clientBuilder()
+        final Listener listener = listen(server);
+        final NioStrandClient client = fixture.clientBuilder()
                 .preparationDeadline(Duration.ofMillis(300))
                 .build();
 
-        PreparationFailure clientFailure =
+        final PreparationFailure clientFailure =
                 failureOf(client.connect(AppFixture.loopback(listener)).toCompletableFuture());
 
         assertThat(clientFailure.cause()).isInstanceOf(PreparationDeadlineExceededException.class);
@@ -378,10 +378,10 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void theServerPreparationDeadlineCountsFromTheTcpAcceptAndEndsAStuckAuthentication() throws Exception {
-        AppFixture fixture = fixture(false);
-        CountDownLatch never = new CountDownLatch(1);
-        BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final CountDownLatch never = new CountDownLatch(1);
+        final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .preparationDeadline(Duration.ofMillis(300))
                 .authenticate(credentials -> {
                     never.await();
@@ -390,12 +390,12 @@ class NioStrandPreparationFailureTest {
                 .handler(r -> {})
                 .onConnectionFailure(serverFailures::add)
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = fixture.clientBuilder().build();
+        final Listener listener = listen(server);
+        final NioStrandClient client = fixture.clientBuilder().build();
 
-        CompletableFuture<NioStrandConnection> attempt =
+        final CompletableFuture<NioStrandConnection> attempt =
                 client.connect(AppFixture.loopback(listener)).toCompletableFuture();
-        PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
+        final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         assertThat(serverFailure).isNotNull();
         assertThat(serverFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
@@ -409,17 +409,17 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void connectToAClosedPortFailsAtTheConnectionStageAndReturnsTheSlots() throws Exception {
-        AppFixture fixture = fixture(false);
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        InetSocketAddress closedPort = AppFixture.loopback(listener);
+        final Listener listener = listen(server);
+        final InetSocketAddress closedPort = AppFixture.loopback(listener);
         listener.close();
-        NioStrandClient client = fixture.clientBuilder().build();
+        final NioStrandClient client = fixture.clientBuilder().build();
 
-        PreparationFailure failure = failureOf(client.connect(closedPort).toCompletableFuture());
+        final PreparationFailure failure = failureOf(client.connect(closedPort).toCompletableFuture());
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         assertThat(failure.cause()).isInstanceOf(ConnectException.class);
@@ -432,10 +432,10 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void anUnresolvableHostFailsAtTheConnectionStageAndReturnsTheResolveSlot() throws Exception {
-        AppFixture fixture = fixture(false);
-        NioStrandClient client = fixture.clientBuilder().build();
+        final AppFixture fixture = fixture(false);
+        final NioStrandClient client = fixture.clientBuilder().build();
 
-        PreparationFailure failure =
+        final PreparationFailure failure =
                 failureOf(client.connect(InetSocketAddress.createUnresolved("no-such-host.invalid", 9))
                         .toCompletableFuture());
 
@@ -447,23 +447,23 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void whenConnectionSlotsRunOutTheServerClosesTheSocketAtOnceAndReportsTheLimit() throws Exception {
-        AppFixture serverFixture = AppFixture.plain(8, 8, 1);
+        final AppFixture serverFixture = AppFixture.plain(8, 8, 1);
         closeables.add(serverFixture);
-        AppFixture clientFixture = fixture(false);
-        BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        NioStrandServer server = serverFixture
+        final AppFixture clientFixture = fixture(false);
+        final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
+        final NioStrandServer server = serverFixture
                 .serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> request(r))
                 .onConnectionFailure(serverFailures::add)
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = clientFixture.clientBuilder().build();
-        NioStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final Listener listener = listen(server);
+        final NioStrandClient client = clientFixture.clientBuilder().build();
+        final NioStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
 
-        PreparationFailure clientFailure =
+        final PreparationFailure clientFailure =
                 failureOf(client.connect(AppFixture.loopback(listener)).toCompletableFuture());
-        PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
+        final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         assertThat(clientFailure.stage()).isIn(PreparationStage.HELLO, PreparationStage.CONNECTION);
         assertThat(serverFailure).isNotNull();
@@ -478,29 +478,29 @@ class NioStrandPreparationFailureTest {
         first.close();
         clientFixture.result(first.closed());
         awaitTrue(() -> server.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
-        NioStrandConnection again = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NioStrandConnection again = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         again.abort();
     }
 
-    private static void request(IncomingRequest request) {
+    private static void request(final IncomingRequest request) {
         request.respond(Status.OK, new byte[0]);
     }
 
     @Test
     void cancellingTheReturnedStageDoesNotCancelTheConnectionAttempt() throws Exception {
-        AppFixture fixture = fixture(false);
-        CountDownLatch established = new CountDownLatch(1);
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final CountDownLatch established = new CountDownLatch(1);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handlerFactory(connection -> {
                     established.countDown();
                     return PreparedHandler.of(r -> {});
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = fixture.clientBuilder().build();
+        final Listener listener = listen(server);
+        final NioStrandClient client = fixture.clientBuilder().build();
 
-        CompletableFuture<NioStrandConnection> stage =
+        final CompletableFuture<NioStrandConnection> stage =
                 client.connect(AppFixture.loopback(listener)).toCompletableFuture();
         stage.cancel(true);
 
@@ -511,8 +511,8 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void anAddressThatIsNotTcpIsRejectedAtOnce() throws Exception {
-        AppFixture fixture = fixture(false);
-        NioStrandClient client = fixture.clientBuilder().build();
+        final AppFixture fixture = fixture(false);
+        final NioStrandClient client = fixture.clientBuilder().build();
 
         assertThatThrownBy(() -> client.connect(new java.net.SocketAddress() {
                     private static final long serialVersionUID = 1L;
@@ -522,14 +522,14 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void aServerThatCannotBeReachedReportsAnUnusedRequestResultOnlyThroughRetainedResults() throws Exception {
-        AppFixture fixture = fixture(false);
-        RequestResult rejected;
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final RequestResult rejected;
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection =
+        final Listener listener = listen(server);
+        final NioStrandConnection connection =
                 AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
         connection.abort();
         fixture.result(connection.closed());
@@ -542,16 +542,16 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void aPreparationDeadlineThatHasAlreadyPassedFailsAtTheConnectionStage() throws Exception {
-        AppFixture fixture = fixture(false);
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client =
+        final Listener listener = listen(server);
+        final NioStrandClient client =
                 fixture.clientBuilder().preparationDeadline(Duration.ofNanos(1)).build();
 
-        PreparationFailure failure =
+        final PreparationFailure failure =
                 failureOf(client.connect(AppFixture.loopback(listener)).toCompletableFuture());
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
@@ -561,17 +561,17 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void aFactoryThatReturnsNothingIsAFactoryStageFailure() throws Exception {
-        AppFixture fixture = fixture(false);
-        BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handlerFactory(connection -> null)
                 .onConnectionFailure(serverFailures::add)
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
 
         AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        PreparationFailure failure = serverFailures.poll(15, TimeUnit.SECONDS);
+        final PreparationFailure failure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         assertThat(failure).isNotNull();
         assertThat(failure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
@@ -580,20 +580,20 @@ class NioStrandPreparationFailureTest {
 
     @Test
     void thePeerEndedDuringPreparationIsKeptAsTheCloseNotice() throws Exception {
-        AppFixture fixture = fixture(false);
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(false);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.rejected())
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
 
-        PreparationFailure failure = failureOf(fixture.clientBuilder()
+        final PreparationFailure failure = failureOf(fixture.clientBuilder()
                 .build()
                 .connect(AppFixture.loopback(listener))
                 .toCompletableFuture());
 
         assertThat(failure.cause()).isInstanceOf(ConnectionEndedException.class);
-        io.github.ppzxc.strand.api.CloseNotice notice = ((ConnectionEndedException) failure.cause()).notice();
+        final io.github.ppzxc.strand.api.CloseNotice notice = ((ConnectionEndedException) failure.cause()).notice();
         assertThat(notice.kind()).isEqualTo(io.github.ppzxc.strand.api.CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(7);
         assertThat(notice.sender()).hasValue(io.github.ppzxc.strand.api.CloseNotice.Sender.PEER);

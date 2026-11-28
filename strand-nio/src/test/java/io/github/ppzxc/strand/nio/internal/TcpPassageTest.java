@@ -21,11 +21,11 @@ class TcpPassageTest {
 
     private static final int SILENCE_MS = 300;
 
-    private static <T> T within(CompletableFuture<T> future) throws Exception {
+    private static <T> T within(final CompletableFuture<T> future) throws Exception {
         return future.get(5, TimeUnit.SECONDS);
     }
 
-    private static void assertStaysBlocked(CompletableFuture<Void> writing) {
+    private static void assertStaysBlocked(final CompletableFuture<Void> writing) {
         assertThatThrownBy(() -> writing.get(SILENCE_MS, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
     }
 
@@ -33,9 +33,9 @@ class TcpPassageTest {
         void run() throws Exception;
     }
 
-    private static CompletableFuture<Void> inBackground(IoAction action) {
-        CompletableFuture<Void> result = new CompletableFuture<>();
-        Thread thread = new Thread(
+    private static CompletableFuture<Void> inBackground(final IoAction action) {
+        final CompletableFuture<Void> result = new CompletableFuture<>();
+        final Thread thread = new Thread(
                 () -> {
                     try {
                         action.run();
@@ -50,16 +50,17 @@ class TcpPassageTest {
         return result;
     }
 
-    private static byte[] writeWhileReading(Passage passage, List<OutboundMessage> messages) throws IOException {
-        ByteArrayOutputStream received = new ByteArrayOutputStream();
-        int expected = TestMessages.totalBytes(messages);
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    private static byte[] writeWhileReading(final Passage passage, final List<OutboundMessage> messages)
+            throws IOException {
+        final ByteArrayOutputStream received = new ByteArrayOutputStream();
+        final int expected = TestMessages.totalBytes(messages);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         int index = 0;
         int offset = 0;
         while ((index < messages.size() || received.size() < expected) && System.nanoTime() < limit) {
             while (index < messages.size()) {
-                OutboundMessage message = messages.get(index);
-                int accepted = TestMessages.write(passage, message, offset);
+                final OutboundMessage message = messages.get(index);
+                final int accepted = TestMessages.write(passage, message, offset);
                 offset += accepted;
                 if (offset == message.length()) {
                     index++;
@@ -69,20 +70,20 @@ class TcpPassageTest {
                     break;
                 }
             }
-            Inbound inbound = passage.await(100, true, index < messages.size());
+            final Inbound inbound = passage.await(100, true, index < messages.size());
             received.write(inbound.data(), 0, inbound.data().length);
         }
         return received.toByteArray();
     }
 
-    private static byte[] readExactly(Passage passage, int count) throws IOException {
-        ByteArrayOutputStream collected = new ByteArrayOutputStream();
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    private static byte[] readExactly(final Passage passage, final int count) throws IOException {
+        final ByteArrayOutputStream collected = new ByteArrayOutputStream();
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (collected.size() < count) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError(count + "바이트 중 " + collected.size() + "바이트만 읽었다");
             }
-            Inbound inbound = passage.await(100);
+            final Inbound inbound = passage.await(100);
             collected.write(inbound.data(), 0, inbound.data().length);
         }
         return collected.toByteArray();
@@ -90,15 +91,15 @@ class TcpPassageTest {
 
     @Test
     void aSmallReadBufferHandsOverNoMoreThanItsSizePerRead() throws Exception {
-        TcpLoopback link = TcpLoopback.open();
-        Passage reader = TcpPassage.of(link.client, 3);
+        final TcpLoopback link = TcpLoopback.open();
+        final Passage reader = TcpPassage.of(link.client, 3);
         link.accepted.write(ByteBuffer.wrap(new byte[] {1, 2, 3, 4, 5, 6, 7}));
 
-        List<Integer> sizes = new ArrayList<>();
-        ByteArrayOutputStream collected = new ByteArrayOutputStream();
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        final List<Integer> sizes = new ArrayList<>();
+        final ByteArrayOutputStream collected = new ByteArrayOutputStream();
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (collected.size() < 7 && System.nanoTime() < limit) {
-            Inbound inbound = reader.await(100);
+            final Inbound inbound = reader.await(100);
             if (inbound.kind() == Inbound.Kind.BYTES) {
                 sizes.add(inbound.data().length);
                 collected.write(inbound.data(), 0, inbound.data().length);
@@ -112,19 +113,19 @@ class TcpPassageTest {
 
     @Test
     void writingMoreThanTheSocketBuffersBlocksUntilThePeerReadsAndDeliversEverything() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests();
-        TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
-        Passage writer = TcpPassage.of(link.client);
-        Passage reader = TcpPassage.of(link.accepted);
+        final List<OutboundMessage> messages = TestMessages.largeRequests();
+        final TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
+        final Passage writer = TcpPassage.of(link.client);
+        final Passage reader = TcpPassage.of(link.accepted);
 
-        CompletableFuture<Void> writing = inBackground(() -> {
-            for (OutboundMessage message : messages) {
+        final CompletableFuture<Void> writing = inBackground(() -> {
+            for (final OutboundMessage message : messages) {
                 PassageContract.writeFully(writer, message);
             }
         });
 
         assertStaysBlocked(writing);
-        byte[] received = readExactly(reader, TestMessages.totalBytes(messages));
+        final byte[] received = readExactly(reader, TestMessages.totalBytes(messages));
         within(writing);
         assertThat(received).isEqualTo(TestMessages.concatenated(messages));
         writer.close();
@@ -133,14 +134,14 @@ class TcpPassageTest {
 
     @Test
     void bothSidesWritingALotAtOnceBeforeReadingDoNotDeadlock() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests();
-        TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
-        Passage a = TcpPassage.of(link.client);
-        Passage b = TcpPassage.of(link.accepted);
-        byte[][] receivedBy = new byte[2][];
+        final List<OutboundMessage> messages = TestMessages.largeRequests();
+        final TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
+        final Passage a = TcpPassage.of(link.client);
+        final Passage b = TcpPassage.of(link.accepted);
+        final byte[][] receivedBy = new byte[2][];
 
-        CompletableFuture<Void> aDone = inBackground(() -> receivedBy[0] = writeWhileReading(a, messages));
-        CompletableFuture<Void> bDone = inBackground(() -> receivedBy[1] = writeWhileReading(b, messages));
+        final CompletableFuture<Void> aDone = inBackground(() -> receivedBy[0] = writeWhileReading(a, messages));
+        final CompletableFuture<Void> bDone = inBackground(() -> receivedBy[1] = writeWhileReading(b, messages));
 
         within(aDone);
         within(bDone);
@@ -152,11 +153,11 @@ class TcpPassageTest {
 
     @Test
     void closingWhileAWriteIsBlockedEndsTheWriteWithAnIoError() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests();
-        TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
-        Passage writer = TcpPassage.of(link.client);
-        CompletableFuture<Void> writing = inBackground(() -> {
-            for (OutboundMessage message : messages) {
+        final List<OutboundMessage> messages = TestMessages.largeRequests();
+        final TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
+        final Passage writer = TcpPassage.of(link.client);
+        final CompletableFuture<Void> writing = inBackground(() -> {
+            for (final OutboundMessage message : messages) {
                 PassageContract.writeFully(writer, message);
             }
         });
@@ -170,13 +171,13 @@ class TcpPassageTest {
 
     @Test
     void aResetFromThePeerIsAnIoErrorOnRead() throws Exception {
-        TcpLoopback link = TcpLoopback.open();
-        Passage reader = TcpPassage.of(link.client);
+        final TcpLoopback link = TcpLoopback.open();
+        final Passage reader = TcpPassage.of(link.client);
         link.accepted.setOption(StandardSocketOptions.SO_LINGER, 0);
 
         link.accepted.close();
 
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         IOException failure = null;
         while (failure == null && System.nanoTime() < limit) {
             try {
@@ -191,19 +192,19 @@ class TcpPassageTest {
 
     @Test
     void shuttingDownOutputEndsThePeersReadButKeepsReadingWhatThePeerSends() throws Exception {
-        TcpLoopback link = TcpLoopback.open();
-        Passage passage = TcpPassage.of(link.client);
-        Passage peer = TcpPassage.of(link.accepted);
+        final TcpLoopback link = TcpLoopback.open();
+        final Passage passage = TcpPassage.of(link.client);
+        final Passage peer = TcpPassage.of(link.accepted);
 
         passage.shutdownOutput();
 
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         Inbound seen = Inbound.none();
         while (seen.kind() != Inbound.Kind.END && System.nanoTime() < limit) {
             seen = peer.await(100);
         }
         assertThat(seen.kind()).isEqualTo(Inbound.Kind.END);
-        OutboundMessage preface = TestMessages.firstMessage();
+        final OutboundMessage preface = TestMessages.firstMessage();
         PassageContract.writeFully(peer, preface);
         assertThat(readExactly(passage, preface.bytes().length)).isEqualTo(preface.bytes());
         passage.close();
@@ -212,7 +213,7 @@ class TcpPassageTest {
 
     @Test
     void aReadBufferSmallerThanOneIsRejected() throws Exception {
-        TcpLoopback link = TcpLoopback.open();
+        final TcpLoopback link = TcpLoopback.open();
 
         assertThatThrownBy(() -> TcpPassage.of(link.client, 0)).isInstanceOf(IllegalArgumentException.class);
         link.client.close();
@@ -221,11 +222,11 @@ class TcpPassageTest {
 
     @Test
     void onceTheEndWasSeenEveryLaterAwaitReportsItAgain() throws Exception {
-        TcpLoopback link = TcpLoopback.open();
-        Passage passage = TcpPassage.of(link.client);
+        final TcpLoopback link = TcpLoopback.open();
+        final Passage passage = TcpPassage.of(link.client);
         link.accepted.close();
 
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         Inbound seen = Inbound.none();
         while (seen.kind() != Inbound.Kind.END && System.nanoTime() < limit) {
             seen = passage.await(100);
@@ -239,22 +240,22 @@ class TcpPassageTest {
 
     @Test
     void anEndSeenWhileAWriteIsBlockedDoesNotStopTheWriteAndIsReportedAfterwards() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests();
-        TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
-        Passage writer = TcpPassage.of(link.client);
+        final List<OutboundMessage> messages = TestMessages.largeRequests();
+        final TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
+        final Passage writer = TcpPassage.of(link.client);
         link.accepted.shutdownOutput();
-        CompletableFuture<Void> writing = inBackground(() -> {
-            for (OutboundMessage message : messages) {
+        final CompletableFuture<Void> writing = inBackground(() -> {
+            for (final OutboundMessage message : messages) {
                 PassageContract.writeFully(writer, message);
             }
         });
 
-        ByteBuffer sink = ByteBuffer.allocate(8192);
-        int total = TestMessages.totalBytes(messages);
+        final ByteBuffer sink = ByteBuffer.allocate(8192);
+        final int total = TestMessages.totalBytes(messages);
         int received = 0;
         while (received < total) {
             sink.clear();
-            int count = link.accepted.read(sink);
+            final int count = link.accepted.read(sink);
             assertThat(count).isPositive();
             received += count;
         }
@@ -267,10 +268,10 @@ class TcpPassageTest {
 
     @Test
     void closingWhileAwaitingEndsTheAwaitWithAnIoError() throws Exception {
-        TcpLoopback link = TcpLoopback.open();
-        Passage passage = TcpPassage.of(link.client);
-        CompletableFuture<Inbound> awaiting = new CompletableFuture<>();
-        Thread thread = new Thread(
+        final TcpLoopback link = TcpLoopback.open();
+        final Passage passage = TcpPassage.of(link.client);
+        final CompletableFuture<Inbound> awaiting = new CompletableFuture<>();
+        final Thread thread = new Thread(
                 () -> {
                     try {
                         awaiting.complete(passage.await(-1));

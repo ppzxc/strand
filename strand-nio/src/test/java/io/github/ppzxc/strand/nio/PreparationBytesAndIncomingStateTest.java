@@ -13,11 +13,11 @@ class PreparationBytesAndIncomingStateTest {
 
     @Test
     void releasingEverythingTwiceReturnsTheReservationOnlyOnce() {
-        AppFixture fixture = AppFixture.plain();
+        final AppFixture fixture = AppFixture.plain();
         try {
-            OwnerBudgets owner = new OwnerBudgets(fixture.limits);
-            ConnectionBudgets budgets = owner.newConnection(fixture.limits);
-            PreparationBytes bytes = new PreparationBytes(budgets);
+            final OwnerBudgets owner = new OwnerBudgets(fixture.limits);
+            final ConnectionBudgets budgets = owner.newConnection(fixture.limits);
+            final PreparationBytes bytes = new PreparationBytes(budgets);
             assertThat(bytes.tryReserve(10)).isTrue();
 
             bytes.releaseAll();
@@ -31,9 +31,9 @@ class PreparationBytesAndIncomingStateTest {
 
     @Test
     void theCountReturnIsClaimedOnlyOnce() {
-        AppFixture fixture = AppFixture.plain();
+        final AppFixture fixture = AppFixture.plain();
         try {
-            IncomingState state = new IncomingState(
+            final IncomingState state = new IncomingState(
                     1,
                     10,
                     new ResultCompletion<>(fixture.executor, new ObservationBudget(1), new ObservationBudget(1)));
@@ -47,9 +47,9 @@ class PreparationBytesAndIncomingStateTest {
 
     @Test
     void theBytesReturnWaitsForBothTheRequestEndAndTheHandlerAndIsClaimedOnlyOnce() {
-        AppFixture fixture = AppFixture.plain();
+        final AppFixture fixture = AppFixture.plain();
         try {
-            IncomingState state = new IncomingState(
+            final IncomingState state = new IncomingState(
                     1,
                     10,
                     new ResultCompletion<>(fixture.executor, new ObservationBudget(1), new ObservationBudget(1)));
@@ -67,9 +67,9 @@ class PreparationBytesAndIncomingStateTest {
 
     @Test
     void theBytesReturnWaitsForTheHandlerEvenAfterTheRequestEnded() {
-        AppFixture fixture = AppFixture.plain();
+        final AppFixture fixture = AppFixture.plain();
         try {
-            IncomingState state = new IncomingState(
+            final IncomingState state = new IncomingState(
                     1,
                     10,
                     new ResultCompletion<>(fixture.executor, new ObservationBudget(1), new ObservationBudget(1)));

@@ -32,13 +32,14 @@ final class EngineRig implements AutoCloseable {
         private volatile CountDownLatch gate;
         private volatile CountDownLatch entered = new CountDownLatch(0);
 
-        GatedPassage(Passage delegate) {
+        GatedPassage(final Passage delegate) {
             this.delegate = delegate;
         }
 
         @Override
-        public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
-            CountDownLatch current = gate;
+        public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
+                throws IOException {
+            final CountDownLatch current = gate;
             if (current != null) {
                 entered.countDown();
                 try {
@@ -52,7 +53,7 @@ final class EngineRig implements AutoCloseable {
         }
 
         @Override
-        public int writeBytes(byte[] bytes, int offset, int length) throws IOException {
+        public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
             return delegate.writeBytes(bytes, offset, length);
         }
 
@@ -77,7 +78,7 @@ final class EngineRig implements AutoCloseable {
         }
 
         void closeGate() throws InterruptedException {
-            CountDownLatch reached = new CountDownLatch(1);
+            final CountDownLatch reached = new CountDownLatch(1);
             entered = reached;
             gate = new CountDownLatch(1);
             delegate.wakeup();
@@ -87,7 +88,7 @@ final class EngineRig implements AutoCloseable {
         }
 
         void openGate() {
-            CountDownLatch current = gate;
+            final CountDownLatch current = gate;
             gate = null;
             if (current != null) {
                 current.countDown();
@@ -103,32 +104,32 @@ final class EngineRig implements AutoCloseable {
         long writeQueueBytes = 64L << 20;
         long perConnection = 8;
 
-        Tuning perConnection(long value) {
+        Tuning perConnection(final long value) {
             this.perConnection = value;
             return this;
         }
 
-        Tuning config(java.util.function.UnaryOperator<EndpointConfig> value) {
+        Tuning config(final java.util.function.UnaryOperator<EndpointConfig> value) {
             this.config = value;
             return this;
         }
 
-        Tuning passage(java.util.function.UnaryOperator<Passage> value) {
+        Tuning passage(final java.util.function.UnaryOperator<Passage> value) {
             this.passage = value;
             return this;
         }
 
-        Tuning peerConfig(java.util.function.UnaryOperator<EndpointConfig> value) {
+        Tuning peerConfig(final java.util.function.UnaryOperator<EndpointConfig> value) {
             this.peerConfig = value;
             return this;
         }
 
-        Tuning closeFinish(java.time.Duration value) {
+        Tuning closeFinish(final java.time.Duration value) {
             this.closeFinishNanos = value.toNanos();
             return this;
         }
 
-        Tuning writeQueueBytes(long value) {
+        Tuning writeQueueBytes(final long value) {
             this.writeQueueBytes = value;
             return this;
         }
@@ -148,18 +149,18 @@ final class EngineRig implements AutoCloseable {
     boolean peerSawEnd;
 
     private EngineRig(
-            ConnectionParams.Role role,
-            RequestHandler handler,
-            InMemoryPassage.Pair pair,
-            java.util.concurrent.Executor appExecutor,
-            Tuning tuning) {
+            final ConnectionParams.Role role,
+            final RequestHandler handler,
+            final InMemoryPassage.Pair pair,
+            final java.util.concurrent.Executor appExecutor,
+            final Tuning tuning) {
         this.fixture = new AppFixture.Spec().perConnection(tuning.perConnection).plain();
-        InMemoryPassage clientEnd = pair.first();
+        final InMemoryPassage clientEnd = pair.first();
         this.peerEnd = pair.second();
         clientEnd.manualTime();
         this.client = clientEnd;
         this.gate = new GatedPassage(tuning.passage.apply(clientEnd));
-        EndpointConfig config = tuning.config.apply(EndpointConfig.defaults()
+        final EndpointConfig config = tuning.config.apply(EndpointConfig.defaults()
                 .knownTypes(Collections.singleton(TYPE))
                 .maxConcurrentStreams(8)
                 .ackTimeoutMs(HOUR_MS)
@@ -167,15 +168,15 @@ final class EngineRig implements AutoCloseable {
         this.peer = role == ConnectionParams.Role.CLIENT
                 ? Endpoint.server(tuning.peerConfig.apply(config))
                 : Endpoint.client(tuning.peerConfig.apply(config));
-        OwnerBudgets ownerBudgets = new OwnerBudgets(fixture.limits);
+        final OwnerBudgets ownerBudgets = new OwnerBudgets(fixture.limits);
         this.owner = ownerBudgets;
         this.budgets = ownerBudgets.newConnection(fixture.limits);
-        ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
+        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
         if (ConnectionEngine.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
-        java.util.concurrent.Executor executor = appExecutor == null ? fixture.executor : appExecutor;
-        ConnectionParams params = new ConnectionParams(
+        final java.util.concurrent.Executor executor = appExecutor == null ? fixture.executor : appExecutor;
+        final ConnectionParams params = new ConnectionParams(
                 role,
                 config,
                 remaining -> gate,
@@ -191,12 +192,12 @@ final class EngineRig implements AutoCloseable {
                 clock::get,
                 new ConnectionParams.PreparationObserver() {
                     @Override
-                    public void ready(NioStrandConnection value) {
+                    public void ready(final NioStrandConnection value) {
                         ready.complete(value);
                     }
 
                     @Override
-                    public void failed(PreparationFailure failure) {
+                    public void failed(final PreparationFailure failure) {
                         ready.completeExceptionally(failure.cause());
                     }
                 },
@@ -210,24 +211,27 @@ final class EngineRig implements AutoCloseable {
         return client(new Tuning());
     }
 
-    static EngineRig client(Tuning tuning) throws Exception {
-        EngineRig rig = new EngineRig(ConnectionParams.Role.CLIENT, null, InMemoryPassage.streams(), null, tuning);
+    static EngineRig client(final Tuning tuning) throws Exception {
+        final EngineRig rig =
+                new EngineRig(ConnectionParams.Role.CLIENT, null, InMemoryPassage.streams(), null, tuning);
         rig.start();
         return rig;
     }
 
-    static EngineRig server(RequestHandler handler) throws Exception {
+    static EngineRig server(final RequestHandler handler) throws Exception {
         return server(handler, (java.util.concurrent.Executor) null);
     }
 
-    static EngineRig server(RequestHandler handler, Tuning tuning) throws Exception {
-        EngineRig rig = new EngineRig(ConnectionParams.Role.SERVER, handler, InMemoryPassage.streams(), null, tuning);
+    static EngineRig server(final RequestHandler handler, final Tuning tuning) throws Exception {
+        final EngineRig rig =
+                new EngineRig(ConnectionParams.Role.SERVER, handler, InMemoryPassage.streams(), null, tuning);
         rig.start();
         return rig;
     }
 
-    static EngineRig server(RequestHandler handler, java.util.concurrent.Executor appExecutor) throws Exception {
-        EngineRig rig = new EngineRig(
+    static EngineRig server(final RequestHandler handler, final java.util.concurrent.Executor appExecutor)
+            throws Exception {
+        final EngineRig rig = new EngineRig(
                 ConnectionParams.Role.SERVER, handler, InMemoryPassage.streams(), appExecutor, new Tuning());
         rig.start();
         return rig;
@@ -241,7 +245,7 @@ final class EngineRig implements AutoCloseable {
         settle();
     }
 
-    void advance(java.time.Duration duration) {
+    void advance(final java.time.Duration duration) {
         clock.addAndGet(duration.toNanos());
         client.wakeup();
     }
@@ -261,7 +265,7 @@ final class EngineRig implements AutoCloseable {
         if (!client.isClosed()) {
             return;
         }
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!connection.closed().isDone()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("통로를 닫은 엔진이 마무리하지 않았다");
@@ -287,8 +291,8 @@ final class EngineRig implements AutoCloseable {
         } catch (IOException e) {
             peerSawEnd = true;
         }
-        List<OutboundMessage> messages = TestMessages.takeOutputs(peer);
-        for (OutboundMessage message : messages) {
+        final List<OutboundMessage> messages = TestMessages.takeOutputs(peer);
+        for (final OutboundMessage message : messages) {
             try {
                 TestMessages.write(peerEnd, message, 0);
             } catch (IOException e) {
@@ -296,7 +300,7 @@ final class EngineRig implements AutoCloseable {
             }
             any = true;
         }
-        List<Event> events = TestMessages.drainEvents(peer);
+        final List<Event> events = TestMessages.drainEvents(peer);
         peerEvents.addAll(events);
         return any || !events.isEmpty();
     }
@@ -306,7 +310,7 @@ final class EngineRig implements AutoCloseable {
     }
 
     List<Long> peerRequestStreams() {
-        List<Long> streams = new ArrayList<>();
+        final List<Long> streams = new ArrayList<>();
         peerEvents.stream()
                 .filter(event -> event.kind() == Event.Kind.REQUEST_RECEIVED)
                 .forEach(event -> streams.add(event.streamId()));
@@ -314,7 +318,7 @@ final class EngineRig implements AutoCloseable {
     }
 
     List<long[]> peerResets() {
-        List<long[]> resets = new ArrayList<>();
+        final List<long[]> resets = new ArrayList<>();
         peerEvents.stream()
                 .filter(event -> event.kind() == Event.Kind.REQUEST_RESET)
                 .forEach(event -> resets.add(
@@ -323,7 +327,7 @@ final class EngineRig implements AutoCloseable {
     }
 
     void sendPeerOutputs() {
-        for (OutboundMessage message : TestMessages.takeOutputs(peer)) {
+        for (final OutboundMessage message : TestMessages.takeOutputs(peer)) {
             try {
                 TestMessages.write(peerEnd, message, 0);
             } catch (IOException e) {
@@ -333,18 +337,18 @@ final class EngineRig implements AutoCloseable {
         settle();
     }
 
-    void peerRespond(long streamId, int status, byte[] body) {
+    void peerRespond(final long streamId, final int status, final byte[] body) {
         peer.respond(streamId, status, body);
         settle();
     }
 
     List<Event.Kind> peerEventKinds() {
-        List<Event.Kind> kinds = new ArrayList<>();
+        final List<Event.Kind> kinds = new ArrayList<>();
         peerEvents.forEach(event -> kinds.add(event.kind()));
         return kinds;
     }
 
-    long used(Resource resource) {
+    long used(final Resource resource) {
         return connection.resourceUsage(resource).current();
     }
 

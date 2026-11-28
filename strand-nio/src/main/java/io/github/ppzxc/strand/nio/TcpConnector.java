@@ -40,14 +40,14 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
     private final LongSupplier nanoClock;
 
     TcpConnector(
-            ConnectionBudgets budgets,
-            InetSocketAddress address,
-            @Nullable SSLContext tlsContext,
-            Resolver resolver,
-            Executor executor,
-            ConnectAttemptState state,
-            PreparationBytes preparationBytes,
-            LongSupplier nanoClock) {
+            final ConnectionBudgets budgets,
+            final InetSocketAddress address,
+            final @Nullable SSLContext tlsContext,
+            final Resolver resolver,
+            final Executor executor,
+            final ConnectAttemptState state,
+            final PreparationBytes preparationBytes,
+            final LongSupplier nanoClock) {
         this.budgets = budgets;
         this.address = address;
         this.tlsContext = tlsContext;
@@ -59,9 +59,9 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
     }
 
     @Override
-    public Passage open(long remainingNanos) throws IOException {
-        long deadline = Saturating.add(nanoClock.getAsLong(), remainingNanos);
-        long[] resolvedBytes = new long[1];
+    public Passage open(final long remainingNanos) throws IOException {
+        final long deadline = Saturating.add(nanoClock.getAsLong(), remainingNanos);
+        final long[] resolvedBytes = new long[1];
         try {
             return open(deadline, resolvedBytes);
         } finally {
@@ -70,10 +70,10 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         }
     }
 
-    private Passage open(long deadline, long[] resolvedBytes) throws IOException {
+    private Passage open(final long deadline, final long[] resolvedBytes) throws IOException {
         IOException last = null;
-        for (InetSocketAddress target : targets(deadline, resolvedBytes)) {
-            long remaining = deadline - nanoClock.getAsLong();
+        for (final InetSocketAddress target : targets(deadline, resolvedBytes)) {
+            final long remaining = deadline - nanoClock.getAsLong();
             if (remaining <= 0) {
                 throw new SocketTimeoutException("준비 기한 안에 연결하지 못했다");
             }
@@ -89,8 +89,8 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         throw last != null ? last : new UnknownHostException(address.getHostString());
     }
 
-    private Passage connect(InetSocketAddress target, long remainingNanos) throws IOException {
-        SocketChannel channel = SocketChannel.open();
+    private Passage connect(final InetSocketAddress target, final long remainingNanos) throws IOException {
+        final SocketChannel channel = SocketChannel.open();
         state.registerAbort(() -> PassageFactory.closeQuietly(channel));
         try {
             channel.setOption(StandardSocketOptions.TCP_NODELAY, true);
@@ -104,8 +104,8 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         return PassageFactory.open(channel, tlsContext, target.getHostString(), target.getPort());
     }
 
-    private List<InetSocketAddress> targets(long deadline, long[] resolvedBytes) throws IOException {
-        List<InetSocketAddress> targets = new ArrayList<>();
+    private List<InetSocketAddress> targets(final long deadline, final long[] resolvedBytes) throws IOException {
+        final List<InetSocketAddress> targets = new ArrayList<>();
         if (!address.isUnresolved()) {
             targets.add(address);
             return targets;
@@ -113,7 +113,7 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         if (!budgets.owner().tryReserve(Resource.RESOLVE_TASKS, 1)) {
             throw new IOException(new ResourceExhaustedException(Resource.RESOLVE_TASKS));
         }
-        CompletableFuture<InetAddress[]> resolved = new CompletableFuture<>();
+        final CompletableFuture<InetAddress[]> resolved = new CompletableFuture<>();
         state.registerAbort(() -> resolved.completeExceptionally(new InterruptedIOException("연결 시도가 취소됐다")));
         try {
             executor.execute(() -> {
@@ -137,24 +137,25 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
             budgets.owner().release(Resource.RESOLVE_TASKS, 1);
             throw e;
         }
-        InetAddress[] addresses = await(resolved, deadline);
+        final InetAddress[] addresses = await(resolved, deadline);
         long bytes = 0;
-        for (InetAddress each : addresses) {
+        for (final InetAddress each : addresses) {
             bytes += each.getAddress().length;
         }
         if (!preparationBytes.tryReserve(bytes)) {
             throw new ResourceExhaustedException(Resource.PREPARATION_BYTES);
         }
         resolvedBytes[0] = bytes;
-        for (InetAddress each : addresses) {
+        for (final InetAddress each : addresses) {
             targets.add(new InetSocketAddress(each, address.getPort()));
         }
         return targets;
     }
 
-    private InetAddress[] await(CompletableFuture<InetAddress[]> resolved, long deadline) throws IOException {
+    private InetAddress[] await(final CompletableFuture<InetAddress[]> resolved, final long deadline)
+            throws IOException {
         try {
-            long remaining = deadline - nanoClock.getAsLong();
+            final long remaining = deadline - nanoClock.getAsLong();
             if (remaining <= 0) {
                 throw new TimeoutException();
             }
@@ -165,7 +166,7 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException("연결 시도가 중단됐다");
         } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
+            final Throwable cause = e.getCause();
             if (cause instanceof IOException) {
                 throw (IOException) cause;
             }

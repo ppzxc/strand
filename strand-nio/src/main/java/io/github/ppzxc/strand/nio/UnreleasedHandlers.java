@@ -9,15 +9,15 @@ final class UnreleasedHandlers {
     private final Set<UnreleasedHandler> entries = new LinkedHashSet<>();
     private volatile Runnable changeObserver = () -> {};
 
-    void onRemove(Runnable observer) {
+    void onRemove(final Runnable observer) {
         this.changeObserver = observer;
     }
 
-    synchronized void add(UnreleasedHandler handler) {
+    synchronized void add(final UnreleasedHandler handler) {
         entries.add(handler);
     }
 
-    void remove(UnreleasedHandler handler) {
+    void remove(final UnreleasedHandler handler) {
         synchronized (this) {
             entries.remove(handler);
         }

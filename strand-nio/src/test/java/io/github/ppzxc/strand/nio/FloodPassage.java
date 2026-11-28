@@ -12,12 +12,12 @@ final class FloodPassage implements Passage {
     private final AtomicInteger delivered = new AtomicInteger();
     private volatile IntFunction<byte[]> frames = index -> new byte[0];
 
-    Passage around(Passage passage) {
+    Passage around(final Passage passage) {
         this.inner = passage;
         return this;
     }
 
-    void flood(int count, IntFunction<byte[]> frameOf) {
+    void flood(final int count, final IntFunction<byte[]> frameOf) {
         frames = frameOf;
         remaining.set(count);
         inner.wakeup();
@@ -32,13 +32,14 @@ final class FloodPassage implements Passage {
     }
 
     @Override
-    public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
+    public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
+            throws IOException {
         while (true) {
             if (waitForRead && remaining.get() > 0) {
                 remaining.decrementAndGet();
                 return Inbound.bytes(frames.apply(delivered.getAndIncrement()));
             }
-            Inbound inbound = inner.await(timeoutMs, waitForRead, waitForWrite);
+            final Inbound inbound = inner.await(timeoutMs, waitForRead, waitForWrite);
             if (inbound.kind() != Inbound.Kind.NONE || !(waitForRead && remaining.get() > 0)) {
                 return inbound;
             }
@@ -46,7 +47,7 @@ final class FloodPassage implements Passage {
     }
 
     @Override
-    public int writeBytes(byte[] bytes, int offset, int length) throws IOException {
+    public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
         return inner.writeBytes(bytes, offset, length);
     }
 

@@ -34,7 +34,8 @@ class EngineClockTest {
         }
     }
 
-    private static EngineRig.Tuning tuning(UnaryOperator<io.github.ppzxc.strand.core.internal.EndpointConfig> config) {
+    private static EngineRig.Tuning tuning(
+            final UnaryOperator<io.github.ppzxc.strand.core.internal.EndpointConfig> config) {
         return new EngineRig.Tuning().config(config);
     }
 
@@ -42,16 +43,16 @@ class EngineClockTest {
         return rig.connection.request(Request.of(EngineRig.TYPE, BODY));
     }
 
-    private void tick(long ms) {
+    private void tick(final long ms) {
         rig.advance(Duration.ofMillis(ms));
         rig.settle();
     }
 
     private int pingsWritten() {
         int count = 0;
-        for (byte[] frame : rig.client.written()) {
-            int type = ((frame[4] & 0xFF) << 8) | (frame[5] & 0xFF);
-            boolean ack = (frame[6] & ACK_FLAG) != 0;
+        for (final byte[] frame : rig.client.written()) {
+            final int type = ((frame[4] & 0xFF) << 8) | (frame[5] & 0xFF);
+            final boolean ack = (frame[6] & ACK_FLAG) != 0;
             if (type == PING_FRAME_TYPE && !ack) {
                 count++;
             }
@@ -60,8 +61,8 @@ class EngineClockTest {
     }
 
     private static byte[] pingFrame() {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        int length = FRAME_HEADER_SIZE - 4 + 8;
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final int length = FRAME_HEADER_SIZE - 4 + 8;
         out.write(length >>> 24);
         out.write(length >>> 16);
         out.write(length >>> 8);
@@ -73,7 +74,7 @@ class EngineClockTest {
         for (int i = 0; i < 12; i++) {
             out.write(0);
         }
-        byte[] payload = new byte[8];
+        final byte[] payload = new byte[8];
         out.write(payload, 0, payload.length);
         return out.toByteArray();
     }
@@ -85,8 +86,8 @@ class EngineClockTest {
                         .closeFinish(Duration.ofMillis(100)));
 
         rig.client.mute();
-        RequestHandle first = send();
-        RequestHandle second = send();
+        final RequestHandle first = send();
+        final RequestHandle second = send();
         rig.settle();
 
         tick(IDLE_INTERVAL_MS);
@@ -106,7 +107,7 @@ class EngineClockTest {
         rig = EngineRig.client(tuning(config -> config.ackTimeoutMs(ACK_TIMEOUT_MS)));
 
         rig.client.holdDeliveries();
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
 
         rig.clock.addAndGet(TimeUnit.SECONDS.toNanos(5));
@@ -139,11 +140,11 @@ class EngineClockTest {
         rig.settle();
         assertThat(rig.client.lastAwaitTimeoutMs()).isNegative();
 
-        long awaits = rig.client.awaitCalls();
+        final long awaits = rig.client.awaitCalls();
         rig.settle();
         assertThat(rig.client.awaitCalls()).isEqualTo(awaits);
 
-        RequestHandle handle = rig.connection.request(
+        final RequestHandle handle = rig.connection.request(
                 Request.of(EngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
         rig.settle();
         assertThat(rig.client.lastAwaitTimeoutMs()).isBetween(100L, 110L);
@@ -156,10 +157,10 @@ class EngineClockTest {
     @Test
     void aFloodOfInputDoesNotStarveTheClockAndTheRestIsReadOnTheFollowingSteps() throws Exception {
         rig = EngineRig.client(tuning(config -> config.idleIntervalMs(0)).passage(flood::around));
-        RequestHandle handle = rig.connection.request(
+        final RequestHandle handle = rig.connection.request(
                 Request.of(EngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
         rig.settle();
-        AtomicLong leftWhenEnded = new AtomicLong(-1);
+        final AtomicLong leftWhenEnded = new AtomicLong(-1);
         handle.result().observe(result -> leftWhenEnded.set(flood.remaining()));
 
         rig.clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(105));
@@ -174,8 +175,8 @@ class EngineClockTest {
         waitFor(() -> flood.remaining() == 0);
     }
 
-    private static void waitFor(java.util.function.BooleanSupplier condition) throws InterruptedException {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static void waitFor(final java.util.function.BooleanSupplier condition) throws InterruptedException {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean() && System.nanoTime() < limit) {
             Thread.sleep(2);
         }

@@ -10,9 +10,9 @@ class TcpPassageBranchTest {
 
     @Test
     void writingAtOrPastTheEndOfAMessageWritesNothing() throws Exception {
-        OutboundMessage message = TestMessages.largeRequests().get(0);
-        TcpLoopback pair = TcpLoopback.open();
-        TcpPassage passage = TcpPassage.of(pair.client);
+        final OutboundMessage message = TestMessages.largeRequests().get(0);
+        final TcpLoopback pair = TcpLoopback.open();
+        final TcpPassage passage = TcpPassage.of(pair.client);
         try {
             assertThat(TestMessages.write(passage, message, message.length())).isZero();
         } finally {
@@ -23,16 +23,16 @@ class TcpPassageBranchTest {
 
     @Test
     void aWriteAtAnOffsetThatIsNotWhereThePartialWriteStoppedStartsFromAFreshCopy() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests();
-        OutboundMessage message = messages.get(0);
-        TcpLoopback pair = TcpLoopback.open(4096);
-        TcpPassage passage = TcpPassage.of(pair.client);
+        final List<OutboundMessage> messages = TestMessages.largeRequests();
+        final OutboundMessage message = messages.get(0);
+        final TcpLoopback pair = TcpLoopback.open(4096);
+        final TcpPassage passage = TcpPassage.of(pair.client);
         try {
 
-            int first = TestMessages.write(passage, message, 0);
+            final int first = TestMessages.write(passage, message, 0);
             assertThat(first).isLessThan(message.length());
 
-            int second = TestMessages.write(passage, message, 0);
+            final int second = TestMessages.write(passage, message, 0);
 
             assertThat(second).isBetween(0, message.length() - 1);
         } finally {
@@ -43,8 +43,8 @@ class TcpPassageBranchTest {
 
     @Test
     void awaitingWithoutReadInterestReturnsNoInboundWhetherOrNotWriteInterestIsSet() throws Exception {
-        TcpLoopback pair = TcpLoopback.open();
-        TcpPassage passage = TcpPassage.of(pair.client);
+        final TcpLoopback pair = TcpLoopback.open();
+        final TcpPassage passage = TcpPassage.of(pair.client);
         try {
             assertThat(passage.await(1, false, false).kind()).isEqualTo(Inbound.Kind.NONE);
             assertThat(passage.await(1, false, true).kind()).isEqualTo(Inbound.Kind.NONE);

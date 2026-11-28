@@ -5,7 +5,7 @@ import java.io.IOException;
 
 public interface Passage {
 
-    default Inbound await(long timeoutMs) throws IOException {
+    default Inbound await(final long timeoutMs) throws IOException {
         return await(timeoutMs, true, false);
     }
 

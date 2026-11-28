@@ -18,15 +18,15 @@ class SerialExecutorTest {
 
     @Test
     void runsTasksOneAtATimeInSubmissionOrder() throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(4);
+        final ExecutorService pool = Executors.newFixedThreadPool(4);
         try {
-            SerialExecutor serial = new SerialExecutor(pool);
-            AtomicInteger running = new AtomicInteger();
-            AtomicInteger overlap = new AtomicInteger();
-            List<Integer> order = java.util.Collections.synchronizedList(new ArrayList<>());
-            CountDownLatch done = new CountDownLatch(50);
+            final SerialExecutor serial = new SerialExecutor(pool);
+            final AtomicInteger running = new AtomicInteger();
+            final AtomicInteger overlap = new AtomicInteger();
+            final List<Integer> order = java.util.Collections.synchronizedList(new ArrayList<>());
+            final CountDownLatch done = new CountDownLatch(50);
             for (int i = 0; i < 50; i++) {
-                int n = i;
+                final int n = i;
                 serial.execute(() -> {
                     if (running.incrementAndGet() > 1) {
                         overlap.incrementAndGet();
@@ -48,11 +48,11 @@ class SerialExecutorTest {
 
     @Test
     void doesNotRunTasksOnTheSubmittingThread() throws Exception {
-        ExecutorService pool = Executors.newSingleThreadExecutor();
+        final ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
-            SerialExecutor serial = new SerialExecutor(pool);
-            CountDownLatch done = new CountDownLatch(1);
-            Thread[] ran = new Thread[1];
+            final SerialExecutor serial = new SerialExecutor(pool);
+            final CountDownLatch done = new CountDownLatch(1);
+            final Thread[] ran = new Thread[1];
             serial.execute(() -> {
                 ran[0] = Thread.currentThread();
                 done.countDown();
@@ -66,11 +66,11 @@ class SerialExecutorTest {
 
     @Test
     void rejectionOfTheBackingExecutorFailsTheSubmissionAndLeavesNothingQueued() {
-        Executor rejecting = task -> {
+        final Executor rejecting = task -> {
             throw new RejectedExecutionException("full");
         };
-        SerialExecutor serial = new SerialExecutor(rejecting);
-        AtomicInteger ran = new AtomicInteger();
+        final SerialExecutor serial = new SerialExecutor(rejecting);
+        final AtomicInteger ran = new AtomicInteger();
 
         assertThatThrownBy(() -> serial.execute(ran::incrementAndGet)).isInstanceOf(RejectedExecutionException.class);
         assertThat(serial.queuedTasks()).isZero();
@@ -79,19 +79,19 @@ class SerialExecutorTest {
 
     @Test
     void recoversAfterARejectionOnceTheBackingExecutorAcceptsAgain() throws Exception {
-        ExecutorService pool = Executors.newSingleThreadExecutor();
+        final ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
-            boolean[] reject = {true};
-            Executor flaky = task -> {
+            final boolean[] reject = {true};
+            final Executor flaky = task -> {
                 if (reject[0]) {
                     throw new RejectedExecutionException("busy");
                 }
                 pool.execute(task);
             };
-            SerialExecutor serial = new SerialExecutor(flaky);
+            final SerialExecutor serial = new SerialExecutor(flaky);
             assertThatThrownBy(() -> serial.execute(() -> {})).isInstanceOf(RejectedExecutionException.class);
             reject[0] = false;
-            CountDownLatch done = new CountDownLatch(1);
+            final CountDownLatch done = new CountDownLatch(1);
 
             serial.execute(done::countDown);
 
@@ -103,10 +103,10 @@ class SerialExecutorTest {
 
     @Test
     void aThrowingTaskDoesNotStopLaterTasks() throws Exception {
-        ExecutorService pool = Executors.newSingleThreadExecutor();
+        final ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
-            SerialExecutor serial = new SerialExecutor(pool);
-            CountDownLatch done = new CountDownLatch(1);
+            final SerialExecutor serial = new SerialExecutor(pool);
+            final CountDownLatch done = new CountDownLatch(1);
 
             serial.execute(() -> {
                 throw new IllegalStateException("boom");
@@ -127,7 +127,7 @@ class SerialExecutorTest {
 
     @Test
     void acceptsAsynchronousExecutors() {
-        ExecutorService pool = Executors.newSingleThreadExecutor();
+        final ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
             SerialExecutor.requireNotDirect(pool);
         } finally {
@@ -137,8 +137,8 @@ class SerialExecutorTest {
 
     @Test
     void aBackingExecutorThatRunsTheDrainInlineStillRunsLaterTasks() {
-        SerialExecutor serial = new SerialExecutor(Runnable::run);
-        AtomicInteger ran = new AtomicInteger();
+        final SerialExecutor serial = new SerialExecutor(Runnable::run);
+        final AtomicInteger ran = new AtomicInteger();
 
         serial.execute(ran::incrementAndGet);
         serial.execute(ran::incrementAndGet);

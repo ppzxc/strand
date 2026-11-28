@@ -21,26 +21,27 @@ public final class TcpPassage implements Passage {
     private final AtomicBoolean closed = new AtomicBoolean();
     private boolean ended;
 
-    private TcpPassage(SocketChannel channel, Selector selector, SelectionKey key, int readBufferBytes) {
+    private TcpPassage(
+            final SocketChannel channel, final Selector selector, final SelectionKey key, final int readBufferBytes) {
         this.channel = channel;
         this.selector = selector;
         this.key = key;
         this.readBuffer = ByteBuffer.allocateDirect(readBufferBytes);
     }
 
-    public static TcpPassage of(SocketChannel channel) throws IOException {
+    public static TcpPassage of(final SocketChannel channel) throws IOException {
         return of(channel, DEFAULT_READ_BUFFER_BYTES);
     }
 
-    public static TcpPassage of(SocketChannel channel, int readBufferBytes) throws IOException {
+    public static TcpPassage of(final SocketChannel channel, final int readBufferBytes) throws IOException {
         if (readBufferBytes < 1) {
             throw new IllegalArgumentException("readBufferBytes는 1 이상이어야 한다: " + readBufferBytes);
         }
         channel.configureBlocking(false);
 
-        Selector selector = Selector.open();
+        final Selector selector = Selector.open();
         try {
-            SelectionKey key = channel.register(selector, 0);
+            final SelectionKey key = channel.register(selector, 0);
             return new TcpPassage(channel, selector, key, readBufferBytes);
         } catch (IOException | RuntimeException e) {
             closeQuietly(selector);
@@ -49,10 +50,11 @@ public final class TcpPassage implements Passage {
     }
 
     @Override
-    public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
+    public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
+            throws IOException {
         try {
             if (waitForRead) {
-                Inbound inbound = readNow();
+                final Inbound inbound = readNow();
                 if (inbound.kind() != Inbound.Kind.NONE) {
                     return inbound;
                 }
@@ -60,7 +62,7 @@ public final class TcpPassage implements Passage {
             if (timeoutMs == 0) {
                 return Inbound.none();
             }
-            int interest = (waitForRead ? SelectionKey.OP_READ : 0) | (waitForWrite ? SelectionKey.OP_WRITE : 0);
+            final int interest = (waitForRead ? SelectionKey.OP_READ : 0) | (waitForWrite ? SelectionKey.OP_WRITE : 0);
             key.interestOps(interest);
             if (timeoutMs < 0) {
                 selector.select();
@@ -83,7 +85,7 @@ public final class TcpPassage implements Passage {
             return Inbound.end();
         }
         readBuffer.clear();
-        int count = channel.read(readBuffer);
+        final int count = channel.read(readBuffer);
         if (count < 0) {
             ended = true;
             return Inbound.end();
@@ -92,13 +94,13 @@ public final class TcpPassage implements Passage {
             return Inbound.none();
         }
         readBuffer.flip();
-        byte[] bytes = new byte[count];
+        final byte[] bytes = new byte[count];
         readBuffer.get(bytes);
         return Inbound.bytesOwned(bytes);
     }
 
     @Override
-    public int writeBytes(byte[] bytes, int offset, int length) throws IOException {
+    public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
         if (length <= 0) {
             return 0;
         }
@@ -136,7 +138,7 @@ public final class TcpPassage implements Passage {
         closeQuietly(selector);
     }
 
-    private static void closeQuietly(java.io.Closeable closeable) {
+    private static void closeQuietly(final java.io.Closeable closeable) {
         try {
             closeable.close();
         } catch (IOException e) {

@@ -25,8 +25,8 @@ class ConnectAttemptStateTest {
 
     @Test
     void aCancelBeforeConfirmationIsAcceptedRepeatedlyAndAbortsTheInProgressWorkOnce() {
-        ConnectAttemptState state = new ConnectAttemptState();
-        AtomicInteger aborts = new AtomicInteger();
+        final ConnectAttemptState state = new ConnectAttemptState();
+        final AtomicInteger aborts = new AtomicInteger();
         state.registerAbort(aborts::incrementAndGet);
 
         assertThat(state.cancel()).isTrue();
@@ -38,8 +38,8 @@ class ConnectAttemptStateTest {
 
     @Test
     void aCancelAfterConfirmationIsNotAcceptedAndAbortsNothing() {
-        ConnectAttemptState state = new ConnectAttemptState();
-        AtomicInteger aborts = new AtomicInteger();
+        final ConnectAttemptState state = new ConnectAttemptState();
+        final AtomicInteger aborts = new AtomicInteger();
         state.registerAbort(aborts::incrementAndGet);
         state.confirm();
 
@@ -51,8 +51,8 @@ class ConnectAttemptStateTest {
 
     @Test
     void workRegisteredAfterAcceptedCancelIsAbortedAtOnceAndClearingNeverAborts() {
-        ConnectAttemptState state = new ConnectAttemptState();
-        AtomicInteger aborts = new AtomicInteger();
+        final ConnectAttemptState state = new ConnectAttemptState();
+        final AtomicInteger aborts = new AtomicInteger();
         state.registerAbort(null);
         assertThat(state.cancel()).isTrue();
 

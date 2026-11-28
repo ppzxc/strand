@@ -34,18 +34,19 @@ final class RealRig implements AutoCloseable {
         final AtomicLong consumed = new AtomicLong();
         final AtomicLong stalls = new AtomicLong();
 
-        RecordingPassage(Passage delegate) {
+        RecordingPassage(final Passage delegate) {
             this.delegate = delegate;
         }
 
         @Override
-        public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
+        public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
+                throws IOException {
             return delegate.await(timeoutMs, waitForRead, waitForWrite);
         }
 
         @Override
-        public int writeBytes(byte[] bytes, int offset, int length) throws IOException {
-            int count = delegate.writeBytes(bytes, offset, length);
+        public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
+            final int count = delegate.writeBytes(bytes, offset, length);
             consumed.addAndGet(count);
             if (length > 0 && count < length) {
                 stalls.incrementAndGet();
@@ -81,11 +82,11 @@ final class RealRig implements AutoCloseable {
         private volatile boolean paused;
         private volatile boolean closed;
 
-        PausableRelay(int targetPort) throws IOException {
+        PausableRelay(final int targetPort) throws IOException {
             this.targetPort = targetPort;
             listener.setReceiveBufferSize(2048);
             listener.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
-            Thread accept = new Thread(this::acceptLoop, "relay-accept");
+            final Thread accept = new Thread(this::acceptLoop, "relay-accept");
             accept.setDaemon(true);
             accept.start();
         }
@@ -105,8 +106,8 @@ final class RealRig implements AutoCloseable {
         private void acceptLoop() {
             try {
                 while (!closed) {
-                    Socket client = listener.accept();
-                    Socket server = new Socket(InetAddress.getLoopbackAddress(), targetPort);
+                    final Socket client = listener.accept();
+                    final Socket server = new Socket(InetAddress.getLoopbackAddress(), targetPort);
                     client.setTcpNoDelay(true);
                     server.setTcpNoDelay(true);
                     synchronized (sockets) {
@@ -121,18 +122,18 @@ final class RealRig implements AutoCloseable {
             }
         }
 
-        private void pump(Socket from, Socket to, boolean upstream) {
-            Thread thread = new Thread(
+        private void pump(final Socket from, final Socket to, final boolean upstream) {
+            final Thread thread = new Thread(
                     () -> {
-                        byte[] buffer = new byte[4096];
+                        final byte[] buffer = new byte[4096];
                         try {
-                            InputStream in = from.getInputStream();
-                            OutputStream out = to.getOutputStream();
+                            final InputStream in = from.getInputStream();
+                            final OutputStream out = to.getOutputStream();
                             for (; ; ) {
                                 while (upstream && paused && !closed) {
                                     Thread.sleep(2);
                                 }
-                                int count = in.read(buffer);
+                                final int count = in.read(buffer);
                                 if (count < 0) {
                                     break;
                                 }
@@ -158,7 +159,7 @@ final class RealRig implements AutoCloseable {
 
         void resetConnections() {
             synchronized (sockets) {
-                for (Socket socket : sockets) {
+                for (final Socket socket : sockets) {
                     try {
                         socket.setSoLinger(true, 0);
                     } catch (IOException ignored) {
@@ -169,7 +170,7 @@ final class RealRig implements AutoCloseable {
             killConnections();
         }
 
-        private static void closeQuietly(Socket socket) {
+        private static void closeQuietly(final Socket socket) {
             try {
                 socket.close();
             } catch (IOException ignored) {
@@ -197,8 +198,9 @@ final class RealRig implements AutoCloseable {
     final RecordingPassage recording;
     final NioStrandConnection connection;
 
-    RealRig(boolean tls) throws Exception {
-        AppFixture.Spec spec = new AppFixture.Spec().maxFrameSize(1L << 20).bodyBytes(1 << 20);
+    RealRig(final boolean tls) throws Exception {
+        final AppFixture.Spec spec =
+                new AppFixture.Spec().maxFrameSize(1L << 20).bodyBytes(1 << 20);
         this.fixture = tls ? spec.tls() : spec.plain();
         this.server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
@@ -206,22 +208,22 @@ final class RealRig implements AutoCloseable {
                 .build();
         this.listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         this.relay = new PausableRelay(((InetSocketAddress) listener.localAddress()).getPort());
-        InetSocketAddress relayAddress = new InetSocketAddress(InetAddress.getLoopbackAddress(), relay.port());
-        OwnerBudgets owner = new OwnerBudgets(fixture.limits);
-        ConnectionBudgets budgets = owner.newConnection(fixture.limits);
-        ProgressSpace space =
+        final InetSocketAddress relayAddress = new InetSocketAddress(InetAddress.getLoopbackAddress(), relay.port());
+        final OwnerBudgets owner = new OwnerBudgets(fixture.limits);
+        final ConnectionBudgets budgets = owner.newConnection(fixture.limits);
+        final ProgressSpace space =
                 ProgressSpace.derive(8, 8, fixture.maxFrameSize, tls ? TlsSizes.of(TestTls.client()) : null);
         if (ConnectionEngine.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
-        javax.net.ssl.SSLContext clientContext = tls ? TestTls.client() : null;
-        RecordingPassage[] opened = new RecordingPassage[1];
-        CompletableFuture<NioStrandConnection> ready = new CompletableFuture<>();
-        ConnectionParams params = new ConnectionParams(
+        final javax.net.ssl.SSLContext clientContext = tls ? TestTls.client() : null;
+        final RecordingPassage[] opened = new RecordingPassage[1];
+        final CompletableFuture<NioStrandConnection> ready = new CompletableFuture<>();
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 EndpointConfig.defaults().maxFrameSize(fixture.maxFrameSize).maxConcurrentStreams(8),
                 remaining -> {
-                    SocketChannel channel = SocketChannel.open();
+                    final SocketChannel channel = SocketChannel.open();
                     channel.setOption(StandardSocketOptions.SO_SNDBUF, 4096);
                     channel.setOption(StandardSocketOptions.TCP_NODELAY, true);
                     channel.socket().connect(relayAddress);
@@ -241,19 +243,19 @@ final class RealRig implements AutoCloseable {
                 System::nanoTime,
                 new ConnectionParams.PreparationObserver() {
                     @Override
-                    public void ready(NioStrandConnection value) {
+                    public void ready(final NioStrandConnection value) {
                         ready.complete(value);
                     }
 
                     @Override
-                    public void failed(PreparationFailure failure) {
+                    public void failed(final PreparationFailure failure) {
                         ready.completeExceptionally(failure.cause());
                     }
                 },
                 null,
                 null,
                 null);
-        NioStrandConnection created = new NioStrandConnection(params);
+        final NioStrandConnection created = new NioStrandConnection(params);
         created.start();
         this.connection = ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         this.recording = opened[0];
@@ -262,11 +264,11 @@ final class RealRig implements AutoCloseable {
 
     private void awaitServerHandler() throws Exception {
         for (int attempt = 0; attempt < 100; attempt++) {
-            io.github.ppzxc.strand.api.RequestHandle probe =
+            final io.github.ppzxc.strand.api.RequestHandle probe =
                     connection.request(io.github.ppzxc.strand.api.Request.of(AppFixture.TYPE, new byte[0]));
 
             IncomingRequest request = null;
-            long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+            final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
             while (request == null && !probe.result().isDone() && System.nanoTime() < limit) {
                 request = received.poll(5, TimeUnit.MILLISECONDS);
             }
@@ -281,12 +283,12 @@ final class RealRig implements AutoCloseable {
         throw new AssertionError("서버가 핸들러를 활성화하지 않았다");
     }
 
-    void awaitStalls(long count) throws Exception {
+    void awaitStalls(final long count) throws Exception {
         awaitTrue(() -> recording.stalls.get() >= count);
     }
 
-    static void awaitTrue(java.util.function.BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    static void awaitTrue(final java.util.function.BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("기다린 조건이 되지 않았다");
@@ -295,7 +297,7 @@ final class RealRig implements AutoCloseable {
         }
     }
 
-    long used(Resource resource) {
+    long used(final Resource resource) {
         return connection.resourceUsage(resource).current();
     }
 

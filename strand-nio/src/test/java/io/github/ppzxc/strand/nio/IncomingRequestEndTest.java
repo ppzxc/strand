@@ -30,21 +30,21 @@ class IncomingRequestEndTest {
     }
 
     private IncomingRequest takeReceived() throws Exception {
-        IncomingRequest request = received.poll(WAIT_MS, TimeUnit.MILLISECONDS);
+        final IncomingRequest request = received.poll(WAIT_MS, TimeUnit.MILLISECONDS);
         assertThat(request).as("핸들러가 요청을 받았다").isNotNull();
         return request;
     }
 
-    private void awaitEnded(IncomingRequest request) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+    private void awaitEnded(final IncomingRequest request) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         while (!request.ended().isDone() && System.nanoTime() < limit) {
             Thread.sleep(5);
         }
         assertThat(request.ended().isDone()).isTrue();
     }
 
-    private void awaitUsedZero(Resource resource) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+    private void awaitUsedZero(final Resource resource) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         while (rig.used(resource) != 0 && System.nanoTime() < limit) {
             Thread.sleep(5);
         }
@@ -52,8 +52,9 @@ class IncomingRequestEndTest {
     }
 
     private static AcceptanceKind kindOf(
-            io.github.ppzxc.strand.api.Result<io.github.ppzxc.strand.api.ResponseAcceptance> result) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+            final io.github.ppzxc.strand.api.Result<io.github.ppzxc.strand.api.ResponseAcceptance> result)
+            throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         while (!result.isDone() && System.nanoTime() < limit) {
             Thread.sleep(5);
         }
@@ -61,8 +62,8 @@ class IncomingRequestEndTest {
         return result.resultNow().kind();
     }
 
-    private void injectReset(long streamId, long errorCode) {
-        ByteBuffer frame = ByteBuffer.allocate(24);
+    private void injectReset(final long streamId, final long errorCode) {
+        final ByteBuffer frame = ByteBuffer.allocate(24);
         frame.putInt(20).putShort((short) 4).put((byte) 0).put((byte) 0).putLong(streamId);
         frame.putShort((short) 0).putShort((short) 0).putInt((int) errorCode);
         rig.client.inject(frame.array());
@@ -78,12 +79,12 @@ class IncomingRequestEndTest {
         startServerThatDoesNotRespond();
         rig.peer.request(EngineRig.TYPE, new byte[] {1});
         rig.settle();
-        IncomingRequest request = takeReceived();
+        final IncomingRequest request = takeReceived();
 
         injectReset(1, 0x1234);
         awaitEnded(request);
 
-        RequestEnd end = request.ended().resultNow();
+        final RequestEnd end = request.ended().resultNow();
         assertThat(end.isPeerReset()).isTrue();
         assertThat(end.isResponseAccepted()).isFalse();
         assertThat(end.isConnectionEnd()).isFalse();
@@ -96,9 +97,9 @@ class IncomingRequestEndTest {
     @Test
     void theCancelResetOfTheRequestingSideCarriesTheCancelCode() throws Exception {
         startServerThatDoesNotRespond();
-        long ticket = rig.peer.request(EngineRig.TYPE, new byte[] {1});
+        final long ticket = rig.peer.request(EngineRig.TYPE, new byte[] {1});
         rig.settle();
-        IncomingRequest request = takeReceived();
+        final IncomingRequest request = takeReceived();
 
         rig.peer.cancelRequest(ticket);
         rig.settle();
@@ -112,11 +113,11 @@ class IncomingRequestEndTest {
         startServerThatDoesNotRespond();
         rig.peer.request(EngineRig.TYPE, new byte[] {1});
         rig.settle();
-        IncomingRequest request = takeReceived();
+        final IncomingRequest request = takeReceived();
         injectReset(1, 4);
         awaitEnded(request);
 
-        AcceptanceKind kind = kindOf(request.respond(Status.OK, new byte[0]));
+        final AcceptanceKind kind = kindOf(request.respond(Status.OK, new byte[0]));
         assertThat(kind).isEqualTo(AcceptanceKind.REQUEST_ENDED);
         assertThat(request.ended().resultNow().isPeerReset()).isTrue();
     }
@@ -126,13 +127,13 @@ class IncomingRequestEndTest {
         startServerThatDoesNotRespond();
         rig.peer.request(EngineRig.TYPE, new byte[] {1});
         rig.settle();
-        IncomingRequest request = takeReceived();
+        final IncomingRequest request = takeReceived();
 
         assertThat(kindOf(request.respond(Status.OK, new byte[] {2}))).isEqualTo(AcceptanceKind.ACCEPTED);
         awaitEnded(request);
         injectReset(1, 4);
 
-        RequestEnd end = request.ended().resultNow();
+        final RequestEnd end = request.ended().resultNow();
         assertThat(end.isResponseAccepted()).isTrue();
         assertThat(end.errorCode()).isEmpty();
     }
@@ -142,7 +143,7 @@ class IncomingRequestEndTest {
         startServerThatDoesNotRespond();
         rig.peer.request(EngineRig.TYPE, new byte[] {1});
         rig.settle();
-        IncomingRequest request = takeReceived();
+        final IncomingRequest request = takeReceived();
 
         rig.client.close();
         rig.settle();
@@ -156,16 +157,16 @@ class IncomingRequestEndTest {
 
     @Test
     void aRequestThatEndedWhileWaitingForTheHandlerExecutorNeverStartsItsHandler() throws Exception {
-        CountDownLatch firstStarted = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        AtomicInteger started = new AtomicInteger();
+        final CountDownLatch firstStarted = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final AtomicInteger started = new AtomicInteger();
         rig = EngineRig.server(request -> {
             started.incrementAndGet();
             firstStarted.countDown();
             release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         });
         rig.peer.request(EngineRig.TYPE, new byte[] {1});
-        long second = rig.peer.request(EngineRig.TYPE, new byte[] {2});
+        final long second = rig.peer.request(EngineRig.TYPE, new byte[] {2});
         rig.settle();
         assertThat(firstStarted.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isTrue();
@@ -175,7 +176,7 @@ class IncomingRequestEndTest {
         rig.settle();
         release.countDown();
 
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+        final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         while (rig.used(Resource.HANDLER_TASKS) != 0 && System.nanoTime() < limit) {
             Thread.sleep(5);
         }

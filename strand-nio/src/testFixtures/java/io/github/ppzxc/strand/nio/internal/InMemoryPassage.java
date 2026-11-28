@@ -16,7 +16,7 @@ public final class InMemoryPassage implements Passage {
         private final InMemoryPassage first;
         private final InMemoryPassage second;
 
-        private Pair(InMemoryPassage first, InMemoryPassage second) {
+        private Pair(final InMemoryPassage first, final InMemoryPassage second) {
             this.first = first;
             this.second = second;
         }
@@ -52,13 +52,13 @@ public final class InMemoryPassage implements Passage {
     private long awaitCalls;
     private InMemoryPassage peer;
 
-    private InMemoryPassage(boolean messages) {
+    private InMemoryPassage(final boolean messages) {
         this.messages = messages;
     }
 
-    private static Pair connected(boolean messages) {
-        InMemoryPassage first = new InMemoryPassage(messages);
-        InMemoryPassage second = new InMemoryPassage(messages);
+    private static Pair connected(final boolean messages) {
+        final InMemoryPassage first = new InMemoryPassage(messages);
+        final InMemoryPassage second = new InMemoryPassage(messages);
         first.peer = second;
         second.peer = first;
         return new Pair(first, second);
@@ -73,14 +73,15 @@ public final class InMemoryPassage implements Passage {
     }
 
     @Override
-    public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
+    public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
+            throws IOException {
         synchronized (lock) {
             awaitCalls++;
             if (timeoutMs != 0) {
                 lastAwaitTimeoutMs = timeoutMs;
             }
             activity++;
-            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(Math.max(timeoutMs, 0));
+            final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(Math.max(timeoutMs, 0));
             while (!(waitForRead && readable()) && !(waitForWrite && writeCapacity > 0) && !woken) {
                 if (closed) {
                     throw new IOException("닫힌 통로");
@@ -98,7 +99,7 @@ public final class InMemoryPassage implements Passage {
                     } else if (timeoutMs < 0) {
                         lock.wait();
                     } else {
-                        long remainingNanos = deadline - System.nanoTime();
+                        final long remainingNanos = deadline - System.nanoTime();
                         if (remainingNanos <= 0) {
                             return Inbound.none();
                         }
@@ -124,8 +125,8 @@ public final class InMemoryPassage implements Passage {
     }
 
     @Override
-    public int writeBytes(byte[] bytes, int offset, int length) throws IOException {
-        byte[] slice;
+    public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
+        final byte[] slice;
         byte[] whole = null;
         synchronized (lock) {
             if (closed || outputShutdown) {
@@ -137,7 +138,7 @@ public final class InMemoryPassage implements Passage {
             if (muted) {
                 return length;
             }
-            int accepted = (int) Math.min(length, writeCapacity);
+            final int accepted = (int) Math.min(length, writeCapacity);
             if (accepted == 0) {
                 return 0;
             }
@@ -175,12 +176,12 @@ public final class InMemoryPassage implements Passage {
         }
     }
 
-    public void inject(byte[] bytes) {
+    public void inject(final byte[] bytes) {
         deliver(Inbound.bytes(bytes.clone()));
     }
 
-    private static byte[] concat(byte[] head, byte[] tail) {
-        byte[] all = Arrays.copyOf(head, head.length + tail.length);
+    private static byte[] concat(final byte[] head, final byte[] tail) {
+        final byte[] all = Arrays.copyOf(head, head.length + tail.length);
         System.arraycopy(tail, 0, all, head.length, tail.length);
         return all;
     }
@@ -217,7 +218,7 @@ public final class InMemoryPassage implements Passage {
         peer.deliver(Inbound.end());
     }
 
-    private void deliver(Inbound inbound) {
+    private void deliver(final Inbound inbound) {
         synchronized (lock) {
             activity++;
             inbox.add(inbound);
@@ -252,7 +253,7 @@ public final class InMemoryPassage implements Passage {
         }
     }
 
-    public void writeCapacity(long bytes) {
+    public void writeCapacity(final long bytes) {
         synchronized (lock) {
             activity++;
             writeCapacity = bytes;
@@ -260,7 +261,7 @@ public final class InMemoryPassage implements Passage {
         }
     }
 
-    public void addWriteCapacity(long bytes) {
+    public void addWriteCapacity(final long bytes) {
         synchronized (lock) {
             activity++;
             writeCapacity = writeCapacity > UNLIMITED - bytes ? UNLIMITED : writeCapacity + bytes;
@@ -305,10 +306,10 @@ public final class InMemoryPassage implements Passage {
         }
     }
 
-    public static void awaitQuiescence(InMemoryPassage... passages) {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+    public static void awaitQuiescence(final InMemoryPassage... passages) {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (System.nanoTime() < limit) {
-            long[] before = new long[passages.length];
+            final long[] before = new long[passages.length];
             boolean allParked = true;
             for (int i = 0; i < passages.length; i++) {
                 before[i] = passages[i].activity();

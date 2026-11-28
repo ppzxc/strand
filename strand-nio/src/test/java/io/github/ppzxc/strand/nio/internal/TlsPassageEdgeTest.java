@@ -20,13 +20,13 @@ class TlsPassageEdgeTest {
 
         @Override
         public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) {
-            Inbound next = inbox.poll();
+            final Inbound next = inbox.poll();
             return next == null ? Inbound.none() : next;
         }
 
         @Override
-        public int writeBytes(byte[] bytes, int offset, int length) {
-            int count = Math.min(length, acceptLimit);
+        public int writeBytes(byte[] bytes, int offset, final int length) {
+            final int count = Math.min(length, acceptLimit);
             written += count;
             return count;
         }
@@ -47,17 +47,17 @@ class TlsPassageEdgeTest {
         }
     }
 
-    private static TlsPassage client(ScriptedTransport transport) throws Exception {
-        TlsSizes sizes = TlsSizes.of(TestTls.client());
-        SSLEngine engine = TlsEngines.client(TestTls.client(), "localhost", 1);
+    private static TlsPassage client(final ScriptedTransport transport) throws Exception {
+        final TlsSizes sizes = TlsSizes.of(TestTls.client());
+        final SSLEngine engine = TlsEngines.client(TestTls.client(), "localhost", 1);
         return new TlsPassage(transport, engine, sizes);
     }
 
     @Test
     void ciphertextTheTransportCannotTakeStaysPendingAndNoPlaintextIsConsumed() throws Exception {
-        ScriptedTransport transport = new ScriptedTransport();
+        final ScriptedTransport transport = new ScriptedTransport();
         transport.acceptLimit = 0;
-        TlsPassage passage = client(transport);
+        final TlsPassage passage = client(transport);
 
         passage.await(0, true, true);
 
@@ -71,8 +71,8 @@ class TlsPassageEdgeTest {
 
     @Test
     void aTransportEndWithoutCloseNotifyIsReportedAsEndEveryTime() throws Exception {
-        ScriptedTransport transport = new ScriptedTransport();
-        TlsPassage passage = client(transport);
+        final ScriptedTransport transport = new ScriptedTransport();
+        final TlsPassage passage = client(transport);
         transport.inbox.add(Inbound.end());
 
         assertThat(passage.await(0, true, false).kind()).isEqualTo(Inbound.Kind.END);
@@ -81,8 +81,8 @@ class TlsPassageEdgeTest {
 
     @Test
     void aCiphertextChunkLargerThanTheReceiveSpaceIsAProtocolFailure() throws Exception {
-        ScriptedTransport transport = new ScriptedTransport();
-        TlsPassage passage = client(transport);
+        final ScriptedTransport transport = new ScriptedTransport();
+        final TlsPassage passage = client(transport);
         transport.inbox.add(
                 Inbound.bytes(new byte[3 * TlsSizes.of(TestTls.client()).packetBufferSize()]));
 
@@ -93,8 +93,8 @@ class TlsPassageEdgeTest {
 
     @Test
     void garbageInsteadOfARecordFailsTheHandshake() throws Exception {
-        ScriptedTransport transport = new ScriptedTransport();
-        TlsPassage passage = client(transport);
+        final ScriptedTransport transport = new ScriptedTransport();
+        final TlsPassage passage = client(transport);
         transport.inbox.add(Inbound.bytes(new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}));
 
         assertThatThrownBy(() -> passage.await(0, true, false)).isInstanceOf(javax.net.ssl.SSLException.class);
@@ -102,8 +102,8 @@ class TlsPassageEdgeTest {
 
     @Test
     void wakeupShutdownOutputAndCloseReachTheTransport() throws Exception {
-        ScriptedTransport transport = new ScriptedTransport();
-        TlsPassage passage = client(transport);
+        final ScriptedTransport transport = new ScriptedTransport();
+        final TlsPassage passage = client(transport);
 
         passage.wakeup();
         passage.shutdownOutput();
@@ -116,8 +116,8 @@ class TlsPassageEdgeTest {
 
     @Test
     void messageWritesAreAdaptedToBytesWrites() throws Exception {
-        ScriptedTransport transport = new ScriptedTransport();
-        TlsPassage passage = client(transport);
+        final ScriptedTransport transport = new ScriptedTransport();
+        final TlsPassage passage = client(transport);
 
         assertThat(TestMessages.write(passage, TestMessages.largeRequests().get(0), 0))
                 .isZero();

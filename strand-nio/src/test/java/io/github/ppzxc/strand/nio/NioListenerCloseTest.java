@@ -26,35 +26,36 @@ class NioListenerCloseTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
-    private AppFixture track(AppFixture fixture) {
+    private AppFixture track(final AppFixture fixture) {
         closeables.add(fixture);
         return fixture;
     }
 
-    private NioStrandServer.Builder acceptingServer(AppFixture fixture) {
+    private NioStrandServer.Builder acceptingServer(final AppFixture fixture) {
         return fixture.serverBuilder().authenticate(c -> AuthenticationResult.accepted("p"));
     }
 
-    private Listener listen(NioStrandServer server) throws Exception {
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+    private Listener listen(final NioStrandServer server) throws Exception {
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
         return listener;
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
     @Test
     void closedIsNotDoneBeforeCloseAndCompletesAfterTheListeningSocketIsReleased() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(fixture).handler(r -> {}).build());
-        int port = ((InetSocketAddress) listener.localAddress()).getPort();
+        final AppFixture fixture = track(AppFixture.plain());
+        final Listener listener =
+                listen(acceptingServer(fixture).handler(r -> {}).build());
+        final int port = ((InetSocketAddress) listener.localAddress()).getPort();
 
         assertThat(listener.closed().toCompletableFuture().isDone()).isFalse();
         listener.close();
@@ -69,8 +70,9 @@ class NioListenerCloseTest {
 
     @Test
     void closeIsIdempotentAndClosedKeepsTheSameCompletion() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(fixture).handler(r -> {}).build());
+        final AppFixture fixture = track(AppFixture.plain());
+        final Listener listener =
+                listen(acceptingServer(fixture).handler(r -> {}).build());
 
         listener.close();
         listener.close();
@@ -82,31 +84,31 @@ class NioListenerCloseTest {
 
     @Test
     void registeredActiveConnectionsSurviveListenerCloseAndClosedDoesNotWaitForThem() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(server)
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final Listener listener = listen(acceptingServer(server)
                 .handler(request -> request.respond(Status.OK, bytes("still")))
                 .build());
-        NioStrandClient client = clientFixture.clientBuilder().build();
-        NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NioStrandClient client = clientFixture.clientBuilder().build();
+        final NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         closeables.add(connection::abort);
 
         listener.close();
         AppFixture.get(listener.closed());
 
         assertThat(connection.closed().isDone()).isFalse();
-        RequestResult result = clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("q")));
+        final RequestResult result = clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("q")));
         assertThat(result.status()).isEqualTo(Status.OK);
         assertThat(new String(result.payload(), StandardCharsets.UTF_8)).isEqualTo("still");
     }
 
     @Test
     void aConnectionStillPreparingWhenTheListenerClosesIsKept() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch authStarted = new CountDownLatch(1);
-        CompletableFuture<Void> finishAuth = new CompletableFuture<>();
-        Listener listener = listen(server.serverBuilder()
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CountDownLatch authStarted = new CountDownLatch(1);
+        final CompletableFuture<Void> finishAuth = new CompletableFuture<>();
+        final Listener listener = listen(server.serverBuilder()
                 .authenticate(c -> {
                     authStarted.countDown();
                     finishAuth.get(30, TimeUnit.SECONDS);
@@ -114,8 +116,8 @@ class NioListenerCloseTest {
                 })
                 .handler(r -> {})
                 .build());
-        NioStrandClient client = clientFixture.clientBuilder().build();
-        CompletableFuture<NioStrandConnection> connecting =
+        final NioStrandClient client = clientFixture.clientBuilder().build();
+        final CompletableFuture<NioStrandConnection> connecting =
                 client.connect(AppFixture.loopback(listener)).toCompletableFuture();
         assertThat(authStarted.await(15, TimeUnit.SECONDS)).isTrue();
 
@@ -124,19 +126,20 @@ class NioListenerCloseTest {
         assertThat(connecting.isDone()).isFalse();
         finishAuth.complete(null);
 
-        NioStrandConnection connection = connecting.get(15, TimeUnit.SECONDS);
+        final NioStrandConnection connection = connecting.get(15, TimeUnit.SECONDS);
         closeables.add(connection::abort);
         assertThat(connection.closed().isDone()).isFalse();
     }
 
     @Test
     void aNewConnectionAfterCloseIsNotAccepted() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        Listener listener = listen(acceptingServer(server).handler(r -> {}).build());
+        final AppFixture server = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final Listener listener =
+                listen(acceptingServer(server).handler(r -> {}).build());
         listener.close();
         AppFixture.get(listener.closed());
-        NioStrandClient client = clientFixture.clientBuilder().build();
+        final NioStrandClient client = clientFixture.clientBuilder().build();
 
         assertThatThrownBy(() -> AppFixture.get(client.connect(AppFixture.loopback(listener))))
                 .isInstanceOf(ExecutionException.class)
@@ -145,13 +148,13 @@ class NioListenerCloseTest {
 
     @Test
     void closedWaitsForTheRacingAcceptedSocketToBeCleanedUp() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        CountDownLatch inAdmit = new CountDownLatch(1);
-        CountDownLatch finishAdmit = new CountDownLatch(1);
-        ServerSocketChannel server = ServerSocketChannel.open();
+        final AppFixture fixture = track(AppFixture.plain());
+        final CountDownLatch inAdmit = new CountDownLatch(1);
+        final CountDownLatch finishAdmit = new CountDownLatch(1);
+        final ServerSocketChannel server = ServerSocketChannel.open();
         closeables.add(server::close);
         server.bind(AppFixture.anyLoopback());
-        Listener listener = new Listener(
+        final Listener listener = new Listener(
                 server,
                 server.getLocalAddress(),
                 accepted -> {
@@ -166,7 +169,7 @@ class NioListenerCloseTest {
                 fixture.executor,
                 TimeUnit.SECONDS.toNanos(5));
         closeables.add(listener::close);
-        SocketChannel client = SocketChannel.open(server.getLocalAddress());
+        final SocketChannel client = SocketChannel.open(server.getLocalAddress());
         closeables.add(client::close);
         assertThat(inAdmit.await(15, TimeUnit.SECONDS)).isTrue();
 

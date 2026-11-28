@@ -38,11 +38,11 @@ public final class TestTls {
         if (server != null) {
             return;
         }
-        Path dir = Files.createTempDirectory("strand-tls");
-        Path store = dir.resolve("ks.p12");
-        String keytool = java.nio.file.Paths.get(System.getProperty("java.home"), "bin", "keytool")
+        final Path dir = Files.createTempDirectory("strand-tls");
+        final Path store = dir.resolve("ks.p12");
+        final String keytool = java.nio.file.Paths.get(System.getProperty("java.home"), "bin", "keytool")
                 .toString();
-        Process process = new ProcessBuilder(Arrays.asList(
+        final Process process = new ProcessBuilder(Arrays.asList(
                         keytool,
                         "-genkeypair",
                         "-alias",
@@ -70,19 +70,19 @@ public final class TestTls {
         if (!process.waitFor(60, TimeUnit.SECONDS) || process.exitValue() != 0) {
             throw new IOException("keytool 실패");
         }
-        KeyStore keyStore = KeyStore.getInstance("PKCS12");
+        final KeyStore keyStore = KeyStore.getInstance("PKCS12");
         try (InputStream in = Files.newInputStream(store)) {
             keyStore.load(in, PASSWORD);
         }
-        KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        final KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         keys.init(keyStore, PASSWORD);
-        TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        final TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         trust.init(keyStore);
-        SSLContext serverContext = SSLContext.getInstance("TLS");
+        final SSLContext serverContext = SSLContext.getInstance("TLS");
         serverContext.init(keys.getKeyManagers(), null, null);
-        SSLContext clientContext = SSLContext.getInstance("TLS");
+        final SSLContext clientContext = SSLContext.getInstance("TLS");
         clientContext.init(null, trust.getTrustManagers(), null);
-        SSLContext strangerContext = SSLContext.getInstance("TLS");
+        final SSLContext strangerContext = SSLContext.getInstance("TLS");
         strangerContext.init(null, null, null);
         server = serverContext;
         client = clientContext;

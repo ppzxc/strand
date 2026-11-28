@@ -9,7 +9,7 @@ final class ConnectAttemptState {
     private @Nullable ConnectionEngine engine;
 
     boolean cancel() {
-        ConnectionEngine target;
+        final ConnectionEngine target;
         synchronized (this) {
             if (confirmed) {
                 return false;
@@ -30,8 +30,8 @@ final class ConnectAttemptState {
         return true;
     }
 
-    void bind(ConnectionEngine value) {
-        boolean pending;
+    void bind(final ConnectionEngine value) {
+        final boolean pending;
         synchronized (this) {
             engine = value;
             pending = cancelRequested;
@@ -49,7 +49,7 @@ final class ConnectAttemptState {
         confirmed = true;
     }
 
-    void registerAbort(@Nullable Runnable abort) {
+    void registerAbort(final @Nullable Runnable abort) {
         synchronized (this) {
             inProgress = abort;
             if (abort != null && cancelRequested) {

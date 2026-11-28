@@ -18,7 +18,7 @@ public final class NioStrandConnection {
     private volatile @Nullable AuthenticatedPeer peer;
     private volatile OptionalLong credentialLifetime = OptionalLong.empty();
 
-    NioStrandConnection(ConnectionParams params) {
+    NioStrandConnection(final ConnectionParams params) {
         this.remoteAddress = params.remoteAddress;
         this.engine = new ConnectionEngine(this, params);
     }
@@ -27,11 +27,11 @@ public final class NioStrandConnection {
         engine.start();
     }
 
-    public RequestHandle request(Request request) {
+    public RequestHandle request(final Request request) {
         return engine.request(Objects.requireNonNull(request, "request"), RequestOptions.noDeadline());
     }
 
-    public RequestHandle request(Request request, RequestOptions options) {
+    public RequestHandle request(final Request request, final RequestOptions options) {
         return engine.request(Objects.requireNonNull(request, "request"), Objects.requireNonNull(options, "options"));
     }
 
@@ -72,7 +72,7 @@ public final class NioStrandConnection {
         return remoteAddress;
     }
 
-    public ResourceUsage resourceUsage(Resource resource) {
+    public ResourceUsage resourceUsage(final Resource resource) {
         return engine.usage(resource);
     }
 
@@ -84,11 +84,11 @@ public final class NioStrandConnection {
         engine.shutdownAbort();
     }
 
-    void announcedCredentialLifetime(OptionalLong value) {
+    void announcedCredentialLifetime(final OptionalLong value) {
         this.credentialLifetime = value;
     }
 
-    void authenticated(AuthenticatedPeer value) {
+    void authenticated(final AuthenticatedPeer value) {
         this.peer = value;
     }
 }

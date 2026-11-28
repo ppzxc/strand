@@ -11,14 +11,14 @@ final class StageCompletion {
     private static final class Supervisor {
         static final ScheduledThreadPoolExecutor INSTANCE = create();
         static final Executor COMPLETIONS = Executors.newCachedThreadPool(task -> {
-            Thread thread = new Thread(task, "strand-nio-stage-completion");
+            final Thread thread = new Thread(task, "strand-nio-stage-completion");
             thread.setDaemon(true);
             return thread;
         });
 
         private static ScheduledThreadPoolExecutor create() {
-            ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1, task -> {
-                Thread thread = new Thread(task, "strand-nio-stage-supervisor");
+            final ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1, task -> {
+                final Thread thread = new Thread(task, "strand-nio-stage-supervisor");
                 thread.setDaemon(true);
                 return thread;
             });
@@ -29,14 +29,14 @@ final class StageCompletion {
 
     private StageCompletion() {}
 
-    static void complete(Executor executor, Runnable completion, long fallbackNanos) {
-        AtomicBoolean claimed = new AtomicBoolean();
-        Runnable once = () -> {
+    static void complete(final Executor executor, final Runnable completion, final long fallbackNanos) {
+        final AtomicBoolean claimed = new AtomicBoolean();
+        final Runnable once = () -> {
             if (claimed.compareAndSet(false, true)) {
                 completion.run();
             }
         };
-        ScheduledFuture<?> fallback = Supervisor.INSTANCE.schedule(
+        final ScheduledFuture<?> fallback = Supervisor.INSTANCE.schedule(
                 () -> Supervisor.COMPLETIONS.execute(once), fallbackNanos, TimeUnit.NANOSECONDS);
         try {
             executor.execute(() -> {

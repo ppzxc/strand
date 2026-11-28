@@ -16,7 +16,10 @@ final class PassageFactory {
     private PassageFactory() {}
 
     static Passage open(
-            SocketChannel channel, @Nullable SSLContext context, @Nullable String clientHost, int clientPort)
+            final SocketChannel channel,
+            final @Nullable SSLContext context,
+            final @Nullable String clientHost,
+            final int clientPort)
             throws IOException {
         TcpPassage tcp = null;
         try {
@@ -24,9 +27,9 @@ final class PassageFactory {
                 tcp = TcpPassage.of(channel);
                 return tcp;
             }
-            TlsSizes sizes = TlsSizes.of(context);
+            final TlsSizes sizes = TlsSizes.of(context);
             tcp = TcpPassage.of(channel, sizes.packetBufferSize());
-            SSLEngine engine = clientHost == null
+            final SSLEngine engine = clientHost == null
                     ? TlsEngines.server(context)
                     : TlsEngines.client(context, clientHost, clientPort);
             return new TlsPassage(tcp, engine, sizes);
@@ -40,7 +43,7 @@ final class PassageFactory {
         }
     }
 
-    static void closeQuietly(SocketChannel channel) {
+    static void closeQuietly(final SocketChannel channel) {
         try {
             channel.close();
         } catch (IOException ignored) {

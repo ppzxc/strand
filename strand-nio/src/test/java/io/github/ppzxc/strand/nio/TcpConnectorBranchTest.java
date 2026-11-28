@@ -40,27 +40,28 @@ class TcpConnectorBranchTest {
     private final ConnectionBudgets budgets = owner.newConnection(fixture.limits);
     private final ConnectAttemptState state = new ConnectAttemptState();
 
-    private TcpConnector connector(InetSocketAddress address, TcpConnector.Resolver resolver, LongSupplier clock) {
+    private TcpConnector connector(
+            final InetSocketAddress address, final TcpConnector.Resolver resolver, final LongSupplier clock) {
         return new TcpConnector(
                 budgets, address, null, resolver, fixture.executor, state, new PreparationBytes(budgets), clock);
     }
 
-    private static InetSocketAddress unresolved(int port) {
+    private static InetSocketAddress unresolved(final int port) {
         return InetSocketAddress.createUnresolved("name.invalid", port);
     }
 
     @Test
     void anEmptyResolutionFailsAsUnknownHost() {
-        TcpConnector connector = connector(unresolved(1), host -> new InetAddress[0], System::nanoTime);
+        final TcpConnector connector = connector(unresolved(1), host -> new InetAddress[0], System::nanoTime);
 
         assertThatThrownBy(() -> connector.open(10 * SECOND)).isInstanceOf(UnknownHostException.class);
     }
 
     @Test
     void aFailedTargetFallsThroughToTheNextAndThenReportsTheLastFailure() throws Exception {
-        int port = closedPort();
-        InetAddress loopback = InetAddress.getLoopbackAddress();
-        TcpConnector connector =
+        final int port = closedPort();
+        final InetAddress loopback = InetAddress.getLoopbackAddress();
+        final TcpConnector connector =
                 connector(unresolved(port), host -> new InetAddress[] {loopback, loopback}, System::nanoTime);
 
         assertThatThrownBy(() -> connector.open(10 * SECOND)).isInstanceOf(IOException.class);
@@ -69,8 +70,8 @@ class TcpConnectorBranchTest {
 
     @Test
     void aFailureAfterACancelIsRethrownInsteadOfBeingRememberedForTheNextTarget() throws Exception {
-        InetAddress loopback = InetAddress.getLoopbackAddress();
-        TcpConnector connector =
+        final InetAddress loopback = InetAddress.getLoopbackAddress();
+        final TcpConnector connector =
                 connector(new InetSocketAddress(loopback, closedPort()), host -> new InetAddress[0], System::nanoTime);
 
         assertThat(state.cancel()).isTrue();
@@ -80,9 +81,9 @@ class TcpConnectorBranchTest {
 
     @Test
     void anExhaustedResolveSlotFailsWithResourceExhausted() {
-        long limit = owner.usage(Resource.RESOLVE_TASKS).limit();
+        final long limit = owner.usage(Resource.RESOLVE_TASKS).limit();
         assertThat(owner.tryReserve(Resource.RESOLVE_TASKS, limit)).isTrue();
-        TcpConnector connector = connector(unresolved(1), host -> new InetAddress[0], System::nanoTime);
+        final TcpConnector connector = connector(unresolved(1), host -> new InetAddress[0], System::nanoTime);
 
         assertThatThrownBy(() -> connector.open(10 * SECOND))
                 .isInstanceOf(IOException.class)
@@ -91,18 +92,18 @@ class TcpConnectorBranchTest {
 
     @Test
     void aDeadlinePassedWhileWaitingForResolutionTimesOutWithoutWaiting() {
-        AtomicLong calls = new AtomicLong();
+        final AtomicLong calls = new AtomicLong();
 
-        LongSupplier clock = () -> calls.getAndIncrement() == 0 ? 0 : 100 * SECOND;
-        TcpConnector connector = connector(unresolved(1), host -> new InetAddress[0], clock);
+        final LongSupplier clock = () -> calls.getAndIncrement() == 0 ? 0 : 100 * SECOND;
+        final TcpConnector connector = connector(unresolved(1), host -> new InetAddress[0], clock);
 
         assertThatThrownBy(() -> connector.open(SECOND)).isInstanceOf(SocketTimeoutException.class);
     }
 
     @Test
     void aRuntimeFailureOfTheResolverSurfacesUnchanged() {
-        IllegalStateException failure = new IllegalStateException("해석 실패");
-        TcpConnector connector = connector(
+        final IllegalStateException failure = new IllegalStateException("해석 실패");
+        final TcpConnector connector = connector(
                 unresolved(1),
                 host -> {
                     throw failure;
@@ -114,8 +115,8 @@ class TcpConnectorBranchTest {
 
     @Test
     void anErrorFromTheResolverSurfacesUnchanged() {
-        AssertionError failure = new AssertionError("해석 오류");
-        TcpConnector connector = connector(
+        final AssertionError failure = new AssertionError("해석 오류");
+        final TcpConnector connector = connector(
                 unresolved(1),
                 host -> {
                     throw failure;
@@ -127,8 +128,8 @@ class TcpConnectorBranchTest {
 
     @Test
     void aCheckedFailureOfTheResolverIsWrappedInAnIoException() {
-        Exception failure = new TimeoutException("해석 지연");
-        TcpConnector connector = connector(
+        final Exception failure = new TimeoutException("해석 지연");
+        final TcpConnector connector = connector(
                 unresolved(1),
                 host -> {
                     TcpConnectorBranchTest.<RuntimeException>sneakyThrow(failure);
@@ -142,7 +143,7 @@ class TcpConnectorBranchTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends Throwable> void sneakyThrow(Throwable failure) throws T {
+    private static <T extends Throwable> void sneakyThrow(final Throwable failure) throws T {
         throw (T) failure;
     }
 }

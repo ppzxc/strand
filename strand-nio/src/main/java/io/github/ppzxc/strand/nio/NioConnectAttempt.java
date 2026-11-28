@@ -9,7 +9,9 @@ public final class NioConnectAttempt {
     private final ConnectAttemptState state;
 
     NioConnectAttempt(
-            CompletionStage<NioStrandConnection> result, CompletableFuture<Void> released, ConnectAttemptState state) {
+            final CompletionStage<NioStrandConnection> result,
+            final CompletableFuture<Void> released,
+            final ConnectAttemptState state) {
         this.result = result;
         this.released = released;
         this.state = state;

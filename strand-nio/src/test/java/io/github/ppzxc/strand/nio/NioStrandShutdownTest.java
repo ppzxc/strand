@@ -40,22 +40,22 @@ class NioStrandShutdownTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
 
-    private AppFixture track(AppFixture fixture) {
+    private AppFixture track(final AppFixture fixture) {
         closeables.add(fixture);
         return fixture;
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    private static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static void awaitTrue(final BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
@@ -64,25 +64,25 @@ class NioStrandShutdownTest {
         }
     }
 
-    private static boolean done(CompletionStage<?> stage) {
+    private static boolean done(final CompletionStage<?> stage) {
         return stage.toCompletableFuture().isDone();
     }
 
-    private NioStrandServer.Builder server(AppFixture fixture, Duration grace, Duration deadline) {
+    private NioStrandServer.Builder server(final AppFixture fixture, final Duration grace, final Duration deadline) {
         return fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .shutdownGrace(grace)
                 .shutdownDeadline(deadline);
     }
 
-    private Listener listen(NioStrandServer server) throws Exception {
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+    private Listener listen(final NioStrandServer server) throws Exception {
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
         return listener;
     }
 
-    private NioStrandConnection connect(NioStrandClient client, Listener listener) throws Exception {
-        NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+    private NioStrandConnection connect(final NioStrandClient client, final Listener listener) throws Exception {
+        final NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         closeables.add(connection::abort);
         return connection;
     }
@@ -95,34 +95,35 @@ class NioStrandShutdownTest {
             return System.nanoTime() + skew.get();
         }
 
-        void advance(Duration duration) {
+        void advance(final Duration duration) {
             skew.addAndGet(duration.toNanos());
         }
     }
 
     @Test
     void shutdownStopsIntakeClosesListenersAndConnectionsAndCompletesOnlyAfterTheRealCleanup() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
-        NioStrandServer server = server(serverFixture, Duration.ofSeconds(5), Duration.ofSeconds(10))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
+        final NioStrandServer server = server(serverFixture, Duration.ofSeconds(5), Duration.ofSeconds(10))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> request.respond(Status.OK, bytes("ok")));
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection clientSide = connect(clientFixture.clientBuilder().build(), listener);
-        NioStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
+        final Listener listener = listen(server);
+        final NioStrandConnection clientSide =
+                connect(clientFixture.clientBuilder().build(), listener);
+        final NioStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
         assertThat(server.shutdownResult().isDone()).isFalse();
         assertThat(done(server.resourcesTerminated())).isFalse();
 
-        CompletionStage<Void> stopped = server.shutdown();
+        final CompletionStage<Void> stopped = server.shutdown();
         AppFixture.get(stopped);
 
         AppFixture.get(listener.closed());
         assertThat(done(listener.closed())).isTrue();
-        CloseNotice notice = serverFixture.result(serverSide.closed());
+        final CloseNotice notice = serverFixture.result(serverSide.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).hasValue(CloseNotice.Sender.LOCAL);
         assertThat(clientFixture.result(clientSide.closed()).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
@@ -137,20 +138,20 @@ class NioStrandShutdownTest {
 
     @Test
     void afterShutdownNoNewListenerOrConnectionIsAccepted() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = clientFixture.clientBuilder().build();
+        final Listener listener = listen(server);
+        final NioStrandClient client = clientFixture.clientBuilder().build();
         AppFixture.get(server.shutdown());
         AppFixture.get(client.shutdown());
 
         assertThatThrownBy(() -> AppFixture.get(server.listen(AppFixture.anyLoopback())))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(IllegalStateException.class);
-        NioConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NioConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
         assertThatThrownBy(() -> AppFixture.get(attempt.result()))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(PreparationFailedException.class);
@@ -161,11 +162,11 @@ class NioStrandShutdownTest {
 
     @Test
     void clientShutdownCancelsInFlightAttemptsAndClosesEstablishedConnections() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch authEntered = new CountDownLatch(1);
-        CompletableFuture<Void> releaseAuth = new CompletableFuture<>();
-        NioStrandServer server = serverFixture
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CountDownLatch authEntered = new CountDownLatch(1);
+        final CompletableFuture<Void> releaseAuth = new CompletableFuture<>();
+        final NioStrandServer server = serverFixture
                 .serverBuilder()
                 .authenticate(c -> {
                     authEntered.countDown();
@@ -174,9 +175,9 @@ class NioStrandShutdownTest {
                 })
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = clientFixture.clientBuilder().build();
-        NioConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final Listener listener = listen(server);
+        final NioStrandClient client = clientFixture.clientBuilder().build();
+        final NioConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
         assertThat(authEntered.await(15, TimeUnit.SECONDS)).isTrue();
 
         AppFixture.get(client.shutdown());
@@ -193,28 +194,28 @@ class NioStrandShutdownTest {
 
     @Test
     void connectionsWithPendingWorkAreAbortedWhenTheGraceExpires() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
-        NioStrandServer server = server(serverFixture, Duration.ofMillis(300), Duration.ofSeconds(30))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
+        final NioStrandServer server = server(serverFixture, Duration.ofMillis(300), Duration.ofSeconds(30))
                 .handlerFactory(c -> {
                     serverSide.complete(c);
                     return PreparedHandler.of(r -> {});
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection client =
+        final Listener listener = listen(server);
+        final NioStrandConnection client =
                 connect(clientFixture.clientBuilder().handler(r -> {}).build(), listener);
 
-        NioStrandConnection accepted = serverSide.get(15, TimeUnit.SECONDS);
-        RequestHandle pending = accepted.request(Request.of(TYPE, bytes("never answered")));
-        long start = System.nanoTime();
+        final NioStrandConnection accepted = serverSide.get(15, TimeUnit.SECONDS);
+        final RequestHandle pending = accepted.request(Request.of(TYPE, bytes("never answered")));
+        final long start = System.nanoTime();
 
         AppFixture.get(server.shutdown());
 
         assertThat(System.nanoTime() - start)
                 .isGreaterThanOrEqualTo(Duration.ofMillis(300).toNanos());
-        RequestResult outcome = serverFixture.result(pending.result());
+        final RequestResult outcome = serverFixture.result(pending.result());
         assertThat(outcome.status()).isEqualTo(Status.UNAVAILABLE);
         assertThat(outcome.certainty()).isNotEqualTo(Certainty.RESPONSE);
         assertThat(serverFixture.result(accepted.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
@@ -224,33 +225,34 @@ class NioStrandShutdownTest {
 
     @Test
     void repeatedShutdownReturnsTheSameOutcomeAndNeverExtendsTheDeadline() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        SkewClock clock = new SkewClock();
-        CountDownLatch handling = new CountDownLatch(1);
-        CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
-        NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(3))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final SkewClock clock = new SkewClock();
+        final CountDownLatch handling = new CountDownLatch(1);
+        final CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
+        final NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(3))
                 .nanoClock(clock)
                 .handler(request -> {
                     handling.countDown();
                     releaseHandler.get(60, TimeUnit.SECONDS);
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(clientFixture.clientBuilder().build(), listener);
+        final Listener listener = listen(server);
+        final NioStrandConnection connection =
+                connect(clientFixture.clientBuilder().build(), listener);
         clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("hold")), true);
         assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
 
-        CompletionStage<Void> first = server.shutdown();
+        final CompletionStage<Void> first = server.shutdown();
         clock.advance(Duration.ofSeconds(2));
-        CompletionStage<Void> second = server.shutdown();
+        final CompletionStage<Void> second = server.shutdown();
         assertThat(server.shutdownResult().isDone()).isFalse();
 
         clock.advance(Duration.ofMillis(1500));
         server.shutdown();
         awaitTrue(() -> server.shutdownResult().isDone());
 
-        ShutdownResult result = server.shutdownResult().resultNow();
+        final ShutdownResult result = server.shutdownResult().resultNow();
         assertThat(result.kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
         awaitTrue(() -> done(first) && done(second));
         assertThat(first.toCompletableFuture()).isCompletedExceptionally();
@@ -262,30 +264,31 @@ class NioStrandShutdownTest {
 
     @Test
     void aMissedDeadlineIsKeptWithTheRemainingResourcesAndNeverTurnsIntoSuccess() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch handling = new CountDownLatch(1);
-        CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
-        NioStrandServer server = server(serverFixture, Duration.ofMillis(100), Duration.ofMillis(500))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CountDownLatch handling = new CountDownLatch(1);
+        final CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
+        final NioStrandServer server = server(serverFixture, Duration.ofMillis(100), Duration.ofMillis(500))
                 .handler(request -> {
                     handling.countDown();
                     releaseHandler.get(60, TimeUnit.SECONDS);
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(clientFixture.clientBuilder().build(), listener);
+        final Listener listener = listen(server);
+        final NioStrandConnection connection =
+                connect(clientFixture.clientBuilder().build(), listener);
         clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("hold")), true);
         assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
 
-        CompletionStage<Void> stopped = server.shutdown();
+        final CompletionStage<Void> stopped = server.shutdown();
 
         assertThatThrownBy(() -> AppFixture.get(stopped))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(ShutdownDeadlineExceededException.class);
-        ShutdownResult result = server.shutdownResult().resultNow();
+        final ShutdownResult result = server.shutdownResult().resultNow();
         assertThat(result.kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
         assertThat(result.remainingResources()).containsEntry(Resource.HANDLER_TASKS, 1L);
-        Throwable cause;
+        final Throwable cause;
         try {
             AppFixture.get(stopped);
             throw new AssertionError("기한 초과여야 한다");
@@ -305,22 +308,22 @@ class NioStrandShutdownTest {
 
     @Test
     void resourcesTerminatedWaitsUntilTheAppClaimsAnUnreleasedResult() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch factoryEntered = new CountDownLatch(1);
-        CountDownLatch releaseFactory = new CountDownLatch(1);
-        AtomicInteger disposals = new AtomicInteger();
-        NioStrandServer server = server(serverFixture, Duration.ofMillis(100), Duration.ofMillis(500))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CountDownLatch factoryEntered = new CountDownLatch(1);
+        final CountDownLatch releaseFactory = new CountDownLatch(1);
+        final AtomicInteger disposals = new AtomicInteger();
+        final NioStrandServer server = server(serverFixture, Duration.ofMillis(100), Duration.ofMillis(500))
                 .handlerFactory(connection -> {
                     factoryEntered.countDown();
                     releaseFactory.await();
                     return PreparedHandler.of(r -> {}, disposals::incrementAndGet);
                 })
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
         clientFixture.clientBuilder().build().connectAttempt(AppFixture.loopback(listener));
         assertThat(factoryEntered.await(15, TimeUnit.SECONDS)).isTrue();
-        CompletionStage<Void> stopped = server.shutdown();
+        final CompletionStage<Void> stopped = server.shutdown();
         awaitTrue(() -> server.shutdownResult().isDone());
         serverFixture.executor.rejecting = true;
         releaseFactory.countDown();
@@ -328,7 +331,8 @@ class NioStrandShutdownTest {
 
         assertThat(done(server.resourcesTerminated())).isFalse();
         assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
-        Optional<PreparedHandler> owned = server.unreleasedHandlers().get(0).claim();
+        final Optional<PreparedHandler> owned =
+                server.unreleasedHandlers().get(0).claim();
         assertThat(owned).isPresent();
 
         AppFixture.get(server.resourcesTerminated());
@@ -340,14 +344,14 @@ class NioStrandShutdownTest {
 
     @Test
     void shutdownOutcomesAreRetainedEvenWhenTheAppExecutorRejectsNotifications() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
         serverFixture.executor.rejecting = true;
 
-        CompletionStage<Void> stopped = server.shutdown();
+        final CompletionStage<Void> stopped = server.shutdown();
 
         AppFixture.get(stopped);
         AppFixture.get(server.resourcesTerminated());
@@ -357,22 +361,22 @@ class NioStrandShutdownTest {
 
     @Test
     void anExecutorThatAcceptsButNeverRunsTasksStillLetsEveryShutdownStageFinishAfterTheDeadline() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        NioStrandServer server = server(serverFixture, Duration.ofMillis(100), Duration.ofMillis(300))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final NioStrandServer server = server(serverFixture, Duration.ofMillis(100), Duration.ofMillis(300))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        AppFixture clientFixture = track(AppFixture.plain());
-        NioStrandClient client = clientFixture
+        final Listener listener = listen(server);
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NioStrandClient client = clientFixture
                 .clientBuilder()
                 .shutdownGrace(Duration.ofMillis(100))
                 .shutdownDeadline(Duration.ofMillis(300))
                 .build();
-        NioConnectAttempt attempt = client.connectAttempt(new InetSocketAddress("127.0.0.1", 1));
+        final NioConnectAttempt attempt = client.connectAttempt(new InetSocketAddress("127.0.0.1", 1));
         serverFixture.executor.swallowing = true;
         clientFixture.executor.swallowing = true;
 
-        CompletionStage<Void> stopped = server.shutdown();
+        final CompletionStage<Void> stopped = server.shutdown();
 
         AppFixture.get(stopped);
         AppFixture.get(server.resourcesTerminated());
@@ -383,19 +387,19 @@ class NioStrandShutdownTest {
 
     @Test
     void aBlockedListenerShutdownCallbackDoesNotDelayAnotherListenersNotification() throws Exception {
-        AppFixture firstFixture = track(AppFixture.plain());
-        AppFixture secondFixture = track(AppFixture.plain());
-        NioStrandServer firstServer = server(firstFixture, Duration.ofMillis(50), Duration.ofMillis(100))
+        final AppFixture firstFixture = track(AppFixture.plain());
+        final AppFixture secondFixture = track(AppFixture.plain());
+        final NioStrandServer firstServer = server(firstFixture, Duration.ofMillis(50), Duration.ofMillis(100))
                 .handler(r -> {})
                 .build();
-        NioStrandServer secondServer = server(secondFixture, Duration.ofMillis(50), Duration.ofMillis(100))
+        final NioStrandServer secondServer = server(secondFixture, Duration.ofMillis(50), Duration.ofMillis(100))
                 .handler(r -> {})
                 .build();
-        Listener firstListener = listen(firstServer);
-        Listener secondListener = listen(secondServer);
-        CountDownLatch firstCallbackStarted = new CountDownLatch(1);
-        CountDownLatch releaseFirstCallback = new CountDownLatch(1);
-        CountDownLatch secondCallbackCompleted = new CountDownLatch(1);
+        final Listener firstListener = listen(firstServer);
+        final Listener secondListener = listen(secondServer);
+        final CountDownLatch firstCallbackStarted = new CountDownLatch(1);
+        final CountDownLatch releaseFirstCallback = new CountDownLatch(1);
+        final CountDownLatch secondCallbackCompleted = new CountDownLatch(1);
         firstListener.closed().thenRun(() -> {
             firstCallbackStarted.countDown();
             try {
@@ -420,12 +424,12 @@ class NioStrandShutdownTest {
 
     @Test
     void shutdownStagesCompleteOnTheAppExecutorWhenItRunsTasks() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        NioStrandServer server = server(fixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+        final AppFixture fixture = track(AppFixture.plain());
+        final NioStrandServer server = server(fixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        List<String> threads = new CopyOnWriteArrayList<>();
+        final Listener listener = listen(server);
+        final List<String> threads = new CopyOnWriteArrayList<>();
 
         server.resourcesTerminated()
                 .thenRun(() -> threads.add(Thread.currentThread().getName()));
@@ -438,10 +442,10 @@ class NioStrandShutdownTest {
 
     @Test
     void resourcesTerminatedDoesNotWaitForABlockingShutdownCallback() throws Exception {
-        AppFixture fixture = track(AppFixture.plain());
-        ExecutorService appExecutor = Executors.newSingleThreadExecutor();
+        final AppFixture fixture = track(AppFixture.plain());
+        final ExecutorService appExecutor = Executors.newSingleThreadExecutor();
         closeables.add(() -> appExecutor.shutdownNow());
-        NioStrandServer server = fixture.serverBuilder()
+        final NioStrandServer server = fixture.serverBuilder()
                 .executor(appExecutor)
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
@@ -449,10 +453,10 @@ class NioStrandShutdownTest {
                 .shutdownDeadline(Duration.ofMillis(300))
                 .build();
         listen(server);
-        CountDownLatch callbackEntered = new CountDownLatch(1);
-        CountDownLatch releaseCallback = new CountDownLatch(1);
-        CountDownLatch executorHeld = new CountDownLatch(1);
-        CountDownLatch releaseExecutor = new CountDownLatch(1);
+        final CountDownLatch callbackEntered = new CountDownLatch(1);
+        final CountDownLatch releaseCallback = new CountDownLatch(1);
+        final CountDownLatch executorHeld = new CountDownLatch(1);
+        final CountDownLatch releaseExecutor = new CountDownLatch(1);
         appExecutor.execute(() -> {
             executorHeld.countDown();
             try {
@@ -482,22 +486,22 @@ class NioStrandShutdownTest {
 
     @Test
     void theServerShutdownStageCompletesOnTheAppExecutorWhenItRunsTasks() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
-        NioStrandServer server = server(serverFixture, Duration.ofMillis(300), Duration.ofSeconds(30))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
+        final NioStrandServer server = server(serverFixture, Duration.ofMillis(300), Duration.ofSeconds(30))
                 .handlerFactory(c -> {
                     serverSide.complete(c);
                     return PreparedHandler.of(r -> {});
                 })
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
         connect(clientFixture.clientBuilder().handler(r -> {}).build(), listener);
 
         serverSide.get(15, TimeUnit.SECONDS).request(Request.of(TYPE, bytes("never answered")));
-        List<String> threads = new CopyOnWriteArrayList<>();
+        final List<String> threads = new CopyOnWriteArrayList<>();
 
-        CompletionStage<Void> stopped = server.shutdown();
+        final CompletionStage<Void> stopped = server.shutdown();
         assertThat(done(stopped)).isFalse();
         stopped.thenRun(() -> threads.add(Thread.currentThread().getName()));
 
@@ -508,27 +512,27 @@ class NioStrandShutdownTest {
 
     @Test
     void theClientShutdownStageCompletesOnTheAppExecutorWhenItRunsTasks() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
-        NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(30))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
+        final NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(30))
                 .handlerFactory(c -> {
                     serverSide.complete(c);
                     return PreparedHandler.of(r -> {});
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = clientFixture
+        final Listener listener = listen(server);
+        final NioStrandClient client = clientFixture
                 .clientBuilder()
                 .shutdownGrace(Duration.ofMillis(300))
                 .shutdownDeadline(Duration.ofSeconds(30))
                 .handler(r -> {})
                 .build();
-        NioStrandConnection connection = connect(client, listener);
+        final NioStrandConnection connection = connect(client, listener);
         connection.request(Request.of(TYPE, bytes("never answered")));
-        List<String> threads = new CopyOnWriteArrayList<>();
+        final List<String> threads = new CopyOnWriteArrayList<>();
 
-        CompletionStage<Void> stopped = client.shutdown();
+        final CompletionStage<Void> stopped = client.shutdown();
         assertThat(done(stopped)).isFalse();
         stopped.thenRun(() -> threads.add(Thread.currentThread().getName()));
 
@@ -539,16 +543,16 @@ class NioStrandShutdownTest {
 
     @Test
     void transportReleasedCompletesOnTheAppExecutorWhenItRunsTasks() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = clientFixture.clientBuilder().build();
-        List<String> threads = new CopyOnWriteArrayList<>();
+        final Listener listener = listen(server);
+        final NioStrandClient client = clientFixture.clientBuilder().build();
+        final List<String> threads = new CopyOnWriteArrayList<>();
 
-        NioConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NioConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
         attempt.transportReleased()
                 .thenRun(() -> threads.add(Thread.currentThread().getName()));
 
@@ -559,12 +563,12 @@ class NioStrandShutdownTest {
 
     @Test
     void closedDoesNotWaitForAHandlerThatNeverReturns() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch handling = new CountDownLatch(1);
-        CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
-        CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
-        NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CountDownLatch handling = new CountDownLatch(1);
+        final CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
+        final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
+        final NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> {
@@ -573,14 +577,15 @@ class NioStrandShutdownTest {
                     });
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection clientSide = connect(clientFixture.clientBuilder().build(), listener);
+        final Listener listener = listen(server);
+        final NioStrandConnection clientSide =
+                connect(clientFixture.clientBuilder().build(), listener);
         clientFixture.requestWhenServed(clientSide, Request.of(TYPE, bytes("hold")), true);
         assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
-        NioStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
+        final NioStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
 
         serverSide.abort();
-        CloseNotice notice = serverFixture.result(serverSide.closed());
+        final CloseNotice notice = serverFixture.result(serverSide.closed());
 
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(server.resourceUsage(Resource.HANDLER_TASKS).current()).isEqualTo(1);
@@ -591,23 +596,23 @@ class NioStrandShutdownTest {
 
     @Test
     void racingCloseAndAbortFromManyThreadsKeepOneRetainedClosedResultAndReleaseEverythingOnce() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handler(r -> r.respond(Status.OK, new byte[0]))
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = clientFixture.clientBuilder().build();
-        List<NioStrandConnection> connections = new ArrayList<>();
+        final Listener listener = listen(server);
+        final NioStrandClient client = clientFixture.clientBuilder().build();
+        final List<NioStrandConnection> connections = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             connections.add(connect(client, listener));
         }
-        CountDownLatch start = new CountDownLatch(1);
-        List<Thread> threads = new ArrayList<>();
-        for (NioStrandConnection connection : connections) {
+        final CountDownLatch start = new CountDownLatch(1);
+        final List<Thread> threads = new ArrayList<>();
+        for (final NioStrandConnection connection : connections) {
             for (int i = 0; i < 4; i++) {
-                int variant = i;
-                Thread thread = new Thread(() -> {
+                final int variant = i;
+                final Thread thread = new Thread(() -> {
                     try {
                         start.await();
                     } catch (InterruptedException e) {
@@ -626,12 +631,12 @@ class NioStrandShutdownTest {
             }
         }
         start.countDown();
-        for (Thread thread : threads) {
+        for (final Thread thread : threads) {
             thread.join(TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
         }
 
-        for (NioStrandConnection connection : connections) {
-            CloseNotice notice = clientFixture.result(connection.closed());
+        for (final NioStrandConnection connection : connections) {
+            final CloseNotice notice = clientFixture.result(connection.closed());
             assertThat(clientFixture.result(connection.closed())).isSameAs(notice);
         }
         assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
@@ -642,18 +647,19 @@ class NioStrandShutdownTest {
 
     @Test
     void shutdownCountsFromTheFirstCallEvenWhenTheGraceIsZero() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
-        NioStrandServer server = server(serverFixture, Duration.ZERO, Duration.ofSeconds(5))
+        final AppFixture serverFixture = track(AppFixture.plain());
+        final AppFixture clientFixture = track(AppFixture.plain());
+        final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
+        final NioStrandServer server = server(serverFixture, Duration.ZERO, Duration.ofSeconds(5))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(r -> {});
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection clientSide = connect(clientFixture.clientBuilder().build(), listener);
-        NioStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
+        final Listener listener = listen(server);
+        final NioStrandConnection clientSide =
+                connect(clientFixture.clientBuilder().build(), listener);
+        final NioStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
         clientSide.request(Request.of(TYPE, bytes("unanswered")));
 
         AppFixture.get(server.shutdown());

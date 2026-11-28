@@ -12,7 +12,7 @@ final class TcpLoopback {
     final SocketChannel client;
     final SocketChannel accepted;
 
-    private TcpLoopback(SocketChannel client, SocketChannel accepted) {
+    private TcpLoopback(final SocketChannel client, final SocketChannel accepted) {
         this.client = client;
         this.accepted = accepted;
     }
@@ -21,19 +21,19 @@ final class TcpLoopback {
         return open(0);
     }
 
-    static TcpLoopback open(int bufferBytes) throws IOException {
+    static TcpLoopback open(final int bufferBytes) throws IOException {
         try (ServerSocketChannel server = ServerSocketChannel.open()) {
             if (bufferBytes > 0) {
                 server.setOption(StandardSocketOptions.SO_RCVBUF, bufferBytes);
             }
             server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
-            SocketChannel client = SocketChannel.open();
+            final SocketChannel client = SocketChannel.open();
             if (bufferBytes > 0) {
                 client.setOption(StandardSocketOptions.SO_RCVBUF, bufferBytes);
                 client.setOption(StandardSocketOptions.SO_SNDBUF, bufferBytes);
             }
             client.connect(server.getLocalAddress());
-            SocketChannel accepted = server.accept();
+            final SocketChannel accepted = server.accept();
             if (bufferBytes > 0) {
                 accepted.setOption(StandardSocketOptions.SO_SNDBUF, bufferBytes);
             }

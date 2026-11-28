@@ -22,7 +22,7 @@ public final class ControlledPassage implements Passage {
     public static final class Frame {
         private final byte[] bytes;
 
-        private Frame(byte[] bytes) {
+        private Frame(final byte[] bytes) {
             this.bytes = bytes;
         }
 
@@ -50,10 +50,10 @@ public final class ControlledPassage implements Passage {
         private boolean prefaceChecked;
         private int prefaceLeft;
 
-        void append(byte[] bytes, int offset, int length) {
+        void append(final byte[] bytes, final int offset, final int length) {
             totalBytes += length;
             pending.write(bytes, offset, length);
-            byte[] buffered = pending.toByteArray();
+            final byte[] buffered = pending.toByteArray();
             int position = 0;
             if (!prefaceChecked && buffered.length >= 2) {
                 prefaceChecked = true;
@@ -62,11 +62,12 @@ public final class ControlledPassage implements Passage {
             if (!prefaceChecked) {
                 return;
             }
-            int skipped = Math.min(prefaceLeft, buffered.length);
+            final int skipped = Math.min(prefaceLeft, buffered.length);
             prefaceLeft -= skipped;
             position += skipped;
             while (prefaceLeft == 0 && buffered.length - position >= 4) {
-                int frameBytes = 4 + ByteBuffer.wrap(buffered, position, 4).getInt();
+                final int frameBytes =
+                        4 + ByteBuffer.wrap(buffered, position, 4).getInt();
                 if (buffered.length - position < frameBytes) {
                     break;
                 }
@@ -94,12 +95,13 @@ public final class ControlledPassage implements Passage {
     private int readChunkBytes = Integer.MAX_VALUE;
     private byte[] unreadChunk = new byte[0];
 
-    public ControlledPassage(Passage delegate) {
+    public ControlledPassage(final Passage delegate) {
         this.delegate = delegate;
     }
 
     @Override
-    public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
+    public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
+            throws IOException {
         if (timeoutMs == 0) {
             return recordRead(poll(waitForRead, waitForWrite));
         }
@@ -117,11 +119,11 @@ public final class ControlledPassage implements Passage {
         }
     }
 
-    private Inbound poll(boolean waitForRead, boolean waitForWrite) throws IOException {
+    private Inbound poll(final boolean waitForRead, final boolean waitForWrite) throws IOException {
         return poll(0, waitForRead, waitForWrite);
     }
 
-    private Inbound poll(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
+    private Inbound poll(final long timeoutMs, final boolean waitForRead, boolean waitForWrite) throws IOException {
         synchronized (lock) {
             if (waitForRead && unreadChunk.length > 0) {
                 return nextChunk();
@@ -131,7 +133,7 @@ public final class ControlledPassage implements Passage {
                 waitForWrite = false;
             }
         }
-        Inbound inbound = delegate.await(timeoutMs, waitForRead, waitForWrite);
+        final Inbound inbound = delegate.await(timeoutMs, waitForRead, waitForWrite);
         synchronized (lock) {
             if (inbound.kind() == Inbound.Kind.BYTES && inbound.data().length > readChunkBytes) {
                 unreadChunk = inbound.data();
@@ -142,13 +144,13 @@ public final class ControlledPassage implements Passage {
     }
 
     private Inbound nextChunk() {
-        int size = Math.min(readChunkBytes, unreadChunk.length);
-        byte[] chunk = Arrays.copyOfRange(unreadChunk, 0, size);
+        final int size = Math.min(readChunkBytes, unreadChunk.length);
+        final byte[] chunk = Arrays.copyOfRange(unreadChunk, 0, size);
         unreadChunk = Arrays.copyOfRange(unreadChunk, size, unreadChunk.length);
         return Inbound.bytes(chunk);
     }
 
-    private Inbound recordRead(Inbound inbound) {
+    private Inbound recordRead(final Inbound inbound) {
         if (inbound.kind() == Inbound.Kind.BYTES || inbound.kind() == Inbound.Kind.UNIT) {
             synchronized (lock) {
                 read.append(inbound.data(), 0, inbound.data().length);
@@ -158,7 +160,7 @@ public final class ControlledPassage implements Passage {
     }
 
     @Override
-    public int writeBytes(byte[] bytes, int offset, int length) throws IOException {
+    public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
         synchronized (lock) {
             if (deferWrites) {
 
@@ -166,7 +168,7 @@ public final class ControlledPassage implements Passage {
                 written.append(bytes, offset, length);
                 return length;
             }
-            int allowed = (int) Math.min(length, writeCapacity);
+            final int allowed = (int) Math.min(length, writeCapacity);
             if (allowed < length) {
                 blockedWrites++;
                 lock.notifyAll();
@@ -174,7 +176,7 @@ public final class ControlledPassage implements Passage {
             if (allowed == 0) {
                 return 0;
             }
-            int count = delegate.writeBytes(bytes, offset, allowed);
+            final int count = delegate.writeBytes(bytes, offset, allowed);
             if (writeCapacity != UNLIMITED) {
                 writeCapacity -= count;
             }
@@ -221,8 +223,8 @@ public final class ControlledPassage implements Passage {
     }
 
     public List<Integer> writtenFrameTypes() {
-        List<Integer> types = new ArrayList<>();
-        for (Frame frame : writtenFrames()) {
+        final List<Integer> types = new ArrayList<>();
+        for (final Frame frame : writtenFrames()) {
             types.add(frame.type());
         }
         return types;
@@ -241,19 +243,19 @@ public final class ControlledPassage implements Passage {
     }
 
     public void holdWakeups() throws InterruptedException {
-        long enteredBefore;
+        final long enteredBefore;
         synchronized (lock) {
             holdWakeups = true;
             enteredBefore = waitEntries;
         }
 
         delegate.wakeup();
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+        final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         synchronized (lock) {
             long stableUntil = 0;
             long stableEntries = -1;
             while (true) {
-                long now = System.nanoTime();
+                final long now = System.nanoTime();
                 if (waitEntries > enteredBefore && waiting) {
                     if (stableEntries != waitEntries) {
                         stableEntries = waitEntries;
@@ -288,10 +290,10 @@ public final class ControlledPassage implements Passage {
         synchronized (lock) {
             deferWrites = false;
             try {
-                for (byte[] bytes : deferred) {
+                for (final byte[] bytes : deferred) {
                     int done = 0;
                     while (done < bytes.length) {
-                        int accepted = delegate.writeBytes(bytes, done, bytes.length - done);
+                        final int accepted = delegate.writeBytes(bytes, done, bytes.length - done);
                         done += accepted;
                         if (accepted == 0) {
                             delegate.await(-1, false, true);
@@ -305,14 +307,14 @@ public final class ControlledPassage implements Passage {
         }
     }
 
-    public void writeCapacity(long bytes) {
+    public void writeCapacity(final long bytes) {
         synchronized (lock) {
             writeCapacity = bytes;
         }
         delegate.wakeup();
     }
 
-    public void addWriteCapacity(long bytes) {
+    public void addWriteCapacity(final long bytes) {
         synchronized (lock) {
             if (writeCapacity != UNLIMITED) {
                 writeCapacity = Math.min(UNLIMITED - 1, writeCapacity + bytes);
@@ -328,11 +330,11 @@ public final class ControlledPassage implements Passage {
         delegate.wakeup();
     }
 
-    public boolean awaitBlockedWrites(long atLeast) throws InterruptedException {
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+    public boolean awaitBlockedWrites(final long atLeast) throws InterruptedException {
+        final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         synchronized (lock) {
             while (blockedWrites < atLeast) {
-                long remainingMs = TimeUnit.NANOSECONDS.toMillis(limit - System.nanoTime());
+                final long remainingMs = TimeUnit.NANOSECONDS.toMillis(limit - System.nanoTime());
                 if (remainingMs <= 0) {
                     return false;
                 }
@@ -348,7 +350,7 @@ public final class ControlledPassage implements Passage {
         }
     }
 
-    public void readChunkBytes(int bytes) {
+    public void readChunkBytes(final int bytes) {
         synchronized (lock) {
             readChunkBytes = bytes;
         }

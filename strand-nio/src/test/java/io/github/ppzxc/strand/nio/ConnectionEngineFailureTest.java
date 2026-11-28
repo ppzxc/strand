@@ -55,21 +55,21 @@ class ConnectionEngineFailureTest {
         public void ready(NioStrandConnection connection) {}
 
         @Override
-        public void failed(PreparationFailure value) {
+        public void failed(final PreparationFailure value) {
             failure.complete(value);
         }
     }
 
     private NioStrandConnection connectionWith(
-            ConnectionParams.PassageOpener opener, Observed observed, OwnerBudgets[] ownerOut) {
+            final ConnectionParams.PassageOpener opener, final Observed observed, final OwnerBudgets[] ownerOut) {
         fixture = AppFixture.plain();
-        ResourceLimits limits = fixture.limits;
-        OwnerBudgets owner = new OwnerBudgets(limits);
+        final ResourceLimits limits = fixture.limits;
+        final OwnerBudgets owner = new OwnerBudgets(limits);
         ownerOut[0] = owner;
-        ConnectionBudgets budgets = owner.newConnection(limits);
-        ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
+        final ConnectionBudgets budgets = owner.newConnection(limits);
+        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
         assertThat(ConnectionEngine.admit(budgets, space)).isNull();
-        ConnectionParams params = new ConnectionParams(
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 EndpointConfig.defaults().maxConcurrentStreams(8),
                 opener,
@@ -87,20 +87,20 @@ class ConnectionEngineFailureTest {
                 null,
                 null,
                 null);
-        NioStrandConnection connection = new NioStrandConnection(params);
+        final NioStrandConnection connection = new NioStrandConnection(params);
         connection.start();
         return connection;
     }
 
     @Test
     void anUnexpectedErrorFromThePassageEndsTheConnectionAndKeepsTheCauseAsTheClosedResult() throws Exception {
-        Observed observed = new Observed();
-        OwnerBudgets[] owner = new OwnerBudgets[1];
+        final Observed observed = new Observed();
+        final OwnerBudgets[] owner = new OwnerBudgets[1];
 
-        NioStrandConnection connection = connectionWith(remaining -> new BrokenWritePassage(), observed, owner);
+        final NioStrandConnection connection = connectionWith(remaining -> new BrokenWritePassage(), observed, owner);
 
-        PreparationFailure failure = observed.failure.get(15, TimeUnit.SECONDS);
-        CloseNotice notice = fixture.result(connection.closed());
+        final PreparationFailure failure = observed.failure.get(15, TimeUnit.SECONDS);
+        final CloseNotice notice = fixture.result(connection.closed());
         assertThat(failure.cause()).isInstanceOf(UnsupportedOperationException.class);
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).containsSame(failure.cause());
@@ -110,18 +110,18 @@ class ConnectionEngineFailureTest {
 
     @Test
     void anUnexpectedErrorWhileOpeningThePassageIsAPreparationFailureAtTheCurrentStage() throws Exception {
-        Observed observed = new Observed();
-        OwnerBudgets[] owner = new OwnerBudgets[1];
-        IllegalStateException boom = new IllegalStateException("opener bug");
+        final Observed observed = new Observed();
+        final OwnerBudgets[] owner = new OwnerBudgets[1];
+        final IllegalStateException boom = new IllegalStateException("opener bug");
 
-        NioStrandConnection connection = connectionWith(
+        final NioStrandConnection connection = connectionWith(
                 remaining -> {
                     throw boom;
                 },
                 observed,
                 owner);
 
-        PreparationFailure failure = observed.failure.get(15, TimeUnit.SECONDS);
+        final PreparationFailure failure = observed.failure.get(15, TimeUnit.SECONDS);
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         assertThat(failure.cause()).isSameAs(boom);
         assertThat(fixture.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
@@ -129,10 +129,10 @@ class ConnectionEngineFailureTest {
 
     @Test
     void anIoErrorWhileOpeningThePassageIsAPreparationFailureToo() throws Exception {
-        Observed observed = new Observed();
-        OwnerBudgets[] owner = new OwnerBudgets[1];
+        final Observed observed = new Observed();
+        final OwnerBudgets[] owner = new OwnerBudgets[1];
 
-        NioStrandConnection connection = connectionWith(
+        final NioStrandConnection connection = connectionWith(
                 remaining -> {
                     throw new IOException("no route");
                 },

@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 class StageCompletionTest {
     private static final long FALLBACK_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
 
-    private static void awaitCount(AtomicInteger count, int expected) throws InterruptedException {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+    private static void awaitCount(final AtomicInteger count, final int expected) throws InterruptedException {
+        final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (count.get() != expected) {
             if (System.nanoTime() > end) {
                 throw new AssertionError("완료 횟수가 " + expected + "가 되지 않았다: " + count.get());
@@ -26,9 +26,9 @@ class StageCompletionTest {
 
     @Test
     void anExecutorTaskThatRunsAfterTheDeadlinePathAlreadyCompletedDoesNotCompleteAgain() throws Exception {
-        List<Runnable> held = new CopyOnWriteArrayList<>();
-        Executor holding = held::add;
-        AtomicInteger completions = new AtomicInteger();
+        final List<Runnable> held = new CopyOnWriteArrayList<>();
+        final Executor holding = held::add;
+        final AtomicInteger completions = new AtomicInteger();
 
         StageCompletion.complete(holding, completions::incrementAndGet, FALLBACK_NANOS);
         awaitCount(completions, 1);
@@ -39,7 +39,7 @@ class StageCompletionTest {
 
     @Test
     void anExecutorThatRunsTheTaskInTimeCompletesOnceAndTheDeadlinePathNeverFires() throws Exception {
-        AtomicInteger completions = new AtomicInteger();
+        final AtomicInteger completions = new AtomicInteger();
 
         StageCompletion.complete(Runnable::run, completions::incrementAndGet, FALLBACK_NANOS);
         Thread.sleep(TimeUnit.NANOSECONDS.toMillis(FALLBACK_NANOS) * 4);
@@ -49,11 +49,11 @@ class StageCompletionTest {
 
     @Test
     void aRejectingExecutorCompletesOffTheCallerOnceAndTheDeadlinePathNeverFires() throws Exception {
-        CountDownLatch completed = new CountDownLatch(1);
-        AtomicInteger completions = new AtomicInteger();
-        AtomicReference<Thread> completionThread = new AtomicReference<>();
-        Thread caller = Thread.currentThread();
-        Executor rejecting = task -> {
+        final CountDownLatch completed = new CountDownLatch(1);
+        final AtomicInteger completions = new AtomicInteger();
+        final AtomicReference<Thread> completionThread = new AtomicReference<>();
+        final Thread caller = Thread.currentThread();
+        final Executor rejecting = task -> {
             throw new java.util.concurrent.RejectedExecutionException();
         };
 
@@ -74,10 +74,10 @@ class StageCompletionTest {
 
     @Test
     void aBlockedFallbackCallbackDoesNotBlockAnotherFallback() throws Exception {
-        Executor holding = task -> {};
-        CountDownLatch firstStarted = new CountDownLatch(1);
-        CountDownLatch releaseFirst = new CountDownLatch(1);
-        CountDownLatch secondCompleted = new CountDownLatch(1);
+        final Executor holding = task -> {};
+        final CountDownLatch firstStarted = new CountDownLatch(1);
+        final CountDownLatch releaseFirst = new CountDownLatch(1);
+        final CountDownLatch secondCompleted = new CountDownLatch(1);
 
         StageCompletion.complete(
                 holding,

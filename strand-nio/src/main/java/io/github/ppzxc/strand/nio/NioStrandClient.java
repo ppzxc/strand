@@ -23,11 +23,11 @@ public final class NioStrandClient {
     private final OwnerShutdown lifecycle;
 
     private NioStrandClient(
-            CommonSettings.Common common,
-            EndpointConfigSource configSource,
-            @Nullable RequestHandler handler,
-            TcpConnector.Resolver resolver,
-            long credentialBytes) {
+            final CommonSettings.Common common,
+            final EndpointConfigSource configSource,
+            final @Nullable RequestHandler handler,
+            final TcpConnector.Resolver resolver,
+            final long credentialBytes) {
         this.resolver = resolver;
         this.credentialBytes = credentialBytes;
         this.common = common;
@@ -51,7 +51,7 @@ public final class NioStrandClient {
 
         private Builder() {}
 
-        Builder resolver(TcpConnector.Resolver value) {
+        Builder resolver(final TcpConnector.Resolver value) {
             this.resolver = Objects.requireNonNull(value, "resolver");
             return this;
         }
@@ -64,23 +64,23 @@ public final class NioStrandClient {
         @Override
         void collectMissing(List<String> missing) {}
 
-        public Builder credentials(Credentials value) {
+        public Builder credentials(final Credentials value) {
             this.credentials = Objects.requireNonNull(value, "credentials");
             return this;
         }
 
-        public Builder handler(RequestHandler value) {
+        public Builder handler(final RequestHandler value) {
             this.handler = Objects.requireNonNull(value, "handler");
             return this;
         }
 
         public NioStrandClient build() {
-            Common common = validate();
-            Credentials auth = credentials;
+            final Common common = validate();
+            final Credentials auth = credentials;
             return new NioStrandClient(
                     common,
                     () -> {
-                        io.github.ppzxc.strand.core.internal.EndpointConfig config = common.endpointConfig();
+                        final io.github.ppzxc.strand.core.internal.EndpointConfig config = common.endpointConfig();
                         return auth == null ? config : config.auth(auth.mechanism(), auth.secret());
                     },
                     handler,
@@ -89,40 +89,40 @@ public final class NioStrandClient {
         }
     }
 
-    public CompletionStage<NioStrandConnection> connect(SocketAddress address) {
+    public CompletionStage<NioStrandConnection> connect(final SocketAddress address) {
         return connectAttempt(address).result();
     }
 
-    public NioConnectAttempt connectAttempt(SocketAddress address) {
+    public NioConnectAttempt connectAttempt(final SocketAddress address) {
         if (!(Objects.requireNonNull(address, "address") instanceof InetSocketAddress)) {
             throw new IllegalArgumentException("TCP 주소(InetSocketAddress)여야 한다");
         }
-        InetSocketAddress target = (InetSocketAddress) address;
-        CompletableFuture<NioStrandConnection> future = new CompletableFuture<>();
-        CompletableFuture<Void> released = new CompletableFuture<>();
-        ConnectAttemptState state = new ConnectAttemptState();
+        final InetSocketAddress target = (InetSocketAddress) address;
+        final CompletableFuture<NioStrandConnection> future = new CompletableFuture<>();
+        final CompletableFuture<Void> released = new CompletableFuture<>();
+        final ConnectAttemptState state = new ConnectAttemptState();
 
-        NioConnectAttempt attempt = new NioConnectAttempt(
+        final NioConnectAttempt attempt = new NioConnectAttempt(
                 future.thenApply(connection -> connection), released.thenApply(done -> null), state);
         if (!lifecycle.accepting()) {
             failWith(future, released, target, new IllegalStateException("전체 종료를 시작해 새 연결 시도를 받지 않는다"));
             return attempt;
         }
-        long now = common.nanoClock.getAsLong();
-        io.github.ppzxc.strand.nio.internal.ConnectionBudgets budgets = common.owner.newConnection(common.limits);
-        Resource denied = ConnectionEngine.admit(budgets, common.space);
+        final long now = common.nanoClock.getAsLong();
+        final io.github.ppzxc.strand.nio.internal.ConnectionBudgets budgets = common.owner.newConnection(common.limits);
+        final Resource denied = ConnectionEngine.admit(budgets, common.space);
         if (denied != null) {
             fail(future, released, target, denied);
             return attempt;
         }
 
-        PreparationBytes preparationBytes = new PreparationBytes(budgets);
+        final PreparationBytes preparationBytes = new PreparationBytes(budgets);
         if (!preparationBytes.tryReserve(retainedInputBytes(target))) {
             ConnectionEngine.cancelAdmission(budgets, common.space);
             fail(future, released, target, Resource.PREPARATION_BYTES);
             return attempt;
         }
-        ConnectionParams params = new ConnectionParams(
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 configSource.create(),
                 new TcpConnector(
@@ -153,7 +153,7 @@ public final class NioStrandClient {
         params.preparationBytes = preparationBytes;
         params.released = released;
         params.releasedFallbackNanos = common.shutdownDeadline.toNanos();
-        NioStrandConnection connection = new NioStrandConnection(params);
+        final NioStrandConnection connection = new NioStrandConnection(params);
         if (!lifecycle.register(connection)) {
 
             preparationBytes.releaseAll();
@@ -175,18 +175,18 @@ public final class NioStrandClient {
     }
 
     private static void fail(
-            CompletableFuture<NioStrandConnection> future,
-            CompletableFuture<Void> released,
-            InetSocketAddress target,
-            Resource denied) {
+            final CompletableFuture<NioStrandConnection> future,
+            final CompletableFuture<Void> released,
+            final InetSocketAddress target,
+            final Resource denied) {
         failWith(future, released, target, new ResourceExhaustedException(denied));
     }
 
     private static void failWith(
-            CompletableFuture<NioStrandConnection> future,
-            CompletableFuture<Void> released,
-            InetSocketAddress target,
-            RuntimeException cause) {
+            final CompletableFuture<NioStrandConnection> future,
+            final CompletableFuture<Void> released,
+            final InetSocketAddress target,
+            final RuntimeException cause) {
         future.completeExceptionally(
                 new PreparationFailedException(new PreparationFailure(target, PreparationStage.CONNECTION, cause)));
         released.complete(null);
@@ -196,23 +196,23 @@ public final class NioStrandClient {
             final CompletableFuture<NioStrandConnection> future) {
         return new ConnectionParams.PreparationObserver() {
             @Override
-            public void ready(NioStrandConnection connection) {
+            public void ready(final NioStrandConnection connection) {
                 future.complete(connection);
             }
 
             @Override
-            public void failed(PreparationFailure failure) {
+            public void failed(final PreparationFailure failure) {
                 future.completeExceptionally(new PreparationFailedException(failure));
             }
         };
     }
 
-    private long retainedInputBytes(InetSocketAddress target) {
-        long bytes = target.getHostString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+    private long retainedInputBytes(final InetSocketAddress target) {
+        final long bytes = target.getHostString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
         return bytes + credentialBytes;
     }
 
-    public ResourceUsage resourceUsage(Resource resource) {
+    public ResourceUsage resourceUsage(final Resource resource) {
         return common.owner.usage(resource);
     }
 

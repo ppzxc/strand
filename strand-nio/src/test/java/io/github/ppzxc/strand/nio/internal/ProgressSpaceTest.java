@@ -16,14 +16,14 @@ class ProgressSpaceTest {
 
     @Test
     void frameAssemblyHoldsOneWholeFrame() {
-        ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
+        final ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
 
         assertThat(space.frameAssembly()).isEqualTo(MAX_FRAME);
     }
 
     @Test
     void controlOutputHoldsEveryControlFrameTheEndpointMayQueueAtOnce() {
-        ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
+        final ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
 
         assertThat(ProgressSpace.CONTROL_OUTPUT_UNIT).isEqualTo(32);
         assertThat(space.controlOutput()).isEqualTo(Endpoint.outputsNeeded(10, 0, 5) * 32);
@@ -32,7 +32,7 @@ class ProgressSpaceTest {
 
     @Test
     void resultEventSpaceHoldsOneResponseBodyPlusHeaderSizedLocalResults() {
-        ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
+        final ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
 
         assertThat(space.resultEvent()).isEqualTo(MAX_FRAME + (10 + 1) * Endpoint.FRAME_HEADER_SIZE);
         assertThat(ProgressSpace.eventSlots(space.resultEvent(), MAX_FRAME)).isEqualTo(Endpoint.eventsNeeded(10));
@@ -57,7 +57,7 @@ class ProgressSpaceTest {
 
     @Test
     void withoutTlsTheTlsSpacesAreNotReservedAndTheirMinimumIsZero() {
-        ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
+        final ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
 
         assertThat(space.tlsPlaintext()).isZero();
         assertThat(space.tlsCiphertext()).isZero();
@@ -67,9 +67,9 @@ class ProgressSpaceTest {
 
     @Test
     void tlsSpacesComeFromTheEngineBufferSizes() throws Exception {
-        TlsSizes sizes = TlsSizes.of(SSLContext.getDefault());
+        final TlsSizes sizes = TlsSizes.of(SSLContext.getDefault());
 
-        ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, sizes);
+        final ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, sizes);
 
         assertThat(space.tlsPlaintext()).isEqualTo(sizes.applicationBufferSize());
         assertThat(space.tlsCiphertext()).isEqualTo(3L * sizes.packetBufferSize());
@@ -80,7 +80,7 @@ class ProgressSpaceTest {
 
     @Test
     void requireRejectsLimitsBelowTheDerivedMinimumOnEitherScope() {
-        ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
+        final ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
 
         space.require(limits(space, 1, 1));
         assertThatThrownBy(() -> space.require(limits(space, 0, 1)))
@@ -91,8 +91,9 @@ class ProgressSpaceTest {
                 .hasMessageContaining("CONTROL_OUTPUT_BYTES");
     }
 
-    private static ResourceLimits limits(ProgressSpace space, int connectionShortfall, int ownerShortfall) {
-        long[] min = space.minimums();
+    private static ResourceLimits limits(
+            final ProgressSpace space, final int connectionShortfall, final int ownerShortfall) {
+        final long[] min = space.minimums();
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(10, 1000)

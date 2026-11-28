@@ -11,15 +11,15 @@ class TcpPassageWriteBytesTest {
 
     @Test
     void reportsTheBytesActuallyWrittenFromTheGivenSlice() throws Exception {
-        TcpLoopback pair = TcpLoopback.open();
-        TcpPassage passage = TcpPassage.of(pair.client);
+        final TcpLoopback pair = TcpLoopback.open();
+        final TcpPassage passage = TcpPassage.of(pair.client);
         try {
-            byte[] data = {0, 1, 2, 3, 4, 5, 6, 7};
+            final byte[] data = {0, 1, 2, 3, 4, 5, 6, 7};
 
-            int written = passage.writeBytes(data, 2, 4);
+            final int written = passage.writeBytes(data, 2, 4);
 
             assertThat(written).isEqualTo(4);
-            ByteBuffer read = ByteBuffer.allocate(4);
+            final ByteBuffer read = ByteBuffer.allocate(4);
             pair.accepted.configureBlocking(true);
             while (read.hasRemaining()) {
                 pair.accepted.read(read);
@@ -33,8 +33,8 @@ class TcpPassageWriteBytesTest {
 
     @Test
     void zeroLengthWritesNothing() throws Exception {
-        TcpLoopback pair = TcpLoopback.open();
-        TcpPassage passage = TcpPassage.of(pair.client);
+        final TcpLoopback pair = TcpLoopback.open();
+        final TcpPassage passage = TcpPassage.of(pair.client);
         try {
             assertThat(passage.writeBytes(new byte[4], 4, 0)).isZero();
         } finally {
@@ -45,10 +45,10 @@ class TcpPassageWriteBytesTest {
 
     @Test
     void returnsZeroWhenTheSocketBufferIsFullAndReportsPartialWritesBelowTheLength() throws Exception {
-        TcpLoopback pair = TcpLoopback.open(4096);
-        TcpPassage passage = TcpPassage.of(pair.client);
+        final TcpLoopback pair = TcpLoopback.open(4096);
+        final TcpPassage passage = TcpPassage.of(pair.client);
         try {
-            byte[] big = new byte[8 * 1024 * 1024];
+            final byte[] big = new byte[8 * 1024 * 1024];
             int total = 0;
             boolean sawPartial = false;
             int written;
@@ -68,8 +68,8 @@ class TcpPassageWriteBytesTest {
 
     @Test
     void failsOnAClosedPassage() throws Exception {
-        TcpLoopback pair = TcpLoopback.open();
-        TcpPassage passage = TcpPassage.of(pair.client);
+        final TcpLoopback pair = TcpLoopback.open();
+        final TcpPassage passage = TcpPassage.of(pair.client);
         passage.close();
         pair.accepted.close();
 

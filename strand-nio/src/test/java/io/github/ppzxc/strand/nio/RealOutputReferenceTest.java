@@ -25,11 +25,11 @@ class RealOutputReferenceTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void aCancelledRequestKeepsItsBytesReservedWhileItsFrameIsPartiallyWrittenAndReturnsThemOnceTheFrameIsOut(
-            boolean tls) throws Exception {
+            final boolean tls) throws Exception {
         rig = new RealRig(tls);
         rig.relay.pause();
-        long stallsBefore = rig.recording.stalls.get();
-        RequestHandle big = rig.connection.request(Request.of(AppFixture.TYPE, BIG));
+        final long stallsBefore = rig.recording.stalls.get();
+        final RequestHandle big = rig.connection.request(Request.of(AppFixture.TYPE, BIG));
         rig.awaitStalls(stallsBefore + 1);
 
         big.cancel();

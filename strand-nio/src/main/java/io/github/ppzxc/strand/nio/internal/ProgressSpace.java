@@ -17,12 +17,12 @@ public final class ProgressSpace {
     private final long tlsControl;
 
     private ProgressSpace(
-            long frameAssembly,
-            long controlOutput,
-            long resultEvent,
-            long tlsPlaintext,
-            long tlsCiphertext,
-            long tlsControl) {
+            final long frameAssembly,
+            final long controlOutput,
+            final long resultEvent,
+            final long tlsPlaintext,
+            final long tlsCiphertext,
+            final long tlsControl) {
         this.frameAssembly = frameAssembly;
         this.controlOutput = controlOutput;
         this.resultEvent = resultEvent;
@@ -32,10 +32,13 @@ public final class ProgressSpace {
     }
 
     public static ProgressSpace derive(
-            long outgoingRequests, long incomingRequests, long maxFrameSize, @Nullable TlsSizes tls) {
-        long control =
+            final long outgoingRequests,
+            final long incomingRequests,
+            final long maxFrameSize,
+            final @Nullable TlsSizes tls) {
+        final long control =
                 Math.multiplyExact(Endpoint.outputsNeeded(outgoingRequests, 0, incomingRequests), CONTROL_OUTPUT_UNIT);
-        long result = Math.addExact(maxFrameSize, Math.multiplyExact(Math.addExact(outgoingRequests, 1), (long)
+        final long result = Math.addExact(maxFrameSize, Math.multiplyExact(Math.addExact(outgoingRequests, 1), (long)
                 Endpoint.FRAME_HEADER_SIZE));
         if (tls == null) {
             return new ProgressSpace(maxFrameSize, control, result, 0, 0, 0);
@@ -82,17 +85,17 @@ public final class ProgressSpace {
                 frameAssembly, controlOutput, resultEvent, tlsPlaintext, tlsCiphertext, tlsControl);
     }
 
-    public void require(ResourceLimits limits) {
-        long[] minimum = minimums();
+    public void require(final ResourceLimits limits) {
+        final long[] minimum = minimums();
         limits.requireProgress(minimum[0], minimum[1], minimum[2], minimum[3], minimum[4], minimum[5]);
     }
 
-    public static int eventSlots(long resultEventBytes, long maxFrameSize) {
-        long slots = 1 + Math.max(0, resultEventBytes - maxFrameSize) / Endpoint.FRAME_HEADER_SIZE;
+    public static int eventSlots(final long resultEventBytes, final long maxFrameSize) {
+        final long slots = 1 + Math.max(0, resultEventBytes - maxFrameSize) / Endpoint.FRAME_HEADER_SIZE;
         return (int) Math.min(Integer.MAX_VALUE, slots);
     }
 
-    public static int outputSlots(long controlOutputBytes) {
+    public static int outputSlots(final long controlOutputBytes) {
         return (int) Math.min(Integer.MAX_VALUE, controlOutputBytes / CONTROL_OUTPUT_UNIT);
     }
 }

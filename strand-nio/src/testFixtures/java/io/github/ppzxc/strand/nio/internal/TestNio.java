@@ -26,9 +26,9 @@ public final class TestNio {
 
     private TestNio() {}
 
-    public static ExecutorService newExecutor(String name) {
+    public static ExecutorService newExecutor(final String name) {
         return Executors.newCachedThreadPool(runnable -> {
-            Thread thread = new Thread(runnable, name);
+            final Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;
         });
@@ -42,8 +42,8 @@ public final class TestNio {
                 REQUESTS_PER_CONNECTION));
     }
 
-    public static ResourceLimits limits(MinimumProgressSpace space) {
-        long[] min = {
+    public static ResourceLimits limits(final MinimumProgressSpace space) {
+        final long[] min = {
             space.get(Resource.FRAME_ASSEMBLY_BYTES),
             space.get(Resource.CONTROL_OUTPUT_BYTES),
             space.get(Resource.RESULT_EVENT_BYTES),
@@ -82,7 +82,7 @@ public final class TestNio {
                 .build();
     }
 
-    public static NioStrandServer.Builder serverBuilder(ExecutorService executor) {
+    public static NioStrandServer.Builder serverBuilder(final ExecutorService executor) {
         return NioStrandServer.builder()
                 .executor(executor)
                 .resourceLimits(limits())
@@ -93,7 +93,7 @@ public final class TestNio {
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"));
     }
 
-    public static NioStrandClient.Builder clientBuilder(ExecutorService executor) {
+    public static NioStrandClient.Builder clientBuilder(final ExecutorService executor) {
         return NioStrandClient.builder()
                 .executor(executor)
                 .resourceLimits(limits())

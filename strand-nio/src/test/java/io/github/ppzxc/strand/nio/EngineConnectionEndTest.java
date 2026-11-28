@@ -27,13 +27,14 @@ class EngineConnectionEndTest {
         final IOException readFailure = new IOException("읽기 실패");
         volatile boolean failReads;
 
-        Passage around(Passage passage) {
+        Passage around(final Passage passage) {
             this.inner = passage;
             return this;
         }
 
         @Override
-        public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
+        public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
+                throws IOException {
             if (failReads || (failReadsAfterShutdown && shutdownDone)) {
                 throw readFailure;
             }
@@ -41,7 +42,7 @@ class EngineConnectionEndTest {
         }
 
         @Override
-        public int writeBytes(byte[] bytes, int offset, int length) throws IOException {
+        public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
             return inner.writeBytes(bytes, offset, length);
         }
 
@@ -90,7 +91,7 @@ class EngineConnectionEndTest {
     }
 
     private CloseNotice noticeAfterAdvancing() throws Exception {
-        long limit = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long limit = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!rig.connection.closed().isDone() && System.nanoTime() < limit) {
             rig.advance(Duration.ofMillis(FINISH_MS + 5));
             Thread.sleep(5);
@@ -98,12 +99,12 @@ class EngineConnectionEndTest {
         return notice();
     }
 
-    private void tick(long ms) {
+    private void tick(final long ms) {
         rig.advance(Duration.ofMillis(ms));
         rig.settle();
     }
 
-    private static void assertOutcome(RequestHandle handle, int status, Certainty certainty) {
+    private static void assertOutcome(final RequestHandle handle, final int status, final Certainty certainty) {
         assertThat(handle.result().isDone()).isTrue();
         assertThat(handle.result().resultNow().status()).isEqualTo(status);
         assertThat(handle.result().resultNow().certainty()).isEqualTo(certainty);
@@ -112,7 +113,7 @@ class EngineConnectionEndTest {
     @Test
     void closingTheConnectionLetsPendingStreamsFinishThenBothSidesAreToldItWasAClose() throws Exception {
         rig = EngineRig.client(tuning());
-        RequestHandle pending = send();
+        final RequestHandle pending = send();
         rig.settle();
 
         rig.connection.close();
@@ -124,7 +125,7 @@ class EngineConnectionEndTest {
         assertThat(pending.result().resultNow().certainty()).isEqualTo(Certainty.RESPONSE);
 
         rig.peerHangsUp();
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.LOCAL);
         assertThat(rig.peerEventKinds()).contains(Event.Kind.CLOSED);
@@ -133,12 +134,12 @@ class EngineConnectionEndTest {
     @Test
     void aRequestIssuedWhileClosingEndsWithTheUnavailableResultNotAnException() throws Exception {
         rig = EngineRig.client(tuning());
-        RequestHandle pending = send();
+        final RequestHandle pending = send();
         rig.settle();
         rig.connection.close();
         rig.settle();
 
-        RequestHandle late = send();
+        final RequestHandle late = send();
         rig.settle();
 
         assertOutcome(late, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
@@ -148,7 +149,7 @@ class EngineConnectionEndTest {
     @Test
     void cancellingWhileClosingEndsWithTheCancelledResult() throws Exception {
         rig = EngineRig.client(tuning());
-        RequestHandle pending = send();
+        final RequestHandle pending = send();
         rig.settle();
         rig.connection.close();
         rig.settle();
@@ -162,12 +163,12 @@ class EngineConnectionEndTest {
     @Test
     void whenThePeerDropsTheConnectionTheNoticeCarriesTheEndOfStreamException() throws Exception {
         rig = EngineRig.client(tuning());
-        RequestHandle pending = send();
+        final RequestHandle pending = send();
         rig.settle();
 
         rig.peerHangsUp();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).get().isInstanceOf(EOFException.class);
         assertOutcome(pending, Status.UNAVAILABLE, Certainty.UNKNOWN);
@@ -177,14 +178,14 @@ class EngineConnectionEndTest {
     void whenThePeerHangsUpWhileClosingTheNoticeIsOneDisconnectWithTheEndOfStreamException() throws Exception {
 
         rig = EngineRig.client(tuning());
-        RequestHandle pending = send();
+        final RequestHandle pending = send();
         rig.settle();
         rig.connection.close();
         rig.settle();
 
         rig.peerHangsUp();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).get().isInstanceOf(EOFException.class);
         assertOutcome(pending, Status.UNAVAILABLE, Certainty.UNKNOWN);
@@ -196,7 +197,7 @@ class EngineConnectionEndTest {
         faulty.failReads = true;
         rig.client.wakeup();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
 
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).containsSame(faulty.readFailure);
@@ -209,7 +210,7 @@ class EngineConnectionEndTest {
 
         send();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(notice.cause()).get().isInstanceOf(IOException.class);
     }
@@ -226,7 +227,7 @@ class EngineConnectionEndTest {
 
         rig.peerHangsUp();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.cause()).isEmpty();
     }
@@ -239,7 +240,7 @@ class EngineConnectionEndTest {
         rig.connection.close();
         rig.settle();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.cause()).isEmpty();
     }
@@ -253,7 +254,7 @@ class EngineConnectionEndTest {
         rig.peer.close(0);
         rig.pumpPeer();
 
-        CloseNotice notice = noticeAfterAdvancing();
+        final CloseNotice notice = noticeAfterAdvancing();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
         assertThat(notice.cause()).isEmpty();
@@ -267,7 +268,7 @@ class EngineConnectionEndTest {
         rig.pumpPeer();
         rig.peerHangsUp();
 
-        CloseNotice notice = notice();
+        final CloseNotice notice = notice();
 
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
@@ -277,12 +278,12 @@ class EngineConnectionEndTest {
     @Test
     void anInputTheEndpointRejectsEndsTheConnectionAndPendingRequestsGetTheCoreResult() throws Exception {
         rig = EngineRig.client(tuning());
-        RequestHandle pending = send();
+        final RequestHandle pending = send();
         rig.settle();
 
         rig.client.inject(new byte[] {0, 0, 0, 1, 0, 0, 0, 0});
 
-        CloseNotice notice = noticeAfterAdvancing();
+        final CloseNotice notice = noticeAfterAdvancing();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.LOCAL);
         assertOutcome(pending, Status.UNAVAILABLE, Certainty.UNKNOWN);
@@ -291,10 +292,10 @@ class EngineConnectionEndTest {
     @Test
     void aRequestOverThePeersConcurrentStreamLimitEndsAtOnceWithUnavailableAndNotProcessed() throws Exception {
         rig = EngineRig.client(tuning().peerConfig(config -> config.maxConcurrentStreams(1)));
-        RequestHandle first = send();
+        final RequestHandle first = send();
         rig.settle();
 
-        RequestHandle second = send();
+        final RequestHandle second = send();
         rig.settle();
 
         assertOutcome(second, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);

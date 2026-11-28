@@ -40,7 +40,7 @@ class NioStrandUsageTest {
 
     @AfterEach
     void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
+        for (final AutoCloseable closeable : closeables) {
             closeable.close();
         }
     }
@@ -49,19 +49,19 @@ class NioStrandUsageTest {
         return Stream.of("tcp", "tls");
     }
 
-    private AppFixture fixture(String transport) throws Exception {
-        AppFixture fixture = transport.equals("tls") ? AppFixture.tls() : AppFixture.plain();
+    private AppFixture fixture(final String transport) throws Exception {
+        final AppFixture fixture = transport.equals("tls") ? AppFixture.tls() : AppFixture.plain();
         closeables.add(fixture);
         return fixture;
     }
 
-    private static CredentialVerifier acceptAll(String principal) {
+    private static CredentialVerifier acceptAll(final String principal) {
         return credentials -> AuthenticationResult.accepted(principal);
     }
 
-    private static RequestResult requestWhenReady(AppFixture fixture, NioStrandConnection connection, byte[] payload)
-            throws Exception {
-        long limit = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static RequestResult requestWhenReady(
+            final AppFixture fixture, final NioStrandConnection connection, final byte[] payload) throws Exception {
+        final long limit = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         RequestResult result =
                 fixture.result(connection.request(Request.of(TYPE, payload)).result());
         while (result.status() == Status.UNAVAILABLE
@@ -74,28 +74,28 @@ class NioStrandUsageTest {
         return result;
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    private Listener listen(NioStrandServer server) throws Exception {
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+    private Listener listen(final NioStrandServer server) throws Exception {
+        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.add(listener::close);
         return listener;
     }
 
-    private NioStrandConnection connect(NioStrandClient client, Listener listener) throws Exception {
-        NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+    private NioStrandConnection connect(final NioStrandClient client, final Listener listener) throws Exception {
+        final NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         closeables.add(connection::abort);
         return connection;
     }
 
     @ParameterizedTest
     @MethodSource("transports")
-    void bidirectionalRequestsAndResponsesWorkAfterPreparation(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
-        NioStrandServer server = fixture.serverBuilder()
+    void bidirectionalRequestsAndResponsesWorkAfterPreparation(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("alice"))
                 .handlerFactory(connection -> {
                     serverSide.complete(connection);
@@ -106,25 +106,25 @@ class NioStrandUsageTest {
                     });
                 })
                 .build();
-        Listener listener = listen(server);
-        CompletableFuture<byte[]> reversed = new CompletableFuture<>();
-        NioStrandClient client = fixture.clientBuilder()
+        final Listener listener = listen(server);
+        final CompletableFuture<byte[]> reversed = new CompletableFuture<>();
+        final NioStrandClient client = fixture.clientBuilder()
                 .handler(request -> {
                     reversed.complete(request.payload());
                     request.respond(Status.OK, bytes("ack"));
                 })
                 .build();
 
-        NioStrandConnection connection = connect(client, listener);
-        RequestResult forward = requestWhenReady(fixture, connection, bytes("ping"));
+        final NioStrandConnection connection = connect(client, listener);
+        final RequestResult forward = requestWhenReady(fixture, connection, bytes("ping"));
 
         assertThat(forward.status()).isEqualTo(Status.OK);
         assertThat(forward.certainty()).isEqualTo(Certainty.RESPONSE);
         assertThat(new String(forward.payload(), StandardCharsets.UTF_8)).isEqualTo("echo:ping");
         assertThat(reversed.get(15, TimeUnit.SECONDS)).isEqualTo(bytes("reverse"));
-        NioStrandConnection accepted = serverSide.get(15, TimeUnit.SECONDS);
-        RequestHandle reverseRequest = accepted.request(Request.of(TYPE, bytes("again")));
-        RequestResult backward = fixture.result(reverseRequest.result());
+        final NioStrandConnection accepted = serverSide.get(15, TimeUnit.SECONDS);
+        final RequestHandle reverseRequest = accepted.request(Request.of(TYPE, bytes("again")));
+        final RequestResult backward = fixture.result(reverseRequest.result());
         assertThat(backward.status()).isEqualTo(Status.OK);
         assertThat(backward.certainty()).isEqualTo(Certainty.RESPONSE);
         assertThat(new String(backward.payload(), StandardCharsets.UTF_8)).isEqualTo("ack");
@@ -132,11 +132,11 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void connectSucceedsOnlyAfterTheAuthenticatedPeerAndHandlerAreReady(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        AtomicReference<Object> factoryPeer = new AtomicReference<>();
-        AtomicReference<List<String>> seenMechanism = new AtomicReference<>();
-        NioStrandServer server = fixture.serverBuilder()
+    void connectSucceedsOnlyAfterTheAuthenticatedPeerAndHandlerAreReady(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final AtomicReference<Object> factoryPeer = new AtomicReference<>();
+        final AtomicReference<List<String>> seenMechanism = new AtomicReference<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> {
                     seenMechanism.set(Arrays.asList(
                             credentials.mechanism(), new String(credentials.secret(), StandardCharsets.UTF_8)));
@@ -147,14 +147,14 @@ class NioStrandUsageTest {
                     return PreparedHandler.of(request -> request.respond(Status.OK, request.payload()));
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = fixture.clientBuilder()
+        final Listener listener = listen(server);
+        final NioStrandClient client = fixture.clientBuilder()
                 .credentials(Credentials.of("BEARER", bytes("opaque")))
                 .build();
 
-        NioStrandConnection connection = connect(client, listener);
+        final NioStrandConnection connection = connect(client, listener);
 
-        long limit = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long limit = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (factoryPeer.get() == null && System.nanoTime() < limit) {
             Thread.sleep(10);
         }
@@ -166,21 +166,21 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void incomingRequestExposesTypeExtensionsBodyConnectionAndEnded(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
-        NioStrandServer server = fixture.serverBuilder()
+    void incomingRequestExposesTypeExtensionsBodyConnectionAndEnded(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handler(seen::complete)
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
-        Extensions extensions =
+        final Listener listener = listen(server);
+        final NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Extensions extensions =
                 Extensions.builder().idempotencyKey(bytes("key-1")).build();
 
-        RequestHandle handle =
+        final RequestHandle handle =
                 connection.request(Request.of(TYPE, bytes("body")).extensions(extensions));
-        IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
+        final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
 
         assertThat(request.type()).isEqualTo(TYPE);
         assertThat(request.payload()).isEqualTo(bytes("body"));
@@ -193,7 +193,7 @@ class NioStrandUsageTest {
         assertThat(request.ended().isDone()).isFalse();
         assertThatThrownBy(() -> request.ended().resultNow()).isInstanceOf(IllegalStateException.class);
 
-        CompletableFuture<ResponseAcceptance> later = CompletableFuture.supplyAsync(() -> {
+        final CompletableFuture<ResponseAcceptance> later = CompletableFuture.supplyAsync(() -> {
             try {
                 return fixture.result(request.respond(Status.OK, bytes("late")));
             } catch (Exception e) {
@@ -207,20 +207,20 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void onlyTheFirstResponseIsAcceptedAndTheRestReportWhy(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
-        NioStrandServer server = fixture.serverBuilder()
+    void onlyTheFirstResponseIsAcceptedAndTheRestReportWhy(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handler(seen::complete)
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = listen(server);
+        final NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
         connection.request(Request.of(TYPE, bytes("body")));
-        IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
+        final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
 
-        ResponseAcceptance first = fixture.result(request.respond(Status.OK, bytes("one")));
-        ResponseAcceptance second = fixture.result(request.respond(Status.OK, bytes("two")));
+        final ResponseAcceptance first = fixture.result(request.respond(Status.OK, bytes("one")));
+        final ResponseAcceptance second = fixture.result(request.respond(Status.OK, bytes("two")));
 
         assertThat(first.kind()).isEqualTo(AcceptanceKind.ACCEPTED);
         assertThat(second.kind()).isIn(AcceptanceKind.ALREADY_RESPONDED, AcceptanceKind.REQUEST_ENDED);
@@ -228,9 +228,9 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void handlerExceptionAnswersEmptyInternalAndKeepsTheConnection(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        NioStrandServer server = fixture.serverBuilder()
+    void handlerExceptionAnswersEmptyInternalAndKeepsTheConnection(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handler(request -> {
                     if (request.payload().length == 0) {
@@ -239,12 +239,12 @@ class NioStrandUsageTest {
                     request.respond(Status.OK, request.payload());
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = listen(server);
+        final NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
 
-        RequestResult failed =
+        final RequestResult failed =
                 fixture.result(connection.request(Request.of(TYPE, new byte[0])).result());
-        RequestResult next =
+        final RequestResult next =
                 fixture.result(connection.request(Request.of(TYPE, bytes("ok"))).result());
 
         assertThat(failed.status()).isEqualTo(Status.INTERNAL);
@@ -254,11 +254,11 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void handlerFailureLogKeepsDiagnosticContextWithoutSensitiveValues(String transport) throws Exception {
-        List<LogRecord> records = new CopyOnWriteArrayList<>();
-        Handler capture = new Handler() {
+    void handlerFailureLogKeepsDiagnosticContextWithoutSensitiveValues(final String transport) throws Exception {
+        final List<LogRecord> records = new CopyOnWriteArrayList<>();
+        final Handler capture = new Handler() {
             @Override
-            public void publish(LogRecord record) {
+            public void publish(final LogRecord record) {
                 if (isLoggable(record)) {
                     records.add(record);
                 }
@@ -273,23 +273,23 @@ class NioStrandUsageTest {
         LOGGER.addHandler(capture);
         closeables.add(() -> LOGGER.removeHandler(capture));
 
-        AppFixture fixture = fixture(transport);
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(transport);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handler(request -> {
                     throw new IllegalStateException("outer-secret", new IllegalArgumentException("inner-secret"));
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = listen(server);
+        final NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
         fixture.result(
                 connection.request(Request.of(TYPE, bytes("body-secret"))).result());
 
-        LogRecord record = records.stream()
+        final LogRecord record = records.stream()
                 .filter(value -> value.getMessage().startsWith("받은 요청 핸들러가 예외를 던졌다"))
                 .findFirst()
                 .orElseThrow(AssertionError::new);
-        String rendered = new SimpleFormatter().format(record);
+        final String rendered = new SimpleFormatter().format(record);
         assertThat(record.getLevel()).isEqualTo(java.util.logging.Level.WARNING);
         assertThat(record.getMessage()).contains("type=" + TYPE).doesNotContain("상대=", "body-secret");
         assertThat(record.getThrown()).isNotNull();
@@ -301,12 +301,12 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void userCodeNeverRunsOnTheTransportThreadAndRunsOneAtATimePerConnection(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        List<String> threads = new CopyOnWriteArrayList<>();
-        List<Integer> overlap = new CopyOnWriteArrayList<>();
-        java.util.concurrent.atomic.AtomicInteger running = new java.util.concurrent.atomic.AtomicInteger();
-        NioStrandServer server = fixture.serverBuilder()
+    void userCodeNeverRunsOnTheTransportThreadAndRunsOneAtATimePerConnection(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final List<String> threads = new CopyOnWriteArrayList<>();
+        final List<Integer> overlap = new CopyOnWriteArrayList<>();
+        final java.util.concurrent.atomic.AtomicInteger running = new java.util.concurrent.atomic.AtomicInteger();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> {
                     threads.add(Thread.currentThread().getName());
                     return AuthenticationResult.accepted("p");
@@ -322,15 +322,15 @@ class NioStrandUsageTest {
                     });
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = listen(server);
+        final NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
 
         fixture.requestWhenServed(connection, Request.of(TYPE, new byte[0]));
-        RequestHandle[] handles = new RequestHandle[4];
+        final RequestHandle[] handles = new RequestHandle[4];
         for (int i = 0; i < handles.length; i++) {
             handles[i] = connection.request(Request.of(TYPE, new byte[0]));
         }
-        for (RequestHandle handle : handles) {
+        for (final RequestHandle handle : handles) {
             fixture.result(handle.result());
         }
 
@@ -340,27 +340,27 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void closeThenAbortAndTheRetainedClosedResultReleaseEverythingTheConnectionOwned(String transport)
+    void closeThenAbortAndTheRetainedClosedResultReleaseEverythingTheConnectionOwned(final String transport)
             throws Exception {
-        AppFixture fixture = fixture(transport);
-        CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
-        NioStrandServer server = fixture.serverBuilder()
+        final AppFixture fixture = fixture(transport);
+        final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> request.respond(Status.OK, new byte[0]));
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = fixture.clientBuilder().build();
-        NioStrandConnection connection = connect(client, listener);
-        NioStrandConnection peer = accepted.get(15, TimeUnit.SECONDS);
+        final Listener listener = listen(server);
+        final NioStrandClient client = fixture.clientBuilder().build();
+        final NioStrandConnection connection = connect(client, listener);
+        final NioStrandConnection peer = accepted.get(15, TimeUnit.SECONDS);
         assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isEqualTo(1);
 
         connection.close();
         connection.close();
-        CloseNotice notice = fixture.result(connection.closed());
-        CloseNotice peerNotice = fixture.result(peer.closed());
+        final CloseNotice notice = fixture.result(connection.closed());
+        final CloseNotice peerNotice = fixture.result(peer.closed());
 
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).hasValue(CloseNotice.Sender.LOCAL);
@@ -382,32 +382,32 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void abortEndsTheConnectionImmediatelyAndThePeerSeesADisconnect(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
-        NioStrandServer server = fixture.serverBuilder()
+    void abortEndsTheConnectionImmediatelyAndThePeerSeesADisconnect(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> {});
                 })
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
-        NioStrandConnection peer = accepted.get(15, TimeUnit.SECONDS);
-        RequestHandle pendingRequest = connection.request(Request.of(TYPE, bytes("never answered")));
+        final Listener listener = listen(server);
+        final NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final NioStrandConnection peer = accepted.get(15, TimeUnit.SECONDS);
+        final RequestHandle pendingRequest = connection.request(Request.of(TYPE, bytes("never answered")));
 
         connection.abort();
 
-        CloseNotice notice = fixture.result(connection.closed());
+        final CloseNotice notice = fixture.result(connection.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         assertThat(fixture.result(peer.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
 
-        RequestResult result = fixture.result(pendingRequest.result());
+        final RequestResult result = fixture.result(pendingRequest.result());
         assertThat(result.status()).isEqualTo(Status.UNAVAILABLE);
         assertThat(result.certainty()).isIn(Certainty.UNKNOWN, Certainty.NOT_PROCESSED);
 
-        RequestResult afterEnd = fixture.result(
+        final RequestResult afterEnd = fixture.result(
                 connection.request(Request.of(TYPE, bytes("late"))).result());
         assertThat(afterEnd.status()).isEqualTo(Status.UNAVAILABLE);
         assertThat(afterEnd.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
@@ -415,19 +415,19 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void requestDeadlineStartsAtTheCallAndZeroExpiresImmediately(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        NioStrandServer server = fixture.serverBuilder()
+    void requestDeadlineStartsAtTheCallAndZeroExpiresImmediately(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handler(request -> {})
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = listen(server);
+        final NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
 
-        RequestResult immediate = fixture.result(connection
+        final RequestResult immediate = fixture.result(connection
                 .request(Request.of(TYPE, bytes("x")), RequestOptions.deadlineAfter(Duration.ZERO))
                 .result());
-        RequestResult timedOut = fixture.result(connection
+        final RequestResult timedOut = fixture.result(connection
                 .request(Request.of(TYPE, bytes("y")), RequestOptions.deadlineAfter(Duration.ofMillis(150)))
                 .result());
 
@@ -441,20 +441,20 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void cancelYieldsTheRetainedCancelledResultNotTheCancelCall(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        NioStrandServer server = fixture.serverBuilder()
+    void cancelYieldsTheRetainedCancelledResultNotTheCancelCall(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handler(request -> {})
                 .build();
-        Listener listener = listen(server);
-        NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
-        RequestHandle handle = connection.request(Request.of(TYPE, bytes("slow")));
+        final Listener listener = listen(server);
+        final NioStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final RequestHandle handle = connection.request(Request.of(TYPE, bytes("slow")));
 
         handle.cancel();
         handle.cancel();
 
-        RequestResult result = fixture.result(handle.result());
+        final RequestResult result = fixture.result(handle.result());
         assertThat(result.status()).isEqualTo(Status.CANCELLED);
         assertThat(fixture.result(handle.result())).isSameAs(result);
 
@@ -464,21 +464,21 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void outgoingRequestLimitRejectsLocallyAndReturnsTheReservations(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        NioStrandServer server = fixture.serverBuilder()
+    void outgoingRequestLimitRejectsLocallyAndReturnsTheReservations(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handler(request -> {})
                 .build();
-        Listener listener = listen(server);
-        NioStrandClient client = fixture.clientBuilder().build();
-        NioStrandConnection connection = connect(client, listener);
-        RequestHandle[] handles = new RequestHandle[8];
+        final Listener listener = listen(server);
+        final NioStrandClient client = fixture.clientBuilder().build();
+        final NioStrandConnection connection = connect(client, listener);
+        final RequestHandle[] handles = new RequestHandle[8];
         for (int i = 0; i < handles.length; i++) {
             handles[i] = connection.request(Request.of(TYPE, bytes("held")));
         }
 
-        RequestResult rejected = fixture.result(
+        final RequestResult rejected = fixture.result(
                 connection.request(Request.of(TYPE, bytes("one too many"))).result());
 
         assertThat(rejected.status()).isEqualTo(Status.RESOURCE_EXHAUSTED);
@@ -486,10 +486,10 @@ class NioStrandUsageTest {
         assertThat(rejected.resource()).hasValue(Resource.OUTGOING_REQUESTS);
         assertThat(connection.resourceUsage(Resource.OUTGOING_REQUESTS).rejections())
                 .isEqualTo(1);
-        for (RequestHandle handle : handles) {
+        for (final RequestHandle handle : handles) {
             handle.cancel();
         }
-        for (RequestHandle handle : handles) {
+        for (final RequestHandle handle : handles) {
             fixture.result(handle.result());
         }
         assertThat(connection.resourceUsage(Resource.OUTGOING_REQUESTS).current())
@@ -501,20 +501,20 @@ class NioStrandUsageTest {
 
     @ParameterizedTest
     @MethodSource("transports")
-    void clientWithoutAHandlerAnswersUnimplemented(String transport) throws Exception {
-        AppFixture fixture = fixture(transport);
-        CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
-        NioStrandServer server = fixture.serverBuilder()
+    void clientWithoutAHandlerAnswersUnimplemented(final String transport) throws Exception {
+        final AppFixture fixture = fixture(transport);
+        final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
+        final NioStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> {});
                 })
                 .build();
-        Listener listener = listen(server);
+        final Listener listener = listen(server);
         connect(fixture.clientBuilder().build(), listener);
 
-        RequestResult result = fixture.result(accepted.get(15, TimeUnit.SECONDS)
+        final RequestResult result = fixture.result(accepted.get(15, TimeUnit.SECONDS)
                 .request(Request.of(TYPE, bytes("x")))
                 .result());
 

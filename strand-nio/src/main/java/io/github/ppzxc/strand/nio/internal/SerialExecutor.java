@@ -11,12 +11,12 @@ public final class SerialExecutor implements Executor {
     private final ArrayDeque<Runnable> queue = new ArrayDeque<>();
     private boolean scheduled;
 
-    public SerialExecutor(Executor backing) {
+    public SerialExecutor(final Executor backing) {
         this.backing = Objects.requireNonNull(backing);
     }
 
     @Override
-    public void execute(Runnable task) {
+    public void execute(final Runnable task) {
         Objects.requireNonNull(task);
 
         synchronized (this) {
@@ -41,7 +41,7 @@ public final class SerialExecutor implements Executor {
 
     private void drain() {
         for (; ; ) {
-            Runnable task;
+            final Runnable task;
             synchronized (this) {
                 task = queue.poll();
                 if (task == null) {
@@ -57,9 +57,9 @@ public final class SerialExecutor implements Executor {
         }
     }
 
-    public static void requireNotDirect(Executor executor) {
-        Thread caller = Thread.currentThread();
-        AtomicReference<Thread> ranOn = new AtomicReference<>();
+    public static void requireNotDirect(final Executor executor) {
+        final Thread caller = Thread.currentThread();
+        final AtomicReference<Thread> ranOn = new AtomicReference<>();
         try {
             executor.execute(() -> ranOn.compareAndSet(null, Thread.currentThread()));
         } catch (RuntimeException e) {

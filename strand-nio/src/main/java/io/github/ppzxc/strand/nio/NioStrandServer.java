@@ -30,11 +30,11 @@ public final class NioStrandServer {
     private final OwnerShutdown lifecycle;
 
     private NioStrandServer(
-            CommonSettings.Common common,
-            CredentialVerifier verifier,
-            @Nullable RequestHandler handler,
-            @Nullable ConnectionHandlerFactory factory,
-            @Nullable Consumer<PreparationFailure> failureListener) {
+            final CommonSettings.Common common,
+            final CredentialVerifier verifier,
+            final @Nullable RequestHandler handler,
+            final @Nullable ConnectionHandlerFactory factory,
+            final @Nullable Consumer<PreparationFailure> failureListener) {
         this.common = common;
         this.verifier = verifier;
         this.handler = handler;
@@ -61,7 +61,7 @@ public final class NioStrandServer {
         }
 
         @Override
-        void collectMissing(List<String> missing) {
+        void collectMissing(final List<String> missing) {
             if (verifier == null) {
                 missing.add("authenticate");
             }
@@ -70,22 +70,22 @@ public final class NioStrandServer {
             }
         }
 
-        public Builder authenticate(CredentialVerifier value) {
+        public Builder authenticate(final CredentialVerifier value) {
             this.verifier = Objects.requireNonNull(value, "authenticate");
             return this;
         }
 
-        public Builder handler(RequestHandler value) {
+        public Builder handler(final RequestHandler value) {
             this.handler = Objects.requireNonNull(value, "handler");
             return this;
         }
 
-        public Builder handlerFactory(ConnectionHandlerFactory value) {
+        public Builder handlerFactory(final ConnectionHandlerFactory value) {
             this.factory = Objects.requireNonNull(value, "handlerFactory");
             return this;
         }
 
-        public Builder onConnectionFailure(Consumer<PreparationFailure> value) {
+        public Builder onConnectionFailure(final Consumer<PreparationFailure> value) {
             this.failureListener = Objects.requireNonNull(value, "onConnectionFailure");
             return this;
         }
@@ -94,24 +94,24 @@ public final class NioStrandServer {
             if (handler != null && factory != null) {
                 throw new IllegalArgumentException("handler와 handlerFactory는 함께 쓸 수 없다");
             }
-            Common common = validate();
+            final Common common = validate();
             return new NioStrandServer(common, Objects.requireNonNull(verifier), handler, factory, failureListener);
         }
     }
 
-    public CompletionStage<Listener> listen(SocketAddress address) {
+    public CompletionStage<Listener> listen(final SocketAddress address) {
         Objects.requireNonNull(address, "address");
-        CompletableFuture<Listener> future = new CompletableFuture<>();
+        final CompletableFuture<Listener> future = new CompletableFuture<>();
         if (!lifecycle.accepting()) {
             future.completeExceptionally(new IllegalStateException("전체 종료를 시작해 새 리스닝을 받지 않는다"));
             return future.thenApply(listener -> listener);
         }
         try {
-            ServerSocketChannel server = ServerSocketChannel.open();
+            final ServerSocketChannel server = ServerSocketChannel.open();
             try {
                 server.setOption(StandardSocketOptions.SO_REUSEADDR, true);
                 server.bind(address);
-                Listener listener = new Listener(
+                final Listener listener = new Listener(
                         server,
                         server.getLocalAddress(),
                         this::admit,
@@ -134,7 +134,7 @@ public final class NioStrandServer {
         return future.thenApply(listener -> listener);
     }
 
-    private static void closeQuietly(ServerSocketChannel server) {
+    private static void closeQuietly(final ServerSocketChannel server) {
         try {
             server.close();
         } catch (IOException ignored) {
@@ -142,9 +142,9 @@ public final class NioStrandServer {
         }
     }
 
-    private void admit(SocketChannel channel) {
-        long now = common.nanoClock.getAsLong();
-        SocketAddress remote;
+    private void admit(final SocketChannel channel) {
+        final long now = common.nanoClock.getAsLong();
+        final SocketAddress remote;
         try {
 
             remote = Objects.requireNonNull(channel.getRemoteAddress());
@@ -153,14 +153,14 @@ public final class NioStrandServer {
             PassageFactory.closeQuietly(channel);
             return;
         }
-        ConnectionBudgets budgets = common.owner.newConnection(common.limits);
-        Resource denied = ConnectionEngine.admit(budgets, common.space);
+        final ConnectionBudgets budgets = common.owner.newConnection(common.limits);
+        final Resource denied = ConnectionEngine.admit(budgets, common.space);
         if (denied != null) {
             PassageFactory.closeQuietly(channel);
             report(new PreparationFailure(remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied)));
             return;
         }
-        ConnectionParams params = new ConnectionParams(
+        final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.SERVER,
                 common.endpointConfig(),
                 remaining -> PassageFactory.open(channel, common.security.tlsContext(), null, 0),
@@ -179,7 +179,7 @@ public final class NioStrandServer {
                     public void ready(NioStrandConnection connection) {}
 
                     @Override
-                    public void failed(PreparationFailure failure) {
+                    public void failed(final PreparationFailure failure) {
                         deliver(failure);
                     }
 
@@ -191,7 +191,7 @@ public final class NioStrandServer {
                 verifier);
         params.unreleased = unreleased;
         params.passageWrapper = common.passageWrapper;
-        NioStrandConnection connection = new NioStrandConnection(params);
+        final NioStrandConnection connection = new NioStrandConnection(params);
         if (!lifecycle.register(connection)) {
 
             ConnectionEngine.cancelAdmission(budgets, common.space);
@@ -208,7 +208,7 @@ public final class NioStrandServer {
         }
     }
 
-    private void report(PreparationFailure failure) {
+    private void report(final PreparationFailure failure) {
         try {
             common.executor.execute(() -> deliver(failure));
         } catch (RuntimeException ignored) {
@@ -216,8 +216,8 @@ public final class NioStrandServer {
         }
     }
 
-    private void deliver(PreparationFailure failure) {
-        Consumer<PreparationFailure> listener = failureListener;
+    private void deliver(final PreparationFailure failure) {
+        final Consumer<PreparationFailure> listener = failureListener;
         if (listener == null) {
             return;
         }
@@ -234,7 +234,7 @@ public final class NioStrandServer {
     }
 
     /** Returns the current and peak usage of an owner-scoped resource. */
-    public ResourceUsage resourceUsage(Resource resource) {
+    public ResourceUsage resourceUsage(final Resource resource) {
         return common.owner.usage(resource);
     }
 

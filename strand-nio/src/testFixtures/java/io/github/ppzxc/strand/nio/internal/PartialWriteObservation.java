@@ -32,7 +32,8 @@ public final class PartialWriteObservation {
         private final List<byte[]> frames;
         private final int resultDeliveries;
 
-        private Result(int status, Certainty certainty, int resultDeliveries, List<byte[]> frames) {
+        private Result(
+                final int status, final Certainty certainty, final int resultDeliveries, final List<byte[]> frames) {
             this.status = status;
             this.certainty = certainty;
             this.frames = Collections.unmodifiableList(new ArrayList<>(frames));
@@ -58,38 +59,39 @@ public final class PartialWriteObservation {
 
     private PartialWriteObservation() {}
 
-    public static Result cancelAfterPartialWrite(int type, byte[] payload, int initialWriteCapacity) throws Exception {
-        ExecutorService executor = TestNio.newExecutor("partial-write-observer");
-        BlockingQueue<ControlledPassage> clientPassages = new LinkedBlockingQueue<>();
-        BlockingQueue<ControlledPassage> serverPassages = new LinkedBlockingQueue<>();
-        PassageWrapping.Wrapper wrapper = (side, passage) -> {
-            ControlledPassage controlled = new ControlledPassage(passage);
+    public static Result cancelAfterPartialWrite(final int type, final byte[] payload, final int initialWriteCapacity)
+            throws Exception {
+        final ExecutorService executor = TestNio.newExecutor("partial-write-observer");
+        final BlockingQueue<ControlledPassage> clientPassages = new LinkedBlockingQueue<>();
+        final BlockingQueue<ControlledPassage> serverPassages = new LinkedBlockingQueue<>();
+        final PassageWrapping.Wrapper wrapper = (side, passage) -> {
+            final ControlledPassage controlled = new ControlledPassage(passage);
             (side == PassageWrapping.Side.CLIENT ? clientPassages : serverPassages).add(controlled);
             return controlled;
         };
-        NioStrandServer server = PassageWrapped.server(TestNio.serverBuilder(executor), wrapper)
+        final NioStrandServer server = PassageWrapped.server(TestNio.serverBuilder(executor), wrapper)
                 .handler(request -> {})
                 .build();
-        NioStrandClient client =
+        final NioStrandClient client =
                 PassageWrapped.client(TestNio.clientBuilder(executor), wrapper).build();
         try {
-            Listener listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+            final Listener listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
                     .toCompletableFuture()
                     .get(WRITE_WAIT_SECONDS, TimeUnit.SECONDS);
-            NioStrandConnection connection = client.connect(new InetSocketAddress(
+            final NioStrandConnection connection = client.connect(new InetSocketAddress(
                             InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort()))
                     .toCompletableFuture()
                     .get(WRITE_WAIT_SECONDS, TimeUnit.SECONDS);
-            ControlledPassage clientPassage = clientPassages.poll(WRITE_WAIT_SECONDS, TimeUnit.SECONDS);
+            final ControlledPassage clientPassage = clientPassages.poll(WRITE_WAIT_SECONDS, TimeUnit.SECONDS);
             if (clientPassage == null) {
                 throw new AssertionError("client passage was not wrapped");
             }
 
-            int firstWrittenFrame = clientPassage.writtenFrames().size();
+            final int firstWrittenFrame = clientPassage.writtenFrames().size();
             clientPassage.writeCapacity(initialWriteCapacity);
-            RequestHandle handle = connection.request(Request.of(type, payload));
-            AtomicInteger resultDeliveries = new AtomicInteger();
-            CompletableFuture<Void> deliveryObserved = new CompletableFuture<>();
+            final RequestHandle handle = connection.request(Request.of(type, payload));
+            final AtomicInteger resultDeliveries = new AtomicInteger();
+            final CompletableFuture<Void> deliveryObserved = new CompletableFuture<>();
             handle.result().observe(ignored -> {
                 resultDeliveries.incrementAndGet();
                 deliveryObserved.complete(null);
@@ -99,20 +101,20 @@ public final class PartialWriteObservation {
             }
             handle.cancel();
             deliveryObserved.get(WRITE_WAIT_SECONDS, TimeUnit.SECONDS);
-            RequestResult result = handle.result().resultNow();
+            final RequestResult result = handle.result().resultNow();
             clientPassage.addWriteCapacity(RESUME_WRITE_CAPACITY);
             awaitFrames(clientPassage, firstWrittenFrame + 2);
 
-            ControlledPassage serverPassage = serverPassages.poll(WRITE_WAIT_SECONDS, TimeUnit.SECONDS);
+            final ControlledPassage serverPassage = serverPassages.poll(WRITE_WAIT_SECONDS, TimeUnit.SECONDS);
             if (serverPassage == null || !awaitRead(serverPassage, type)) {
                 throw new AssertionError("peer did not receive the completed request frame");
             }
             if (resultDeliveries.get() != 1) {
                 throw new AssertionError("request result was delivered " + resultDeliveries.get() + " times");
             }
-            List<byte[]> frames = new ArrayList<>();
-            List<ControlledPassage.Frame> written = clientPassage.writtenFrames();
-            for (ControlledPassage.Frame frame : written.subList(firstWrittenFrame, written.size())) {
+            final List<byte[]> frames = new ArrayList<>();
+            final List<ControlledPassage.Frame> written = clientPassage.writtenFrames();
+            for (final ControlledPassage.Frame frame : written.subList(firstWrittenFrame, written.size())) {
                 frames.add(frame.bytes());
             }
             return new Result(
@@ -124,10 +126,10 @@ public final class PartialWriteObservation {
         }
     }
 
-    private static boolean awaitRead(ControlledPassage passage, int type) throws InterruptedException {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(WRITE_WAIT_SECONDS);
+    private static boolean awaitRead(final ControlledPassage passage, final int type) throws InterruptedException {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(WRITE_WAIT_SECONDS);
         while (System.nanoTime() < limit) {
-            for (ControlledPassage.Frame frame : passage.readFrames()) {
+            for (final ControlledPassage.Frame frame : passage.readFrames()) {
                 if (frame.type() == type) {
                     return true;
                 }
@@ -137,8 +139,8 @@ public final class PartialWriteObservation {
         return false;
     }
 
-    private static void awaitFrames(ControlledPassage passage, int count) throws InterruptedException {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(WRITE_WAIT_SECONDS);
+    private static void awaitFrames(final ControlledPassage passage, final int count) throws InterruptedException {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(WRITE_WAIT_SECONDS);
         while (passage.writtenFrames().size() < count) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("completed request frame and RESET were not both written");

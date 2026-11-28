@@ -42,7 +42,7 @@ class EngineBlockedWriteTest {
         return rig.connection.request(Request.of(EngineRig.TYPE, BODY));
     }
 
-    private void tick(long ms) {
+    private void tick(final long ms) {
         rig.advance(Duration.ofMillis(ms));
         rig.settle();
     }
@@ -55,7 +55,7 @@ class EngineBlockedWriteTest {
         assertThat(rig.connection.closed().isDone()).isFalse();
         tick(1);
         assertThat(rig.connection.closed().isDone()).isTrue();
-        CloseNotice notice = rig.connection.closed().resultNow();
+        final CloseNotice notice = rig.connection.closed().resultNow();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
     }
@@ -65,7 +65,7 @@ class EngineBlockedWriteTest {
         rig = EngineRig.client(tuning());
 
         rig.client.writeCapacity(10);
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
 
         assertEndsAsUnresponsiveRightAfterTheAckWait();
@@ -87,7 +87,7 @@ class EngineBlockedWriteTest {
     void aRequestDeadlineStillPassesWhileTheWriteIsBlockedAfterAPartialWrite() throws Exception {
         rig = EngineRig.client(tuning());
         rig.client.writeCapacity(10);
-        RequestHandle handle = rig.connection.request(
+        final RequestHandle handle = rig.connection.request(
                 Request.of(EngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
         rig.settle();
 
@@ -104,7 +104,7 @@ class EngineBlockedWriteTest {
     void aRequestDeadlineThatPassesBeforeAnyByteWasWrittenIsNotProcessed() throws Exception {
         rig = EngineRig.client(tuning());
         rig.client.writeCapacity(0);
-        RequestHandle handle = rig.connection.request(
+        final RequestHandle handle = rig.connection.request(
                 Request.of(EngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
         rig.settle();
 
@@ -119,7 +119,7 @@ class EngineBlockedWriteTest {
     void timeThatFlowedWhileBlockedIsNotAdvancedAgainWhenTheBlockClears() throws Exception {
         rig = EngineRig.client(tuning());
         rig.client.writeCapacity(0);
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
         tick(ACK_TIMEOUT_MS - 400);
 
@@ -137,14 +137,14 @@ class EngineBlockedWriteTest {
 
     @Test
     void thePeersMessagesAreStillReadWhileTheWriteIsBlocked() throws Exception {
-        List<IncomingRequest> received = new CopyOnWriteArrayList<>();
+        final List<IncomingRequest> received = new CopyOnWriteArrayList<>();
         rig = EngineRig.server(received::add, tuning());
         rig.client.writeCapacity(0);
 
         rig.peer.request(EngineRig.TYPE, new byte[] {1});
         rig.settle();
 
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (received.isEmpty() && System.nanoTime() < limit) {
             Thread.sleep(5);
         }
@@ -156,7 +156,7 @@ class EngineBlockedWriteTest {
         rig = EngineRig.client(tuning());
         rig.client.writeCapacity(0);
 
-        RequestHandle pending = send();
+        final RequestHandle pending = send();
         rig.settle();
         rig.connection.close();
         rig.settle();
@@ -172,7 +172,7 @@ class EngineBlockedWriteTest {
     void aWriteFailureWhileBlockedEndsTheConnectionAndTheWaitingRequest() throws Exception {
         rig = EngineRig.client(tuning());
         rig.client.writeCapacity(10);
-        RequestHandle handle = send();
+        final RequestHandle handle = send();
         rig.settle();
 
         rig.client.shutdownOutput();

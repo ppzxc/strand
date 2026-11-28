@@ -47,7 +47,7 @@ class NioStrandBuilderTest {
 
     @Test
     void aClientWithEveryRequiredSettingBuildsAndWritesTheDocumentedDefaults() {
-        NioStrandClient client = complete().build();
+        final NioStrandClient client = complete().build();
 
         assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).limit()).isEqualTo(4);
         assertThat(CommonSettings.DEFAULT_WRITE_QUEUE_BYTES).isEqualTo(64L * 1024 * 1024);
@@ -115,7 +115,7 @@ class NioStrandBuilderTest {
 
     @Test
     void idlePingIsOnEvery30SecondsAndAckTimeoutIs5SecondsByDefault() {
-        CommonSettings.Common common = complete().validate();
+        final CommonSettings.Common common = complete().validate();
 
         assertThat(common.idleIntervalMs).isEqualTo(30_000L);
         assertThat(common.ackTimeoutMs).isEqualTo(5_000L);
@@ -134,7 +134,7 @@ class NioStrandBuilderTest {
 
     @Test
     void idlePingIntervalAndAckTimeoutAreCarriedToTheCoreConfig() {
-        CommonSettings.Common common = complete()
+        final CommonSettings.Common common = complete()
                 .idlePingInterval(Duration.ofSeconds(7))
                 .ackTimeout(Duration.ofMillis(1500))
                 .validate();
@@ -145,7 +145,7 @@ class NioStrandBuilderTest {
 
     @Test
     void anIdlePingIntervalOfZeroTurnsIdlePingOff() {
-        CommonSettings.Common common =
+        final CommonSettings.Common common =
                 complete().idlePingInterval(Duration.ZERO).validate();
 
         assertThat(common.idleIntervalMs).isZero();
@@ -189,7 +189,7 @@ class NioStrandBuilderTest {
 
     @Test
     void anExecutorThatRejectsEvenTheProbeTaskIsRejected() {
-        ExecutorService shut = Executors.newSingleThreadExecutor();
+        final ExecutorService shut = Executors.newSingleThreadExecutor();
         shut.shutdown();
 
         assertThatThrownBy(() -> complete().executor(shut).build()).isInstanceOf(IllegalArgumentException.class);
@@ -219,8 +219,8 @@ class NioStrandBuilderTest {
 
     @Test
     void minimumProgressSpaceIsDerivedAndRefusedPerScopeAtBuildTime() {
-        ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
-        long[] min = space.minimums();
+        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
+        final long[] min = space.minimums();
 
         assertThatThrownBy(() ->
                         complete().resourceLimits(limitsWith(min, 0, -1, 0)).build())
@@ -233,7 +233,7 @@ class NioStrandBuilderTest {
     }
 
     private static ResourceLimits limitsWith(
-            long[] min, long unused, long connectionResultDelta, long ownerControlDelta) {
+            final long[] min, long unused, final long connectionResultDelta, final long ownerControlDelta) {
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(8, 1 << 20)
@@ -275,8 +275,8 @@ class NioStrandBuilderTest {
     void connectionCredentialsMustFollowTheMechanismGrammar() {
         assertThatThrownBy(() -> Credentials.of("lower", new byte[0])).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Credentials.of("", new byte[0])).isInstanceOf(IllegalArgumentException.class);
-        Credentials credentials = Credentials.of("BEARER", new byte[] {1});
-        byte[] copy = credentials.secret();
+        final Credentials credentials = Credentials.of("BEARER", new byte[] {1});
+        final byte[] copy = credentials.secret();
         copy[0] = 9;
         assertThat(credentials.secret()).containsExactly(1);
         assertThat(credentials.mechanism()).isEqualTo("BEARER");
@@ -291,9 +291,10 @@ class NioStrandBuilderTest {
         Resource.TLS_CONTROL_BYTES
     };
 
-    private static ResourceLimits limitsFrom(MinimumProgressSpace space, Resource shortKind, boolean shortOwner) {
-        long[] c = new long[6];
-        long[] o = new long[6];
+    private static ResourceLimits limitsFrom(
+            final MinimumProgressSpace space, final Resource shortKind, final boolean shortOwner) {
+        final long[] c = new long[6];
+        final long[] o = new long[6];
         for (int i = 0; i < 6; i++) {
             c[i] = o[i] = space.get(PROGRESS[i]);
             if (PROGRESS[i] == shortKind) {
@@ -331,19 +332,20 @@ class NioStrandBuilderTest {
 
     @Test
     void queriedMinimumProgressSpaceBuildsForPlainAndTlsAndOneByteLessIsNamed() throws Exception {
-        for (NioSecurity security :
+        for (final NioSecurity security :
                 new NioSecurity[] {NioSecurity.externallySecured(), NioSecurity.tls(TestTls.client())}) {
-            MinimumProgressSpace space = NioMinimumProgress.of(security, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, 8, 8);
+            final MinimumProgressSpace space =
+                    NioMinimumProgress.of(security, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, 8, 8);
             complete()
                     .security(security)
                     .resourceLimits(limitsFrom(space, null, false))
                     .build();
-            for (Resource kind : PROGRESS) {
-                long required = space.get(kind);
+            for (final Resource kind : PROGRESS) {
+                final long required = space.get(kind);
                 if (required == 0) {
                     continue;
                 }
-                for (boolean owner : new boolean[] {false, true}) {
+                for (final boolean owner : new boolean[] {false, true}) {
                     assertThatThrownBy(() -> complete()
                                     .security(security)
                                     .resourceLimits(limitsFrom(space, kind, owner))
@@ -360,9 +362,9 @@ class NioStrandBuilderTest {
 
     @Test
     void tlsMinimumProgressSpaceIsPositiveAndPlainIsZero() throws Exception {
-        MinimumProgressSpace plain =
+        final MinimumProgressSpace plain =
                 NioMinimumProgress.of(NioSecurity.externallySecured(), EndpointConfig.DEFAULT_MAX_FRAME_SIZE, 8, 8);
-        MinimumProgressSpace tls =
+        final MinimumProgressSpace tls =
                 NioMinimumProgress.of(NioSecurity.tls(TestTls.client()), EndpointConfig.DEFAULT_MAX_FRAME_SIZE, 8, 8);
         assertThat(plain.get(Resource.TLS_CIPHERTEXT_BYTES)).isZero();
         assertThat(tls.get(Resource.TLS_CIPHERTEXT_BYTES)).isPositive();

@@ -31,18 +31,19 @@ class PassageWrappingTest {
         private final Passage delegate;
         final AtomicLong written = new AtomicLong();
 
-        CountingPassage(Passage delegate) {
+        CountingPassage(final Passage delegate) {
             this.delegate = delegate;
         }
 
         @Override
-        public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) throws IOException {
+        public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
+                throws IOException {
             return delegate.await(timeoutMs, waitForRead, waitForWrite);
         }
 
         @Override
-        public int writeBytes(byte[] bytes, int offset, int length) throws IOException {
-            int count = delegate.writeBytes(bytes, offset, length);
+        public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
+            final int count = delegate.writeBytes(bytes, offset, length);
             written.addAndGet(count);
             return count;
         }
@@ -59,27 +60,27 @@ class PassageWrappingTest {
     }
 
     private static RequestResult echoOnce(
-            AppFixture fixture,
-            PassageWrapping.@Nullable Wrapper serverWrapper,
-            PassageWrapping.@Nullable Wrapper clientWrapper)
+            final AppFixture fixture,
+            final PassageWrapping.@Nullable Wrapper serverWrapper,
+            final PassageWrapping.@Nullable Wrapper clientWrapper)
             throws Exception {
-        NioStrandServer.Builder serverBuilder = fixture.serverBuilder();
+        final NioStrandServer.Builder serverBuilder = fixture.serverBuilder();
         if (serverWrapper != null) {
             PassageWrapped.server(serverBuilder, serverWrapper);
         }
-        NioStrandClient.Builder clientBuilder = fixture.clientBuilder();
+        final NioStrandClient.Builder clientBuilder = fixture.clientBuilder();
         if (clientWrapper != null) {
             PassageWrapped.client(clientBuilder, clientWrapper);
         }
-        NioStrandServer server = serverBuilder
+        final NioStrandServer server = serverBuilder
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        NioStrandClient client = clientBuilder.build();
+        final NioStrandClient client = clientBuilder.build();
         try {
-            Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-            NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-            RequestResult result = fixture.result(connection
+            final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+            final NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+            final RequestResult result = fixture.result(connection
                     .request(Request.of(AppFixture.TYPE, new byte[] {7}))
                     .result());
             connection.close();
@@ -92,10 +93,11 @@ class PassageWrappingTest {
         }
     }
 
-    private static PassageWrapping.Wrapper counting(List<PassageWrapping.Side> sides, List<CountingPassage> wrapped) {
+    private static PassageWrapping.Wrapper counting(
+            final List<PassageWrapping.Side> sides, final List<CountingPassage> wrapped) {
         return (side, passage) -> {
             sides.add(side);
-            CountingPassage counting = new CountingPassage(passage);
+            final CountingPassage counting = new CountingPassage(passage);
             wrapped.add(counting);
             return counting;
         };
@@ -103,11 +105,11 @@ class PassageWrappingTest {
 
     @Test
     void theEngineRunsEachSideOnThePassageTheWrapperReturns() throws Exception {
-        List<PassageWrapping.Side> sides = new CopyOnWriteArrayList<>();
-        List<CountingPassage> wrapped = new CopyOnWriteArrayList<>();
-        PassageWrapping.Wrapper wrapper = counting(sides, wrapped);
+        final List<PassageWrapping.Side> sides = new CopyOnWriteArrayList<>();
+        final List<CountingPassage> wrapped = new CopyOnWriteArrayList<>();
+        final PassageWrapping.Wrapper wrapper = counting(sides, wrapped);
         try (AppFixture fixture = AppFixture.plain()) {
-            RequestResult result = echoOnce(fixture, wrapper, wrapper);
+            final RequestResult result = echoOnce(fixture, wrapper, wrapper);
 
             assertThat(result.status()).isEqualTo(Status.OK);
             assertThat(sides).containsExactlyInAnyOrder(PassageWrapping.Side.CLIENT, PassageWrapping.Side.SERVER);
@@ -119,9 +121,9 @@ class PassageWrappingTest {
 
     @Test
     void aWrapperOnlyAffectsConnectionsOfTheBuildersItWasInjectedInto() throws Exception {
-        List<PassageWrapping.Side> sides = new CopyOnWriteArrayList<>();
-        List<CountingPassage> wrapped = new CopyOnWriteArrayList<>();
-        PassageWrapping.Wrapper wrapper = counting(sides, wrapped);
+        final List<PassageWrapping.Side> sides = new CopyOnWriteArrayList<>();
+        final List<CountingPassage> wrapped = new CopyOnWriteArrayList<>();
+        final PassageWrapping.Wrapper wrapper = counting(sides, wrapped);
         try (AppFixture observed = AppFixture.plain();
                 AppFixture other = AppFixture.plain()) {
 
@@ -138,13 +140,13 @@ class PassageWrappingTest {
 
     @Test
     void connectionsOfBuildersWithoutAWrapperAreNotWrappedWhileAnotherPairIsWrappedConcurrently() throws Exception {
-        List<PassageWrapping.Side> sides = new CopyOnWriteArrayList<>();
-        List<CountingPassage> wrapped = new CopyOnWriteArrayList<>();
-        PassageWrapping.Wrapper wrapper = counting(sides, wrapped);
+        final List<PassageWrapping.Side> sides = new CopyOnWriteArrayList<>();
+        final List<CountingPassage> wrapped = new CopyOnWriteArrayList<>();
+        final PassageWrapping.Wrapper wrapper = counting(sides, wrapped);
         try (AppFixture observed = AppFixture.plain();
                 AppFixture other = AppFixture.plain()) {
-            NioStrandServer.Builder wrappedServer = PassageWrapped.server(observed.serverBuilder(), wrapper);
-            NioStrandServer holder = wrappedServer
+            final NioStrandServer.Builder wrappedServer = PassageWrapped.server(observed.serverBuilder(), wrapper);
+            final NioStrandServer holder = wrappedServer
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(request -> request.respond(Status.OK, request.payload()))
                     .build();
@@ -160,9 +162,9 @@ class PassageWrappingTest {
 
     @Test
     void tlsPassagesAreLeftUnwrappedBecauseTheEngineQueriesThemDirectly() throws Exception {
-        List<PassageWrapping.Side> sides = new CopyOnWriteArrayList<>();
-        List<CountingPassage> wrapped = new CopyOnWriteArrayList<>();
-        PassageWrapping.Wrapper wrapper = counting(sides, wrapped);
+        final List<PassageWrapping.Side> sides = new CopyOnWriteArrayList<>();
+        final List<CountingPassage> wrapped = new CopyOnWriteArrayList<>();
+        final PassageWrapping.Wrapper wrapper = counting(sides, wrapped);
         try (AppFixture fixture = AppFixture.tls()) {
             assertThat(echoOnce(fixture, wrapper, wrapper).status()).isEqualTo(Status.OK);
 
@@ -172,7 +174,7 @@ class PassageWrappingTest {
 
     @Test
     void thePassageWrappingSeamAppearsNowhereInThePublicApi() throws Exception {
-        List<String> exposing = publicPackageClassNames().stream()
+        final List<String> exposing = publicPackageClassNames().stream()
                 .map(PassageWrappingTest::load)
                 .filter(type -> Modifier.isPublic(type.getModifiers()))
                 .flatMap(type -> Stream.concat(
@@ -185,7 +187,7 @@ class PassageWrappingTest {
         assertThat(exposing).isEmpty();
     }
 
-    private static Class<?> load(String name) {
+    private static Class<?> load(final String name) {
         try {
             return Class.forName(name);
         } catch (ClassNotFoundException e) {
@@ -194,13 +196,13 @@ class PassageWrappingTest {
     }
 
     private static List<String> publicPackageClassNames() throws Exception {
-        String folder = "io/github/ppzxc/strand/nio";
-        Path location = Paths.get(NioStrandServer.class
+        final String folder = "io/github/ppzxc/strand/nio";
+        final Path location = Paths.get(NioStrandServer.class
                 .getProtectionDomain()
                 .getCodeSource()
                 .getLocation()
                 .toURI());
-        List<String> entries = new ArrayList<>();
+        final List<String> entries = new ArrayList<>();
         if (Files.isDirectory(location)) {
             try (Stream<Path> files = Files.list(location.resolve(folder))) {
                 files.forEach(path -> entries.add(folder + "/" + path.getFileName()));

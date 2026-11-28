@@ -20,7 +20,7 @@ import java.util.WeakHashMap;
 
 public final class TestMessages {
 
-    public static int write(Passage passage, OutboundMessage message, int offset) throws IOException {
+    public static int write(final Passage passage, final OutboundMessage message, final int offset) throws IOException {
         return passage.writeBytes(message.bytes(), offset, message.length() - offset);
     }
 
@@ -34,8 +34,8 @@ public final class TestMessages {
 
     private TestMessages() {}
 
-    public static List<OutboundMessage> takeOutputs(Endpoint endpoint) {
-        List<OutboundMessage> taken = new ArrayList<>();
+    public static List<OutboundMessage> takeOutputs(final Endpoint endpoint) {
+        final List<OutboundMessage> taken = new ArrayList<>();
         for (EndpointOutput output = endpoint.nextOutput(); output != null; output = endpoint.nextOutput()) {
             taken.add(output.message());
             endpoint.outputProgress(output.id(), output.length());
@@ -43,10 +43,11 @@ public final class TestMessages {
         return taken;
     }
 
-    public static void deliver(Endpoint endpoint, byte[] bytes) {
+    public static void deliver(final Endpoint endpoint, final byte[] bytes) {
         int position = 0;
         while (position < bytes.length) {
-            ReceiveProgress progress = endpoint.receiveBounded(bytes, position, bytes.length - position, 64, SPACE);
+            final ReceiveProgress progress =
+                    endpoint.receiveBounded(bytes, position, bytes.length - position, 64, SPACE);
             position += progress.consumed();
             settle(endpoint);
             if (!progress.collectionRequired() && progress.consumed() == 0) {
@@ -55,14 +56,14 @@ public final class TestMessages {
         }
     }
 
-    private static void settle(Endpoint endpoint) {
-        List<Event> stash = STASH.computeIfAbsent(endpoint, e -> new ArrayList<>());
+    private static void settle(final Endpoint endpoint) {
+        final List<Event> stash = STASH.computeIfAbsent(endpoint, e -> new ArrayList<>());
         for (List<Event> batch = endpoint.drainEvents(EVENT_BATCH);
                 !batch.isEmpty();
                 batch = endpoint.drainEvents(EVENT_BATCH)) {
-            for (Event event : batch) {
+            for (final Event event : batch) {
                 if (event.kind() == Event.Kind.AUTHENTICATION_REQUIRED) {
-                    boolean anonymous =
+                    final boolean anonymous =
                             event.authenticationMechanism().orElse("").equals(EndpointConfig.ANONYMOUS)
                                     && event.body().length == 0;
                     endpoint.completeAuthentication(
@@ -74,10 +75,10 @@ public final class TestMessages {
         }
     }
 
-    public static List<Event> drainEvents(Endpoint endpoint) {
+    public static List<Event> drainEvents(final Endpoint endpoint) {
         settle(endpoint);
-        List<Event> stash = STASH.get(endpoint);
-        List<Event> all = new ArrayList<>(stash);
+        final List<Event> stash = STASH.get(endpoint);
+        final List<Event> all = new ArrayList<>(stash);
         stash.clear();
         return all;
     }
@@ -87,23 +88,23 @@ public final class TestMessages {
     }
 
     public static List<OutboundMessage> largeRequests() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
-        List<OutboundMessage> requests = new ArrayList<>();
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final List<OutboundMessage> requests = new ArrayList<>();
         for (int i = 0; i < LARGE_MESSAGES; i++) {
             client.request(APPLICATION_TYPE, new byte[LARGE_BODY_BYTES]);
         }
         boolean moved = true;
         while (moved) {
             moved = false;
-            for (OutboundMessage message : takeOutputs(client)) {
+            for (final OutboundMessage message : takeOutputs(client)) {
                 moved = true;
                 if (message.length() >= LARGE_BODY_BYTES) {
                     requests.add(message);
                 }
                 deliver(server, message.bytes());
             }
-            for (OutboundMessage message : takeOutputs(server)) {
+            for (final OutboundMessage message : takeOutputs(server)) {
                 moved = true;
                 deliver(client, message.bytes());
             }
@@ -112,18 +113,18 @@ public final class TestMessages {
         return requests;
     }
 
-    public static int totalBytes(List<OutboundMessage> messages) {
+    public static int totalBytes(final List<OutboundMessage> messages) {
         int total = 0;
-        for (OutboundMessage message : messages) {
+        for (final OutboundMessage message : messages) {
             total += message.length();
         }
         return total;
     }
 
-    public static byte[] concatenated(List<OutboundMessage> messages) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        for (OutboundMessage message : messages) {
-            byte[] bytes = message.bytes();
+    public static byte[] concatenated(final List<OutboundMessage> messages) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (final OutboundMessage message : messages) {
+            final byte[] bytes = message.bytes();
             out.write(bytes, 0, bytes.length);
         }
         return out.toByteArray();

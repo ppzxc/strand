@@ -24,7 +24,7 @@ public final class TlsEngines {
         private final @Nullable Method setter;
         private final @Nullable Method getter;
 
-        Alpn(@Nullable Method setter, @Nullable Method getter) {
+        Alpn(final @Nullable Method setter, final @Nullable Method getter) {
             this.setter = setter;
             this.getter = getter;
         }
@@ -39,7 +39,7 @@ public final class TlsEngines {
             return new Alpn(null, null);
         }
 
-        private static @Nullable Method method(Class<?> type, String name, Class<?>... parameters) {
+        private static @Nullable Method method(final Class<?> type, final String name, final Class<?>... parameters) {
             try {
                 return type.getMethod(name, parameters);
             } catch (NoSuchMethodException e) {
@@ -56,41 +56,41 @@ public final class TlsEngines {
         return SYSTEM.supported();
     }
 
-    public static SSLEngine client(SSLContext context, String host, int port) {
+    public static SSLEngine client(final SSLContext context, final String host, final int port) {
         return client(context, host, port, SYSTEM);
     }
 
-    static SSLEngine client(SSLContext context, String host, int port, Alpn alpn) {
-        SSLEngine engine = context.createSSLEngine(host, port);
+    static SSLEngine client(final SSLContext context, final String host, final int port, final Alpn alpn) {
+        final SSLEngine engine = context.createSSLEngine(host, port);
         engine.setUseClientMode(true);
         configure(engine, true, alpn);
         return engine;
     }
 
-    public static SSLEngine server(SSLContext context) {
+    public static SSLEngine server(final SSLContext context) {
         return server(context, SYSTEM);
     }
 
-    static SSLEngine server(SSLContext context, Alpn alpn) {
-        SSLEngine engine = context.createSSLEngine();
+    static SSLEngine server(final SSLContext context, final Alpn alpn) {
+        final SSLEngine engine = context.createSSLEngine();
         engine.setUseClientMode(false);
         configure(engine, false, alpn);
         return engine;
     }
 
-    private static void configure(SSLEngine engine, boolean verifyHostName, Alpn alpn) {
+    private static void configure(final SSLEngine engine, final boolean verifyHostName, final Alpn alpn) {
         if (!alpn.supported()) {
             throw new IllegalStateException("이 런타임은 ALPN을 지원하지 않아 strand over TCP의 TLS를 쓸 수 없다");
         }
-        Method setter = Objects.requireNonNull(alpn.setter);
-        List<String> supported = Arrays.asList(engine.getSupportedProtocols());
-        List<String> enabled = new ArrayList<>(PREFERRED_PROTOCOLS);
+        final Method setter = Objects.requireNonNull(alpn.setter);
+        final List<String> supported = Arrays.asList(engine.getSupportedProtocols());
+        final List<String> enabled = new ArrayList<>(PREFERRED_PROTOCOLS);
         enabled.retainAll(supported);
         if (enabled.isEmpty()) {
             throw new IllegalStateException("TLS 1.2 이상을 지원하는 런타임이 필요하다");
         }
         engine.setEnabledProtocols(enabled.toArray(new String[0]));
-        SSLParameters parameters = engine.getSSLParameters();
+        final SSLParameters parameters = engine.getSSLParameters();
         if (verifyHostName) {
             parameters.setEndpointIdentificationAlgorithm("HTTPS");
         }
@@ -102,17 +102,17 @@ public final class TlsEngines {
         engine.setSSLParameters(parameters);
     }
 
-    public static @Nullable String negotiatedProtocol(SSLEngine engine) {
+    public static @Nullable String negotiatedProtocol(final SSLEngine engine) {
         return negotiatedProtocol(engine, SYSTEM);
     }
 
-    static @Nullable String negotiatedProtocol(SSLEngine engine, Alpn alpn) {
-        Method getter = alpn.getter;
+    static @Nullable String negotiatedProtocol(final SSLEngine engine, final Alpn alpn) {
+        final Method getter = alpn.getter;
         if (getter == null) {
             return null;
         }
         try {
-            String protocol = (String) getter.invoke(engine);
+            final String protocol = (String) getter.invoke(engine);
             return protocol == null || protocol.isEmpty() ? null : protocol;
         } catch (IllegalAccessException | InvocationTargetException e) {
             return null;

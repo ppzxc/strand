@@ -27,7 +27,7 @@ final class ConnectionParams {
 
         void failed(PreparationFailure failure);
 
-        default void rejected(PreparationFailure failure) {
+        default void rejected(final PreparationFailure failure) {
             failed(failure);
         }
     }
@@ -72,23 +72,23 @@ final class ConnectionParams {
     long releasedFallbackNanos = Long.MAX_VALUE;
 
     ConnectionParams(
-            Role role,
-            EndpointConfig config,
-            PassageOpener opener,
-            SocketAddress remoteAddress,
-            SerialExecutor executor,
-            java.util.concurrent.Executor appExecutor,
-            ConnectionBudgets budgets,
-            ProgressSpace space,
-            long maxFrameSize,
-            long preparationDeadlineAtNanos,
-            long closeFinishNanos,
-            long writeQueueBytes,
-            LongSupplier nanoClock,
-            PreparationObserver observer,
-            @Nullable RequestHandler handler,
-            @Nullable ConnectionHandlerFactory factory,
-            @Nullable CredentialVerifier verifier) {
+            final Role role,
+            final EndpointConfig config,
+            final PassageOpener opener,
+            final SocketAddress remoteAddress,
+            final SerialExecutor executor,
+            final java.util.concurrent.Executor appExecutor,
+            final ConnectionBudgets budgets,
+            final ProgressSpace space,
+            final long maxFrameSize,
+            final long preparationDeadlineAtNanos,
+            final long closeFinishNanos,
+            final long writeQueueBytes,
+            final LongSupplier nanoClock,
+            final PreparationObserver observer,
+            final @Nullable RequestHandler handler,
+            final @Nullable ConnectionHandlerFactory factory,
+            final @Nullable CredentialVerifier verifier) {
         this.role = role;
         this.config = config;
         this.opener = opener;

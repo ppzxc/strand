@@ -17,7 +17,7 @@ public final class PassageWrapping {
 
     private PassageWrapping() {}
 
-    public static Passage wrap(@Nullable Wrapper wrapper, Side side, Passage passage) {
+    public static Passage wrap(final @Nullable Wrapper wrapper, final Side side, final Passage passage) {
         if (wrapper == null || passage instanceof TlsPassage) {
             return passage;
         }

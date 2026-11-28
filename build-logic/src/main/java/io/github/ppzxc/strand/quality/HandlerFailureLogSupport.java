@@ -37,9 +37,12 @@ final class HandlerFailureLogSupport {
 
     private static ASTMethodCall loggerCall(final ASTMethodDeclaration method) {
         final List<ASTMethodCall> calls = method.descendants(ASTMethodCall.class)
-                .filter(call -> call.getMethodName().equals("log")
-                        && call.getQualifier() != null
-                        && "LOGGER".equals(source(call.getQualifier())))
+                .filter(call -> {
+                    final Node qualifier = call.getQualifier();
+                    return call.getMethodName().equals("log")
+                            && qualifier != null
+                            && "LOGGER".equals(source(qualifier));
+                })
                 .toList();
         return calls.size() == 1 ? calls.get(0) : null;
     }

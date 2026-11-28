@@ -27,21 +27,21 @@ public final class Listener {
     private final CompletableFuture<Void> terminated = new CompletableFuture<>();
 
     Listener(
-            ServerSocketChannel server,
-            SocketAddress localAddress,
-            Consumer<SocketChannel> acceptor,
-            Executor appExecutor,
-            long fallbackNanos) {
+            final ServerSocketChannel server,
+            final SocketAddress localAddress,
+            final Consumer<SocketChannel> acceptor,
+            final Executor appExecutor,
+            final long fallbackNanos) {
         this.server = server;
         this.localAddress = localAddress;
         this.appExecutor = appExecutor;
         this.fallbackNanos = fallbackNanos;
-        Thread thread = new Thread(() -> acceptLoop(acceptor), "strand-nio-accept");
+        final Thread thread = new Thread(() -> acceptLoop(acceptor), "strand-nio-accept");
         thread.setDaemon(true);
         thread.start();
     }
 
-    private void acceptLoop(Consumer<SocketChannel> acceptor) {
+    private void acceptLoop(final Consumer<SocketChannel> acceptor) {
         try {
             while (!closed.get()) {
                 try {
@@ -69,7 +69,7 @@ public final class Listener {
         }
     }
 
-    private void complete(CompletableFuture<Void> stage) {
+    private void complete(final CompletableFuture<Void> stage) {
         StageCompletion.complete(appExecutor, () -> stage.complete(null), fallbackNanos);
     }
 
@@ -77,7 +77,7 @@ public final class Listener {
         return terminated;
     }
 
-    void handleAccepted(SocketChannel accepted, Consumer<SocketChannel> acceptor) {
+    void handleAccepted(final SocketChannel accepted, final Consumer<SocketChannel> acceptor) {
         if (closed.get()) {
             PassageFactory.closeQuietly(accepted);
             return;

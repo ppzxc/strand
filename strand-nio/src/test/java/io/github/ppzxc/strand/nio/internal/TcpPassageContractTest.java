@@ -12,7 +12,7 @@ class TcpPassageContractTest extends PassageContract {
     @Override
     protected Passage create() {
         try {
-            TcpLoopback link = TcpLoopback.open();
+            final TcpLoopback link = TcpLoopback.open();
             peer = TcpPassage.of(link.accepted);
             return TcpPassage.of(link.client);
         } catch (IOException e) {
@@ -28,7 +28,7 @@ class TcpPassageContractTest extends PassageContract {
     @Override
     protected Passage createBlockable() {
         try {
-            TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
+            final TcpLoopback link = TcpLoopback.open(SMALL_SOCKET_BUFFER);
             peer = TcpPassage.of(link.accepted);
             return TcpPassage.of(link.client);
         } catch (IOException e) {

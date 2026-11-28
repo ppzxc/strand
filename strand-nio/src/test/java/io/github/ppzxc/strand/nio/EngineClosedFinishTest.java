@@ -28,7 +28,7 @@ class EngineClosedFinishTest {
                 .config(config -> config.ackTimeoutMs(ACK_TIMEOUT_MS).idleIntervalMs(IDLE_INTERVAL_MS));
     }
 
-    private void tick(long ms) {
+    private void tick(final long ms) {
         rig.advance(Duration.ofMillis(ms));
         rig.settle();
     }
@@ -52,7 +52,7 @@ class EngineClosedFinishTest {
         assertThat(alive()).isTrue();
 
         tick(1);
-        CloseNotice notice = ended();
+        final CloseNotice notice = ended();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
     }
 
@@ -94,7 +94,7 @@ class EngineClosedFinishTest {
         assertThat(alive()).isTrue();
 
         tick(1);
-        CloseNotice notice = ended();
+        final CloseNotice notice = ended();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
     }
@@ -111,14 +111,14 @@ class EngineClosedFinishTest {
         assertThat(alive()).isTrue();
 
         tick(1);
-        CloseNotice notice = ended();
+        final CloseNotice notice = ended();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
     }
 
     @Test
     void aVeryLargeLimitDoesNotOverflowAndTheWaitStaysWithinTheIntRange() throws Exception {
-        EngineRig.Tuning tuning = tuning();
+        final EngineRig.Tuning tuning = tuning();
         tuning.closeFinishNanos = Long.MAX_VALUE;
         rig = EngineRig.client(tuning);
         rig.connection.close();
@@ -141,7 +141,7 @@ class EngineClosedFinishTest {
 
     private static EngineRig clientClosed() {
         try {
-            EngineRig value = EngineRig.client(tuning());
+            final EngineRig value = EngineRig.client(tuning());
             value.connection.close();
             value.settle();
             return value;
@@ -173,7 +173,7 @@ class EngineClosedFinishTest {
         rig.client.addWriteCapacity(PLENTY);
         rig.peerHangsUp();
 
-        CloseNotice notice = ended();
+        final CloseNotice notice = ended();
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
     }

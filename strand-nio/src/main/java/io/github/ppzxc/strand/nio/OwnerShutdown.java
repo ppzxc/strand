@@ -44,7 +44,7 @@ final class OwnerShutdown {
     private final CompletableFuture<Void> stopped = new CompletableFuture<>();
     private final CompletableFuture<Void> terminated = new CompletableFuture<>();
 
-    OwnerShutdown(CommonSettings.Common common, @Nullable UnreleasedHandlers unreleased) {
+    OwnerShutdown(final CommonSettings.Common common, final @Nullable UnreleasedHandlers unreleased) {
         this.executor = common.executor;
         this.owner = common.owner;
         this.unreleased = unreleased;
@@ -67,7 +67,7 @@ final class OwnerShutdown {
         }
     }
 
-    boolean register(NioStrandConnection connection) {
+    boolean register(final NioStrandConnection connection) {
         synchronized (lock) {
             if (shuttingDown) {
                 return false;
@@ -77,7 +77,7 @@ final class OwnerShutdown {
         }
     }
 
-    void unregister(NioStrandConnection connection) {
+    void unregister(final NioStrandConnection connection) {
         synchronized (lock) {
             connections.remove(connection);
             signalChange();
@@ -85,7 +85,7 @@ final class OwnerShutdown {
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
-    boolean register(Listener listener) {
+    boolean register(final Listener listener) {
         synchronized (lock) {
             if (shuttingDown) {
                 return false;
@@ -109,9 +109,9 @@ final class OwnerShutdown {
     }
 
     CompletionStage<Void> shutdown() {
-        List<NioStrandConnection> toClose = new ArrayList<>();
-        List<Listener> toStop = new ArrayList<>();
-        boolean first;
+        final List<NioStrandConnection> toClose = new ArrayList<>();
+        final List<Listener> toStop = new ArrayList<>();
+        final boolean first;
         synchronized (lock) {
             first = !shuttingDown;
             if (first) {
@@ -126,7 +126,7 @@ final class OwnerShutdown {
         if (first) {
             toStop.forEach(Listener::close);
             toClose.forEach(NioStrandConnection::shutdownClose);
-            Thread thread = new Thread(this::supervise, "strand-nio-shutdown");
+            final Thread thread = new Thread(this::supervise, "strand-nio-shutdown");
             thread.setDaemon(true);
             thread.start();
         }
@@ -141,13 +141,13 @@ final class OwnerShutdown {
         return terminated.thenApply(done -> null);
     }
 
-    private static long add(long at, long nanos) {
+    private static long add(final long at, final long nanos) {
         return Saturating.add(at, nanos);
     }
 
     private void supervise() {
-        long graceAt = add(startedAt, graceNanos);
-        long deadlineAt = add(startedAt, deadlineNanos);
+        final long graceAt = add(startedAt, graceNanos);
+        final long deadlineAt = add(startedAt, deadlineNanos);
         boolean aborted = false;
         boolean resultFixed = false;
         boolean interrupted = false;
@@ -161,7 +161,7 @@ final class OwnerShutdown {
                     done = true;
                     fix = resultFixed ? null : ShutdownResult.completed();
                 } else {
-                    long now = clock.getAsLong();
+                    final long now = clock.getAsLong();
                     if (!aborted && now - graceAt >= 0) {
                         aborted = true;
                         toAbort = new ArrayList<>(connections);
@@ -214,13 +214,13 @@ final class OwnerShutdown {
         return interrupted;
     }
 
-    private void publish(ShutdownResult fixed) {
+    private void publish(final ShutdownResult fixed) {
         result.complete(fixed);
         dispatch(this::completeStopped);
     }
 
     private void completeStopped() {
-        ShutdownResult fixed = result.resultNow();
+        final ShutdownResult fixed = result.resultNow();
         if (fixed.kind() == ShutdownKind.COMPLETED) {
             stopped.complete(null);
         } else {
@@ -228,7 +228,7 @@ final class OwnerShutdown {
         }
     }
 
-    private void dispatch(Runnable action) {
+    private void dispatch(final Runnable action) {
         StageCompletion.complete(executor, action, deadlineNanos);
     }
 
@@ -236,12 +236,12 @@ final class OwnerShutdown {
         if (!connections.isEmpty()) {
             return false;
         }
-        for (Listener listener : listeners) {
+        for (final Listener listener : listeners) {
             if (!listener.terminated().isDone()) {
                 return false;
             }
         }
-        for (Resource task : TASKS) {
+        for (final Resource task : TASKS) {
             if (owner.current(task) > 0) {
                 return false;
             }
@@ -250,23 +250,23 @@ final class OwnerShutdown {
     }
 
     private Map<Resource, Long> remaining() {
-        Map<Resource, Long> remaining = new EnumMap<>(Resource.class);
+        final Map<Resource, Long> remaining = new EnumMap<>(Resource.class);
         put(remaining, Resource.TRANSPORTS, connections.size());
         long openListeners = 0;
-        for (Listener listener : listeners) {
+        for (final Listener listener : listeners) {
             if (!listener.terminated().isDone()) {
                 openListeners++;
             }
         }
         put(remaining, Resource.LISTENERS, openListeners);
-        for (Resource task : TASKS) {
+        for (final Resource task : TASKS) {
             put(remaining, task, owner.current(task));
         }
         put(remaining, Resource.UNRELEASED_HANDLERS, unreleased == null ? 0 : unreleased.size());
         return remaining;
     }
 
-    private static void put(Map<Resource, Long> into, Resource resource, long count) {
+    private static void put(final Map<Resource, Long> into, final Resource resource, final long count) {
         if (count > 0) {
             into.put(resource, count);
         }

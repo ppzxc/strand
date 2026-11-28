@@ -7,11 +7,11 @@ import org.jspecify.annotations.Nullable;
 public final class NioSecurity {
     private final @Nullable SSLContext tlsContext;
 
-    private NioSecurity(@Nullable SSLContext tlsContext) {
+    private NioSecurity(final @Nullable SSLContext tlsContext) {
         this.tlsContext = tlsContext;
     }
 
-    public static NioSecurity tls(SSLContext context) {
+    public static NioSecurity tls(final SSLContext context) {
         return new NioSecurity(Objects.requireNonNull(context, "context"));
     }
 

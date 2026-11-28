@@ -22,14 +22,14 @@ public abstract class PassageContract {
 
     protected abstract byte[] unblockWrites(Passage blocked) throws IOException;
 
-    public static void writeFully(Passage passage, OutboundMessage message) throws IOException {
+    public static void writeFully(final Passage passage, final OutboundMessage message) throws IOException {
         int offset = 0;
         if (message.length() == 0) {
             TestMessages.write(passage, message, 0);
             return;
         }
         while (offset < message.length()) {
-            int accepted = TestMessages.write(passage, message, offset);
+            final int accepted = TestMessages.write(passage, message, offset);
             offset += accepted;
             if (accepted == 0) {
                 passage.await(-1, false, true);
@@ -41,18 +41,18 @@ public abstract class PassageContract {
         return true;
     }
 
-    private static <T> T within(CompletableFuture<T> future) throws Exception {
+    private static <T> T within(final CompletableFuture<T> future) throws Exception {
         return future.get(5, TimeUnit.SECONDS);
     }
 
-    private static CompletableFuture<Inbound> awaitOnAnotherThread(Passage passage, long timeoutMs) {
+    private static CompletableFuture<Inbound> awaitOnAnotherThread(final Passage passage, final long timeoutMs) {
         return awaitOnAnotherThread(passage, timeoutMs, true, false);
     }
 
     private static CompletableFuture<Inbound> awaitOnAnotherThread(
-            Passage passage, long timeoutMs, boolean read, boolean write) {
-        CompletableFuture<Inbound> result = new CompletableFuture<>();
-        Thread thread = new Thread(
+            final Passage passage, final long timeoutMs, final boolean read, final boolean write) {
+        final CompletableFuture<Inbound> result = new CompletableFuture<>();
+        final Thread thread = new Thread(
                 () -> {
                     try {
                         result.complete(passage.await(timeoutMs, read, write));
@@ -68,9 +68,9 @@ public abstract class PassageContract {
 
     @Test
     void aZeroTimeoutDoesNotWaitAndReturnsNoneWhenNothingIsToRead() throws Exception {
-        Passage passage = create();
+        final Passage passage = create();
 
-        Inbound inbound = within(awaitOnAnotherThread(passage, 0));
+        final Inbound inbound = within(awaitOnAnotherThread(passage, 0));
 
         assertThat(inbound.kind()).isEqualTo(Inbound.Kind.NONE);
         passage.close();
@@ -78,7 +78,7 @@ public abstract class PassageContract {
 
     @Test
     void aZeroTimeoutDoesNotWaitEvenWhenWokenBefore() throws Exception {
-        Passage passage = create();
+        final Passage passage = create();
         passage.wakeup();
 
         assertThat(within(awaitOnAnotherThread(passage, 0)).kind()).isEqualTo(Inbound.Kind.NONE);
@@ -87,7 +87,7 @@ public abstract class PassageContract {
 
     @Test
     void aWakeupBeforeAwaitEndsTheNextAwaitWithoutALimit() throws Exception {
-        Passage passage = create();
+        final Passage passage = create();
         passage.wakeup();
 
         assertThat(within(awaitOnAnotherThread(passage, -1)).kind()).isEqualTo(Inbound.Kind.NONE);
@@ -96,8 +96,8 @@ public abstract class PassageContract {
 
     @Test
     void anAwaitWithoutALimitEndsWhenWokenWhileWaiting() throws Exception {
-        Passage passage = create();
-        CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1);
+        final Passage passage = create();
+        final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1);
 
         assertThat(waiting).isNotDone();
         passage.wakeup();
@@ -109,7 +109,7 @@ public abstract class PassageContract {
     @Test
     void aPositiveTimeoutReturnsNoneOnceItRunsOut() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(timeoutElapsesInRealTime());
-        Passage passage = create();
+        final Passage passage = create();
 
         assertThat(within(awaitOnAnotherThread(passage, 20)).kind()).isEqualTo(Inbound.Kind.NONE);
         passage.close();
@@ -120,14 +120,14 @@ public abstract class PassageContract {
         return TestMessages.firstMessage();
     }
 
-    private static byte[] pollBytes(Passage passage, int count) throws IOException {
-        ByteArrayOutputStream collected = new ByteArrayOutputStream();
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    private static byte[] pollBytes(final Passage passage, final int count) throws IOException {
+        final ByteArrayOutputStream collected = new ByteArrayOutputStream();
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (collected.size() < count) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError(count + "바이트 중 " + collected.size() + "바이트만 읽었다");
             }
-            Inbound inbound = passage.await(0);
+            final Inbound inbound = passage.await(0);
             if (inbound.kind() == Inbound.Kind.END) {
                 throw new AssertionError("읽는 도중 끝남");
             }
@@ -138,8 +138,8 @@ public abstract class PassageContract {
 
     @Test
     void aZeroTimeoutAwaitReturnsWhatThePeerWrote() throws Exception {
-        Passage passage = create();
-        OutboundMessage message = someMessage();
+        final Passage passage = create();
+        final OutboundMessage message = someMessage();
 
         writeFully(peer(), message);
 
@@ -150,16 +150,16 @@ public abstract class PassageContract {
 
     @Test
     void anAwaitWithoutALimitReturnsWhatThePeerWroteWhileItWaits() throws Exception {
-        Passage passage = create();
-        OutboundMessage message = someMessage();
-        CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1);
+        final Passage passage = create();
+        final OutboundMessage message = someMessage();
+        final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1);
         assertThat(waiting).isNotDone();
 
         writeFully(peer(), message);
 
-        Inbound first = within(waiting);
-        byte[] rest = pollBytes(passage, message.bytes().length - first.data().length);
-        byte[] all = new byte[first.data().length + rest.length];
+        final Inbound first = within(waiting);
+        final byte[] rest = pollBytes(passage, message.bytes().length - first.data().length);
+        final byte[] all = new byte[first.data().length + rest.length];
         System.arraycopy(first.data(), 0, all, 0, first.data().length);
         System.arraycopy(rest, 0, all, first.data().length, rest.length);
         assertThat(first.kind()).isNotEqualTo(Inbound.Kind.NONE);
@@ -170,12 +170,12 @@ public abstract class PassageContract {
 
     @Test
     void whatWasReadStaysIntactAfterLaterReads() throws Exception {
-        Passage passage = create();
-        OutboundMessage message = someMessage();
-        int length = message.bytes().length;
+        final Passage passage = create();
+        final OutboundMessage message = someMessage();
+        final int length = message.bytes().length;
         writeFully(peer(), message);
-        byte[] firstRead = pollBytes(passage, length);
-        byte[] snapshot = Arrays.copyOf(firstRead, firstRead.length);
+        final byte[] firstRead = pollBytes(passage, length);
+        final byte[] snapshot = Arrays.copyOf(firstRead, firstRead.length);
 
         writeFully(peer(), message);
         pollBytes(passage, length);
@@ -187,11 +187,11 @@ public abstract class PassageContract {
 
     @Test
     void thePeerClosingEndsTheReadingSideWithEndOrAnIoError() throws Exception {
-        Passage passage = create();
+        final Passage passage = create();
 
         peer().close();
 
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         boolean ended = false;
         while (!ended && System.nanoTime() < limit) {
             try {
@@ -204,12 +204,13 @@ public abstract class PassageContract {
         passage.close();
     }
 
-    private static int writeUntilBlocked(Passage passage, List<OutboundMessage> messages) throws IOException {
+    private static int writeUntilBlocked(final Passage passage, final List<OutboundMessage> messages)
+            throws IOException {
         int accepted = 0;
-        for (OutboundMessage message : messages) {
+        for (final OutboundMessage message : messages) {
             int offset = 0;
             while (offset < message.length()) {
-                int count = TestMessages.write(passage, message, offset);
+                final int count = TestMessages.write(passage, message, offset);
                 if (count == 0) {
                     return accepted;
                 }
@@ -222,10 +223,10 @@ public abstract class PassageContract {
 
     @Test
     void aWriteTakesOnlyWhatItCanTakeNowAndTellsHowMuchWithoutBlocking() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests();
-        Passage passage = createBlockable();
-        CompletableFuture<Integer> writing = new CompletableFuture<>();
-        Thread thread = new Thread(
+        final List<OutboundMessage> messages = TestMessages.largeRequests();
+        final Passage passage = createBlockable();
+        final CompletableFuture<Integer> writing = new CompletableFuture<>();
+        final Thread thread = new Thread(
                 () -> {
                     try {
                         writing.complete(writeUntilBlocked(passage, messages));
@@ -237,7 +238,7 @@ public abstract class PassageContract {
         thread.setDaemon(true);
         thread.start();
 
-        int accepted = within(writing);
+        final int accepted = within(writing);
 
         assertThat(accepted).isPositive().isLessThan(TestMessages.totalBytes(messages));
         passage.close();
@@ -246,14 +247,14 @@ public abstract class PassageContract {
 
     @Test
     void whatWasAcceptedInPartsArrivesIntactAndInOrder() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests().subList(0, 3);
-        Passage passage = createBlockable();
-        int total = TestMessages.totalBytes(messages);
-        CompletableFuture<Void> writing = new CompletableFuture<>();
-        Thread thread = new Thread(
+        final List<OutboundMessage> messages = TestMessages.largeRequests().subList(0, 3);
+        final Passage passage = createBlockable();
+        final int total = TestMessages.totalBytes(messages);
+        final CompletableFuture<Void> writing = new CompletableFuture<>();
+        final Thread thread = new Thread(
                 () -> {
                     try {
-                        for (OutboundMessage message : messages) {
+                        for (final OutboundMessage message : messages) {
                             writeFully(passage, message);
                         }
                         writing.complete(null);
@@ -265,12 +266,12 @@ public abstract class PassageContract {
         thread.setDaemon(true);
         thread.start();
 
-        ByteArrayOutputStream received = new ByteArrayOutputStream();
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        final ByteArrayOutputStream received = new ByteArrayOutputStream();
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (received.size() < total && System.nanoTime() < limit) {
-            byte[] drained = unblockWrites(passage);
+            final byte[] drained = unblockWrites(passage);
             received.write(drained, 0, drained.length);
-            Inbound inbound = peer().await(10);
+            final Inbound inbound = peer().await(10);
             received.write(inbound.data(), 0, inbound.data().length);
         }
 
@@ -282,11 +283,11 @@ public abstract class PassageContract {
 
     @Test
     void anAwaitForWritabilityEndsOnceTheBlockedWriteCanTakeMore() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests();
-        Passage passage = createBlockable();
+        final List<OutboundMessage> messages = TestMessages.largeRequests();
+        final Passage passage = createBlockable();
         writeUntilBlocked(passage, messages);
-        CompletableFuture<Inbound> waiting = new CompletableFuture<>();
-        Thread thread = new Thread(
+        final CompletableFuture<Inbound> waiting = new CompletableFuture<>();
+        final Thread thread = new Thread(
                 () -> {
                     try {
                         waiting.complete(passage.await(-1, false, true));
@@ -308,7 +309,7 @@ public abstract class PassageContract {
 
     @Test
     void anAwaitForWritabilityReturnsAtOnceWhenTheWriteIsNotBlocked() throws Exception {
-        Passage passage = create();
+        final Passage passage = create();
 
         assertThat(within(awaitOnAnotherThread(passage, -1, false, true)).kind())
                 .isEqualTo(Inbound.Kind.NONE);
@@ -317,10 +318,10 @@ public abstract class PassageContract {
 
     @Test
     void aWakeupEndsAnAwaitForWritabilityThatIsStillBlocked() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests();
-        Passage passage = createBlockable();
+        final List<OutboundMessage> messages = TestMessages.largeRequests();
+        final Passage passage = createBlockable();
         writeUntilBlocked(passage, messages);
-        CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
+        final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
         assertThat(waiting).isNotDone();
 
         passage.wakeup();
@@ -332,9 +333,9 @@ public abstract class PassageContract {
 
     @Test
     void anAwaitThatDoesNotWaitForReadingNeitherWakesForNorTakesWhatThePeerWrote() throws Exception {
-        Passage passage = create();
-        OutboundMessage message = someMessage();
-        CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, false);
+        final Passage passage = create();
+        final OutboundMessage message = someMessage();
+        final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, false);
         assertThat(waiting).isNotDone();
 
         writeFully(peer(), message);
@@ -350,10 +351,10 @@ public abstract class PassageContract {
 
     @Test
     void closingEndsAnAwaitForWritabilityWithAnIoError() throws Exception {
-        List<OutboundMessage> messages = TestMessages.largeRequests();
-        Passage passage = createBlockable();
+        final List<OutboundMessage> messages = TestMessages.largeRequests();
+        final Passage passage = createBlockable();
         writeUntilBlocked(passage, messages);
-        CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
+        final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
         assertThat(waiting).isNotDone();
 
         passage.close();
