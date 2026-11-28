@@ -49,6 +49,10 @@ sourceSets.configureEach { sourceSet ->
         .matching { include('**/*.class') }
         .filter(new ManagedJavaClass(java.sourceDirectories, managedSources))
     auxClassPaths.from(sourceSet.output.classesDirs)
+    def policyFilter = rootProject.file('gradle/spotbugs-exclude-filter.xml')
+    if (policyFilter.isFile()) {
+      excludeFilter.set(policyFilter)
+    }
     reports.create('xml') {
       required = true
       outputLocation = report

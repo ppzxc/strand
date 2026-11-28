@@ -19,7 +19,6 @@ public final class PreparationState {
         this(() -> {}, () -> {});
     }
 
-    /// Creates preparation state with hooks for deterministic transition tests.
     PreparationState(final Runnable beforeFinish, final Runnable beforeSlotRelease) {
         this.beforeFinish = Objects.requireNonNull(beforeFinish);
         this.beforeSlotRelease = Objects.requireNonNull(beforeSlotRelease);

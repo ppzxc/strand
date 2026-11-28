@@ -34,6 +34,16 @@
 
   <dependencies>
     <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+      <version>1.0.1</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.ppzxc</groupId>
+      <artifactId>strand-api</artifactId>
+      <version>${strandVersion}</version>
+    </dependency>
+    <dependency>
       <groupId>io.github.ppzxc</groupId>
       <artifactId>strand-core</artifactId>
       <version>${strandVersion}</version>
@@ -81,6 +91,8 @@
             <arg>-XDcompilePolicy=simple</arg>
             <arg>--should-stop=ifError=FLOW</arg>
             <arg>-Xlint:all</arg>
+            <arg>--add-reads</arg>
+            <arg>strand.deploytest=ALL-UNNAMED</arg>
             <arg>-Xmaxwarns</arg>
             <arg>0</arg>
             <arg>-Xplugin:ErrorProne @../../build-logic/src/main/resources/errorprone/collection.cfg</arg>
@@ -150,7 +162,7 @@
             <argument>--module-path</argument>
             <modulepath/>
             <argument>--module</argument>
-            <argument>strand.deploytest/strand.deploytest.Main</argument>
+            <argument>strand.deploytest/strand.deploytest.StrandArtifactVerifier</argument>
             <argument>${expectedVersion}</argument>
             <argument>${expectedNioVersion}</argument>
             <argument>${expectedNettyVersion}</argument>

@@ -19,13 +19,18 @@ java {
 }
 
 // 소비자 코드는 Java 11 수준이다. 실행은 JDK 25다.
-tasks.compileJava { options.release = 11 }
+tasks.compileJava {
+  options.release = 11
+  options.compilerArgs.add("--add-reads")
+  options.compilerArgs.add("strand.deploytest=ALL-UNNAMED")
+}
 
 // 모듈 경로 소비자만 module-info를 얹는다.
 sourceSets.main { java.srcDirs("../shared/src/main/java", "../shared/module") }
 
 dependencies {
   errorprone("com.google.errorprone:error_prone_core:2.52.0")
+  implementation("io.github.ppzxc:strand-api:$strandVersion")
   implementation("io.github.ppzxc:strand-core:$strandVersion")
   implementation("io.github.ppzxc:strand-nio:$strandVersion")
   implementation("io.github.ppzxc:strand-netty:$strandVersion")
@@ -43,7 +48,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 application {
   mainModule = "strand.deploytest"
-  mainClass = "strand.deploytest.Main"
+  mainClass = "strand.deploytest.StrandArtifactVerifier"
 }
 
 // 기대 버전은 기본적으로 받아 온 버전이다. 비교 경로 자체를 시험할 때만 -PexpectedVersion, -PexpectedNioVersion, -PexpectedNettyVersion으로 덮어쓴다.

@@ -228,22 +228,27 @@ public final class NioStrandServer {
         }
     }
 
+    /** Returns handlers the application has not yet claimed after preparation timed out. */
     public List<UnreleasedHandler> unreleasedHandlers() {
         return unreleased.snapshot();
     }
 
+    /** Returns the current and peak usage of an owner-scoped resource. */
     public ResourceUsage resourceUsage(Resource resource) {
         return common.owner.usage(resource);
     }
 
+    /** Stops accepting connections and closes this server's resources. */
     public CompletionStage<Void> shutdown() {
         return lifecycle.shutdown();
     }
 
+    /** Returns the final outcome of this server's shutdown. */
     public Result<ShutdownResult> shutdownResult() {
         return lifecycle.result();
     }
 
+    /** Returns a stage that completes after all server resources are released. */
     public CompletionStage<Void> resourcesTerminated() {
         return lifecycle.terminated();
     }

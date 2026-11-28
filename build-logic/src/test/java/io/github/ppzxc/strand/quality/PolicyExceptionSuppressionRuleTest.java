@@ -40,27 +40,21 @@ class PolicyExceptionSuppressionRuleTest {
 
     @Test
     void multipleSpotBugsRulesEachHaveAnApproval() {
-        assertEquals(
-                0,
-                violations("""
+        assertEquals(0, violations("""
                         @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value={"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_64BIT_PRIMITIVE"}, justification="owner-thread policy")
                         @io.github.ppzxc.strand.api.PolicyException(rule="AT_STALE_THREAD_WRITE_OF_PRIMITIVE", reason="field is owner confined", approvedBy="reviewer", reviewBy="2099-12-31")
                         @io.github.ppzxc.strand.api.PolicyException(rule="AT_NONATOMIC_64BIT_PRIMITIVE", reason="field is owner confined", approvedBy="reviewer", reviewBy="2099-12-31")
                         class SpotBugsExample {}
-                        """),
-                "each suppressed SpotBugs rule needs its own approval");
+                        """), "each suppressed SpotBugs rule needs its own approval");
     }
 
     @Test
     void missingApprovalForOneSpotBugsRuleFails() {
-        assertEquals(
-                1,
-                violations("""
+        assertEquals(1, violations("""
                         @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value={"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_64BIT_PRIMITIVE"}, justification="owner-thread policy")
                         @io.github.ppzxc.strand.api.PolicyException(rule="AT_STALE_THREAD_WRITE_OF_PRIMITIVE", reason="field is owner confined", approvedBy="reviewer", reviewBy="2099-12-31")
                         class SpotBugsExample {}
-                        """),
-                "the unapproved SpotBugs rule is reported");
+                        """), "the unapproved SpotBugs rule is reported");
     }
 
     @Test

@@ -1,10 +1,10 @@
 package io.github.ppzxc.strand.netty;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
 import java.net.SocketAddress;
 import java.util.Objects;
 
+/** Describes why a connection attempt failed during preparation. */
 public final class PreparationFailure {
     private final SocketAddress remoteAddress;
     private final PreparationStage stage;
@@ -16,28 +16,28 @@ public final class PreparationFailure {
         this.cause = Objects.requireNonNull(cause);
     }
 
+    /** Returns the remote address used by the failed attempt. */
     public SocketAddress remoteAddress() {
         return remoteAddress;
     }
 
+    /** Returns the preparation stage that failed. */
     public PreparationStage stage() {
         return stage;
     }
 
-    @SuppressFBWarnings(
-            value = "EI_EXPOSE_REP",
-            justification =
-                    "The cause accessor preserves the original Throwable type, cause chain, and identity as part of the API contract.")
+    /** Returns the original throwable that caused the preparation failure. */
+    @SuppressWarnings("EI_EXPOSE_REP")
     @PolicyException(
             rule = "EI_EXPOSE_REP",
-            reason =
-                    "The cause accessor preserves the original Throwable type, cause chain, and identity as part of the API contract.",
+            reason = "The public API preserves the original cause's type, chain, and identity.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     public Throwable cause() {
         return cause;
     }
 
+    /** Returns a concise description without including failure details. */
     @Override
     public String toString() {
         return "PreparationFailure[remoteAddress=" + remoteAddress + ", stage=" + stage + ", cause="

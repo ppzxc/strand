@@ -224,6 +224,7 @@ public final class NioStrandClient {
         return lifecycle.result();
     }
 
+    /** Returns a stage that completes after all client resources are released. */
     public CompletionStage<Void> resourcesTerminated() {
         return lifecycle.terminated();
     }

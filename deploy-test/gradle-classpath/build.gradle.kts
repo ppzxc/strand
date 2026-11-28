@@ -41,7 +41,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 application {
-  mainClass = "strand.deploytest.Main"
+  mainClass = "strand.deploytest.StrandArtifactVerifier"
 }
 
 // 기대 버전은 기본적으로 받아 온 버전이다. 비교 경로 자체를 시험할 때만 -PexpectedVersion, -PexpectedNioVersion, -PexpectedNettyVersion으로 덮어쓴다.

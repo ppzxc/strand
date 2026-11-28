@@ -166,6 +166,73 @@ class SpotBugsCheckTest {
   }
 
   @Test
+  fun `paired policy exception filter suppresses only the exact SpotBugs method`() {
+    val fixture = fixture()
+    fixture.buildScript("1")
+    fixture.write(
+      "gradle/spotbugs-exclude-filter.xml",
+      """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <FindBugsFilter>
+        <Match>
+          <Class name="p.Sample"/>
+          <Method name="approved" params=""/>
+          <Bug pattern="EI_EXPOSE_REP"/>
+        </Match>
+      </FindBugsFilter>
+      """.trimIndent() + "\n",
+    )
+    fixture.source(
+      "p/PolicyException.java",
+      """
+      package p;
+      import java.lang.annotation.ElementType;
+      import java.lang.annotation.Retention;
+      import java.lang.annotation.RetentionPolicy;
+      import java.lang.annotation.Target;
+      @Retention(RetentionPolicy.CLASS)
+      @Target(ElementType.METHOD)
+      public @interface PolicyException {
+          String rule();
+          String reason();
+          String approvedBy();
+          String reviewBy();
+      }
+      """.trimIndent() + "\n",
+    )
+    fixture.source(
+      "p/Sample.java",
+      """
+      package p;
+      public final class Sample {
+          private final byte[] approved = new byte[1];
+          private final byte[] unapproved = new byte[1];
+
+          @SuppressWarnings("EI_EXPOSE_REP")
+          @PolicyException(rule = "EI_EXPOSE_REP", reason = "public identity is required", approvedBy = "reviewer", reviewBy = "2099-12-31")
+          public byte[] approved() {
+              return approved;
+          }
+
+          public byte[] unapproved() {
+              return unapproved;
+          }
+      }
+      """.trimIndent() + "\n",
+    )
+
+    val result = fixture.run("spotbugsMain")
+    val report = File(dir, "build/reports/spotbugs/main.xml").readText()
+    val warnings = report.split("<BugInstance ")
+      .drop(1)
+      .filter { it.contains("type=\"EI_EXPOSE_REP\"") }
+
+    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(warnings).hasSize(1)
+    assertThat(warnings.single()).contains("unapproved")
+  }
+
+  @Test
   fun `check fails when the analysis classpath omits a compiled dependency`() {
     val fixture = fixture()
     fixture.publishBaselineJar("1", mapOf("deps/Dependency.java" to "package deps; public class Dependency {}"))

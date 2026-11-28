@@ -42,10 +42,12 @@ public final class Listener {
         this.localAddress = channel.localAddress();
     }
 
+    /** Returns the address to which this listener is bound. */
     public SocketAddress localAddress() {
         return Objects.requireNonNull(localAddress, "바인딩하기 전에는 앱에 보이지 않는다");
     }
 
+    /** Closes the listening socket. */
     @SuppressWarnings("FutureReturnValueIgnored")
     public void close() {
         if (channel.isRegistered()) {
@@ -56,6 +58,7 @@ public final class Listener {
         }
     }
 
+    /** Returns a future that completes when the listening socket is closed and released. */
     public Future<@Nullable Void> closed() {
         return closedView(loop.newPromise());
     }

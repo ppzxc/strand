@@ -133,7 +133,7 @@
           <arguments>
             <argument>-classpath</argument>
             <classpath/>
-            <argument>strand.deploytest.Main</argument>
+            <argument>strand.deploytest.StrandArtifactVerifier</argument>
             <argument>${expectedVersion}</argument>
             <argument>${expectedNioVersion}</argument>
             <argument>${expectedNettyVersion}</argument>

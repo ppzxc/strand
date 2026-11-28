@@ -217,18 +217,22 @@ public final class NettyStrandClient {
         return bytes + credentialBytes;
     }
 
+    /** Returns the current and peak usage of an owner-scoped resource. */
     public ResourceUsage resourceUsage(Resource resource) {
         return common.owner.usage(resource);
     }
 
+    /** Stops this client and closes its connections. */
     public Future<Void> shutdown() {
         return lifecycle.shutdown();
     }
 
+    /** Returns the final outcome of this client's shutdown. */
     public Result<ShutdownResult> shutdownResult() {
         return lifecycle.result();
     }
 
+    /** Returns a future that completes after all client resources are released. */
     public Future<Void> resourcesTerminated() {
         return lifecycle.terminated();
     }

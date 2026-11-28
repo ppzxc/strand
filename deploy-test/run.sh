@@ -77,7 +77,13 @@ if [ "$repo" != "mavenLocal" ]; then
 fi
 
 check_output() {
-  tr -d "\r" < "$here/$1/output.log" | grep -qx "OK"
+  if [[ "$1" == gradle-* ]]; then
+    grep -qE '^> Task :run$' "$here/$1/output.log"
+    grep -qE '^BUILD SUCCESSFUL' "$here/$1/output.log"
+  else
+    grep -qE '^\[INFO\] BUILD SUCCESS$' "$here/$1/output.log"
+    grep -qE 'exec:.*:exec \(default-cli\)' "$here/$1/output.log"
+  fi
 }
 
 check_warning_baseline() {

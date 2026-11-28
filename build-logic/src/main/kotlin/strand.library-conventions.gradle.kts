@@ -169,6 +169,9 @@ val verifyDependencies = tasks.register<VerifyDependencyAllowlist>("verifyDepend
   if (project.path == ":strand-nio" || project.path == ":strand-netty") {
     allowedRuntime.add("project ':strand-api'")
     allowedCompile.add("project ':strand-api'")
+    // Transport modules use paired SpotBugs suppression annotations; keep their types compile-only and out of runtime/POM metadata.
+    allowedCompile.add("com.github.spotbugs:spotbugs-annotations:4.10.5")
+    allowedCompile.add("com.google.code.findbugs:jsr305:3.0.2")
   }
   // Netty 전송 모듈은 앱이 제공하는 Netty를 컴파일에만 쓴다(compileOnlyApi). 런타임 의존성은 여전히 허용하지 않는다.
   if (project.path == ":strand-netty") {
