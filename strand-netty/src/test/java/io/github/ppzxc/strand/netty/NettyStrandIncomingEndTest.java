@@ -11,6 +11,7 @@ import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.Event;
+import java.io.IOException;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.util.OptionalLong;
@@ -57,7 +58,7 @@ class NettyStrandIncomingEndTest {
         NettyRig.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
     }
 
-    private IncomingRequest takeReceived() throws Exception {
+    private IncomingRequest takeReceived() throws InterruptedException {
         final IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(request).as("핸들러가 요청을 받았다").isNotNull();
         return request;
@@ -70,7 +71,7 @@ class NettyStrandIncomingEndTest {
         return result.resultNow().kind();
     }
 
-    private void sendReset(final long streamId, final long errorCode) throws Exception {
+    private void sendReset(final long streamId, final long errorCode) throws IOException {
         final ByteBuffer frame = ByteBuffer.allocate(24);
         frame.putInt(20).putShort((short) 4).put((byte) 0).put((byte) 0).putLong(streamId);
         frame.putShort((short) 0).putShort((short) 0).putInt((int) errorCode);

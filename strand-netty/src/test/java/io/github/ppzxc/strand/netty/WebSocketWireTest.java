@@ -37,7 +37,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aBinaryMessageBecomesAMessageAndOneIsSentAsOneFrame() throws Exception {
+    void aBinaryMessageBecomesAMessageAndOneIsSentAsOneFrame() throws IOException {
         final WebSocketWire wire = WebSocketWire.established(false, MAX);
 
         wire.feed(clientFrame(RawWebSocket.BINARY, true, new byte[] {1, 2, 3}));
@@ -59,7 +59,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aTextMessageAndAnOversizedFrameAreUnsupportedInput() throws Exception {
+    void aTextMessageAndAnOversizedFrameAreUnsupportedInput() throws IOException {
         final WebSocketWire text = WebSocketWire.established(false, MAX);
         text.feed(clientFrame(RawWebSocket.TEXT, true, new byte[] {'a'}));
         final WebSocketWire oversized = WebSocketWire.established(false, MAX);
@@ -76,7 +76,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aPingIsAnsweredWithAPongAndNeverReachesTheEngine() throws Exception {
+    void aPingIsAnsweredWithAPongAndNeverReachesTheEngine() throws IOException {
         final WebSocketWire wire = WebSocketWire.established(false, MAX);
 
         wire.feed(clientFrame(RawWebSocket.PING, true, new byte[] {5}));
@@ -90,7 +90,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aPeerCloseIsEchoedWithItsCodeAndReportedOnce() throws Exception {
+    void aPeerCloseIsEchoedWithItsCodeAndReportedOnce() throws IOException {
         final WebSocketWire wire = WebSocketWire.established(false, MAX);
 
         wire.feed(clientFrame(RawWebSocket.CLOSE, true, RawWebSocket.closePayload(1001)));
@@ -109,7 +109,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aCloseWithoutAStatusIsEchoedWithoutOne() throws Exception {
+    void aCloseWithoutAStatusIsEchoedWithoutOne() throws IOException {
         final WebSocketWire wire = WebSocketWire.established(false, MAX);
 
         wire.feed(clientFrame(RawWebSocket.CLOSE, true, new byte[0]));
@@ -118,7 +118,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void closeCanBeSentOnceAndNotBeforeTheUpgrade() throws Exception {
+    void closeCanBeSentOnceAndNotBeforeTheUpgrade() throws IOException {
         final WebSocketWire wire = WebSocketWire.established(true, MAX);
 
         wire.sendClose(1000);
@@ -151,7 +151,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aServerRejectsAnUnsupportedWebSocketVersionWith426() throws Exception {
+    void aServerRejectsAnUnsupportedWebSocketVersionWith426() {
         final MessageWire wire = WebSocketWire.server("/s", MAX);
 
         assertThatThrownBy(() -> wire.feed(ascii(upgrade("/s", UPGRADE_HEADERS + "Sec-WebSocket-Version: 9\r\n"))))
@@ -161,7 +161,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aServerRejectsGarbageAndAMissingVersionWith400() throws Exception {
+    void aServerRejectsGarbageAndAMissingVersionWith400() {
         final MessageWire garbage = WebSocketWire.server("/s", MAX);
         final MessageWire noVersion = WebSocketWire.server("/s", MAX);
 
@@ -171,7 +171,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aServerRejectsAPost() throws Exception {
+    void aServerRejectsAPost() {
         final MessageWire post = WebSocketWire.server("/s", MAX);
 
         assertThatThrownBy(() -> post.feed(ascii("POST /s HTTP/1.1\r\nHost: h\r\n" + UPGRADE_HEADERS + "\r\n")))
@@ -181,7 +181,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aClientRejectsANon101ResponseAndGarbage() throws Exception {
+    void aClientRejectsANon101ResponseAndGarbage() throws IOException {
         final MessageWire refused = WebSocketWire.client(URI.create("ws://h:1/s"), MAX);
         refused.start();
         assertThat(refused.pollWire()).isNotNull();
@@ -196,7 +196,7 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aClientWithoutAnUpgradeRequestIsNotEstablishedAndSendsNothing() throws Exception {
+    void aClientWithoutAnUpgradeRequestIsNotEstablishedAndSendsNothing() {
         final MessageWire server = WebSocketWire.server("/s", MAX);
 
         assertThat(server.established()).isFalse();
