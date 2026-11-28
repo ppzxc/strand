@@ -86,11 +86,11 @@ public final class Endpoint {
 
     private long highestPeerStreamId;
 
-    private Endpoint(boolean server, EndpointConfig config) {
+    private Endpoint(final boolean server, final EndpointConfig config) {
         this.config = config;
         this.timers = new LivenessTimers(config.ackTimeoutMs(), config.authTimeoutMs(), config.idleIntervalMs());
-        long firstStreamId = config.firstStreamId(server ? FIRST_SERVER_STREAM_ID : FIRST_CLIENT_STREAM_ID);
-        int ownParity = server ? 0 : 1;
+        final long firstStreamId = config.firstStreamId(server ? FIRST_SERVER_STREAM_ID : FIRST_CLIENT_STREAM_ID);
+        final int ownParity = server ? 0 : 1;
         if ((firstStreamId & 1) != ownParity) {
             throw new IllegalArgumentException(
                     "nextStreamId " + firstStreamId + "는 " + (server ? "서버(짝수)" : "클라이언트(홀수)") + "의 번호 공간이 아니다");
@@ -102,19 +102,23 @@ public final class Endpoint {
         this.phase = server ? ConnectionPhase.server() : ConnectionPhase.client();
     }
 
-    public static Endpoint server(EndpointConfig config) {
+    public static Endpoint server(final EndpointConfig config) {
         return new Endpoint(true, config);
     }
 
-    public static Endpoint client(EndpointConfig config) {
-        Endpoint endpoint = new Endpoint(false, config);
+    public static Endpoint client(final EndpointConfig config) {
+        final Endpoint endpoint = new Endpoint(false, config);
         endpoint.send(Frames.preface());
         endpoint.sendHello();
         return endpoint;
     }
 
     public ReceiveProgress receiveBounded(
-            byte[] bytes, int offset, int length, int maximumUnits, CollectionSpace space) {
+            final byte[] bytes,
+            final int offset,
+            final int length,
+            final int maximumUnits,
+            final CollectionSpace space) {
         Objects.requireNonNull(bytes, "bytes");
         Objects.requireNonNull(space, "space");
         if (offset < 0 || length < 0 || offset > bytes.length - length || maximumUnits < 0) {
@@ -131,18 +135,18 @@ public final class Endpoint {
         }
     }
 
-    public static long eventsNeeded(long ownRequests) {
+    public static long eventsNeeded(final long ownRequests) {
         return ownRequests + 2;
     }
 
-    public static long outputsNeeded(long ownRequests, long deferredPings, long peerPendingRequests) {
+    public static long outputsNeeded(final long ownRequests, final long deferredPings, final long peerPendingRequests) {
         return ownRequests + deferredPings + peerPendingRequests + OUTPUT_CONTROL_RESERVE;
     }
 
-    private boolean hasSpace(CollectionSpace space) {
-        long ownRequests = (long) ledger.openCount() + ledger.queuedCount();
-        long eventsNeeded = eventsNeeded(ownRequests);
-        long outputsNeeded = outputsNeeded(ownRequests, deferredPings.size(), peerPendingStreams.size());
+    private boolean hasSpace(final CollectionSpace space) {
+        final long ownRequests = (long) ledger.openCount() + ledger.queuedCount();
+        final long eventsNeeded = eventsNeeded(ownRequests);
+        final long outputsNeeded = outputsNeeded(ownRequests, deferredPings.size(), peerPendingStreams.size());
         if (events.size() + eventsNeeded <= space.events() && outbox.size() + outputsNeeded <= space.outputs()) {
             return true;
         }
@@ -163,7 +167,8 @@ public final class Endpoint {
         return true;
     }
 
-    public ReceiveProgress receiveUnit(byte[] bytes, int offset, int length, CollectionSpace space) {
+    public ReceiveProgress receiveUnit(
+            final byte[] bytes, final int offset, final int length, final CollectionSpace space) {
         Objects.requireNonNull(bytes, "bytes");
         Objects.requireNonNull(space, "space");
         if (offset < 0 || length < 0 || offset > bytes.length - length) {
@@ -172,13 +177,17 @@ public final class Endpoint {
         return receiveWholeUnit(bytes, offset, length, true, space);
     }
 
-    public ReceiveProgress receiveUnsupportedInput(CollectionSpace space) {
+    public ReceiveProgress receiveUnsupportedInput(final CollectionSpace space) {
         Objects.requireNonNull(space, "space");
         return receiveWholeUnit(NO_BYTES, 0, 0, false, space);
     }
 
     private ReceiveProgress receiveWholeUnit(
-            byte[] bytes, int offset, int length, boolean supported, CollectionSpace space) {
+            final byte[] bytes,
+            final int offset,
+            final int length,
+            final boolean supported,
+            final CollectionSpace space) {
         if (slicer.hasBuffered()) {
             throw new IllegalStateException("스트림 입력으로 받아 둔 바이트가 남아 있어 단위로 입력할 수 없다");
         }
@@ -208,29 +217,29 @@ public final class Endpoint {
         if (!phase.isEnded()) {
             return TransportClose.NONE;
         }
-        boolean outputPending = output.isPending();
+        final boolean outputPending = output.isPending();
         return outputPending ? TransportClose.AFTER_PENDING_OUTPUT : TransportClose.IMMEDIATE;
     }
 
-    public void advanceTo(long elapsedNanos) {
+    public void advanceTo(final long elapsedNanos) {
         if (elapsedNanos < 0 || elapsedNanos < this.elapsedNanos) {
             throw new IllegalArgumentException("경과 나노초는 음수이거나 이전 값보다 작을 수 없다: " + elapsedNanos);
         }
-        long target = elapsedNanos / Deadlines.NANOS_PER_MILLI;
-        long delta = target - now;
+        final long target = elapsedNanos / Deadlines.NANOS_PER_MILLI;
+        final long delta = target - now;
         this.elapsedNanos = elapsedNanos;
         if (delta > 0) {
             advanceMillis(delta);
         }
     }
 
-    private void advanceMillis(long ms) {
+    private void advanceMillis(final long ms) {
         if (phase.isEnded()) {
             return;
         }
         now = Deadlines.plus(now, ms);
         elapsedNanos = Math.max(elapsedNanos, Deadlines.millisToNanos(now));
-        LivenessTimers.Expiry expiry = timers.expiry(now);
+        final LivenessTimers.Expiry expiry = timers.expiry(now);
         if (expiry == LivenessTimers.Expiry.UNAUTHENTICATED) {
             connectionError(ErrorCode.UNAUTHENTICATED);
             return;
@@ -240,7 +249,7 @@ public final class Endpoint {
             return;
         }
         expireRequests();
-        byte[] idlePing = phase.mayIdlePing() ? timers.idlePing(now) : NO_BYTES;
+        final byte[] idlePing = phase.mayIdlePing() ? timers.idlePing(now) : NO_BYTES;
         if (idlePing.length > 0) {
 
             timers.idlePingQueued(sendPing(idlePing), now);
@@ -248,7 +257,7 @@ public final class Endpoint {
     }
 
     public OptionalLong nextDeadlineNanos() {
-        OptionalLong millis = nextDeadline();
+        final OptionalLong millis = nextDeadline();
         return millis.isPresent() ? OptionalLong.of(Deadlines.millisToNanos(millis.getAsLong())) : millis;
     }
 
@@ -268,8 +277,8 @@ public final class Endpoint {
         if (phase.isEnded()) {
             return OptionalLong.empty();
         }
-        OptionalLong requests = ledger.nextExpiryAt();
-        OptionalLong liveness = timers.nextAt(phase.mayIdlePing());
+        final OptionalLong requests = ledger.nextExpiryAt();
+        final OptionalLong liveness = timers.nextAt(phase.mayIdlePing());
         if (!requests.isPresent()) {
             return liveness;
         }
@@ -279,11 +288,11 @@ public final class Endpoint {
         return OptionalLong.of(Math.min(requests.getAsLong(), liveness.getAsLong()));
     }
 
-    public long request(int type, byte[] payload) {
+    public long request(final int type, final byte[] payload) {
         return requestUntil(type, payload, null);
     }
 
-    public long request(int type, byte[] extensions, byte[] payload, long deadlineMs) {
+    public long request(final int type, final byte[] extensions, final byte[] payload, final long deadlineMs) {
         if (deadlineMs < 0) {
             throw new IllegalArgumentException("deadlineMs는 음수일 수 없다: " + deadlineMs);
         }
@@ -294,22 +303,23 @@ public final class Endpoint {
         return requestUntil(type, extensions, payload, deadlineMs == 0 ? null : Deadlines.plus(now, deadlineMs));
     }
 
-    private long requestUntil(int type, byte[] payload, @Nullable Long deadlineAt) {
+    private long requestUntil(final int type, final byte[] payload, final @Nullable Long deadlineAt) {
         return requestUntil(type, NO_BYTES, payload, deadlineAt);
     }
 
-    private long requestUntil(int type, byte[] extensions, byte[] payload, @Nullable Long deadlineAt) {
-        ConnectionPhase.ApplicationSend send = phase.applicationSend();
+    private long requestUntil(
+            final int type, final byte[] extensions, final byte[] payload, final @Nullable Long deadlineAt) {
+        final ConnectionPhase.ApplicationSend send = phase.applicationSend();
         if (send == ConnectionPhase.ApplicationSend.DEFER) {
             return ledger.queue(type, extensions, payload, deadlineAt);
         }
         if (!phase.isActive()) {
-            long ticket = ledger.issueTicket();
+            final long ticket = ledger.issueTicket();
             failLocally(ticket);
             return ticket;
         }
 
-        long ticket = ledger.nextTicket();
+        final long ticket = ledger.nextTicket();
         if (refuseLocally(ticket, ledger.open(type, extensions, payload, deadlineAt, peerMaxFrameSize))
                 == OwnRequestLedger.Admission.OVERSIZE) {
             throw oversizeFrame("요청");
@@ -317,7 +327,7 @@ public final class Endpoint {
         return ticket;
     }
 
-    private OwnRequestLedger.Admission refuseLocally(long ticket, OwnRequestLedger.Admission admission) {
+    private OwnRequestLedger.Admission refuseLocally(final long ticket, final OwnRequestLedger.Admission admission) {
         switch (admission) {
             case CLOSING:
             case STREAM_LIMIT:
@@ -333,26 +343,26 @@ public final class Endpoint {
         return admission;
     }
 
-    public long request(int type, byte[] payload, long deadlineMs) {
+    public long request(final int type, final byte[] payload, final long deadlineMs) {
         if (deadlineMs < 1) {
             throw new IllegalArgumentException("deadlineMs는 1 이상이어야 한다: " + deadlineMs);
         }
         return requestUntil(type, payload, Deadlines.plus(now, deadlineMs));
     }
 
-    public void cancelRequest(long ticket) {
+    public void cancelRequest(final long ticket) {
         endOwnRequest(ledger.cancelTicket(ticket));
     }
 
-    public boolean respond(long streamId, int status, byte[] payload) {
+    public boolean respond(final long streamId, final int status, final byte[] payload) {
         if (!Status.isValid(status)) {
             throw new IllegalArgumentException("status는 0~16이어야 한다: " + status);
         }
-        Integer type = peerPendingStreams.get(streamId);
+        final Integer type = peerPendingStreams.get(streamId);
         if (type == null) {
             return false;
         }
-        byte[] frame = Frames.response(type, streamId, status, payload);
+        final byte[] frame = Frames.response(type, streamId, status, payload);
         if (exceedsPeerFrameSize(frame)) {
             throw oversizeFrame("응답");
         }
@@ -362,7 +372,7 @@ public final class Endpoint {
         return true;
     }
 
-    public void refuseRequest(long streamId) {
+    public void refuseRequest(final long streamId) {
         if (peerPendingStreams.remove(streamId) == null) {
             return;
         }
@@ -370,7 +380,7 @@ public final class Endpoint {
         conclude();
     }
 
-    public void cancel(long streamId) {
+    public void cancel(final long streamId) {
         endOwnRequest(ledger.cancelStream(streamId, Status.CANCELLED));
     }
 
@@ -380,7 +390,7 @@ public final class Endpoint {
         }
     }
 
-    private void endOwnRequest(OwnRequestLedger.@Nullable Outcome outcome) {
+    private void endOwnRequest(final OwnRequestLedger.@Nullable Outcome outcome) {
         if (outcome == null) {
             return;
         }
@@ -391,22 +401,22 @@ public final class Endpoint {
         }
     }
 
-    private void applyOutcome(OwnRequestLedger.Outcome outcome) {
+    private void applyOutcome(final OwnRequestLedger.Outcome outcome) {
         if (outcome.resetToSend) {
             send(Frames.reset(outcome.streamId, ErrorCode.CANCEL));
         }
         events.add(Event.result(outcome.ticket, outcome.streamId, outcome.status, outcome.certainty, outcome.body));
     }
 
-    public void ping(byte[] payload) {
+    public void ping(final byte[] payload) {
         if (payload.length != PING_PAYLOAD_SIZE) {
             throw new IllegalArgumentException("PING payload는 정확히 8바이트여야 한다: " + payload.length);
         }
-        ConnectionPhase.ApplicationSend send = phase.applicationSend();
+        final ConnectionPhase.ApplicationSend send = phase.applicationSend();
         if (send == ConnectionPhase.ApplicationSend.REFUSE) {
             return;
         }
-        byte[] copy = payload.clone();
+        final byte[] copy = payload.clone();
         if (send == ConnectionPhase.ApplicationSend.DEFER) {
             deferredPings.addLast(new DeferredPing(copy, ledger.nextTicket()));
         } else {
@@ -414,11 +424,11 @@ public final class Endpoint {
         }
     }
 
-    public void close(int errorCode) {
+    public void close(final int errorCode) {
         close(errorCode, "");
     }
 
-    public void close(int errorCode, String reason) {
+    public void close(final int errorCode, final String reason) {
         Objects.requireNonNull(reason, "reason");
         if (!ErrorCode.isCloseCode(errorCode)) {
             throw new IllegalArgumentException("CLOSE에 쓸 수 없는 error_code: " + errorCode);
@@ -429,8 +439,9 @@ public final class Endpoint {
         if (errorCode != ErrorCode.NO_ERROR) {
             refuseUnhandedRequests();
         }
-        long maxFrameSize = phase.hasPeerHello() ? peerMaxFrameSize : EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT;
-        int reasonCapacity = (int) Math.max(0, maxFrameSize - Frames.HEADER_SIZE - Frames.CLOSE_FIXED_PAYLOAD_SIZE);
+        final long maxFrameSize = phase.hasPeerHello() ? peerMaxFrameSize : EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT;
+        final int reasonCapacity =
+                (int) Math.max(0, maxFrameSize - Frames.HEADER_SIZE - Frames.CLOSE_FIXED_PAYLOAD_SIZE);
         send(Frames.close(errorCode, highestPeerStreamId, utf8Prefix(reason, reasonCapacity)));
         phase.closeSent(errorCode);
         endQueuedRequests();
@@ -445,7 +456,7 @@ public final class Endpoint {
         closeForCredentialEnd(ErrorCode.UNAUTHENTICATED);
     }
 
-    private void closeForCredentialEnd(int errorCode) {
+    private void closeForCredentialEnd(final int errorCode) {
         if (!server || !phase.hasPassedAuthGate()) {
             throw new IllegalStateException("자격 증명 종료 통지는 서버의 AUTH 관문 통과 뒤에만 가능하다");
         }
@@ -479,20 +490,20 @@ public final class Endpoint {
         return output.next();
     }
 
-    public void outputProgress(long id, int count) {
+    public void outputProgress(final long id, final int count) {
         output.progress(id, count, now);
     }
 
-    public List<Event> drainEvents(int maximum) {
+    public List<Event> drainEvents(final int maximum) {
         if (maximum < 0) {
             throw new IllegalArgumentException("사건 수거 한도는 음수일 수 없다");
         }
         if (events.isEmpty()) {
             return Collections.emptyList();
         }
-        List<Event> drained = new ArrayList<>();
+        final List<Event> drained = new ArrayList<>();
         while (!events.isEmpty() && drained.size() < maximum) {
-            Event event = events.removeFirst();
+            final Event event = events.removeFirst();
             if (event.kind() == Event.Kind.REQUEST_RECEIVED) {
                 if (refusedRequests.remove(event.streamId())) {
                     continue;
@@ -504,7 +515,7 @@ public final class Endpoint {
         return Collections.unmodifiableList(drained);
     }
 
-    private void rejectBadLength(byte[] bytes, int off) {
+    private void rejectBadLength(final byte[] bytes, final int off) {
         if (Frames.typeOf(bytes, off) == FrameType.CLOSE) {
             phase.connectionFailed();
             conclude();
@@ -513,18 +524,18 @@ public final class Endpoint {
         }
     }
 
-    private void handle(byte[] bytes, int off, int size) {
+    private void handle(final byte[] bytes, final int off, final int size) {
         dispatch(bytes, off, size);
 
         conclude();
     }
 
-    private void dispatch(byte[] bytes, int off, int size) {
+    private void dispatch(final byte[] bytes, final int off, final int size) {
 
         timers.frameReceived(now);
-        int type = Frames.typeOf(bytes, off);
-        int extensionsLength = Frames.extensionsLengthOf(bytes, off);
-        long streamId = Frames.streamIdOf(bytes, off);
+        final int type = Frames.typeOf(bytes, off);
+        final int extensionsLength = Frames.extensionsLengthOf(bytes, off);
+        final long streamId = Frames.streamIdOf(bytes, off);
         if (type == FrameType.CLOSE) {
             handleClose(bytes, off, size, extensionsLength, streamId);
             return;
@@ -537,8 +548,8 @@ public final class Endpoint {
             handleApplication(bytes, off, size, type, extensionsLength, streamId);
             return;
         }
-        boolean ack = (Frames.flagsOf(bytes, off) & Flags.ACK) != 0;
-        ConnectionPhase.Admission admission = phase.admit(type, ack);
+        final boolean ack = (Frames.flagsOf(bytes, off) & Flags.ACK) != 0;
+        final ConnectionPhase.Admission admission = phase.admit(type, ack);
         if (admission == ConnectionPhase.Admission.RESERVED) {
 
             if (extensionsLength != 0) {
@@ -555,8 +566,8 @@ public final class Endpoint {
             connectionError();
             return;
         }
-        int payloadAt = off + Frames.HEADER_SIZE;
-        int payloadSize = size - Frames.HEADER_SIZE;
+        final int payloadAt = off + Frames.HEADER_SIZE;
+        final int payloadSize = size - Frames.HEADER_SIZE;
         if (type == FrameType.HELLO) {
             handleHello(ack, bytes, payloadAt, payloadSize);
         } else if (type == FrameType.PING) {
@@ -568,13 +579,13 @@ public final class Endpoint {
         }
     }
 
-    private void handleReset(long streamId, byte[] bytes, int payloadAt, int payloadSize) {
+    private void handleReset(final long streamId, final byte[] bytes, final int payloadAt, final int payloadSize) {
         if (isInvalidStreamId(streamId) || payloadSize != RESET_PAYLOAD_SIZE) {
             connectionError();
             return;
         }
         if (isOwnSpace(streamId)) {
-            OwnRequestLedger.Outcome outcome = ledger.onReset(streamId, Frames.readUnsignedInt(bytes, payloadAt));
+            final OwnRequestLedger.Outcome outcome = ledger.onReset(streamId, Frames.readUnsignedInt(bytes, payloadAt));
             if (outcome != null) {
                 applyOutcome(outcome);
             }
@@ -584,17 +595,23 @@ public final class Endpoint {
         }
     }
 
-    private static boolean isInvalidStreamId(long streamId) {
+    private static boolean isInvalidStreamId(final long streamId) {
         return !Frames.isValidStreamId(streamId);
     }
 
-    private boolean isOwnSpace(long streamId) {
+    private boolean isOwnSpace(final long streamId) {
         return ledger.isOwnSpace(streamId);
     }
 
-    private void handleApplication(byte[] bytes, int off, int size, int type, int extensionsLength, long streamId) {
+    private void handleApplication(
+            final byte[] bytes,
+            final int off,
+            final int size,
+            final int type,
+            final int extensionsLength,
+            final long streamId) {
 
-        Extensions extensionsResult = extensionsLength > MAX_EXTENSIONS_LENGTH
+        final Extensions extensionsResult = extensionsLength > MAX_EXTENSIONS_LENGTH
                 ? Extensions.MALFORMED
                 : scanExtensions(bytes, off, extensionsLength);
         if (extensionsResult == Extensions.MALFORMED
@@ -609,13 +626,13 @@ public final class Endpoint {
     }
 
     private void handleRequest(
-            int type,
-            Extensions extensionsResult,
-            long streamId,
-            byte[] bytes,
-            int off,
-            int size,
-            int extensionsLength) {
+            final int type,
+            final Extensions extensionsResult,
+            final long streamId,
+            final byte[] bytes,
+            final int off,
+            final int size,
+            final int extensionsLength) {
         if (streamId <= highestPeerStreamId) {
 
             connectionError();
@@ -635,7 +652,7 @@ public final class Endpoint {
         } else {
 
             peerPendingStreams.put(streamId, type);
-            int extensionsAt = off + Frames.HEADER_SIZE;
+            final int extensionsAt = off + Frames.HEADER_SIZE;
             events.add(Event.requestReceived(
                     streamId,
                     type,
@@ -650,21 +667,22 @@ public final class Endpoint {
         VALID
     }
 
-    private static Extensions scanExtensions(byte[] bytes, int off, int extensionsLength) {
+    private static Extensions scanExtensions(final byte[] bytes, final int off, final int extensionsLength) {
         return scanExtensions(bytes, off, extensionsLength, Frames.HEADER_SIZE);
     }
 
-    private static Extensions scanExtensions(byte[] bytes, int off, int extensionsLength, int headerSize) {
-        Set<Integer> tags = new HashSet<>();
+    private static Extensions scanExtensions(
+            final byte[] bytes, final int off, final int extensionsLength, final int headerSize) {
+        final Set<Integer> tags = new HashSet<>();
         boolean valuesValid = true;
         int at = off + headerSize;
-        int end = at + extensionsLength;
+        final int end = at + extensionsLength;
         while (at < end) {
             if (end - at < TLV_HEADER_SIZE) {
                 return Extensions.MALFORMED;
             }
-            int tag = Frames.readUnsignedShort(bytes, at);
-            int length = Frames.readUnsignedShort(bytes, at + 2);
+            final int tag = Frames.readUnsignedShort(bytes, at);
+            final int length = Frames.readUnsignedShort(bytes, at + 2);
             at += TLV_HEADER_SIZE + length;
             if (at > end || !tags.add(tag)) {
                 return Extensions.MALFORMED;
@@ -677,13 +695,14 @@ public final class Endpoint {
         return valuesValid ? Extensions.VALID : Extensions.INVALID_VALUE;
     }
 
-    private static byte[] bodyOf(byte[] bytes, int off, int size, int extensionsLength) {
-        int from = off + Frames.HEADER_SIZE + extensionsLength;
+    private static byte[] bodyOf(final byte[] bytes, final int off, final int size, final int extensionsLength) {
+        final int from = off + Frames.HEADER_SIZE + extensionsLength;
         return Arrays.copyOfRange(bytes, from, off + size);
     }
 
-    private void handleResponse(byte[] bytes, int off, int size, int extensionsLength, long streamId) {
-        OwnRequestLedger.Outcome outcome = ledger.onResponse(
+    private void handleResponse(
+            final byte[] bytes, final int off, final int size, final int extensionsLength, final long streamId) {
+        final OwnRequestLedger.Outcome outcome = ledger.onResponse(
                 streamId,
                 Frames.typeOf(bytes, off),
                 Frames.statusOf(bytes, off),
@@ -695,7 +714,7 @@ public final class Endpoint {
         applyOutcome(outcome);
     }
 
-    private void handleHello(boolean ack, byte[] bytes, int payloadAt, int payloadSize) {
+    private void handleHello(final boolean ack, final byte[] bytes, final int payloadAt, final int payloadSize) {
         if (ack) {
 
             if (payloadSize != 0) {
@@ -706,7 +725,7 @@ public final class Endpoint {
             timers.ackReceived(LivenessTimers.Kind.HELLO, null);
             return;
         }
-        PeerLimits peer = peerLimitsOf(bytes, payloadAt, payloadSize);
+        final PeerLimits peer = peerLimitsOf(bytes, payloadAt, payloadSize);
         if (peer == null) {
             connectionError();
             return;
@@ -719,7 +738,7 @@ public final class Endpoint {
             timers.authWaitStarted(now);
             return;
         }
-        byte[] auth = Frames.auth(config.authMechanism(), config.authCredentials());
+        final byte[] auth = Frames.auth(config.authMechanism(), config.authCredentials());
         if (exceedsPeerFrameSize(auth)) {
 
             phase.connectionFailed();
@@ -729,10 +748,10 @@ public final class Endpoint {
         sendAwaitingAck(auth, LivenessTimers.Kind.AUTH, null);
     }
 
-    private static byte[] utf8Prefix(String reason, int maxBytes) {
-        byte[] bytes = reason.getBytes(StandardCharsets.UTF_8);
+    private static byte[] utf8Prefix(final String reason, final int maxBytes) {
+        final byte[] bytes = reason.getBytes(StandardCharsets.UTF_8);
         int length = Math.min(bytes.length, maxBytes);
-        CharsetDecoder decoder = StandardCharsets.UTF_8
+        final CharsetDecoder decoder = StandardCharsets.UTF_8
                 .newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT);
@@ -747,7 +766,7 @@ public final class Endpoint {
         return Arrays.copyOf(bytes, length);
     }
 
-    private void handleAuth(byte[] bytes, int payloadAt, int payloadSize) {
+    private void handleAuth(final byte[] bytes, final int payloadAt, final int payloadSize) {
 
         if (server) {
             handleServerAuth(bytes, payloadAt, payloadSize);
@@ -756,35 +775,36 @@ public final class Endpoint {
         }
     }
 
-    private void handleServerAuth(byte[] bytes, int payloadAt, int payloadSize) {
+    private void handleServerAuth(final byte[] bytes, final int payloadAt, final int payloadSize) {
         if (authenticationPending) {
             connectionError();
             return;
         }
         timers.authWaitEnded();
-        int mechanismLength = payloadSize == 0 ? 0 : bytes[payloadAt] & 0xFF;
+        final int mechanismLength = payloadSize == 0 ? 0 : bytes[payloadAt] & 0xFF;
         if (mechanismLength < 1
                 || mechanismLength > EndpointConfig.MAX_AUTH_MECHANISM_LENGTH
                 || payloadSize < 1 + mechanismLength) {
             connectionError();
             return;
         }
-        String mechanism = new String(bytes, payloadAt + 1, mechanismLength, StandardCharsets.US_ASCII);
+        final String mechanism = new String(bytes, payloadAt + 1, mechanismLength, StandardCharsets.US_ASCII);
         if (!EndpointConfig.isValidAuthMechanism(mechanism)) {
             connectionError();
             return;
         }
 
-        byte[] credentials = Arrays.copyOfRange(bytes, payloadAt + 1 + mechanismLength, payloadAt + payloadSize);
+        final byte[] credentials = Arrays.copyOfRange(bytes, payloadAt + 1 + mechanismLength, payloadAt + payloadSize);
         authenticationPending = true;
         events.add(Event.authenticationRequired(mechanism, credentials));
     }
 
-    public void completeAuthentication(long id, AuthDecision decision) {
+    public void completeAuthentication(final long id, final AuthDecision decision) {
         completeAuthentication(id, decision, OptionalLong.empty());
     }
 
-    public void completeAuthentication(long id, AuthDecision decision, OptionalLong credentialLifetime) {
+    public void completeAuthentication(
+            final long id, final AuthDecision decision, final OptionalLong credentialLifetime) {
         Objects.requireNonNull(decision, "decision");
         Objects.requireNonNull(credentialLifetime, "credentialLifetime");
         if (credentialLifetime.isPresent() && !EndpointConfig.isUnsigned32(credentialLifetime.getAsLong())) {
@@ -798,7 +818,7 @@ public final class Endpoint {
         finishAuthentication(decision, credentialLifetime);
     }
 
-    private void finishAuthentication(AuthDecision decision, OptionalLong credentialLifetime) {
+    private void finishAuthentication(final AuthDecision decision, final OptionalLong credentialLifetime) {
         if (!phase.isActive()) {
 
             return;
@@ -812,13 +832,13 @@ public final class Endpoint {
         openAuthGate();
     }
 
-    private void handleClientAuthAck(byte[] bytes, int payloadAt, int payloadSize) {
+    private void handleClientAuthAck(final byte[] bytes, final int payloadAt, final int payloadSize) {
         if (payloadSize % AUTH_ACK_PARAM_SIZE != 0) {
             connectionError();
             return;
         }
         OptionalLong lifetime = OptionalLong.empty();
-        Set<Integer> seen = new HashSet<>();
+        final Set<Integer> seen = new HashSet<>();
         for (int at = payloadAt; at < payloadAt + payloadSize; at += AUTH_ACK_PARAM_SIZE) {
             if (!seen.add(Frames.readUnsignedShort(bytes, at))) {
                 connectionError();
@@ -837,9 +857,9 @@ public final class Endpoint {
     private void openAuthGate() {
         phase.authGatePassed();
         while (true) {
-            DeferredPing ping = deferredPings.peekFirst();
-            long ticket = ledger.firstQueuedTicket();
-            OwnRequestLedger.Admission admission =
+            final DeferredPing ping = deferredPings.peekFirst();
+            final long ticket = ledger.firstQueuedTicket();
+            final OwnRequestLedger.Admission admission =
                     ledger.openQueued(ping == null ? Long.MAX_VALUE : ping.beforeTicket, peerMaxFrameSize);
             if (admission != OwnRequestLedger.Admission.NONE) {
 
@@ -857,19 +877,19 @@ public final class Endpoint {
         }
     }
 
-    private static @Nullable PeerLimits peerLimitsOf(byte[] bytes, int payloadAt, int payloadSize) {
+    private static @Nullable PeerLimits peerLimitsOf(final byte[] bytes, final int payloadAt, final int payloadSize) {
         if (payloadSize % HelloParams.HELLO_PARAM_SIZE != 0) {
             return null;
         }
         long maxConcurrentStreams = HelloParams.DEFAULT_MAX_CONCURRENT_STREAMS;
         long maxFrameSize = HelloParams.DEFAULT_MAX_FRAME_SIZE;
-        Set<Integer> seen = new HashSet<>();
+        final Set<Integer> seen = new HashSet<>();
         for (int at = payloadAt; at < payloadAt + payloadSize; at += HelloParams.HELLO_PARAM_SIZE) {
-            int identifier = Frames.readUnsignedShort(bytes, at);
+            final int identifier = Frames.readUnsignedShort(bytes, at);
             if (!seen.add(identifier)) {
                 return null;
             }
-            long value = Frames.readUnsignedInt(bytes, at + 2);
+            final long value = Frames.readUnsignedInt(bytes, at + 2);
             if (identifier == HelloParams.MAX_FRAME_SIZE_ID
                     && (value < EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT
                             || value > HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT)) {
@@ -884,13 +904,13 @@ public final class Endpoint {
         return new PeerLimits(maxConcurrentStreams, maxFrameSize);
     }
 
-    private void handlePing(boolean ack, byte[] bytes, int payloadAt, int payloadSize) {
+    private void handlePing(final boolean ack, final byte[] bytes, final int payloadAt, final int payloadSize) {
         if (payloadSize != PING_PAYLOAD_SIZE) {
             connectionError();
             return;
         }
 
-        byte[] payload = Arrays.copyOfRange(bytes, payloadAt, payloadAt + PING_PAYLOAD_SIZE);
+        final byte[] payload = Arrays.copyOfRange(bytes, payloadAt, payloadAt + PING_PAYLOAD_SIZE);
         if (ack) {
 
             timers.ackReceived(LivenessTimers.Kind.PING, payload);
@@ -899,8 +919,9 @@ public final class Endpoint {
         }
     }
 
-    private void handleClose(byte[] bytes, int off, int size, int extensionsLength, long streamId) {
-        int payloadSize = size - Frames.HEADER_SIZE - extensionsLength;
+    private void handleClose(
+            final byte[] bytes, final int off, final int size, final int extensionsLength, final long streamId) {
+        final int payloadSize = size - Frames.HEADER_SIZE - extensionsLength;
         long lastStreamId = 0;
         boolean malformed = extensionsLength != 0 || streamId != 0 || payloadSize < CLOSE_MIN_PAYLOAD_SIZE;
         if (!malformed) {
@@ -916,7 +937,7 @@ public final class Endpoint {
             return;
         }
         if (phase.closeReceived(ErrorCode.normalizeReceived(Frames.readUnsignedInt(bytes, off + Frames.HEADER_SIZE)))) {
-            for (OwnRequestLedger.Outcome outcome : ledger.endAfter(lastStreamId)) {
+            for (final OwnRequestLedger.Outcome outcome : ledger.endAfter(lastStreamId)) {
                 applyOutcome(outcome);
             }
         }
@@ -924,15 +945,15 @@ public final class Endpoint {
     }
 
     private void endQueuedRequests() {
-        for (OwnRequestLedger.Outcome outcome : ledger.onClosing()) {
+        for (final OwnRequestLedger.Outcome outcome : ledger.onClosing()) {
             applyOutcome(outcome);
         }
     }
 
     private void refuseUnhandedRequests() {
-        Iterator<Long> pending = peerPendingStreams.keySet().iterator();
+        final Iterator<Long> pending = peerPendingStreams.keySet().iterator();
         while (pending.hasNext()) {
-            long streamId = pending.next();
+            final long streamId = pending.next();
             if (streamId > drainedPeerStreamId) {
                 pending.remove();
                 send(Frames.reset(streamId, ErrorCode.REFUSED));
@@ -945,7 +966,7 @@ public final class Endpoint {
         connectionError(ErrorCode.PROTOCOL_ERROR);
     }
 
-    private void connectionError(int errorCode) {
+    private void connectionError(final int errorCode) {
         refuseUnhandedRequests();
         if (!phase.closeExchanged()) {
             send(Frames.close(errorCode, highestPeerStreamId));
@@ -973,7 +994,7 @@ public final class Endpoint {
         phase.transportClosed();
         slicer.discard();
         timers.clear();
-        for (OwnRequestLedger.Outcome outcome : ledger.onTransportClosed(phase.endedByDisconnect())) {
+        for (final OwnRequestLedger.Outcome outcome : ledger.onTransportClosed(phase.endedByDisconnect())) {
             applyOutcome(outcome);
         }
         deferredPings.clear();
@@ -985,11 +1006,11 @@ public final class Endpoint {
         sendAwaitingAck(Frames.hello(config), LivenessTimers.Kind.HELLO, null);
     }
 
-    private long sendPing(byte[] payload) {
+    private long sendPing(final byte[] payload) {
         return sendAwaitingAck(Frames.control(FrameType.PING, 0, payload), LivenessTimers.Kind.PING, payload);
     }
 
-    OwnRequestLedger.@Nullable RequestState requestState(long ticket) {
+    OwnRequestLedger.@Nullable RequestState requestState(final long ticket) {
         return ledger.stateOfTicket(ticket);
     }
 
@@ -997,25 +1018,25 @@ public final class Endpoint {
         return ledger.openCount();
     }
 
-    private boolean exceedsPeerFrameSize(byte[] frame) {
+    private boolean exceedsPeerFrameSize(final byte[] frame) {
         return frame.length > peerMaxFrameSize;
     }
 
-    private IllegalArgumentException oversizeFrame(String kind) {
+    private IllegalArgumentException oversizeFrame(final String kind) {
         return new IllegalArgumentException(kind + " 프레임이 상대의 max_frame_size(" + peerMaxFrameSize + ")를 넘는다");
     }
 
-    private void failLocally(long ticket) {
+    private void failLocally(final long ticket) {
         events.add(Event.localUnavailable(ticket));
     }
 
-    private Outbox.Node send(byte[] frame) {
-        OutboundMessage message = OutboundMessage.of(frame);
+    private Outbox.Node send(final byte[] frame) {
+        final OutboundMessage message = OutboundMessage.of(frame);
         if (message.isApplication()) {
             return outbox.addApplication(message);
         }
         if (Frames.typeOf(frame, 0) == FrameType.CLOSE) {
-            Outbox.Node lastRequest = ledger.lastUnwrittenNode();
+            final Outbox.Node lastRequest = ledger.lastUnwrittenNode();
             if (lastRequest != null) {
                 return outbox.addAfter(lastRequest, message);
             }
@@ -1023,8 +1044,8 @@ public final class Endpoint {
         return outbox.addControl(message);
     }
 
-    private long sendAwaitingAck(byte[] frame, LivenessTimers.Kind kind, byte @Nullable [] payload) {
-        Outbox.Node node = send(frame);
+    private long sendAwaitingAck(final byte[] frame, final LivenessTimers.Kind kind, final byte @Nullable [] payload) {
+        final Outbox.Node node = send(frame);
         node.waitId = timers.await(kind, payload);
         return node.waitId;
     }
@@ -1063,7 +1084,7 @@ public final class Endpoint {
         }
 
         @Override
-        public void frame(byte[] bytes, int off, int size) {
+        public void frame(final byte[] bytes, final int off, final int size) {
             handle(bytes, off, size);
         }
 
@@ -1073,7 +1094,7 @@ public final class Endpoint {
         }
 
         @Override
-        public void badLength(byte[] bytes, int off) {
+        public void badLength(final byte[] bytes, final int off) {
             rejectBadLength(bytes, off);
         }
 
@@ -1088,7 +1109,7 @@ public final class Endpoint {
 
         final long beforeTicket;
 
-        DeferredPing(byte[] payload, long beforeTicket) {
+        DeferredPing(final byte[] payload, final long beforeTicket) {
             this.payload = payload;
             this.beforeTicket = beforeTicket;
         }
@@ -1098,7 +1119,7 @@ public final class Endpoint {
         final long maxConcurrentStreams;
         final long maxFrameSize;
 
-        PeerLimits(long maxConcurrentStreams, long maxFrameSize) {
+        PeerLimits(final long maxConcurrentStreams, final long maxFrameSize) {
             this.maxConcurrentStreams = maxConcurrentStreams;
             this.maxFrameSize = maxFrameSize;
         }

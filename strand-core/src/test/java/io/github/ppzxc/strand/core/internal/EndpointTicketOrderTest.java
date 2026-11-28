@@ -17,8 +17,8 @@ class EndpointTicketOrderTest {
     private static final int OPERATIONS = 50;
     private static final int REQUEST_TYPE = 0x0100;
 
-    private static void states(StringBuilder trace, Endpoint endpoint, List<Long> tickets) {
-        for (long ticket : tickets) {
+    private static void states(final StringBuilder trace, final Endpoint endpoint, final List<Long> tickets) {
+        for (final long ticket : tickets) {
             trace.append("state ")
                     .append(ticket)
                     .append(' ')
@@ -28,9 +28,13 @@ class EndpointTicketOrderTest {
         trace.append("open ").append(endpoint.openStreamCount()).append('\n');
     }
 
-    private static void append(StringBuilder trace, Endpoint endpoint, List<Long> tickets, List<Long> sentStreams) {
+    private static void append(
+            final StringBuilder trace,
+            final Endpoint endpoint,
+            final List<Long> tickets,
+            final List<Long> sentStreams) {
         states(trace, endpoint, tickets);
-        for (Event event : Drive.drainEvents(endpoint)) {
+        for (final Event event : Drive.drainEvents(endpoint)) {
             trace.append("event ")
                     .append(event.kind())
                     .append(' ')
@@ -41,9 +45,9 @@ class EndpointTicketOrderTest {
                     .append(event.certainty())
                     .append('\n');
         }
-        for (OutboundMessage message : Drive.drainMessages(endpoint)) {
+        for (final OutboundMessage message : Drive.drainMessages(endpoint)) {
             trace.append("message ").append(Arrays.toString(message.bytes())).append('\n');
-            byte[] bytes = message.bytes();
+            final byte[] bytes = message.bytes();
             if (bytes.length >= 16 && Frames.readUnsignedShort(bytes, 4) == REQUEST_TYPE) {
                 sentStreams.add(java.nio.ByteBuffer.wrap(bytes, 8, 8).getLong());
             }
@@ -51,7 +55,7 @@ class EndpointTicketOrderTest {
         states(trace, endpoint, tickets);
     }
 
-    private static long streamOf(Random random, List<Long> sentStreams) {
+    private static long streamOf(final Random random, final List<Long> sentStreams) {
         return sentStreams.isEmpty() ? 0 : sentStreams.get(random.nextInt(sentStreams.size()));
     }
 
@@ -64,19 +68,19 @@ class EndpointTicketOrderTest {
                     "The seeded generator feeds a committed golden trace; changing its draw sequence changes the model digests.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    private static String scenario(long seed) {
-        Random random = new Random(seed);
-        Endpoint endpoint = Endpoint.client(EndpointConfig.defaults());
+    private static String scenario(final long seed) {
+        final Random random = new Random(seed);
+        final Endpoint endpoint = Endpoint.client(EndpointConfig.defaults());
         Drive.receive(endpoint, Frames.hello(EndpointConfig.defaults()));
         Drive.receive(endpoint, Frames.control(FrameType.HELLO, Flags.ACK, new byte[0]));
         Drive.drainMessages(endpoint);
 
-        int authAtStep = random.nextInt(OPERATIONS);
+        final int authAtStep = random.nextInt(OPERATIONS);
 
-        int expireAndCloseAtStep = random.nextInt(OPERATIONS * 3);
-        StringBuilder trace = new StringBuilder();
-        List<Long> tickets = new ArrayList<>();
-        List<Long> sentStreams = new ArrayList<>();
+        final int expireAndCloseAtStep = random.nextInt(OPERATIONS * 3);
+        final StringBuilder trace = new StringBuilder();
+        final List<Long> tickets = new ArrayList<>();
+        final List<Long> sentStreams = new ArrayList<>();
         for (int step = 0; step < OPERATIONS; step++) {
             if (step == authAtStep) {
                 Drive.receive(endpoint, Frames.control(FrameType.AUTH, Flags.ACK, new byte[0]));
@@ -151,7 +155,7 @@ class EndpointTicketOrderTest {
     }
 
     private static List<String> digests() {
-        List<String> digests = new ArrayList<>();
+        final List<String> digests = new ArrayList<>();
         for (long seed = 1; seed <= SCENARIOS; seed++) {
             digests.add(Golden.sha256(scenario(seed)));
         }
@@ -165,7 +169,7 @@ class EndpointTicketOrderTest {
 
     @Test
     void scenariosCoverCancelAndExpiryOfEveryKind() {
-        StringBuilder all = new StringBuilder();
+        final StringBuilder all = new StringBuilder();
         for (long seed = 1; seed <= SCENARIOS; seed++) {
             all.append(scenario(seed));
         }
@@ -183,7 +187,7 @@ class EndpointTicketOrderTest {
 
     @Test
     void cancelAndExpiryMatchGoldenMaster() {
-        List<String> actual = digests();
+        final List<String> actual = digests();
         assertThat(actual).isEqualTo(Golden.lines(GOLDEN_RESOURCE, actual));
     }
 }

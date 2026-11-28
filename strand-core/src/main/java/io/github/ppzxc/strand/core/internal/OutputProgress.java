@@ -16,7 +16,7 @@ final class OutputProgress {
     private long waitId = LivenessTimers.NO_WAIT;
     private boolean disconnected;
 
-    OutputProgress(Outbox outbox, LivenessTimers timers, OwnRequestLedger ledger) {
+    OutputProgress(final Outbox outbox, final LivenessTimers timers, final OwnRequestLedger ledger) {
         this.outbox = outbox;
         this.timers = timers;
         this.ledger = ledger;
@@ -27,7 +27,7 @@ final class OutputProgress {
         if (disconnected) {
             return null;
         }
-        Outbox.Node head = outbox.first();
+        final Outbox.Node head = outbox.first();
         if (written == 0 && selected != head) {
             selected = head;
             current = head == null ? null : new EndpointOutput(++nextOutputId, head.message);
@@ -35,8 +35,8 @@ final class OutputProgress {
         return current;
     }
 
-    void progress(long id, int count, long now) {
-        EndpointOutput output = next();
+    void progress(final long id, final int count, final long now) {
+        final EndpointOutput output = next();
         if (output == null || output.id() != id || count < 0 || count > output.length() - written) {
             throw new IllegalArgumentException("유효하지 않은 출력 진행");
         }
@@ -71,13 +71,13 @@ final class OutputProgress {
     }
 
     private void start() {
-        Outbox.Node node = Objects.requireNonNull(selected);
+        final Outbox.Node node = Objects.requireNonNull(selected);
         waitId = node.waitId;
         ledger.onWriteStarted(node);
         outbox.removeForWriting(node);
     }
 
-    private void complete(long now) {
+    private void complete(final long now) {
         if (waitId != LivenessTimers.NO_WAIT) {
             timers.started(waitId, now);
             waitId = LivenessTimers.NO_WAIT;

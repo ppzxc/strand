@@ -10,7 +10,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void negativeElapsedTimeIsRejectedWithoutChangingTheClock() {
-        Endpoint server = open(quiet());
+        final Endpoint server = open(quiet());
         Drive.advance(server, 100);
         server.request(257, new byte[0], 500);
 
@@ -20,7 +20,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void requestDeadlineDoesNotWrapIntoThePast() {
-        Endpoint server = open(quiet());
+        final Endpoint server = open(quiet());
         Drive.advance(server, 100);
         server.request(257, new byte[0], Long.MAX_VALUE);
 
@@ -31,7 +31,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void elapsedNanosAdvanceTheClockToAnAbsoluteInstant() {
-        Endpoint server = open(quiet());
+        final Endpoint server = open(quiet());
         server.advanceTo(100_000_000L);
         server.request(257, new byte[0], 500);
         Drive.drainMessages(server);
@@ -46,7 +46,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void theSameInstantIsAcceptedAndChangesNothing() {
-        Endpoint server = open(quiet());
+        final Endpoint server = open(quiet());
         server.advanceTo(5_000_000L);
         server.request(257, new byte[0], 10);
 
@@ -58,7 +58,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void negativeOrRegressingInstantsAreRejectedWithoutChangingState() {
-        Endpoint server = open(quiet());
+        final Endpoint server = open(quiet());
         server.advanceTo(5_000_000L);
         server.request(257, new byte[0], 10);
 
@@ -71,7 +71,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void maximumElapsedNanosDoNotOverflowTheDeadline() {
-        Endpoint server = open(quiet());
+        final Endpoint server = open(quiet());
         server.advanceTo(Long.MAX_VALUE);
         server.request(257, new byte[0], Long.MAX_VALUE);
 
@@ -86,7 +86,7 @@ class EndpointNextDeadlineTest {
     private static final byte[] PING_PAYLOAD = new byte[] {1, 2, 3, 4, 5, 6, 7, 8};
     private static final long FAR = Long.MAX_VALUE / 4;
 
-    private static byte[] bytes(String hex) {
+    private static byte[] bytes(final String hex) {
         return EndpointTest.bytes(hex);
     }
 
@@ -94,8 +94,8 @@ class EndpointNextDeadlineTest {
         return EndpointConfig.defaults().idleIntervalMs(0).ackTimeoutMs(FAR).authTimeoutMs(FAR);
     }
 
-    private static Endpoint open(EndpointConfig config) {
-        Endpoint server = Drive.server(config);
+    private static Endpoint open(final EndpointConfig config) {
+        final Endpoint server = Drive.server(config);
         Drive.receive(server, bytes(PREFACE));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
@@ -107,14 +107,14 @@ class EndpointNextDeadlineTest {
 
     @Test
     void emptyWhenNothingIsDue() {
-        Endpoint server = open(quiet());
+        final Endpoint server = open(quiet());
 
         assertThat(server.nextDeadline()).isEqualTo(OptionalLong.empty());
     }
 
     @Test
     void reflectsARequestDeadline() {
-        Endpoint server = open(quiet());
+        final Endpoint server = open(quiet());
         Drive.advance(server, 100);
         server.request(257, new byte[0], 500);
 
@@ -123,7 +123,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void advancingToTheRequestDeadlineEndsTheRequest() {
-        Endpoint server = open(quiet());
+        final Endpoint server = open(quiet());
         Drive.advance(server, 100);
         server.request(257, new byte[0], 500);
         Drive.drainMessages(server);
@@ -138,7 +138,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void reflectsTheAckWaitOfTheHelloAndEndingItClosesTheConnection() {
-        Endpoint server = Drive.server(
+        final Endpoint server = Drive.server(
                 EndpointConfig.defaults().idleIntervalMs(0).ackTimeoutMs(1000).authTimeoutMs(FAR));
         Drive.receive(server, bytes(PREFACE));
         Drive.drainMessages(server);
@@ -153,7 +153,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void reflectsTheAckWaitOfThePing() {
-        Endpoint server = open(
+        final Endpoint server = open(
                 EndpointConfig.defaults().idleIntervalMs(0).ackTimeoutMs(1000).authTimeoutMs(FAR));
         Drive.advance(server, 300);
         server.ping(PING_PAYLOAD);
@@ -166,7 +166,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void reflectsTheAckWaitOfTheAuth() {
-        Endpoint client =
+        final Endpoint client =
                 Endpoint.client(EndpointConfig.defaults().idleIntervalMs(0).ackTimeoutMs(1000));
         Drive.drainMessages(client);
         Drive.advance(client, 200);
@@ -182,7 +182,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void reflectsTheServerAuthWait() {
-        Endpoint server = Drive.server(
+        final Endpoint server = Drive.server(
                 EndpointConfig.defaults().idleIntervalMs(0).ackTimeoutMs(FAR).authTimeoutMs(700));
         Drive.receive(server, bytes(PREFACE));
         Drive.advance(server, 50);
@@ -199,7 +199,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void reflectsTheIdlePingSchedule() {
-        Endpoint server = open(quiet().idleIntervalMs(3000));
+        final Endpoint server = open(quiet().idleIntervalMs(3000));
         Drive.advance(server, 100);
 
         assertThat(server.nextDeadline()).isEqualTo(OptionalLong.of(3000));
@@ -211,7 +211,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void anIdlePingWaitsForItsAckBeforeTheNextIdlePing() {
-        Endpoint server = open(quiet().idleIntervalMs(3000));
+        final Endpoint server = open(quiet().idleIntervalMs(3000));
         Drive.advance(server, 3000);
         Drive.drainMessages(server);
 
@@ -220,7 +220,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void returnsTheEarliestOfSeveral() {
-        Endpoint server = open(EndpointConfig.defaults()
+        final Endpoint server = open(EndpointConfig.defaults()
                 .idleIntervalMs(0)
                 .ackTimeoutMs(1000)
                 .authTimeoutMs(FAR)
@@ -235,7 +235,7 @@ class EndpointNextDeadlineTest {
 
     @Test
     void emptyOnceTheConnectionEnded() {
-        Endpoint server = open(quiet().idleIntervalMs(3000));
+        final Endpoint server = open(quiet().idleIntervalMs(3000));
         server.request(257, new byte[0], 500);
         server.ping(PING_PAYLOAD);
 

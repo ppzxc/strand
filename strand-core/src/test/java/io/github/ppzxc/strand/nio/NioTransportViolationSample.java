@@ -6,7 +6,7 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 public final class NioTransportViolationSample {
-    public NioTransportViolationSample(NettyInternalViolationSample dependency) {
+    public NioTransportViolationSample(final NettyInternalViolationSample dependency) {
         Objects.requireNonNull(dependency);
     }
 }

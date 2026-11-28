@@ -28,14 +28,14 @@ class StrandVersionTest {
 
     @Test
     void returnsImplementationVersionFromJarManifest() throws Exception {
-        Path jar = jarWithManifest("1.2.3");
+        final Path jar = jarWithManifest("1.2.3");
 
         assertThat(versionLoadedFrom(jar)).isEqualTo("1.2.3");
     }
 
     @Test
     void returnsNullWhenManifestHasNoImplementationVersion() throws Exception {
-        Path jar = jarWithManifest(null);
+        final Path jar = jarWithManifest(null);
 
         assertThat(versionLoadedFrom(jar)).isNull();
     }
@@ -48,14 +48,14 @@ class StrandVersionTest {
 
     @Test
     void readsManifestOfTheJarGivenAsCodeSource() throws Exception {
-        Path jar = jarWithManifest("4.5.6");
+        final Path jar = jarWithManifest("4.5.6");
 
         assertThat(StrandVersion.versionOf(codeSource(jar.toUri().toURL()))).isEqualTo("4.5.6");
     }
 
     @Test
     void returnsNullWhenJarHasNoManifest() throws Exception {
-        Path jar = Files.createTempFile(tempDir, "no-manifest", ".jar");
+        final Path jar = Files.createTempFile(tempDir, "no-manifest", ".jar");
         try (JarOutputStream jos = new JarOutputStream(Files.newOutputStream(jar))) {
             jos.putNextEntry(new ZipEntry("x.txt"));
             jos.closeEntry();
@@ -66,7 +66,7 @@ class StrandVersionTest {
 
     @Test
     void returnsNullForUnreadableOrUnusableCodeSource() throws Exception {
-        Path notAJar = Files.write(Files.createTempFile(tempDir, "not-a-jar", ".jar"), new byte[] {1, 2, 3});
+        final Path notAJar = Files.write(Files.createTempFile(tempDir, "not-a-jar", ".jar"), new byte[] {1, 2, 3});
 
         assertThat(StrandVersion.versionOf(null)).isNull();
         assertThat(StrandVersion.versionOf(codeSource(tempDir.toUri().toURL()))).isNull();
@@ -77,7 +77,7 @@ class StrandVersionTest {
 
     @Test
     void fallsBackToPackageVersionWhenManifestCannotBeRead() throws Exception {
-        Path notAJar = Files.write(Files.createTempFile(tempDir, "not-a-jar", ".jar"), new byte[] {1, 2, 3});
+        final Path notAJar = Files.write(Files.createTempFile(tempDir, "not-a-jar", ".jar"), new byte[] {1, 2, 3});
 
         assertThat(StrandVersion.resolve(null, "7.7.7")).isEqualTo("7.7.7");
         assertThat(StrandVersion.resolve(codeSource(null), "7.7.7")).isEqualTo("7.7.7");
@@ -93,34 +93,34 @@ class StrandVersionTest {
                     throw new SecurityException("blocked");
                 }))
                 .isNull();
-        CodeSource source = codeSource(null);
+        final CodeSource source = codeSource(null);
         assertThat(StrandVersion.codeSourceOf(() -> source)).isSameAs(source);
     }
 
     @Test
     void manifestVersionWinsOverPackageVersion() throws Exception {
-        Path jar = jarWithManifest("4.5.6");
+        final Path jar = jarWithManifest("4.5.6");
 
         assertThat(StrandVersion.resolve(codeSource(jar.toUri().toURL()), "7.7.7"))
                 .isEqualTo("4.5.6");
     }
 
-    private static CodeSource codeSource(@Nullable URL location) {
+    private static CodeSource codeSource(final @Nullable URL location) {
         return new CodeSource(location, (Certificate[]) null);
     }
 
-    private Path jarWithManifest(String implementationVersion) throws IOException {
-        Manifest manifest = new Manifest();
+    private Path jarWithManifest(final String implementationVersion) throws IOException {
+        final Manifest manifest = new Manifest();
         manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         if (implementationVersion != null) {
             manifest.getMainAttributes().put(Attributes.Name.IMPLEMENTATION_VERSION, implementationVersion);
         }
-        Path jar = Files.createTempFile(tempDir, "strand-version", ".jar");
+        final Path jar = Files.createTempFile(tempDir, "strand-version", ".jar");
         try (OutputStream out = Files.newOutputStream(jar);
                 JarOutputStream jos = new JarOutputStream(out, manifest);
                 InputStream classBytes = openClassBytes()) {
             jos.putNextEntry(new ZipEntry(CLASS_ENTRY));
-            byte[] buffer = new byte[4096];
+            final byte[] buffer = new byte[4096];
             int read;
             while ((read = classBytes.read(buffer)) != -1) {
                 jos.write(buffer, 0, read);
@@ -131,17 +131,17 @@ class StrandVersionTest {
     }
 
     private static InputStream openClassBytes() {
-        InputStream stream = StrandVersion.class.getClassLoader().getResourceAsStream(CLASS_ENTRY);
+        final InputStream stream = StrandVersion.class.getClassLoader().getResourceAsStream(CLASS_ENTRY);
         if (stream == null) {
             throw new IllegalStateException("테스트 클래스패스에서 " + CLASS_ENTRY + "를 찾을 수 없다");
         }
         return stream;
     }
 
-    private static String versionLoadedFrom(Path jar) throws Exception {
-        URL[] urls = {jar.toUri().toURL()};
+    private static String versionLoadedFrom(final Path jar) throws Exception {
+        final URL[] urls = {jar.toUri().toURL()};
         try (URLClassLoader loader = new URLClassLoader(urls, null)) {
-            Class<?> type = loader.loadClass("io.github.ppzxc.strand.core.StrandVersion");
+            final Class<?> type = loader.loadClass("io.github.ppzxc.strand.core.StrandVersion");
             return (String) type.getMethod("get").invoke(null);
         }
     }

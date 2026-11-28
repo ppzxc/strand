@@ -19,11 +19,11 @@ final class Golden {
 
     private Golden() {}
 
-    static String sha256(String text) {
+    static String sha256(final String text) {
         try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder();
-            for (byte b : hash) {
+            final byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            final StringBuilder hex = new StringBuilder();
+            for (final byte b : hash) {
                 hex.append(String.format("%02x", b));
             }
             return hex.toString();
@@ -32,7 +32,7 @@ final class Golden {
         }
     }
 
-    static List<String> lines(String resource, List<String> actual) {
+    static List<String> lines(final String resource, final List<String> actual) {
         if ("1".equals(System.getenv("STRAND_GOLDEN_UPDATE"))) {
             if (System.getenv("CI") != null) {
 
@@ -52,8 +52,8 @@ final class Golden {
             if (in == null) {
                 throw new IllegalStateException("골든 파일이 없다: " + resource);
             }
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
+            final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            final byte[] buffer = new byte[4096];
             for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
                 bytes.write(buffer, 0, read);
             }

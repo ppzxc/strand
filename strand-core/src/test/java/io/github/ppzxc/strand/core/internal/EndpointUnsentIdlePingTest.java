@@ -14,7 +14,7 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void noOutputProgressClosesUnresponsiveAfterTheAckWaitSinceTheIdlePingWasQueued() {
-        Endpoint server = blockedWithIdlePingQueued();
+        final Endpoint server = blockedWithIdlePingQueued();
 
         Drive.advance(server, 1000);
         assertThat(Drive.drainEvents(server)).isEmpty();
@@ -26,7 +26,7 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void theDeadlineIsPartOfTheNextDeadlineQuery() {
-        Endpoint server = blockedWithIdlePingQueued();
+        final Endpoint server = blockedWithIdlePingQueued();
 
         assertThat(server.nextDeadline()).isEqualTo(OptionalLong.of(1501));
         Drive.advance(server, 1001);
@@ -35,7 +35,7 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void doesNotSendAnotherCloseWhenCloseWasAlreadySent() {
-        Endpoint server = blockedWithIdlePingQueuedAndAPeerRequestPending();
+        final Endpoint server = blockedWithIdlePingQueuedAndAPeerRequestPending();
         server.close(ErrorCode.NO_ERROR);
         Drive.drainEvents(server);
 
@@ -48,7 +48,7 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void doesNotSendCloseWhenCloseWasAlreadyReceived() {
-        Endpoint server = blockedWithIdlePingQueuedAndAPeerRequestPending();
+        final Endpoint server = blockedWithIdlePingQueuedAndAPeerRequestPending();
         Drive.receive(server, Frames.close(ErrorCode.NO_ERROR, 0));
         Drive.drainEvents(server);
 
@@ -60,9 +60,9 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void anyOutputProgressCountsTheDeadlineAgain() {
-        Endpoint server = blockedWithIdlePingQueued();
+        final Endpoint server = blockedWithIdlePingQueued();
         Drive.advance(server, 900);
-        EndpointOutput head = server.nextOutput();
+        final EndpointOutput head = server.nextOutput();
         server.outputProgress(head.id(), 1);
 
         assertThat(server.nextDeadline()).isEqualTo(OptionalLong.of(2401));
@@ -75,10 +75,10 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void aBigFrameWrittenBitByBitIsNeverClosed() {
-        Endpoint server = blockedWithIdlePingQueued();
+        final Endpoint server = blockedWithIdlePingQueued();
         for (int i = 0; i < 20; i++) {
             Drive.advance(server, 900);
-            EndpointOutput head = server.nextOutput();
+            final EndpointOutput head = server.nextOutput();
             assertThat(head).isNotNull();
             server.outputProgress(head.id(), 1);
             assertThat(Drive.drainEvents(server)).isEmpty();
@@ -87,9 +87,9 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void theAckWaitOfAHandedOffIdlePingStartsAtHandOff() {
-        Endpoint server = blockedWithIdlePingQueued();
+        final Endpoint server = blockedWithIdlePingQueued();
         Drive.advance(server, 900);
-        EndpointOutput ping = server.nextOutput();
+        final EndpointOutput ping = server.nextOutput();
         server.outputProgress(ping.id(), ping.bytes().length);
 
         assertThat(server.nextDeadline()).isEqualTo(OptionalLong.of(2401));
@@ -102,7 +102,7 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void aDrainedIdlePingKeepsTheAckWaitFromTheHandOff() {
-        Endpoint server = Drive.server(CONFIG);
+        final Endpoint server = Drive.server(CONFIG);
         Drive.receive(server, EndpointTest.bytes(PREFACE));
         Drive.receive(server, EndpointTest.bytes(HELLO));
         Drive.receive(server, EndpointTest.bytes(HELLO_ACK));
@@ -119,7 +119,7 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void anAckBeforeTheHandOffEndsTheRule() {
-        Endpoint server = blockedWithIdlePingQueued();
+        final Endpoint server = blockedWithIdlePingQueued();
         Drive.receive(server, Frames.control(FrameType.PING, 1, new byte[8]));
         Drive.drainEvents(server);
 
@@ -130,7 +130,7 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void anApplicationPingBlockedInTheQueueIsNotSubjectToTheRule() {
-        Endpoint server =
+        final Endpoint server =
                 Drive.server(EndpointConfig.defaults().idleIntervalMs(0).ackTimeoutMs(1000));
         open(server);
         server.ping(new byte[8]);
@@ -143,7 +143,7 @@ class EndpointUnsentIdlePingTest {
 
     @Test
     void theBlockedHelloIsNotSubjectToTheRule() {
-        Endpoint client =
+        final Endpoint client =
                 Endpoint.client(EndpointConfig.defaults().idleIntervalMs(500).ackTimeoutMs(1000));
 
         assertThat(client.nextDeadline()).isEqualTo(OptionalLong.empty());
@@ -157,7 +157,7 @@ class EndpointUnsentIdlePingTest {
     private static final String HELLO_ACK = "0000001000010100000000000000000000000000";
     private static final String AUTH_ANONYMOUS = "0000001a0005000000000000000000000000000009414e4f4e594d4f5553";
 
-    private static void open(Endpoint server) {
+    private static void open(final Endpoint server) {
         Drive.receive(server, EndpointTest.bytes(PREFACE));
         Drive.receive(server, EndpointTest.bytes(HELLO));
         Drive.receive(server, EndpointTest.bytes(HELLO_ACK));
@@ -170,7 +170,7 @@ class EndpointUnsentIdlePingTest {
     }
 
     private static Endpoint blockedWithIdlePingQueued() {
-        Endpoint server = Drive.server(CONFIG);
+        final Endpoint server = Drive.server(CONFIG);
         open(server);
         Drive.advance(server, 500);
         assertThat(server.nextOutput()).isNotNull();
@@ -178,7 +178,7 @@ class EndpointUnsentIdlePingTest {
     }
 
     private static Endpoint blockedWithIdlePingQueuedAndAPeerRequestPending() {
-        Endpoint server = Drive.server(CONFIG);
+        final Endpoint server = Drive.server(CONFIG);
         open(server);
         Drive.receive(server, Frames.request(257, 1, new byte[0]));
         Drive.drainEvents(server);
@@ -187,8 +187,8 @@ class EndpointUnsentIdlePingTest {
         return server;
     }
 
-    private static List<Integer> sentFrameTypes(Endpoint endpoint) {
-        List<Integer> types = new ArrayList<>();
+    private static List<Integer> sentFrameTypes(final Endpoint endpoint) {
+        final List<Integer> types = new ArrayList<>();
         EndpointOutput output;
         while ((output = endpoint.nextOutput()) != null) {
             types.add(Frames.typeOf(output.bytes(), 0));
@@ -197,7 +197,7 @@ class EndpointUnsentIdlePingTest {
         return types;
     }
 
-    private static CloseReason closedReason(Endpoint endpoint) {
+    private static CloseReason closedReason(final Endpoint endpoint) {
         return Drive.drainEvents(endpoint).stream()
                 .filter(e -> e.kind() == Event.Kind.CLOSED)
                 .findFirst()

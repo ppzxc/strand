@@ -23,17 +23,17 @@ public final class CloseReason {
     private final long errorCode;
     private final @Nullable Sender sender;
 
-    private CloseReason(Kind kind, long errorCode, @Nullable Sender sender) {
+    private CloseReason(final Kind kind, final long errorCode, final @Nullable Sender sender) {
         this.kind = kind;
         this.errorCode = errorCode;
         this.sender = sender;
     }
 
-    static CloseReason close(Sender sender) {
+    static CloseReason close(final Sender sender) {
         return new CloseReason(Kind.CLOSE, ErrorCode.NO_ERROR, sender);
     }
 
-    static CloseReason errorClose(long errorCode, Sender sender) {
+    static CloseReason errorClose(final long errorCode, final Sender sender) {
         return new CloseReason(Kind.ERROR_CLOSE, errorCode, sender);
     }
 

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class EndpointDeferredAuthenticationTest {
     @Test
     void partialEventCollectionLeavesLaterRequestsEligibleForRefusal() {
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
@@ -30,11 +30,11 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void boundedEventCollectionPreservesRemainingEventsInOrder() {
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        byte[] auth = EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553");
+        final byte[] auth = EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553");
         Drive.receive(server, auth);
         Drive.receive(server, auth);
 
@@ -45,12 +45,12 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void requestAfterAuthenticationIsReportedWithoutAnyAutomaticRefusal() {
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
-        long id = Drive.drainEvents(server).get(0).authenticationId();
+        final long id = Drive.drainEvents(server).get(0).authenticationId();
         server.completeAuthentication(id, AuthDecision.PASS);
         Drive.drainMessages(server);
 
@@ -66,12 +66,12 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void lateAuthenticationDoesNotReopenClosedConnection() {
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
-        long id = Drive.drainEvents(server).get(0).authenticationId();
+        final long id = Drive.drainEvents(server).get(0).authenticationId();
         server.close(ErrorCode.NO_ERROR);
         Drive.drainEvents(server);
         Drive.drainMessages(server);
@@ -84,11 +84,11 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void duplicateAuthenticationWhileDecisionPendingClosesConnection() {
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        byte[] auth = EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553");
+        final byte[] auth = EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553");
         Drive.receive(server, auth);
         Drive.drainEvents(server);
         Drive.receive(server, auth);
@@ -98,14 +98,14 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void authenticationIsRequestedWithoutCallingUserCode() {
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
         Drive.drainMessages(server);
         Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
 
-        Event event = Drive.drainEvents(server).get(0);
+        final Event event = Drive.drainEvents(server).get(0);
         assertThat(event.kind()).isEqualTo(Event.Kind.AUTHENTICATION_REQUIRED);
         assertThat(event.authenticationMechanism()).hasValue("ANONYMOUS");
         assertThat(Drive.drainMessages(server)).isEmpty();
@@ -118,7 +118,7 @@ class EndpointDeferredAuthenticationTest {
     }
 
     private static Endpoint authPending() {
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
@@ -129,7 +129,7 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void specInputIsStillProcessedWhileTheHandlerIsPreparing() {
-        Endpoint server = authPending();
+        final Endpoint server = authPending();
         server.completeAuthentication(1, AuthDecision.PASS);
         Drive.drainMessages(server);
         Drive.drainEvents(server);
@@ -144,7 +144,7 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void requestBeforeTheAuthGateOpensIsAProtocolErrorWhileTheDecisionIsPending() {
-        Endpoint server = authPending();
+        final Endpoint server = authPending();
 
         Drive.receive(server, Frames.request(257, 1, new byte[0]));
 
@@ -155,7 +155,7 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void failedDecisionSendsNoAcknowledgementAndEndsTheConnection() {
-        Endpoint server = authPending();
+        final Endpoint server = authPending();
 
         server.completeAuthentication(1, AuthDecision.REJECT);
 
@@ -167,17 +167,17 @@ class EndpointDeferredAuthenticationTest {
 
     private static final String AUTH_ACK_NO_LIFETIME = "0000001000050100000000000000000000000000";
 
-    private static String passAndCollectAck(OptionalLong lifetime, EndpointConfig config) {
-        Endpoint server = Endpoint.server(config);
+    private static String passAndCollectAck(final OptionalLong lifetime, final EndpointConfig config) {
+        final Endpoint server = Endpoint.server(config);
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
-        long id = Drive.drainEvents(server).get(0).authenticationId();
+        final long id = Drive.drainEvents(server).get(0).authenticationId();
         Drive.drainMessages(server);
         server.completeAuthentication(id, AuthDecision.PASS, lifetime);
-        StringBuilder sent = new StringBuilder();
-        for (OutboundMessage message : Drive.drainMessages(server)) {
+        final StringBuilder sent = new StringBuilder();
+        for (final OutboundMessage message : Drive.drainMessages(server)) {
             sent.append(EndpointTest.hex(message.bytes()));
         }
         return sent.toString();
@@ -213,7 +213,7 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void lifetimeOutOfUnsigned32BitRangeIsRejected() {
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
         assertThatThrownBy(() -> server.completeAuthentication(1, AuthDecision.PASS, OptionalLong.of(-1)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> server.completeAuthentication(1, AuthDecision.PASS, OptionalLong.of(0x1_0000_0000L)))
@@ -222,12 +222,12 @@ class EndpointDeferredAuthenticationTest {
 
     @Test
     void lifetimeExpiringDoesNotCloseTheConnection() {
-        Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
-        long id = Drive.drainEvents(server).get(0).authenticationId();
+        final long id = Drive.drainEvents(server).get(0).authenticationId();
         server.completeAuthentication(id, AuthDecision.PASS, OptionalLong.of(1));
         Drive.drainMessages(server);
 

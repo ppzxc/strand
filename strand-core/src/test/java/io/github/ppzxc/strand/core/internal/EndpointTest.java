@@ -42,35 +42,35 @@ class EndpointTest {
             EndpointConfig.defaults().ackTimeoutMs(5000).idleIntervalMs(1000);
     private static final String DEFAULT_HELLO_PARAMS = "0001 00010000 0002 00000064 0003 00000000".replace(" ", "");
 
-    static byte[] bytes(String hex) {
-        String clean = hex.replaceAll("\\s", "");
-        byte[] out = new byte[clean.length() / 2];
+    static byte[] bytes(final String hex) {
+        final String clean = hex.replaceAll("\\s", "");
+        final byte[] out = new byte[clean.length() / 2];
         for (int i = 0; i < out.length; i++) {
             out[i] = (byte) Integer.parseInt(clean.substring(2 * i, 2 * i + 2), 16);
         }
         return out;
     }
 
-    static String hex(byte[] bytes) {
-        StringBuilder sb = new StringBuilder();
-        for (byte b : bytes) {
+    static String hex(final byte[] bytes) {
+        final StringBuilder sb = new StringBuilder();
+        for (final byte b : bytes) {
             sb.append(String.format("%02x", b));
         }
         return sb.toString();
     }
 
-    private static String helloWith(String payloadHex) {
+    private static String helloWith(final String payloadHex) {
         return String.format("%08x", 16 + payloadHex.length() / 2) + "00010000" + "0000000000000000" + "00000000"
                 + payloadHex;
     }
 
-    private static String sent(Endpoint endpoint) {
+    private static String sent(final Endpoint endpoint) {
         return hex(concat(Drive.drainMessages(endpoint)));
     }
 
-    private static byte[] concat(List<OutboundMessage> messages) {
-        java.io.ByteArrayOutputStream joined = new java.io.ByteArrayOutputStream();
-        for (OutboundMessage message : messages) {
+    private static byte[] concat(final List<OutboundMessage> messages) {
+        final java.io.ByteArrayOutputStream joined = new java.io.ByteArrayOutputStream();
+        for (final OutboundMessage message : messages) {
             joined.write(message.bytes(), 0, message.bytes().length);
         }
         return joined.toByteArray();
@@ -80,12 +80,13 @@ class EndpointTest {
         return Drive.server(EndpointConfig.defaults().idleIntervalMs(0));
     }
 
-    private static Endpoint serverAfterPreface(EndpointConfig config) {
+    private static Endpoint serverAfterPreface(final EndpointConfig config) {
         return serverAfterPreface(config, null);
     }
 
-    private static Endpoint serverAfterPreface(EndpointConfig config, EndpointDriver.Authentication authentication) {
-        Endpoint server = authentication == null ? Drive.server(config) : Drive.server(config, authentication);
+    private static Endpoint serverAfterPreface(
+            final EndpointConfig config, final EndpointDriver.Authentication authentication) {
+        final Endpoint server = authentication == null ? Drive.server(config) : Drive.server(config, authentication);
         Drive.receive(server, bytes(PREFACE));
         Drive.drainMessages(server);
         return server;
@@ -96,7 +97,7 @@ class EndpointTest {
     }
 
     private static Endpoint established() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
@@ -105,8 +106,8 @@ class EndpointTest {
         return server;
     }
 
-    private static Endpoint establishedWith(EndpointConfig config) {
-        Endpoint server = serverAfterPreface(config);
+    private static Endpoint establishedWith(final EndpointConfig config) {
+        final Endpoint server = serverAfterPreface(config);
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
@@ -116,7 +117,7 @@ class EndpointTest {
 
     @Test
     void serverCanAnnounceCredentialLifetimeInAuthAck() {
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults().credentialLifetimeSeconds(60));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().credentialLifetimeSeconds(60));
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
         Drive.receive(server, bytes(HELLO_ACK));
@@ -129,7 +130,7 @@ class EndpointTest {
 
     @Test
     void credentialExpiryRequestsGracefulClose() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         server.credentialExpired();
 
@@ -139,8 +140,8 @@ class EndpointTest {
 
     @Test
     void credentialNotificationsRequireServerAuthGate() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
 
         assertThatThrownBy(server::credentialExpired).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(client::credentialRevoked).isInstanceOf(IllegalStateException.class);
@@ -148,7 +149,7 @@ class EndpointTest {
 
     @Test
     void credentialRevocationRequestsUnauthenticatedCloseOnlyOnce() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         server.credentialRevoked();
         server.credentialRevoked();
@@ -161,18 +162,18 @@ class EndpointTest {
         return Endpoint.client(EndpointConfig.defaults().idleIntervalMs(0));
     }
 
-    private static void clientPassesAuthGate(Endpoint client) {
+    private static void clientPassesAuthGate(final Endpoint client) {
         Drive.receive(client, bytes(AUTH_ACK));
         assertThat(kinds(client)).containsExactly(Event.Kind.AUTHENTICATED);
     }
 
-    private static void serverPassesAuthGate(Endpoint server) {
+    private static void serverPassesAuthGate(final Endpoint server) {
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
         Drive.drainMessages(server);
     }
 
     private static Endpoint establishedClient() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.receive(client, bytes(AUTH_ACK));
@@ -181,8 +182,8 @@ class EndpointTest {
         return client;
     }
 
-    private static Endpoint establishedClientWithPeerFrameSize(int maxFrameSize) {
-        Endpoint client = client();
+    private static Endpoint establishedClientWithPeerFrameSize(final int maxFrameSize) {
+        final Endpoint client = client();
         Drive.receive(client, bytes(helloWith("0001" + String.format("%08x", maxFrameSize))));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.receive(client, bytes(AUTH_ACK));
@@ -191,47 +192,47 @@ class EndpointTest {
         return client;
     }
 
-    private static List<Event.Kind> kinds(Endpoint endpoint) {
-        List<Event.Kind> kinds = new ArrayList<>();
-        for (Event event : Drive.drainEvents(endpoint)) {
+    private static List<Event.Kind> kinds(final Endpoint endpoint) {
+        final List<Event.Kind> kinds = new ArrayList<>();
+        for (final Event event : Drive.drainEvents(endpoint)) {
             kinds.add(event.kind());
         }
         return kinds;
     }
 
-    private static void assertClosedWithProtocolError(Endpoint endpoint) {
+    private static void assertClosedWithProtocolError(final Endpoint endpoint) {
         assertThat(sent(endpoint)).isEqualTo(CLOSE_PROTOCOL_ERROR);
         assertThat(kinds(endpoint)).containsExactly(Event.Kind.CLOSED);
     }
 
-    private static void assertClosedUnresponsive(Endpoint endpoint) {
+    private static void assertClosedUnresponsive(final Endpoint endpoint) {
         assertThat(sent(endpoint)).isEqualTo(CLOSE_UNRESPONSIVE);
         assertThat(kinds(endpoint)).containsExactly(Event.Kind.CLOSED);
     }
 
-    private static void assertClosedWithProtocolError(Endpoint endpoint, long lastStreamId) {
+    private static void assertClosedWithProtocolError(final Endpoint endpoint, final long lastStreamId) {
         assertThat(sent(endpoint))
                 .isEqualTo(CLOSE_PROTOCOL_ERROR.substring(0, CLOSE_PROTOCOL_ERROR.length() - NO_STREAM.length())
                         + String.format("%016x", lastStreamId));
         assertThat(kinds(endpoint)).containsExactly(Event.Kind.CLOSED);
     }
 
-    private static void assertClosedSilently(Endpoint endpoint) {
+    private static void assertClosedSilently(final Endpoint endpoint) {
         assertThat(Drive.drainMessages(endpoint)).isEmpty();
         assertThat(kinds(endpoint)).containsExactly(Event.Kind.CLOSED);
     }
 
-    private static void assertOpenAndSilent(Endpoint endpoint) {
+    private static void assertOpenAndSilent(final Endpoint endpoint) {
         assertThat(Drive.drainMessages(endpoint)).isEmpty();
         assertThat(Drive.drainEvents(endpoint)).isEmpty();
     }
 
-    private static void assertFailedLocally(Endpoint endpoint) {
+    private static void assertFailedLocally(final Endpoint endpoint) {
         assertThat(Drive.drainMessages(endpoint)).isEmpty();
         assertLocalUnavailableEvents(Drive.drainEvents(endpoint));
     }
 
-    private static void assertLocalUnavailableEvents(List<Event> events) {
+    private static void assertLocalUnavailableEvents(final List<Event> events) {
         assertThat(events).hasSize(1);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
         assertThat(events.get(0).status()).isEqualTo(Status.UNAVAILABLE);
@@ -240,7 +241,7 @@ class EndpointTest {
 
     @Test
     void serverSendsItsHelloRightAfterThePreface() {
-        Endpoint server = Drive.server(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = Drive.server(EndpointConfig.defaults().maxFrameSize(16384));
 
         Drive.receive(server, bytes(PREFACE));
 
@@ -251,7 +252,7 @@ class EndpointTest {
 
     @Test
     void prefaceReservedBytesAreIgnored() {
-        Endpoint server = server();
+        final Endpoint server = server();
 
         Drive.receive(server, bytes("c0de53545230ffff"));
 
@@ -260,7 +261,7 @@ class EndpointTest {
 
     @Test
     void wrongPrefaceClosesSilently() {
-        Endpoint server = server();
+        final Endpoint server = server();
 
         Drive.receive(server, bytes("c0de535452310000"));
 
@@ -269,7 +270,7 @@ class EndpointTest {
 
     @Test
     void anHttpRequestInPlaceOfThePrefaceClosesSilently() {
-        Endpoint server = server();
+        final Endpoint server = server();
 
         Drive.receive(server, bytes("474554202f204854"));
 
@@ -278,7 +279,7 @@ class EndpointTest {
 
     @Test
     void aPartialPrefaceWaitsForTheRest() {
-        Endpoint server = server();
+        final Endpoint server = server();
 
         Drive.receive(server, bytes("c0de5354"));
 
@@ -287,7 +288,7 @@ class EndpointTest {
 
     @Test
     void helloIsAcknowledgedWithAnEmptyAckHello() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes(HELLO));
 
@@ -296,7 +297,7 @@ class EndpointTest {
 
     @Test
     void ackHelloProducesNoOutput() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
 
@@ -307,7 +308,7 @@ class EndpointTest {
 
     @Test
     void pingIsAnsweredWithTheSameEightBytesAndAckFlag() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes(PING));
 
@@ -316,7 +317,7 @@ class EndpointTest {
 
     @Test
     void anAckPingIsNotAnswered() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes(PING_ACK));
 
@@ -325,9 +326,9 @@ class EndpointTest {
 
     @Test
     void bytesMaySplitAtAnyPosition() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
-        for (byte b : bytes(HELLO)) {
+        for (final byte b : bytes(HELLO)) {
             assertThat(Drive.drainMessages(server)).isEmpty();
             Drive.receive(server, new byte[] {b});
         }
@@ -337,7 +338,7 @@ class EndpointTest {
 
     @Test
     void drainReturnsEachOutputOnce() {
-        Endpoint server = server();
+        final Endpoint server = server();
         Drive.receive(server, bytes(PREFACE));
 
         assertThat(Drive.drainMessages(server)).isNotEmpty();
@@ -346,7 +347,7 @@ class EndpointTest {
 
     @Test
     void firstFrameThatIsNotHelloClosesSilently() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes(PING));
 
@@ -355,7 +356,7 @@ class EndpointTest {
 
     @Test
     void firstFrameWithAnApplicationTypeClosesSilently() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes("0000001001010000000000000000000100000000"));
 
@@ -364,7 +365,7 @@ class EndpointTest {
 
     @Test
     void firstFrameWithAReservedControlTypeClosesSilently() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes("0000001000050000000000000000000000000000"));
 
@@ -373,7 +374,7 @@ class EndpointTest {
 
     @Test
     void firstFrameWithANonzeroStreamIdClosesSilently() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes("0000001000010000000000000000000100000000"));
 
@@ -382,7 +383,7 @@ class EndpointTest {
 
     @Test
     void firstFrameWithTheAckFlagClosesSilently() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes(HELLO_ACK));
 
@@ -391,7 +392,7 @@ class EndpointTest {
 
     @Test
     void firstFrameWithAnUndefinedFlagClosesSilently() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes("0000001000018000000000000000000000000000"));
 
@@ -400,7 +401,7 @@ class EndpointTest {
 
     @Test
     void firstFrameWithLengthBelowTheMinimumClosesSilently() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes("00000004"));
 
@@ -409,7 +410,7 @@ class EndpointTest {
 
     @Test
     void firstFrameStatusAndReservedAreNotChecked() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes("00000010000100ff00000000000000000000ffff"));
 
@@ -418,7 +419,7 @@ class EndpointTest {
 
     @Test
     void firstFrameHelloAboveTheOwnLimitClosesWithProtocolError() {
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
 
         Drive.receive(server, bytes("00003ffd 0001 00 00 0000000000000000 0000 0000"));
 
@@ -427,7 +428,7 @@ class EndpointTest {
 
     @Test
     void firstFrameOfTheWrongTypeAboveTheOwnLimitClosesSilently() {
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
 
         Drive.receive(server, bytes("00003ffd 0002 00 00 0000000000000000 0000 0000"));
 
@@ -436,7 +437,7 @@ class EndpointTest {
 
     @Test
     void firstFrameHelloWithExtensionsClosesWithProtocolError() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes("000000140001000000000000000000000004000000090000"));
 
@@ -445,8 +446,8 @@ class EndpointTest {
 
     @Test
     void maxFrameSizeAtTheRangeBoundsIsAccepted() {
-        for (String size : new String[] {"00004000", "00100000"}) {
-            Endpoint server = serverAfterPreface();
+        for (final String size : new String[] {"00004000", "00100000"}) {
+            final Endpoint server = serverAfterPreface();
 
             Drive.receive(server, bytes(helloWith("0001" + size)));
 
@@ -456,8 +457,8 @@ class EndpointTest {
 
     @Test
     void maxFrameSizeOutsideTheRangeClosesWithProtocolError() {
-        for (String size : new String[] {"00003fff", "00100001"}) {
-            Endpoint server = serverAfterPreface();
+        for (final String size : new String[] {"00003fff", "00100001"}) {
+            final Endpoint server = serverAfterPreface();
 
             Drive.receive(server, bytes(helloWith("0001" + size)));
 
@@ -467,7 +468,7 @@ class EndpointTest {
 
     @Test
     void helloPayloadThatIsNotAMultipleOfSixClosesWithProtocolError() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         Drive.receive(server, bytes(helloWith("0000000000")));
 
@@ -476,8 +477,8 @@ class EndpointTest {
 
     @Test
     void duplicateKnownOrUnknownIdentifiersCloseWithProtocolError() {
-        for (String payload : new String[] {"000200000064" + "000200000032", "00ff00000001" + "00ff00000002"}) {
-            Endpoint server = serverAfterPreface();
+        for (final String payload : new String[] {"000200000064" + "000200000032", "00ff00000001" + "00ff00000002"}) {
+            final Endpoint server = serverAfterPreface();
 
             Drive.receive(server, bytes(helloWith(payload)));
 
@@ -487,8 +488,8 @@ class EndpointTest {
 
     @Test
     void unknownIdentifiersAreIgnored() {
-        Endpoint server = serverAfterPreface();
-        StringBuilder payload = new StringBuilder();
+        final Endpoint server = serverAfterPreface();
+        final StringBuilder payload = new StringBuilder();
         for (int id = 0x1000; id < 0x1000 + 63; id++) {
             payload.append(String.format("%04x00000000", id));
         }
@@ -500,7 +501,7 @@ class EndpointTest {
 
     @Test
     void ackHelloWithAPayloadClosesWithProtocolError() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
 
@@ -511,7 +512,7 @@ class EndpointTest {
 
     @Test
     void ackHelloWithANonzeroStreamIdClosesWithProtocolError() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
 
@@ -522,7 +523,7 @@ class EndpointTest {
 
     @Test
     void aSecondParameterHelloClosesWithProtocolError() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
 
@@ -533,7 +534,7 @@ class EndpointTest {
 
     @Test
     void aSecondAckClosesWithProtocolError() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes(HELLO_ACK));
 
@@ -542,7 +543,7 @@ class EndpointTest {
 
     @Test
     void frameLengthAboveTheAnnouncedLimitClosesWithProtocolError() {
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.drainMessages(server);
@@ -554,7 +555,7 @@ class EndpointTest {
 
     @Test
     void frameLengthAtTheAnnouncedLimitIsAccepted() {
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.drainMessages(server);
@@ -566,7 +567,7 @@ class EndpointTest {
 
     @Test
     void frameLengthBelowTheMinimumClosesWithProtocolError() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("0000000f0002"));
 
@@ -575,7 +576,7 @@ class EndpointTest {
 
     @Test
     void nothingIsHandledOnceClosed() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes("0000000f0002"));
         Drive.drainMessages(server);
         Drive.drainEvents(server);
@@ -587,7 +588,7 @@ class EndpointTest {
 
     @Test
     void controlFramesWithExtensionsCloseWithProtocolError() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("00000014 0002 00 00 0000000000000000 0004 0000 00000000"));
 
@@ -596,7 +597,7 @@ class EndpointTest {
 
     @Test
     void extensionsLongerThanTheFrameCloseWithProtocolError() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("0000001000050000000000000000000000050000"));
 
@@ -605,7 +606,7 @@ class EndpointTest {
 
     @Test
     void controlFramesWithANonzeroStreamIdCloseWithProtocolError() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("0000001800020000000000000000000100000000" + "0102030405060708"));
 
@@ -614,12 +615,12 @@ class EndpointTest {
 
     @Test
     void pingPayloadMustBeExactlyEightBytesEvenForAnAck() {
-        for (String frame : new String[] {
+        for (final String frame : new String[] {
             "0000001000020000000000000000000000000000",
             "0000001000020100000000000000000000000000",
             "0000001500020100000000000000000001020304050607" + "0809"
         }) {
-            Endpoint server = established();
+            final Endpoint server = established();
 
             Drive.receive(server, bytes(frame));
 
@@ -629,10 +630,10 @@ class EndpointTest {
 
     @Test
     void pingResetAndApplicationFramesBeforeThePeerAckCloseWithProtocolError() {
-        for (String frame : new String[] {
+        for (final String frame : new String[] {
             PING, "000000140004000000000000000000010000000000000004", "0000001001010000000000000000000100000000"
         }) {
-            Endpoint server = serverAfterPreface();
+            final Endpoint server = serverAfterPreface();
             Drive.receive(server, bytes(HELLO));
             Drive.drainMessages(server);
 
@@ -644,11 +645,11 @@ class EndpointTest {
 
     @Test
     void reservedControlTypesAreIgnoredBeforeThePeerAck() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
 
-        for (String type : new String[] {"0000", "0006", "00ff"}) {
+        for (final String type : new String[] {"0000", "0006", "00ff"}) {
             Drive.receive(server, bytes("00000010" + type + "0000" + "0000000000000000" + "00000000"));
             assertOpenAndSilent(server);
         }
@@ -661,7 +662,7 @@ class EndpointTest {
 
     @Test
     void authBeforeThePeerAckClosesWithProtocolErrorBecauseItIsNotReserved() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
 
@@ -672,10 +673,10 @@ class EndpointTest {
 
     @Test
     void closeIsAcceptedBeforeThePeerAck() {
-        Endpoint noError = serverAfterPreface();
+        final Endpoint noError = serverAfterPreface();
         Drive.receive(noError, bytes(HELLO));
         Drive.drainMessages(noError);
-        Endpoint error = serverAfterPreface();
+        final Endpoint error = serverAfterPreface();
         Drive.receive(error, bytes(HELLO));
         Drive.drainMessages(error);
 
@@ -688,7 +689,7 @@ class EndpointTest {
 
     @Test
     void aMalformedCloseIsTreatedAsAReceivedCloseAndClosesWithoutSending() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("00000013 0003 00 00 0000000000000000 0000 0000 000000".replace(" ", "")));
 
@@ -697,14 +698,14 @@ class EndpointTest {
 
     @Test
     void anErrorCloseClosesImmediatelyEvenWithPendingRequests() {
-        Endpoint server = established();
+        final Endpoint server = established();
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
 
         Drive.receive(server, bytes(CLOSE_PROTOCOL_ERROR));
 
         assertThat(Drive.drainMessages(server)).isEmpty();
-        List<Event> events = Drive.drainEvents(server);
+        final List<Event> events = Drive.drainEvents(server);
         assertThat(events).hasSize(2);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
         assertThat(events.get(0).streamId()).isEqualTo(2);
@@ -714,7 +715,7 @@ class EndpointTest {
 
     @Test
     void connectionErrorAfterCloseWasReceivedSendsNoClose() {
-        Endpoint server = established();
+        final Endpoint server = established();
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
         Drive.receive(server, bytes(closeNoErrorLast(2)));
@@ -728,7 +729,7 @@ class EndpointTest {
 
     @Test
     void noErrorCloseWithoutPendingRequestsClosesAtOnce() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes(CLOSE_NO_ERROR));
 
@@ -737,7 +738,7 @@ class EndpointTest {
 
     @Test
     void serverClosesWhenTheAckDoesNotComeInTime() {
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults().ackTimeoutMs(1000));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().ackTimeoutMs(1000));
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
 
@@ -750,7 +751,7 @@ class EndpointTest {
 
     @Test
     void theAckCancelsTheWait() {
-        Endpoint server =
+        final Endpoint server =
                 serverAfterPreface(EndpointConfig.defaults().ackTimeoutMs(1000).authTimeoutMs(Long.MAX_VALUE / 2));
         Drive.receive(server, bytes(HELLO));
         Drive.advance(server, 999);
@@ -764,7 +765,7 @@ class EndpointTest {
 
     @Test
     void theWaitStartsWhenTheHelloIsSent() {
-        Endpoint server = Drive.server(EndpointConfig.defaults().ackTimeoutMs(1000));
+        final Endpoint server = Drive.server(EndpointConfig.defaults().ackTimeoutMs(1000));
         Drive.advance(server, 5000);
         Drive.receive(server, bytes(PREFACE));
         Drive.drainMessages(server);
@@ -776,7 +777,7 @@ class EndpointTest {
 
     @Test
     void noClockEffectOnceClosed() {
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults().ackTimeoutMs(1000));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().ackTimeoutMs(1000));
         Drive.receive(server, bytes(CLOSE_NO_ERROR));
         Drive.drainMessages(server);
         Drive.drainEvents(server);
@@ -788,7 +789,7 @@ class EndpointTest {
 
     @Test
     void theWaitIsDroppedWhenCloseWasReceivedEarlier() {
-        Endpoint server = establishedWith(ONE_SECOND);
+        final Endpoint server = establishedWith(ONE_SECOND);
         server.ping(bytes(PING_PAYLOAD));
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
@@ -803,7 +804,7 @@ class EndpointTest {
 
     @Test
     void requestUsesTheOwnNumberSpaceInOrder() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         server.request(257, new byte[] {1, 2});
         server.request(258, new byte[0]);
@@ -815,7 +816,7 @@ class EndpointTest {
 
     @Test
     void clientRequestsStartAtOne() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
 
         client.request(257, new byte[0]);
 
@@ -824,18 +825,18 @@ class EndpointTest {
 
     @Test
     void requestStateTellsTheQueueThroughWritingStarted() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
 
-        long first = client.request(257, new byte[0]);
+        final long first = client.request(257, new byte[0]);
         assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
 
         Drive.receive(client, bytes(AUTH_ACK));
         assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
 
         Drive.drainMessages(client);
-        long second = client.request(257, new byte[0]);
+        final long second = client.request(257, new byte[0]);
         assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
         assertThat(client.requestState(second)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
 
@@ -846,9 +847,9 @@ class EndpointTest {
 
     @Test
     void requestCutByCloseLastStreamIdLeavesNoRecord() {
-        Endpoint client = establishedClient();
-        long kept = client.request(257, new byte[0]);
-        long cut = client.request(257, new byte[0]);
+        final Endpoint client = establishedClient();
+        final long kept = client.request(257, new byte[0]);
+        final long cut = client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
         Drive.receive(
@@ -862,9 +863,9 @@ class EndpointTest {
 
     @Test
     void answeredRequestsDoNotAccumulateOnALongLivedConnection() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         for (int i = 0; i < 500; i++) {
-            long ticket = client.request(257, new byte[0]);
+            final long ticket = client.request(257, new byte[0]);
             Drive.drainMessages(client);
             Drive.receive(client, bytes("0000001001010000" + String.format("%016x", 2L * i + 1) + "00000000"));
 
@@ -875,7 +876,7 @@ class EndpointTest {
 
     @Test
     void requestBeforeTheAuthGateWaitsForIt() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         server.request(257, new byte[0]);
         assertOpenAndSilent(server);
@@ -890,7 +891,7 @@ class EndpointTest {
 
     @Test
     void requestAfterCloseIsFailedLocallyWithoutAFrame() {
-        Endpoint server = established();
+        final Endpoint server = established();
         server.close(ErrorCode.NO_ERROR);
         Drive.drainMessages(server);
         Drive.drainEvents(server);
@@ -902,7 +903,7 @@ class EndpointTest {
 
     @Test
     void requestAfterCloseWasSentWhileAStreamIsPendingIsFailedLocally() {
-        Endpoint server = established();
+        final Endpoint server = established();
         server.request(257, new byte[0]);
         server.close(ErrorCode.NO_ERROR);
         Drive.drainMessages(server);
@@ -915,7 +916,7 @@ class EndpointTest {
 
     @Test
     void requestAfterCloseWasReceivedWhileAStreamIsPendingIsFailedLocally() {
-        Endpoint server = established();
+        final Endpoint server = established();
         server.request(257, new byte[0]);
         Drive.receive(server, bytes(CLOSE_NO_ERROR));
         Drive.drainMessages(server);
@@ -928,7 +929,7 @@ class EndpointTest {
 
     @Test
     void requestAfterTheConnectionClosedIsFailedLocally() {
-        Endpoint server = established();
+        final Endpoint server = established();
         server.close(ErrorCode.PROTOCOL_ERROR);
         Drive.drainMessages(server);
         Drive.drainEvents(server);
@@ -940,14 +941,14 @@ class EndpointTest {
 
     @Test
     void requestDeferredBeforeTheAckIsFailedLocallyWhenCloseArrivesFirst() {
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults());
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults());
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
         Drive.drainEvents(server);
 
         Drive.receive(server, bytes(CLOSE_NO_ERROR));
 
-        List<Event> events = Drive.drainEvents(server);
+        final List<Event> events = Drive.drainEvents(server);
         assertThat(events).hasSize(2);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
         assertThat(events.get(0).status()).isEqualTo(Status.UNAVAILABLE);
@@ -956,7 +957,7 @@ class EndpointTest {
 
     @Test
     void deferredRequestsAfterNumberExhaustionAreFailedLocallyEachOnce() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
         client.request(257, new byte[0]);
@@ -972,7 +973,7 @@ class EndpointTest {
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.AUTHENTICATED);
         events = events.subList(1, events.size());
         assertThat(events).hasSize(2);
-        for (Event event : events) {
+        for (final Event event : events) {
             assertThat(event.kind()).isEqualTo(Event.Kind.RESULT);
             assertThat(event.status()).isEqualTo(Status.UNAVAILABLE);
             assertThat(event.streamId()).isZero();
@@ -983,7 +984,7 @@ class EndpointTest {
 
     @Test
     void deferredPingKeepsItsPlaceAmongDeferredRequestsWhenTheGateOpens() {
-        Endpoint before = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
+        final Endpoint before = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.drainMessages(before);
         before.request(257, new byte[0]);
         before.ping(bytes("0102030405060708"));
@@ -992,7 +993,7 @@ class EndpointTest {
         Drive.receive(before, bytes(HELLO_ACK));
         Drive.receive(before, bytes(AUTH_ACK));
 
-        Endpoint after = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
+        final Endpoint after = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.drainMessages(after);
         after.request(257, new byte[0]);
         after.request(257, new byte[0]);
@@ -1001,7 +1002,7 @@ class EndpointTest {
         Drive.receive(after, bytes(HELLO_ACK));
         Drive.receive(after, bytes(AUTH_ACK));
 
-        String pingFrame = "0000001800020000000000000000000000000000" + "0102030405060708";
+        final String pingFrame = "0000001800020000000000000000000000000000" + "0102030405060708";
         assertThat(sent(before))
                 .isEqualTo(HELLO_ACK
                         + AUTH_ANONYMOUS
@@ -1014,7 +1015,7 @@ class EndpointTest {
 
     @Test
     void pingSendsTheEightBytes() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         server.ping(bytes("0102030405060708"));
 
@@ -1023,7 +1024,7 @@ class EndpointTest {
 
     @Test
     void pingBeforeTheAuthGateWaitsForIt() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         server.ping(bytes("0102030405060708"));
         assertOpenAndSilent(server);
@@ -1038,7 +1039,7 @@ class EndpointTest {
 
     @Test
     void closeSendsCloseAndClosesWhenNothingIsPending() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
 
         server.close(ErrorCode.NO_ERROR);
 
@@ -1048,7 +1049,7 @@ class EndpointTest {
 
     @Test
     void closeDoesNotCloseWhileRequestsArePending() {
-        Endpoint server = established();
+        final Endpoint server = established();
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
 
@@ -1060,7 +1061,7 @@ class EndpointTest {
 
     @Test
     void errorCloseClosesAtOnceAndNoSecondCloseIsSent() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         server.close(ErrorCode.PROTOCOL_ERROR);
         server.close(ErrorCode.NO_ERROR);
@@ -1071,7 +1072,7 @@ class EndpointTest {
 
     @Test
     void closeAfterCloseWasReceivedSendsNothing() {
-        Endpoint server = established();
+        final Endpoint server = established();
         server.request(257, new byte[0]);
         Drive.receive(server, bytes(CLOSE_NO_ERROR));
         Drive.drainMessages(server);
@@ -1084,7 +1085,7 @@ class EndpointTest {
 
     @Test
     void clientSendsThePrefaceAndItsHelloAtOnce() {
-        Endpoint client = client();
+        final Endpoint client = client();
 
         assertThat(sent(client)).isEqualTo(PREFACE + "0000002200010000000000000000000000000000" + DEFAULT_HELLO_PARAMS);
         assertThat(Drive.drainEvents(client)).isEmpty();
@@ -1092,7 +1093,7 @@ class EndpointTest {
 
     @Test
     void clientAcknowledgesAValidServerHello() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes(helloWith("000200000064")));
@@ -1102,7 +1103,7 @@ class EndpointTest {
 
     @Test
     void clientSendsTheConfiguredMechanismAndCredentialsInAuth() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", bytes("0075736572007077")));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", bytes("0075736572007077")));
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes(HELLO));
@@ -1114,14 +1115,14 @@ class EndpointTest {
 
     @Test
     void clientClosesLocallyWithoutAuthOrCloseWhenItsAuthExceedsThePeerMaxFrameSize() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", new byte[20000]));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", new byte[20000]));
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
 
         Drive.receive(client, bytes(helloWith("0001" + String.format("%08x", MIN_MAX_FRAME_SIZE))));
 
         assertThat(sent(client)).isEqualTo(HELLO_ACK);
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(2);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
         assertThat(events.get(0).status()).isEqualTo(Status.UNAVAILABLE);
@@ -1131,8 +1132,8 @@ class EndpointTest {
 
     @Test
     void clientSendsAuthExactlyAtThePeerMaxFrameSize() {
-        int credentials = MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE - 1 - "PLAIN".length();
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", new byte[credentials]));
+        final int credentials = MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE - 1 - "PLAIN".length();
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", new byte[credentials]));
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes(helloWith("0001" + String.format("%08x", MIN_MAX_FRAME_SIZE))));
@@ -1143,9 +1144,9 @@ class EndpointTest {
 
     @Test
     void manyUnwrittenRequestsEachEndExactlyOnceOnPeerCloseAndOnTransportLoss() {
-        int count = 5000;
-        for (boolean peerClose : new boolean[] {true, false}) {
-            Endpoint client = client();
+        final int count = 5000;
+        for (final boolean peerClose : new boolean[] {true, false}) {
+            final Endpoint client = client();
             Drive.receive(client, bytes(helloWith("0002" + String.format("%08x", count))));
             Drive.receive(client, bytes(HELLO_ACK));
             Drive.receive(client, bytes(AUTH_ACK));
@@ -1160,7 +1161,7 @@ class EndpointTest {
                 client.disconnect();
             }
 
-            List<Event> events = Drive.drainEvents(client);
+            final List<Event> events = Drive.drainEvents(client);
             assertThat(events).hasSize(count + 1);
             for (int i = 0; i < count; i++) {
                 assertThat(events.get(i).status()).isEqualTo(Status.UNAVAILABLE);
@@ -1179,14 +1180,14 @@ class EndpointTest {
 
     @Test
     void clientReportsTheCredentialLifetimeAndIgnoresUnknownIdentifiers() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes("0000001c0005010000000000000000000000000000010000012c00ff00000001"));
 
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.AUTHENTICATED);
         assertThat(events.get(0).credentialLifetime()).hasValue(300);
@@ -1195,7 +1196,7 @@ class EndpointTest {
 
     @Test
     void authAckWithoutLifetimeReportsNoLifetime() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
 
@@ -1206,8 +1207,8 @@ class EndpointTest {
 
     @Test
     void serverHandsTheAuthToTheApplicationAndAnswersAuthAckWhenItPasses() {
-        List<String> seen = new ArrayList<>();
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults(), (mechanism, credentials) -> {
+        final List<String> seen = new ArrayList<>();
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults(), (mechanism, credentials) -> {
             seen.add(mechanism + ":" + hex(credentials));
             return AuthDecision.PASS;
         });
@@ -1223,22 +1224,22 @@ class EndpointTest {
         assertThat(sent(server)).isEqualTo(AUTH_ACK);
     }
 
-    private static String closeNoErrorLast(long lastStreamId) {
+    private static String closeNoErrorLast(final long lastStreamId) {
         return closeWithLast(ErrorCode.NO_ERROR, lastStreamId);
     }
 
-    private static String closeWithLast(int errorCode, long lastStreamId) {
+    private static String closeWithLast(final int errorCode, final long lastStreamId) {
         return "0000001c00030000000000000000000000000000"
                 + String.format("%08x", errorCode)
                 + String.format("%016x", lastStreamId);
     }
 
-    private static String closeWith(int errorCode) {
+    private static String closeWith(final int errorCode) {
         return closeWithLast(errorCode, 0);
     }
 
-    private static Endpoint serverAwaitingAuth(EndpointDriver.Authentication authentication) {
-        Endpoint server = serverAfterPreface(EndpointConfig.defaults(), authentication);
+    private static Endpoint serverAwaitingAuth(final EndpointDriver.Authentication authentication) {
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults(), authentication);
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.drainMessages(server);
@@ -1247,7 +1248,7 @@ class EndpointTest {
 
     @Test
     void serverClosesWithUnauthenticatedAndNoReasonWhenTheApplicationRejects() {
-        Endpoint server = serverAwaitingAuth((m, c) -> AuthDecision.REJECT);
+        final Endpoint server = serverAwaitingAuth((m, c) -> AuthDecision.REJECT);
 
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
 
@@ -1257,7 +1258,7 @@ class EndpointTest {
 
     @Test
     void serverClosesWithInternalErrorWhenTheAuthenticationFailsTransiently() {
-        Endpoint server = serverAwaitingAuth((m, c) -> AuthDecision.TRANSIENT_FAILURE);
+        final Endpoint server = serverAwaitingAuth((m, c) -> AuthDecision.TRANSIENT_FAILURE);
 
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
 
@@ -1267,14 +1268,14 @@ class EndpointTest {
 
     @Test
     void credentialExpiryClosesWithNoErrorAndRevocationWithUnauthenticated() {
-        Endpoint expiring = established();
+        final Endpoint expiring = established();
         Drive.drainMessages(expiring);
         Drive.drainEvents(expiring);
         expiring.close(0);
         assertThat(sent(expiring)).isEqualTo(closeWith(0));
         assertThat(kinds(expiring)).containsExactly(Event.Kind.CLOSED);
 
-        Endpoint revoked = established();
+        final Endpoint revoked = established();
         Drive.drainMessages(revoked);
         Drive.drainEvents(revoked);
         revoked.close(7);
@@ -1284,7 +1285,7 @@ class EndpointTest {
 
     @Test
     void applicationFrameBeforeTheAuthGateIsAProtocolError() {
-        Endpoint server = serverAfterPreface();
+        final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.drainMessages(server);
@@ -1296,12 +1297,12 @@ class EndpointTest {
 
     @Test
     void clientFirstFrameChecksCloseSilently() {
-        for (String frame : new String[] {
+        for (final String frame : new String[] {
             "0000001c0003000000000000000000000000000000000001" + NO_STREAM,
             HELLO_ACK,
             "0000001600010000000000000000000100000000000200000064"
         }) {
-            Endpoint client = client();
+            final Endpoint client = client();
             Drive.drainMessages(client);
 
             Drive.receive(client, bytes(frame));
@@ -1312,7 +1313,7 @@ class EndpointTest {
 
     @Test
     void clientRejectsAServerHelloOutsideTheRangeWithProtocolError() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes(helloWith("000100003fff")));
@@ -1322,7 +1323,7 @@ class EndpointTest {
 
     @Test
     void clientFirstFrameHelloAboveItsOwnLimitClosesWithProtocolError() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().maxFrameSize(16384));
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes("00003ffd 0001 00 00 0000000000000000 0000 0000"));
@@ -1332,7 +1333,7 @@ class EndpointTest {
 
     @Test
     void clientPingBeforeTheServerAckClosesWithProtocolError() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.drainMessages(client);
 
@@ -1343,7 +1344,7 @@ class EndpointTest {
 
     @Test
     void clientWaitIsNotResetByTheServerHello() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().ackTimeoutMs(1000));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().ackTimeoutMs(1000));
         Drive.drainMessages(client);
         Drive.advance(client, 999);
         Drive.receive(client, bytes(HELLO));
@@ -1357,7 +1358,7 @@ class EndpointTest {
 
     @Test
     void clientClosesWhenTheAckDoesNotComeInTime() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().ackTimeoutMs(1000));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().ackTimeoutMs(1000));
         Drive.drainMessages(client);
 
         Drive.advance(client, 999);
@@ -1369,7 +1370,7 @@ class EndpointTest {
 
     @Test
     void closeIsSendableBeforeAckingThePeerHello() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.drainMessages(client);
 
         client.close(ErrorCode.NO_ERROR);
@@ -1379,7 +1380,7 @@ class EndpointTest {
 
     @Test
     void pingWithoutAnAckClosesWithUnresponsiveAfterTheWait() {
-        Endpoint server = establishedWith(ONE_SECOND);
+        final Endpoint server = establishedWith(ONE_SECOND);
         server.ping(bytes(PING_PAYLOAD));
         Drive.drainMessages(server);
 
@@ -1392,7 +1393,7 @@ class EndpointTest {
 
     @Test
     void clientPingWithoutAnAckClosesWithUnresponsiveAfterTheWait() {
-        Endpoint client = Endpoint.client(ONE_SECOND);
+        final Endpoint client = Endpoint.client(ONE_SECOND);
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         client.ping(bytes(PING_PAYLOAD));
@@ -1405,7 +1406,7 @@ class EndpointTest {
 
     @Test
     void anAckPingWithTheSamePayloadCancelsTheWait() {
-        Endpoint server = establishedWith(ONE_SECOND);
+        final Endpoint server = establishedWith(ONE_SECOND);
         server.ping(bytes(PING_PAYLOAD));
         Drive.advance(server, 999);
         Drive.receive(server, bytes(PING_ACK));
@@ -1418,7 +1419,7 @@ class EndpointTest {
 
     @Test
     void anAckPingWithAnotherPayloadIsIgnoredAndTheWaitContinues() {
-        Endpoint server = establishedWith(ONE_SECOND);
+        final Endpoint server = establishedWith(ONE_SECOND);
         server.ping(bytes("ffffffffffffffff"));
         Drive.drainMessages(server);
 
@@ -1431,7 +1432,7 @@ class EndpointTest {
 
     @Test
     void anUnsolicitedAckPingIsIgnored() {
-        Endpoint server = establishedWith(ONE_SECOND);
+        final Endpoint server = establishedWith(ONE_SECOND);
 
         Drive.receive(server, bytes(PING_ACK));
         Drive.advance(server, 5000);
@@ -1441,7 +1442,7 @@ class EndpointTest {
 
     @Test
     void overlappingPingsAreWaitedOnSeparately() {
-        Endpoint server = establishedWith(ONE_SECOND);
+        final Endpoint server = establishedWith(ONE_SECOND);
         server.ping(bytes(PING_PAYLOAD));
         Drive.advance(server, 600);
         server.ping(bytes("ffffffffffffffff"));
@@ -1457,7 +1458,7 @@ class EndpointTest {
 
     @Test
     void oneAckEndsOnlyOneOfTwoPingsWithTheSamePayload() {
-        Endpoint server = establishedWith(ONE_SECOND);
+        final Endpoint server = establishedWith(ONE_SECOND);
         server.ping(bytes(PING_PAYLOAD));
         Drive.advance(server, 500);
         server.ping(bytes(PING_PAYLOAD));
@@ -1473,7 +1474,7 @@ class EndpointTest {
 
     @Test
     void pingWaitExpiringWhileClosingClosesWithoutAClosePendingRequestsFail() {
-        Endpoint client = Endpoint.client(ONE_SECOND);
+        final Endpoint client = Endpoint.client(ONE_SECOND);
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         clientPassesAuthGate(client);
@@ -1491,7 +1492,7 @@ class EndpointTest {
 
     @Test
     void withoutAnIdleIntervalNoIdlePingIsSent() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.advance(server, 1_000_000);
 
@@ -1500,7 +1501,7 @@ class EndpointTest {
 
     @Test
     void idlePingIsSentWhenNothingWasReceivedForTheIdleInterval() {
-        Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
 
         Drive.advance(server, 999);
         assertOpenAndSilent(server);
@@ -1511,7 +1512,7 @@ class EndpointTest {
 
     @Test
     void aReceivedFrameRestartsTheIdleInterval() {
-        Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 900);
         Drive.receive(server, bytes(PING));
         assertThat(sent(server)).isEqualTo(PING_ACK);
@@ -1525,7 +1526,7 @@ class EndpointTest {
 
     @Test
     void noNewIdlePingIsSentWhileOneIsWaitingForItsAck() {
-        Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 1000);
         assertThat(sent(server)).hasSize(40 + 16);
 
@@ -1536,7 +1537,7 @@ class EndpointTest {
 
     @Test
     void noIdlePingIsSentWhileAnApplicationPingIsWaitingForItsAck() {
-        Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         server.ping(bytes(PING_PAYLOAD));
         Drive.drainMessages(server);
 
@@ -1547,7 +1548,7 @@ class EndpointTest {
 
     @Test
     void anUnansweredIdlePingClosesWithUnresponsiveAfterTheAckWait() {
-        Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 1000);
         Drive.drainMessages(server);
 
@@ -1560,7 +1561,7 @@ class EndpointTest {
 
     @Test
     void anotherIdlePingIsSentAfterTheFirstOneIsAcked() {
-        Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 1000);
         Drive.drainMessages(server);
         Drive.receive(server, bytes("0000001800020100000000000000000000000000" + "0000000000000000"));
@@ -1575,7 +1576,7 @@ class EndpointTest {
 
     @Test
     void idlePingWaitsForTheAuthGate() {
-        Endpoint server = serverAfterPreface(IDLE_ONE_SECOND);
+        final Endpoint server = serverAfterPreface(IDLE_ONE_SECOND);
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.drainMessages(server);
@@ -1587,7 +1588,7 @@ class EndpointTest {
 
     @Test
     void idlePingContinuesWhileClosing() {
-        Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
 
@@ -1601,7 +1602,7 @@ class EndpointTest {
 
     @Test
     void helloWaitStartsWhenTheFrameIsDrainedNotWhenItIsQueued() {
-        Endpoint server = Drive.server(ONE_SECOND);
+        final Endpoint server = Drive.server(ONE_SECOND);
         Drive.receive(server, bytes(PREFACE));
 
         Drive.advance(server, 5000);
@@ -1616,7 +1617,7 @@ class EndpointTest {
 
     @Test
     void pingWaitStartsWhenTheFrameIsDrainedNotWhenItIsQueued() {
-        Endpoint server = establishedWith(ONE_SECOND);
+        final Endpoint server = establishedWith(ONE_SECOND);
         server.ping(bytes(PING_PAYLOAD));
 
         Drive.advance(server, 5000);
@@ -1631,7 +1632,7 @@ class EndpointTest {
 
     @Test
     void closeWithExcessiveUseSendsThatCodeAndClosesTheTransport() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         server.close(ErrorCode.EXCESSIVE_USE);
 
@@ -1641,8 +1642,8 @@ class EndpointTest {
 
     @Test
     void resetWithCloseOnlyOrReservedCodesIsTreatedAsAnyOtherReset() {
-        for (String code : new String[] {"00000005", "00000006", "00000007", "00000008", "ffffffff"}) {
-            Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        for (final String code : new String[] {"00000005", "00000006", "00000007", "00000008", "ffffffff"}) {
+            final Endpoint client = Endpoint.client(EndpointConfig.defaults());
             Drive.receive(client, bytes(HELLO));
             Drive.receive(client, bytes(HELLO_ACK));
             clientPassesAuthGate(client);
@@ -1661,7 +1662,7 @@ class EndpointTest {
 
     @Test
     void helloAndPingWaitsAreIndependent() {
-        Endpoint server = serverAfterPreface(ONE_SECOND);
+        final Endpoint server = serverAfterPreface(ONE_SECOND);
         Drive.receive(server, bytes(HELLO));
         Drive.advance(server, 500);
         server.ping(bytes(PING_PAYLOAD));
@@ -1678,11 +1679,11 @@ class EndpointTest {
 
     @Test
     void firstFrameOfAPeerStreamIsReportedAsAReceivedRequest() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("0000001001010000000000000000000100000000"));
 
-        List<Event> events = Drive.drainEvents(server);
+        final List<Event> events = Drive.drainEvents(server);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.REQUEST_RECEIVED);
         assertThat(events.get(0).streamId()).isEqualTo(1);
@@ -1691,7 +1692,7 @@ class EndpointTest {
 
     @Test
     void resetWithAnyFlagsFreesThePeerStreamSoItCanBeOpenedAgain() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes("0000001001010000000000000000000100000000"));
         Drive.drainEvents(server);
 
@@ -1704,8 +1705,8 @@ class EndpointTest {
 
     @Test
     void resetWithStreamIdZeroOrTopBitSetClosesWithProtocolError() {
-        for (String streamId : new String[] {"0000000000000000", "8000000000000001"}) {
-            Endpoint server = established();
+        for (final String streamId : new String[] {"0000000000000000", "8000000000000001"}) {
+            final Endpoint server = established();
 
             Drive.receive(server, bytes("00000010000400" + "00" + streamId + "0000" + "0000" + "00000004"));
 
@@ -1713,14 +1714,14 @@ class EndpointTest {
         }
     }
 
-    private static String appFrame(long streamId, int status, String extHex) {
+    private static String appFrame(final long streamId, final int status, final String extHex) {
         return String.format(
                 "%08x0101%02x%02x%016x%04x0000%s",
                 16 + extHex.length() / 2, 0, status, streamId, extHex.length() / 2, extHex);
     }
 
-    private static String unknownTlv(int valueLength) {
-        StringBuilder value = new StringBuilder();
+    private static String unknownTlv(final int valueLength) {
+        final StringBuilder value = new StringBuilder();
         for (int i = 0; i < valueLength; i++) {
             value.append("00");
         }
@@ -1729,13 +1730,13 @@ class EndpointTest {
 
     @Test
     void clientDeliversTheResponseStatusAsAResult() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes(appFrame(1, 14, "")));
 
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
         assertThat(events.get(0).streamId()).isEqualTo(1);
@@ -1744,7 +1745,7 @@ class EndpointTest {
 
     @Test
     void reservedResponseStatusIsDeliveredAsUnknown() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
@@ -1755,7 +1756,7 @@ class EndpointTest {
 
     @Test
     void responseExtensionsAreOnlyFormatCheckedAndTheirContentIsIgnored() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
@@ -1766,7 +1767,7 @@ class EndpointTest {
 
     @Test
     void responseWithMalformedExtensionsClosesAndFailsThePendingRequest() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
@@ -1778,7 +1779,7 @@ class EndpointTest {
 
     @Test
     void lastResponseWhileClosingCompletesTheClose() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
         Drive.receive(client, bytes(closeNoErrorLast(1)));
@@ -1791,7 +1792,7 @@ class EndpointTest {
 
     @Test
     void responseToAStreamThatIsNotPendingIsIgnored() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
 
         Drive.receive(client, bytes(appFrame(1, 0, "")));
 
@@ -1800,8 +1801,8 @@ class EndpointTest {
 
     @Test
     void requestWithUnknownExtensionTagIsDeliveredEvenWhenItFillsTheLimit() {
-        for (int valueLength : new int[] {3, MAX_EXTENSIONS - 4}) {
-            Endpoint server = established();
+        for (final int valueLength : new int[] {3, MAX_EXTENSIONS - 4}) {
+            final Endpoint server = established();
 
             Drive.receive(server, bytes(appFrame(1, 0, unknownTlv(valueLength))));
 
@@ -1811,7 +1812,7 @@ class EndpointTest {
 
     @Test
     void malformedRequestExtensionsCloseWithProtocolError() {
-        String[] malformed = {
+        final String[] malformed = {
             unknownTlv(MAX_EXTENSIONS - 3),
             "0004000000090008",
             "000900000000",
@@ -1819,8 +1820,8 @@ class EndpointTest {
             "00010004000000010001000400000001",
             "00"
         };
-        for (String extensions : malformed) {
-            Endpoint server = established();
+        for (final String extensions : malformed) {
+            final Endpoint server = established();
 
             Drive.receive(server, bytes(appFrame(1, 0, extensions)));
 
@@ -1828,7 +1829,7 @@ class EndpointTest {
         }
     }
 
-    private static String requestFrame(int type, long streamId, String extHex) {
+    private static String requestFrame(final int type, final long streamId, final String extHex) {
         return String.format(
                 "%08x%04x0000%016x%04x0000%s", 16 + extHex.length() / 2, type, streamId, extHex.length() / 2, extHex);
     }
@@ -1838,17 +1839,17 @@ class EndpointTest {
     private static final String RESET_REFUSED_5 = "00000014000400000000000000000005" + "0000" + "0000" + "00000003";
     private static final String RESET_REFUSED_7 = "00000014000400000000000000000007" + "0000" + "0000" + "00000003";
 
-    private static String keyBytes(int count) {
-        StringBuilder hex = new StringBuilder();
+    private static String keyBytes(final int count) {
+        final StringBuilder hex = new StringBuilder();
         for (int i = 0; i < count; i++) {
             hex.append("6b");
         }
         return hex.toString();
     }
 
-    private static Endpoint establishedKnowing(int... types) {
-        Set<Integer> known = new HashSet<>();
-        for (int type : types) {
+    private static Endpoint establishedKnowing(final int... types) {
+        final Set<Integer> known = new HashSet<>();
+        for (final int type : types) {
             known.add(type);
         }
         return establishedWith(EndpointConfig.defaults().knownTypes(known));
@@ -1856,7 +1857,7 @@ class EndpointTest {
 
     @Test
     void requestOfAnUnknownTypeIsAnsweredUnimplementedWithTheSameType() {
-        Endpoint server = establishedKnowing(257);
+        final Endpoint server = establishedKnowing(257);
 
         Drive.receive(server, bytes(requestFrame(258, 1, "")));
 
@@ -1868,7 +1869,7 @@ class EndpointTest {
 
     @Test
     void clientAlsoAnswersAnUnknownTypeRequestFromTheServer() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().knownTypes(Collections.singleton(257)));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().knownTypes(Collections.singleton(257)));
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         clientPassesAuthGate(client);
@@ -1881,9 +1882,9 @@ class EndpointTest {
 
     @Test
     void invalidDefinedExtensionValuesAreAnsweredInvalidArgumentAndNotDelivered() {
-        String[] invalid = {"00010003000001", "000100050000000001", "00030000", "00030041" + keyBytes(65)};
-        for (String extensions : invalid) {
-            Endpoint server = established();
+        final String[] invalid = {"00010003000001", "000100050000000001", "00030000", "00030041" + keyBytes(65)};
+        for (final String extensions : invalid) {
+            final Endpoint server = established();
 
             Drive.receive(server, bytes(requestFrame(257, 1, extensions)));
 
@@ -1894,10 +1895,10 @@ class EndpointTest {
 
     @Test
     void definedExtensionValuesOnTheBoundariesAreDelivered() {
-        String[] valid = {"000100040000" + "0001", "00030001" + "6b", "00030040" + keyBytes(64), "0002000161"};
+        final String[] valid = {"000100040000" + "0001", "00030001" + "6b", "00030040" + keyBytes(64), "0002000161"};
         int streamId = 1;
-        Endpoint server = established();
-        for (String extensions : valid) {
+        final Endpoint server = established();
+        for (final String extensions : valid) {
             Drive.receive(server, bytes(requestFrame(257, streamId, extensions)));
             streamId += 2;
         }
@@ -1907,7 +1908,7 @@ class EndpointTest {
 
     @Test
     void unknownTypeIsCheckedBeforeExtensionValues() {
-        Endpoint server = establishedKnowing(257);
+        final Endpoint server = establishedKnowing(257);
 
         Drive.receive(server, bytes(requestFrame(258, 1, "00010003000001")));
 
@@ -1916,7 +1917,7 @@ class EndpointTest {
 
     @Test
     void requestOverTheConcurrentStreamLimitIsRefusedBeforeItsTypeOrExtensionValuesAreSeen() {
-        Endpoint server = establishedWith(
+        final Endpoint server = establishedWith(
                 EndpointConfig.defaults().maxConcurrentStreams(1).knownTypes(Collections.singleton(257)));
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.drainEvents(server);
@@ -1930,7 +1931,7 @@ class EndpointTest {
 
     @Test
     void everyRequestIsRefusedWhenTheLimitIsZero() {
-        Endpoint server = establishedWith(EndpointConfig.defaults().maxConcurrentStreams(0));
+        final Endpoint server = establishedWith(EndpointConfig.defaults().maxConcurrentStreams(0));
 
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
 
@@ -1940,7 +1941,7 @@ class EndpointTest {
 
     @Test
     void requestAfterReceivingCloseIsDroppedSilentlyWhileAPeerStreamKeepsTheConnectionOpen() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.drainEvents(server);
         Drive.receive(server, bytes("0000001c00030000000000000000000000000000" + "00000000" + NO_STREAM));
@@ -1952,7 +1953,7 @@ class EndpointTest {
 
     @Test
     void requestAfterSendingCloseIsDroppedSilently() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.drainEvents(server);
         server.close(0);
@@ -1965,7 +1966,7 @@ class EndpointTest {
 
     @Test
     void connectionClosesWhenTheLastPeerStreamEndsWhileClosing() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.drainEvents(server);
         Drive.receive(server, bytes("0000001c00030000000000000000000000000000" + "00000000" + NO_STREAM));
@@ -1980,13 +1981,13 @@ class EndpointTest {
     @Test
     void streamNumberAtOrBelowTheHighestPeerNumberClosesWithProtocolError() {
 
-        Endpoint pending = established();
+        final Endpoint pending = established();
         Drive.receive(pending, bytes(requestFrame(257, 1, "")));
         Drive.drainEvents(pending);
         Drive.receive(pending, bytes(requestFrame(257, 1, "")));
         assertClosedWithProtocolError(pending, 1);
 
-        Endpoint ended = established();
+        final Endpoint ended = established();
         Drive.receive(ended, bytes(requestFrame(257, 1, "")));
         ended.respond(1, 0, new byte[0]);
         Drive.drainMessages(ended);
@@ -1994,13 +1995,13 @@ class EndpointTest {
         Drive.receive(ended, bytes(requestFrame(257, 1, "")));
         assertClosedWithProtocolError(ended, 1);
 
-        Endpoint skipped = established();
+        final Endpoint skipped = established();
         Drive.receive(skipped, bytes(requestFrame(257, 5, "")));
         Drive.drainEvents(skipped);
         Drive.receive(skipped, bytes(requestFrame(257, 3, "")));
         assertClosedWithProtocolError(skipped, 5);
 
-        Endpoint refused = establishedWith(EndpointConfig.defaults().maxConcurrentStreams(0));
+        final Endpoint refused = establishedWith(EndpointConfig.defaults().maxConcurrentStreams(0));
         Drive.receive(refused, bytes(requestFrame(257, 5, "")));
         Drive.drainMessages(refused);
         Drive.receive(refused, bytes(requestFrame(257, 3, "")));
@@ -2009,7 +2010,7 @@ class EndpointTest {
 
     @Test
     void repeatedNumberWhileClosingClosesWithoutSendingClose() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.receive(server, bytes("0000001c00030000000000000000000000000000" + "00000000" + NO_STREAM));
         Drive.receive(server, bytes(requestFrame(257, 3, "")));
@@ -2023,8 +2024,8 @@ class EndpointTest {
 
     @Test
     void applicationFrameWithStreamIdZeroOrTopBitSetClosesWithProtocolError() {
-        for (long streamId : new long[] {0, 0x8000000000000001L}) {
-            Endpoint server = established();
+        for (final long streamId : new long[] {0, 0x8000000000000001L}) {
+            final Endpoint server = established();
 
             Drive.receive(server, bytes(requestFrame(257, streamId, "")));
 
@@ -2034,8 +2035,8 @@ class EndpointTest {
 
     @Test
     void resetPayloadOtherThanFourBytesClosesWithProtocolError() {
-        for (String payload : new String[] {"", "000000", "0000000000"}) {
-            Endpoint server = established();
+        for (final String payload : new String[] {"", "000000", "0000000000"}) {
+            final Endpoint server = established();
 
             Drive.receive(
                     server, bytes(String.format("%08x00040000%016x00000000", 16 + payload.length() / 2, 1) + payload));
@@ -2046,7 +2047,7 @@ class EndpointTest {
 
     @Test
     void respondSendsTheResponseWithTheRequestTypeAndFreesTheSlot() {
-        Endpoint server = establishedWith(EndpointConfig.defaults().maxConcurrentStreams(1));
+        final Endpoint server = establishedWith(EndpointConfig.defaults().maxConcurrentStreams(1));
         Drive.receive(server, bytes(requestFrame(258, 1, "")));
         Drive.drainEvents(server);
 
@@ -2060,7 +2061,7 @@ class EndpointTest {
 
     @Test
     void lastRespondWhileClosingClosesTheConnection() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.drainEvents(server);
         server.close(0);
@@ -2073,7 +2074,7 @@ class EndpointTest {
 
     @Test
     void respondToAnUnknownStreamDoesNothing() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         server.respond(1, 0, new byte[0]);
 
@@ -2082,7 +2083,7 @@ class EndpointTest {
 
     @Test
     void respondCarriesThePayloadInTheResponseFrame() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(258, 1, "")));
         Drive.drainEvents(server);
 
@@ -2091,8 +2092,8 @@ class EndpointTest {
         assertThat(sent(server)).isEqualTo("00000013010200000000000000000001" + "0000" + "0000" + "cafe01");
     }
 
-    private static Endpoint establishedServerWithPeerFrameSize(int maxFrameSize) {
-        Endpoint server = serverAfterPreface();
+    private static Endpoint establishedServerWithPeerFrameSize(final int maxFrameSize) {
+        final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(helloWith("0001" + String.format("%08x", maxFrameSize))));
         Drive.receive(server, bytes(HELLO_ACK));
         serverPassesAuthGate(server);
@@ -2103,7 +2104,7 @@ class EndpointTest {
 
     @Test
     void respondPayloadUpToThePeerMaxFrameSizeIsSent() {
-        Endpoint server = establishedServerWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final Endpoint server = establishedServerWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
 
         server.respond(1, 0, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE]);
 
@@ -2112,7 +2113,7 @@ class EndpointTest {
 
     @Test
     void respondPayloadOverThePeerMaxFrameSizeIsRejectedWithoutSendingOrFreeingTheStream() {
-        Endpoint server = establishedServerWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final Endpoint server = establishedServerWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
 
         assertThatThrownBy(() -> server.respond(1, 0, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE + 1]))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -2124,7 +2125,7 @@ class EndpointTest {
 
     @Test
     void requestPayloadUpToThePeerMaxFrameSizeIsSent() {
-        Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
 
         client.request(257, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE]);
 
@@ -2133,7 +2134,7 @@ class EndpointTest {
 
     @Test
     void requestPayloadOverThePeerMaxFrameSizeIsRejectedWithoutSendingOrUsingTheNumber() {
-        Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
 
         assertThatThrownBy(() -> client.request(257, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE + 1]))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -2146,7 +2147,7 @@ class EndpointTest {
 
     @Test
     void requestDeferredBeforeTheAuthGateFailsLocallyWhenItsFrameIsOverThePeerMaxFrameSize() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.drainMessages(client);
         client.request(257, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE + 1]);
         assertThat(Drive.drainEvents(client)).isEmpty();
@@ -2157,7 +2158,7 @@ class EndpointTest {
         assertThat(Drive.drainEvents(client)).isEmpty();
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.receive(client, bytes(AUTH_ACK));
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.AUTHENTICATED);
         assertLocalUnavailableEvents(events.subList(1, events.size()));
         client.request(257, new byte[0]);
@@ -2166,7 +2167,7 @@ class EndpointTest {
 
     @Test
     void oversizeRequestAfterCloseFailsLocallyInsteadOfThrowing() {
-        Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
         client.close(ErrorCode.NO_ERROR);
         Drive.drainMessages(client);
         Drive.drainEvents(client);
@@ -2178,10 +2179,10 @@ class EndpointTest {
 
     @Test
     void deferredRequestAndPingKeepTheBytesGivenAtCallTime() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.drainMessages(client);
-        byte[] extensions = bytes("0a0b");
-        byte[] pingPayload = bytes("0102030405060708");
+        final byte[] extensions = bytes("0a0b");
+        final byte[] pingPayload = bytes("0102030405060708");
         client.request(257, extensions);
         client.ping(pingPayload);
         extensions[0] = 0x7f;
@@ -2198,7 +2199,7 @@ class EndpointTest {
 
     @Test
     void deferredPingIsNotARequestForRequestState() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.drainMessages(client);
         client.ping(bytes("0102030405060708"));
 
@@ -2207,7 +2208,7 @@ class EndpointTest {
 
     @Test
     void oversizeRequestDoesNotConsumeATicket() {
-        Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
 
         assertThatThrownBy(() -> client.request(257, new byte[MIN_MAX_FRAME_SIZE]))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -2219,7 +2220,7 @@ class EndpointTest {
 
     @Test
     void cancelSendsResetCancelAndReportsCancelledOnce() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
@@ -2227,7 +2228,7 @@ class EndpointTest {
         client.cancel(1);
 
         assertThat(sent(client)).isEqualTo("00000014000400000000000000000001" + "0000" + "0000" + "00000004");
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).status()).isEqualTo(1);
         Drive.receive(client, bytes(appFrame(1, 0, "")));
@@ -2236,8 +2237,9 @@ class EndpointTest {
 
     private static final String RESET_CANCEL_1 = "00000014000400000000000000000001" + "0000" + "0000" + "00000004";
 
-    private static void assertSingleResult(Endpoint endpoint, long streamId, int status, Certainty certainty) {
-        List<Event> events = Drive.drainEvents(endpoint);
+    private static void assertSingleResult(
+            final Endpoint endpoint, final long streamId, final int status, final Certainty certainty) {
+        final List<Event> events = Drive.drainEvents(endpoint);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
         assertThat(events.get(0).streamId()).isEqualTo(streamId);
@@ -2247,9 +2249,9 @@ class EndpointTest {
 
     @Test
     void deadlineBeforeAnyByteWrittenDropsTheNumberedFrameWithoutReset() {
-        Endpoint client = establishedClient();
-        long ticket = client.request(257, new byte[0], 100);
-        long kept = client.request(257, new byte[0]);
+        final Endpoint client = establishedClient();
+        final long ticket = client.request(257, new byte[0], 100);
+        final long kept = client.request(257, new byte[0]);
 
         Drive.advance(client, 101);
 
@@ -2262,11 +2264,11 @@ class EndpointTest {
 
     @Test
     void deadlineOfAQueuedRequestWithoutNumberEndsItWithoutAStreamId() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.drainMessages(client);
-        long ticket = client.request(257, new byte[0], 100);
+        final long ticket = client.request(257, new byte[0], 100);
         assertThat(client.requestState(ticket)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
 
         Drive.advance(client, 101);
@@ -2279,7 +2281,7 @@ class EndpointTest {
 
     @Test
     void deadlineAfterWritingStartedSendsResetCancelAndReportsUnknown() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0], 100);
         Drive.drainMessages(client);
 
@@ -2298,7 +2300,7 @@ class EndpointTest {
 
     @Test
     void withoutDeadlineOrAfterResponseNothingExpires() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         client.request(257, new byte[0], 100);
         Drive.drainMessages(client);
@@ -2313,8 +2315,8 @@ class EndpointTest {
 
     @Test
     void cancelBeforeAnyByteWrittenRemovesTheFrameWithoutReset() {
-        Endpoint client = establishedClient();
-        long first = client.request(257, new byte[0]);
+        final Endpoint client = establishedClient();
+        final long first = client.request(257, new byte[0]);
         client.request(257, new byte[0]);
 
         client.cancelRequest(first);
@@ -2327,7 +2329,7 @@ class EndpointTest {
 
     @Test
     void cancelByStreamIdBeforeAnyByteWrittenAlsoEndsAsNotProcessed() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
 
         client.cancel(1);
@@ -2338,11 +2340,11 @@ class EndpointTest {
 
     @Test
     void cancelOfAQueuedRequestWithoutNumberEndsItWithoutAStreamId() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.drainMessages(client);
-        long ticket = client.request(257, new byte[0]);
+        final long ticket = client.request(257, new byte[0]);
 
         client.cancelRequest(ticket);
 
@@ -2353,8 +2355,8 @@ class EndpointTest {
 
     @Test
     void cancelAfterWritingStartedByTicketSendsResetAndReportsUnknown() {
-        Endpoint client = establishedClient();
-        long ticket = client.request(257, new byte[0]);
+        final Endpoint client = establishedClient();
+        final long ticket = client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
         client.cancelRequest(ticket);
@@ -2365,7 +2367,7 @@ class EndpointTest {
 
     @Test
     void deadlineMustBePositive() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
 
         assertThatThrownBy(() -> client.request(257, new byte[0], 0)).isInstanceOf(IllegalArgumentException.class);
         assertThat(Drive.drainMessages(client)).isEmpty();
@@ -2373,14 +2375,14 @@ class EndpointTest {
 
     @Test
     void expiringOrCancellingAQueuedRequestLeavesOtherQueuedSendsAlone() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.drainMessages(client);
         client.ping(bytes(PING_PAYLOAD));
-        long cancelled = client.request(257, new byte[0]);
+        final long cancelled = client.request(257, new byte[0]);
         client.request(257, new byte[0], 100);
-        long kept = client.request(257, new byte[0], 10_000);
+        final long kept = client.request(257, new byte[0], 10_000);
 
         client.cancelRequest(cancelled);
         client.cancelRequest(cancelled);
@@ -2394,8 +2396,8 @@ class EndpointTest {
 
     @Test
     void cancelAndDeadlineAreIgnoredAfterTheConnectionClosed() {
-        Endpoint client = establishedClient();
-        long ticket = client.request(257, new byte[0], 100);
+        final Endpoint client = establishedClient();
+        final long ticket = client.request(257, new byte[0], 100);
         client.disconnect();
         Drive.drainEvents(client);
 
@@ -2408,7 +2410,7 @@ class EndpointTest {
 
     @Test
     void deadlineOfTheLastPendingRequestWhileClosingClosesTheConnection() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0], 100);
         client.close(0);
         Drive.drainMessages(client);
@@ -2420,7 +2422,7 @@ class EndpointTest {
 
     @Test
     void lastCancelWhileClosingClosesTheConnection() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         client.close(0);
         Drive.drainMessages(client);
@@ -2432,16 +2434,16 @@ class EndpointTest {
 
     @Test
     void receivedResetEndsTheRequestWithAStatusFromItsErrorCode() {
-        int[][] cases = {{4, 1}, {3, 14}, {0, 13}, {1, 13}, {2, 13}, {5, 13}, {6, 13}};
-        for (int[] c : cases) {
-            Endpoint client = establishedClient();
+        final int[][] cases = {{4, 1}, {3, 14}, {0, 13}, {1, 13}, {2, 13}, {5, 13}, {6, 13}};
+        for (final int[] c : cases) {
+            final Endpoint client = establishedClient();
             client.request(257, new byte[0]);
             Drive.drainMessages(client);
 
             Drive.receive(
                     client, bytes(String.format("00000014000400000000000000000001" + "00000000" + "0000%04x", c[0])));
 
-            List<Event> events = Drive.drainEvents(client);
+            final List<Event> events = Drive.drainEvents(client);
             assertThat(events).hasSize(1);
             assertThat(events.get(0).status()).as("error_code %d", c[0]).isEqualTo(c[1]);
             assertThat(Drive.drainMessages(client)).isEmpty();
@@ -2450,7 +2452,7 @@ class EndpointTest {
 
     @Test
     void resetOnAStreamThatIsNotPendingIsDropped() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("00000014000400000000000000000005" + "0000" + "0000" + "00000004"));
         Drive.receive(server, bytes("00000014000400000000000000000004" + "0000" + "0000" + "00000004"));
@@ -2461,13 +2463,13 @@ class EndpointTest {
 
     @Test
     void responseWithADifferentTypeEndsTheRequestWithInternalAndSendsNothing() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes(requestFrame(258, 1, "")));
 
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).status()).isEqualTo(13);
         assertThat(Drive.drainMessages(client)).isEmpty();
@@ -2475,10 +2477,10 @@ class EndpointTest {
 
     @Test
     void streamNumbersAreExhaustedAfterTheLastNumberAndTheConnectionCloses() {
-        long[][] roles = {{1, Long.MAX_VALUE}, {0, (Long.MAX_VALUE - 1)}};
-        for (long[] role : roles) {
-            EndpointConfig config = EndpointConfig.defaults().nextStreamId(role[1]);
-            Endpoint endpoint = role[0] == 1 ? Endpoint.client(config) : serverAfterPreface(config);
+        final long[][] roles = {{1, Long.MAX_VALUE}, {0, (Long.MAX_VALUE - 1)}};
+        for (final long[] role : roles) {
+            final EndpointConfig config = EndpointConfig.defaults().nextStreamId(role[1]);
+            final Endpoint endpoint = role[0] == 1 ? Endpoint.client(config) : serverAfterPreface(config);
             Drive.receive(endpoint, bytes(HELLO));
             Drive.receive(endpoint, bytes(HELLO_ACK));
             Drive.receive(endpoint, bytes(role[0] == 1 ? AUTH_ACK : AUTH_ANONYMOUS));
@@ -2498,7 +2500,7 @@ class EndpointTest {
 
     @Test
     void exhaustionWithAPendingRequestWaitsForItAndSendsNoSecondClose() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         clientPassesAuthGate(client);
@@ -2515,7 +2517,7 @@ class EndpointTest {
 
     @Test
     void exhaustionTakesPrecedenceOverReachingThePeerConcurrentStreamLimit() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.receive(client, bytes(helloWith("0002" + String.format("%08x", 1L))));
         Drive.receive(client, bytes(HELLO_ACK));
         clientPassesAuthGate(client);
@@ -2531,15 +2533,15 @@ class EndpointTest {
 
     @Test
     void largestStreamNumberIsAccepted() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes(requestFrame(257, Long.MAX_VALUE, "")));
 
         assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
     }
 
-    private static Endpoint establishedClientWithPeerLimit(long maxConcurrentStreams) {
-        Endpoint client = client();
+    private static Endpoint establishedClientWithPeerLimit(final long maxConcurrentStreams) {
+        final Endpoint client = client();
         Drive.receive(client, bytes(helloWith("0002" + String.format("%08x", maxConcurrentStreams))));
         Drive.receive(client, bytes(HELLO_ACK));
         clientPassesAuthGate(client);
@@ -2549,7 +2551,7 @@ class EndpointTest {
 
     @Test
     void requestAtThePeerConcurrentStreamLimitIsNotSent() {
-        Endpoint client = establishedClientWithPeerLimit(1);
+        final Endpoint client = establishedClientWithPeerLimit(1);
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
@@ -2560,7 +2562,7 @@ class EndpointTest {
 
     @Test
     void requestBelowThePeerConcurrentStreamLimitIsSent() {
-        Endpoint client = establishedClientWithPeerLimit(2);
+        final Endpoint client = establishedClientWithPeerLimit(2);
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
@@ -2571,7 +2573,7 @@ class EndpointTest {
 
     @Test
     void finishedStreamFreesRoomUnderThePeerLimitAndTheFailedRequestKeepsNoNumber() {
-        Endpoint client = establishedClientWithPeerLimit(1);
+        final Endpoint client = establishedClientWithPeerLimit(1);
         client.request(257, new byte[0]);
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
@@ -2586,7 +2588,7 @@ class EndpointTest {
 
     @Test
     void peerLimitOfZeroSendsNoRequest() {
-        Endpoint client = establishedClientWithPeerLimit(0);
+        final Endpoint client = establishedClientWithPeerLimit(0);
 
         client.request(257, new byte[0]);
 
@@ -2595,7 +2597,7 @@ class EndpointTest {
 
     @Test
     void closeFrameWithLengthBelowMinimumClosesSilently() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("0000000f0003" + "00000000000000000000000000"));
 
@@ -2605,7 +2607,7 @@ class EndpointTest {
 
     @Test
     void closeFrameWithLengthAboveMaxFrameSizeClosesSilently() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("00400001" + "0003000000000000" + "00000000"));
 
@@ -2615,7 +2617,7 @@ class EndpointTest {
 
     @Test
     void nonCloseFrameWithLengthBelowMinimumStillGetsProtocolError() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("0000000f0004" + "00000000000000000000000000"));
 
@@ -2624,7 +2626,7 @@ class EndpointTest {
 
     @Test
     void disconnectFailsPendingRequestsAndClosesOnce() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
@@ -2632,7 +2634,7 @@ class EndpointTest {
         client.disconnect();
 
         assertThat(Drive.drainMessages(client)).isEmpty();
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(2);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
         assertThat(events.get(0).status()).isEqualTo(Status.UNAVAILABLE);
@@ -2642,20 +2644,20 @@ class EndpointTest {
 
     @Test
     void requestFrameNotYetHandedToTransportEndsAsNotProcessedAndIsNeverSent() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
 
         client.disconnect();
 
         assertThat(Drive.drainMessages(client)).isEmpty();
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events.get(0).streamId()).isEqualTo(1);
         assertThat(events.get(0).certainty()).contains(Certainty.NOT_PROCESSED);
     }
 
     @Test
     void disconnectAfterClosedEmitsNothing() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.close(1);
         Drive.drainMessages(client);
         Drive.drainEvents(client);
@@ -2667,7 +2669,7 @@ class EndpointTest {
 
     @Test
     void closeFrameWithBadLengthIsSilentEvenWhenTheTypeArrivesLater() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes("0000000f"));
         assertOpenAndSilent(server);
@@ -2679,9 +2681,9 @@ class EndpointTest {
 
     @Test
     void drainMessagesReturnsEachSentMessageOnceInTheOrderSent() {
-        Endpoint client = client();
+        final Endpoint client = client();
 
-        List<OutboundMessage> messages = Drive.drainMessages(client);
+        final List<OutboundMessage> messages = Drive.drainMessages(client);
 
         assertThat(messages).hasSize(2);
         assertThat(hex(messages.get(0).bytes())).isEqualTo(PREFACE);
@@ -2692,7 +2694,7 @@ class EndpointTest {
 
     @Test
     void receivedNoErrorCloseSendsNothing() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         Drive.receive(server, bytes(CLOSE_NO_ERROR));
 
@@ -2701,27 +2703,27 @@ class EndpointTest {
 
     @Test
     void sentNoErrorCloseSendsOnlyTheCloseFrame() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         server.close(ErrorCode.NO_ERROR);
 
-        List<OutboundMessage> messages = Drive.drainMessages(server);
+        final List<OutboundMessage> messages = Drive.drainMessages(server);
         assertThat(messages).hasSize(1);
         assertThat(hex(messages.get(0).bytes())).isEqualTo(CLOSE_NO_ERROR);
     }
 
     @Test
     void closeSentEndsDeferredRequestsImmediatelyAsNotProcessed() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
         client.request(257, new byte[0]);
 
         client.close(ErrorCode.NO_ERROR);
 
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(3);
-        for (Event event : events.subList(0, 2)) {
+        for (final Event event : events.subList(0, 2)) {
             assertThat(event.kind()).isEqualTo(Event.Kind.RESULT);
             assertThat(event.status()).isEqualTo(Status.UNAVAILABLE);
             assertThat(event.streamId()).isZero();
@@ -2732,13 +2734,13 @@ class EndpointTest {
 
     @Test
     void closeReceivedEndsDeferredRequestsImmediatelyAsNotProcessedBeforeTheAuthGate() {
-        Endpoint client = client();
+        final Endpoint client = client();
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
 
         Drive.receive(client, bytes(CLOSE_NO_ERROR));
 
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(2);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
         assertThat(events.get(0).streamId()).isZero();
@@ -2748,7 +2750,7 @@ class EndpointTest {
 
     @Test
     void connectionErrorReturnsUnhandedRequestsAsRefusedBeforeTheClose() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
 
@@ -2761,7 +2763,7 @@ class EndpointTest {
 
     @Test
     void errorCloseFromTheApplicationReturnsUnhandedRequestsAsRefusedBeforeTheClose() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
 
         server.close(ErrorCode.INTERNAL_ERROR);
@@ -2774,7 +2776,7 @@ class EndpointTest {
 
     @Test
     void connectionErrorDoesNotRefuseRequestsTheApplicationAlreadyReceived() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
 
@@ -2785,10 +2787,10 @@ class EndpointTest {
 
     @Test
     void onlyUnhandedRequestsAreRefusedAndTheirRequestReceivedEventsAreWithheld() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.receive(server, bytes(requestFrame(257, 3, "")));
-        List<Event> handed = Drive.drainEvents(server);
+        final List<Event> handed = Drive.drainEvents(server);
         assertThat(handed).hasSize(2);
         Drive.receive(server, bytes(requestFrame(257, 5, "")));
         Drive.receive(server, bytes(requestFrame(257, 7, "")));
@@ -2802,7 +2804,7 @@ class EndpointTest {
 
     @Test
     void abandoningTheWaitWhileClosingReturnsUnhandedRequestsAsRefusedThenCloses() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.receive(server, bytes(requestFrame(257, 3, "")));
         Drive.drainEvents(server);
@@ -2818,7 +2820,7 @@ class EndpointTest {
 
     @Test
     void abandoningTheWaitDoesNothingUnlessTheConnectionIsClosing() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
 
         server.abortClosing();
@@ -2829,7 +2831,7 @@ class EndpointTest {
 
     @Test
     void closeLastStreamIdEndsUndrainedRequestsAndTheirFramesAreNeverSent() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
@@ -2837,7 +2839,7 @@ class EndpointTest {
         Drive.receive(client, bytes(closeNoErrorLast(1)));
 
         assertThat(Drive.drainMessages(client)).isEmpty();
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).streamId()).isEqualTo(3);
         assertThat(events.get(0).certainty()).contains(Certainty.NOT_PROCESSED);
@@ -2845,21 +2847,21 @@ class EndpointTest {
 
     @Test
     void closeWithLastStreamIdHighBitSetIsMalformedAndClosesSilently() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes(closeNoErrorLast(0x8000000000000001L)));
 
         assertThat(Drive.drainMessages(client)).isEmpty();
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events.get(0).certainty()).contains(Certainty.UNKNOWN);
         assertThat(events.get(1).kind()).isEqualTo(Event.Kind.CLOSED);
     }
 
     @Test
     void abandoningTheWaitAfterTheConnectionClosedDoesNothing() {
-        Endpoint server = established();
+        final Endpoint server = established();
         Drive.receive(server, bytes(CLOSE_NO_ERROR));
         Drive.drainEvents(server);
 
@@ -2870,7 +2872,7 @@ class EndpointTest {
 
     @Test
     void pingWithWrongLengthPayloadIsRejectedLocally() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
 
         assertThatThrownBy(() -> client.ping(new byte[3])).isInstanceOf(IllegalArgumentException.class);
         assertOpenAndSilent(client);
@@ -2878,7 +2880,7 @@ class EndpointTest {
 
     @Test
     void configMaxFrameSizeAcceptsTheLowerBoundAndRejectsBelowIt() {
-        EndpointConfig defaults = EndpointConfig.defaults();
+        final EndpointConfig defaults = EndpointConfig.defaults();
 
         assertThatThrownBy(() -> defaults.maxFrameSize(MIN_MAX_FRAME_SIZE - 1))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -2888,7 +2890,7 @@ class EndpointTest {
 
     @Test
     void configRejectsOutOfRangeValues() {
-        EndpointConfig defaults = EndpointConfig.defaults();
+        final EndpointConfig defaults = EndpointConfig.defaults();
 
         assertThatThrownBy(() -> defaults.maxFrameSize(10)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> defaults.maxConcurrentStreams(-1)).isInstanceOf(IllegalArgumentException.class);

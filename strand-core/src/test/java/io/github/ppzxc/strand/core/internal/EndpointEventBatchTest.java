@@ -14,7 +14,7 @@ class EndpointEventBatchTest {
 
     @Test
     void boundedDrainsPreserveOrderWithoutLosingEventsAcrossBatches() {
-        Endpoint server = Drive.server(EndpointConfig.defaults().knownTypes(Collections.singleton(REQUEST_TYPE)));
+        final Endpoint server = Drive.server(EndpointConfig.defaults().knownTypes(Collections.singleton(REQUEST_TYPE)));
         Drive.receive(server, Frames.preface());
         Drive.receive(server, Frames.hello(EndpointConfig.defaults()));
         Drive.receive(server, Frames.control(FrameType.HELLO, Flags.ACK, NO_BYTES));
@@ -27,9 +27,9 @@ class EndpointEventBatchTest {
         }
 
         assertThat(server.drainEvents(0)).isEmpty();
-        List<Long> drainedStreamIds = new ArrayList<>();
+        final List<Long> drainedStreamIds = new ArrayList<>();
         while (true) {
-            List<Event> batch = server.drainEvents(4);
+            final List<Event> batch = server.drainEvents(4);
             if (batch.isEmpty()) {
                 break;
             }

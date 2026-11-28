@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class ArchUnitBaselinePolicyTest {
     @Test
     void checkedInBaselineCannotBeCreatedOrRegeneratedByTests() throws IOException {
-        Properties properties = new Properties();
+        final Properties properties = new Properties();
         try (InputStream input = getClass().getResourceAsStream("/archunit.properties")) {
             properties.load(input);
         }
@@ -23,7 +23,7 @@ class ArchUnitBaselinePolicyTest {
     @Test
     void everyFrozenRuleHasAnExplicitBaselineEntry() throws IOException {
         try (InputStream input = getClass().getResourceAsStream("/archunit_store/stored.rules")) {
-            Properties rules = new Properties();
+            final Properties rules = new Properties();
             rules.load(input);
 
             assertEquals(

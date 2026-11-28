@@ -22,42 +22,49 @@ final class Frames {
 
     private Frames() {}
 
-    static boolean isValidStreamId(long streamId) {
+    static boolean isValidStreamId(final long streamId) {
         return streamId > 0;
     }
 
-    static byte[] control(int type, int flags, byte[] payload) {
+    static byte[] control(final int type, final int flags, final byte[] payload) {
         return frame(type, flags, 0, 0, payload);
     }
 
-    static byte[] request(int type, long streamId, byte[] payload) {
+    static byte[] request(final int type, final long streamId, final byte[] payload) {
         return request(type, streamId, NO_EXTENSIONS, payload);
     }
 
-    static byte[] request(int type, long streamId, byte[] extensions, byte[] payload) {
+    static byte[] request(final int type, final long streamId, final byte[] extensions, final byte[] payload) {
         return frame(type, 0, 0, streamId, extensions, payload);
     }
 
-    static byte[] response(int type, long streamId, int status) {
+    static byte[] response(final int type, final long streamId, final int status) {
         return response(type, streamId, status, new byte[0]);
     }
 
-    static byte[] response(int type, long streamId, int status, byte[] payload) {
+    static byte[] response(final int type, final long streamId, final int status, final byte[] payload) {
         return frame(type, 0, status, streamId, payload);
     }
 
-    static byte[] reset(long streamId, int errorCode) {
-        ByteArrayOutputStream payload = new ByteArrayOutputStream();
+    static byte[] reset(final long streamId, final int errorCode) {
+        final ByteArrayOutputStream payload = new ByteArrayOutputStream();
         writeInt(payload, errorCode);
         return frame(FrameType.RESET, 0, 0, streamId, payload.toByteArray());
     }
 
-    private static byte[] frame(int type, int flags, int status, long streamId, byte[] payload) {
+    private static byte[] frame(
+            final int type, final int flags, final int status, final long streamId, final byte[] payload) {
         return frame(type, flags, status, streamId, NO_EXTENSIONS, payload);
     }
 
-    private static byte[] frame(int type, int flags, int status, long streamId, byte[] extensions, byte[] payload) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream(HEADER_SIZE + extensions.length + payload.length);
+    private static byte[] frame(
+            final int type,
+            final int flags,
+            final int status,
+            final long streamId,
+            final byte[] extensions,
+            final byte[] payload) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream(HEADER_SIZE + extensions.length + payload.length);
         writeInt(out, MIN_LENGTH + extensions.length + payload.length);
         out.write(type >>> 8);
         out.write(type);
@@ -73,28 +80,28 @@ final class Frames {
         return out.toByteArray();
     }
 
-    static byte[] hello(EndpointConfig config) {
-        ByteArrayOutputStream payload = new ByteArrayOutputStream();
+    static byte[] hello(final EndpointConfig config) {
+        final ByteArrayOutputStream payload = new ByteArrayOutputStream();
         writeParam(payload, HelloParams.MAX_FRAME_SIZE_ID, config.maxFrameSize());
         writeParam(payload, HelloParams.MAX_CONCURRENT_STREAMS_ID, config.maxConcurrentStreams());
         writeParam(payload, HelloParams.CAPABILITIES_ID, config.capabilities());
         return control(FrameType.HELLO, 0, payload.toByteArray());
     }
 
-    static byte[] auth(String mechanism, byte[] credentials) {
-        byte[] name = mechanism.getBytes(StandardCharsets.US_ASCII);
-        ByteArrayOutputStream payload = new ByteArrayOutputStream();
+    static byte[] auth(final String mechanism, final byte[] credentials) {
+        final byte[] name = mechanism.getBytes(StandardCharsets.US_ASCII);
+        final ByteArrayOutputStream payload = new ByteArrayOutputStream();
         payload.write(name.length);
         payload.write(name, 0, name.length);
         payload.write(credentials, 0, credentials.length);
         return control(FrameType.AUTH, 0, payload.toByteArray());
     }
 
-    static byte[] authAck(OptionalLong credentialLifetimeSeconds) {
+    static byte[] authAck(final OptionalLong credentialLifetimeSeconds) {
         if (!credentialLifetimeSeconds.isPresent()) {
             return control(FrameType.AUTH, Flags.ACK, new byte[0]);
         }
-        ByteArrayOutputStream payload = new ByteArrayOutputStream();
+        final ByteArrayOutputStream payload = new ByteArrayOutputStream();
         writeParam(payload, AUTH_PARAM_CREDENTIAL_LIFETIME, credentialLifetimeSeconds.getAsLong());
         return control(FrameType.AUTH, Flags.ACK, payload.toByteArray());
     }
@@ -103,68 +110,68 @@ final class Frames {
         return new byte[] {(byte) 0xC0, (byte) 0xDE, 0x53, 0x54, 0x52, 0x30, 0x00, 0x00};
     }
 
-    static byte[] close(int errorCode, long lastStreamId) {
+    static byte[] close(final int errorCode, final long lastStreamId) {
         return close(errorCode, lastStreamId, new byte[0]);
     }
 
-    static byte[] close(int errorCode, long lastStreamId, byte[] reason) {
-        ByteArrayOutputStream payload = new ByteArrayOutputStream();
+    static byte[] close(final int errorCode, final long lastStreamId, final byte[] reason) {
+        final ByteArrayOutputStream payload = new ByteArrayOutputStream();
         writeInt(payload, errorCode);
         writeLong(payload, lastStreamId);
         payload.write(reason, 0, reason.length);
         return control(FrameType.CLOSE, 0, payload.toByteArray());
     }
 
-    private static void writeParam(ByteArrayOutputStream out, int identifier, long value) {
+    private static void writeParam(final ByteArrayOutputStream out, final int identifier, final long value) {
         out.write(identifier >>> 8);
         out.write(identifier);
         writeInt(out, value);
     }
 
-    private static void writeInt(ByteArrayOutputStream out, long value) {
+    private static void writeInt(final ByteArrayOutputStream out, final long value) {
         out.write((int) (value >>> 24));
         out.write((int) (value >>> 16));
         out.write((int) (value >>> 8));
         out.write((int) value);
     }
 
-    private static void writeLong(ByteArrayOutputStream out, long value) {
+    private static void writeLong(final ByteArrayOutputStream out, final long value) {
         writeInt(out, value >>> 32);
         writeInt(out, value);
     }
 
-    static long readUnsignedInt(byte[] bytes, int at) {
+    static long readUnsignedInt(final byte[] bytes, final int at) {
         return ((long) (bytes[at] & 0xFF) << 24)
                 | ((bytes[at + 1] & 0xFF) << 16)
                 | ((bytes[at + 2] & 0xFF) << 8)
                 | (bytes[at + 3] & 0xFF);
     }
 
-    static long readLong(byte[] bytes, int at) {
+    static long readLong(final byte[] bytes, final int at) {
         return (readUnsignedInt(bytes, at) << 32) | readUnsignedInt(bytes, at + 4);
     }
 
-    static int readUnsignedShort(byte[] bytes, int at) {
+    static int readUnsignedShort(final byte[] bytes, final int at) {
         return ((bytes[at] & 0xFF) << 8) | (bytes[at + 1] & 0xFF);
     }
 
-    static int typeOf(byte[] bytes, int off) {
+    static int typeOf(final byte[] bytes, final int off) {
         return readUnsignedShort(bytes, off + 4);
     }
 
-    static int flagsOf(byte[] bytes, int off) {
+    static int flagsOf(final byte[] bytes, final int off) {
         return bytes[off + 6] & 0xFF;
     }
 
-    static int statusOf(byte[] bytes, int off) {
+    static int statusOf(final byte[] bytes, final int off) {
         return bytes[off + 7] & 0xFF;
     }
 
-    static long streamIdOf(byte[] bytes, int off) {
+    static long streamIdOf(final byte[] bytes, final int off) {
         return readLong(bytes, off + 8);
     }
 
-    static int extensionsLengthOf(byte[] bytes, int off) {
+    static int extensionsLengthOf(final byte[] bytes, final int off) {
         return readUnsignedShort(bytes, off + 16);
     }
 }

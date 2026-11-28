@@ -4,7 +4,7 @@ public final class ReceiveProgress {
     private final int consumed;
     private final boolean collectionRequired;
 
-    ReceiveProgress(int consumed, boolean collectionRequired) {
+    ReceiveProgress(final int consumed, final boolean collectionRequired) {
         this.consumed = consumed;
         this.collectionRequired = collectionRequired;
     }

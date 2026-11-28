@@ -4,7 +4,7 @@ public final class EndpointOutput {
     private final long id;
     private final OutboundMessage message;
 
-    EndpointOutput(long id, OutboundMessage message) {
+    EndpointOutput(final long id, final OutboundMessage message) {
         this.id = id;
         this.message = message;
     }

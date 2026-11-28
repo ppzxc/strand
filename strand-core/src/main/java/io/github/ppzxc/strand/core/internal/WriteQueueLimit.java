@@ -7,8 +7,11 @@ public final class WriteQueueLimit {
     private WriteQueueLimit() {}
 
     public static long of(
-            long peerMaxFrameSize, long peerMaxConcurrentStreams, long ownMaxConcurrentStreams, long absoluteLimit) {
-        long range = (peerMaxConcurrentStreams + ownMaxConcurrentStreams) * peerMaxFrameSize + peerMaxFrameSize;
+            final long peerMaxFrameSize,
+            final long peerMaxConcurrentStreams,
+            final long ownMaxConcurrentStreams,
+            final long absoluteLimit) {
+        final long range = (peerMaxConcurrentStreams + ownMaxConcurrentStreams) * peerMaxFrameSize + peerMaxFrameSize;
         return Math.max(peerMaxFrameSize, Math.min(range, absoluteLimit));
     }
 }

@@ -48,7 +48,7 @@ final class UnitSlicer {
 
     private int wantedLength;
 
-    UnitSlicer(long maxFrameSize) {
+    UnitSlicer(final long maxFrameSize) {
         this.maxFrameSize = maxFrameSize;
     }
 
@@ -61,9 +61,10 @@ final class UnitSlicer {
         pendingLength = 0;
     }
 
-    ReceiveProgress slice(byte[] bytes, int offset, int length, int maximumUnits, Sink sink) {
+    ReceiveProgress slice(
+            final byte[] bytes, final int offset, final int length, final int maximumUnits, final Sink sink) {
         int at = offset;
-        int end = offset + length;
+        final int end = offset + length;
         int units = 0;
         boolean collectionRequired = false;
         while (!sink.isEnded() && units < maximumUnits) {
@@ -75,14 +76,14 @@ final class UnitSlicer {
                 break;
             }
             if (pendingLength > 0) {
-                int consumed = consumeUnit(pending, 0, pendingLength, sink);
+                final int consumed = consumeUnit(pending, 0, pendingLength, sink);
                 if (consumed > 0) {
                     release();
                     units++;
                 } else if (sink.isEnded() || at == end) {
                     break;
                 } else {
-                    int take = Math.min(wantedLength - pendingLength, end - at);
+                    final int take = Math.min(wantedLength - pendingLength, end - at);
                     if (take <= 0) {
                         throw new IllegalStateException("더 필요한 바이트 수가 정해지지 않았다");
                     }
@@ -90,7 +91,7 @@ final class UnitSlicer {
                     at += take;
                 }
             } else {
-                int consumed = consumeUnit(bytes, at, end - at, sink);
+                final int consumed = consumeUnit(bytes, at, end - at, sink);
                 if (consumed > 0) {
                     at += consumed;
                     units++;
@@ -106,8 +107,8 @@ final class UnitSlicer {
         return new ReceiveProgress(at - offset, collectionRequired);
     }
 
-    void sliceWhole(byte[] bytes, int off, int length, boolean supported, Sink sink) {
-        Stage stage = sink.stage();
+    void sliceWhole(final byte[] bytes, final int off, final int length, final boolean supported, final Sink sink) {
+        final Stage stage = sink.stage();
         if (stage == Stage.PREFACE) {
             if (supported && length == PREFACE.length && matchesPrefacePrefix(bytes, off, length)) {
                 sink.prefaceReceived();
@@ -117,7 +118,7 @@ final class UnitSlicer {
             return;
         }
         if (stage == Stage.FIRST_FRAME) {
-            boolean valid = supported
+            final boolean valid = supported
                     && length >= Frames.HEADER_SIZE
                     && Frames.readUnsignedInt(bytes, off) >= Frames.MIN_LENGTH
                     && isFirstFrameHeader(bytes, off);
@@ -131,7 +132,7 @@ final class UnitSlicer {
             sink.connectionError();
             return;
         }
-        long declared = Frames.readUnsignedInt(bytes, off);
+        final long declared = Frames.readUnsignedInt(bytes, off);
         if (declared < Frames.MIN_LENGTH
                 || declared > maxFrameSize - Frames.LENGTH_FIELD_SIZE
                 || length != Frames.LENGTH_FIELD_SIZE + declared) {
@@ -141,8 +142,8 @@ final class UnitSlicer {
         sink.frame(bytes, off, length);
     }
 
-    private int consumeUnit(byte[] bytes, int off, int available, Sink sink) {
-        Stage stage = sink.stage();
+    private int consumeUnit(final byte[] bytes, final int off, final int available, final Sink sink) {
+        final Stage stage = sink.stage();
         if (stage == Stage.PREFACE) {
             return consumePreface(bytes, off, available, sink);
         }
@@ -150,7 +151,7 @@ final class UnitSlicer {
             wantedLength = Frames.LENGTH_FIELD_SIZE;
             return 0;
         }
-        long length = Frames.readUnsignedInt(bytes, off);
+        final long length = Frames.readUnsignedInt(bytes, off);
         if (stage == Stage.FIRST_FRAME) {
 
             if (length < Frames.MIN_LENGTH) {
@@ -176,7 +177,7 @@ final class UnitSlicer {
             sink.badLength(bytes, off);
             return 0;
         }
-        int frameSize = (int) (Frames.LENGTH_FIELD_SIZE + length);
+        final int frameSize = (int) (Frames.LENGTH_FIELD_SIZE + length);
         if (available < frameSize) {
             wantedLength = frameSize;
             return 0;
@@ -185,8 +186,8 @@ final class UnitSlicer {
         return frameSize;
     }
 
-    private int consumePreface(byte[] bytes, int off, int available, Sink sink) {
-        int prefaceSize = PREFACE.length;
+    private int consumePreface(final byte[] bytes, final int off, final int available, final Sink sink) {
+        final int prefaceSize = PREFACE.length;
         if (!matchesPrefacePrefix(bytes, off, available)) {
             sink.closeWithoutClose();
             return 0;
@@ -199,11 +200,11 @@ final class UnitSlicer {
         return prefaceSize;
     }
 
-    private void append(byte[] bytes, int at, int length) {
-        int needed = pendingLength + length;
+    private void append(final byte[] bytes, final int at, final int length) {
+        final int needed = pendingLength + length;
         if (needed > pending.length) {
 
-            int doubled = Math.max(PENDING_MIN_CAPACITY, pending.length * 2);
+            final int doubled = Math.max(PENDING_MIN_CAPACITY, pending.length * 2);
             pending = Arrays.copyOf(pending, Math.max(needed, Math.min(doubled, wantedLength)));
         }
         System.arraycopy(bytes, at, pending, pendingLength, length);
@@ -217,9 +218,9 @@ final class UnitSlicer {
         }
     }
 
-    private static boolean matchesPrefacePrefix(byte[] bytes, int off, int available) {
-        byte[] preface = PREFACE;
-        int compared = Math.min(available, PREFACE_PREFIX_LENGTH);
+    private static boolean matchesPrefacePrefix(final byte[] bytes, final int off, final int available) {
+        final byte[] preface = PREFACE;
+        final int compared = Math.min(available, PREFACE_PREFIX_LENGTH);
         for (int i = 0; i < compared; i++) {
             if (bytes[off + i] != preface[i]) {
                 return false;
@@ -228,7 +229,7 @@ final class UnitSlicer {
         return true;
     }
 
-    private static boolean isFirstFrameHeader(byte[] bytes, int off) {
+    private static boolean isFirstFrameHeader(final byte[] bytes, final int off) {
         return Frames.typeOf(bytes, off) == FrameType.HELLO
                 && Frames.streamIdOf(bytes, off) == 0
                 && Frames.flagsOf(bytes, off) == 0;

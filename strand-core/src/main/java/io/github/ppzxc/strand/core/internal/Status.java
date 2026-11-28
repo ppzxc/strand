@@ -36,18 +36,18 @@ public final class Status {
 
     private Status() {}
 
-    public static boolean isValid(int status) {
+    public static boolean isValid(final int status) {
         return status >= OK && status <= UNAUTHENTICATED;
     }
 
-    static int forReset(long errorCode) {
+    static int forReset(final long errorCode) {
         if (errorCode == ErrorCode.CANCEL) {
             return CANCELLED;
         }
         return errorCode == ErrorCode.REFUSED ? UNAVAILABLE : INTERNAL;
     }
 
-    static int normalize(int status) {
+    static int normalize(final int status) {
         return status > UNAUTHENTICATED ? UNKNOWN : status;
     }
 }

@@ -44,29 +44,29 @@ public final class Event {
     private final long resetErrorCode;
 
     private Event(
-            Kind kind,
-            long streamId,
-            int status,
-            int type,
-            long credentialLifetime,
-            @Nullable Certainty certainty,
-            @Nullable CloseReason closeReason,
-            long ticket,
-            byte[] body) {
+            final Kind kind,
+            final long streamId,
+            final int status,
+            final int type,
+            final long credentialLifetime,
+            final @Nullable Certainty certainty,
+            final @Nullable CloseReason closeReason,
+            final long ticket,
+            final byte[] body) {
         this(kind, streamId, status, type, credentialLifetime, certainty, closeReason, ticket, body, null);
     }
 
     private Event(
-            Kind kind,
-            long streamId,
-            int status,
-            int type,
-            long credentialLifetime,
-            @Nullable Certainty certainty,
-            @Nullable CloseReason closeReason,
-            long ticket,
-            byte[] body,
-            @Nullable String authenticationMechanism) {
+            final Kind kind,
+            final long streamId,
+            final int status,
+            final int type,
+            final long credentialLifetime,
+            final @Nullable Certainty certainty,
+            final @Nullable CloseReason closeReason,
+            final long ticket,
+            final byte[] body,
+            final @Nullable String authenticationMechanism) {
         this(
                 kind,
                 streamId,
@@ -82,17 +82,17 @@ public final class Event {
     }
 
     private Event(
-            Kind kind,
-            long streamId,
-            int status,
-            int type,
-            long credentialLifetime,
-            @Nullable Certainty certainty,
-            @Nullable CloseReason closeReason,
-            long ticket,
-            byte[] body,
-            byte[] extensions,
-            @Nullable String authenticationMechanism) {
+            final Kind kind,
+            final long streamId,
+            final int status,
+            final int type,
+            final long credentialLifetime,
+            final @Nullable Certainty certainty,
+            final @Nullable CloseReason closeReason,
+            final long ticket,
+            final byte[] body,
+            final byte[] extensions,
+            final @Nullable String authenticationMechanism) {
         this(
                 kind,
                 streamId,
@@ -109,18 +109,18 @@ public final class Event {
     }
 
     private Event(
-            Kind kind,
-            long streamId,
-            int status,
-            int type,
-            long credentialLifetime,
-            @Nullable Certainty certainty,
-            @Nullable CloseReason closeReason,
-            long ticket,
-            byte[] body,
-            byte[] extensions,
-            @Nullable String authenticationMechanism,
-            long resetErrorCode) {
+            final Kind kind,
+            final long streamId,
+            final int status,
+            final int type,
+            final long credentialLifetime,
+            final @Nullable Certainty certainty,
+            final @Nullable CloseReason closeReason,
+            final long ticket,
+            final byte[] body,
+            final byte[] extensions,
+            final @Nullable String authenticationMechanism,
+            final long resetErrorCode) {
         this.resetErrorCode = resetErrorCode;
         this.closeReason = closeReason;
         this.certainty = certainty;
@@ -135,7 +135,7 @@ public final class Event {
         this.authenticationMechanism = authenticationMechanism;
     }
 
-    static Event authenticated(OptionalLong credentialLifetime) {
+    static Event authenticated(final OptionalLong credentialLifetime) {
         return new Event(
                 Kind.AUTHENTICATED,
                 0,
@@ -148,7 +148,7 @@ public final class Event {
                 NO_BODY);
     }
 
-    static Event authenticationRequired(String mechanism, byte[] credentials) {
+    static Event authenticationRequired(final String mechanism, final byte[] credentials) {
         return new Event(
                 Kind.AUTHENTICATION_REQUIRED,
                 0,
@@ -173,7 +173,7 @@ public final class Event {
         return Endpoint.AUTHENTICATION_ID;
     }
 
-    static Event requestReset(long streamId, long errorCode) {
+    static Event requestReset(final long streamId, final long errorCode) {
         return new Event(
                 Kind.REQUEST_RESET,
                 streamId,
@@ -189,15 +189,16 @@ public final class Event {
                 errorCode);
     }
 
-    static Event closed(CloseReason closeReason) {
+    static Event closed(final CloseReason closeReason) {
         return new Event(Kind.CLOSED, 0, 0, 0, NO_CREDENTIAL_LIFETIME, null, closeReason, NO_TICKET, NO_BODY);
     }
 
-    static Event result(long ticket, long streamId, int status, Certainty certainty, byte[] body) {
+    static Event result(
+            final long ticket, final long streamId, final int status, final Certainty certainty, final byte[] body) {
         return new Event(Kind.RESULT, streamId, status, 0, NO_CREDENTIAL_LIFETIME, certainty, null, ticket, body);
     }
 
-    static Event localUnavailable(long ticket) {
+    static Event localUnavailable(final long ticket) {
         return new Event(
                 Kind.RESULT,
                 0,
@@ -210,11 +211,11 @@ public final class Event {
                 NO_BODY);
     }
 
-    static Event requestReceived(long streamId, int type, byte[] body) {
+    static Event requestReceived(final long streamId, final int type, final byte[] body) {
         return requestReceived(streamId, type, NO_BODY, body);
     }
 
-    static Event requestReceived(long streamId, int type, byte[] extensions, byte[] body) {
+    static Event requestReceived(final long streamId, final int type, final byte[] extensions, final byte[] body) {
         return new Event(
                 Kind.REQUEST_RECEIVED,
                 streamId,

@@ -42,7 +42,7 @@ public final class EndpointConfig {
 
     private final OptionalLong credentialLifetimeSeconds;
 
-    private EndpointConfig(ConfigDraft draft) {
+    private EndpointConfig(final ConfigDraft draft) {
         this.maxFrameSize = draft.maxFrameSize;
         this.maxConcurrentStreams = draft.maxConcurrentStreams;
         this.capabilities = draft.capabilities;
@@ -77,7 +77,7 @@ public final class EndpointConfig {
     }
 
     private ConfigDraft draft() {
-        ConfigDraft draft = new ConfigDraft();
+        final ConfigDraft draft = new ConfigDraft();
         draft.maxFrameSize = maxFrameSize;
         draft.maxConcurrentStreams = maxConcurrentStreams;
         draft.capabilities = capabilities;
@@ -104,15 +104,15 @@ public final class EndpointConfig {
         }
     }
 
-    public EndpointConfig maxFrameSize(long value) {
+    public EndpointConfig maxFrameSize(final long value) {
         validateMaxFrameSize(value);
-        ConfigDraft draft = draft();
+        final ConfigDraft draft = draft();
         draft.maxFrameSize = value;
         return new EndpointConfig(draft);
     }
 
-    public EndpointConfig maxConcurrentStreams(long value) {
-        ConfigDraft draft = draft();
+    public EndpointConfig maxConcurrentStreams(final long value) {
+        final ConfigDraft draft = draft();
         if (!isUnsigned32(value)) {
             throw new IllegalArgumentException("maxConcurrentStreams는 0 이상 4294967295 이하여야 한다: " + value);
         }
@@ -120,14 +120,14 @@ public final class EndpointConfig {
         return new EndpointConfig(draft);
     }
 
-    public EndpointConfig capabilities(long value) {
-        ConfigDraft draft = draft();
+    public EndpointConfig capabilities(final long value) {
+        final ConfigDraft draft = draft();
         draft.capabilities = value;
         return new EndpointConfig(draft);
     }
 
-    public EndpointConfig ackTimeoutMs(long value) {
-        ConfigDraft draft = draft();
+    public EndpointConfig ackTimeoutMs(final long value) {
+        final ConfigDraft draft = draft();
         if (!isPositiveTimeoutMs(value)) {
             throw new IllegalArgumentException("ackTimeoutMs는 양수이고 Long.MAX_VALUE/2 이하여야 한다: " + value);
         }
@@ -135,8 +135,8 @@ public final class EndpointConfig {
         return new EndpointConfig(draft);
     }
 
-    public EndpointConfig idleIntervalMs(long value) {
-        ConfigDraft draft = draft();
+    public EndpointConfig idleIntervalMs(final long value) {
+        final ConfigDraft draft = draft();
         if (!isValidIdleIntervalMs(value)) {
             throw new IllegalArgumentException("idleIntervalMs는 0 이상 Long.MAX_VALUE/2 이하여야 한다: " + value);
         }
@@ -144,8 +144,8 @@ public final class EndpointConfig {
         return new EndpointConfig(draft);
     }
 
-    public EndpointConfig authTimeoutMs(long value) {
-        ConfigDraft draft = draft();
+    public EndpointConfig authTimeoutMs(final long value) {
+        final ConfigDraft draft = draft();
         if (!isPositiveTimeoutMs(value)) {
             throw new IllegalArgumentException("authTimeoutMs는 양수이고 Long.MAX_VALUE/2 이하여야 한다: " + value);
         }
@@ -153,14 +153,14 @@ public final class EndpointConfig {
         return new EndpointConfig(draft);
     }
 
-    public EndpointConfig knownTypes(Set<Integer> types) {
-        ConfigDraft draft = draft();
+    public EndpointConfig knownTypes(final Set<Integer> types) {
+        final ConfigDraft draft = draft();
         draft.knownTypes = new HashSet<>(types);
         return new EndpointConfig(draft);
     }
 
-    public EndpointConfig nextStreamId(long value) {
-        ConfigDraft draft = draft();
+    public EndpointConfig nextStreamId(final long value) {
+        final ConfigDraft draft = draft();
         if (value < 1) {
             throw new IllegalArgumentException("nextStreamId는 1 이상이어야 한다: " + value);
         }
@@ -168,33 +168,33 @@ public final class EndpointConfig {
         return new EndpointConfig(draft);
     }
 
-    public EndpointConfig auth(String mechanism, byte[] credentials) {
+    public EndpointConfig auth(final String mechanism, final byte[] credentials) {
         if (!isValidAuthMechanism(mechanism)) {
             throw new IllegalArgumentException("AUTH 메커니즘이 문법(대문자·숫자·하이픈·밑줄 1~20자)을 어긴다: " + mechanism);
         }
-        ConfigDraft draft = draft();
+        final ConfigDraft draft = draft();
         draft.authMechanism = mechanism;
         draft.authCredentials = credentials.clone();
         return new EndpointConfig(draft);
     }
 
-    public static boolean isPositiveTimeoutMs(long value) {
+    public static boolean isPositiveTimeoutMs(final long value) {
         return value > 0 && value <= MAX_TIMEOUT_MS;
     }
 
-    public static boolean isValidIdleIntervalMs(long value) {
+    public static boolean isValidIdleIntervalMs(final long value) {
         return value >= 0 && value <= MAX_TIMEOUT_MS;
     }
 
-    public static boolean isUnsigned32(long value) {
+    public static boolean isUnsigned32(final long value) {
         return value >= 0 && value <= MAX_U32;
     }
 
-    public EndpointConfig credentialLifetimeSeconds(long value) {
+    public EndpointConfig credentialLifetimeSeconds(final long value) {
         if (!isUnsigned32(value)) {
             throw new IllegalArgumentException("credentialLifetimeSeconds는 부호 없는 32비트 정수여야 한다: " + value);
         }
-        ConfigDraft draft = draft();
+        final ConfigDraft draft = draft();
         draft.credentialLifetimeSeconds = OptionalLong.of(value);
         return new EndpointConfig(draft);
     }
@@ -203,7 +203,7 @@ public final class EndpointConfig {
 
     private static final Pattern AUTH_MECHANISM_GRAMMAR = Pattern.compile("[A-Z0-9_-]+");
 
-    static boolean isValidAuthMechanism(String mechanism) {
+    static boolean isValidAuthMechanism(final String mechanism) {
         return mechanism.length() >= 1
                 && mechanism.length() <= MAX_AUTH_MECHANISM_LENGTH
                 && AUTH_MECHANISM_GRAMMAR.matcher(mechanism).matches();
@@ -221,11 +221,11 @@ public final class EndpointConfig {
         return credentialLifetimeSeconds;
     }
 
-    boolean knows(int type) {
+    boolean knows(final int type) {
         return knownTypes == null || knownTypes.contains(type);
     }
 
-    long firstStreamId(long roleDefault) {
+    long firstStreamId(final long roleDefault) {
         return nextStreamId == null ? roleDefault : nextStreamId;
     }
 

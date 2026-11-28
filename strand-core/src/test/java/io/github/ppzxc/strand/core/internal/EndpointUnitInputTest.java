@@ -18,14 +18,14 @@ class EndpointUnitInputTest {
         return Drive.server(EndpointConfig.defaults());
     }
 
-    private static ReceiveProgress unit(Endpoint endpoint, byte[] bytes) {
-        ReceiveProgress progress = endpoint.receiveUnit(bytes, 0, bytes.length, SPACE);
+    private static ReceiveProgress unit(final Endpoint endpoint, final byte[] bytes) {
+        final ReceiveProgress progress = endpoint.receiveUnit(bytes, 0, bytes.length, SPACE);
         Drive.settle(endpoint);
         return progress;
     }
 
     private static Endpoint established() {
-        Endpoint server = server();
+        final Endpoint server = server();
         unit(server, Frames.preface());
         unit(server, Frames.hello(EndpointConfig.defaults()));
         unit(server, Frames.control(FrameType.HELLO, Flags.ACK, new byte[0]));
@@ -35,17 +35,17 @@ class EndpointUnitInputTest {
         return server;
     }
 
-    private static List<Event.Kind> kinds(Endpoint endpoint) {
-        List<Event.Kind> kinds = new ArrayList<>();
-        for (Event event : Drive.drainEvents(endpoint)) {
+    private static List<Event.Kind> kinds(final Endpoint endpoint) {
+        final List<Event.Kind> kinds = new ArrayList<>();
+        for (final Event event : Drive.drainEvents(endpoint)) {
             kinds.add(event.kind());
         }
         return kinds;
     }
 
-    private static boolean sentClose(Endpoint endpoint) {
-        for (OutboundMessage message : Drive.drainMessages(endpoint)) {
-            byte[] bytes = message.bytes();
+    private static boolean sentClose(final Endpoint endpoint) {
+        for (final OutboundMessage message : Drive.drainMessages(endpoint)) {
+            final byte[] bytes = message.bytes();
             if (bytes.length >= Frames.HEADER_SIZE && Frames.typeOf(bytes, 0) == FrameType.CLOSE) {
                 return true;
             }
@@ -53,15 +53,15 @@ class EndpointUnitInputTest {
         return false;
     }
 
-    private static byte[] withLength(byte[] frame, int extra) {
+    private static byte[] withLength(final byte[] frame, final int extra) {
         return Arrays.copyOf(frame, frame.length + extra);
     }
 
     @Test
     void aWholePrefaceUnitIsAnsweredWithHello() {
-        Endpoint server = server();
+        final Endpoint server = server();
 
-        ReceiveProgress progress = unit(server, Frames.preface());
+        final ReceiveProgress progress = unit(server, Frames.preface());
 
         assertThat(progress.consumed()).isEqualTo(Frames.preface().length);
         assertThat(progress.collectionRequired()).isFalse();
@@ -70,15 +70,15 @@ class EndpointUnitInputTest {
 
     @Test
     void rightSizedUnitsHaveTheSameEventsAndOutputAsTheSameBytesAsAStream() {
-        byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {1, 2, 3});
-        Endpoint byUnit = established();
-        Endpoint byStream = established();
+        final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {1, 2, 3});
+        final Endpoint byUnit = established();
+        final Endpoint byStream = established();
 
         unit(byUnit, request);
         Drive.receive(byStream, request);
 
-        List<Event> unitEvents = Drive.drainEvents(byUnit);
-        List<Event> streamEvents = Drive.drainEvents(byStream);
+        final List<Event> unitEvents = Drive.drainEvents(byUnit);
+        final List<Event> streamEvents = Drive.drainEvents(byStream);
         assertThat(unitEvents).hasSize(1);
         assertThat(unitEvents.get(0).kind()).isEqualTo(streamEvents.get(0).kind());
         assertThat(unitEvents.get(0).body()).containsExactly(1, 2, 3);
@@ -87,12 +87,12 @@ class EndpointUnitInputTest {
 
     @Test
     void aUnitReadsOnlyItsRangeOfTheArray() {
-        Endpoint server = established();
-        byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {7});
-        byte[] padded = new byte[request.length + 6];
+        final Endpoint server = established();
+        final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {7});
+        final byte[] padded = new byte[request.length + 6];
         System.arraycopy(request, 0, padded, 3, request.length);
 
-        ReceiveProgress progress = server.receiveUnit(padded, 3, request.length, SPACE);
+        final ReceiveProgress progress = server.receiveUnit(padded, 3, request.length, SPACE);
 
         assertThat(progress.consumed()).isEqualTo(request.length);
         assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
@@ -100,9 +100,9 @@ class EndpointUnitInputTest {
 
     @Test
     void aPrefaceUnitOfTheWrongSizeClosesSilently() {
-        byte[] preface = Frames.preface();
-        for (byte[] bad : new byte[][] {Arrays.copyOf(preface, 7), Arrays.copyOf(preface, 9), new byte[0]}) {
-            Endpoint server = server();
+        final byte[] preface = Frames.preface();
+        for (final byte[] bad : new byte[][] {Arrays.copyOf(preface, 7), Arrays.copyOf(preface, 9), new byte[0]}) {
+            final Endpoint server = server();
 
             unit(server, bad);
 
@@ -113,8 +113,8 @@ class EndpointUnitInputTest {
 
     @Test
     void aFirstFrameUnitTooShortToReadItsHeaderClosesSilently() {
-        byte[] hello = Frames.hello(EndpointConfig.defaults());
-        Endpoint server = server();
+        final byte[] hello = Frames.hello(EndpointConfig.defaults());
+        final Endpoint server = server();
         unit(server, Frames.preface());
         Drive.drainMessages(server);
 
@@ -126,9 +126,9 @@ class EndpointUnitInputTest {
 
     @Test
     void aHelloUnitOfTheWrongSizeIsAProtocolErrorOnceTheFirstFrameCheckPassed() {
-        byte[] hello = Frames.hello(EndpointConfig.defaults());
-        for (byte[] bad : new byte[][] {withLength(hello, 1), Arrays.copyOf(hello, hello.length - 1)}) {
-            Endpoint server = server();
+        final byte[] hello = Frames.hello(EndpointConfig.defaults());
+        for (final byte[] bad : new byte[][] {withLength(hello, 1), Arrays.copyOf(hello, hello.length - 1)}) {
+            final Endpoint server = server();
             unit(server, Frames.preface());
             Drive.drainMessages(server);
 
@@ -141,7 +141,7 @@ class EndpointUnitInputTest {
 
     @Test
     void aFirstFrameThatIsNotHelloClosesSilently() {
-        Endpoint server = server();
+        final Endpoint server = server();
         unit(server, Frames.preface());
         Drive.drainMessages(server);
 
@@ -153,11 +153,11 @@ class EndpointUnitInputTest {
 
     @Test
     void aLaterUnitOfTheWrongSizeIsAProtocolErrorAndTheFrameIsNotApplied() {
-        byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {1});
-        for (byte[] bad : new byte[][] {
+        final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {1});
+        for (final byte[] bad : new byte[][] {
             withLength(request, 1), Arrays.copyOf(request, request.length - 1), Arrays.copyOf(request, 2)
         }) {
-            Endpoint server = established();
+            final Endpoint server = established();
 
             unit(server, bad);
 
@@ -168,8 +168,8 @@ class EndpointUnitInputTest {
 
     @Test
     void aWrongSizedCloseUnitClosesWithoutSendingClose() {
-        byte[] close = Frames.control(FrameType.CLOSE, 0, new byte[12]);
-        Endpoint server = established();
+        final byte[] close = Frames.control(FrameType.CLOSE, 0, new byte[12]);
+        final Endpoint server = established();
 
         unit(server, withLength(close, 3));
 
@@ -179,12 +179,12 @@ class EndpointUnitInputTest {
 
     @Test
     void unsupportedInputInThePrefaceAndFirstFramePhasesClosesSilently() {
-        Endpoint atPreface = server();
+        final Endpoint atPreface = server();
         atPreface.receiveUnsupportedInput(SPACE);
         assertThat(kinds(atPreface)).containsExactly(Event.Kind.CLOSED);
         assertThat(Drive.drainMessages(atPreface)).isEmpty();
 
-        Endpoint atFirstFrame = server();
+        final Endpoint atFirstFrame = server();
         unit(atFirstFrame, Frames.preface());
         Drive.drainMessages(atFirstFrame);
         atFirstFrame.receiveUnsupportedInput(SPACE);
@@ -194,7 +194,7 @@ class EndpointUnitInputTest {
 
     @Test
     void unsupportedInputAfterTheFirstFrameIsAProtocolError() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         server.receiveUnsupportedInput(SPACE);
 
@@ -204,7 +204,7 @@ class EndpointUnitInputTest {
 
     @Test
     void aUnitAboveTheMaxFrameSizeIsAProtocolError() {
-        Endpoint server = Drive.server(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = Drive.server(EndpointConfig.defaults().maxFrameSize(16384));
         unit(server, Frames.preface());
         unit(server, Frames.hello(EndpointConfig.defaults()));
         unit(server, Frames.control(FrameType.HELLO, Flags.ACK, new byte[0]));
@@ -220,7 +220,7 @@ class EndpointUnitInputTest {
 
     @Test
     void unsupportedInputAsAnAlreadySentOrReceivedCloseSendsNoSecondClose() {
-        Endpoint closing = established();
+        final Endpoint closing = established();
         closing.close(ErrorCode.NO_ERROR);
         Drive.drainMessages(closing);
         Drive.drainEvents(closing);
@@ -232,7 +232,7 @@ class EndpointUnitInputTest {
 
     @Test
     void aClientAlsoClosesSilentlyOnUnsupportedFirstInput() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.drainMessages(client);
 
         client.receiveUnsupportedInput(SPACE);
@@ -243,30 +243,30 @@ class EndpointUnitInputTest {
 
     @Test
     void stopsWithoutConsumingWhenCollectionIsNeededAndResumesWithTheSameUnit() {
-        Endpoint server = established();
-        CollectionSpace space = CollectionSpace.of(2, 8);
-        byte[] first = Frames.request(REQUEST_TYPE, 1, new byte[] {1});
-        byte[] second = Frames.request(REQUEST_TYPE, 3, new byte[] {2});
+        final Endpoint server = established();
+        final CollectionSpace space = CollectionSpace.of(2, 8);
+        final byte[] first = Frames.request(REQUEST_TYPE, 1, new byte[] {1});
+        final byte[] second = Frames.request(REQUEST_TYPE, 3, new byte[] {2});
         assertThat(server.receiveUnit(first, 0, first.length, space).consumed()).isEqualTo(first.length);
 
-        ReceiveProgress stopped = server.receiveUnit(second, 0, second.length, space);
+        final ReceiveProgress stopped = server.receiveUnit(second, 0, second.length, space);
 
         assertThat(stopped.collectionRequired()).isTrue();
         assertThat(stopped.consumed()).isZero();
         assertThat(Drive.drainEvents(server)).hasSize(1);
-        ReceiveProgress resumed = server.receiveUnit(second, 0, second.length, space);
+        final ReceiveProgress resumed = server.receiveUnit(second, 0, second.length, space);
         assertThat(resumed.consumed()).isEqualTo(second.length);
         assertThat(Drive.drainEvents(server)).hasSize(1);
     }
 
     @Test
     void unsupportedInputAlsoStopsWhenCollectionIsNeeded() {
-        Endpoint server = established();
-        CollectionSpace space = CollectionSpace.of(2, 8);
-        byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[0]);
+        final Endpoint server = established();
+        final CollectionSpace space = CollectionSpace.of(2, 8);
+        final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[0]);
         server.receiveUnit(request, 0, request.length, space);
 
-        ReceiveProgress stopped = server.receiveUnsupportedInput(space);
+        final ReceiveProgress stopped = server.receiveUnsupportedInput(space);
 
         assertThat(stopped.collectionRequired()).isTrue();
         assertThat(Drive.drainEvents(server)).hasSize(1);
@@ -276,12 +276,12 @@ class EndpointUnitInputTest {
 
     @Test
     void anEndedConnectionConsumesNothing() {
-        Endpoint server = established();
+        final Endpoint server = established();
         server.disconnect();
         Drive.drainEvents(server);
 
-        ReceiveProgress progress = unit(server, Frames.preface());
-        ReceiveProgress unsupported = server.receiveUnsupportedInput(SPACE);
+        final ReceiveProgress progress = unit(server, Frames.preface());
+        final ReceiveProgress unsupported = server.receiveUnsupportedInput(SPACE);
 
         assertThat(progress.consumed()).isZero();
         assertThat(unsupported.collectionRequired()).isFalse();
@@ -290,7 +290,7 @@ class EndpointUnitInputTest {
 
     @Test
     void invalidRangesAreRejected() {
-        Endpoint server = established();
+        final Endpoint server = established();
 
         assertThatIllegalArgumentException().isThrownBy(() -> server.receiveUnit(new byte[2], 1, 2, SPACE));
         assertThatIllegalArgumentException().isThrownBy(() -> server.receiveUnit(new byte[2], -1, 1, SPACE));
@@ -298,8 +298,8 @@ class EndpointUnitInputTest {
 
     @Test
     void aUnitCannotFollowBytesLeftOverFromAStreamInput() {
-        Endpoint server = established();
-        byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[0]);
+        final Endpoint server = established();
+        final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[0]);
         Drive.receive(server, Arrays.copyOf(request, 5));
 
         assertThatIllegalStateException().isThrownBy(() -> unit(server, request));

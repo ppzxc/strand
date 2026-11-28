@@ -11,7 +11,7 @@ class EndpointNegotiatedLimitsTest {
 
     @Test
     void beforeThePeerHelloThePeerLimitsAreTheDefaults() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(7));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(7));
 
         assertThat(client.peerMaxFrameSize()).isEqualTo(DEFAULT_MAX_FRAME_SIZE);
         assertThat(client.peerMaxConcurrentStreams()).isEqualTo(DEFAULT_MAX_CONCURRENT_STREAMS);
@@ -20,13 +20,13 @@ class EndpointNegotiatedLimitsTest {
 
     @Test
     void afterThePeerHelloThePeerLimitsAreWhatThePeerAdvertised() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(7));
-        Endpoint server =
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(7));
+        final Endpoint server =
                 Drive.server(EndpointConfig.defaults().maxFrameSize(20_000).maxConcurrentStreams(3));
-        for (OutboundMessage message : Drive.drainMessages(client)) {
+        for (final OutboundMessage message : Drive.drainMessages(client)) {
             Drive.receive(server, message.bytes());
         }
-        for (OutboundMessage message : Drive.drainMessages(server)) {
+        for (final OutboundMessage message : Drive.drainMessages(server)) {
             Drive.receive(client, message.bytes());
         }
 

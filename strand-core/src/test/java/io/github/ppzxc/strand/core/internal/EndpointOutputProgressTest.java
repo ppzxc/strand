@@ -7,9 +7,9 @@ import org.junit.jupiter.api.Test;
 class EndpointOutputProgressTest {
     @Test
     void partiallyDeliveredRequestIsNotCountedAsFullySentForPeerClose() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final EndpointOutput request = server.nextOutput();
         server.outputProgress(request.id(), 1);
         Drive.receive(server, Frames.close(ErrorCode.NO_ERROR, 2, new byte[0]));
         assertThat(Drive.drainEvents(server))
@@ -22,9 +22,9 @@ class EndpointOutputProgressTest {
 
     @Test
     void cancelledPartiallyWrittenRequestStillCountsOnceFullyDelivered() {
-        Endpoint server = openServer();
-        long ticket = server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final Endpoint server = openServer();
+        final long ticket = server.request(257, new byte[0]);
+        final EndpointOutput request = server.nextOutput();
         server.outputProgress(request.id(), 1);
         server.cancelRequest(ticket);
         Drive.drainEvents(server);
@@ -35,10 +35,10 @@ class EndpointOutputProgressTest {
 
     @Test
     void acknowledgementTimeoutStartsAfterFullOutputDelivery() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
-        EndpointOutput preface = client.nextOutput();
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final EndpointOutput preface = client.nextOutput();
         client.outputProgress(preface.id(), preface.bytes().length);
-        EndpointOutput hello = client.nextOutput();
+        final EndpointOutput hello = client.nextOutput();
         client.outputProgress(hello.id(), 1);
         Drive.advance(client, 6000);
         assertThat(Drive.drainEvents(client)).isEmpty();
@@ -48,7 +48,7 @@ class EndpointOutputProgressTest {
     }
 
     private Endpoint openServer() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
@@ -60,9 +60,9 @@ class EndpointOutputProgressTest {
 
     @Test
     void partialRequestRemainsAheadOfCancellationReset() {
-        Endpoint server = openServer();
-        long ticket = server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final Endpoint server = openServer();
+        final long ticket = server.request(257, new byte[0]);
+        final EndpointOutput request = server.nextOutput();
         server.outputProgress(request.id(), 1);
         server.cancelRequest(ticket);
         assertThat(server.nextOutput().id()).isEqualTo(request.id());
@@ -72,9 +72,9 @@ class EndpointOutputProgressTest {
 
     @Test
     void zeroProgressDoesNotPreventWithdrawal() {
-        Endpoint server = openServer();
-        long ticket = server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final Endpoint server = openServer();
+        final long ticket = server.request(257, new byte[0]);
+        final EndpointOutput request = server.nextOutput();
         server.outputProgress(request.id(), 0);
         server.cancelRequest(ticket);
         assertThat(server.nextOutput()).isNull();
@@ -82,9 +82,9 @@ class EndpointOutputProgressTest {
 
     @Test
     void disconnectBeforeFullDeliveryIsNotProcessed() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final EndpointOutput request = server.nextOutput();
         server.outputProgress(request.id(), 1);
         server.disconnect();
         assertThat(Drive.drainEvents(server))
@@ -95,9 +95,9 @@ class EndpointOutputProgressTest {
 
     @Test
     void disconnectAfterOwnEndWasDecidedIsUnknownExactlyOnce() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final EndpointOutput request = server.nextOutput();
         server.outputProgress(request.id(), 1);
         server.close(ErrorCode.INTERNAL_ERROR);
         server.disconnect();
@@ -108,9 +108,9 @@ class EndpointOutputProgressTest {
 
     @Test
     void disconnectAfterFullDeliveryIsUnknown() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final EndpointOutput request = server.nextOutput();
         server.outputProgress(request.id(), request.bytes().length);
         server.disconnect();
         assertThat(Drive.drainEvents(server))
@@ -120,8 +120,8 @@ class EndpointOutputProgressTest {
 
     @Test
     void zeroProgressKeepsOutputAndFullProgressMovesToNext() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
-        EndpointOutput preface = client.nextOutput();
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final EndpointOutput preface = client.nextOutput();
         assertThat(preface.bytes()).isEqualTo(EndpointTest.bytes("c0de535452300000"));
         client.outputProgress(preface.id(), 0);
         assertThat(client.nextOutput().id()).isEqualTo(preface.id());
@@ -131,8 +131,8 @@ class EndpointOutputProgressTest {
 
     @Test
     void duplicateOrLateRequestCompletionDoesNotProduceASecondResult() {
-        Endpoint server = openServer();
-        long ticket = server.request(257, new byte[0]);
+        final Endpoint server = openServer();
+        final long ticket = server.request(257, new byte[0]);
         Drive.drainMessages(server);
         Drive.receive(server, Frames.response(257, 2, 0));
         assertThat(Drive.drainEvents(server)).extracting(Event::kind).containsExactly(Event.Kind.RESULT);
@@ -145,9 +145,9 @@ class EndpointOutputProgressTest {
 
     @Test
     void staleOutputIdentifierIsRejectedAfterWithdrawal() {
-        Endpoint server = openServer();
-        long ticket = server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final Endpoint server = openServer();
+        final long ticket = server.request(257, new byte[0]);
+        final EndpointOutput request = server.nextOutput();
         server.cancelRequest(ticket);
 
         org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
@@ -156,12 +156,12 @@ class EndpointOutputProgressTest {
 
     @Test
     void higherPriorityOutputBeforeAnyProgressGetsANewIdentifier() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final EndpointOutput request = server.nextOutput();
         server.ping(new byte[] {1, 2, 3, 4, 5, 6, 7, 8});
 
-        EndpointOutput next = server.nextOutput();
+        final EndpointOutput next = server.nextOutput();
 
         assertThat(next.id()).isNotEqualTo(request.id());
         assertThat(next.bytes()[5]).isEqualTo((byte) 2);

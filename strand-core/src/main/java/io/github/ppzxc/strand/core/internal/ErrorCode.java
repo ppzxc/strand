@@ -15,7 +15,7 @@ public final class ErrorCode {
 
     private ErrorCode() {}
 
-    public static boolean isCloseCode(int errorCode) {
+    public static boolean isCloseCode(final int errorCode) {
         switch (errorCode) {
             case NO_ERROR:
             case PROTOCOL_ERROR:
@@ -29,7 +29,7 @@ public final class ErrorCode {
         }
     }
 
-    static long normalizeReceived(long errorCode) {
+    static long normalizeReceived(final long errorCode) {
         return errorCode >= RESERVED_FROM ? INTERNAL_ERROR : errorCode;
     }
 }

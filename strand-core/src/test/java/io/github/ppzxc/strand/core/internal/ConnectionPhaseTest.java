@@ -26,7 +26,7 @@ class ConnectionPhaseTest {
         AUTH_GATE
     }
 
-    private static void apply(Event event, ConnectionPhase phase) {
+    private static void apply(final Event event, final ConnectionPhase phase) {
         if (event == Event.PREFACE) {
             phase.prefaceVerified();
         } else if (event == Event.FIRST_FRAME) {
@@ -40,11 +40,11 @@ class ConnectionPhaseTest {
         }
     }
 
-    private static ConnectionPhase server(Phase target) {
+    private static ConnectionPhase server(final Phase target) {
         return reach(ConnectionPhase.server(), target);
     }
 
-    private static ConnectionPhase client(Phase target) {
+    private static ConnectionPhase client(final Phase target) {
         return reach(ConnectionPhase.client(), target);
     }
 
@@ -54,9 +54,9 @@ class ConnectionPhaseTest {
         };
     }
 
-    private static ConnectionPhase reach(ConnectionPhase phase, Phase target) {
-        Event[] path = {Event.PREFACE, Event.FIRST_FRAME, Event.PEER_HELLO, Event.OWN_HELLO_ACK, Event.AUTH_GATE};
-        for (Event event : path) {
+    private static ConnectionPhase reach(final ConnectionPhase phase, final Phase target) {
+        final Event[] path = {Event.PREFACE, Event.FIRST_FRAME, Event.PEER_HELLO, Event.OWN_HELLO_ACK, Event.AUTH_GATE};
+        for (final Event event : path) {
             if (phase.phase() == target) {
                 break;
             }
@@ -86,9 +86,9 @@ class ConnectionPhaseTest {
 
     @ParameterizedTest
     @MethodSource("transitions")
-    void eventAdvancesOnlyFromItsOwnPhase(Phase from, Event event, Phase to) {
-        for (Phase phase : establishing()) {
-            ConnectionPhase subject = server(phase);
+    void eventAdvancesOnlyFromItsOwnPhase(final Phase from, final Event event, final Phase to) {
+        for (final Phase phase : establishing()) {
+            final ConnectionPhase subject = server(phase);
             if (phase == from) {
                 apply(event, subject);
                 assertThat(subject.phase()).isEqualTo(to);
@@ -101,8 +101,8 @@ class ConnectionPhaseTest {
 
     @Test
     void awaitingQueriesFollowThePhase() {
-        for (Phase phase : establishing()) {
-            ConnectionPhase subject = server(phase);
+        for (final Phase phase : establishing()) {
+            final ConnectionPhase subject = server(phase);
             assertThat(subject.awaitingPreface()).isEqualTo(phase == Phase.PREFACE);
             assertThat(subject.awaitingFirstFrame()).isEqualTo(phase == Phase.FIRST_FRAME);
         }
@@ -110,7 +110,7 @@ class ConnectionPhaseTest {
 
     @ParameterizedTest
     @MethodSource("establishingPhases")
-    void closeAndReservedTypesAreNeverGated(Phase phase) {
+    void closeAndReservedTypesAreNeverGated(final Phase phase) {
         assertThat(server(phase).admit(FrameType.CLOSE, false)).isEqualTo(Admission.ALLOW);
         assertThat(server(phase).admit(RESERVED, false)).isEqualTo(Admission.RESERVED);
         assertThat(server(phase).admit(0, false)).isEqualTo(Admission.RESERVED);
@@ -121,8 +121,8 @@ class ConnectionPhaseTest {
     }
 
     static Stream<Arguments> admissions() {
-        Admission ok = Admission.ALLOW;
-        Admission err = Admission.CONNECTION_ERROR;
+        final Admission ok = Admission.ALLOW;
+        final Admission err = Admission.CONNECTION_ERROR;
         return Stream.of(
                 Arguments.of(Phase.PEER_HELLO, ok, err, err, err, err, err, err),
                 Arguments.of(Phase.OWN_HELLO_ACK, err, ok, err, err, err, err, err),
@@ -133,15 +133,15 @@ class ConnectionPhaseTest {
     @ParameterizedTest
     @MethodSource("admissions")
     void allowedTypesPerPhase(
-            Phase phase,
-            Admission hello,
-            Admission helloAck,
-            Admission auth,
-            Admission authAck,
-            Admission ping,
-            Admission reset,
-            Admission application) {
-        for (ConnectionPhase subject : new ConnectionPhase[] {server(phase), client(phase)}) {
+            final Phase phase,
+            final Admission hello,
+            final Admission helloAck,
+            final Admission auth,
+            final Admission authAck,
+            final Admission ping,
+            final Admission reset,
+            final Admission application) {
+        for (final ConnectionPhase subject : new ConnectionPhase[] {server(phase), client(phase)}) {
             assertThat(subject.admit(FrameType.HELLO, false)).isEqualTo(hello);
             assertThat(subject.admit(FrameType.HELLO, true)).isEqualTo(helloAck);
             assertThat(subject.admit(FrameType.PING, false)).isEqualTo(ping);
@@ -168,8 +168,8 @@ class ConnectionPhaseTest {
 
     @Test
     void preEstablishedPhasesAdmitNothingElse() {
-        for (Phase phase : new Phase[] {Phase.PREFACE, Phase.FIRST_FRAME}) {
-            ConnectionPhase subject = server(phase);
+        for (final Phase phase : new Phase[] {Phase.PREFACE, Phase.FIRST_FRAME}) {
+            final ConnectionPhase subject = server(phase);
             assertThat(subject.admit(FrameType.HELLO, false)).isEqualTo(Admission.CONNECTION_ERROR);
             assertThat(subject.admit(FrameType.PING, false)).isEqualTo(Admission.CONNECTION_ERROR);
             assertThat(subject.admit(APP, false)).isEqualTo(Admission.CONNECTION_ERROR);
@@ -178,9 +178,9 @@ class ConnectionPhaseTest {
 
     @Test
     void sendsAreDeferredAndIdlePingSuppressedUntilTheGateOpens() {
-        for (Phase phase : establishing()) {
-            boolean open = phase == Phase.OPEN;
-            ApplicationSend expected = open ? ApplicationSend.NOW : ApplicationSend.DEFER;
+        for (final Phase phase : establishing()) {
+            final boolean open = phase == Phase.OPEN;
+            final ApplicationSend expected = open ? ApplicationSend.NOW : ApplicationSend.DEFER;
             assertThat(server(phase).applicationSend()).isEqualTo(expected);
             if (phase != Phase.PREFACE) {
                 assertThat(client(phase).applicationSend()).isEqualTo(expected);
@@ -195,49 +195,49 @@ class ConnectionPhaseTest {
     private enum CloseEvent {
         CLOSE_SENT_NO_ERROR {
             @Override
-            void apply(ConnectionPhase p) {
+            void apply(final ConnectionPhase p) {
                 p.closeSent(NO_ERROR);
             }
         },
         CLOSE_SENT_ERROR {
             @Override
-            void apply(ConnectionPhase p) {
+            void apply(final ConnectionPhase p) {
                 p.closeSent(ERROR);
             }
         },
         CLOSE_RECEIVED_NO_ERROR {
             @Override
-            void apply(ConnectionPhase p) {
+            void apply(final ConnectionPhase p) {
                 p.closeReceived(NO_ERROR);
             }
         },
         CLOSE_RECEIVED_ERROR {
             @Override
-            void apply(ConnectionPhase p) {
+            void apply(final ConnectionPhase p) {
                 p.closeReceived(ERROR);
             }
         },
         CONNECTION_FAILED {
             @Override
-            void apply(ConnectionPhase p) {
+            void apply(final ConnectionPhase p) {
                 p.connectionFailed();
             }
         },
         DISCONNECTED {
             @Override
-            void apply(ConnectionPhase p) {
+            void apply(final ConnectionPhase p) {
                 p.transportDisconnected();
             }
         },
         PENDING_STREAMS_ZERO {
             @Override
-            void apply(ConnectionPhase p) {
+            void apply(final ConnectionPhase p) {
                 p.pendingStreamsReachedZero();
             }
         },
         TRANSPORT_CLOSED {
             @Override
-            void apply(ConnectionPhase p) {
+            void apply(final ConnectionPhase p) {
                 p.transportClosed();
             }
         };
@@ -245,22 +245,22 @@ class ConnectionPhaseTest {
         abstract void apply(ConnectionPhase p);
     }
 
-    private static ConnectionPhase closing(Phase established) {
-        ConnectionPhase subject = server(established);
+    private static ConnectionPhase closing(final Phase established) {
+        final ConnectionPhase subject = server(established);
         subject.closeSent(NO_ERROR);
         return subject;
     }
 
-    private static ConnectionPhase ended(Phase established) {
-        ConnectionPhase subject = server(established);
+    private static ConnectionPhase ended(final Phase established) {
+        final ConnectionPhase subject = server(established);
         subject.connectionFailed();
         subject.transportClosed();
         return subject;
     }
 
     static Stream<Arguments> closeTransitions() {
-        Phase closing = Phase.CLOSING;
-        Phase closed = Phase.CLOSED;
+        final Phase closing = Phase.CLOSING;
+        final Phase closed = Phase.CLOSED;
 
         return Stream.of(
                 Arguments.of(CloseEvent.CLOSE_SENT_NO_ERROR, closing, false),
@@ -275,8 +275,8 @@ class ConnectionPhaseTest {
 
     @ParameterizedTest
     @MethodSource("closeTransitions")
-    void closeEventFromOpen(CloseEvent event, Phase next, boolean due) {
-        ConnectionPhase subject = server(Phase.OPEN);
+    void closeEventFromOpen(final CloseEvent event, final Phase next, final boolean due) {
+        final ConnectionPhase subject = server(Phase.OPEN);
         event.apply(subject);
         assertThat(subject.phase()).isEqualTo(next);
         assertThat(subject.shouldCloseTransport()).isEqualTo(due);
@@ -284,11 +284,11 @@ class ConnectionPhaseTest {
 
     @ParameterizedTest
     @MethodSource("establishingPhases")
-    void closeExchangeIsPossibleInEveryEstablishingPhase(Phase established) {
-        ConnectionPhase[] subjects = established == Phase.PREFACE
+    void closeExchangeIsPossibleInEveryEstablishingPhase(final Phase established) {
+        final ConnectionPhase[] subjects = established == Phase.PREFACE
                 ? new ConnectionPhase[] {server(established)}
                 : new ConnectionPhase[] {server(established), client(established)};
-        for (ConnectionPhase subject : subjects) {
+        for (final ConnectionPhase subject : subjects) {
             subject.closeReceived(NO_ERROR);
             assertThat(subject.phase()).isEqualTo(Phase.CLOSING);
             assertThat(subject.closeExchanged()).isTrue();
@@ -297,11 +297,11 @@ class ConnectionPhaseTest {
 
     @ParameterizedTest
     @MethodSource("establishingPhases")
-    void closingKeepsAdmittingFramesByEstablishment(Phase established) {
-        ConnectionPhase open = server(established);
-        ConnectionPhase closing = closing(established);
-        for (int type : new int[] {FrameType.HELLO, FrameType.AUTH, FrameType.PING, FrameType.RESET, APP}) {
-            for (boolean ack : new boolean[] {false, true}) {
+    void closingKeepsAdmittingFramesByEstablishment(final Phase established) {
+        final ConnectionPhase open = server(established);
+        final ConnectionPhase closing = closing(established);
+        for (final int type : new int[] {FrameType.HELLO, FrameType.AUTH, FrameType.PING, FrameType.RESET, APP}) {
+            for (final boolean ack : new boolean[] {false, true}) {
                 assertThat(closing.admit(type, ack)).isEqualTo(open.admit(type, ack));
             }
         }
@@ -313,7 +313,7 @@ class ConnectionPhaseTest {
 
     @Test
     void closingContinuesEstablishmentEvents() {
-        ConnectionPhase subject = closing(Phase.PEER_HELLO);
+        final ConnectionPhase subject = closing(Phase.PEER_HELLO);
         subject.peerHelloAcked();
         subject.ownHelloAckReceived();
         subject.authGatePassed();
@@ -323,8 +323,8 @@ class ConnectionPhaseTest {
 
     @ParameterizedTest
     @MethodSource("secondCloses")
-    void onlyTheFirstReceivedCloseIsFirst(long first, long second) {
-        ConnectionPhase subject = server(Phase.OPEN);
+    void onlyTheFirstReceivedCloseIsFirst(final long first, final long second) {
+        final ConnectionPhase subject = server(Phase.OPEN);
         assertThat(subject.closeReceived(first)).isTrue();
         assertThat(subject.closeReceived(second)).isFalse();
     }
@@ -339,7 +339,7 @@ class ConnectionPhaseTest {
 
     @Test
     void malformedCloseIsNotTheFirstClose() {
-        ConnectionPhase subject = server(Phase.OPEN);
+        final ConnectionPhase subject = server(Phase.OPEN);
         subject.connectionFailed();
         assertThat(subject.closeExchanged()).isTrue();
         assertThat(subject.closeReceived(NO_ERROR)).isTrue();
@@ -347,14 +347,14 @@ class ConnectionPhaseTest {
 
     @Test
     void sentCloseDoesNotCountAsReceived() {
-        ConnectionPhase subject = closing(Phase.OPEN);
+        final ConnectionPhase subject = closing(Phase.OPEN);
         assertThat(subject.closeReceived(NO_ERROR)).isTrue();
         assertThat(subject.closeReceived(NO_ERROR)).isFalse();
     }
 
     @Test
     void errorCloseWhileClosingClosesAtOnce() {
-        ConnectionPhase subject = closing(Phase.OPEN);
+        final ConnectionPhase subject = closing(Phase.OPEN);
         assertThat(subject.shouldCloseTransport()).isFalse();
         subject.closeReceived(ERROR);
         assertThat(subject.shouldCloseTransport()).isTrue();
@@ -362,7 +362,7 @@ class ConnectionPhaseTest {
 
     @Test
     void closingEndsNormallyWhenNoStreamsRemainOrIsAborted() {
-        ConnectionPhase subject = closing(Phase.OPEN);
+        final ConnectionPhase subject = closing(Phase.OPEN);
         subject.pendingStreamsReachedZero();
         assertThat(subject.phase()).isEqualTo(Phase.CLOSING);
         assertThat(subject.shouldCloseTransport()).isTrue();
@@ -372,15 +372,15 @@ class ConnectionPhaseTest {
     @EnumSource(
             value = CloseEvent.class,
             names = {"CONNECTION_FAILED", "DISCONNECTED", "CLOSE_RECEIVED_ERROR"})
-    void failureWhileClosingIsNotANormalEnd(CloseEvent event) {
-        ConnectionPhase subject = closing(Phase.OPEN);
+    void failureWhileClosingIsNotANormalEnd(final CloseEvent event) {
+        final ConnectionPhase subject = closing(Phase.OPEN);
         event.apply(subject);
         assertThat(subject.shouldCloseTransport()).isTrue();
     }
 
     @Test
     void errorEndStaysErrorEnd() {
-        ConnectionPhase subject = server(Phase.OPEN);
+        final ConnectionPhase subject = server(Phase.OPEN);
         subject.connectionFailed();
         subject.closeReceived(NO_ERROR);
     }
@@ -395,8 +395,8 @@ class ConnectionPhaseTest {
 
     @ParameterizedTest
     @EnumSource(CloseEvent.class)
-    void endedConnectionIgnoresEveryEvent(CloseEvent event) {
-        ConnectionPhase subject = ended(Phase.OPEN);
+    void endedConnectionIgnoresEveryEvent(final CloseEvent event) {
+        final ConnectionPhase subject = ended(Phase.OPEN);
         event.apply(subject);
         assertThat(subject.phase()).isEqualTo(Phase.CLOSED);
         assertThat(subject.isEnded()).isTrue();
@@ -406,11 +406,11 @@ class ConnectionPhaseTest {
 
     @ParameterizedTest
     @MethodSource("establishingPhases")
-    void endedConnectionSendsNothing(Phase established) {
-        ConnectionPhase subject = ended(established);
+    void endedConnectionSendsNothing(final Phase established) {
+        final ConnectionPhase subject = ended(established);
         assertThat(subject.mayIdlePing()).isFalse();
         assertThat(subject.applicationSend()).isEqualTo(ApplicationSend.REFUSE);
-        for (int type :
+        for (final int type :
                 new int[] {FrameType.CLOSE, FrameType.HELLO, FrameType.AUTH, FrameType.PING, FrameType.RESET, APP}) {
             assertThatThrownBy(() -> subject.admit(type, false)).isInstanceOf(IllegalStateException.class);
         }
@@ -418,7 +418,7 @@ class ConnectionPhaseTest {
 
     @Test
     void disconnectAfterDrainedIsNotANormalEnd() {
-        ConnectionPhase subject = closing(Phase.OPEN);
+        final ConnectionPhase subject = closing(Phase.OPEN);
         subject.pendingStreamsReachedZero();
         subject.transportDisconnected();
         assertThat(subject.shouldCloseTransport()).isTrue();
@@ -428,8 +428,8 @@ class ConnectionPhaseTest {
     @EnumSource(
             value = CloseEvent.class,
             names = {"CLOSE_SENT_NO_ERROR", "CLOSE_RECEIVED_NO_ERROR", "CLOSE_SENT_ERROR", "CONNECTION_FAILED"})
-    void closeExchangeAfterDisconnectMovesToClosingAsAnError(CloseEvent event) {
-        ConnectionPhase subject = server(Phase.OPEN);
+    void closeExchangeAfterDisconnectMovesToClosingAsAnError(final CloseEvent event) {
+        final ConnectionPhase subject = server(Phase.OPEN);
         subject.transportDisconnected();
         event.apply(subject);
         assertThat(subject.phase()).isEqualTo(Phase.CLOSING);
@@ -439,12 +439,12 @@ class ConnectionPhaseTest {
 
     @Test
     void repeatedDisconnectIsIdempotentAndFailedStaysFailed() {
-        ConnectionPhase subject = server(Phase.OPEN);
+        final ConnectionPhase subject = server(Phase.OPEN);
         subject.transportDisconnected();
         subject.transportDisconnected();
         assertThat(subject.closeExchanged()).isFalse();
         assertThat(subject.phase()).isEqualTo(Phase.OPEN);
-        ConnectionPhase failed = closing(Phase.OPEN);
+        final ConnectionPhase failed = closing(Phase.OPEN);
         failed.connectionFailed();
         failed.pendingStreamsReachedZero();
         failed.transportDisconnected();
@@ -454,7 +454,7 @@ class ConnectionPhaseTest {
 
     @Test
     void pendingStreamsZeroDoesNotMakeADisconnectNormal() {
-        ConnectionPhase disconnected = server(Phase.OPEN);
+        final ConnectionPhase disconnected = server(Phase.OPEN);
         disconnected.transportDisconnected();
         disconnected.pendingStreamsReachedZero();
         assertThat(disconnected.closeExchanged()).isFalse();

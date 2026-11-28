@@ -19,28 +19,28 @@ class EndpointEndedConnectionTest {
     private static final String PREFACE = "c0de535452300000";
     private static final byte[] PING_PAYLOAD = new byte[] {1, 2, 3, 4, 5, 6, 7, 8};
 
-    private static byte[] bytes(String hex) {
+    private static byte[] bytes(final String hex) {
         return EndpointTest.bytes(hex);
     }
 
     private static Endpoint openClient() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.receive(client, bytes(AUTH_ACK));
         return client;
     }
 
-    private static Endpoint serverAwaitingAuth(EndpointConfig config) {
-        Endpoint server = Drive.server(config);
+    private static Endpoint serverAwaitingAuth(final EndpointConfig config) {
+        final Endpoint server = Drive.server(config);
         Drive.receive(server, bytes(PREFACE));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         return server;
     }
 
-    private static Endpoint openServer(EndpointConfig config) {
-        Endpoint server = serverAwaitingAuth(config);
+    private static Endpoint openServer(final EndpointConfig config) {
+        final Endpoint server = serverAwaitingAuth(config);
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
         return server;
     }
@@ -49,68 +49,69 @@ class EndpointEndedConnectionTest {
         return openServer(EndpointConfig.defaults());
     }
 
-    private static void receiveUnit(Endpoint endpoint, byte[] unit) {
+    private static void receiveUnit(final Endpoint endpoint, final byte[] unit) {
         endpoint.receiveUnit(unit, 0, unit.length, EndpointDriver.ROOMY);
     }
 
     private static Endpoint openUnitInputClient() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         receiveUnit(client, bytes(HELLO));
         receiveUnit(client, bytes(HELLO_ACK));
         receiveUnit(client, bytes(AUTH_ACK));
         return client;
     }
 
-    private static Endpoint settle(Endpoint endpoint) {
+    private static Endpoint settle(final Endpoint endpoint) {
         Drive.drainMessages(endpoint);
         Drive.drainEvents(endpoint);
         return endpoint;
     }
 
     private static Map<String, Endpoint> endedClients() {
-        Map<String, Endpoint> ended = new LinkedHashMap<>();
-        Endpoint beforeHello = Endpoint.client(EndpointConfig.defaults());
+        final Map<String, Endpoint> ended = new LinkedHashMap<>();
+        final Endpoint beforeHello = Endpoint.client(EndpointConfig.defaults());
         beforeHello.disconnect();
         ended.put("연결 직후 끊김", beforeHello);
-        Endpoint beforeAuth = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint beforeAuth = Endpoint.client(EndpointConfig.defaults());
         Drive.receive(beforeAuth, bytes(HELLO));
         Drive.receive(beforeAuth, bytes(HELLO_ACK));
         beforeAuth.disconnect();
         ended.put("AUTH 관문 전 끊김", beforeAuth);
-        Endpoint disconnected = openClient();
+        final Endpoint disconnected = openClient();
         disconnected.disconnect();
         ended.put("열림에서 끊김", disconnected);
-        Endpoint errorClosed = openClient();
+        final Endpoint errorClosed = openClient();
         errorClosed.close(ErrorCode.PROTOCOL_ERROR);
         ended.put("오류 CLOSE로 닫음", errorClosed);
-        Endpoint normallyClosed = openClient();
+        final Endpoint normallyClosed = openClient();
         normallyClosed.close(ErrorCode.NO_ERROR);
         ended.put("NO_ERROR CLOSE로 닫음", normallyClosed);
-        Endpoint badFrame = openClient();
+        final Endpoint badFrame = openClient();
         Drive.receive(badFrame, bytes("0000000f0004" + "00000000000000000000000000"));
         ended.put("연결 오류로 닫음", badFrame);
         return ended;
     }
 
     private static Map<String, Endpoint> endedServers() {
-        Map<String, Endpoint> ended = new LinkedHashMap<>();
-        EndpointConfig timed = EndpointConfig.defaults().ackTimeoutMs(1000).authTimeoutMs(1000);
-        Endpoint awaitingAuth = serverAwaitingAuth(timed);
+        final Map<String, Endpoint> ended = new LinkedHashMap<>();
+        final EndpointConfig timed =
+                EndpointConfig.defaults().ackTimeoutMs(1000).authTimeoutMs(1000);
+        final Endpoint awaitingAuth = serverAwaitingAuth(timed);
         awaitingAuth.disconnect();
         ended.put("서버 AUTH 대기 중 끊김", awaitingAuth);
-        Endpoint authExpiryPending = serverAwaitingAuth(timed);
+        final Endpoint authExpiryPending = serverAwaitingAuth(timed);
         authExpiryPending.close(ErrorCode.PROTOCOL_ERROR);
         ended.put("서버 AUTH 대기 중 오류 CLOSE로 닫음", authExpiryPending);
-        EndpointConfig idle = EndpointConfig.defaults().ackTimeoutMs(1000).idleIntervalMs(500);
-        Endpoint pingOutstanding = openServer(idle);
+        final EndpointConfig idle = EndpointConfig.defaults().ackTimeoutMs(1000).idleIntervalMs(500);
+        final Endpoint pingOutstanding = openServer(idle);
         Drive.advance(pingOutstanding, 600);
         pingOutstanding.disconnect();
         ended.put("서버 PING 확인 대기 중 끊김", pingOutstanding);
-        Endpoint pingOutstandingClosed = openServer(idle);
+        final Endpoint pingOutstandingClosed = openServer(idle);
         Drive.advance(pingOutstandingClosed, 600);
         pingOutstandingClosed.close(ErrorCode.NO_ERROR);
         ended.put("서버 PING 확인 대기 중 NO_ERROR CLOSE로 닫음", pingOutstandingClosed);
-        Endpoint pendingResponse = openServer();
+        final Endpoint pendingResponse = openServer();
         Drive.receive(pendingResponse, Frames.request(257, 1, new byte[0]));
         pendingResponse.disconnect();
         ended.put("서버 응답 대기 중 끊김", pendingResponse);
@@ -118,13 +119,13 @@ class EndpointEndedConnectionTest {
     }
 
     private static Map<String, Endpoint> endedEndpoints() {
-        Map<String, Endpoint> ended = new LinkedHashMap<>(endedClients());
+        final Map<String, Endpoint> ended = new LinkedHashMap<>(endedClients());
         ended.putAll(endedServers());
         ended.values().forEach(EndpointEndedConnectionTest::settle);
         return ended;
     }
 
-    private static void forEachEnded(Consumer<Endpoint> check) {
+    private static void forEachEnded(final Consumer<Endpoint> check) {
         endedEndpoints().forEach((name, endpoint) -> {
             try {
                 check.accept(endpoint);
@@ -134,7 +135,7 @@ class EndpointEndedConnectionTest {
         });
     }
 
-    private static void assertSilent(Endpoint endpoint) {
+    private static void assertSilent(final Endpoint endpoint) {
         assertThat(Drive.drainMessages(endpoint)).isEmpty();
         assertThat(Drive.drainEvents(endpoint)).isEmpty();
     }
@@ -153,7 +154,7 @@ class EndpointEndedConnectionTest {
 
     @Test
     void receivedUnitInputsAreIgnored() {
-        Endpoint ended = settle(openUnitInputClient());
+        final Endpoint ended = settle(openUnitInputClient());
         ended.disconnect();
         settle(ended);
 
@@ -176,14 +177,14 @@ class EndpointEndedConnectionTest {
     @Test
     void requestFailsLocallyWithAnUnavailableResultAndUsesATicket() {
         forEachEnded(endpoint -> {
-            long first = endpoint.request(257, new byte[] {1});
-            long second = endpoint.request(257, new byte[0], 100);
+            final long first = endpoint.request(257, new byte[] {1});
+            final long second = endpoint.request(257, new byte[0], 100);
 
             assertThat(second).isEqualTo(first + 1);
             assertThat(Drive.drainMessages(endpoint)).isEmpty();
-            List<Event> events = Drive.drainEvents(endpoint);
+            final List<Event> events = Drive.drainEvents(endpoint);
             assertThat(events).hasSize(2);
-            for (Event event : events) {
+            for (final Event event : events) {
                 assertThat(event.kind()).isEqualTo(Event.Kind.RESULT);
                 assertThat(event.streamId()).isZero();
                 assertThat(event.status()).isEqualTo(Status.UNAVAILABLE);
@@ -196,7 +197,7 @@ class EndpointEndedConnectionTest {
 
     @Test
     void requestTooLargeForThePeerStillFailsLocallyOnAnEndedConnection() {
-        Endpoint ended = settle(openClient());
+        final Endpoint ended = settle(openClient());
         ended.disconnect();
         settle(ended);
 
@@ -219,8 +220,8 @@ class EndpointEndedConnectionTest {
 
     @Test
     void requestsPendingBeforeTheEndAreNotCancelledAgain() {
-        Endpoint client = openClient();
-        long numbered = client.request(257, new byte[0]);
+        final Endpoint client = openClient();
+        final long numbered = client.request(257, new byte[0]);
         Drive.drainMessages(client);
         Drive.drainEvents(client);
         client.disconnect();
@@ -234,7 +235,7 @@ class EndpointEndedConnectionTest {
 
     @Test
     void respondingToAPeerRequestIsIgnored() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         Drive.receive(server, Frames.request(257, 1, new byte[0]));
         settle(server);
         server.disconnect();
@@ -282,8 +283,8 @@ class EndpointEndedConnectionTest {
 
     @Test
     void anEndedConnectionStaysEndedAfterEveryCallTogether() {
-        List<Endpoint> ended = new ArrayList<>(endedEndpoints().values());
-        for (Endpoint endpoint : ended) {
+        final List<Endpoint> ended = new ArrayList<>(endedEndpoints().values());
+        for (final Endpoint endpoint : ended) {
             endpoint.request(257, new byte[0]);
             Drive.drainEvents(endpoint);
             endpoint.close(ErrorCode.NO_ERROR);
@@ -293,9 +294,9 @@ class EndpointEndedConnectionTest {
         }
     }
 
-    private static Endpoint serverEndedInsideAuthCallback(AuthAction onCallback) {
-        AtomicReference<Endpoint> self = new AtomicReference<>();
-        Endpoint server = Drive.server(EndpointConfig.defaults(), (mechanism, credentials) -> {
+    private static Endpoint serverEndedInsideAuthCallback(final AuthAction onCallback) {
+        final AtomicReference<Endpoint> self = new AtomicReference<>();
+        final Endpoint server = Drive.server(EndpointConfig.defaults(), (mechanism, credentials) -> {
             self.get().disconnect();
             return onCallback.decide();
         });
@@ -316,8 +317,8 @@ class EndpointEndedConnectionTest {
 
     @Test
     void authDecisionAfterTheConnectionEndedInsideTheCallbackQueuesNoFrames() {
-        for (AuthDecision decision : AuthDecision.values()) {
-            Endpoint server = serverEndedInsideAuthCallback(() -> decision);
+        for (final AuthDecision decision : AuthDecision.values()) {
+            final Endpoint server = serverEndedInsideAuthCallback(() -> decision);
 
             assertThat(Drive.drainMessages(server)).as(decision.name()).isEmpty();
             assertThat(Drive.drainEvents(server))
@@ -329,21 +330,21 @@ class EndpointEndedConnectionTest {
 
     @Test
     void authenticatorThrowingAfterTheConnectionEndedQueuesNoFramesAndNoSecondClosed() {
-        Endpoint server = serverEndedInsideAuthCallback(() -> {
+        final Endpoint server = serverEndedInsideAuthCallback(() -> {
             throw new IllegalStateException("late");
         });
 
         assertThat(Drive.drainMessages(server)).isEmpty();
-        List<Event> events = Drive.drainEvents(server);
+        final List<Event> events = Drive.drainEvents(server);
         assertThat(events).extracting(Event::kind).containsExactly(Event.Kind.CLOSED);
     }
 
     @Test
     void closingInsideTheAuthCallbackEndsTheConnectionSoNoAuthAckFollowsTheClose() {
 
-        for (int code : new int[] {ErrorCode.NO_ERROR, ErrorCode.PROTOCOL_ERROR}) {
-            AtomicReference<Endpoint> self = new AtomicReference<>();
-            Endpoint server = Drive.server(EndpointConfig.defaults(), (mechanism, credentials) -> {
+        for (final int code : new int[] {ErrorCode.NO_ERROR, ErrorCode.PROTOCOL_ERROR}) {
+            final AtomicReference<Endpoint> self = new AtomicReference<>();
+            final Endpoint server = Drive.server(EndpointConfig.defaults(), (mechanism, credentials) -> {
                 self.get().close(code);
                 return AuthDecision.PASS;
             });
@@ -363,8 +364,8 @@ class EndpointEndedConnectionTest {
 
     @Test
     void endingClearsAWrittenRequestFromTheLedger() {
-        Endpoint client = settle(openClient());
-        long written = client.request(257, new byte[0]);
+        final Endpoint client = settle(openClient());
+        final long written = client.request(257, new byte[0]);
         Drive.drainMessages(client);
         assertThat(client.openStreamCount()).isEqualTo(1);
         assertThat(client.requestState(written)).isNotNull();
@@ -381,8 +382,8 @@ class EndpointEndedConnectionTest {
 
     @Test
     void endingClearsAnUnwrittenRequestFromTheLedger() {
-        Endpoint client = settle(openClient());
-        long numbered = client.request(257, new byte[0]);
+        final Endpoint client = settle(openClient());
+        final long numbered = client.request(257, new byte[0]);
         assertThat(client.openStreamCount()).isEqualTo(1);
         assertThat(client.requestState(numbered)).isNotNull();
         client.disconnect();
@@ -396,7 +397,7 @@ class EndpointEndedConnectionTest {
 
     @Test
     void endingClearsThePeerPendingStreamsWithoutRefusingThem() {
-        Endpoint server = settle(openServer());
+        final Endpoint server = settle(openServer());
         Drive.receive(server, Frames.request(257, 1, new byte[0]));
         Drive.receive(server, Frames.request(257, 3, new byte[0]));
         Drive.drainEvents(server);

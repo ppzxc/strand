@@ -15,12 +15,12 @@ class EndpointCloseReasonTest {
     private static final String PREFACE = "c0de535452300000";
     private static final String BAD_FRAME = "0000000f0004" + "00000000000000000000000000";
 
-    private static byte[] bytes(String hex) {
+    private static byte[] bytes(final String hex) {
         return EndpointTest.bytes(hex);
     }
 
     private static Endpoint openServer() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
         Drive.receive(server, bytes(PREFACE));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
@@ -31,7 +31,7 @@ class EndpointCloseReasonTest {
     }
 
     private static Endpoint openClient() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.receive(client, bytes(AUTH_ACK));
@@ -40,20 +40,20 @@ class EndpointCloseReasonTest {
         return client;
     }
 
-    private static Event closedEvent(Endpoint endpoint) {
-        List<Event> events = Drive.drainEvents(endpoint);
-        Event closed = events.get(events.size() - 1);
+    private static Event closedEvent(final Endpoint endpoint) {
+        final List<Event> events = Drive.drainEvents(endpoint);
+        final Event closed = events.get(events.size() - 1);
         assertThat(closed.kind()).isEqualTo(Event.Kind.CLOSED);
         return closed;
     }
 
-    private static CloseReason closedReason(Endpoint endpoint) {
+    private static CloseReason closedReason(final Endpoint endpoint) {
         return closedEvent(endpoint).closeReason().orElseThrow(AssertionError::new);
     }
 
     @Test
     void applicationCanAttachUtf8ReasonToClose() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
 
         server.close(ErrorCode.NO_ERROR, "hi");
 
@@ -63,7 +63,7 @@ class EndpointCloseReasonTest {
 
     @Test
     void closeRejectsANullReasonBeforeChangingConnectionState() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
 
         assertThatThrownBy(() -> server.close(ErrorCode.NO_ERROR, null)).isInstanceOf(NullPointerException.class);
         assertThat(Drive.drainMessages(server)).isEmpty();
@@ -72,7 +72,7 @@ class EndpointCloseReasonTest {
 
     @Test
     void closeRejectsANullReasonEvenAfterClosingStarted() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.close(ErrorCode.NO_ERROR, "first");
         Drive.drainMessages(server);
         Drive.drainEvents(server);
@@ -84,13 +84,13 @@ class EndpointCloseReasonTest {
 
     @Test
     void closeReasonIsTruncatedAtTheFrameLimitOnAValidUtf8Boundary() {
-        Endpoint server = openServer();
-        StringBuilder reason = new StringBuilder();
+        final Endpoint server = openServer();
+        final StringBuilder reason = new StringBuilder();
         for (int i = 0; i < 21_836; i++) reason.append("가");
 
         server.close(ErrorCode.NO_ERROR, reason.toString());
 
-        byte[] frame = Drive.drainMessages(server).get(0).bytes();
+        final byte[] frame = Drive.drainMessages(server).get(0).bytes();
         assertThat(frame).hasSize(65_534);
         assertThat(EndpointTest.hex(java.util.Arrays.copyOfRange(frame, frame.length - 3, frame.length)))
                 .isEqualTo("eab080");
@@ -98,9 +98,9 @@ class EndpointCloseReasonTest {
 
     @Test
     void closeReasonPreservesValuesBelowAndExactlyAtTheNegotiatedLimit() {
-        for (int reasonBytes : new int[] {65_503, 65_504}) {
-            Endpoint server = openServer();
-            StringBuilder reason = new StringBuilder();
+        for (final int reasonBytes : new int[] {65_503, 65_504}) {
+            final Endpoint server = openServer();
+            final StringBuilder reason = new StringBuilder();
             for (int i = 0; i < reasonBytes; i++) reason.append('a');
 
             server.close(ErrorCode.NO_ERROR, reason.toString());
@@ -111,10 +111,10 @@ class EndpointCloseReasonTest {
 
     @Test
     void closeBeforePeerHelloUsesTheSixteenKiBFrameLimit() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
         Drive.receive(server, bytes(PREFACE));
         Drive.drainMessages(server);
-        StringBuilder reason = new StringBuilder();
+        final StringBuilder reason = new StringBuilder();
         for (int i = 0; i < 20_000; i++) reason.append('x');
 
         server.close(ErrorCode.NO_ERROR, reason.toString());
@@ -122,7 +122,8 @@ class EndpointCloseReasonTest {
         assertThat(Drive.drainMessages(server).get(0).bytes()).hasSize(16_384);
     }
 
-    private static void assertErrorClose(CloseReason reason, int errorCode, CloseReason.Sender sender) {
+    private static void assertErrorClose(
+            final CloseReason reason, final int errorCode, final CloseReason.Sender sender) {
         assertThat(reason.kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
         assertThat(reason.errorCode()).isEqualTo(errorCode);
         assertThat(reason.sender()).contains(sender);
@@ -130,11 +131,11 @@ class EndpointCloseReasonTest {
 
     @Test
     void localNoErrorCloseEndsAsCloseSentByMe() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
 
         server.close(ErrorCode.NO_ERROR);
 
-        CloseReason reason = closedReason(server);
+        final CloseReason reason = closedReason(server);
         assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
         assertThat(reason.errorCode()).isEqualTo(ErrorCode.NO_ERROR);
         assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
@@ -142,23 +143,23 @@ class EndpointCloseReasonTest {
 
     @Test
     void peerNoErrorCloseEndsAsCloseSentByThePeer() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
 
         Drive.receive(server, Frames.close(ErrorCode.NO_ERROR, 0));
 
-        CloseReason reason = closedReason(server);
+        final CloseReason reason = closedReason(server);
         assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
         assertThat(reason.sender()).contains(CloseReason.Sender.PEER);
     }
 
     @Test
     void closeAfterStreamsDrainKeepsTheSenderOfTheFirstClose() {
-        Endpoint client = openClient();
+        final Endpoint client = openClient();
         client.request(257, new byte[0]);
         client.close(ErrorCode.NO_ERROR);
         client.abortClosing();
 
-        CloseReason reason = closedReason(client);
+        final CloseReason reason = closedReason(client);
 
         assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
         assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
@@ -166,7 +167,7 @@ class EndpointCloseReasonTest {
 
     @Test
     void localErrorCloseCarriesItsErrorCode() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
 
         server.close(ErrorCode.UNRESPONSIVE);
 
@@ -175,7 +176,7 @@ class EndpointCloseReasonTest {
 
     @Test
     void peerErrorCloseCarriesItsErrorCode() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
 
         Drive.receive(server, Frames.close(ErrorCode.EXCESSIVE_USE, 0));
 
@@ -184,7 +185,7 @@ class EndpointCloseReasonTest {
 
     @Test
     void peerErrorCloseDuringClosingReplacesTheNormalClose() {
-        Endpoint client = openClient();
+        final Endpoint client = openClient();
         client.request(257, new byte[0]);
         client.close(ErrorCode.NO_ERROR);
         Drive.drainEvents(client);
@@ -196,7 +197,7 @@ class EndpointCloseReasonTest {
 
     @Test
     void connectionErrorEndsAsProtocolErrorCloseSentByMe() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
 
         Drive.receive(server, bytes(BAD_FRAME));
 
@@ -205,42 +206,42 @@ class EndpointCloseReasonTest {
 
     @Test
     void connectionErrorWithoutAnySentCloseStillReportsAnErrorClose() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
 
         Drive.receive(server, bytes("0000000000000000"));
 
-        CloseReason reason = closedReason(server);
+        final CloseReason reason = closedReason(server);
         assertThat(reason.kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
         assertThat(reason.errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
     @Test
     void authenticatorRejectionEndsAsErrorCloseWithoutALocalCause() {
-        Endpoint server = Drive.server(EndpointConfig.defaults(), (m, c) -> AuthDecision.REJECT);
+        final Endpoint server = Drive.server(EndpointConfig.defaults(), (m, c) -> AuthDecision.REJECT);
         Drive.receive(server, bytes(PREFACE));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
 
-        Event closed = closedEvent(server);
+        final Event closed = closedEvent(server);
 
         assertErrorClose(closed.closeReason().get(), ErrorCode.UNAUTHENTICATED, CloseReason.Sender.LOCAL);
     }
 
     @Test
     void disconnectWithoutCloseEndsAsDisconnected() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
 
         server.disconnect();
 
-        CloseReason reason = closedReason(server);
+        final CloseReason reason = closedReason(server);
         assertThat(reason.kind()).isEqualTo(CloseReason.Kind.DISCONNECTED);
         assertThat(reason.sender()).isEmpty();
     }
 
     @Test
     void disconnectBeforeTheAuthGateEndsAsDisconnected() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
 
@@ -251,7 +252,7 @@ class EndpointCloseReasonTest {
 
     @Test
     void disconnectWhileClosingEndsAsDisconnected() {
-        Endpoint client = openClient();
+        final Endpoint client = openClient();
         client.request(257, new byte[0]);
         client.close(ErrorCode.NO_ERROR);
         Drive.drainEvents(client);
@@ -263,8 +264,9 @@ class EndpointCloseReasonTest {
 
     @Test
     void ackTimeoutWhileClosingReportsTheActualErrorCodeSentByMe() {
-        EndpointConfig config = EndpointConfig.defaults().ackTimeoutMs(1000).idleIntervalMs(500);
-        Endpoint server = Drive.server(config);
+        final EndpointConfig config =
+                EndpointConfig.defaults().ackTimeoutMs(1000).idleIntervalMs(500);
+        final Endpoint server = Drive.server(config);
         Drive.receive(server, bytes(PREFACE));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
@@ -282,8 +284,9 @@ class EndpointCloseReasonTest {
 
     @Test
     void ackTimeoutAfterThePeerClosedReportsTheActualErrorCode() {
-        EndpointConfig config = EndpointConfig.defaults().ackTimeoutMs(1000).idleIntervalMs(500);
-        Endpoint server = Drive.server(config);
+        final EndpointConfig config =
+                EndpointConfig.defaults().ackTimeoutMs(1000).idleIntervalMs(500);
+        final Endpoint server = Drive.server(config);
         Drive.receive(server, bytes(PREFACE));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
@@ -301,12 +304,12 @@ class EndpointCloseReasonTest {
 
     @Test
     void otherEventsCarryNoCloseReason() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.receive(client, bytes(AUTH_ACK));
 
-        for (Event event : Drive.drainEvents(client)) {
+        for (final Event event : Drive.drainEvents(client)) {
             assertThat(event.closeReason()).isEmpty();
         }
     }

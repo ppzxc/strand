@@ -18,17 +18,17 @@ class OwnRequestLedgerTest {
     private final Outbox outbox = new Outbox();
     private final OwnRequestLedger ledger = new OwnRequestLedger(outbox, 1, 1);
 
-    private static List<OwnRequestLedger.Outcome> expire(OwnRequestLedger target, long now) {
-        List<OwnRequestLedger.Outcome> ended = new ArrayList<>();
+    private static List<OwnRequestLedger.Outcome> expire(final OwnRequestLedger target, final long now) {
+        final List<OwnRequestLedger.Outcome> ended = new ArrayList<>();
         target.expire(now, ended::add);
         return ended;
     }
 
-    private void accept(long streamId, long ticket) {
+    private void accept(final long streamId, final long ticket) {
         accept(streamId, ticket, null);
     }
 
-    private void accept(long streamId, long ticket, Long deadlineAt) {
+    private void accept(final long streamId, final long ticket, final Long deadlineAt) {
         assertThat(ledger.nextTicket()).isEqualTo(ticket);
         assertThat(ledger.open(TYPE, new byte[0], deadlineAt, MAX_FRAME))
                 .isEqualTo(OwnRequestLedger.Admission.ADMITTED);
@@ -38,13 +38,17 @@ class OwnRequestLedgerTest {
     @Test
     void outcomeTellsNumberedFromQueuedRequests() {
         accept(1, 0);
-        long queuedTicket = ledger.queue(TYPE, new byte[0], null);
+        final long queuedTicket = ledger.queue(TYPE, new byte[0], null);
         assertThat(ledger.cancelTicket(0).numbered()).isTrue();
         assertThat(ledger.cancelTicket(queuedTicket).numbered()).isFalse();
     }
 
     private void assertEnded(
-            OwnRequestLedger.Outcome outcome, long streamId, int status, Certainty certainty, boolean reset) {
+            final OwnRequestLedger.Outcome outcome,
+            final long streamId,
+            final int status,
+            final Certainty certainty,
+            final boolean reset) {
         assertThat(outcome).isNotNull();
         assertThat(outcome.streamId).isEqualTo(streamId);
         assertThat(outcome.status).isEqualTo(status);
@@ -86,7 +90,7 @@ class OwnRequestLedgerTest {
         Phase phase = Phase.QUEUED;
         long streamId;
 
-        Req(long ticket, Long deadlineAt) {
+        Req(final long ticket, final Long deadlineAt) {
             this.ticket = ticket;
             this.deadlineAt = deadlineAt;
         }
@@ -101,14 +105,14 @@ class OwnRequestLedgerTest {
         boolean closing;
         final long maxConcurrent;
 
-        Model(long firstStream, long maxConcurrent) {
+        Model(final long firstStream, final long maxConcurrent) {
             this.nextStream = firstStream;
             this.maxConcurrent = maxConcurrent;
         }
 
         int numbered() {
             int count = 0;
-            for (Req r : byTicket.values()) {
+            for (final Req r : byTicket.values()) {
                 if (r.phase != Phase.QUEUED) {
                     count++;
                 }
@@ -117,8 +121,8 @@ class OwnRequestLedgerTest {
         }
 
         List<Req> numberedInStreamOrder() {
-            List<Req> list = new ArrayList<>();
-            for (Req r : byTicket.values()) {
+            final List<Req> list = new ArrayList<>();
+            for (final Req r : byTicket.values()) {
                 if (r.phase != Phase.QUEUED) {
                     list.add(r);
                 }
@@ -128,8 +132,8 @@ class OwnRequestLedgerTest {
         }
 
         List<Req> queuedInTicketOrder() {
-            List<Req> list = new ArrayList<>();
-            for (Req r : byTicket.values()) {
+            final List<Req> list = new ArrayList<>();
+            for (final Req r : byTicket.values()) {
                 if (r.phase == Phase.QUEUED) {
                     list.add(r);
                 }
@@ -147,12 +151,13 @@ class OwnRequestLedgerTest {
             return OwnRequestLedger.Admission.ADMITTED;
         }
 
-        static Certainty unfinished(Req r) {
+        static Certainty unfinished(final Req r) {
             return r.phase == Phase.WRITTEN ? Certainty.UNKNOWN : Certainty.NOT_PROCESSED;
         }
     }
 
-    private static void assertOutcome(OwnRequestLedger.Outcome actual, Req expected, int status, Certainty certainty) {
+    private static void assertOutcome(
+            final OwnRequestLedger.Outcome actual, final Req expected, final int status, final Certainty certainty) {
         assertThat(actual).isNotNull();
         assertThat(actual.streamId).isEqualTo(expected.streamId);
         assertThat(actual.status).isEqualTo(status);
@@ -167,17 +172,17 @@ class OwnRequestLedgerTest {
         }
     }
 
-    private void runScenario(long seed) {
-        Random random = new Random(seed);
-        boolean server = seed % 2 == 1;
-        long first = server ? 2 : 1;
-        Outbox box = new Outbox();
-        OwnRequestLedger l = new OwnRequestLedger(box, first, server ? 0 : 1);
-        long limit = seed % 3 == 0 ? 3 : HelloParams.DEFAULT_MAX_CONCURRENT_STREAMS;
+    private void runScenario(final long seed) {
+        final Random random = new Random(seed);
+        final boolean server = seed % 2 == 1;
+        final long first = server ? 2 : 1;
+        final Outbox box = new Outbox();
+        final OwnRequestLedger l = new OwnRequestLedger(box, first, server ? 0 : 1);
+        final long limit = seed % 3 == 0 ? 3 : HelloParams.DEFAULT_MAX_CONCURRENT_STREAMS;
         l.setPeerMaxConcurrentStreams(limit);
-        Model m = new Model(first, limit);
+        final Model m = new Model(first, limit);
         for (int step = 0; step < 80; step++) {
-            String at = "seed " + seed + " step " + step;
+            final String at = "seed " + seed + " step " + step;
             switch (random.nextInt(12)) {
                 case 0:
                 case 1:
@@ -221,18 +226,18 @@ class OwnRequestLedgerTest {
         transportClosed(l, m, "seed " + seed + " end");
     }
 
-    private void submit(OwnRequestLedger l, Model m, Random random, String at) {
-        long ticket = m.nextTicket;
+    private void submit(final OwnRequestLedger l, final Model m, final Random random, final String at) {
+        final long ticket = m.nextTicket;
         assertThat(l.nextTicket()).as(at).isEqualTo(ticket);
-        Long deadline = random.nextBoolean() ? m.now + 1 + random.nextInt(5) : null;
-        byte[] payload = new byte[random.nextInt(3)];
+        final Long deadline = random.nextBoolean() ? m.now + 1 + random.nextInt(5) : null;
+        final byte[] payload = new byte[random.nextInt(3)];
         if (!m.gate) {
             assertThat(l.queue(TYPE, payload, deadline)).as(at).isEqualTo(ticket);
             m.byTicket.put(ticket, new Req(ticket, deadline));
             m.nextTicket++;
             return;
         }
-        OwnRequestLedger.Admission expected = m.admission();
+        final OwnRequestLedger.Admission expected = m.admission();
         assertThat(l.open(TYPE, payload, deadline, MAX_FRAME)).as(at).isEqualTo(expected);
         m.nextTicket++;
         if (expected == OwnRequestLedger.Admission.ADMITTED) {
@@ -240,23 +245,23 @@ class OwnRequestLedgerTest {
         }
     }
 
-    private static void number(Model m, Req r) {
+    private static void number(final Model m, final Req r) {
         r.phase = Phase.UNWRITTEN;
         r.streamId = m.nextStream;
         m.nextStream += 2;
         m.byTicket.put(r.ticket, r);
     }
 
-    private void openQueued(OwnRequestLedger l, Model m, long before, String at) {
+    private void openQueued(final OwnRequestLedger l, final Model m, final long before, final String at) {
         while (true) {
-            List<Req> queued = m.queuedInTicketOrder();
-            Req head = queued.isEmpty() ? null : queued.get(0);
-            OwnRequestLedger.Admission actual = l.openQueued(before, MAX_FRAME);
+            final List<Req> queued = m.queuedInTicketOrder();
+            final Req head = queued.isEmpty() ? null : queued.get(0);
+            final OwnRequestLedger.Admission actual = l.openQueued(before, MAX_FRAME);
             if (head == null || head.ticket >= before) {
                 assertThat(actual).as(at).isEqualTo(OwnRequestLedger.Admission.NONE);
                 return;
             }
-            OwnRequestLedger.Admission expected = m.admission();
+            final OwnRequestLedger.Admission expected = m.admission();
             assertThat(actual).as(at).isEqualTo(expected);
             if (expected == OwnRequestLedger.Admission.ADMITTED) {
                 number(m, head);
@@ -266,17 +271,17 @@ class OwnRequestLedgerTest {
         }
     }
 
-    private void writeStarted(OwnRequestLedger l, Model m, Outbox box, String at) {
-        long unwritten = m.byTicket.values().stream()
+    private void writeStarted(final OwnRequestLedger l, final Model m, final Outbox box, final String at) {
+        final long unwritten = m.byTicket.values().stream()
                 .filter(r -> r.phase == Phase.UNWRITTEN)
                 .count();
         assertThat(writeAll(box, l)).as("쓰기 전 요청의 프레임만 쓰기 대기열에 있다 " + at).hasSize((int) unwritten);
         m.byTicket.values().stream().filter(r -> r.phase == Phase.UNWRITTEN).forEach(r -> r.phase = Phase.WRITTEN);
     }
 
-    private void cancelTicket(OwnRequestLedger l, Model m, long ticket, String at) {
-        OwnRequestLedger.Outcome actual = l.cancelTicket(ticket);
-        Req r = m.byTicket.remove(ticket);
+    private void cancelTicket(final OwnRequestLedger l, final Model m, final long ticket, final String at) {
+        final OwnRequestLedger.Outcome actual = l.cancelTicket(ticket);
+        final Req r = m.byTicket.remove(ticket);
         if (r == null) {
             assertThat(actual).as(at).isNull();
             return;
@@ -284,9 +289,9 @@ class OwnRequestLedgerTest {
         assertOutcome(actual, r, Status.CANCELLED, Model.unfinished(r));
     }
 
-    private void cancelStream(OwnRequestLedger l, Model m, long streamId, String at) {
-        OwnRequestLedger.Outcome actual = l.cancelStream(streamId, Status.CANCELLED);
-        Req r = m.numberedInStreamOrder().stream()
+    private void cancelStream(final OwnRequestLedger l, final Model m, final long streamId, final String at) {
+        final OwnRequestLedger.Outcome actual = l.cancelStream(streamId, Status.CANCELLED);
+        final Req r = m.numberedInStreamOrder().stream()
                 .filter(x -> x.streamId == streamId)
                 .findFirst()
                 .orElse(null);
@@ -298,10 +303,11 @@ class OwnRequestLedgerTest {
         assertOutcome(actual, r, Status.CANCELLED, Model.unfinished(r));
     }
 
-    private void respondOrReset(OwnRequestLedger l, Model m, long streamId, boolean response, String at) {
-        OwnRequestLedger.Outcome actual =
+    private void respondOrReset(
+            final OwnRequestLedger l, final Model m, final long streamId, final boolean response, final String at) {
+        final OwnRequestLedger.Outcome actual =
                 response ? l.onResponse(streamId, TYPE, OK, new byte[0]) : l.onReset(streamId, ErrorCode.CANCEL);
-        Req r = m.numberedInStreamOrder().stream()
+        final Req r = m.numberedInStreamOrder().stream()
                 .filter(x -> x.streamId == streamId)
                 .findFirst()
                 .orElse(null);
@@ -316,14 +322,14 @@ class OwnRequestLedgerTest {
         assertThat(actual.resetToSend).isFalse();
     }
 
-    private void advance(OwnRequestLedger l, Model m, int ms, String at) {
+    private void advance(final OwnRequestLedger l, final Model m, final int ms, final String at) {
         m.now += ms;
-        List<Req> due = new ArrayList<>(m.queuedInTicketOrder());
+        final List<Req> due = new ArrayList<>(m.queuedInTicketOrder());
         due.removeIf(r -> r.deadlineAt == null || m.now <= r.deadlineAt);
-        List<Req> dueNumbered = new ArrayList<>(m.numberedInStreamOrder());
+        final List<Req> dueNumbered = new ArrayList<>(m.numberedInStreamOrder());
         dueNumbered.removeIf(r -> r.deadlineAt == null || m.now <= r.deadlineAt);
         due.addAll(dueNumbered);
-        List<OwnRequestLedger.Outcome> actual = expire(l, m.now);
+        final List<OwnRequestLedger.Outcome> actual = expire(l, m.now);
         assertThat(actual).as(at).hasSameSizeAs(due);
         for (int i = 0; i < due.size(); i++) {
             assertOutcome(actual.get(i), due.get(i), Status.DEADLINE_EXCEEDED, Model.unfinished(due.get(i)));
@@ -331,23 +337,23 @@ class OwnRequestLedgerTest {
         }
     }
 
-    private void close(OwnRequestLedger l, Model m, Random random, String at) {
+    private void close(final OwnRequestLedger l, final Model m, final Random random, final String at) {
         if (random.nextBoolean()) {
-            List<Req> numbered = m.numberedInStreamOrder();
-            long last = numbered.isEmpty() || random.nextBoolean()
+            final List<Req> numbered = m.numberedInStreamOrder();
+            final long last = numbered.isEmpty() || random.nextBoolean()
                     ? 0
                     : numbered.get(random.nextInt(numbered.size())).streamId;
-            List<Req> cut = new ArrayList<>(numbered);
+            final List<Req> cut = new ArrayList<>(numbered);
             cut.removeIf(r -> r.streamId <= last);
-            List<OwnRequestLedger.Outcome> actual = l.endAfter(last);
+            final List<OwnRequestLedger.Outcome> actual = l.endAfter(last);
             assertThat(actual).as(at).hasSameSizeAs(cut);
             for (int i = 0; i < cut.size(); i++) {
                 assertOutcome(actual.get(i), cut.get(i), Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
                 m.byTicket.remove(cut.get(i).ticket);
             }
         }
-        List<Req> queued = m.queuedInTicketOrder();
-        List<OwnRequestLedger.Outcome> actual = l.onClosing();
+        final List<Req> queued = m.queuedInTicketOrder();
+        final List<OwnRequestLedger.Outcome> actual = l.onClosing();
         assertThat(actual).as(at).hasSameSizeAs(queued);
         for (int i = 0; i < queued.size(); i++) {
             assertOutcome(actual.get(i), queued.get(i), Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
@@ -356,10 +362,10 @@ class OwnRequestLedgerTest {
         m.closing = true;
     }
 
-    private void transportClosed(OwnRequestLedger l, Model m, String at) {
-        List<Req> expected = new ArrayList<>(m.numberedInStreamOrder());
+    private void transportClosed(final OwnRequestLedger l, final Model m, final String at) {
+        final List<Req> expected = new ArrayList<>(m.numberedInStreamOrder());
         expected.addAll(m.queuedInTicketOrder());
-        List<OwnRequestLedger.Outcome> actual = l.onTransportClosed(false);
+        final List<OwnRequestLedger.Outcome> actual = l.onTransportClosed(false);
         assertThat(actual).as(at).hasSameSizeAs(expected);
         for (int i = 0; i < expected.size(); i++) {
             assertOutcome(actual.get(i), expected.get(i), Status.UNAVAILABLE, Model.unfinished(expected.get(i)));
@@ -369,16 +375,16 @@ class OwnRequestLedgerTest {
         assertThat(expire(l, Long.MAX_VALUE)).as(at).isEmpty();
     }
 
-    private void assertInSync(OwnRequestLedger l, Model m, String at) {
+    private void assertInSync(final OwnRequestLedger l, final Model m, final String at) {
         assertThat(l.openCount()).as(at).isEqualTo(m.numbered());
         for (long t = 0; t < m.nextTicket; t++) {
-            Req r = m.byTicket.get(t);
+            final Req r = m.byTicket.get(t);
             if (r == null) {
                 assertThat(l.stateOfTicket(t)).as("ticket %d %s", t, at).isNull();
                 assertThat(l.streamIdOf(t)).as("ticket %d %s", t, at).isNull();
                 continue;
             }
-            OwnRequestLedger.RequestState state = r.phase == Phase.QUEUED
+            final OwnRequestLedger.RequestState state = r.phase == Phase.QUEUED
                     ? OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER
                     : r.phase == Phase.UNWRITTEN
                             ? OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN
@@ -395,7 +401,7 @@ class OwnRequestLedgerTest {
 
     @Test
     void cancelQueuedRequestIsNotProcessedWithoutStreamAndReset() {
-        long ticket = ledger.queue(TYPE, new byte[0], null);
+        final long ticket = ledger.queue(TYPE, new byte[0], null);
         assertThat(ledger.stateOfTicket(ticket)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
         assertThat(ledger.streamIdOf(ticket)).isNull();
         assertThat(ledger.openCount()).isZero();
@@ -408,7 +414,7 @@ class OwnRequestLedgerTest {
     void deadlineOfQueuedRequestIsNotProcessed() {
         ledger.queue(TYPE, new byte[0], 5L);
         assertThat(expire(ledger, 5)).isEmpty();
-        List<OwnRequestLedger.Outcome> ended = expire(ledger, 6);
+        final List<OwnRequestLedger.Outcome> ended = expire(ledger, 6);
         assertThat(ended).hasSize(1);
         assertEnded(ended.get(0), 0, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED, false);
     }
@@ -419,7 +425,7 @@ class OwnRequestLedgerTest {
         accept(3, 1, 2L);
         ledger.queue(TYPE, new byte[0], 9L);
         ledger.queue(TYPE, new byte[0], 8L);
-        List<OwnRequestLedger.Outcome> ended = expire(ledger, 10);
+        final List<OwnRequestLedger.Outcome> ended = expire(ledger, 10);
         assertThat(ended).extracting(o -> o.streamId).containsExactly(0L, 0L, 1L, 3L);
     }
 
@@ -427,7 +433,7 @@ class OwnRequestLedgerTest {
     void deadlineSurvivesNumbering() {
         ledger.queue(TYPE, new byte[0], 5L);
         assertThat(ledger.openQueued(Long.MAX_VALUE, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.ADMITTED);
-        List<OwnRequestLedger.Outcome> ended = expire(ledger, 6);
+        final List<OwnRequestLedger.Outcome> ended = expire(ledger, 6);
         assertThat(ended).hasSize(1);
         assertEnded(ended.get(0), 1, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED, false);
         assertThat(drain()).isEmpty();
@@ -435,9 +441,9 @@ class OwnRequestLedgerTest {
 
     @Test
     void queuedRequestsGetNumbersInTicketOrderBelowTheLimit() {
-        long a = ledger.queue(TYPE, new byte[0], null);
-        long b = ledger.queue(TYPE, new byte[0], null);
-        long c = ledger.queue(TYPE, new byte[0], null);
+        final long a = ledger.queue(TYPE, new byte[0], null);
+        final long b = ledger.queue(TYPE, new byte[0], null);
+        final long c = ledger.queue(TYPE, new byte[0], null);
         assertThat(ledger.openQueued(c, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.ADMITTED);
         assertThat(ledger.openQueued(c, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.ADMITTED);
         assertThat(ledger.openQueued(c, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.NONE);
@@ -468,8 +474,8 @@ class OwnRequestLedgerTest {
 
     @Test
     void exhaustedNumbersRefuseBeforeTheConcurrencyLimit() {
-        Outbox lastOutbox = new Outbox();
-        OwnRequestLedger last = new OwnRequestLedger(lastOutbox, Long.MAX_VALUE, 1);
+        final Outbox lastOutbox = new Outbox();
+        final OwnRequestLedger last = new OwnRequestLedger(lastOutbox, Long.MAX_VALUE, 1);
         last.setPeerMaxConcurrentStreams(1);
         assertThat(last.open(TYPE, new byte[0], null, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.ADMITTED);
         writeAll(lastOutbox, last);
@@ -496,7 +502,7 @@ class OwnRequestLedgerTest {
         accept(1, 0);
         ledger.queue(TYPE, new byte[0], null);
         ledger.queue(TYPE, new byte[0], null);
-        List<OwnRequestLedger.Outcome> ended = ledger.onClosing();
+        final List<OwnRequestLedger.Outcome> ended = ledger.onClosing();
         assertThat(ended).hasSize(2);
         assertEnded(ended.get(0), 0, Status.UNAVAILABLE, Certainty.NOT_PROCESSED, false);
         assertThat(ledger.stateOfStream(1)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
@@ -532,7 +538,7 @@ class OwnRequestLedgerTest {
         startWrite();
         accept(3, 1, 5L);
         assertThat(expire(ledger, 5)).isEmpty();
-        List<OwnRequestLedger.Outcome> ended = expire(ledger, 6);
+        final List<OwnRequestLedger.Outcome> ended = expire(ledger, 6);
         assertThat(ended).hasSize(2);
         assertThat(ended).extracting(outcome -> outcome.ticket).containsExactly(0L, 1L);
         assertEnded(ended.get(0), 1, Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN, true);
@@ -544,7 +550,7 @@ class OwnRequestLedgerTest {
         accept(1, 0, 9L);
         accept(3, 1, 2L);
         accept(5, 2, 4L);
-        List<OwnRequestLedger.Outcome> ended = expire(ledger, 10);
+        final List<OwnRequestLedger.Outcome> ended = expire(ledger, 10);
         assertThat(ended).extracting(o -> o.streamId).containsExactly(1L, 3L, 5L);
     }
 
@@ -602,7 +608,7 @@ class OwnRequestLedgerTest {
         startWrite();
         accept(3, 1);
         accept(5, 2);
-        List<OwnRequestLedger.Outcome> ended = ledger.endAfter(1);
+        final List<OwnRequestLedger.Outcome> ended = ledger.endAfter(1);
         assertThat(ended).hasSize(2);
         assertEnded(ended.get(0), 3, Status.UNAVAILABLE, Certainty.NOT_PROCESSED, false);
         assertEnded(ended.get(1), 5, Status.UNAVAILABLE, Certainty.NOT_PROCESSED, false);
@@ -617,7 +623,7 @@ class OwnRequestLedgerTest {
         accept(3, 1);
         startWrite();
         accept(5, 2);
-        List<OwnRequestLedger.Outcome> ended = ledger.endAfter(1);
+        final List<OwnRequestLedger.Outcome> ended = ledger.endAfter(1);
         assertThat(ended).hasSize(2);
         assertEnded(ended.get(0), 3, Status.UNAVAILABLE, Certainty.NOT_PROCESSED, false);
         assertEnded(ended.get(1), 5, Status.UNAVAILABLE, Certainty.NOT_PROCESSED, false);
@@ -644,7 +650,7 @@ class OwnRequestLedgerTest {
         accept(1, 0);
         startWrite();
         accept(3, 1);
-        List<OwnRequestLedger.Outcome> ended = ledger.onTransportClosed(false);
+        final List<OwnRequestLedger.Outcome> ended = ledger.onTransportClosed(false);
         assertThat(ended).hasSize(2);
         assertEnded(ended.get(0), 1, Status.UNAVAILABLE, Certainty.UNKNOWN, false);
         assertEnded(ended.get(1), 3, Status.UNAVAILABLE, Certainty.NOT_PROCESSED, false);
@@ -660,7 +666,7 @@ class OwnRequestLedgerTest {
         assertThat(ledger.lastUnwrittenNode()).isNull();
         accept(1, 0);
         accept(3, 1);
-        Outbox.Node last = ledger.lastUnwrittenNode();
+        final Outbox.Node last = ledger.lastUnwrittenNode();
         assertThat(last).isNotNull();
         assertThat(ledger.cancelStream(3, Status.CANCELLED)).isNotNull();
         assertThat(ledger.lastUnwrittenNode()).isNotSameAs(last).isNotNull();
@@ -687,10 +693,10 @@ class OwnRequestLedgerTest {
         accept(1, 0);
         accept(3, 1);
         accept(5, 2);
-        java.lang.reflect.Field byTicket = OwnRequestLedger.class.getDeclaredField("byTicket");
+        final java.lang.reflect.Field byTicket = OwnRequestLedger.class.getDeclaredField("byTicket");
         byTicket.setAccessible(true);
-        Object middle = ((java.util.Map<?, ?>) byTicket.get(ledger)).get(1L);
-        java.lang.reflect.Method unwrite = OwnRequestLedger.class.getDeclaredMethod("unwrite", middle.getClass());
+        final Object middle = ((java.util.Map<?, ?>) byTicket.get(ledger)).get(1L);
+        final java.lang.reflect.Method unwrite = OwnRequestLedger.class.getDeclaredMethod("unwrite", middle.getClass());
         unwrite.setAccessible(true);
         unwrite.invoke(ledger, middle);
         unwrite.invoke(ledger, middle);
@@ -710,8 +716,8 @@ class OwnRequestLedgerTest {
         return writeAll(outbox, ledger);
     }
 
-    private static List<OutboundMessage> writeAll(Outbox box, OwnRequestLedger l) {
-        List<OutboundMessage> written = new ArrayList<>();
+    private static List<OutboundMessage> writeAll(final Outbox box, final OwnRequestLedger l) {
+        final List<OutboundMessage> written = new ArrayList<>();
         for (Outbox.Node node = box.first(); node != null; node = box.first()) {
             written.add(node.message);
             l.onWriteStarted(node);

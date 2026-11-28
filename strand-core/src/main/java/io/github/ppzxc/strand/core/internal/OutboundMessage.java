@@ -4,11 +4,11 @@ public final class OutboundMessage {
 
     private final byte[] bytes;
 
-    private OutboundMessage(byte[] bytes) {
+    private OutboundMessage(final byte[] bytes) {
         this.bytes = bytes;
     }
 
-    static OutboundMessage of(byte[] bytes) {
+    static OutboundMessage of(final byte[] bytes) {
         return new OutboundMessage(bytes);
     }
 

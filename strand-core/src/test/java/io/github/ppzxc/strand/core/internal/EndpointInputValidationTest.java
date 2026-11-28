@@ -11,7 +11,7 @@ class EndpointInputValidationTest {
     private static final int REQUEST_TYPE = 257;
 
     private static Endpoint openServer() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
@@ -23,7 +23,7 @@ class EndpointInputValidationTest {
 
     @Test
     void closeAcceptsEveryErrorCodeThatCloseMayCarry() {
-        int[] allowed = {
+        final int[] allowed = {
             ErrorCode.NO_ERROR,
             ErrorCode.PROTOCOL_ERROR,
             ErrorCode.INTERNAL_ERROR,
@@ -31,8 +31,8 @@ class EndpointInputValidationTest {
             ErrorCode.UNRESPONSIVE,
             ErrorCode.UNAUTHENTICATED
         };
-        for (int code : allowed) {
-            Endpoint server = openServer();
+        for (final int code : allowed) {
+            final Endpoint server = openServer();
 
             server.close(code);
 
@@ -42,9 +42,9 @@ class EndpointInputValidationTest {
 
     @Test
     void closeRejectsErrorCodesThatCloseMayNotCarryAndChangesNothing() {
-        int[] rejected = {ErrorCode.REFUSED, ErrorCode.CANCEL, 8, 255, -1, Integer.MAX_VALUE};
-        for (int code : rejected) {
-            Endpoint server = openServer();
+        final int[] rejected = {ErrorCode.REFUSED, ErrorCode.CANCEL, 8, 255, -1, Integer.MAX_VALUE};
+        for (final int code : rejected) {
+            final Endpoint server = openServer();
 
             assertThatThrownBy(() -> server.close(code)).isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> server.close(code, "reason")).isInstanceOf(IllegalArgumentException.class);
@@ -55,8 +55,8 @@ class EndpointInputValidationTest {
 
     @Test
     void respondAcceptsStatusZeroThroughSixteenOnly() {
-        for (int status : new int[] {0, 16}) {
-            Endpoint server = openServer();
+        for (final int status : new int[] {0, 16}) {
+            final Endpoint server = openServer();
             Drive.receive(server, Frames.request(REQUEST_TYPE, 1, new byte[0]));
             Drive.drainEvents(server);
 
@@ -64,8 +64,8 @@ class EndpointInputValidationTest {
                     .as("status %d", status)
                     .isTrue();
         }
-        for (int status : new int[] {17, 255, 256, -1}) {
-            Endpoint server = openServer();
+        for (final int status : new int[] {17, 255, 256, -1}) {
+            final Endpoint server = openServer();
             Drive.receive(server, Frames.request(REQUEST_TYPE, 1, new byte[0]));
             Drive.drainEvents(server);
             Drive.drainMessages(server);
@@ -81,13 +81,14 @@ class EndpointInputValidationTest {
     @Test
     void peerCloseWithReservedErrorCodeIsReportedAsInternalError() {
 
-        for (int code : new int[] {8, 255, -1}) {
-            Endpoint server = openServer();
+        for (final int code : new int[] {8, 255, -1}) {
+            final Endpoint server = openServer();
 
             Drive.receive(server, Frames.close(code, 0));
 
-            List<Event> events = Drive.drainEvents(server);
-            CloseReason reason = events.get(events.size() - 1).closeReason().orElseThrow(AssertionError::new);
+            final List<Event> events = Drive.drainEvents(server);
+            final CloseReason reason =
+                    events.get(events.size() - 1).closeReason().orElseThrow(AssertionError::new);
             assertThat(reason.kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
             assertThat(reason.errorCode()).as("code %d", code).isEqualTo(ErrorCode.INTERNAL_ERROR);
             assertThat(reason.sender()).contains(CloseReason.Sender.PEER);

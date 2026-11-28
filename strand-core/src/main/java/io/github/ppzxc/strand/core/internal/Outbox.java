@@ -18,7 +18,7 @@ final class Outbox {
         @Nullable
         Node next;
 
-        Node(OutboundMessage message) {
+        Node(final OutboundMessage message) {
             this.message = message;
             this.application = message.isApplication();
         }
@@ -33,31 +33,31 @@ final class Outbox {
 
     private long bytes;
 
-    Node addApplication(OutboundMessage message) {
-        Node node = new Node(message);
+    Node addApplication(final OutboundMessage message) {
+        final Node node = new Node(message);
         linkAfter(tail, node);
         return node;
     }
 
-    Node addControl(OutboundMessage message) {
-        Node node = new Node(message);
+    Node addControl(final OutboundMessage message) {
+        final Node node = new Node(message);
         linkAfter(lastControl, node);
         lastControl = node;
         return node;
     }
 
-    Node addAfter(Node anchor, OutboundMessage message) {
-        Node node = new Node(message);
+    Node addAfter(final Node anchor, final OutboundMessage message) {
+        final Node node = new Node(message);
         linkAfter(anchor, node);
         return node;
     }
 
-    void remove(Node node) {
+    void remove(final Node node) {
         if (node.waitId != LivenessTimers.NO_WAIT) {
             throw new IllegalStateException("확인 대기가 붙은 노드는 거둘 수 없다: " + node.waitId);
         }
-        Node before = node.prev;
-        Node after = node.next;
+        final Node before = node.prev;
+        final Node after = node.next;
         if (before == null) {
             head = after;
         } else {
@@ -108,7 +108,7 @@ final class Outbox {
         return head;
     }
 
-    void removeForWriting(Node node) {
+    void removeForWriting(final Node node) {
         if (node == lastControl) {
             lastControl = node.prev;
         }
@@ -116,8 +116,8 @@ final class Outbox {
         remove(node);
     }
 
-    private void linkAfter(@Nullable Node anchor, Node node) {
-        Node after = anchor == null ? head : anchor.next;
+    private void linkAfter(final @Nullable Node anchor, final Node node) {
+        final Node after = anchor == null ? head : anchor.next;
         node.prev = anchor;
         node.next = after;
         if (anchor == null) {

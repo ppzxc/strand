@@ -13,10 +13,10 @@ class OutboundMessageLengthTest {
 
     @Test
     void lengthIsTheNumberOfBytesTheMessageCarries() {
-        List<OutboundMessage> messages = Drive.drainMessages(Endpoint.client(EndpointConfig.defaults()));
+        final List<OutboundMessage> messages = Drive.drainMessages(Endpoint.client(EndpointConfig.defaults()));
 
         assertThat(messages.get(0).length()).isEqualTo(PREFACE_BYTES);
-        for (OutboundMessage message : messages) {
+        for (final OutboundMessage message : messages) {
             assertThat(message.length()).isEqualTo(message.bytes().length);
         }
         assertThat(messages.get(1).length()).isGreaterThan(PREFACE_BYTES);

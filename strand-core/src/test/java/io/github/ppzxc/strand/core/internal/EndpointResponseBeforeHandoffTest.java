@@ -13,7 +13,7 @@ class EndpointResponseBeforeHandoffTest {
     private static final long STREAM = 2;
 
     private static Endpoint openServer() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
@@ -27,13 +27,13 @@ class EndpointResponseBeforeHandoffTest {
         return Frames.response(REQUEST_TYPE, STREAM, 0);
     }
 
-    private static byte[] reset(int errorCode) {
+    private static byte[] reset(final int errorCode) {
         return Frames.reset(STREAM, errorCode);
     }
 
-    private static String sent(Endpoint endpoint) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        for (OutboundMessage message : Drive.drainMessages(endpoint)) {
+    private static String sent(final Endpoint endpoint) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (final OutboundMessage message : Drive.drainMessages(endpoint)) {
             out.write(message.bytes(), 0, message.bytes().length);
         }
         return EndpointTest.hex(out.toByteArray());
@@ -43,8 +43,8 @@ class EndpointResponseBeforeHandoffTest {
         return EndpointTest.hex(Frames.request(REQUEST_TYPE, STREAM, new byte[0]));
     }
 
-    private static void assertResult(Endpoint endpoint, int status, Certainty certainty) {
-        List<Event> events = Drive.drainEvents(endpoint);
+    private static void assertResult(final Endpoint endpoint, final int status, final Certainty certainty) {
+        final List<Event> events = Drive.drainEvents(endpoint);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
         assertThat(events.get(0).streamId()).isEqualTo(STREAM);
@@ -54,8 +54,8 @@ class EndpointResponseBeforeHandoffTest {
 
     @Test
     void responseToNumberedOnlyRequestIsDiscardedAndRequestStillGoesOut() {
-        Endpoint server = openServer();
-        long ticket = server.request(REQUEST_TYPE, new byte[0]);
+        final Endpoint server = openServer();
+        final long ticket = server.request(REQUEST_TYPE, new byte[0]);
 
         Drive.receive(server, response());
 
@@ -70,7 +70,7 @@ class EndpointResponseBeforeHandoffTest {
 
     @Test
     void resetToNumberedOnlyRequestIsDiscardedAndRequestStillGoesOut() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(REQUEST_TYPE, new byte[0]);
 
         Drive.receive(server, reset(ErrorCode.REFUSED));
@@ -84,9 +84,9 @@ class EndpointResponseBeforeHandoffTest {
 
     @Test
     void responseAndResetToRequestBeingWrittenAreDiscardedAndWritingContinues() {
-        Endpoint server = openServer();
-        long ticket = server.request(REQUEST_TYPE, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final Endpoint server = openServer();
+        final long ticket = server.request(REQUEST_TYPE, new byte[0]);
+        final EndpointOutput request = server.nextOutput();
         server.outputProgress(request.id(), 1);
         assertThat(server.requestState(ticket)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
 
@@ -95,7 +95,7 @@ class EndpointResponseBeforeHandoffTest {
 
         assertThat(Drive.drainEvents(server)).isEmpty();
         assertThat(server.openStreamCount()).isEqualTo(1);
-        EndpointOutput rest = server.nextOutput();
+        final EndpointOutput rest = server.nextOutput();
         assertThat(rest.id()).isEqualTo(request.id());
         server.outputProgress(rest.id(), rest.length() - 1);
 
@@ -105,7 +105,7 @@ class EndpointResponseBeforeHandoffTest {
 
     @Test
     void responseToHandedOffRequestIsResult() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(REQUEST_TYPE, new byte[0]);
         Drive.drainMessages(server);
 
@@ -116,7 +116,7 @@ class EndpointResponseBeforeHandoffTest {
 
     @Test
     void resetToHandedOffRequestIsUnknownResult() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(REQUEST_TYPE, new byte[0]);
         Drive.drainMessages(server);
 
@@ -127,9 +127,9 @@ class EndpointResponseBeforeHandoffTest {
 
     @Test
     void connectionErrorCheckStillComesFirst() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(REQUEST_TYPE, new byte[0]);
-        byte[] bad = Arrays.copyOf(reset(ErrorCode.CANCEL), Frames.reset(STREAM, 0).length + 1);
+        final byte[] bad = Arrays.copyOf(reset(ErrorCode.CANCEL), Frames.reset(STREAM, 0).length + 1);
         bad[3] = (byte) (bad[3] + 1);
 
         Drive.receive(server, bad);
@@ -139,7 +139,7 @@ class EndpointResponseBeforeHandoffTest {
 
     @Test
     void drainingConnectionStaysOpenWhileUnhandedRequestRemains() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(REQUEST_TYPE, new byte[0]);
         server.close(ErrorCode.NO_ERROR);
         Drive.receive(server, response());

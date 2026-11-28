@@ -102,7 +102,7 @@ final class ConnectionPhase {
 
     private boolean disconnected;
 
-    private ConnectionPhase(boolean server, Phase established) {
+    private ConnectionPhase(final boolean server, final Phase established) {
         this.server = server;
         this.established = established;
     }
@@ -164,7 +164,7 @@ final class ConnectionPhase {
         return CloseReason.close(firstCloseSender != null ? firstCloseSender : CloseReason.Sender.LOCAL);
     }
 
-    Admission admit(int type, boolean ack) {
+    Admission admit(final int type, final boolean ack) {
         if (closed) {
             throw new IllegalStateException("끝난 연결은 받은 프레임을 묻지 않는다");
         }
@@ -174,7 +174,7 @@ final class ConnectionPhase {
         if (FrameType.isReserved(type)) {
             return Admission.RESERVED;
         }
-        boolean allowed;
+        final boolean allowed;
         if (type == FrameType.HELLO) {
             allowed = ack ? established == Phase.OWN_HELLO_ACK : established == Phase.PEER_HELLO;
         } else if (type == FrameType.AUTH) {
@@ -216,15 +216,15 @@ final class ConnectionPhase {
         advance(Phase.AUTH, Phase.OPEN);
     }
 
-    void closeSent(long errorCode) {
+    void closeSent(final long errorCode) {
         exchange(errorCode, CloseReason.Sender.LOCAL);
     }
 
-    boolean closeReceived(long errorCode) {
+    boolean closeReceived(final long errorCode) {
         if (closed) {
             return false;
         }
-        boolean first = !closeReceived;
+        final boolean first = !closeReceived;
         closeReceived = true;
         exchange(errorCode, CloseReason.Sender.PEER);
         return first;
@@ -234,7 +234,7 @@ final class ConnectionPhase {
         connectionFailed(ErrorCode.PROTOCOL_ERROR);
     }
 
-    void connectionFailed(long errorCode) {
+    void connectionFailed(final long errorCode) {
         if (closed) {
             return;
         }
@@ -269,7 +269,7 @@ final class ConnectionPhase {
         closed = true;
     }
 
-    private void exchange(long errorCode, CloseReason.Sender sender) {
+    private void exchange(final long errorCode, final CloseReason.Sender sender) {
         if (closed) {
             return;
         }
@@ -287,7 +287,7 @@ final class ConnectionPhase {
         }
     }
 
-    private void advance(Phase from, Phase to) {
+    private void advance(final Phase from, final Phase to) {
         if (established != from) {
             throw new IllegalStateException(from + " 단계의 사건인데 현재 수립 단계는 " + established);
         }

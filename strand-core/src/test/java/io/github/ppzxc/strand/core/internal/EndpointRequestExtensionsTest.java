@@ -15,7 +15,7 @@ class EndpointRequestExtensionsTest {
     private static final byte[] EXTENSIONS = EndpointTest.bytes("00020003aabbcc");
 
     private static Endpoint establishedClient() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.receive(client, Frames.hello(EndpointConfig.defaults()));
         Drive.receive(client, Frames.control(FrameType.HELLO, Flags.ACK, NO_BYTES));
         Drive.receive(client, Frames.control(FrameType.AUTH, Flags.ACK, NO_BYTES));
@@ -25,7 +25,7 @@ class EndpointRequestExtensionsTest {
     }
 
     private static Endpoint establishedServer() {
-        Endpoint server = Drive.server(EndpointConfig.defaults().knownTypes(Collections.singleton(TYPE)));
+        final Endpoint server = Drive.server(EndpointConfig.defaults().knownTypes(Collections.singleton(TYPE)));
         Drive.receive(server, Frames.preface());
         Drive.receive(server, Frames.hello(EndpointConfig.defaults()));
         Drive.receive(server, Frames.control(FrameType.HELLO, Flags.ACK, NO_BYTES));
@@ -37,15 +37,15 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void requestCarriesExtensionsBeforeTheBodyInTheFrame() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
 
         client.request(TYPE, EXTENSIONS, new byte[] {1, 2}, 0);
 
-        List<OutboundMessage> sent = Drive.drainMessages(client);
+        final List<OutboundMessage> sent = Drive.drainMessages(client);
         assertThat(sent).hasSize(1);
-        byte[] frame = sent.get(0).bytes();
+        final byte[] frame = sent.get(0).bytes();
         assertThat(Frames.extensionsLengthOf(frame, 0)).isEqualTo(EXTENSIONS.length);
-        byte[] expectedTail = new byte[EXTENSIONS.length + 2];
+        final byte[] expectedTail = new byte[EXTENSIONS.length + 2];
         System.arraycopy(EXTENSIONS, 0, expectedTail, 0, EXTENSIONS.length);
         expectedTail[EXTENSIONS.length] = 1;
         expectedTail[EXTENSIONS.length + 1] = 2;
@@ -57,7 +57,7 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void extensionsOfARequestQueuedBeforeTheAuthGateAreSentWhenTheGateOpens() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.receive(client, Frames.hello(EndpointConfig.defaults()));
         Drive.receive(client, Frames.control(FrameType.HELLO, Flags.ACK, NO_BYTES));
         Drive.drainMessages(client);
@@ -65,19 +65,19 @@ class EndpointRequestExtensionsTest {
         client.request(TYPE, EXTENSIONS, new byte[] {9}, 0);
         Drive.receive(client, Frames.control(FrameType.AUTH, Flags.ACK, NO_BYTES));
 
-        byte[] frame = lastMessage(client);
+        final byte[] frame = lastMessage(client);
         assertThat(Frames.extensionsLengthOf(frame, 0)).isEqualTo(EXTENSIONS.length);
     }
 
     @Test
     void requestWithExtensionsStillHonoursItsDeadline() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
 
-        long ticket = client.request(TYPE, EXTENSIONS, NO_BYTES, 10);
+        final long ticket = client.request(TYPE, EXTENSIONS, NO_BYTES, 10);
         Drive.drainMessages(client);
         Drive.advance(client, 11);
 
-        List<Event> events = Drive.drainEvents(client);
+        final List<Event> events = Drive.drainEvents(client);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).ticket().getAsLong()).isEqualTo(ticket);
         assertThat(events.get(0).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
@@ -85,7 +85,7 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void malformedExtensionsAreRejectedBeforeAnyStateChanges() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
 
         assertThatThrownBy(() -> client.request(TYPE, new byte[] {0, 2, 0}, NO_BYTES, 0))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -95,8 +95,8 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void oversizedExtensionsAreRejected() {
-        Endpoint client = establishedClient();
-        byte[] big = new byte[4 + 8189];
+        final Endpoint client = establishedClient();
+        final byte[] big = new byte[4 + 8189];
         big[2] = (byte) (8189 >> 8);
         big[3] = (byte) 8189;
 
@@ -105,9 +105,9 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void invalidKnownExtensionValueIsRejected() {
-        Endpoint client = establishedClient();
+        final Endpoint client = establishedClient();
 
-        byte[] badTimeout = EndpointTest.bytes("000100020001");
+        final byte[] badTimeout = EndpointTest.bytes("000100020001");
 
         assertThatThrownBy(() -> client.request(TYPE, badTimeout, NO_BYTES, 0))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -115,12 +115,12 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void receivedRequestExposesItsExtensionsAndBody() {
-        Endpoint server = establishedServer();
-        byte[] frame = Frames.request(TYPE, 1, EXTENSIONS, new byte[] {7, 8});
+        final Endpoint server = establishedServer();
+        final byte[] frame = Frames.request(TYPE, 1, EXTENSIONS, new byte[] {7, 8});
 
         Drive.receive(server, frame);
 
-        List<Event> events = Drive.drainEvents(server);
+        final List<Event> events = Drive.drainEvents(server);
         assertThat(events).hasSize(1);
         assertThat(events.get(0).extensions()).isEqualTo(EXTENSIONS);
         assertThat(events.get(0).body()).isEqualTo(new byte[] {7, 8});
@@ -128,7 +128,7 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void receivedRequestWithoutExtensionsHasEmptyExtensions() {
-        Endpoint server = establishedServer();
+        final Endpoint server = establishedServer();
 
         Drive.receive(server, Frames.request(TYPE, 1, NO_BYTES));
 
@@ -137,14 +137,14 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void refusingADeliveredRequestSendsResetRefusedAndFreesTheStream() {
-        Endpoint server = establishedServer();
+        final Endpoint server = establishedServer();
         Drive.receive(server, Frames.request(TYPE, 1, NO_BYTES));
         Drive.drainEvents(server);
         Drive.drainMessages(server);
 
         server.refuseRequest(1);
 
-        List<OutboundMessage> sent = Drive.drainMessages(server);
+        final List<OutboundMessage> sent = Drive.drainMessages(server);
         assertThat(sent).hasSize(1);
         assertThat(sent.get(0).bytes()).isEqualTo(Frames.reset(1, ErrorCode.REFUSED));
 
@@ -154,21 +154,21 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void refusingAnUnknownStreamDoesNothing() {
-        Endpoint server = establishedServer();
+        final Endpoint server = establishedServer();
 
         server.refuseRequest(99);
 
         assertThat(Drive.drainMessages(server)).isEmpty();
     }
 
-    private static byte[] lastMessage(Endpoint endpoint) {
-        List<OutboundMessage> sent = Drive.drainMessages(endpoint);
+    private static byte[] lastMessage(final Endpoint endpoint) {
+        final List<OutboundMessage> sent = Drive.drainMessages(endpoint);
         return sent.get(sent.size() - 1).bytes();
     }
 
     @Test
     void respondReportsWhetherTheResponseWasAccepted() {
-        Endpoint server = establishedServer();
+        final Endpoint server = establishedServer();
         Drive.receive(server, Frames.request(TYPE, 1, NO_BYTES));
         Drive.drainEvents(server);
         Drive.drainMessages(server);
@@ -180,7 +180,7 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void respondToARequestThePeerResetIsNotAccepted() {
-        Endpoint server = establishedServer();
+        final Endpoint server = establishedServer();
         Drive.receive(server, Frames.request(TYPE, 1, NO_BYTES));
         Drive.drainEvents(server);
         Drive.receive(server, Frames.reset(1, ErrorCode.CANCEL));

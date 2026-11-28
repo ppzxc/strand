@@ -12,7 +12,7 @@ final class FrameType {
 
     private FrameType() {}
 
-    static boolean isReserved(int type) {
+    static boolean isReserved(final int type) {
         return type == 0 || (type > AUTH && type < FIRST_APPLICATION);
     }
 }

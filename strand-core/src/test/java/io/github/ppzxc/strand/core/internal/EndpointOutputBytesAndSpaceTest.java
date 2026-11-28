@@ -17,12 +17,12 @@ class EndpointOutputBytesAndSpaceTest {
 
     @Test
     void exactlyTheNeededSpaceSuffices() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
-        byte[] hello = Frames.hello(EndpointConfig.defaults());
-        CollectionSpace space =
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final byte[] hello = Frames.hello(EndpointConfig.defaults());
+        final CollectionSpace space =
                 CollectionSpace.of((int) Endpoint.eventsNeeded(0), (int) Endpoint.outputsNeeded(0, 0, 0) + 2);
 
-        ReceiveProgress progress = client.receiveBounded(hello, 0, hello.length, 8, space);
+        final ReceiveProgress progress = client.receiveBounded(hello, 0, hello.length, 8, space);
 
         assertThat(progress.consumed()).isEqualTo(hello.length);
         assertThat(progress.collectionRequired()).isFalse();
@@ -30,12 +30,12 @@ class EndpointOutputBytesAndSpaceTest {
 
     @Test
     void pendingOutputBytesCountsQueuedAndTheUnwrittenRemainder() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
 
-        long total = Frames.preface().length + Frames.hello(EndpointConfig.defaults()).length;
+        final long total = Frames.preface().length + Frames.hello(EndpointConfig.defaults()).length;
         assertThat(client.pendingOutputBytes()).isEqualTo(total);
 
-        EndpointOutput first = client.nextOutput();
+        final EndpointOutput first = client.nextOutput();
         client.outputProgress(first.id(), 3);
         assertThat(client.pendingOutputBytes()).isEqualTo(total - 3);
 
@@ -45,7 +45,7 @@ class EndpointOutputBytesAndSpaceTest {
 
     @Test
     void pendingOutputBytesIsZeroAfterDisconnectInProgressReportingMode() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         client.nextOutput();
 
         client.disconnect();

@@ -17,17 +17,17 @@ class LivenessTimersTest {
 
     private final LivenessTimers timers = new LivenessTimers(ACK_TIMEOUT, AUTH_TIMEOUT, IDLE_INTERVAL);
 
-    private static byte[] ping(int tag) {
+    private static byte[] ping(final int tag) {
         return new byte[] {0, 0, 0, 0, 0, 0, 0, (byte) tag};
     }
 
-    private long await(Kind kind) {
+    private long await(final Kind kind) {
         return timers.await(kind, kind == Kind.PING ? ping(1) : null);
     }
 
     @ParameterizedTest
     @EnumSource(Kind.class)
-    void waitExpiresOnlyAfterTheDeadline(Kind kind) {
+    void waitExpiresOnlyAfterTheDeadline(final Kind kind) {
         timers.started(await(kind), 100);
 
         assertThat(timers.expiry(100 + ACK_TIMEOUT - 1)).isEqualTo(Expiry.NONE);
@@ -37,7 +37,7 @@ class LivenessTimersTest {
 
     @ParameterizedTest
     @EnumSource(Kind.class)
-    void waitNotYetHandedOverNeverExpires(Kind kind) {
+    void waitNotYetHandedOverNeverExpires(final Kind kind) {
         await(kind);
 
         assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
@@ -55,8 +55,8 @@ class LivenessTimersTest {
 
     @Test
     void ackEndsTheOldestWaitOfTheSameKind() {
-        long first = timers.await(Kind.PING, ping(1));
-        long second = timers.await(Kind.PING, ping(1));
+        final long first = timers.await(Kind.PING, ping(1));
+        final long second = timers.await(Kind.PING, ping(1));
         timers.started(first, 0);
         timers.started(second, 600);
 
@@ -107,7 +107,7 @@ class LivenessTimersTest {
 
     @Test
     void ackArrivingBeforeTheFrameIsHandedOverEndsTheWait() {
-        long id = await(Kind.HELLO);
+        final long id = await(Kind.HELLO);
 
         timers.ackReceived(Kind.HELLO, null);
         timers.started(id, 0);
@@ -117,7 +117,7 @@ class LivenessTimersTest {
 
     @Test
     void startingAWaitTwiceKeepsTheFirstDeadline() {
-        long id = await(Kind.HELLO);
+        final long id = await(Kind.HELLO);
         timers.started(id, 0);
         timers.started(id, 900);
 
@@ -155,7 +155,7 @@ class LivenessTimersTest {
 
     @Test
     void startingAnUnknownWaitChangesNothing() {
-        long id = await(Kind.HELLO);
+        final long id = await(Kind.HELLO);
         timers.ackReceived(Kind.HELLO, null);
 
         timers.started(id, 0);
@@ -166,7 +166,7 @@ class LivenessTimersTest {
 
     @Test
     void clearDropsEveryWait() {
-        long id = await(Kind.PING);
+        final long id = await(Kind.PING);
         timers.started(id, 0);
         timers.started(await(Kind.HELLO), 0);
 
@@ -180,7 +180,7 @@ class LivenessTimersTest {
 
     @Test
     void everyWaitStartsAfterOthersWereEndedInAnyOrder() {
-        long[] ids = new long[9];
+        final long[] ids = new long[9];
         for (int i = 0; i < ids.length; i++) {
             ids[i] = timers.await(Kind.PING, ping(i));
         }
@@ -193,7 +193,7 @@ class LivenessTimersTest {
 
         assertThat(timers.expiry(1010)).isEqualTo(Expiry.NONE);
         assertThat(timers.expiry(1011)).isEqualTo(Expiry.UNRESPONSIVE);
-        for (int i : new int[] {1, 2, 3, 5, 6, 7}) {
+        for (final int i : new int[] {1, 2, 3, 5, 6, 7}) {
             timers.ackReceived(Kind.PING, ping(i));
         }
         assertThat(timers.hasPing()).isFalse();
@@ -234,7 +234,7 @@ class LivenessTimersTest {
 
     @Test
     void idlePingIsSuppressedWithoutAnIdleInterval() {
-        LivenessTimers off = new LivenessTimers(ACK_TIMEOUT, AUTH_TIMEOUT, 0);
+        final LivenessTimers off = new LivenessTimers(ACK_TIMEOUT, AUTH_TIMEOUT, 0);
 
         assertThat(off.idlePing(Long.MAX_VALUE)).isEmpty();
     }

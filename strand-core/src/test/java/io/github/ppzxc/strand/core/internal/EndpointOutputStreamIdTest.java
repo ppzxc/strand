@@ -8,39 +8,39 @@ class EndpointOutputStreamIdTest {
 
     @Test
     void anApplicationFrameOutputReportsItsStreamAndControlOutputsReportNone() {
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
-        EndpointOutput preface = client.nextOutput();
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final EndpointOutput preface = client.nextOutput();
         assertThat(preface.applicationStreamId()).isZero();
         client.outputProgress(preface.id(), preface.length());
-        EndpointOutput hello = client.nextOutput();
+        final EndpointOutput hello = client.nextOutput();
         assertThat(hello.applicationStreamId()).isZero();
     }
 
     @Test
     void aRequestFrameReportsTheStreamItOpens() {
-        Endpoint server = openServer();
+        final Endpoint server = openServer();
         server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final EndpointOutput request = server.nextOutput();
 
         assertThat(request.applicationStreamId()).isEqualTo(2);
     }
 
     @Test
     void theResetOfThatStreamIsNotAnApplicationFrame() {
-        Endpoint server = openServer();
-        long ticket = server.request(257, new byte[0]);
-        EndpointOutput request = server.nextOutput();
+        final Endpoint server = openServer();
+        final long ticket = server.request(257, new byte[0]);
+        final EndpointOutput request = server.nextOutput();
         server.outputProgress(request.id(), 1);
         server.cancelRequest(ticket);
         server.outputProgress(request.id(), request.length() - 1);
-        EndpointOutput reset = server.nextOutput();
+        final EndpointOutput reset = server.nextOutput();
 
         assertThat(reset).isNotNull();
         assertThat(reset.applicationStreamId()).isZero();
     }
 
     private Endpoint openServer() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));

@@ -22,16 +22,16 @@ import org.junit.jupiter.api.Test;
 class CoreArchitectureTest {
     @Test
     void coreHasNoTransportDependencies() {
-        JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
+        final JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
 
         freeze(coreDoesNotDependOnTransportModules()).check(classes);
     }
 
     @Test
     void transportDependencyViolationFailsTheArchitectureRule() {
-        JavaClasses sample = new ClassFileImporter().importClasses(CoreTransportViolationSample.class);
+        final JavaClasses sample = new ClassFileImporter().importClasses(CoreTransportViolationSample.class);
 
-        AssertionError failure = assertThrows(
+        final AssertionError failure = assertThrows(
                 AssertionError.class,
                 () -> coreDoesNotDependOnTransportModules().check(sample));
         assertTrue(failure.getMessage().contains(CoreTransportViolationSample.class.getName()));
@@ -48,7 +48,7 @@ class CoreArchitectureTest {
 
     @Test
     void coreImplementationStaysInInternalPackage() {
-        JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
+        final JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
 
         noClasses()
                 .that()
@@ -62,7 +62,7 @@ class CoreArchitectureTest {
 
     @Test
     void deployedModulesHaveNoCycles() {
-        JavaClasses classes = deployedClasses();
+        final JavaClasses classes = deployedClasses();
 
         assertDeployedModulesArePresent(classes);
         slices().matching("io.github.ppzxc.strand.(*)..")
@@ -73,7 +73,7 @@ class CoreArchitectureTest {
 
     @Test
     void apiAndTransportPackagesHaveNoCycles() {
-        JavaClasses classes = deployedClasses();
+        final JavaClasses classes = deployedClasses();
 
         slices().matching("io.github.ppzxc.strand.api.(*)..")
                 .should()
@@ -94,7 +94,7 @@ class CoreArchitectureTest {
 
     @Test
     void corePackagesHaveNoCycles() {
-        JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
+        final JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
 
         freeze(slices().matching("io.github.ppzxc.strand.core.(*)..").should().beFreeOfCycles())
                 .check(classes);
@@ -102,7 +102,7 @@ class CoreArchitectureTest {
 
     @Test
     void transportModulesDoNotDependOnEachOthersInternals() {
-        JavaClasses classes = deployedClasses();
+        final JavaClasses classes = deployedClasses();
 
         nioDoesNotDependOnNettyInternals().check(classes);
         nettyDoesNotDependOnNioInternals().check(classes);
@@ -110,17 +110,17 @@ class CoreArchitectureTest {
 
     @Test
     void crossTransportInternalDependencyViolationFailsWithLocation() {
-        JavaClasses sample = new ClassFileImporter()
+        final JavaClasses sample = new ClassFileImporter()
                 .importClasses(NioTransportViolationSample.class, NettyInternalViolationSample.class);
 
-        AssertionError failure = assertThrows(
+        final AssertionError failure = assertThrows(
                 AssertionError.class, () -> nioDoesNotDependOnNettyInternals().check(sample));
         assertTrue(failure.getMessage().contains(NioTransportViolationSample.class.getName()));
         assertTrue(failure.getMessage().contains(NettyInternalViolationSample.class.getName()));
 
-        JavaClasses reverseSample = new ClassFileImporter()
+        final JavaClasses reverseSample = new ClassFileImporter()
                 .importClasses(NettyTransportViolationSample.class, NioInternalViolationSample.class);
-        AssertionError reverseFailure = assertThrows(
+        final AssertionError reverseFailure = assertThrows(
                 AssertionError.class, () -> nettyDoesNotDependOnNioInternals().check(reverseSample));
         assertTrue(reverseFailure.getMessage().contains(NettyTransportViolationSample.class.getName()));
         assertTrue(reverseFailure.getMessage().contains(NioInternalViolationSample.class.getName()));
@@ -150,8 +150,8 @@ class CoreArchitectureTest {
                 .importPackages("io.github.ppzxc.strand");
     }
 
-    private static void assertDeployedModulesArePresent(JavaClasses classes) {
-        for (String name : new String[] {
+    private static void assertDeployedModulesArePresent(final JavaClasses classes) {
+        for (final String name : new String[] {
             "io.github.ppzxc.strand.api.Status",
             "io.github.ppzxc.strand.core.StrandVersion",
             "io.github.ppzxc.strand.nio.NioStrandClient",
@@ -161,7 +161,7 @@ class CoreArchitectureTest {
         }
     }
 
-    private static ArchRule freeze(ArchRule rule) {
+    private static ArchRule freeze(final ArchRule rule) {
         return FreezingArchRule.freeze(rule);
     }
 }

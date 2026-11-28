@@ -18,16 +18,16 @@ class CoreKnowsNoUsageEnvironmentTest {
     Path temp;
 
     private static List<Class<?>> coreClasses() throws Exception {
-        File root = new File(Endpoint.class
+        final File root = new File(Endpoint.class
                 .getProtectionDomain()
                 .getCodeSource()
                 .getLocation()
                 .toURI());
-        String packageName = Endpoint.class.getPackage().getName();
-        File directory = new File(root, packageName.replace('.', '/'));
-        List<Class<?>> classes = new ArrayList<>();
-        for (File file : classFiles(directory)) {
-            String name = file.getName();
+        final String packageName = Endpoint.class.getPackage().getName();
+        final File directory = new File(root, packageName.replace('.', '/'));
+        final List<Class<?>> classes = new ArrayList<>();
+        for (final File file : classFiles(directory)) {
+            final String name = file.getName();
             if (name.endsWith(".class") && !name.equals("package-info.class")) {
                 classes.add(Class.forName(packageName + "." + name.replace(".class", "")));
             }
@@ -39,7 +39,7 @@ class CoreKnowsNoUsageEnvironmentTest {
         return Objects.requireNonNull(directory.listFiles(), "core class directory could not be listed: " + directory);
     }
 
-    private static boolean mentionsUsageEnvironment(String name) {
+    private static boolean mentionsUsageEnvironment(final String name) {
         return name.toLowerCase(java.util.Locale.ROOT).contains("websocket");
     }
 
@@ -52,14 +52,14 @@ class CoreKnowsNoUsageEnvironmentTest {
 
     @Test
     void noMethodOrConstantNameMentionsWebSocket() throws Exception {
-        List<String> names = new ArrayList<>();
-        for (Class<?> type : coreClasses()) {
-            for (Method method : type.getDeclaredMethods()) {
+        final List<String> names = new ArrayList<>();
+        for (final Class<?> type : coreClasses()) {
+            for (final Method method : type.getDeclaredMethods()) {
                 names.add(type.getSimpleName() + "." + method.getName());
             }
-            for (Class<?> nested : type.getDeclaredClasses()) {
+            for (final Class<?> nested : type.getDeclaredClasses()) {
                 if (nested.isEnum()) {
-                    for (Object constant : nested.getEnumConstants()) {
+                    for (final Object constant : nested.getEnumConstants()) {
                         names.add(nested.getSimpleName() + "." + constant);
                     }
                 }

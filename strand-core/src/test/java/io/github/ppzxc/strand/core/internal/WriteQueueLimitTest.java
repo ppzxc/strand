@@ -19,8 +19,8 @@ class WriteQueueLimitTest {
 
     @Test
     void aPeerCannotRaiseTheLimitWithoutBoundByAdvertisingHugeValues() {
-        long hugeStreams = 4_294_967_295L;
-        long hugeFrame = 1_048_576L;
+        final long hugeStreams = 4_294_967_295L;
+        final long hugeFrame = 1_048_576L;
         assertThat(WriteQueueLimit.of(hugeFrame, hugeStreams, hugeStreams, WriteQueueLimit.DEFAULT_ABSOLUTE_LIMIT))
                 .isEqualTo(WriteQueueLimit.DEFAULT_ABSOLUTE_LIMIT);
 

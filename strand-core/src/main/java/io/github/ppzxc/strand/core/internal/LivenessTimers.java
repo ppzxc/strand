@@ -34,7 +34,7 @@ final class LivenessTimers {
         boolean started;
         long deadline;
 
-        Wait(Kind kind, byte @Nullable [] payload) {
+        Wait(final Kind kind, final byte @Nullable [] payload) {
             this.kind = kind;
             this.payload = payload;
         }
@@ -61,13 +61,13 @@ final class LivenessTimers {
     private long lastReceivedAt;
     private long idlePingCount;
 
-    LivenessTimers(long ackTimeoutMs, long authTimeoutMs, long idleIntervalMs) {
+    LivenessTimers(final long ackTimeoutMs, final long authTimeoutMs, final long idleIntervalMs) {
         this.ackTimeoutMs = ackTimeoutMs;
         this.authTimeoutMs = authTimeoutMs;
         this.idleIntervalMs = idleIntervalMs;
     }
 
-    void authWaitStarted(long now) {
+    void authWaitStarted(final long now) {
         authDeadline = now + authTimeoutMs;
     }
 
@@ -75,12 +75,12 @@ final class LivenessTimers {
         authDeadline = null;
     }
 
-    void frameReceived(long now) {
+    void frameReceived(final long now) {
         lastReceivedAt = now;
     }
 
-    long await(Kind kind, byte @Nullable [] payload) {
-        long id = ++lastId;
+    long await(final Kind kind, final byte @Nullable [] payload) {
+        final long id = ++lastId;
         waits.put(id, new Wait(kind, payload));
         if (kind == Kind.PING) {
             pingCount++;
@@ -88,32 +88,32 @@ final class LivenessTimers {
         return id;
     }
 
-    void idlePingQueued(long id, long now) {
+    void idlePingQueued(final long id, final long now) {
         unsentIdleId = id;
         unsentSince = now;
     }
 
-    void outputProgressed(long now) {
+    void outputProgressed(final long now) {
         if (unsentIdleId != NO_WAIT) {
             unsentSince = now;
         }
     }
 
-    void started(long id, long now) {
+    void started(final long id, final long now) {
         if (id == unsentIdleId) {
             unsentIdleId = NO_WAIT;
         }
-        Wait wait = waits.get(id);
+        final Wait wait = waits.get(id);
         if (wait != null && !wait.started) {
             wait.started = true;
             wait.deadline = now + ackTimeoutMs;
         }
     }
 
-    void ackReceived(Kind kind, byte @Nullable [] payload) {
-        for (Iterator<Map.Entry<Long, Wait>> it = waits.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<Long, Wait> entry = it.next();
-            Wait wait = entry.getValue();
+    void ackReceived(final Kind kind, final byte @Nullable [] payload) {
+        for (final Iterator<Map.Entry<Long, Wait>> it = waits.entrySet().iterator(); it.hasNext(); ) {
+            final Map.Entry<Long, Wait> entry = it.next();
+            final Wait wait = entry.getValue();
             if (wait.kind == kind && Arrays.equals(wait.payload, payload)) {
                 it.remove();
                 if (entry.getKey() == unsentIdleId) {
@@ -131,14 +131,14 @@ final class LivenessTimers {
         return pingCount > 0;
     }
 
-    Expiry expiry(long now) {
+    Expiry expiry(final long now) {
         if (ended) {
             return Expiry.NONE;
         }
         if (authDeadline != null && now > authDeadline) {
             return Expiry.UNAUTHENTICATED;
         }
-        for (Wait wait : waits.values()) {
+        for (final Wait wait : waits.values()) {
             if (wait.started && now > wait.deadline) {
                 return Expiry.UNRESPONSIVE;
             }
@@ -149,7 +149,7 @@ final class LivenessTimers {
         return Expiry.NONE;
     }
 
-    OptionalLong nextAt(boolean mayIdlePing) {
+    OptionalLong nextAt(final boolean mayIdlePing) {
         if (ended) {
             return OptionalLong.empty();
         }
@@ -159,7 +159,7 @@ final class LivenessTimers {
             earliest = Deadlines.after(authDeadline);
             found = true;
         }
-        for (Wait wait : waits.values()) {
+        for (final Wait wait : waits.values()) {
             if (wait.started) {
                 earliest = Math.min(earliest, Deadlines.after(wait.deadline));
                 found = true;
@@ -176,11 +176,11 @@ final class LivenessTimers {
         return found ? OptionalLong.of(earliest) : OptionalLong.empty();
     }
 
-    byte[] idlePing(long now) {
+    byte[] idlePing(final long now) {
         if (ended || idleIntervalMs <= 0 || now - lastReceivedAt < idleIntervalMs || hasPing()) {
             return NO_PING;
         }
-        byte[] payload = new byte[PING_PAYLOAD_SIZE];
+        final byte[] payload = new byte[PING_PAYLOAD_SIZE];
         for (int i = PING_PAYLOAD_SIZE - 1; i >= 0; i--) {
             payload[i] = (byte) (idlePingCount >>> (8 * (PING_PAYLOAD_SIZE - 1 - i)));
         }

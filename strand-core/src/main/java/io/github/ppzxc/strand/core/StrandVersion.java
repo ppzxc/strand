@@ -15,12 +15,12 @@ public final class StrandVersion {
     private StrandVersion() {}
 
     public static @Nullable String get() {
-        CodeSource source =
+        final CodeSource source =
                 codeSourceOf(() -> StrandVersion.class.getProtectionDomain().getCodeSource());
         return resolve(source, StrandVersion.class.getPackage().getImplementationVersion());
     }
 
-    static @Nullable CodeSource codeSourceOf(Supplier<@Nullable CodeSource> supplier) {
+    static @Nullable CodeSource codeSourceOf(final Supplier<@Nullable CodeSource> supplier) {
         try {
             return supplier.get();
         } catch (SecurityException e) {
@@ -28,22 +28,22 @@ public final class StrandVersion {
         }
     }
 
-    static @Nullable String resolve(@Nullable CodeSource source, @Nullable String packageVersion) {
-        String fromManifest = versionOf(source);
+    static @Nullable String resolve(final @Nullable CodeSource source, final @Nullable String packageVersion) {
+        final String fromManifest = versionOf(source);
         return fromManifest != null ? fromManifest : packageVersion;
     }
 
-    static @Nullable String versionOf(@Nullable CodeSource source) {
+    static @Nullable String versionOf(final @Nullable CodeSource source) {
         if (source == null || source.getLocation() == null) {
             return null;
         }
         try {
-            File file = new File(source.getLocation().toURI());
+            final File file = new File(source.getLocation().toURI());
             if (!file.isFile()) {
                 return null;
             }
             try (JarFile jar = new JarFile(file)) {
-                Manifest manifest = jar.getManifest();
+                final Manifest manifest = jar.getManifest();
                 return manifest == null
                         ? null
                         : manifest.getMainAttributes().getValue(Attributes.Name.IMPLEMENTATION_VERSION);

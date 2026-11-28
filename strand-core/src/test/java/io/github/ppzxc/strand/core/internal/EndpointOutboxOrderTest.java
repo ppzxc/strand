@@ -34,7 +34,7 @@ class EndpointOutboxOrderTest {
         }
     }
 
-    private static void feed(Variant variant, Endpoint endpoint, byte[] bytes) {
+    private static void feed(final Variant variant, final Endpoint endpoint, final byte[] bytes) {
         if (variant == Variant.UNIT) {
             endpoint.receiveUnit(bytes, 0, bytes.length, EndpointDriver.ROOMY);
             Drive.settle(endpoint);
@@ -43,8 +43,8 @@ class EndpointOutboxOrderTest {
         }
     }
 
-    private static Endpoint established(Variant variant) {
-        Endpoint server = Drive.server(variant.config());
+    private static Endpoint established(final Variant variant) {
+        final Endpoint server = Drive.server(variant.config());
         feed(variant, server, Frames.preface());
         feed(variant, server, Frames.hello(EndpointConfig.defaults()));
         feed(variant, server, Frames.control(FrameType.HELLO, Flags.ACK, new byte[0]));
@@ -54,8 +54,8 @@ class EndpointOutboxOrderTest {
         return server;
     }
 
-    private static void append(StringBuilder trace, Endpoint endpoint) {
-        for (Event event : Drive.drainEvents(endpoint)) {
+    private static void append(final StringBuilder trace, final Endpoint endpoint) {
+        for (final Event event : Drive.drainEvents(endpoint)) {
             trace.append("event ")
                     .append(event.kind())
                     .append(' ')
@@ -66,13 +66,13 @@ class EndpointOutboxOrderTest {
                     .append(event.type())
                     .append('\n');
         }
-        for (OutboundMessage message : Drive.drainMessages(endpoint)) {
+        for (final OutboundMessage message : Drive.drainMessages(endpoint)) {
             trace.append("message ").append(Arrays.toString(message.bytes())).append('\n');
         }
     }
 
-    private static byte[] payload(Random random) {
-        byte[] bytes = new byte[random.nextInt(40)];
+    private static byte[] payload(final Random random) {
+        final byte[] bytes = new byte[random.nextInt(40)];
         random.nextBytes(bytes);
         return bytes;
     }
@@ -86,14 +86,14 @@ class EndpointOutboxOrderTest {
                     "The seeded generator feeds a committed golden trace; changing its draw sequence changes the model digests.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    private static String scenario(long seed) {
-        Random random = new Random(seed);
-        Variant variant = Variant.values()[(int) (seed % Variant.values().length)];
-        Endpoint endpoint = established(variant);
+    private static String scenario(final long seed) {
+        final Random random = new Random(seed);
+        final Variant variant = Variant.values()[(int) (seed % Variant.values().length)];
+        final Endpoint endpoint = established(variant);
 
-        int closeAtStep = random.nextInt(OPERATIONS * 2);
-        StringBuilder trace = new StringBuilder();
-        List<Long> tickets = new ArrayList<>();
+        final int closeAtStep = random.nextInt(OPERATIONS * 2);
+        final StringBuilder trace = new StringBuilder();
+        final List<Long> tickets = new ArrayList<>();
         long peerStream = 1;
         for (int step = 0; step < OPERATIONS; step++) {
             if (step == closeAtStep) {
@@ -164,7 +164,7 @@ class EndpointOutboxOrderTest {
     }
 
     private static List<String> digests() {
-        List<String> digests = new ArrayList<>();
+        final List<String> digests = new ArrayList<>();
         for (long seed = 1; seed <= SCENARIOS; seed++) {
             digests.add(Golden.sha256(scenario(seed)));
         }
@@ -178,7 +178,7 @@ class EndpointOutboxOrderTest {
 
     @Test
     void scenariosCoverTheOrderingRules() {
-        StringBuilder all = new StringBuilder();
+        final StringBuilder all = new StringBuilder();
         for (long seed = 1; seed <= SCENARIOS; seed++) {
             all.append(scenario(seed));
         }
@@ -191,7 +191,7 @@ class EndpointOutboxOrderTest {
 
     @Test
     void sendOrderMatchesGoldenMaster() {
-        List<String> actual = digests();
+        final List<String> actual = digests();
         assertThat(actual).isEqualTo(Golden.lines(GOLDEN_RESOURCE, actual));
     }
 }
