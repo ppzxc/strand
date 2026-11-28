@@ -11,6 +11,7 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 
+/// Measures request frame receive throughput across varied body sizes.
 @State(Scope.Benchmark)
 @NullMarked
 public class ReceiveRequestFramesBenchmark {
@@ -25,13 +26,13 @@ public class ReceiveRequestFramesBenchmark {
     private EndpointConfig config;
     private List<OutboundMessage> frames;
 
-    @Nullable
-    private Endpoint[] servers;
+    private @Nullable Endpoint[] servers;
 
     int serverCount() {
         return (int) Math.max(1, TARGET_BODY_BYTES / ((long) REQUESTS * bodyBytes));
     }
 
+    /// Builds request frames for the receive benchmark.
     @Setup(Level.Trial)
     public void prepareFrames() {
         config = EndpointConfig.defaults().maxConcurrentStreams(REQUESTS).maxFrameSize(1_048_576);
@@ -44,6 +45,7 @@ public class ReceiveRequestFramesBenchmark {
         BenchSupport.expectCount("요청 프레임", REQUESTS, frames.size());
     }
 
+    /// Prepares servers for each benchmark invocation.
     @Setup(Level.Invocation)
     public void prepare() {
         servers = new Endpoint[serverCount()];
@@ -52,6 +54,7 @@ public class ReceiveRequestFramesBenchmark {
         }
     }
 
+    /// Measures receiving queued request frames.
     @Benchmark
     public void receive() {
         for (final Endpoint server : servers) {
@@ -59,6 +62,7 @@ public class ReceiveRequestFramesBenchmark {
         }
     }
 
+    /// Verifies every request frame produced an event.
     @TearDown(Level.Invocation)
     public void verify() {
         for (final Endpoint server : servers) {

@@ -9,6 +9,7 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
+/// Benchmarks write completion and cancellation.
 @State(Scope.Benchmark)
 @NullMarked
 public class WriteCompletionBenchmark {
@@ -22,6 +23,7 @@ public class WriteCompletionBenchmark {
     private Endpoint endpoint;
     private final long[] batch = new long[BATCH];
 
+    /// Prepares queued requests for write completion.
     @Setup(Level.Trial)
     public void prepare() {
         final Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(open + BATCH));
@@ -33,6 +35,7 @@ public class WriteCompletionBenchmark {
         BenchSupport.drainEvents(endpoint);
     }
 
+    /// Measures completing a write batch while cancelling requests.
     @Benchmark
     public int writeBatchAndCancel() {
         for (int i = 0; i < BATCH; i++) {

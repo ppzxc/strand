@@ -9,6 +9,7 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 
+/// Benchmarks responding to queued requests.
 @State(Scope.Benchmark)
 @NullMarked
 public class RespondBenchmark {
@@ -24,6 +25,7 @@ public class RespondBenchmark {
     private Endpoint server;
     private long[] streamIds;
 
+    /// Prepares queued requests for response benchmarks.
     @Setup(Level.Invocation)
     public void prepare() {
         server = BenchSupport.establishWithPendingRequests(pending)[1];
@@ -31,6 +33,7 @@ public class RespondBenchmark {
         BenchSupport.expectCount("받은 요청", pending, streamIds.length);
     }
 
+    /// Measures responding to every queued request.
     @Benchmark
     public void respondToAll() {
         for (final long streamId : streamIds) {
@@ -38,6 +41,7 @@ public class RespondBenchmark {
         }
     }
 
+    /// Verifies all queued requests received responses.
     @TearDown(Level.Invocation)
     public void verify() {
         BenchSupport.expectCount(

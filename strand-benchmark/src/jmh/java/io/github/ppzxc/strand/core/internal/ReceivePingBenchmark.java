@@ -10,6 +10,7 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 
+/// Benchmarks ping frame receive throughput.
 @State(Scope.Benchmark)
 @NullMarked
 public class ReceivePingBenchmark {
@@ -20,6 +21,7 @@ public class ReceivePingBenchmark {
     private Endpoint server;
     private List<OutboundMessage> frames;
 
+    /// Prepares ping frames for each benchmark invocation.
     @Setup(Level.Invocation)
     public void prepare() {
         final Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults());
@@ -32,11 +34,13 @@ public class ReceivePingBenchmark {
         BenchSupport.expectCount("PING 프레임", pings, frames.size());
     }
 
+    /// Measures receiving a ping frame.
     @Benchmark
     public void receive() {
         BenchSupport.receiveAll(server, frames);
     }
 
+    /// Verifies ping frame processing.
     @TearDown(Level.Invocation)
     public void verify() {
         BenchSupport.expectCount(

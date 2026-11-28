@@ -10,6 +10,7 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 
+/// Benchmarks consuming response events.
 @State(Scope.Benchmark)
 @NullMarked
 public class ResponseConsumeBenchmark {
@@ -25,6 +26,7 @@ public class ResponseConsumeBenchmark {
     private Endpoint client;
     private List<OutboundMessage> responses;
 
+    /// Prepares completed responses for the consume benchmark.
     @Setup(Level.Invocation)
     public void prepare() {
         final Endpoint[] pair = BenchSupport.establishWithPendingRequests(pending);
@@ -38,11 +40,13 @@ public class ResponseConsumeBenchmark {
         BenchSupport.expectCount("응답 프레임", pending, responses.size());
     }
 
+    /// Measures consuming all completed responses.
     @Benchmark
     public void consumeAll() {
         BenchSupport.receiveAll(client, responses);
     }
 
+    /// Verifies all responses were consumed.
     @TearDown(Level.Invocation)
     public void verify() {
         BenchSupport.expectCount("RESULT 이벤트", pending, BenchSupport.countEvents(client, Event.Kind.RESULT));

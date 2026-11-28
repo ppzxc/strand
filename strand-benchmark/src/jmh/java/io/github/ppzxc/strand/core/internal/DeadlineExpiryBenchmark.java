@@ -10,6 +10,7 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 
+/// Benchmarks expiry work for pending requests.
 @NullMarked
 public class DeadlineExpiryBenchmark {
 
@@ -18,6 +19,7 @@ public class DeadlineExpiryBenchmark {
 
     private static final long FAR_DEADLINE_MS = Long.MAX_VALUE / 2;
 
+    /// Provides pending requests for deadline expiry scenarios.
     @State(Scope.Benchmark)
     public abstract static class Background {
 
@@ -51,23 +53,28 @@ public class DeadlineExpiryBenchmark {
         }
     }
 
+    /// Provides requests for an advance without expiry.
     public static class ForAdvance extends Background {
+        /// Prepares requests for the advance benchmark.
         @Setup(Level.Trial)
         public void prepare() {
             build(0);
         }
 
+        /// Verifies the advance benchmark leaves requests pending.
         @TearDown(Level.Trial)
         public void check() {
             requireNoEvents();
         }
     }
 
+    /// Provides requests for the expiry benchmark.
     public static class ForExpire extends Background {
 
         @Param({"10", "100", "1000"})
         public int expiring;
 
+        /// Prepares requests for the expiry benchmark.
         @Setup(Level.Trial)
         public void prepare() {
             build(expiring);
@@ -75,6 +82,7 @@ public class DeadlineExpiryBenchmark {
         }
     }
 
+    /// Measures advancing time without expiring requests.
     @Benchmark
     public void advanceWithoutExpiry(final ForAdvance state) {
         for (int i = 0; i < ADVANCES; i++) {
@@ -82,6 +90,7 @@ public class DeadlineExpiryBenchmark {
         }
     }
 
+    /// Measures expiring pending requests in a batch.
     @Benchmark
     public void expireBatch(final ForExpire state) {
         expireOnce(state);
