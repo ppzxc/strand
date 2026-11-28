@@ -5,6 +5,7 @@ import io.github.ppzxc.strand.api.PolicyException;
 @FunctionalInterface
 public interface ConnectionHandlerFactory {
 
+    /// Creates the prepared request handler for an authenticated connection.
     @SuppressWarnings("THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION")
     @PolicyException(
             rule = "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION",

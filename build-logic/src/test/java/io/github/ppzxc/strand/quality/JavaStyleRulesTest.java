@@ -22,6 +22,12 @@ class JavaStyleRulesTest {
     }
 
     @Test
+    void allowsLicenseAfterLeadingWhitespace() {
+        assertEquals(
+                0, violations("Sample.java", " \n/* SPDX-License-Identifier: Apache-2.0 */\npublic class Sample {}\n"));
+    }
+
+    @Test
     void allowsMarkdownJavadocsOnPublicApiDeclarations() {
         assertEquals(0, violations("strand-api/src/main/java/p/Sample.java", """
                         package p;

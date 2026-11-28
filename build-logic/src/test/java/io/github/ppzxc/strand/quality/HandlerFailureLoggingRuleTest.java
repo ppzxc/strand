@@ -6,8 +6,10 @@ import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
 import net.sourceforge.pmd.lang.document.FileId;
 import net.sourceforge.pmd.reporting.Report;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class HandlerFailureLoggingRuleTest {
     @Test
     void approvedSanitizedHandlerLogPasses() {
@@ -73,8 +75,7 @@ class HandlerFailureLoggingRuleTest {
     }
 
     private static Report report(final String source) {
-        final PMDConfiguration configuration = new PMDConfiguration();
-        try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
+        try (PmdAnalysis pmd = PmdAnalysis.create(new PMDConfiguration())) {
             pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("handler-logging-ruleset.xml"));
             pmd.files().addSourceFile(FileId.fromPathLikeString("ConnectionEngine.java"), source);
             return pmd.performAnalysisAndCollectReport();

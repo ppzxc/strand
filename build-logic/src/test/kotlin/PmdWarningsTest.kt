@@ -18,12 +18,13 @@ class PmdWarningsTest {
   }
 
   @Test
-  fun `PMD keeps final checks and limits required comments to public and protected methods`() {
+  fun `PMD keeps final checks and delegates API documentation to the custom comment gate`() {
     val fixture = fixture()
     fixture.source(
       "p/Sample.java",
       """package p;
         |class Sample {
+        |  interface Internal { void callback(); }
         |  String packageMethod(String input) { String suffix = "x"; return input + suffix; }
         |  public String publicMethod(String input) { String suffix = "y"; return input + suffix; }
         |}
@@ -33,12 +34,9 @@ class PmdWarningsTest {
     fixture.run("check")
 
     val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
-    val commentRequired = report.lineSequence().filter { "rule=\"CommentRequired\"" in it }.toList()
     assertThat(report)
       .contains("rule=\"LocalVariableCouldBeFinal\"", "rule=\"MethodArgumentCouldBeFinal\"")
-      .doesNotContain("rule=\"CommentDefaultAccessModifier\"")
-    assertThat(commentRequired).hasSize(1)
-    assertThat(commentRequired.single()).contains("method=\"publicMethod\"")
+      .doesNotContain("rule=\"CommentDefaultAccessModifier\"", "rule=\"CommentRequired\"")
   }
 
   @Test

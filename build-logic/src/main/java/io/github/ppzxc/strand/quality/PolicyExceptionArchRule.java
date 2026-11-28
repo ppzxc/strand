@@ -12,7 +12,10 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 
+/// Checks that recorded policy exceptions have not passed their review dates.
+@NullMarked
 public final class PolicyExceptionArchRule {
     private static final String EXCEPTION_NAME = "io.github.ppzxc.strand.api.PolicyException";
     private static final String EXCEPTIONS_NAME = "io.github.ppzxc.strand.api.PolicyExceptions";

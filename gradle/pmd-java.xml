@@ -19,20 +19,6 @@
   <rule ref="category/java/documentation.xml">
     <exclude name="CommentRequired"/>
   </rule>
-  <rule ref="category/java/documentation.xml/CommentRequired">
-    <properties>
-      <property name="methodWithOverrideCommentRequirement" value="ignored"/>
-      <property name="accessorCommentRequirement" value="ignored"/>
-      <property name="classCommentRequirement" value="ignored"/>
-      <property name="fieldCommentRequirement" value="ignored"/>
-      <property name="publicMethodCommentRequirement" value="required"/>
-      <property name="protectedMethodCommentRequirement" value="required"/>
-      <property name="packageMethodCommentRequirement" value="ignored"/>
-      <property name="enumCommentRequirement" value="ignored"/>
-      <property name="serialVersionUIDCommentRequired" value="ignored"/>
-      <property name="serialPersistentFieldsCommentRequired" value="ignored"/>
-    </properties>
-  </rule>
   <rule ref="category/java/errorprone.xml">
     <exclude name="AvoidDuplicateLiterals"/>
   </rule>

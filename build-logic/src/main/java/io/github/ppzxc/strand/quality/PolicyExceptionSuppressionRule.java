@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.sourceforge.pmd.lang.ast.Node;
@@ -14,8 +15,17 @@ import net.sourceforge.pmd.lang.java.ast.ASTMemberValue;
 import net.sourceforge.pmd.lang.java.ast.ASTStringLiteral;
 import net.sourceforge.pmd.lang.java.rule.AbstractJavaRule;
 import net.sourceforge.pmd.reporting.RuleContext;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+/// Requires each analyzer suppression to have one matching, reviewed policy record.
+@NullMarked
 public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
+    private enum Difference {
+        MISSING_EXCEPTION,
+        UNUSED_EXCEPTION
+    }
+
     private static final String POLICY_EXCEPTION = "PolicyException";
     private static final String POLICY_EXCEPTIONS = "PolicyExceptions";
     private static final String SUPPRESS_FB_WARNINGS = "SuppressFBWarnings";
@@ -47,13 +57,14 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
         boolean invalidException = false;
 
         for (final ASTAnnotation annotation : annotations) {
-            if (enclosingDeclaration(annotation) != declaration) {
+            if (!Objects.equals(enclosingDeclaration(annotation), declaration)) {
                 continue;
             }
             if (isSuppression(annotation)) {
                 for (final ASTMemberValue value : annotation.getFlatValue("value")) {
-                    if (value instanceof ASTStringLiteral) {
-                        increment(suppressions, ((ASTStringLiteral) value).getConstValue());
+                    if (ASTStringLiteral.class.isInstance(value)) {
+                        increment(
+                                suppressions, ASTStringLiteral.class.cast(value).getConstValue());
                     } else {
                         increment(suppressions, "<non-literal>");
                     }
@@ -88,8 +99,8 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
         if (invalidException) {
             context.addViolationWithMessage(declaration, "Invalid @PolicyException fields");
         }
-        reportDifference(declaration, context, suppressions, exceptions, true);
-        reportDifference(declaration, context, exceptions, suppressions, false);
+        reportDifference(declaration, context, suppressions, exceptions, Difference.MISSING_EXCEPTION);
+        reportDifference(declaration, context, exceptions, suppressions, Difference.UNUSED_EXCEPTION);
     }
 
     private static void reportDifference(
@@ -97,11 +108,11 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
             final RuleContext context,
             final Map<String, Integer> actual,
             final Map<String, Integer> expected,
-            final boolean missingException) {
+            final Difference kind) {
         for (final Map.Entry<String, Integer> entry : actual.entrySet()) {
             final int difference = entry.getValue() - expected.getOrDefault(entry.getKey(), 0);
             for (int index = 0; index < difference; index++) {
-                final String message = missingException
+                final String message = kind == Difference.MISSING_EXCEPTION
                         ? "Missing @PolicyException for rule '" + entry.getKey() + "'"
                         : "Unused @PolicyException for rule '" + entry.getKey() + "'";
                 context.addViolationWithMessage(declaration, message);
@@ -109,12 +120,12 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
         }
     }
 
-    private static ASTBodyDeclaration enclosingDeclaration(final ASTAnnotation annotation) {
+    private static @Nullable ASTBodyDeclaration enclosingDeclaration(final ASTAnnotation annotation) {
         Node parent = annotation.getParent();
-        while (parent != null && !(parent instanceof ASTBodyDeclaration)) {
+        while (parent != null && !ASTBodyDeclaration.class.isInstance(parent)) {
             parent = parent.getParent();
         }
-        return (ASTBodyDeclaration) parent;
+        return ASTBodyDeclaration.class.cast(parent);
     }
 
     private static boolean isSuppression(final ASTAnnotation annotation) {
@@ -122,9 +133,11 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
                 || annotation.getSimpleName().equals(SUPPRESS_FB_WARNINGS);
     }
 
-    private static String stringAttribute(final ASTAnnotation annotation, final String name) {
+    private static @Nullable String stringAttribute(final ASTAnnotation annotation, final String name) {
         final ASTMemberValue value = annotation.getAttribute(name);
-        return value instanceof ASTStringLiteral ? ((ASTStringLiteral) value).getConstValue() : null;
+        return ASTStringLiteral.class.isInstance(value)
+                ? ASTStringLiteral.class.cast(value).getConstValue()
+                : null;
     }
 
     private static void increment(final Map<String, Integer> values, final String value) {

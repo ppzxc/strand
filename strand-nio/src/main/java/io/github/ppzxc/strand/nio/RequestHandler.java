@@ -5,6 +5,7 @@ import io.github.ppzxc.strand.api.PolicyException;
 @FunctionalInterface
 public interface RequestHandler {
 
+    /// Processes one incoming request; callback failures become internal request failures.
     @SuppressWarnings("THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION")
     @PolicyException(
             rule = "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION",

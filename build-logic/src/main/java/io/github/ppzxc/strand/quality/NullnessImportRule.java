@@ -1,13 +1,15 @@
 package io.github.ppzxc.strand.quality;
 
-import java.util.Set;
+import com.google.common.collect.ImmutableSet;
 import net.sourceforge.pmd.lang.java.ast.ASTImportDeclaration;
 import net.sourceforge.pmd.lang.java.rule.AbstractJavaRule;
 import net.sourceforge.pmd.reporting.RuleContext;
+import org.jspecify.annotations.NullMarked;
 
-/** Requires JSpecify for nullness annotations. */
+/// Requires JSpecify for nullness annotations.
+@NullMarked
 public final class NullnessImportRule extends AbstractJavaRule {
-    private static final Set<String> NULLNESS_ANNOTATIONS = Set.of(
+    private static final ImmutableSet<String> NULLNESS_ANNOTATIONS = ImmutableSet.of(
             "CheckForNull",
             "NonNull",
             "Nonnull",

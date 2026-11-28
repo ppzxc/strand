@@ -16,7 +16,10 @@ import net.sourceforge.pmd.lang.java.ast.JavadocCommentOwner;
 import net.sourceforge.pmd.lang.java.ast.ModifierOwner;
 import net.sourceforge.pmd.lang.java.rule.AbstractJavaRule;
 import net.sourceforge.pmd.reporting.RuleContext;
+import org.jspecify.annotations.NullMarked;
 
+/// Allows only license notices and Javadocs on exposed declarations.
+@NullMarked
 public final class AllowedJavaCommentsRule extends AbstractJavaRule {
     @Override
     public Object visit(final ASTCompilationUnit compilationUnit, final Object data) {
@@ -26,23 +29,23 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
             if (allowed(comment, index, compilationUnit)) {
                 continue;
             }
-            final RuleContext context = (RuleContext) data;
-            context.addViolationWithPosition(
-                    comment,
-                    compilationUnit.getAstInfo(),
-                    comment.getReportLocation(),
-                    "Only a leading license notice or Javadoc on an exposed declaration is allowed.");
+            ((RuleContext) data)
+                    .addViolationWithPosition(
+                            comment,
+                            compilationUnit.getAstInfo(),
+                            comment.getReportLocation(),
+                            "Only a leading license notice or Javadoc on an exposed declaration is allowed.");
         }
         return super.visit(compilationUnit, data);
     }
 
     private static boolean allowed(final JavaComment comment, final int index, final ASTCompilationUnit root) {
-        if (comment instanceof JavadocComment) {
-            final JavadocCommentOwner owner = ((JavadocComment) comment).getOwner();
+        if (JavadocComment.class.isInstance(comment)) {
+            final JavadocCommentOwner owner = JavadocComment.class.cast(comment).getOwner();
             if (owner == null) {
                 return false;
             }
-            if (owner instanceof ASTPackageDeclaration) {
+            if (ASTPackageDeclaration.class.isInstance(owner)) {
                 return root.getAstInfo()
                         .getTextDocument()
                         .getFileId()
@@ -55,26 +58,33 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
     }
 
     private static boolean isVisibleDeclaration(final JavadocCommentOwner owner) {
-        if (owner instanceof ModifierOwner) {
-            final ModifierOwner.Visibility visibility = ((ModifierOwner) owner).getVisibility();
+        if (ModifierOwner.class.isInstance(owner)) {
+            final ModifierOwner.Visibility visibility =
+                    ModifierOwner.class.cast(owner).getVisibility();
             return visibility == ModifierOwner.Visibility.V_PUBLIC
                     || visibility == ModifierOwner.Visibility.V_PROTECTED;
         }
-        if (owner instanceof ASTFieldDeclaration) {
-            final ASTFieldDeclaration field = (ASTFieldDeclaration) owner;
+        if (ASTFieldDeclaration.class.isInstance(owner)) {
+            final ASTFieldDeclaration field = ASTFieldDeclaration.class.cast(owner);
             final ASTModifierList modifiers = field.firstChild(ASTModifierList.class);
-            return modifiers != null && (modifiers.hasAny(JModifier.PUBLIC) || modifiers.hasAny(JModifier.PROTECTED))
-                    || field.getEnclosingType() != null
+            return (modifiers != null && (modifiers.hasAny(JModifier.PUBLIC) || modifiers.hasAny(JModifier.PROTECTED)))
+                    || (field.getEnclosingType() != null
                             && (field.getEnclosingType().isInterface()
-                                    || field.getEnclosingType().isAnnotation());
+                                    || field.getEnclosingType().isAnnotation()));
         }
-        return owner instanceof ASTTypeDeclaration;
+        return ASTTypeDeclaration.class.isInstance(owner);
     }
 
     private static boolean allEnclosingTypesVisible(final Node node) {
-        ASTTypeDeclaration type = node instanceof ASTTypeDeclaration
-                ? (ASTTypeDeclaration) node
-                : node instanceof JavaNode ? ((JavaNode) node).getEnclosingType() : null;
+        final ASTTypeDeclaration enclosingType;
+        if (ASTTypeDeclaration.class.isInstance(node)) {
+            enclosingType = ASTTypeDeclaration.class.cast(node);
+        } else if (JavaNode.class.isInstance(node)) {
+            enclosingType = JavaNode.class.cast(node).getEnclosingType();
+        } else {
+            return true;
+        }
+        ASTTypeDeclaration type = enclosingType;
         while (type != null) {
             final ModifierOwner.Visibility visibility = type.getVisibility();
             if (visibility != ModifierOwner.Visibility.V_PUBLIC && visibility != ModifierOwner.Visibility.V_PROTECTED) {
@@ -91,7 +101,8 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
                 .getText()
                 .subSequence(0, comment.getToken().getRegion().getStartOffset())
                 .toString()
-                .isBlank()) {
+                .chars()
+                .allMatch(Character::isWhitespace)) {
             return false;
         }
         final String text = comment.getText().toString().toLowerCase(Locale.ROOT);

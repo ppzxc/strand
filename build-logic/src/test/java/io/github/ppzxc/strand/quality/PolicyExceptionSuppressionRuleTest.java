@@ -13,21 +13,20 @@ import org.junit.jupiter.api.Test;
 class PolicyExceptionSuppressionRuleTest {
     @Test
     void matchingApprovalOnSameDeclarationPasses() {
-        assertEquals(
-                0,
-                violations("@SuppressWarnings(\"PMD.Rule\")\n"
-                        + "@io.github.ppzxc.strand.api.PolicyException(rule=\"PMD.Rule\", reason=\"needed\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\")\n"
-                        + "class Example {}"));
+        assertEquals(0, violations("""
+                        @SuppressWarnings("PMD.Rule")
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
+                        class Example {}
+                        """));
     }
 
     @Test
     void matchingApprovalForSpotBugsSuppressionPassesWithoutTreatingJustificationAsRule() {
-        assertEquals(
-                0,
-                violations(
-                        "@edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value=\"DMI_RANDOM_USED_ONLY_ONCE\", justification=\"seeded golden model\")\n"
-                                + "@io.github.ppzxc.strand.api.PolicyException(rule=\"DMI_RANDOM_USED_ONLY_ONCE\", reason=\"seeded sequence is part of the golden model\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\")\n"
-                                + "class Example {}"));
+        assertEquals(0, violations("""
+                        @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value="DMI_RANDOM_USED_ONLY_ONCE", justification="seeded golden model")
+                        @io.github.ppzxc.strand.api.PolicyException(rule="DMI_RANDOM_USED_ONLY_ONCE", reason="seeded sequence is part of the golden model", approvedBy="reviewer", reviewBy="2099-12-31")
+                        class Example {}
+                        """));
     }
 
     @Test
@@ -64,30 +63,30 @@ class PolicyExceptionSuppressionRuleTest {
 
     @Test
     void mismatchedApprovalFails() {
-        assertEquals(
-                2,
-                violations("@SuppressWarnings(\"PMD.Rule\")\n"
-                        + "@io.github.ppzxc.strand.api.PolicyException(rule=\"PMD.Other\", reason=\"needed\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\")\n"
-                        + "class Example {}"));
+        assertEquals(2, violations("""
+                        @SuppressWarnings("PMD.Rule")
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Other", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
+                        class Example {}
+                        """));
     }
 
     @Test
     void everySuppressionMustHaveExactlyOneApproval() {
-        assertEquals(
-                1,
-                violations("@SuppressWarnings({\"PMD.Rule\", \"PMD.Other\"})\n"
-                        + "@io.github.ppzxc.strand.api.PolicyException(rule=\"PMD.Rule\", reason=\"needed\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\")\n"
-                        + "class Example {}"));
+        assertEquals(1, violations("""
+                        @SuppressWarnings({"PMD.Rule", "PMD.Other"})
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
+                        class Example {}
+                        """));
     }
 
     @Test
     void duplicateApprovalsForOneSuppressionFail() {
-        assertEquals(
-                1,
-                violations("@SuppressWarnings(\"PMD.Rule\")\n"
-                        + "@io.github.ppzxc.strand.api.PolicyException(rule=\"PMD.Rule\", reason=\"needed\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\")\n"
-                        + "@io.github.ppzxc.strand.api.PolicyException(rule=\"PMD.Rule\", reason=\"needed\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\")\n"
-                        + "class Example {}"));
+        assertEquals(1, violations("""
+                        @SuppressWarnings("PMD.Rule")
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
+                        class Example {}
+                        """));
     }
 
     @Test
@@ -105,12 +104,12 @@ class PolicyExceptionSuppressionRuleTest {
 
     @Test
     void multipleSuppressionValuesCanHaveOneApprovalEach() {
-        assertEquals(
-                0,
-                violations("@SuppressWarnings({\"PMD.Rule\", \"PMD.Other\"})\n"
-                        + "@io.github.ppzxc.strand.api.PolicyException(rule=\"PMD.Rule\", reason=\"needed\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\")\n"
-                        + "@io.github.ppzxc.strand.api.PolicyException(rule=\"PMD.Other\", reason=\"needed\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\")\n"
-                        + "class Example {}"));
+        assertEquals(0, violations("""
+                        @SuppressWarnings({"PMD.Rule", "PMD.Other"})
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Other", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
+                        class Example {}
+                        """));
     }
 
     @Test
@@ -130,8 +129,7 @@ class PolicyExceptionSuppressionRuleTest {
     }
 
     private static Report report(final String source) {
-        final PMDConfiguration configuration = new PMDConfiguration();
-        try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
+        try (PmdAnalysis pmd = PmdAnalysis.create(new PMDConfiguration())) {
             pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("policy-exception-ruleset.xml"));
             pmd.files().addSourceFile(FileId.fromPathLikeString("Example.java"), source);
             return pmd.performAnalysisAndCollectReport();

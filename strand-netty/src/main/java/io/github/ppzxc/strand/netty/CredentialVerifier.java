@@ -5,6 +5,7 @@ import io.github.ppzxc.strand.api.PolicyException;
 @FunctionalInterface
 public interface CredentialVerifier {
 
+    /// Verifies credentials and returns the authentication decision.
     @SuppressWarnings("THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION")
     @PolicyException(
             rule = "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION",

@@ -6,27 +6,29 @@ import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
 import net.sourceforge.pmd.lang.document.FileId;
 import net.sourceforge.pmd.reporting.Report;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NullnessImportRuleTest {
     @Test
     void allowsJSpecifyNullnessImportsAndUnrelatedAnnotations() {
-        assertEquals(
-                0,
-                violations("import org.jspecify.annotations.NullMarked;\n"
-                        + "import org.jspecify.annotations.Nullable;\n"
-                        + "import javax.annotation.processing.Generated;\n"
-                        + "class Sample {}\n"));
+        assertEquals(0, violations("""
+                        import org.jspecify.annotations.NullMarked;
+                        import org.jspecify.annotations.Nullable;
+                        import javax.annotation.processing.Generated;
+                        class Sample {}
+                        """));
     }
 
     @Test
     void rejectsLegacyNullableAndNotNullImports() {
-        assertEquals(
-                3,
-                violations("import javax.annotation.Nullable;\n"
-                        + "import org.jetbrains.annotations.NotNull;\n"
-                        + "import org.springframework.lang.Nullable;\n"
-                        + "class Sample {}\n"));
+        assertEquals(3, violations("""
+                        import javax.annotation.Nullable;
+                        import org.jetbrains.annotations.NotNull;
+                        import org.springframework.lang.Nullable;
+                        class Sample {}
+                        """));
     }
 
     private static long violations(final String source) {
@@ -36,8 +38,7 @@ class NullnessImportRuleTest {
     }
 
     private static Report report(final String source) {
-        final PMDConfiguration configuration = new PMDConfiguration();
-        try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
+        try (PmdAnalysis pmd = PmdAnalysis.create(new PMDConfiguration())) {
             pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("java-style-ruleset.xml"));
             pmd.files().addSourceFile(FileId.fromPathLikeString("Sample.java"), source);
             return pmd.performAnalysisAndCollectReport();
