@@ -24,8 +24,8 @@ public class OutboxBenchmark {
 
     @Setup(Level.Invocation)
     public void prepare() {
-        Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(requests));
-        Endpoint client = pair[0];
+        final Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(requests));
+        final Endpoint client = pair[0];
         server = pair[1];
         clock = new BenchSupport.Clock();
         for (int i = 0; i < requests; i++) {
@@ -59,7 +59,7 @@ public class OutboxBenchmark {
     }
 
     @Benchmark
-    public void requestStateOfEveryTicket(Blackhole blackhole) {
+    public void requestStateOfEveryTicket(final Blackhole blackhole) {
         for (int i = 0; i < requests; i++) {
             blackhole.consume(server.requestState(tickets[i]));
         }

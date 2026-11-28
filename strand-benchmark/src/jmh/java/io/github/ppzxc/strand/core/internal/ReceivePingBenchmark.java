@@ -20,9 +20,9 @@ public class ReceivePingBenchmark {
 
     @Setup(Level.Invocation)
     public void prepare() {
-        Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults());
+        final Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults());
         server = pair[1];
-        byte[] payload = new byte[8];
+        final byte[] payload = new byte[8];
         for (int i = 0; i < pings; i++) {
             pair[0].ping(payload);
         }

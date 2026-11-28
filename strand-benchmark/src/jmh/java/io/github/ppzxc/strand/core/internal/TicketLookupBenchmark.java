@@ -44,12 +44,12 @@ public class TicketLookupBenchmark {
 
     @Setup(Level.Trial)
     public void prepare() {
-        EndpointConfig config = EndpointConfig.defaults().maxConcurrentStreams(pending);
+        final EndpointConfig config = EndpointConfig.defaults().maxConcurrentStreams(pending);
         Endpoint peer = null;
         if (kind == Kind.UNNUMBERED) {
             endpoint = Endpoint.client(config);
         } else {
-            Endpoint[] pair = BenchSupport.establish(config);
+            final Endpoint[] pair = BenchSupport.establish(config);
             endpoint = pair[0];
             peer = pair[1];
         }
@@ -69,8 +69,8 @@ public class TicketLookupBenchmark {
         }
     }
 
-    private void verifyState(long ticket) {
-        OwnRequestLedger.RequestState expected;
+    private void verifyState(final long ticket) {
+        final OwnRequestLedger.RequestState expected;
         if (kind == Kind.UNNUMBERED) {
             expected = OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER;
         } else if (kind == Kind.UNWRITTEN) {
@@ -78,13 +78,13 @@ public class TicketLookupBenchmark {
         } else {
             expected = OwnRequestLedger.RequestState.WRITING_STARTED;
         }
-        OwnRequestLedger.RequestState actual = endpoint.requestState(ticket);
+        final OwnRequestLedger.RequestState actual = endpoint.requestState(ticket);
         if (actual != expected) {
             throw new IllegalStateException("준비한 요청의 상태가 " + expected + "가 아니라 " + actual + "이다");
         }
     }
 
-    private int position(int j) {
+    private int position(final int j) {
         if (pattern == Pattern.SCATTERED) {
             return (int) (((long) j * pending / LOOKUPS + rotation) % pending);
         }
@@ -92,7 +92,7 @@ public class TicketLookupBenchmark {
     }
 
     @Benchmark
-    public void requestStateOfSampled(Blackhole blackhole) {
+    public void requestStateOfSampled(final Blackhole blackhole) {
         for (int j = 0; j < LOOKUPS; j++) {
             blackhole.consume(endpoint.requestState(live[position(j)]));
         }
@@ -102,7 +102,7 @@ public class TicketLookupBenchmark {
     @Benchmark
     public void cancelAndRecharge() {
         for (int j = 0; j < LOOKUPS; j++) {
-            int position = position(j);
+            final int position = position(j);
             endpoint.cancelRequest(live[position]);
             live[position] = endpoint.request(BenchSupport.REQUEST_TYPE, EMPTY, DEADLINE_MS);
         }
@@ -110,7 +110,7 @@ public class TicketLookupBenchmark {
 
         BenchSupport.drainEvents(endpoint);
         if (kind == Kind.WRITTEN) {
-            List<OutboundMessage> sent = BenchSupport.drainMessages(endpoint);
+            final List<OutboundMessage> sent = BenchSupport.drainMessages(endpoint);
             if (sent.isEmpty()) {
                 throw new IllegalStateException("내보낼 요청이 없다");
             }

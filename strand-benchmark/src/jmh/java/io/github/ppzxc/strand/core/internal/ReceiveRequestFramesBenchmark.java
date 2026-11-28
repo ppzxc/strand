@@ -30,8 +30,8 @@ public class ReceiveRequestFramesBenchmark {
     @Setup(Level.Trial)
     public void prepareFrames() {
         config = EndpointConfig.defaults().maxConcurrentStreams(REQUESTS).maxFrameSize(1_048_576);
-        Endpoint client = BenchSupport.establish(config)[0];
-        byte[] body = new byte[bodyBytes];
+        final Endpoint client = BenchSupport.establish(config)[0];
+        final byte[] body = new byte[bodyBytes];
         for (int i = 0; i < REQUESTS; i++) {
             client.request(BenchSupport.REQUEST_TYPE, body);
         }
@@ -49,14 +49,14 @@ public class ReceiveRequestFramesBenchmark {
 
     @Benchmark
     public void receive() {
-        for (Endpoint server : servers) {
+        for (final Endpoint server : servers) {
             BenchSupport.receiveAll(server, frames);
         }
     }
 
     @TearDown(Level.Invocation)
     public void verify() {
-        for (Endpoint server : servers) {
+        for (final Endpoint server : servers) {
             BenchSupport.expectCount(
                     "REQUEST_RECEIVED 이벤트", REQUESTS, BenchSupport.countEvents(server, Event.Kind.REQUEST_RECEIVED));
         }

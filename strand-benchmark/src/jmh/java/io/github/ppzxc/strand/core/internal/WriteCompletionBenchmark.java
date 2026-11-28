@@ -22,7 +22,7 @@ public class WriteCompletionBenchmark {
 
     @Setup(Level.Trial)
     public void prepare() {
-        Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(open + BATCH));
+        final Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(open + BATCH));
         endpoint = pair[0];
         for (int i = 0; i < open; i++) {
             endpoint.request(BenchSupport.REQUEST_TYPE, EMPTY);
@@ -36,11 +36,11 @@ public class WriteCompletionBenchmark {
         for (int i = 0; i < BATCH; i++) {
             batch[i] = endpoint.request(BenchSupport.REQUEST_TYPE, EMPTY);
         }
-        int written = BenchSupport.drainMessages(endpoint).size();
+        final int written = BenchSupport.drainMessages(endpoint).size();
         for (int i = 0; i < BATCH; i++) {
             endpoint.cancelRequest(batch[i]);
         }
-        List<OutboundMessage> resets = BenchSupport.drainMessages(endpoint);
+        final List<OutboundMessage> resets = BenchSupport.drainMessages(endpoint);
         BenchSupport.drainEvents(endpoint);
         return written + resets.size();
     }

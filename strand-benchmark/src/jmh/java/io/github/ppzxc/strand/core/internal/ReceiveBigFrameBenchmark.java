@@ -22,12 +22,12 @@ public class ReceiveBigFrameBenchmark {
     @Setup
     public void setup() {
         endpoint = BenchSupport.establish(EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE))[1];
-        byte[] big = BenchSupport.reservedFrame(frameBytes);
+        final byte[] big = BenchSupport.reservedFrame(frameBytes);
         pieces = new byte[(big.length + PIECE_SIZE - 1) / PIECE_SIZE][];
         for (int i = 0; i < pieces.length; i++) {
             pieces[i] = Arrays.copyOfRange(big, i * PIECE_SIZE, Math.min(big.length, (i + 1) * PIECE_SIZE));
         }
-        for (byte[] piece : pieces) {
+        for (final byte[] piece : pieces) {
             BenchSupport.receive(endpoint, piece);
         }
         if (!BenchSupport.drainEvents(endpoint).isEmpty()
@@ -38,7 +38,7 @@ public class ReceiveBigFrameBenchmark {
 
     @Benchmark
     public void receive() {
-        for (byte[] piece : pieces) {
+        for (final byte[] piece : pieces) {
             BenchSupport.receive(endpoint, piece);
         }
     }

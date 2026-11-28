@@ -28,9 +28,9 @@ public class DeadlineExpiryBenchmark {
         Endpoint endpoint;
         final BenchSupport.Clock clock = new BenchSupport.Clock();
 
-        void build(int extraStreams) {
+        void build(final int extraStreams) {
 
-            EndpointConfig config = EndpointConfig.defaults()
+            final EndpointConfig config = EndpointConfig.defaults()
                     .maxConcurrentStreams(pending + extraStreams)
                     .idleIntervalMs(0);
             endpoint = unnumbered ? Endpoint.client(config) : BenchSupport.establish(config)[0];
@@ -41,7 +41,7 @@ public class DeadlineExpiryBenchmark {
         }
 
         void requireNoEvents() {
-            List<Event> events = BenchSupport.drainEvents(endpoint);
+            final List<Event> events = BenchSupport.drainEvents(endpoint);
             if (!events.isEmpty()) {
                 throw new IllegalStateException("이벤트가 없어야 하는데 " + events.size() + "건이다: "
                         + events.get(0).kind());
@@ -74,28 +74,28 @@ public class DeadlineExpiryBenchmark {
     }
 
     @Benchmark
-    public void advanceWithoutExpiry(ForAdvance state) {
+    public void advanceWithoutExpiry(final ForAdvance state) {
         for (int i = 0; i < ADVANCES; i++) {
             state.clock.advance(state.endpoint, 1);
         }
     }
 
     @Benchmark
-    public void expireBatch(ForExpire state) {
+    public void expireBatch(final ForExpire state) {
         expireOnce(state);
     }
 
-    private static void expireOnce(ForExpire state) {
-        Endpoint endpoint = state.endpoint;
+    private static void expireOnce(final ForExpire state) {
+        final Endpoint endpoint = state.endpoint;
         for (int i = 0; i < state.expiring; i++) {
             endpoint.request(BenchSupport.REQUEST_TYPE, EMPTY, 1);
         }
         state.clock.advance(endpoint, 2);
-        List<Event> events = BenchSupport.drainEvents(endpoint);
+        final List<Event> events = BenchSupport.drainEvents(endpoint);
         if (events.size() != state.expiring) {
             throw new IllegalStateException("만료 이벤트가 " + state.expiring + "건이어야 하는데 " + events.size() + "건이다");
         }
-        for (Event event : events) {
+        for (final Event event : events) {
             if (event.kind() != Event.Kind.RESULT) {
                 throw new IllegalStateException("만료 결과가 아닌 이벤트가 나왔다(전송이 닫혔을 수 있다): " + event.kind());
             }

@@ -25,11 +25,11 @@ public class ResponseConsumeBenchmark {
 
     @Setup(Level.Invocation)
     public void prepare() {
-        Endpoint[] pair = BenchSupport.establishWithPendingRequests(pending);
+        final Endpoint[] pair = BenchSupport.establishWithPendingRequests(pending);
         client = pair[0];
-        Endpoint server = pair[1];
+        final Endpoint server = pair[1];
         BenchSupport.drainEvents(client);
-        for (long streamId : BenchSupport.receivedStreamIds(server, order)) {
+        for (final long streamId : BenchSupport.receivedStreamIds(server, order)) {
             server.respond(streamId, 0, BODY);
         }
         responses = BenchSupport.drainMessages(server);

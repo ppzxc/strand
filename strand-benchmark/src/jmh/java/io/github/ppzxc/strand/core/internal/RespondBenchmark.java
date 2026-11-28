@@ -31,7 +31,7 @@ public class RespondBenchmark {
 
     @Benchmark
     public void respondToAll() {
-        for (long streamId : streamIds) {
+        for (final long streamId : streamIds) {
             server.respond(streamId, 0, BODY);
         }
     }

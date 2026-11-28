@@ -21,7 +21,7 @@ public class ReceiveManySmallFramesBenchmark {
     @Setup
     public void setup() {
         endpoint = BenchSupport.establish(EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE))[1];
-        byte[] small = BenchSupport.reservedFrame(SMALL_FRAME_SIZE);
+        final byte[] small = BenchSupport.reservedFrame(SMALL_FRAME_SIZE);
         chunk = new byte[chunkBytes / SMALL_FRAME_SIZE * SMALL_FRAME_SIZE];
         for (int at = 0; at < chunk.length; at += SMALL_FRAME_SIZE) {
             System.arraycopy(small, 0, chunk, at, SMALL_FRAME_SIZE);
