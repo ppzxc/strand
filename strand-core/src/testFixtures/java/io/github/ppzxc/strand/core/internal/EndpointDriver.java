@@ -29,23 +29,23 @@ public final class EndpointDriver {
 
     private int written;
 
-    private EndpointDriver(Endpoint endpoint) {
+    private EndpointDriver(final Endpoint endpoint) {
         this.endpoint = endpoint;
     }
 
-    public static EndpointDriver of(Endpoint endpoint) {
+    public static EndpointDriver of(final Endpoint endpoint) {
         return new EndpointDriver(endpoint);
     }
 
-    public EndpointDriver authentication(Authentication authentication) {
+    public EndpointDriver authentication(final Authentication authentication) {
         this.authentication = authentication;
         return this;
     }
 
-    public EndpointDriver anonymousOnly(OptionalLong credentialLifetimeSeconds) {
+    public EndpointDriver anonymousOnly(final OptionalLong credentialLifetimeSeconds) {
         return authentication(new Authentication() {
             @Override
-            public AuthDecision decide(String mechanism, byte[] credentials) {
+            public AuthDecision decide(final String mechanism, final byte[] credentials) {
                 return mechanism.equals("ANONYMOUS") && credentials.length == 0
                         ? AuthDecision.PASS
                         : AuthDecision.REJECT;
@@ -58,27 +58,27 @@ public final class EndpointDriver {
         });
     }
 
-    public EndpointDriver space(CollectionSpace space) {
+    public EndpointDriver space(final CollectionSpace space) {
         this.space = space;
         return this;
     }
 
-    public EndpointDriver eventBatch(int eventBatch) {
+    public EndpointDriver eventBatch(final int eventBatch) {
         this.eventBatch = eventBatch;
         return this;
     }
 
-    public EndpointDriver unitsPerReceive(int unitsPerReceive) {
+    public EndpointDriver unitsPerReceive(final int unitsPerReceive) {
         this.unitsPerReceive = unitsPerReceive;
         return this;
     }
 
-    public EndpointDriver messageChannel(boolean messageChannel) {
+    public EndpointDriver messageChannel(final boolean messageChannel) {
         this.messageChannel = messageChannel;
         return this;
     }
 
-    public EndpointDriver eagerEvents(boolean eager) {
+    public EndpointDriver eagerEvents(final boolean eager) {
         this.eager = eager;
         return this;
     }
@@ -87,10 +87,11 @@ public final class EndpointDriver {
         return endpoint;
     }
 
-    public void receiveStream(byte[] bytes) {
+    public void receiveStream(final byte[] bytes) {
         int at = 0;
         while (at < bytes.length) {
-            ReceiveProgress progress = endpoint.receiveBounded(bytes, at, bytes.length - at, unitsPerReceive, space);
+            final ReceiveProgress progress =
+                    endpoint.receiveBounded(bytes, at, bytes.length - at, unitsPerReceive, space);
             at += progress.consumed();
             if (progress.collectionRequired()) {
                 requireCollection(progress.consumed());
@@ -104,9 +105,9 @@ public final class EndpointDriver {
         afterInput();
     }
 
-    public void receiveUnit(byte[] unit) {
+    public void receiveUnit(final byte[] unit) {
         while (true) {
-            ReceiveProgress progress = endpoint.receiveUnit(unit, 0, unit.length, space);
+            final ReceiveProgress progress = endpoint.receiveUnit(unit, 0, unit.length, space);
             if (!progress.collectionRequired()) {
                 break;
             }
@@ -117,7 +118,7 @@ public final class EndpointDriver {
 
     public void receiveUnsupportedInput() {
         while (true) {
-            ReceiveProgress progress = endpoint.receiveUnsupportedInput(space);
+            final ReceiveProgress progress = endpoint.receiveUnsupportedInput(space);
             if (!progress.collectionRequired()) {
                 break;
             }
@@ -126,13 +127,13 @@ public final class EndpointDriver {
         afterInput();
     }
 
-    private void requireCollection(int consumed) {
+    private void requireCollection(final int consumed) {
         if (collectEvents() == 0 && consumed == 0) {
             throw new IllegalStateException("수거 공간이 출력으로 막혔다");
         }
     }
 
-    public void advanceMilliseconds(long milliseconds) {
+    public void advanceMilliseconds(final long milliseconds) {
         if (milliseconds < 0) {
             throw new IllegalArgumentException("경과 시간은 음수일 수 없다: " + milliseconds);
         }
@@ -147,7 +148,7 @@ public final class EndpointDriver {
 
     public List<Event> takeEvents() {
         collectEvents();
-        List<Event> taken = new ArrayList<>(events);
+        final List<Event> taken = new ArrayList<>(events);
         events.clear();
         return taken;
     }
@@ -156,11 +157,11 @@ public final class EndpointDriver {
         return flush(Long.MAX_VALUE);
     }
 
-    public List<OutboundMessage> flush(long budgetBytes) {
-        List<OutboundMessage> sent = new ArrayList<>();
+    public List<OutboundMessage> flush(final long budgetBytes) {
+        final List<OutboundMessage> sent = new ArrayList<>();
         long budget = budgetBytes;
         while (true) {
-            EndpointOutput output = endpoint.nextOutput();
+            final EndpointOutput output = endpoint.nextOutput();
             if (output == null) {
                 break;
             }
@@ -169,8 +170,8 @@ public final class EndpointDriver {
                 sent.add(output.message());
                 continue;
             }
-            int remaining = output.length() - written;
-            int take = (int) Math.min(budget, remaining);
+            final int remaining = output.length() - written;
+            final int take = (int) Math.min(budget, remaining);
             if (take > 0) {
                 endpoint.outputProgress(output.id(), take);
             }
@@ -201,12 +202,12 @@ public final class EndpointDriver {
     private int collectEvents() {
         int collected = 0;
         while (true) {
-            List<Event> batch = endpoint.drainEvents(eventBatch);
+            final List<Event> batch = endpoint.drainEvents(eventBatch);
             if (batch.isEmpty()) {
                 return collected;
             }
             collected += batch.size();
-            for (Event event : batch) {
+            for (final Event event : batch) {
                 if (authentication != null && event.kind() == Event.Kind.AUTHENTICATION_REQUIRED) {
                     decideAuthentication(event);
                 } else {
@@ -216,7 +217,7 @@ public final class EndpointDriver {
         }
     }
 
-    private void decideAuthentication(Event event) {
+    private void decideAuthentication(final Event event) {
         AuthDecision decision;
         try {
             decision = authentication.decide(event.authenticationMechanism().orElse(""), event.body());
