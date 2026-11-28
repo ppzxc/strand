@@ -6,55 +6,52 @@ import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
 import net.sourceforge.pmd.lang.document.FileId;
 import net.sourceforge.pmd.reporting.Report;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class JavaStyleRulesTest {
     @Test
     void allowsLicenseAndPublicApiJavadocs() {
-        assertEquals(
-                0,
-                violations(
-                        "Sample.java",
-                        "/* SPDX-License-Identifier: Apache-2.0 */\n"
-                                + "public class Sample {\n"
-                                + "  /** Returns a value. */ public String value() { return \"ok\"; }\n"
-                                + "}\n"));
+        assertEquals(0, violations("Sample.java", """
+                        /* SPDX-License-Identifier: Apache-2.0 */
+                        public class Sample {
+                          /** Returns a value. */ public String value() { return "ok"; }
+                        }
+                        """));
     }
 
     @Test
     void allowsMarkdownJavadocsOnPublicApiDeclarations() {
-        assertEquals(
-                0,
-                violations(
-                        "strand-api/src/main/java/p/Sample.java",
-                        "package p;\n"
-                                + "/// Public sample API.\n"
-                                + "public class Sample {\n"
-                                + "  /// Returns a value.\n"
-                                + "  public String value() { return \"ok\"; }\n"
-                                + "}\n"));
+        assertEquals(0, violations("strand-api/src/main/java/p/Sample.java", """
+                        package p;
+                        /// Public sample API.
+                        public class Sample {
+                          /// Returns a value.
+                          public String value() { return "ok"; }
+                        }
+                        """));
     }
 
     @Test
     void rejectsMarkdownJavadocsOnPackagePrivateDeclarations() {
-        assertEquals(
-                1,
-                violations(
-                        "Sample.java",
-                        "public class Sample {\n"
-                                + "  /// Internal helper.\n"
-                                + "  void helper() {}\n"
-                                + "}\n"));
+        assertEquals(1, violations("Sample.java", """
+                        public class Sample {
+                          /// Internal helper.
+                          void helper() {}
+                        }
+                        """));
     }
 
     @Test
     void rejectsImplementationCommentsAndSpotlessToggles() {
         assertEquals(1, violations("Sample.java", "public class Sample { // TODO\n}\n"));
-        assertEquals(
-                2,
-                violations(
-                        "Sample.java",
-                        "public class Sample {\n" + "  // spotless:off\n" + "  // spotless:on\n" + "}\n"));
+        assertEquals(2, violations("Sample.java", """
+                        public class Sample {
+                          // spotless:off
+                          // spotless:on
+                        }
+                        """));
     }
 
     @Test
@@ -65,14 +62,12 @@ class JavaStyleRulesTest {
 
     @Test
     void requiresJavadocOnPublicApiDeclarations() {
-        assertEquals(
-                2,
-                violations(
-                        "strand-api/src/main/java/p/Sample.java",
-                        "package p;\n"
-                                + "public class Sample {\n"
-                                + "  public String value() { return \"ok\"; }\n"
-                                + "}\n"));
+        assertEquals(2, violations("strand-api/src/main/java/p/Sample.java", """
+                        package p;
+                        public class Sample {
+                          public String value() { return "ok"; }
+                        }
+                        """));
     }
 
     @Test
@@ -104,11 +99,12 @@ class JavaStyleRulesTest {
 
     @Test
     void rejectsWildcardImportsAndBadNames() {
-        assertEquals(
-                3,
-                violations(
-                        "Sample.java",
-                        "import java.util.*;\n" + "class badName {\n" + "  void bad_method() {}\n" + "}\n"));
+        assertEquals(3, violations("Sample.java", """
+                        import java.util.*;
+                        class badName {
+                          void bad_method() {}
+                        }
+                        """));
     }
 
     @Test
@@ -121,7 +117,7 @@ class JavaStyleRulesTest {
     }
 
     private static Report report(final String path, final String source) {
-        final PMDConfiguration configuration = new PMDConfiguration();
+        final var configuration = new PMDConfiguration();
         try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
             pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("java-style-ruleset.xml"));
             pmd.files().addSourceFile(FileId.fromPathLikeString(path), source);

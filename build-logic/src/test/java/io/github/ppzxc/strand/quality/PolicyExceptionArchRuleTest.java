@@ -6,13 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import io.github.ppzxc.strand.api.PolicyException;
 import java.time.LocalDate;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class PolicyExceptionArchRuleTest {
     @Test
     void productionClassesWithCurrentExceptionsPass() {
         assertDoesNotThrow(() -> PolicyExceptionArchRule.check(
-                new ClassFileImporter().importClasses(CurrentException.class), LocalDate.parse("2026-11-25")));
+                new ClassFileImporter().importClasses(CurrentPolicyType.class), LocalDate.parse("2026-11-25")));
     }
 
     @Test
@@ -43,7 +45,7 @@ class PolicyExceptionArchRuleTest {
     }
 
     @PolicyException(reviewBy = "2026-11-25")
-    static class CurrentException {}
+    static class CurrentPolicyType {}
 
     @PolicyException(reviewBy = "2026-11-25")
     static class ExpiredProductionType {}

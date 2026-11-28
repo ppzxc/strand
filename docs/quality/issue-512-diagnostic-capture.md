@@ -356,6 +356,10 @@ The focused integration-test report initially had three P2 findings: `AuthIntegr
 
 The final focused command `./gradlew checkPolicyExceptions :strand-integration-test:test --tests 'io.github.ppzxc.strand.integration.AuthIntegrationTest' --tests 'io.github.ppzxc.strand.integration.netty.TlsBoundaryTest' :strand-integration-test:spotbugsTest :strand-integration-test:verifySpotBugsTest :strand-integration-test:pmdTest :strand-integration-test:verifyPmdReports spotlessCheck --console=plain --no-parallel --no-build-cache` passed. The current integration-test SpotBugs report has 69 findings, all P3, with 0 P1/P2, errors, and missing classes. PMD is 1,866 test findings, unchanged by this batch. The extra suppression metadata uses the existing `AvoidDuplicateLiterals.skipAnnotations` setting. This focused report is not a fresh aggregate acceptance run.
 
+### Build-logic SpotBugs P2 finding
+
+`PolicyExceptionArchRuleTest` used a nested helper named `CurrentException`, but the helper is a policy-annotated fixture class and does not extend `Throwable`. Renaming it to `CurrentPolicyType` preserves the expiry-policy test and removes the misleading exception-name finding without a suppression. The focused policy-rule tests, build-logic SpotBugs/PMD report gates, and Spotless passed. Both build-logic SpotBugs reports now have 0 findings, errors, and missing classes; PMD is 117 main / 66 test. The changed build-logic test sources also compile without the prior `AddNullMarkedToClass`, `StringConcatToTextBlock`, or Java-8-incompatible `Varifier` warnings in these files.
+
 The first capture is diagnostic evidence, not an allow-baseline. The last full managed inventory recorded 22,988 PMD findings, 462 SpotBugs findings (including 73 P2), and 3,374 Error Prone warnings, but it predates later module batches and the focused changes above. Those counts are a checkpoint, not the current residual total. The zero-unresolved-diagnostics acceptance criterion remains open until a fresh complete `deployTest` confirms managed and all four independent consumer targets have zero findings, analyzer errors, and missing reports.
 
 ### Examples SpotBugs P2 findings
