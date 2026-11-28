@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestResult;
 import java.nio.charset.StandardCharsets;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class TcpExamplesTest {
 
     private ServerExample.Server server;

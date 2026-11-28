@@ -3,7 +3,9 @@ package io.github.ppzxc.strand.examples;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.nio.Credentials;
 import java.nio.charset.StandardCharsets;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class ExampleSupport {
 
     static final int DEMO_REQUEST_TYPE = 256;

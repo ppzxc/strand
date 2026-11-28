@@ -7,8 +7,10 @@ import io.github.ppzxc.strand.netty.NettySecurity;
 import io.github.ppzxc.strand.netty.Transport;
 import io.github.ppzxc.strand.nio.NioSecurity;
 import io.github.ppzxc.strand.nio.internal.TestTls;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class AppExamplesTest {
 
     private static void assertFullFlow(final AppExampleSupport.Outcome outcome) {
