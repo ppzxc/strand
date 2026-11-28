@@ -28,39 +28,33 @@ public final class LoadCli {
         final String command = args[0];
         final List<String> rest = Arrays.asList(args).subList(1, args.length);
         try {
-            switch (command) {
+            return switch (command) {
                 case "run" -> {
                     new Orchestrator(RunConfig.parse(rest), out).run();
-                    return 0;
+                    yield 0;
                 }
                 case "matrix" -> {
                     Matrix.parse(rest, out).run();
-                    return 0;
+                    yield 0;
                 }
                 case "stall" -> {
                     final List<String> withFlag = new ArrayList<>(rest);
                     withFlag.add("--stall");
                     new Orchestrator(RunConfig.parse(withFlag), out).runStall();
-                    return 0;
+                    yield 0;
                 }
-                case "soak" -> {
-                    return soak(rest, out);
-                }
-                case "table" -> {
-                    return table(rest, out, err);
-                }
-                case "server" -> {
-                    return ServerRole.run(RunConfig.parse(withoutPort(rest)), out);
-                }
+                case "soak" -> soak(rest, out);
+                case "table" -> table(rest, out, err);
+                case "server" -> ServerRole.run(RunConfig.parse(withoutPort(rest)), out);
                 case "loadgen" -> {
                     final int port = portOf(rest);
-                    return LoadGenRole.run(RunConfig.parse(withoutPort(rest)), port, out);
+                    yield LoadGenRole.run(RunConfig.parse(withoutPort(rest)), port, out);
                 }
                 default -> {
                     err.println("모르는 명령 '" + command + "'. 지원: run, matrix, stall, soak, table");
-                    return 2;
+                    yield 2;
                 }
-            }
+            };
         } catch (RunConfig.Invalid e) {
             err.println("설정 오류: " + e.getMessage());
             return 2;

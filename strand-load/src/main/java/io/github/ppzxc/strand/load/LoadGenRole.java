@@ -125,8 +125,9 @@ final class LoadGenRole {
         if (config.stall) {
             return runStalledPeer(connections.get(0), out);
         }
-        final Measurement measurement =
-                config.openLoop ? runOpen(connections) : new Measurement(runClosed(connections), false);
+        final Measurement measurement = config.openLoop
+                ? runOpen(connections)
+                : new Measurement(runClosed(connections), MeasurementCompletion.COMPLETED);
         final JsonObject resources = ResourceSampler.delta(resourceStart, resourceEnd);
 
         final var result = new JsonObject();
@@ -226,7 +227,7 @@ final class LoadGenRole {
             while (sampling) {
                 try {
                     soakSamples.add(ResourceSampler.sample());
-                    Thread.sleep(config.sampleInterval.toMillis());
+                    Thread.sleep(config.sampleInterval);
                 } catch (IOException | InterruptedException e) {
                     return;
                 }
@@ -302,10 +303,21 @@ final class LoadGenRole {
         stopped.set(true);
         drain();
 
-        return new Measurement(Math.max(0, measureEnd - measureBegin), gaveUp);
+        return new Measurement(
+                Math.max(0, measureEnd - measureBegin),
+                gaveUp ? MeasurementCompletion.GAVE_UP : MeasurementCompletion.COMPLETED);
     }
 
-    private record Measurement(long measureNanos, boolean gaveUp) {}
+    private enum MeasurementCompletion {
+        COMPLETED,
+        GAVE_UP
+    }
+
+    private record Measurement(long measureNanos, MeasurementCompletion completion) {
+        boolean gaveUp() {
+            return completion == MeasurementCompletion.GAVE_UP;
+        }
+    }
 
     private void awaitServerReady(final LoadConnection connection) throws Exception {
         final long limit =
@@ -328,7 +340,7 @@ final class LoadGenRole {
             if (System.nanoTime() >= limit) {
                 throw new IllegalStateException("서버가 준비되지 않았다");
             }
-            Thread.sleep(pauseMillis);
+            Thread.sleep(Duration.ofMillis(pauseMillis));
             pauseMillis = Math.min(pauseMillis * 2, 100);
         }
     }
@@ -404,13 +416,13 @@ final class LoadGenRole {
         final long limit =
                 System.nanoTime() + Duration.ofSeconds(LoadSupport.WAIT_SECONDS).toNanos();
         while (outstanding.get() > 0 && System.nanoTime() < limit) {
-            Thread.sleep(5);
+            Thread.sleep(Duration.ofMillis(5));
         }
     }
 
     private static void sleep(final Duration duration) throws InterruptedException {
         if (!duration.isZero()) {
-            Thread.sleep(duration.toMillis());
+            Thread.sleep(duration);
         }
     }
 

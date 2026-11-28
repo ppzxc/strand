@@ -104,7 +104,7 @@ final class Orchestrator {
     JsonObject executeSoak() throws RunFailed, IOException, InterruptedException {
         try {
             prepareKeystore();
-            final JsonObject run = runOnce(config.rate, false);
+            final JsonObject run = runOnce(config.rate, RunConfig.LoadModelMode.CONFIGURED);
             final JsonObject measurement = run.getAsJsonObject("measurement");
 
             final var series = new JsonObject();
@@ -222,7 +222,7 @@ final class Orchestrator {
                 saturation = config.saturation;
             } else {
 
-                final JsonObject saturationRun = runOnce(0, true);
+                final JsonObject saturationRun = runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE);
                 saturation = saturationRun
                         .getAsJsonObject("measurement")
                         .get("throughputPerSecond")
@@ -232,7 +232,7 @@ final class Orchestrator {
         }
         final List<JsonObject> runs = new ArrayList<>();
         for (int i = 0; i < config.repetitions; i++) {
-            runs.add(runOnce(rate, false));
+            runs.add(runOnce(rate, RunConfig.LoadModelMode.CONFIGURED));
         }
         return buildResult(runs, saturation, rate);
     }
@@ -251,7 +251,7 @@ final class Orchestrator {
         Process server = null;
         Process peer = null;
         try {
-            final List<String> args = config.childArgs(0, true, keystorePath);
+            final List<String> args = config.childArgs(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE, keystorePath);
             server = start(List.of("server"), args);
             final var serverErr = new StderrCapture(server.getErrorStream());
             final var serverLines = new Lines(server.getInputStream());
@@ -294,7 +294,7 @@ final class Orchestrator {
                     }
                     break;
                 }
-                Thread.sleep(250);
+                Thread.sleep(Duration.ofMillis(250));
             }
             stopProcess(peer, "CONT");
             if (closedJson == null) {
@@ -368,7 +368,7 @@ final class Orchestrator {
         }
     }
 
-    private void awaitLine(
+    private static void awaitLine(
             final Lines lines,
             final String expected,
             final Process process,
@@ -398,13 +398,13 @@ final class Orchestrator {
 
     private String lastClosed;
 
-    private JsonObject runOnce(final double rate, final boolean closedOverride)
+    private JsonObject runOnce(final double rate, final RunConfig.LoadModelMode loadModelMode)
             throws RunFailed, IOException, InterruptedException {
         serverSeries.clear();
         Process server = null;
         Process loadgen = null;
         try {
-            final List<String> args = config.childArgs(rate, closedOverride, keystorePath);
+            final List<String> args = config.childArgs(rate, loadModelMode, keystorePath);
             server = start(List.of("server"), args);
             final var serverErr = new StderrCapture(server.getErrorStream());
             lastServerErr = serverErr;
@@ -499,7 +499,7 @@ final class Orchestrator {
                 .start();
     }
 
-    private int awaitReady(final Process server, final Lines serverLines, final StderrCapture serverErr)
+    private static int awaitReady(final Process server, final Lines serverLines, final StderrCapture serverErr)
             throws RunFailed, InterruptedException {
         final long limit = System.nanoTime() + STARTUP_LIMIT.toNanos();
         while (System.nanoTime() < limit) {
@@ -739,13 +739,12 @@ final class Orchestrator {
         return metadata;
     }
 
-    private static String cachedGitSha;
+    private static final class GitSha {
+        private static final String VALUE = readGitSha();
+    }
 
-    static synchronized String gitSha() {
-        if (cachedGitSha == null) {
-            cachedGitSha = readGitSha();
-        }
-        return cachedGitSha;
+    static String gitSha() {
+        return GitSha.VALUE;
     }
 
     private static String readGitSha() {
@@ -767,7 +766,7 @@ final class Orchestrator {
     private static void scheduleKill(final Process server, final Duration after) {
         final var killer = new Thread(() -> {
             try {
-                Thread.sleep(after.toMillis());
+                Thread.sleep(after);
             } catch (InterruptedException e) {
                 return;
             }
@@ -823,14 +822,13 @@ final class Orchestrator {
                             leak = false;
                             continue;
                         }
-                        final char value = (char) ch;
                         if (line.length() < MAX_LINE_CHARS) {
-                            line.append(value);
+                            line.append((char) ch);
                         }
                         if (marker.length() == 5) {
                             marker.deleteCharAt(0);
                         }
-                        marker.append(value);
+                        marker.append((char) ch);
                         final boolean wasLeak = leak;
                         leak |= marker.indexOf("LEAK:") >= 0;
                         if (!wasLeak && leak && line.length() == MAX_LINE_CHARS) {

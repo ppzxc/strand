@@ -11,6 +11,15 @@ import java.util.Map;
 import java.util.Set;
 
 final class RunConfig {
+    enum LoadModelMode {
+        CONFIGURED,
+        CLOSED_OVERRIDE
+    }
+
+    private enum ZeroPolicy {
+        ALLOW,
+        REQUIRE_POSITIVE
+    }
 
     static final class Invalid extends Exception {
         private static final long serialVersionUID = 1L;
@@ -90,15 +99,16 @@ final class RunConfig {
             throw new Invalid(
                     "--binding websocket은 서버와 부하 생성기 모두 netty여야 한다(--transport netty --loadgen-transport netty, ADR 0007)");
         }
-        this.sampleInterval = duration(options, "--sample-interval", Duration.ofSeconds(10), false);
+        this.sampleInterval =
+                duration(options, "--sample-interval", Duration.ofSeconds(10), ZeroPolicy.REQUIRE_POSITIVE);
 
         this.bodyBytes = positiveInt(options, "--body-bytes", stall ? 65_536 : 64);
         this.inflight = positiveInt(options, "--inflight", stall ? 32 : 8);
-        this.idlePing = duration(options, "--idle-ping", Duration.ofSeconds(30), true);
-        this.ackTimeout = duration(options, "--ack-timeout", Duration.ofSeconds(5), false);
-        this.maxWait = duration(options, "--max-wait", Duration.ofSeconds(60), false);
-        this.warmup = duration(options, "--warmup", Duration.ofSeconds(30), true);
-        this.measure = duration(options, "--measure", Duration.ofSeconds(60), false);
+        this.idlePing = duration(options, "--idle-ping", Duration.ofSeconds(30), ZeroPolicy.ALLOW);
+        this.ackTimeout = duration(options, "--ack-timeout", Duration.ofSeconds(5), ZeroPolicy.REQUIRE_POSITIVE);
+        this.maxWait = duration(options, "--max-wait", Duration.ofSeconds(60), ZeroPolicy.REQUIRE_POSITIVE);
+        this.warmup = duration(options, "--warmup", Duration.ofSeconds(30), ZeroPolicy.ALLOW);
+        this.measure = duration(options, "--measure", Duration.ofSeconds(60), ZeroPolicy.REQUIRE_POSITIVE);
         final String model = options.getOrDefault("--load-model", "closed");
         if (!model.equals("closed") && !model.equals("open")) {
             throw new Invalid("--load-model 값 '" + model + "'을(를) 지원하지 않는다. 지원: closed, open");
@@ -147,7 +157,7 @@ final class RunConfig {
         }
         this.saturation = parsedSaturation;
         final String delay = options.get("--server-delay");
-        this.serverDelay = delay == null ? Duration.ZERO : parseDuration("--server-delay", delay, true);
+        this.serverDelay = delay == null ? Duration.ZERO : parseDuration("--server-delay", delay, ZeroPolicy.ALLOW);
         this.tls = !options.containsKey("--plaintext");
         this.keystore = options.get("--keystore");
         if (tls && keystore == null && options.containsKey("--child")) {
@@ -169,7 +179,8 @@ final class RunConfig {
         }
         this.output = options.get("--output");
         final String chaos = options.get("--chaos-kill-server-after");
-        this.chaosKillServerAfter = chaos == null ? null : parseDuration("--chaos-kill-server-after", chaos, false);
+        this.chaosKillServerAfter =
+                chaos == null ? null : parseDuration("--chaos-kill-server-after", chaos, ZeroPolicy.REQUIRE_POSITIVE);
     }
 
     static RunConfig parse(final List<String> args) throws Invalid {
@@ -239,13 +250,14 @@ final class RunConfig {
     }
 
     private static Duration duration(
-            final Map<String, String> options, final String name, final Duration fallback, final boolean zeroAllowed)
+            final Map<String, String> options, final String name, final Duration fallback, final ZeroPolicy zeroPolicy)
             throws Invalid {
         final String raw = options.get(name);
-        return raw == null ? fallback : parseDuration(name, raw, zeroAllowed);
+        return raw == null ? fallback : parseDuration(name, raw, zeroPolicy);
     }
 
-    static Duration parseDuration(final String name, final String raw, final boolean zeroAllowed) throws Invalid {
+    private static Duration parseDuration(final String name, final String raw, final ZeroPolicy zeroPolicy)
+            throws Invalid {
         final long multiplierMillis;
         final String number;
         if (raw.endsWith("ms")) {
@@ -262,8 +274,8 @@ final class RunConfig {
         }
         try {
             final long value = Long.parseLong(number);
-            if (value < 0 || (value == 0 && !zeroAllowed)) {
-                throw new Invalid(name + "은(는) " + (zeroAllowed ? "0 이상" : "양수") + "여야 한다: " + raw);
+            if (value < 0 || (value == 0 && zeroPolicy == ZeroPolicy.REQUIRE_POSITIVE)) {
+                throw new Invalid(name + "은(는) " + (zeroPolicy == ZeroPolicy.ALLOW ? "0 이상" : "양수") + "여야 한다: " + raw);
             }
             return Duration.ofMillis(Math.multiplyExact(value, multiplierMillis));
         } catch (NumberFormatException | ArithmeticException e) {
@@ -279,7 +291,7 @@ final class RunConfig {
         return openLoop ? Math.max(inflight, 1024) : inflight;
     }
 
-    List<String> childArgs(final double resolvedRate, final boolean closedOverride, final String keystorePath) {
+    List<String> childArgs(final double resolvedRate, final LoadModelMode loadModelMode, final String keystorePath) {
         final List<String> args = new ArrayList<>(Arrays.asList(
                 "--transport",
                 transport,
@@ -312,7 +324,7 @@ final class RunConfig {
         } else {
             args.add("--plaintext");
         }
-        if (openLoop && !closedOverride) {
+        if (openLoop && loadModelMode == LoadModelMode.CONFIGURED) {
             args.addAll(List.of("--load-model", "open", "--rate", Double.toString(resolvedRate)));
         }
         return args;

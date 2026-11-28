@@ -8,6 +8,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,7 +35,7 @@ class LoadCliTest {
         String err;
     }
 
-    private Outcome run(final String... args) {
+    private static Outcome run(final String... args) {
         final List<String> all = new ArrayList<>(Arrays.asList(args));
         if (!all.contains("--tls-on")) {
             all.add("--plaintext");
@@ -44,13 +45,13 @@ class LoadCliTest {
         return execute(all.toArray(new String[0]));
     }
 
-    private Outcome runTls(final String... args) {
+    private static Outcome runTls(final String... args) {
         final List<String> all = new ArrayList<>(Arrays.asList(args));
         all.add("--tls-on");
         return run(all.toArray(new String[0]));
     }
 
-    private Outcome execute(final String... args) {
+    private static Outcome execute(final String... args) {
         final var out = new ByteArrayOutputStream();
         final var err = new ByteArrayOutputStream();
         final var outcome = new Outcome();
@@ -63,7 +64,7 @@ class LoadCliTest {
         return outcome;
     }
 
-    private JsonObject readResult(final Path file) throws Exception {
+    private static JsonObject readResult(final Path file) throws IOException {
         return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
     }
 

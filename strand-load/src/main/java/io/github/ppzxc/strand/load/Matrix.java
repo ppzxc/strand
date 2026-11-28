@@ -16,6 +16,11 @@ import java.util.Map;
 import java.util.Set;
 
 final class Matrix {
+    private enum Security {
+        TLS,
+        PLAINTEXT
+    }
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<Integer> CORE_CONNECTIONS = List.of(1, 100);
     private static final List<Integer> CORE_BODIES = List.of(64, 1024);
@@ -108,17 +113,21 @@ final class Matrix {
         return List.copyOf(values);
     }
 
-    private record Cell(String transport, boolean tls, int connections, int bodyBytes) {}
+    private record Cell(String transport, Security security, int connections, int bodyBytes) {
+        boolean tls() {
+            return security == Security.TLS;
+        }
+    }
 
     private List<Cell> cells() {
         final List<Cell> cells = new ArrayList<>();
         for (final int c : connections) {
             for (final int b : bodies) {
                 for (final String t : transports) {
-                    cells.add(new Cell(t, true, c, b));
+                    cells.add(new Cell(t, Security.TLS, c, b));
                     if (extended) {
 
-                        cells.add(new Cell(t, false, c, b));
+                        cells.add(new Cell(t, Security.PLAINTEXT, c, b));
                     }
                 }
             }
