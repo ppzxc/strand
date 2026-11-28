@@ -21,13 +21,13 @@ class FrameSizeIntegrationTest {
     @Test
     @DisplayName("[nio 전용] 큰 요청 뒤에 낸 PING이 아직 쓰지 않은 요청보다 먼저 나간다 (규격 3.6)")
     void pingIssuedBehindLargeRequestIsWrittenFirst() throws Exception {
-        Transport transport = Transport.NIO;
+        final Transport transport = Transport.NIO;
         try (TcpServer server = TcpServer.start(transport);
                 Peer client = Peer.connect(transport, server.port(), null, IDLE_PING_INTERVAL)) {
-            Peer serverSide = server.awaitPeer();
-            ControlledPassage passage = client.passage();
+            final Peer serverSide = server.awaitPeer();
+            final ControlledPassage passage = client.passage();
             passage.holdWakeups();
-            int writtenBefore = passage.writtenFrameTypes().size();
+            final int writtenBefore = passage.writtenFrameTypes().size();
 
             client.request(APPLICATION_TYPE, new byte[LARGE_PAYLOAD_BYTES]);
 
@@ -36,10 +36,10 @@ class FrameSizeIntegrationTest {
                     "PING과 요청 프레임이 통로에 쓰이지 않았다: " + passage.writtenFrameTypes());
             passage.release();
 
-            Wire.Incoming received = serverSide.awaitRequest();
+            final Wire.Incoming received = serverSide.awaitRequest();
             assertThat(received.type()).isEqualTo(APPLICATION_TYPE);
             assertThat(received.payload()).hasSize(LARGE_PAYLOAD_BYTES);
-            List<Integer> types = passage.writtenFrameTypes();
+            final List<Integer> types = passage.writtenFrameTypes();
             assertThat(types.subList(writtenBefore, writtenBefore + 2)).containsExactly(PING_TYPE, APPLICATION_TYPE);
         }
     }

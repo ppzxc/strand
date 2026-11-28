@@ -31,29 +31,29 @@ class ReservedStatusTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void respondRejectsReservedStatusImmediatelyAndKeepsTheRequestAnswerable(RigKind kind) throws Exception {
-        Rig rig = kind.open();
+    void respondRejectsReservedStatusImmediatelyAndKeepsTheRequestAnswerable(final RigKind kind) throws Exception {
+        final Rig rig = kind.open();
         closeables.add(rig);
-        List<App.In> served = new CopyOnWriteArrayList<>();
-        AtomicReference<App.Conn> accepted = new AtomicReference<>();
-        App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
+        final List<App.In> served = new CopyOnWriteArrayList<>();
+        final AtomicReference<App.Conn> accepted = new AtomicReference<>();
+        final App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
             accepted.set(connection);
             return new App.Prepared(served::add, () -> {});
         }));
-        App.Lsn listener = Rig.get(server.listen());
+        final App.Lsn listener = Rig.get(server.listen());
         closeables.add(listener::close);
-        App.Conn client = Rig.get(rig.client().connect(listener.address()));
+        final App.Conn client = Rig.get(rig.client().connect(listener.address()));
         closeables.add(client::abort);
         awaitTrue(() -> accepted.get() != null);
         client.request(Request.of(TYPE, new byte[] {1}), RequestOptions.noDeadline());
         awaitTrue(() -> served.size() == 1);
-        App.In request = served.get(0);
+        final App.In request = served.get(0);
 
-        for (int status : new int[] {17, 255, 256, -1}) {
+        for (final int status : new int[] {17, 255, 256, -1}) {
             assertThatThrownBy(() -> request.respond(status, new byte[0])).isInstanceOf(IllegalArgumentException.class);
         }
 
-        ResponseAcceptance acceptance = rig.result(request.respond(16, new byte[0]));
+        final ResponseAcceptance acceptance = rig.result(request.respond(16, new byte[0]));
         assertThat(acceptance.kind()).isEqualTo(io.github.ppzxc.strand.api.AcceptanceKind.ACCEPTED);
     }
 }

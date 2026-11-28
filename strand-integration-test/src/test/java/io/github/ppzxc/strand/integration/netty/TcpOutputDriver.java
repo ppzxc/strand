@@ -20,7 +20,7 @@ final class TcpOutputDriver {
     private int zeroWrites;
     private boolean retryScheduled;
 
-    TcpOutputDriver(BoundaryChannel channel, Endpoint endpoint) {
+    TcpOutputDriver(final BoundaryChannel channel, final Endpoint endpoint) {
         this.channel = channel;
         this.endpoint = endpoint;
 
@@ -30,14 +30,14 @@ final class TcpOutputDriver {
         });
     }
 
-    void command(Runnable command) {
+    void command(final Runnable command) {
         channel.eventLoop().execute(() -> {
             command.run();
             pump();
         });
     }
 
-    void enqueue(Runnable command) {
+    void enqueue(final Runnable command) {
         channel.eventLoop().execute(command);
     }
 
@@ -49,7 +49,7 @@ final class TcpOutputDriver {
         if (!channel.isOpen()) return;
         try {
             while (true) {
-                EndpointOutput output = endpoint.nextOutput();
+                final EndpointOutput output = endpoint.nextOutput();
                 if (output == null) {
                     releaseCurrent();
                     return;
@@ -61,7 +61,7 @@ final class TcpOutputDriver {
                     allocated.add(current);
                     currentId = output.id();
                 }
-                int count = channel.writeAttempt(current.nioBuffer());
+                final int count = channel.writeAttempt(current.nioBuffer());
                 endpoint.outputProgress(currentId, count);
                 reported.add(count);
                 if (count == 0) {
@@ -113,7 +113,7 @@ final class TcpOutputDriver {
     }
 
     boolean allReleased() {
-        for (ByteBuf buffer : allocated) {
+        for (final ByteBuf buffer : allocated) {
             if (buffer.refCnt() != 0) return false;
         }
         return allocator.metric().usedDirectMemory() == 0;

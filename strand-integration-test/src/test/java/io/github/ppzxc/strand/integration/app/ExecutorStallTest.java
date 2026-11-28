@@ -41,7 +41,7 @@ class ExecutorStallTest {
         return RigKind.netty();
     }
 
-    private static Request request(String text) {
+    private static Request request(final String text) {
         return Request.of(TYPE, text.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -50,16 +50,16 @@ class ExecutorStallTest {
         final App.Conn connection;
         final List<App.In> served = new CopyOnWriteArrayList<>();
 
-        Stalled(RigKind kind) throws Exception {
+        Stalled(final RigKind kind) throws Exception {
             rig = kind.open();
             closeables.add(rig);
-            App.Server server = rig.server(new Rig.ServerSetup().handler(served::add));
-            App.Lsn listener = Rig.get(server.listen());
+            final App.Server server = rig.server(new Rig.ServerSetup().handler(served::add));
+            final App.Lsn listener = Rig.get(server.listen());
             closeables.add(listener::close);
             connection = Rig.get(rig.client().connect(listener.address()));
             closeables.add(connection::abort);
 
-            RequestHandle probe = connection.request(request("probe"), RequestOptions.noDeadline());
+            final RequestHandle probe = connection.request(request("probe"), RequestOptions.noDeadline());
             awaitTrue(() -> served.size() == 1);
             probe.cancel();
             rig.result(probe.result());
@@ -69,23 +69,23 @@ class ExecutorStallTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void resultsStayReadableAndCancelAndAbortProgressWhileTheAppExecutorNeverRunsAnything(RigKind kind)
+    void resultsStayReadableAndCancelAndAbortProgressWhileTheAppExecutorNeverRunsAnything(final RigKind kind)
             throws Exception {
-        Stalled stalled = new Stalled(kind);
-        App.Conn connection = stalled.connection;
-        RequestHandle first = connection.request(request("first"), RequestOptions.noDeadline());
-        RequestHandle second = connection.request(request("second"), RequestOptions.noDeadline());
+        final Stalled stalled = new Stalled(kind);
+        final App.Conn connection = stalled.connection;
+        final RequestHandle first = connection.request(request("first"), RequestOptions.noDeadline());
+        final RequestHandle second = connection.request(request("second"), RequestOptions.noDeadline());
 
-        AtomicBoolean observed = new AtomicBoolean();
-        Observation stuck = first.result().observe(result -> observed.set(true));
+        final AtomicBoolean observed = new AtomicBoolean();
+        final Observation stuck = first.result().observe(result -> observed.set(true));
 
-        AtomicBoolean observedElsewhere = new AtomicBoolean();
+        final AtomicBoolean observedElsewhere = new AtomicBoolean();
         first.result().observe(stalled.rig.pool, result -> observedElsewhere.set(true));
         awaitTrue(() -> connection.usage(Resource.OBSERVATIONS).current() >= 1);
 
         first.cancel();
         awaitTrue(() -> first.result().isDone());
-        RequestResult cancelled = first.result().resultNow();
+        final RequestResult cancelled = first.result().resultNow();
 
         assertThat(cancelled.status()).isEqualTo(Status.CANCELLED);
         awaitTrue(observedElsewhere::get);
@@ -98,7 +98,7 @@ class ExecutorStallTest {
         awaitTrue(() -> connection.closed().isDone());
 
         assertThat(second.result().isDone()).isTrue();
-        RequestResult disconnected = second.result().resultNow();
+        final RequestResult disconnected = second.result().resultNow();
         assertThat(disconnected.certainty()).isEqualTo(Certainty.UNKNOWN);
         assertThat(first.result().resultNow()).isSameAs(cancelled);
         assertThat(connection.closed().resultNow()).isNotNull();
@@ -114,15 +114,15 @@ class ExecutorStallTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("nettyKinds")
-    void nettyConversionsCompleteWithoutTheAppExecutorAndCancellingOneChangesNeitherTheOthersNorTheRequest(RigKind kind)
-            throws Exception {
-        Stalled stalled = new Stalled(kind);
-        App.Conn connection = stalled.connection;
-        RequestHandle first = connection.request(request("first"), RequestOptions.noDeadline());
-        RequestHandle second = connection.request(request("second"), RequestOptions.noDeadline());
-        Future<RequestResult> cancelledConversion = NettyResults.toFuture(first.result());
-        Future<RequestResult> firstConversion = NettyResults.toFuture(first.result());
-        Future<RequestResult> secondConversion = NettyResults.toFuture(second.result());
+    void nettyConversionsCompleteWithoutTheAppExecutorAndCancellingOneChangesNeitherTheOthersNorTheRequest(
+            final RigKind kind) throws Exception {
+        final Stalled stalled = new Stalled(kind);
+        final App.Conn connection = stalled.connection;
+        final RequestHandle first = connection.request(request("first"), RequestOptions.noDeadline());
+        final RequestHandle second = connection.request(request("second"), RequestOptions.noDeadline());
+        final Future<RequestResult> cancelledConversion = NettyResults.toFuture(first.result());
+        final Future<RequestResult> firstConversion = NettyResults.toFuture(first.result());
+        final Future<RequestResult> secondConversion = NettyResults.toFuture(second.result());
 
         assertThat(cancelledConversion.cancel(false)).isTrue();
         assertThat(cancelledConversion.isCancelled()).isTrue();
@@ -131,7 +131,7 @@ class ExecutorStallTest {
         assertThat(secondConversion.isDone()).isFalse();
 
         first.cancel();
-        RequestResult converted = firstConversion.get(Rig.WAIT_SECONDS, TimeUnit.SECONDS);
+        final RequestResult converted = firstConversion.get(Rig.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(converted.status()).isEqualTo(Status.CANCELLED);
         assertThat(converted).isSameAs(first.result().resultNow());
         assertThat(cancelledConversion.isCancelled()).isTrue();
@@ -140,7 +140,7 @@ class ExecutorStallTest {
         assertThat(second.result().isDone()).isFalse();
 
         connection.abort();
-        RequestResult disconnected = secondConversion.get(Rig.WAIT_SECONDS, TimeUnit.SECONDS);
+        final RequestResult disconnected = secondConversion.get(Rig.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(disconnected.certainty()).isEqualTo(Certainty.UNKNOWN);
         awaitTrue(() -> connection.closed().isDone());
         assertThat(second.result().resultNow()).isSameAs(disconnected);

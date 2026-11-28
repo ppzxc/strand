@@ -42,17 +42,17 @@ final class TcpFixture implements AutoCloseable {
         driver = new TcpOutputDriver(channel, endpoint);
     }
 
-    <T> T onLoop(Callable<T> task) throws Exception {
+    <T> T onLoop(final Callable<T> task) throws Exception {
         return channel.eventLoop().submit(task).sync().getNow();
     }
 
     int saturate() throws Exception {
         return onLoop(() -> {
-            ByteBuffer chunk = ByteBuffer.allocate(65536);
+            final ByteBuffer chunk = ByteBuffer.allocate(65536);
             int total = 0;
             for (int i = 0; i < 4096; i++) {
                 chunk.clear();
-                int n = channel.writeAttempt(chunk);
+                final int n = channel.writeAttempt(chunk);
                 if (n == 0) return total;
                 total += n;
             }
@@ -60,15 +60,15 @@ final class TcpFixture implements AutoCloseable {
         });
     }
 
-    byte[] read(int count) throws IOException {
-        byte[] bytes = new byte[count];
+    byte[] read(final int count) throws IOException {
+        final byte[] bytes = new byte[count];
         new DataInputStream(peer.getInputStream()).readFully(bytes);
         return bytes;
     }
 
     byte[] readToEnd() throws IOException {
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        byte[] chunk = new byte[8192];
+        final java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        final byte[] chunk = new byte[8192];
         int n;
         while ((n = peer.getInputStream().read(chunk)) >= 0) out.write(chunk, 0, n);
         return out.toByteArray();

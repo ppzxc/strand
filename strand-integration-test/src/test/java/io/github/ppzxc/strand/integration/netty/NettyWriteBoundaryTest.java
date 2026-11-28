@@ -17,9 +17,9 @@ import org.junit.jupiter.api.Test;
 class NettyWriteBoundaryTest {
     @Test
     void actualSocketWriteReportsBytesBeforeFrameIsComplete() throws Exception {
-        EventLoopGroup group = new NioEventLoopGroup(1);
+        final EventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
+            final BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
                     .group(group)
                     .channel(BoundaryChannel.class)
                     .handler(new ChannelInitializer<Channel>() {
@@ -30,13 +30,13 @@ class NettyWriteBoundaryTest {
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
-                byte[] payload = new byte[] {1, 2, 3, 4};
-                int written = channel.eventLoop()
+                final byte[] payload = new byte[] {1, 2, 3, 4};
+                final int written = channel.eventLoop()
                         .submit(() -> channel.writeAttempt(ByteBuffer.wrap(payload)))
                         .sync()
                         .getNow();
                 assertThat(written).isEqualTo(4);
-                byte[] received = new byte[4];
+                final byte[] received = new byte[4];
                 new java.io.DataInputStream(peer.getInputStream()).readFully(received);
                 assertThat(received).containsExactly(payload);
             } finally {
@@ -49,10 +49,10 @@ class NettyWriteBoundaryTest {
 
     @Test
     void nonReadingPeerEventuallyProducesActualZeroAndPartialWrites() throws Exception {
-        EventLoopGroup group = new NioEventLoopGroup(1);
+        final EventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             listener.setReceiveBufferSize(4096);
-            BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
+            final BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
                     .group(group)
                     .channel(BoundaryChannel.class)
                     .option(io.netty.channel.ChannelOption.SO_SNDBUF, 4096)
@@ -65,14 +65,14 @@ class NettyWriteBoundaryTest {
                     .channel();
             try (Socket peer = listener.accept()) {
                 assertThat(peer.isConnected()).isTrue();
-                int[] progress = channel.eventLoop()
+                final int[] progress = channel.eventLoop()
                         .submit(() -> {
-                            ByteBuffer frame = ByteBuffer.allocate(1024 * 1024);
+                            final ByteBuffer frame = ByteBuffer.allocate(1024 * 1024);
                             int partial = 0;
                             int zero = 0;
                             for (int i = 0; i < 256; i++) {
                                 frame.clear();
-                                int written = channel.writeAttempt(frame);
+                                final int written = channel.writeAttempt(frame);
                                 if (written == 0) {
                                     zero++;
                                     break;

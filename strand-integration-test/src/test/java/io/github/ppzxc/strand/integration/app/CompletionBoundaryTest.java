@@ -34,21 +34,21 @@ class CompletionBoundaryTest {
         return RigKind.all();
     }
 
-    private static Request request(String text) {
+    private static Request request(final String text) {
         return Request.of(TYPE, text.getBytes(StandardCharsets.UTF_8));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void listenerConnectionShutdownResultAndResourceTerminationCompleteAtDifferentBoundaries(RigKind kind)
+    void listenerConnectionShutdownResultAndResourceTerminationCompleteAtDifferentBoundaries(final RigKind kind)
             throws Exception {
-        Rig rig = kind.open();
+        final Rig rig = kind.open();
         closeables.add(rig);
-        CountDownLatch handlerEntered = new CountDownLatch(1);
-        CountDownLatch releaseHandler = new CountDownLatch(1);
+        final CountDownLatch handlerEntered = new CountDownLatch(1);
+        final CountDownLatch releaseHandler = new CountDownLatch(1);
         closeables.add(releaseHandler::countDown);
-        List<App.In> served = new CopyOnWriteArrayList<>();
-        App.Server server = rig.server(new Rig.ServerSetup()
+        final List<App.In> served = new CopyOnWriteArrayList<>();
+        final App.Server server = rig.server(new Rig.ServerSetup()
                 .shutdown(Duration.ofMillis(100), Duration.ofMillis(500))
                 .handler(in -> {
                     served.add(in);
@@ -59,16 +59,16 @@ class CompletionBoundaryTest {
                         in.respond(Status.OK, in.payload());
                     }
                 }));
-        App.Client client = rig.client();
-        App.Lsn listener = Rig.get(server.listen());
-        App.Conn stuck = Rig.get(client.connect(listener.address()));
-        App.Conn alive = Rig.get(client.connect(listener.address()));
+        final App.Client client = rig.client();
+        final App.Lsn listener = Rig.get(server.listen());
+        final App.Conn stuck = Rig.get(client.connect(listener.address()));
+        final App.Conn alive = Rig.get(client.connect(listener.address()));
         stuck.request(request("hold"), RequestOptions.noDeadline());
         assertThat(handlerEntered.await(Rig.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
         listener.close();
         Rig.get(listener.closed());
-        RequestResult echoed = rig.result(
+        final RequestResult echoed = rig.result(
                 alive.request(request("still"), RequestOptions.noDeadline()).result());
         assertThat(echoed.status()).isEqualTo(Status.OK);
         assertThat(server.usage(Resource.TOTAL_CONNECTIONS).current()).isEqualTo(2);

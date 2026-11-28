@@ -29,47 +29,47 @@ class CredentialLifetimeTest {
 
     private Rig lastRig;
 
-    private App.Conn connect(Rig rig, Rig.ServerSetup setup) throws Exception {
+    private App.Conn connect(final Rig rig, final Rig.ServerSetup setup) throws Exception {
         lastRig = rig;
         closeables.add(rig);
-        App.Server server = rig.server(setup.handler(in -> in.respond(Status.OK, in.payload())));
-        App.Client client = rig.client();
-        App.Lsn listener = Rig.get(server.listen());
+        final App.Server server = rig.server(setup.handler(in -> in.respond(Status.OK, in.payload())));
+        final App.Client client = rig.client();
+        final App.Lsn listener = Rig.get(server.listen());
         return Rig.get(client.connect(listener.address()));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void clientReadsTheLifetimeTheServerAnnounced(RigKind kind) throws Exception {
-        App.Conn connection = connect(kind.open(), new Rig.ServerSetup().credentialLifetime(300));
+    void clientReadsTheLifetimeTheServerAnnounced(final RigKind kind) throws Exception {
+        final App.Conn connection = connect(kind.open(), new Rig.ServerSetup().credentialLifetime(300));
 
         assertThat(connection.credentialLifetime()).hasValue(300);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void clientReadsTheMaximumUnsignedLifetime(RigKind kind) throws Exception {
-        App.Conn connection = connect(kind.open(), new Rig.ServerSetup().credentialLifetime(0xFFFF_FFFFL));
+    void clientReadsTheMaximumUnsignedLifetime(final RigKind kind) throws Exception {
+        final App.Conn connection = connect(kind.open(), new Rig.ServerSetup().credentialLifetime(0xFFFF_FFFFL));
 
         assertThat(connection.credentialLifetime()).hasValue(0xFFFF_FFFFL);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void clientSeesNoLifetimeWhenTheServerAnnouncedNone(RigKind kind) throws Exception {
-        App.Conn connection = connect(kind.open(), new Rig.ServerSetup());
+    void clientSeesNoLifetimeWhenTheServerAnnouncedNone(final RigKind kind) throws Exception {
+        final App.Conn connection = connect(kind.open(), new Rig.ServerSetup());
 
         assertThat(connection.credentialLifetime()).isEmpty();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void libraryDoesNotCloseTheConnectionWhenTheLifetimeIsOver(RigKind kind) throws Exception {
+    void libraryDoesNotCloseTheConnectionWhenTheLifetimeIsOver(final RigKind kind) throws Exception {
 
-        App.Conn connection = connect(kind.open(), new Rig.ServerSetup().credentialLifetime(0));
+        final App.Conn connection = connect(kind.open(), new Rig.ServerSetup().credentialLifetime(0));
 
         assertThat(connection.credentialLifetime()).hasValue(0);
-        RequestResult result = lastRig.result(connection
+        final RequestResult result = lastRig.result(connection
                 .request(Request.of(TYPE, new byte[] {1}), RequestOptions.noDeadline())
                 .result());
         assertThat(result.status()).isEqualTo(Status.OK);

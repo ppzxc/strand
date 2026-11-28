@@ -35,13 +35,13 @@ class PreparationOverlapTest {
         return RigKind.all();
     }
 
-    private Rig open(RigKind kind, Spec spec) throws Exception {
-        Rig rig = kind.open(spec);
+    private Rig open(final RigKind kind, final Spec spec) throws Exception {
+        final Rig rig = kind.open(spec);
         closeables.add(rig);
         return rig;
     }
 
-    private static Throwable rootCause(Throwable error) {
+    private static Throwable rootCause(final Throwable error) {
         Throwable cause = error;
         while (cause.getCause() != null) {
             cause = cause.getCause();
@@ -51,18 +51,18 @@ class PreparationOverlapTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void preparationSaturationCancelLateFactoryRejectedDisposalClaimAndMissedShutdownDeadlineOverlap(RigKind kind)
+    void preparationSaturationCancelLateFactoryRejectedDisposalClaimAndMissedShutdownDeadlineOverlap(final RigKind kind)
             throws Exception {
-        Rig serverRig = open(kind, new Spec().connections(4).preparing(1));
-        Rig clientRig = open(kind, new Spec());
-        CountDownLatch authEntered = new CountDownLatch(1);
-        CountDownLatch releaseAuth = new CountDownLatch(1);
-        CountDownLatch factoryEntered = new CountDownLatch(1);
-        CountDownLatch releaseFactory = new CountDownLatch(1);
-        AtomicInteger authCalls = new AtomicInteger();
-        AtomicInteger factoryCalls = new AtomicInteger();
-        AtomicInteger disposals = new AtomicInteger();
-        App.Server server = serverRig.server(new Rig.ServerSetup()
+        final Rig serverRig = open(kind, new Spec().connections(4).preparing(1));
+        final Rig clientRig = open(kind, new Spec());
+        final CountDownLatch authEntered = new CountDownLatch(1);
+        final CountDownLatch releaseAuth = new CountDownLatch(1);
+        final CountDownLatch factoryEntered = new CountDownLatch(1);
+        final CountDownLatch releaseFactory = new CountDownLatch(1);
+        final AtomicInteger authCalls = new AtomicInteger();
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final AtomicInteger disposals = new AtomicInteger();
+        final App.Server server = serverRig.server(new Rig.ServerSetup()
                 .shutdown(Duration.ofMillis(100), Duration.ofMillis(500))
                 .auth(mechanism -> {
                     if (authCalls.incrementAndGet() == 1) {
@@ -78,13 +78,13 @@ class PreparationOverlapTest {
                     }
                     return new App.Prepared(request -> {}, disposals::incrementAndGet);
                 }));
-        App.Lsn listener = Rig.get(server.listen());
-        App.Client client = clientRig.client();
+        final App.Lsn listener = Rig.get(server.listen());
+        final App.Client client = clientRig.client();
 
-        App.Attempt held = client.connectAttempt(listener.address());
-        CompletableFuture<App.Conn> heldResult = held.result();
+        final App.Attempt held = client.connectAttempt(listener.address());
+        final CompletableFuture<App.Conn> heldResult = held.result();
         assertThat(authEntered.await(Rig.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
-        App.Attempt refused = client.connectAttempt(listener.address());
+        final App.Attempt refused = client.connectAttempt(listener.address());
         assertThatThrownBy(() -> Rig.get(refused.result())).isInstanceOf(ExecutionException.class);
         assertThat(server.usage(Resource.PREPARING_CONNECTIONS).rejections()).isEqualTo(1);
         assertThat(authCalls).hasValue(1);
@@ -104,15 +104,15 @@ class PreparationOverlapTest {
         assertThat(factoryCalls).hasValue(0);
         assertThat(heldResult.isCompletedExceptionally()).isTrue();
 
-        App.Conn doomed = Rig.get(client.connect(listener.address()));
+        final App.Conn doomed = Rig.get(client.connect(listener.address()));
         assertThat(factoryEntered.await(Rig.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
         doomed.abort();
         awaitTrue(() -> server.usage(Resource.TOTAL_CONNECTIONS).current() == 0);
         assertThat(server.usage(Resource.FACTORY_TASKS).current()).isEqualTo(1);
 
-        CompletableFuture<Void> stopped = server.shutdown();
+        final CompletableFuture<Void> stopped = server.shutdown();
         awaitTrue(() -> server.shutdownResult().isDone());
-        ShutdownResult missed = server.shutdownResult().resultNow();
+        final ShutdownResult missed = server.shutdownResult().resultNow();
         assertThat(missed.kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
         assertThat(missed.remainingResources()).containsKey(Resource.FACTORY_TASKS);
         assertThat(server.resourcesTerminated().isDone()).isFalse();
@@ -125,13 +125,13 @@ class PreparationOverlapTest {
         assertThat(server.unreleased()).hasSize(1);
         assertThat(server.resourcesTerminated().isDone()).isFalse();
 
-        App.Unreleased unreleased = server.unreleased().get(0);
-        int callers = 8;
-        CountDownLatch start = new CountDownLatch(1);
-        List<Optional<App.Prepared>> claims = new CopyOnWriteArrayList<>();
-        List<Thread> threads = new ArrayList<>();
+        final App.Unreleased unreleased = server.unreleased().get(0);
+        final int callers = 8;
+        final CountDownLatch start = new CountDownLatch(1);
+        final List<Optional<App.Prepared>> claims = new CopyOnWriteArrayList<>();
+        final List<Thread> threads = new ArrayList<>();
         for (int i = 0; i < callers; i++) {
-            Thread thread = new Thread(() -> {
+            final Thread thread = new Thread(() -> {
                 try {
                     start.await();
                     claims.add(unreleased.claim());
@@ -143,12 +143,12 @@ class PreparationOverlapTest {
             threads.add(thread);
         }
         start.countDown();
-        for (Thread thread : threads) {
+        for (final Thread thread : threads) {
             thread.join(TimeUnit.SECONDS.toMillis(Rig.WAIT_SECONDS));
         }
         assertThat(claims).hasSize(callers);
-        List<App.Prepared> owned = new ArrayList<>();
-        for (Optional<App.Prepared> claim : claims) {
+        final List<App.Prepared> owned = new ArrayList<>();
+        for (final Optional<App.Prepared> claim : claims) {
             claim.ifPresent(owned::add);
         }
         assertThat(owned).hasSize(1);
@@ -163,7 +163,7 @@ class PreparationOverlapTest {
         assertThat(server.shutdownResult().resultNow()).isSameAs(missed);
         assertThatThrownBy(() -> Rig.get(stopped)).isInstanceOf(ExecutionException.class);
         Rig.get(listener.closed());
-        for (Resource resource : new Resource[] {
+        for (final Resource resource : new Resource[] {
             Resource.PREPARING_CONNECTIONS,
             Resource.TOTAL_CONNECTIONS,
             Resource.AUTHENTICATION_TASKS,

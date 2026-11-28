@@ -27,20 +27,20 @@ class RequestVolumeIntegrationTest {
 
     @TransportTest
     @DisplayName("요청 1,000개를 이어 보내도 각 stream_id의 응답이 자기 요청에 매핑된다 (규격 4.2)")
-    void sequentialRequestsKeepStreamNumbersAndResponses(Transport transport) throws Exception {
+    void sequentialRequestsKeepStreamNumbersAndResponses(final Transport transport) throws Exception {
         try (TcpServer server = TcpServer.start(transport, type -> (type - APPLICATION_TYPE));
                 Peer client = Peer.connect(transport, server.port(), null)) {
-            Peer serverSide = server.awaitPeer();
-            List<CompletableFuture<RequestResult>> futures = new ArrayList<>();
+            final Peer serverSide = server.awaitPeer();
+            final List<CompletableFuture<RequestResult>> futures = new ArrayList<>();
             int received = 0;
             while (received < TOTAL_REQUESTS) {
                 while (futures.size() < TOTAL_REQUESTS && futures.size() - received < MAX_OUTSTANDING) {
-                    int index = futures.size();
+                    final int index = futures.size();
                     futures.add(client.request(
                                     APPLICATION_TYPE + index % STATUS_CYCLE, Fixtures.payload("request-" + index))
                             .result());
                 }
-                RequestResult result = futures.get(received).get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                final RequestResult result = futures.get(received).get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
                 assertThat(result.certainty()).isEqualTo(Certainty.RESPONSE);
                 assertThat(result.status()).as("%d번째 요청의 status", received).isEqualTo(received % STATUS_CYCLE);
                 received++;
@@ -49,9 +49,9 @@ class RequestVolumeIntegrationTest {
             if (!transport.observesPassage()) {
                 return;
             }
-            Map<String, Long> streamByBody = new HashMap<>();
+            final Map<String, Long> streamByBody = new HashMap<>();
 
-            for (ControlledPassage.Frame frame : serverSide.passage().readFrames()) {
+            for (final ControlledPassage.Frame frame : serverSide.passage().readFrames()) {
                 if (frame.type() >= APPLICATION_TYPE) {
                     streamByBody.put(new String(frame.payload(), StandardCharsets.UTF_8), frame.streamId());
                 }

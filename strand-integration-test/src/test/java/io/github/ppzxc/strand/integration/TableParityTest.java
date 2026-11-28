@@ -39,17 +39,17 @@ class TableParityTest {
                 .isEqualTo(ordinals(io.github.ppzxc.strand.api.Certainty.values()));
     }
 
-    private static Map<String, Integer> ordinals(Enum<?>[] values) {
-        Map<String, Integer> ordinals = new java.util.LinkedHashMap<>();
-        for (Enum<?> value : values) {
+    private static Map<String, Integer> ordinals(final Enum<?>[] values) {
+        final Map<String, Integer> ordinals = new java.util.LinkedHashMap<>();
+        for (final Enum<?> value : values) {
             ordinals.put(value.name(), value.ordinal());
         }
         return ordinals;
     }
 
-    private static Map<String, Integer> statusConstants(Class<?> table) {
-        Map<String, Integer> constants = new TreeMap<>();
-        for (Field field : table.getDeclaredFields()) {
+    private static Map<String, Integer> statusConstants(final Class<?> table) {
+        final Map<String, Integer> constants = new TreeMap<>();
+        for (final Field field : table.getDeclaredFields()) {
             if (isPublicIntConstant(field)) {
                 try {
                     constants.put(field.getName(), field.getInt(null));
@@ -61,12 +61,12 @@ class TableParityTest {
         return constants;
     }
 
-    private static boolean isPublicIntConstant(Field field) {
-        int modifiers = field.getModifiers();
+    private static boolean isPublicIntConstant(final Field field) {
+        final int modifiers = field.getModifiers();
         return Modifier.isPublic(modifiers) && Modifier.isStatic(modifiers) && field.getType() == int.class;
     }
 
-    private static String[] names(Enum<?>[] values) {
+    private static String[] names(final Enum<?>[] values) {
         return Arrays.stream(values).map(Enum::name).toArray(String[]::new);
     }
 }

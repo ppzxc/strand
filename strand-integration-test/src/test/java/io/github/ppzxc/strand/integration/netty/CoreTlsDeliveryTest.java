@@ -13,19 +13,19 @@ import org.junit.jupiter.params.provider.ValueSource;
 class CoreTlsDeliveryTest {
     private static final byte[] PING = {1, 2, 3, 4, 5, 6, 7, 8};
 
-    private static int sum(List<Integer> values) {
+    private static int sum(final List<Integer> values) {
         return values.stream().mapToInt(Integer::intValue).sum();
     }
 
-    private static void blockSocket(TlsFixture fixture) throws Exception {
+    private static void blockSocket(final TlsFixture fixture) throws Exception {
         for (int i = 0; i < 100_000; i++) {
-            int zerosBefore = fixture.onLoop(fixture.driver::zeroCiphertextWrites);
+            final int zerosBefore = fixture.onLoop(fixture.driver::zeroCiphertextWrites);
             fixture.driver.command(() -> fixture.endpoint.ping(PING));
-            boolean stuck = fixture.onLoop(() -> fixture.driver.zeroCiphertextWrites() > zerosBefore
+            final boolean stuck = fixture.onLoop(() -> fixture.driver.zeroCiphertextWrites() > zerosBefore
                     && fixture.driver.queuedCiphertextBytes() > 0
                     && !fixture.driver.hasPendingOutput());
             if (!stuck) continue;
-            int written = sum(fixture.onLoop(fixture.driver::ciphertextWrites));
+            final int written = sum(fixture.onLoop(fixture.driver::ciphertextWrites));
             Thread.sleep(30);
             if (sum(fixture.onLoop(fixture.driver::ciphertextWrites)) == written
                     && fixture.onLoop(fixture.driver::queuedCiphertextBytes) > 0
@@ -40,8 +40,8 @@ class CoreTlsDeliveryTest {
         boolean run(TlsFixture fixture) throws Exception;
     }
 
-    private static void whenSocketStaysBlocked(String protocol, int reservedPackets, Scenario scenario)
-            throws Exception {
+    private static void whenSocketStaysBlocked(
+            final String protocol, final int reservedPackets, final Scenario scenario) throws Exception {
         for (int attempt = 0; attempt < 10; attempt++) {
             try (TlsFixture fixture = new TlsFixture(protocol, reservedPackets)) {
                 if (scenario.run(fixture)) return;
@@ -52,15 +52,15 @@ class CoreTlsDeliveryTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"TLSv1.2", "TLSv1.3"})
-    void plaintextConsumptionIsReportedPerFrameAndDiffersFromCiphertextWrites(String protocol) throws Exception {
+    void plaintextConsumptionIsReportedPerFrameAndDiffersFromCiphertextWrites(final String protocol) throws Exception {
         try (TlsFixture fixture = new TlsFixture(protocol, 2)) {
-            byte[] payload = new byte[40_000];
+            final byte[] payload = new byte[40_000];
             Arrays.fill(payload, (byte) 5);
-            int frameLength = 4 + 16 + payload.length;
+            final int frameLength = 4 + 16 + payload.length;
             fixture.driver.command(() -> fixture.endpoint.request(OpenEndpoint.REQUEST_TYPE, payload));
-            byte[] wire = fixture.read(frameLength);
+            final byte[] wire = fixture.read(frameLength);
             assertThat(OpenEndpoint.typeOf(wire)).isEqualTo(OpenEndpoint.REQUEST_TYPE);
-            List<Integer> plain = fixture.onLoop(fixture.driver::plaintextReports);
+            final List<Integer> plain = fixture.onLoop(fixture.driver::plaintextReports);
             assertThat(plain).as("프레임 하나가 여러 wrap에 나뉘어 소비된다").hasSizeGreaterThan(1);
             assertThat(plain.get(0)).isPositive().isLessThan(frameLength);
             assertThat(sum(plain)).isEqualTo(frameLength);
@@ -74,18 +74,18 @@ class CoreTlsDeliveryTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"TLSv1.2", "TLSv1.3"})
-    void partialPlaintextConsumptionFinishesTheFrameBeforeReset(String protocol) throws Exception {
+    void partialPlaintextConsumptionFinishesTheFrameBeforeReset(final String protocol) throws Exception {
         try (TlsFixture fixture = new TlsFixture(protocol, 2)) {
-            byte[] payload = new byte[512 * 1024];
+            final byte[] payload = new byte[512 * 1024];
             Arrays.fill(payload, (byte) 9);
-            int frameLength = 4 + 16 + payload.length;
-            AtomicLong ticket = new AtomicLong();
+            final int frameLength = 4 + 16 + payload.length;
+            final AtomicLong ticket = new AtomicLong();
             fixture.driver.command(() -> ticket.set(fixture.endpoint.request(OpenEndpoint.REQUEST_TYPE, payload)));
 
             for (int i = 0; i < 2000 && fixture.onLoop(fixture.driver::budgetBlocks) == 0; i++) {
                 Thread.sleep(2);
             }
-            List<Integer> plain = fixture.onLoop(fixture.driver::plaintextReports);
+            final List<Integer> plain = fixture.onLoop(fixture.driver::plaintextReports);
             assertThat(fixture.onLoop(fixture.driver::budgetBlocks)).isPositive();
             assertThat(fixture.onLoop(fixture.driver::zeroCiphertextWrites)).isPositive();
             assertThat(fixture.onLoop(fixture.driver::partialCiphertextWrites))
@@ -94,11 +94,11 @@ class CoreTlsDeliveryTest {
             assertThat(sum(plain)).isPositive().isLessThan(frameLength);
 
             fixture.driver.command(() -> fixture.endpoint.cancelRequest(ticket.get()));
-            List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
+            final List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
             assertThat(events.get(0).certainty()).hasValue(Certainty.UNKNOWN);
 
-            byte[] wire = fixture.read(frameLength + 24);
-            List<byte[]> frames = OpenEndpoint.frames(wire);
+            final byte[] wire = fixture.read(frameLength + 24);
+            final List<byte[]> frames = OpenEndpoint.frames(wire);
             assertThat(frames).hasSize(2);
             assertThat(frames.get(0)).hasSize(frameLength);
             assertThat(OpenEndpoint.typeOf(frames.get(1))).isEqualTo(OpenEndpoint.FRAME_TYPE_RESET);
@@ -109,26 +109,26 @@ class CoreTlsDeliveryTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"TLSv1.2", "TLSv1.3"})
-    void withdrawalBeforeAnyPlaintextIsConsumedLeavesNoFrameOnTheWire(String protocol) throws Exception {
+    void withdrawalBeforeAnyPlaintextIsConsumedLeavesNoFrameOnTheWire(final String protocol) throws Exception {
 
         whenSocketStaysBlocked(protocol, 1, fixture -> {
             blockSocket(fixture);
 
-            boolean withdrawnAtZero = fixture.onLoop(() -> {
-                long ticket = fixture.endpoint.request(OpenEndpoint.REQUEST_TYPE, new byte[100]);
+            final boolean withdrawnAtZero = fixture.onLoop(() -> {
+                final long ticket = fixture.endpoint.request(OpenEndpoint.REQUEST_TYPE, new byte[100]);
                 fixture.driver.pump();
-                List<Integer> reports = fixture.driver.plaintextReports();
+                final List<Integer> reports = fixture.driver.plaintextReports();
                 if (reports.get(reports.size() - 1) != 0 || fixture.driver.budgetBlocks() == 0) return false;
                 fixture.endpoint.cancelRequest(ticket);
                 return true;
             });
             if (!withdrawnAtZero) return false;
-            List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
+            final List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
             assertThat(events).hasSize(1);
             assertThat(events.get(0).certainty()).hasValue(Certainty.NOT_PROCESSED);
 
             fixture.driver.closeGracefully();
-            List<byte[]> frames = OpenEndpoint.frames(fixture.readToEnd());
+            final List<byte[]> frames = OpenEndpoint.frames(fixture.readToEnd());
             assertThat(frames)
                     .extracting(OpenEndpoint::typeOf)
                     .as("PING만 도착하고 철회한 요청 프레임은 없다")
@@ -143,17 +143,17 @@ class CoreTlsDeliveryTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"TLSv1.2", "TLSv1.3"})
-    void lastPlaintextConsumptionIsNotTlsOrTransportCleanup(String protocol) throws Exception {
-        int frameLength = 4 + 16 + 1000;
+    void lastPlaintextConsumptionIsNotTlsOrTransportCleanup(final String protocol) throws Exception {
+        final int frameLength = 4 + 16 + 1000;
         whenSocketStaysBlocked(protocol, 2, fixture -> {
             blockSocket(fixture);
 
-            int[] state = fixture.onLoop(() -> {
-                int writtenBefore = sum(fixture.driver.ciphertextWrites());
+            final int[] state = fixture.onLoop(() -> {
+                final int writtenBefore = sum(fixture.driver.ciphertextWrites());
                 fixture.endpoint.request(OpenEndpoint.REQUEST_TYPE, new byte[1000]);
                 fixture.driver.pump();
-                List<Integer> plain = fixture.driver.plaintextReports();
-                int written = sum(fixture.driver.ciphertextWrites());
+                final List<Integer> plain = fixture.driver.plaintextReports();
+                final int written = sum(fixture.driver.ciphertextWrites());
                 return new int[] {
                     plain.get(plain.size() - 1),
                     written - writtenBefore,
@@ -168,7 +168,7 @@ class CoreTlsDeliveryTest {
             assertThat(state[4]).as("실제 통로가 아직 열려 있다").isEqualTo(1);
 
             fixture.driver.closeGracefully();
-            List<byte[]> frames = OpenEndpoint.frames(fixture.readToEnd());
+            final List<byte[]> frames = OpenEndpoint.frames(fixture.readToEnd());
             assertThat(frames.get(frames.size() - 1)).hasSize(frameLength);
             assertThat(OpenEndpoint.typeOf(frames.get(frames.size() - 1))).isEqualTo(OpenEndpoint.REQUEST_TYPE);
             fixture.channel.closeFuture().sync();
@@ -176,7 +176,7 @@ class CoreTlsDeliveryTest {
             assertThat(fixture.onLoop(fixture.driver::tlsOutboundDone)).isTrue();
             assertThat(fixture.channel.isOpen()).isFalse();
             assertThat(fixture.onLoop(fixture.driver::allReleased)).isTrue();
-            List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
+            final List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
             assertThat(events).extracting(Event::kind).contains(Event.Kind.RESULT, Event.Kind.CLOSED);
             return true;
         });
@@ -184,20 +184,20 @@ class CoreTlsDeliveryTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"TLSv1.2", "TLSv1.3"})
-    void abortWithUnsentCiphertextReleasesEveryBufferAndResultIsUnknown(String protocol) throws Exception {
-        int frameLength = 4 + 16 + 1000;
+    void abortWithUnsentCiphertextReleasesEveryBufferAndResultIsUnknown(final String protocol) throws Exception {
+        final int frameLength = 4 + 16 + 1000;
         whenSocketStaysBlocked(protocol, 2, fixture -> {
             blockSocket(fixture);
-            boolean consumedButUnsent = fixture.onLoop(() -> {
+            final boolean consumedButUnsent = fixture.onLoop(() -> {
                 fixture.endpoint.request(OpenEndpoint.REQUEST_TYPE, new byte[1000]);
                 fixture.driver.pump();
-                List<Integer> plain = fixture.driver.plaintextReports();
+                final List<Integer> plain = fixture.driver.plaintextReports();
                 return plain.get(plain.size() - 1) == frameLength && fixture.driver.queuedCiphertextBytes() > 0;
             });
             if (!consumedButUnsent) return false;
             fixture.closeAndSettle();
-            List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
-            Event result = events.stream()
+            final List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
+            final Event result = events.stream()
                     .filter(e -> e.kind() == Event.Kind.RESULT)
                     .findFirst()
                     .get();

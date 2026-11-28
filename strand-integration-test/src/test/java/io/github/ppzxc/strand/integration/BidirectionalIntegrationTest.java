@@ -21,19 +21,19 @@ class BidirectionalIntegrationTest {
 
     private static final int CLIENT_STATUS_OFFSET = REQUESTS_PER_SIDE;
 
-    private static RequestResult await(CompletableFuture<RequestResult> future) throws Exception {
+    private static RequestResult await(final CompletableFuture<RequestResult> future) throws Exception {
         return future.get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
     }
 
     @TransportTest
     @DisplayName("서버와 클라이언트가 번갈아 요청을 내도 홀수·짝수 stream_id가 섞이지 않는다 (규격 4.2)")
-    void bothSidesRequestWithoutMixingStreamNumbers(Transport transport) throws Exception {
+    void bothSidesRequestWithoutMixingStreamNumbers(final Transport transport) throws Exception {
         try (TcpServer server = TcpServer.start(transport, type -> type - APPLICATION_TYPE);
                 Peer client = Peer.connect(
                         transport, server.port(), type -> type - APPLICATION_TYPE + CLIENT_STATUS_OFFSET)) {
-            Peer serverSide = server.awaitPeer();
-            List<CompletableFuture<RequestResult>> fromClient = new ArrayList<>();
-            List<CompletableFuture<RequestResult>> fromServer = new ArrayList<>();
+            final Peer serverSide = server.awaitPeer();
+            final List<CompletableFuture<RequestResult>> fromClient = new ArrayList<>();
+            final List<CompletableFuture<RequestResult>> fromServer = new ArrayList<>();
             for (int i = 0; i < REQUESTS_PER_SIDE; i++) {
                 fromClient.add(client.request(APPLICATION_TYPE + i, Fixtures.payload("from-client-" + i))
                         .result());
@@ -43,8 +43,8 @@ class BidirectionalIntegrationTest {
             }
 
             for (int i = 0; i < REQUESTS_PER_SIDE; i++) {
-                RequestResult clientResult = await(fromClient.get(i));
-                RequestResult serverResult = await(fromServer.get(i));
+                final RequestResult clientResult = await(fromClient.get(i));
+                final RequestResult serverResult = await(fromServer.get(i));
                 assertThat(clientResult.certainty()).isEqualTo(Certainty.RESPONSE);
                 assertThat(serverResult.certainty()).isEqualTo(Certainty.RESPONSE);
                 assertThat(clientResult.status()).isEqualTo(i);
@@ -59,9 +59,9 @@ class BidirectionalIntegrationTest {
                 serverSide.awaitRequest();
                 client.awaitRequest();
             }
-            Map<Long, Integer> typeByStreamAtServer =
+            final Map<Long, Integer> typeByStreamAtServer =
                     Fixtures.requestTypeByStream(serverSide.passage().readFrames(), true);
-            Map<Long, Integer> typeByStreamAtClient =
+            final Map<Long, Integer> typeByStreamAtClient =
                     Fixtures.requestTypeByStream(client.passage().readFrames(), false);
 
             assertThat(typeByStreamAtServer)

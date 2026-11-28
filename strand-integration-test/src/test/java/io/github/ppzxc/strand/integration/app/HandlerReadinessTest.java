@@ -34,14 +34,14 @@ class HandlerReadinessTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void requestBeforeHandlerIsPreparedIsHeldAndDeliveredOnceItIsActivated(RigKind kind) throws Exception {
-        Rig rig = kind.open();
+    void requestBeforeHandlerIsPreparedIsHeldAndDeliveredOnceItIsActivated(final RigKind kind) throws Exception {
+        final Rig rig = kind.open();
         closeables.add(rig);
-        CountDownLatch factoryEntered = new CountDownLatch(1);
-        CountDownLatch releaseFactory = new CountDownLatch(1);
+        final CountDownLatch factoryEntered = new CountDownLatch(1);
+        final CountDownLatch releaseFactory = new CountDownLatch(1);
         closeables.add(releaseFactory::countDown);
-        AtomicInteger delivered = new AtomicInteger();
-        App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
+        final AtomicInteger delivered = new AtomicInteger();
+        final App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
             factoryEntered.countDown();
             releaseFactory.await();
             return new App.Prepared(
@@ -51,29 +51,29 @@ class HandlerReadinessTest {
                     },
                     () -> {});
         }));
-        App.Client client = rig.client();
-        App.Lsn listener = Rig.get(server.listen());
-        App.Conn conn = Rig.get(client.connect(listener.address()));
+        final App.Client client = rig.client();
+        final App.Lsn listener = Rig.get(server.listen());
+        final App.Conn conn = Rig.get(client.connect(listener.address()));
         assertThat(factoryEntered.await(Rig.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
-        RequestHandle early = conn.request(request("early"), RequestOptions.noDeadline());
+        final RequestHandle early = conn.request(request("early"), RequestOptions.noDeadline());
         Thread.sleep(200);
 
         assertThat(early.result().isDone()).isFalse();
         assertThat(delivered).hasValue(0);
 
         releaseFactory.countDown();
-        RequestResult result = rig.result(early.result());
+        final RequestResult result = rig.result(early.result());
         assertThat(result.status()).isEqualTo(Status.OK);
         assertThat(delivered).hasValue(1);
 
-        RequestResult later = rig.result(
+        final RequestResult later = rig.result(
                 conn.request(request("late"), RequestOptions.noDeadline()).result());
         assertThat(later.status()).isEqualTo(Status.OK);
         assertThat(delivered).hasValue(2);
     }
 
-    private static Request request(String text) {
+    private static Request request(final String text) {
         return Request.of(TYPE, text.getBytes(StandardCharsets.UTF_8));
     }
 }

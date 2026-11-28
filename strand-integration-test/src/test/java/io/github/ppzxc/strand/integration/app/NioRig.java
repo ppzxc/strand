@@ -36,11 +36,11 @@ final class NioRig extends Rig {
     private final NioSecurity clientSecurity;
     private final io.github.ppzxc.strand.api.ResourceLimits limits;
 
-    NioRig(boolean tls, Spec spec) throws Exception {
+    NioRig(final boolean tls, final Spec spec) throws Exception {
         super(tls, spec);
         this.serverSecurity = tls ? NioSecurity.tls(TestTls.server()) : NioSecurity.externallySecured();
         this.clientSecurity = tls ? NioSecurity.tls(TestTls.client()) : NioSecurity.externallySecured();
-        io.github.ppzxc.strand.api.MinimumProgressSpace space =
+        final io.github.ppzxc.strand.api.MinimumProgressSpace space =
                 NioMinimumProgress.of(clientSecurity, spec.maxFrameSize, spec.perConnection, spec.perConnection);
         this.limits = spec.build(new long[] {
             space.get(Resource.FRAME_ASSEMBLY_BYTES),
@@ -57,19 +57,19 @@ final class NioRig extends Rig {
         return "nio";
     }
 
-    private static <T> CompletableFuture<T> cf(CompletionStage<T> stage) {
+    private static <T> CompletableFuture<T> cf(final CompletionStage<T> stage) {
         return stage.toCompletableFuture();
     }
 
     private static final class Conn implements App.Conn {
         final NioStrandConnection connection;
 
-        Conn(NioStrandConnection connection) {
+        Conn(final NioStrandConnection connection) {
             this.connection = connection;
         }
 
         @Override
-        public RequestHandle request(Request request, RequestOptions options) {
+        public RequestHandle request(final Request request, final RequestOptions options) {
             return connection.request(request, options);
         }
 
@@ -104,7 +104,7 @@ final class NioRig extends Rig {
         }
 
         @Override
-        public ResourceUsage usage(Resource resource) {
+        public ResourceUsage usage(final Resource resource) {
             return connection.resourceUsage(resource);
         }
 
@@ -122,7 +122,7 @@ final class NioRig extends Rig {
     private static final class In implements App.In {
         final IncomingRequest request;
 
-        In(IncomingRequest request) {
+        In(final IncomingRequest request) {
             this.request = request;
         }
 
@@ -137,7 +137,7 @@ final class NioRig extends Rig {
         }
 
         @Override
-        public Result<ResponseAcceptance> respond(int status, byte[] body) {
+        public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
             return request.respond(status, body);
         }
 
@@ -152,21 +152,21 @@ final class NioRig extends Rig {
         }
     }
 
-    private static io.github.ppzxc.strand.nio.RequestHandler handler(App.Handler handler) {
+    private static io.github.ppzxc.strand.nio.RequestHandler handler(final App.Handler handler) {
         return request -> handler.handle(new In(request));
     }
 
-    private static PreparedHandler prepared(App.Prepared prepared) {
+    private static PreparedHandler prepared(final App.Prepared prepared) {
         return PreparedHandler.of(handler(prepared.handler), prepared.disposal);
     }
 
-    private static App.Prepared neutral(PreparedHandler prepared) {
+    private static App.Prepared neutral(final PreparedHandler prepared) {
         return new App.Prepared(request -> prepared.handler().handle(((In) request).request), prepared::dispose);
     }
 
     @Override
-    App.Server server(ServerSetup setup) {
-        NioStrandServer.Builder builder = NioStrandServer.builder()
+    App.Server server(final ServerSetup setup) {
+        final NioStrandServer.Builder builder = NioStrandServer.builder()
                 .executor(executor)
                 .resourceLimits(limits)
                 .preparationDeadline(java.time.Duration.ofSeconds(10))
@@ -175,7 +175,7 @@ final class NioRig extends Rig {
                 .maxFrameSize(spec.maxFrameSize)
                 .security(serverSecurity)
                 .authenticate(credentials -> {
-                    Object principal = setup.auth.verify(credentials.mechanism());
+                    final Object principal = setup.auth.verify(credentials.mechanism());
                     return principal == null
                             ? AuthenticationResult.rejected()
                             : setup.lifetime.isPresent()
@@ -187,7 +187,7 @@ final class NioRig extends Rig {
         } else {
             builder.handler(handler(setup.handler));
         }
-        NioStrandServer server = builder.build();
+        final NioStrandServer server = builder.build();
         return new App.Server() {
             @Override
             public CompletableFuture<App.Lsn> listen() {
@@ -211,10 +211,10 @@ final class NioRig extends Rig {
 
             @Override
             public List<App.Unreleased> unreleased() {
-                List<App.Unreleased> list = new ArrayList<>();
-                for (UnreleasedHandler item : server.unreleasedHandlers()) {
+                final List<App.Unreleased> list = new ArrayList<>();
+                for (final UnreleasedHandler item : server.unreleasedHandlers()) {
                     list.add(() -> {
-                        Optional<PreparedHandler> claimed = item.claim();
+                        final Optional<PreparedHandler> claimed = item.claim();
                         return claimed.map(NioRig::neutral);
                     });
                 }
@@ -222,7 +222,7 @@ final class NioRig extends Rig {
             }
 
             @Override
-            public ResourceUsage usage(Resource resource) {
+            public ResourceUsage usage(final Resource resource) {
                 return server.resourceUsage(resource);
             }
         };
@@ -231,13 +231,13 @@ final class NioRig extends Rig {
     private static final class Lsn implements App.Lsn {
         final Listener listener;
 
-        Lsn(Listener listener) {
+        Lsn(final Listener listener) {
             this.listener = listener;
         }
 
         @Override
         public InetSocketAddress address() {
-            SocketAddress bound = listener.localAddress();
+            final SocketAddress bound = listener.localAddress();
             return new InetSocketAddress(
                     java.net.InetAddress.getLoopbackAddress(), ((InetSocketAddress) bound).getPort());
         }
@@ -254,8 +254,8 @@ final class NioRig extends Rig {
     }
 
     @Override
-    App.Client client(ClientSetup setup) {
-        NioStrandClient.Builder clientBuilder = NioStrandClient.builder()
+    App.Client client(final ClientSetup setup) {
+        final NioStrandClient.Builder clientBuilder = NioStrandClient.builder()
                 .executor(executor)
                 .resourceLimits(limits)
                 .preparationDeadline(java.time.Duration.ofSeconds(10))
@@ -277,11 +277,11 @@ final class NioRig extends Rig {
         if (setup.writeQueueBytes > 0) {
             clientBuilder.writeQueueBytes(setup.writeQueueBytes);
         }
-        NioStrandClient client = clientBuilder.build();
+        final NioStrandClient client = clientBuilder.build();
         return new App.Client() {
             @Override
-            public App.Attempt connectAttempt(InetSocketAddress address) {
-                NioConnectAttempt attempt = client.connectAttempt(address);
+            public App.Attempt connectAttempt(final InetSocketAddress address) {
+                final NioConnectAttempt attempt = client.connectAttempt(address);
                 return new App.Attempt() {
                     @Override
                     public CompletableFuture<App.Conn> result() {
@@ -301,7 +301,7 @@ final class NioRig extends Rig {
             }
 
             @Override
-            public CompletableFuture<App.Conn> connect(InetSocketAddress address) {
+            public CompletableFuture<App.Conn> connect(final InetSocketAddress address) {
                 return cf(client.connect(address)).thenApply(Conn::new);
             }
 
@@ -321,7 +321,7 @@ final class NioRig extends Rig {
             }
 
             @Override
-            public ResourceUsage usage(Resource resource) {
+            public ResourceUsage usage(final Resource resource) {
                 return client.resourceUsage(resource);
             }
         };

@@ -28,22 +28,22 @@ final class TlsProbe {
         final int ciphertextWritten;
         final byte[] received;
 
-        Result(int plaintextConsumed, int ciphertextWritten, byte[] received) {
+        Result(final int plaintextConsumed, final int ciphertextWritten, final byte[] received) {
             this.plaintextConsumed = plaintextConsumed;
             this.ciphertextWritten = ciphertextWritten;
             this.received = received;
         }
     }
 
-    static Result exchange(byte[] message) throws Exception {
+    static Result exchange(final byte[] message) throws Exception {
         return exchange(message, false, null, null);
     }
 
-    static Result exchangeOutbound(byte[] message) throws Exception {
+    static Result exchangeOutbound(final byte[] message) throws Exception {
         return exchange(message, true, null, null);
     }
 
-    static Result exchangePartial(byte[] message, byte[] reset) throws Exception {
+    static Result exchangePartial(final byte[] message, final byte[] reset) throws Exception {
         return exchange(message, true, reset, null);
     }
 
@@ -55,7 +55,7 @@ final class TlsProbe {
         final boolean tlsClosed;
         final boolean transportClosed;
 
-        CloseResult(Result result, boolean[] flags) {
+        CloseResult(final Result result, final boolean[] flags) {
             plaintextConsumed = result.plaintextConsumed;
             peerReceived = result.received;
             tlsOpenAfterConsumption = flags[0];
@@ -65,30 +65,31 @@ final class TlsProbe {
         }
     }
 
-    static CloseResult exchangeAndClose(byte[] message) throws Exception {
-        boolean[] flags = new boolean[4];
-        Result result = exchange(message, true, null, flags);
+    static CloseResult exchangeAndClose(final byte[] message) throws Exception {
+        final boolean[] flags = new boolean[4];
+        final Result result = exchange(message, true, null, flags);
         return new CloseResult(result, flags);
     }
 
-    private static Result exchange(byte[] message, boolean outbound, byte[] reset, boolean[] flags) throws Exception {
-        SSLContext context = context();
-        ExecutorService serverThread = Executors.newSingleThreadExecutor();
-        NioEventLoopGroup group = new NioEventLoopGroup(1);
+    private static Result exchange(
+            final byte[] message, final boolean outbound, final byte[] reset, final boolean[] flags) throws Exception {
+        final SSLContext context = context();
+        final ExecutorService serverThread = Executors.newSingleThreadExecutor();
+        final NioEventLoopGroup group = new NioEventLoopGroup(1);
         try (SSLServerSocket server = (SSLServerSocket)
                 context.getServerSocketFactory().createServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             server.setEnabledProtocols(new String[] {"TLSv1.2"});
-            Future<byte[]> received = serverThread.submit(() -> {
+            final Future<byte[]> received = serverThread.submit(() -> {
                 try (SSLSocket peer = (SSLSocket) server.accept()) {
                     peer.setSoTimeout(10000);
-                    byte[] bytes = new byte[message.length + (reset == null ? 0 : reset.length)];
+                    final byte[] bytes = new byte[message.length + (reset == null ? 0 : reset.length)];
                     new DataInputStream(peer.getInputStream()).readFully(bytes);
                     if (flags != null && peer.getInputStream().read() != -1)
                         throw new IllegalStateException("expected TLS close notify");
                     return bytes;
                 }
             });
-            BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
+            final BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
                     .group(group)
                     .channel(outbound ? ProgressChannel.class : BoundaryChannel.class)
                     .handler(new ChannelInitializer<Channel>() {
@@ -99,9 +100,9 @@ final class TlsProbe {
                     .sync()
                     .channel();
             try {
-                java.util.concurrent.atomic.AtomicReference<io.netty.channel.ChannelFuture> output =
+                final java.util.concurrent.atomic.AtomicReference<io.netty.channel.ChannelFuture> output =
                         outbound ? new java.util.concurrent.atomic.AtomicReference<>() : null;
-                int[] counts = channel.eventLoop()
+                final int[] counts = channel.eventLoop()
                         .submit(() -> drive(context, channel, message, output, reset, flags))
                         .sync()
                         .getNow();
@@ -135,16 +136,16 @@ final class TlsProbe {
     }
 
     static SSLContext context() throws Exception {
-        KeyStore keys = KeyStore.getInstance("PKCS12");
-        char[] password = "strandtest".toCharArray();
+        final KeyStore keys = KeyStore.getInstance("PKCS12");
+        final char[] password = "strandtest".toCharArray();
         try (InputStream in = TlsProbe.class.getResourceAsStream("/netty/localhost.p12")) {
             keys.load(in, password);
         }
-        KeyManagerFactory km = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        final KeyManagerFactory km = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         km.init(keys, password);
-        TrustManagerFactory tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        final TrustManagerFactory tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         tm.init(keys);
-        SSLContext context = SSLContext.getInstance("TLS");
+        final SSLContext context = SSLContext.getInstance("TLS");
         context.init(km.getKeyManagers(), tm.getTrustManagers(), null);
         return context;
     }
@@ -157,16 +158,16 @@ final class TlsProbe {
         return pressure(true);
     }
 
-    private static int[] pressure(boolean outbound) throws Exception {
-        SSLContext context = context();
-        ExecutorService serverThread = Executors.newSingleThreadExecutor();
-        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-        NioEventLoopGroup group = new NioEventLoopGroup(1);
+    private static int[] pressure(final boolean outbound) throws Exception {
+        final SSLContext context = context();
+        final ExecutorService serverThread = Executors.newSingleThreadExecutor();
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        final NioEventLoopGroup group = new NioEventLoopGroup(1);
         try (SSLServerSocket server = (SSLServerSocket)
                 context.getServerSocketFactory().createServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             server.setReceiveBufferSize(4096);
             server.setEnabledProtocols(new String[] {"TLSv1.2"});
-            Future<?> received = serverThread.submit(() -> {
+            final Future<?> received = serverThread.submit(() -> {
                 try (SSLSocket peer = (SSLSocket) server.accept()) {
                     peer.setSoTimeout(10000);
                     peer.startHandshake();
@@ -174,7 +175,7 @@ final class TlsProbe {
                 }
                 return null;
             });
-            BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
+            final BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
                     .group(group)
                     .channel(outbound ? ProgressChannel.class : BoundaryChannel.class)
                     .option(io.netty.channel.ChannelOption.SO_SNDBUF, 4096)
@@ -186,7 +187,7 @@ final class TlsProbe {
                     .sync()
                     .channel();
             try {
-                int[] result = channel.eventLoop()
+                final int[] result = channel.eventLoop()
                         .submit(() -> drive(
                                 context,
                                 channel,
@@ -210,22 +211,22 @@ final class TlsProbe {
     }
 
     private static int[] drive(
-            SSLContext context,
-            BoundaryChannel channel,
-            byte[] message,
-            java.util.concurrent.atomic.AtomicReference<io.netty.channel.ChannelFuture> output,
-            byte[] reset,
-            boolean[] flags)
+            final SSLContext context,
+            final BoundaryChannel channel,
+            final byte[] message,
+            final java.util.concurrent.atomic.AtomicReference<io.netty.channel.ChannelFuture> output,
+            final byte[] reset,
+            final boolean[] flags)
             throws Exception {
-        SSLEngine engine = context.createSSLEngine("localhost", 0);
+        final SSLEngine engine = context.createSSLEngine("localhost", 0);
         engine.setUseClientMode(true);
         engine.setEnabledProtocols(new String[] {"TLSv1.2"});
         engine.beginHandshake();
-        ByteBuffer incoming = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
-        ByteBuffer outgoing = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
-        ByteBuffer application = ByteBuffer.allocate(engine.getSession().getApplicationBufferSize() * 2);
-        ByteBuffer empty = ByteBuffer.allocate(0);
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        final ByteBuffer incoming = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
+        final ByteBuffer outgoing = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
+        final ByteBuffer application = ByteBuffer.allocate(engine.getSession().getApplicationBufferSize() * 2);
+        final ByteBuffer empty = ByteBuffer.allocate(0);
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (engine.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
             if (System.nanoTime() > deadline) throw new IllegalStateException("TLS handshake timed out");
             switch (engine.getHandshakeStatus()) {
@@ -235,17 +236,17 @@ final class TlsProbe {
                     break;
                 case NEED_WRAP:
                     outgoing.clear();
-                    SSLEngineResult wrapped = engine.wrap(empty, outgoing);
+                    final SSLEngineResult wrapped = engine.wrap(empty, outgoing);
                     if (wrapped.getStatus() != SSLEngineResult.Status.OK)
                         throw new IllegalStateException(wrapped.toString());
                     outgoing.flip();
                     writeFully(channel, outgoing, deadline);
                     break;
                 case NEED_UNWRAP:
-                    int n = channel.readAttempt(incoming);
+                    final int n = channel.readAttempt(incoming);
                     if (n < 0) throw new IllegalStateException("peer closed during handshake");
                     incoming.flip();
-                    SSLEngineResult unwrapped = engine.unwrap(incoming, application);
+                    final SSLEngineResult unwrapped = engine.unwrap(incoming, application);
                     incoming.compact();
                     if (unwrapped.getStatus() != SSLEngineResult.Status.OK
                             && unwrapped.getStatus() != SSLEngineResult.Status.BUFFER_UNDERFLOW) {
@@ -260,24 +261,24 @@ final class TlsProbe {
         if (message == null) {
             int consumed = 0;
             int partial = 0;
-            ByteBuffer plaintext = ByteBuffer.allocate(16384);
+            final ByteBuffer plaintext = ByteBuffer.allocate(16384);
             for (int frame = 0; frame < 1024; frame++) {
                 plaintext.clear();
                 outgoing.clear();
-                SSLEngineResult result = engine.wrap(plaintext, outgoing);
+                final SSLEngineResult result = engine.wrap(plaintext, outgoing);
                 if (result.getStatus() != SSLEngineResult.Status.OK) throw new IllegalStateException(result.toString());
                 consumed += result.bytesConsumed();
                 outgoing.flip();
                 if (output != null) {
-                    ProgressChannel progressChannel = (ProgressChannel) channel;
-                    int before = progressChannel.progress().stream()
+                    final ProgressChannel progressChannel = (ProgressChannel) channel;
+                    final int before = progressChannel.progress().stream()
                             .mapToInt(Integer::intValue)
                             .sum();
-                    int length = outgoing.remaining();
-                    io.netty.buffer.ByteBuf ciphertext = io.netty.buffer.Unpooled.directBuffer(length);
+                    final int length = outgoing.remaining();
+                    final io.netty.buffer.ByteBuf ciphertext = io.netty.buffer.Unpooled.directBuffer(length);
                     ciphertext.writeBytes(outgoing);
-                    io.netty.channel.ChannelFuture write = progressChannel.send(ciphertext);
-                    int after = progressChannel.progress().stream()
+                    final io.netty.channel.ChannelFuture write = progressChannel.send(ciphertext);
+                    final int after = progressChannel.progress().stream()
                             .mapToInt(Integer::intValue)
                             .sum();
                     if (after - before > 0 && after - before < length) partial++;
@@ -287,8 +288,8 @@ final class TlsProbe {
                     continue;
                 }
                 while (outgoing.hasRemaining()) {
-                    int remaining = outgoing.remaining();
-                    int n = channel.writeAttempt(outgoing);
+                    final int remaining = outgoing.remaining();
+                    final int n = channel.writeAttempt(outgoing);
                     if (n == 0) return new int[] {consumed, partial, 1};
                     if (n < remaining) partial++;
                 }
@@ -296,35 +297,35 @@ final class TlsProbe {
             return new int[] {consumed, partial, 0};
         }
         if (reset != null) {
-            ByteBuffer request = ByteBuffer.wrap(message);
+            final ByteBuffer request = ByteBuffer.wrap(message);
             int firstConsumed = 0;
             while (request.hasRemaining()) {
                 outgoing.clear();
-                SSLEngineResult result = engine.wrap(request, outgoing);
+                final SSLEngineResult result = engine.wrap(request, outgoing);
                 if (result.getStatus() != SSLEngineResult.Status.OK || result.bytesConsumed() == 0)
                     throw new IllegalStateException(result.toString());
                 if (firstConsumed == 0) firstConsumed = result.bytesConsumed();
                 outgoing.flip();
-                io.netty.buffer.ByteBuf ciphertext = io.netty.buffer.Unpooled.directBuffer(outgoing.remaining());
+                final io.netty.buffer.ByteBuf ciphertext = io.netty.buffer.Unpooled.directBuffer(outgoing.remaining());
                 ciphertext.writeBytes(outgoing);
                 output.set(((ProgressChannel) channel).send(ciphertext));
             }
             outgoing.clear();
-            SSLEngineResult result = engine.wrap(ByteBuffer.wrap(reset), outgoing);
+            final SSLEngineResult result = engine.wrap(ByteBuffer.wrap(reset), outgoing);
             if (result.getStatus() != SSLEngineResult.Status.OK || result.bytesConsumed() != reset.length)
                 throw new IllegalStateException(result.toString());
             outgoing.flip();
-            io.netty.buffer.ByteBuf ciphertext = io.netty.buffer.Unpooled.directBuffer(outgoing.remaining());
+            final io.netty.buffer.ByteBuf ciphertext = io.netty.buffer.Unpooled.directBuffer(outgoing.remaining());
             ciphertext.writeBytes(outgoing);
             output.set(((ProgressChannel) channel).send(ciphertext));
             return new int[] {firstConsumed, 0};
         }
         outgoing.clear();
-        SSLEngineResult result = engine.wrap(ByteBuffer.wrap(message), outgoing);
+        final SSLEngineResult result = engine.wrap(ByteBuffer.wrap(message), outgoing);
         if (result.getStatus() != SSLEngineResult.Status.OK) throw new IllegalStateException(result.toString());
         outgoing.flip();
         if (output != null) {
-            io.netty.buffer.ByteBuf ciphertext = io.netty.buffer.Unpooled.directBuffer(outgoing.remaining());
+            final io.netty.buffer.ByteBuf ciphertext = io.netty.buffer.Unpooled.directBuffer(outgoing.remaining());
             ciphertext.writeBytes(outgoing);
             output.set(((ProgressChannel) channel).send(ciphertext));
             if (flags != null) {
@@ -332,21 +333,21 @@ final class TlsProbe {
                 flags[1] = channel.isOpen();
                 engine.closeOutbound();
                 outgoing.clear();
-                SSLEngineResult closing = engine.wrap(empty, outgoing);
+                final SSLEngineResult closing = engine.wrap(empty, outgoing);
                 if (closing.getStatus() != SSLEngineResult.Status.CLOSED)
                     throw new IllegalStateException(closing.toString());
                 outgoing.flip();
-                io.netty.buffer.ByteBuf closeNotify = io.netty.buffer.Unpooled.directBuffer(outgoing.remaining());
+                final io.netty.buffer.ByteBuf closeNotify = io.netty.buffer.Unpooled.directBuffer(outgoing.remaining());
                 closeNotify.writeBytes(outgoing);
                 output.set(((ProgressChannel) channel).send(closeNotify));
                 if (!output.get().isDone() || !output.get().isSuccess())
                     throw new IllegalStateException("close notify still pending");
                 while (!engine.isInboundDone()) {
                     if (System.nanoTime() > deadline) throw new IllegalStateException("TLS close timed out");
-                    int n = channel.readAttempt(incoming);
+                    final int n = channel.readAttempt(incoming);
                     if (n < 0) throw new IllegalStateException("socket closed before TLS close notify");
                     incoming.flip();
-                    SSLEngineResult unwrapped = engine.unwrap(incoming, application);
+                    final SSLEngineResult unwrapped = engine.unwrap(incoming, application);
                     incoming.compact();
                     if (unwrapped.getStatus() != SSLEngineResult.Status.OK
                             && unwrapped.getStatus() != SSLEngineResult.Status.CLOSED
@@ -358,15 +359,16 @@ final class TlsProbe {
             }
             return new int[] {result.bytesConsumed(), 0};
         }
-        int written = writeFully(channel, outgoing, deadline);
+        final int written = writeFully(channel, outgoing, deadline);
         return new int[] {result.bytesConsumed(), written};
     }
 
-    private static int writeFully(BoundaryChannel channel, ByteBuffer buffer, long deadline) throws Exception {
+    private static int writeFully(final BoundaryChannel channel, final ByteBuffer buffer, final long deadline)
+            throws Exception {
         int count = 0;
         while (buffer.hasRemaining()) {
             if (System.nanoTime() > deadline) throw new IllegalStateException("socket write timed out");
-            int n = channel.writeAttempt(buffer);
+            final int n = channel.writeAttempt(buffer);
             count += n;
             if (n == 0) Thread.yield();
         }

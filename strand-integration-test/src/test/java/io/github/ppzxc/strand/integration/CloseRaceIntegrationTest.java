@@ -28,28 +28,28 @@ class CloseRaceIntegrationTest {
 
     private static final long WELL_BEFORE_FINISH_DEADLINE_MS = 2_000;
 
-    private static RequestResult await(CompletableFuture<RequestResult> future) throws Exception {
+    private static RequestResult await(final CompletableFuture<RequestResult> future) throws Exception {
         return future.get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
     }
 
     @Test
     @DisplayName("[nio 전용] 대기 요청이 있는 채 NO_ERROR CLOSE를 보내도 응답을 받은 뒤에 닫힌다 (규격 3.5)")
     void noErrorCloseWaitsForPendingResponse() throws Exception {
-        Transport transport = Transport.NIO;
+        final Transport transport = Transport.NIO;
         try (TcpServer server = TcpServer.start(transport);
                 Peer client = Peer.connect(transport, server.port(), null)) {
-            Peer serverSide = server.awaitPeer();
-            Peer.Sent sent = client.request(APPLICATION_TYPE, Fixtures.payload("hello"));
-            CompletableFuture<RequestResult> result = sent.result();
-            Wire.Incoming received = serverSide.awaitRequest();
-            long receivedBeforeClose = serverSide.passage().readBytes();
+            final Peer serverSide = server.awaitPeer();
+            final Peer.Sent sent = client.request(APPLICATION_TYPE, Fixtures.payload("hello"));
+            final CompletableFuture<RequestResult> result = sent.result();
+            final Wire.Incoming received = serverSide.awaitRequest();
+            final long receivedBeforeClose = serverSide.passage().readBytes();
 
             client.closeConnection();
             serverSide.awaitReceivedBytes(receivedBeforeClose + CLOSE_FRAME_BYTES);
             assertThat(result).isNotDone();
             Fixtures.await(received.respond(STATUS_OK, Fixtures.payload("late")));
-            CloseNotice atClient = client.awaitClosed();
-            CloseNotice atServer = serverSide.awaitClosed();
+            final CloseNotice atClient = client.awaitClosed();
+            final CloseNotice atServer = serverSide.awaitClosed();
 
             assertThat(sent.isResultRetained()).isTrue();
             assertThat(await(result).status()).isEqualTo(STATUS_OK);
@@ -62,24 +62,24 @@ class CloseRaceIntegrationTest {
     @Test
     @DisplayName("[nio 전용] 대기 스트림이 있는 양쪽이 서로의 CLOSE를 보기 전에 CLOSE를 보내도 CLOSE는 각자 하나뿐이다 (규격 3.5)")
     void crossedCloseWhileClosingSendsOneCloseEach() throws Exception {
-        Transport transport = Transport.NIO;
+        final Transport transport = Transport.NIO;
         try (TcpServer server = TcpServer.start(transport)) {
             try (Peer client = Peer.connect(transport, server.port(), null)) {
-                Peer serverSide = server.awaitPeer();
-                ControlledPassage clientPassage = client.passage();
-                ControlledPassage serverPassage = serverSide.passage();
-                CompletableFuture<RequestResult> fromClient = client.request(
+                final Peer serverSide = server.awaitPeer();
+                final ControlledPassage clientPassage = client.passage();
+                final ControlledPassage serverPassage = serverSide.passage();
+                final CompletableFuture<RequestResult> fromClient = client.request(
                                 APPLICATION_TYPE, Fixtures.payload("from-client"))
                         .result();
-                CompletableFuture<RequestResult> fromServer = serverSide
+                final CompletableFuture<RequestResult> fromServer = serverSide
                         .request(APPLICATION_TYPE, Fixtures.payload("from-server"))
                         .result();
-                Wire.Incoming requestAtServer = serverSide.awaitRequest();
-                Wire.Incoming requestAtClient = client.awaitRequest();
-                long clientFramesBefore = clientPassage.writtenFrames().size();
-                long serverFramesBefore = serverPassage.writtenFrames().size();
-                long clientReceivedBefore = clientPassage.readBytes();
-                long serverReceivedBefore = serverPassage.readBytes();
+                final Wire.Incoming requestAtServer = serverSide.awaitRequest();
+                final Wire.Incoming requestAtClient = client.awaitRequest();
+                final long clientFramesBefore = clientPassage.writtenFrames().size();
+                final long serverFramesBefore = serverPassage.writtenFrames().size();
+                final long clientReceivedBefore = clientPassage.readBytes();
+                final long serverReceivedBefore = serverPassage.readBytes();
 
                 clientPassage.deferWrites();
                 serverPassage.deferWrites();
@@ -115,23 +115,23 @@ class CloseRaceIntegrationTest {
 
     @TransportTest
     @DisplayName("양쪽이 동시에 CLOSE를 보내도 종료 알림은 양쪽에서 한 번씩만 온다 (규격 3.5)")
-    void simultaneousCloseNotifiesOncePerSide(Transport transport) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(2);
+    void simultaneousCloseNotifiesOncePerSide(final Transport transport) throws Exception {
+        final ExecutorService pool = Executors.newFixedThreadPool(2);
         try (TcpServer server = TcpServer.start(transport, type -> STATUS_OK)) {
             for (int round = 0; round < REPEATS; round++) {
                 try (Peer client = Peer.connect(transport, server.port(), null)) {
-                    Peer serverSide = server.awaitPeer();
+                    final Peer serverSide = server.awaitPeer();
                     await(client.request(APPLICATION_TYPE, Fixtures.payload("hello"))
                             .result());
 
-                    CountDownLatch start = new CountDownLatch(1);
-                    long startedAt = System.nanoTime();
-                    Future<?> clientClose = pool.submit(() -> {
+                    final CountDownLatch start = new CountDownLatch(1);
+                    final long startedAt = System.nanoTime();
+                    final Future<?> clientClose = pool.submit(() -> {
                         start.await();
                         client.closeConnection();
                         return null;
                     });
-                    Future<?> serverClose = pool.submit(() -> {
+                    final Future<?> serverClose = pool.submit(() -> {
                         start.await();
                         serverSide.closeConnection();
                         return null;

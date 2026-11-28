@@ -39,11 +39,11 @@ final class NettyRig extends Rig {
     private final NettySecurity clientSecurity;
     private final io.github.ppzxc.strand.api.ResourceLimits limits;
 
-    NettyRig(boolean tls, Spec spec) throws Exception {
+    NettyRig(final boolean tls, final Spec spec) throws Exception {
         super(tls, spec);
         this.serverSecurity = tls ? NettySecurity.tls(TestTls.server()) : NettySecurity.externallySecured();
         this.clientSecurity = tls ? NettySecurity.tls(TestTls.client()) : NettySecurity.externallySecured();
-        io.github.ppzxc.strand.api.MinimumProgressSpace space =
+        final io.github.ppzxc.strand.api.MinimumProgressSpace space =
                 NettyMinimumProgress.of(clientSecurity, spec.maxFrameSize, spec.perConnection, spec.perConnection);
         this.limits = spec.build(new long[] {
             space.get(Resource.FRAME_ASSEMBLY_BYTES),
@@ -60,8 +60,8 @@ final class NettyRig extends Rig {
         return "netty";
     }
 
-    private static <T> CompletableFuture<T> cf(Future<T> future) {
-        CompletableFuture<T> result = new CompletableFuture<>();
+    private static <T> CompletableFuture<T> cf(final Future<T> future) {
+        final CompletableFuture<T> result = new CompletableFuture<>();
         future.addListener(done -> {
             if (done.isSuccess()) {
                 result.complete(future.getNow());
@@ -75,12 +75,12 @@ final class NettyRig extends Rig {
     private static final class Conn implements App.Conn {
         final NettyStrandConnection connection;
 
-        Conn(NettyStrandConnection connection) {
+        Conn(final NettyStrandConnection connection) {
             this.connection = connection;
         }
 
         @Override
-        public RequestHandle request(Request request, RequestOptions options) {
+        public RequestHandle request(final Request request, final RequestOptions options) {
             return connection.request(request, options);
         }
 
@@ -115,7 +115,7 @@ final class NettyRig extends Rig {
         }
 
         @Override
-        public ResourceUsage usage(Resource resource) {
+        public ResourceUsage usage(final Resource resource) {
             return connection.resourceUsage(resource);
         }
 
@@ -133,7 +133,7 @@ final class NettyRig extends Rig {
     private static final class In implements App.In {
         final IncomingRequest request;
 
-        In(IncomingRequest request) {
+        In(final IncomingRequest request) {
             this.request = request;
         }
 
@@ -148,7 +148,7 @@ final class NettyRig extends Rig {
         }
 
         @Override
-        public Result<ResponseAcceptance> respond(int status, byte[] body) {
+        public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
             return request.respond(status, body);
         }
 
@@ -163,21 +163,21 @@ final class NettyRig extends Rig {
         }
     }
 
-    private static io.github.ppzxc.strand.netty.RequestHandler handler(App.Handler handler) {
+    private static io.github.ppzxc.strand.netty.RequestHandler handler(final App.Handler handler) {
         return request -> handler.handle(new In(request));
     }
 
-    private static PreparedHandler prepared(App.Prepared prepared) {
+    private static PreparedHandler prepared(final App.Prepared prepared) {
         return PreparedHandler.of(handler(prepared.handler), prepared.disposal);
     }
 
-    private static App.Prepared neutral(PreparedHandler prepared) {
+    private static App.Prepared neutral(final PreparedHandler prepared) {
         return new App.Prepared(request -> prepared.handler().handle(((In) request).request), prepared::dispose);
     }
 
     @Override
-    App.Server server(ServerSetup setup) {
-        NettyStrandServer.Builder builder = NettyStrandServer.builder()
+    App.Server server(final ServerSetup setup) {
+        final NettyStrandServer.Builder builder = NettyStrandServer.builder()
                 .eventLoopGroup(group)
                 .executor(executor)
                 .resourceLimits(limits)
@@ -187,7 +187,7 @@ final class NettyRig extends Rig {
                 .maxFrameSize(spec.maxFrameSize)
                 .security(serverSecurity)
                 .authenticate(credentials -> {
-                    Object principal = setup.auth.verify(credentials.mechanism());
+                    final Object principal = setup.auth.verify(credentials.mechanism());
                     return principal == null
                             ? AuthenticationResult.rejected()
                             : setup.lifetime.isPresent()
@@ -199,7 +199,7 @@ final class NettyRig extends Rig {
         } else {
             builder.handler(handler(setup.handler));
         }
-        NettyStrandServer server = builder.build();
+        final NettyStrandServer server = builder.build();
         return new App.Server() {
             @Override
             public CompletableFuture<App.Lsn> listen() {
@@ -223,10 +223,10 @@ final class NettyRig extends Rig {
 
             @Override
             public List<App.Unreleased> unreleased() {
-                List<App.Unreleased> list = new ArrayList<>();
-                for (UnreleasedHandler item : server.unreleasedHandlers()) {
+                final List<App.Unreleased> list = new ArrayList<>();
+                for (final UnreleasedHandler item : server.unreleasedHandlers()) {
                     list.add(() -> {
-                        Optional<PreparedHandler> claimed = item.claim();
+                        final Optional<PreparedHandler> claimed = item.claim();
                         return claimed.map(NettyRig::neutral);
                     });
                 }
@@ -234,7 +234,7 @@ final class NettyRig extends Rig {
             }
 
             @Override
-            public ResourceUsage usage(Resource resource) {
+            public ResourceUsage usage(final Resource resource) {
                 return server.resourceUsage(resource);
             }
         };
@@ -243,13 +243,13 @@ final class NettyRig extends Rig {
     private static final class Lsn implements App.Lsn {
         final Listener listener;
 
-        Lsn(Listener listener) {
+        Lsn(final Listener listener) {
             this.listener = listener;
         }
 
         @Override
         public InetSocketAddress address() {
-            SocketAddress bound = listener.localAddress();
+            final SocketAddress bound = listener.localAddress();
             return new InetSocketAddress(
                     java.net.InetAddress.getLoopbackAddress(), ((InetSocketAddress) bound).getPort());
         }
@@ -266,8 +266,8 @@ final class NettyRig extends Rig {
     }
 
     @Override
-    App.Client client(ClientSetup setup) {
-        NettyStrandClient.Builder clientBuilder = NettyStrandClient.builder()
+    App.Client client(final ClientSetup setup) {
+        final NettyStrandClient.Builder clientBuilder = NettyStrandClient.builder()
                 .eventLoopGroup(group)
                 .executor(executor)
                 .resourceLimits(limits)
@@ -290,11 +290,11 @@ final class NettyRig extends Rig {
         if (setup.writeQueueBytes > 0) {
             clientBuilder.writeQueueBytes(setup.writeQueueBytes);
         }
-        NettyStrandClient client = clientBuilder.build();
+        final NettyStrandClient client = clientBuilder.build();
         return new App.Client() {
             @Override
-            public App.Attempt connectAttempt(InetSocketAddress address) {
-                NettyConnectAttempt attempt = client.connectAttempt(address);
+            public App.Attempt connectAttempt(final InetSocketAddress address) {
+                final NettyConnectAttempt attempt = client.connectAttempt(address);
                 return new App.Attempt() {
                     @Override
                     public CompletableFuture<App.Conn> result() {
@@ -314,7 +314,7 @@ final class NettyRig extends Rig {
             }
 
             @Override
-            public CompletableFuture<App.Conn> connect(InetSocketAddress address) {
+            public CompletableFuture<App.Conn> connect(final InetSocketAddress address) {
                 return cf(client.connect(address)).thenApply(Conn::new);
             }
 
@@ -334,7 +334,7 @@ final class NettyRig extends Rig {
             }
 
             @Override
-            public ResourceUsage usage(Resource resource) {
+            public ResourceUsage usage(final Resource resource) {
                 return client.resourceUsage(resource);
             }
         };

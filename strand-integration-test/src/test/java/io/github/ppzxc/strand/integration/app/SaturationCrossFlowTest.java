@@ -43,39 +43,39 @@ class SaturationCrossFlowTest {
         return RigKind.all();
     }
 
-    private Rig open(RigKind kind, Spec spec) throws Exception {
-        Rig rig = kind.open(spec);
+    private Rig open(final RigKind kind, final Spec spec) throws Exception {
+        final Rig rig = kind.open(spec);
         closeables.add(rig);
         return rig;
     }
 
-    private static Request request(String text) {
+    private static Request request(final String text) {
         return Request.of(TYPE, text.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static RequestResult await(Rig rig, RequestHandle handle) throws Exception {
+    private static RequestResult await(final Rig rig, final RequestHandle handle) throws Exception {
         return rig.result(handle.result());
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation(RigKind kind)
+    void perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation(final RigKind kind)
             throws Exception {
-        Rig rig = open(kind, new Spec().perConnection(2));
-        List<App.In> held = new CopyOnWriteArrayList<>();
-        App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
-        App.Lsn listener = Rig.get(server.listen());
+        final Rig rig = open(kind, new Spec().perConnection(2));
+        final List<App.In> held = new CopyOnWriteArrayList<>();
+        final App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
+        final App.Lsn listener = Rig.get(server.listen());
         closeables.add(listener::close);
-        App.Client client = rig.client();
-        App.Conn connection = Rig.get(client.connect(listener.address()));
+        final App.Client client = rig.client();
+        final App.Conn connection = Rig.get(client.connect(listener.address()));
         closeables.add(connection::abort);
 
-        RequestHandle first = connection.request(request("one"), RequestOptions.noDeadline());
-        RequestHandle second = connection.request(request("two"), RequestOptions.noDeadline());
+        final RequestHandle first = connection.request(request("one"), RequestOptions.noDeadline());
+        final RequestHandle second = connection.request(request("two"), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 2);
-        RequestHandle overflow = connection.request(request("three"), RequestOptions.noDeadline());
+        final RequestHandle overflow = connection.request(request("three"), RequestOptions.noDeadline());
 
-        RequestResult refused = await(rig, overflow);
+        final RequestResult refused = await(rig, overflow);
         assertThat(refused.status()).isEqualTo(Status.RESOURCE_EXHAUSTED);
         assertThat(refused.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
         assertThat(refused.resource()).hasValue(Resource.OUTGOING_REQUESTS);
@@ -84,12 +84,12 @@ class SaturationCrossFlowTest {
         assertThat(connection.usage(Resource.OUTGOING_REQUESTS).rejections()).isEqualTo(1);
 
         first.cancel();
-        RequestResult cancelled = await(rig, first);
+        final RequestResult cancelled = await(rig, first);
         assertThat(cancelled.status()).isEqualTo(Status.CANCELLED);
         awaitTrue(() -> held.get(0).ended().isDone());
         assertThat(held.get(0).ended().resultNow().isPeerReset()).isTrue();
         awaitTrue(() -> connection.usage(Resource.OUTGOING_REQUESTS).current() == 1);
-        RequestHandle third = connection.request(request("four"), RequestOptions.noDeadline());
+        final RequestHandle third = connection.request(request("four"), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 3);
         assertThat(third.result().isDone()).isFalse();
         assertThat(connection.usage(Resource.OUTGOING_REQUESTS).highWater()).isEqualTo(2);
@@ -97,12 +97,12 @@ class SaturationCrossFlowTest {
         assertThat(rig.result(held.get(1).respond(Status.OK, "answer".getBytes(StandardCharsets.UTF_8)))
                         .kind())
                 .isEqualTo(AcceptanceKind.ACCEPTED);
-        RequestResult answered = await(rig, second);
+        final RequestResult answered = await(rig, second);
         assertThat(answered.status()).isEqualTo(Status.OK);
         assertThat(answered.certainty()).isEqualTo(Certainty.RESPONSE);
         assertThat(new String(answered.payload(), StandardCharsets.UTF_8)).isEqualTo("answer");
 
-        AtomicBoolean pendingDoneWhenClosedObserved = new AtomicBoolean();
+        final AtomicBoolean pendingDoneWhenClosedObserved = new AtomicBoolean();
         connection
                 .closed()
                 .observe(notice ->
@@ -112,12 +112,12 @@ class SaturationCrossFlowTest {
         assertThat(third.result().isDone()).isTrue();
         awaitTrue(() -> held.get(2).connection().closed().isDone());
         awaitTrue(pendingDoneWhenClosedObserved::get);
-        RequestResult disconnected = third.result().resultNow();
+        final RequestResult disconnected = third.result().resultNow();
         assertThat(disconnected.certainty()).isEqualTo(Certainty.UNKNOWN);
         assertThat(first.result().resultNow()).isSameAs(cancelled);
         assertThat(second.result().resultNow()).isSameAs(answered);
 
-        for (Resource resource : REQUEST_RESOURCES) {
+        for (final Resource resource : REQUEST_RESOURCES) {
             awaitTrue(() -> client.usage(resource).current() == 0);
             awaitTrue(() -> server.usage(resource).current() == 0);
         }
@@ -127,24 +127,24 @@ class SaturationCrossFlowTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void ownerWideSaturationAcrossConnectionsKeepsCancelAndCloseProgressingAndKeepsTheOwnerLimit(RigKind kind)
+    void ownerWideSaturationAcrossConnectionsKeepsCancelAndCloseProgressingAndKeepsTheOwnerLimit(final RigKind kind)
             throws Exception {
 
-        Rig rig = open(kind, new Spec().perConnection(4).connections(2).ownerOutgoingCount(2));
-        List<App.In> held = new CopyOnWriteArrayList<>();
-        App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
-        App.Lsn listener = Rig.get(server.listen());
+        final Rig rig = open(kind, new Spec().perConnection(4).connections(2).ownerOutgoingCount(2));
+        final List<App.In> held = new CopyOnWriteArrayList<>();
+        final App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
+        final App.Lsn listener = Rig.get(server.listen());
         closeables.add(listener::close);
-        App.Client client = rig.client();
-        App.Conn a = Rig.get(client.connect(listener.address()));
+        final App.Client client = rig.client();
+        final App.Conn a = Rig.get(client.connect(listener.address()));
         closeables.add(a::abort);
-        App.Conn b = Rig.get(client.connect(listener.address()));
+        final App.Conn b = Rig.get(client.connect(listener.address()));
         closeables.add(b::abort);
 
-        RequestHandle a1 = a.request(request("a1"), RequestOptions.noDeadline());
-        RequestHandle a2 = a.request(request("a2"), RequestOptions.noDeadline());
+        final RequestHandle a1 = a.request(request("a1"), RequestOptions.noDeadline());
+        final RequestHandle a2 = a.request(request("a2"), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 2);
-        RequestResult refused = await(rig, b.request(request("b-refused"), RequestOptions.noDeadline()));
+        final RequestResult refused = await(rig, b.request(request("b-refused"), RequestOptions.noDeadline()));
 
         assertThat(refused.status()).isEqualTo(Status.RESOURCE_EXHAUSTED);
         assertThat(refused.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
@@ -156,7 +156,7 @@ class SaturationCrossFlowTest {
         a1.cancel();
         assertThat(await(rig, a1).status()).isEqualTo(Status.CANCELLED);
         awaitTrue(() -> client.usage(Resource.OUTGOING_REQUESTS).current() == 1);
-        RequestHandle b1 = b.request(request("b1"), RequestOptions.noDeadline());
+        final RequestHandle b1 = b.request(request("b1"), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 3);
         assertThat(b1.result().isDone()).isFalse();
         assertThat(client.usage(Resource.OUTGOING_REQUESTS).highWater()).isEqualTo(2);
@@ -178,28 +178,29 @@ class SaturationCrossFlowTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void responseAndObservationSaturationKeepCancelResultAndCloseProgressing(RigKind kind) throws Exception {
+    void responseAndObservationSaturationKeepCancelResultAndCloseProgressing(final RigKind kind) throws Exception {
 
-        Rig rig = open(kind, new Spec().perConnection(4).bodyBytes(16, 1 << 20).observations(1, 64));
-        List<App.In> held = new CopyOnWriteArrayList<>();
-        App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
-        App.Lsn listener = Rig.get(server.listen());
+        final Rig rig =
+                open(kind, new Spec().perConnection(4).bodyBytes(16, 1 << 20).observations(1, 64));
+        final List<App.In> held = new CopyOnWriteArrayList<>();
+        final App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
+        final App.Lsn listener = Rig.get(server.listen());
         closeables.add(listener::close);
-        App.Client client = rig.client();
-        App.Conn connection = Rig.get(client.connect(listener.address()));
+        final App.Client client = rig.client();
+        final App.Conn connection = Rig.get(client.connect(listener.address()));
         closeables.add(connection::abort);
-        RequestHandle handle = connection.request(request("hold"), RequestOptions.noDeadline());
+        final RequestHandle handle = connection.request(request("hold"), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 1);
 
-        io.github.ppzxc.strand.api.Observation first = handle.result().observe(result -> {});
-        io.github.ppzxc.strand.api.Observation refusedObservation =
+        final io.github.ppzxc.strand.api.Observation first = handle.result().observe(result -> {});
+        final io.github.ppzxc.strand.api.Observation refusedObservation =
                 handle.result().observe(result -> {});
         assertThat(refusedObservation.isDone()).isTrue();
         assertThat(refusedObservation.failureNow()).isPresent();
         assertThat(connection.usage(Resource.OBSERVATIONS).rejections()).isEqualTo(1);
         assertThat(handle.result().isDone()).isFalse();
 
-        io.github.ppzxc.strand.api.ResponseAcceptance shortage =
+        final io.github.ppzxc.strand.api.ResponseAcceptance shortage =
                 rig.result(held.get(0).respond(Status.OK, new byte[64]));
         assertThat(shortage.kind()).isEqualTo(AcceptanceKind.RESOURCE_EXHAUSTED);
         assertThat(shortage.resource()).hasValue(Resource.RESPONSE_BYTES);
@@ -207,7 +208,7 @@ class SaturationCrossFlowTest {
         handle.cancel();
 
         awaitTrue(() -> handle.result().isDone());
-        RequestResult cancelled = handle.result().resultNow();
+        final RequestResult cancelled = handle.result().resultNow();
         assertThat(cancelled.status()).isEqualTo(Status.CANCELLED);
         awaitTrue(() -> held.get(0).ended().isDone());
         assertThat(rig.result(held.get(0).respond(Status.OK, new byte[1])).kind())
@@ -217,7 +218,7 @@ class SaturationCrossFlowTest {
         awaitTrue(() -> connection.closed().isDone());
         awaitTrue(() -> held.get(0).connection().closed().isDone());
         awaitTrue(first::isDone);
-        for (Resource resource : new Resource[] {
+        for (final Resource resource : new Resource[] {
             Resource.OBSERVATIONS,
             Resource.OUTGOING_BYTES,
             Resource.OUTGOING_REQUESTS,

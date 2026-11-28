@@ -26,27 +26,27 @@ abstract class Rig implements AutoCloseable {
         Duration grace = Duration.ofSeconds(1);
         Duration deadline = Duration.ofSeconds(5);
 
-        ServerSetup auth(App.AuthCheck value) {
+        ServerSetup auth(final App.AuthCheck value) {
             this.auth = value;
             return this;
         }
 
-        ServerSetup credentialLifetime(long seconds) {
+        ServerSetup credentialLifetime(final long seconds) {
             this.lifetime = OptionalLong.of(seconds);
             return this;
         }
 
-        ServerSetup factory(App.Factory value) {
+        ServerSetup factory(final App.Factory value) {
             this.factory = value;
             return this;
         }
 
-        ServerSetup handler(App.Handler value) {
+        ServerSetup handler(final App.Handler value) {
             this.handler = value;
             return this;
         }
 
-        ServerSetup shutdown(Duration graceValue, Duration deadlineValue) {
+        ServerSetup shutdown(final Duration graceValue, final Duration deadlineValue) {
             this.grace = graceValue;
             this.deadline = deadlineValue;
             return this;
@@ -62,23 +62,23 @@ abstract class Rig implements AutoCloseable {
         Duration ackTimeout;
         long writeQueueBytes;
 
-        ClientSetup liveness(Duration idle, Duration ack) {
+        ClientSetup liveness(final Duration idle, final Duration ack) {
             this.idlePingInterval = idle;
             this.ackTimeout = ack;
             return this;
         }
 
-        ClientSetup writeQueueBytes(long value) {
+        ClientSetup writeQueueBytes(final long value) {
             this.writeQueueBytes = value;
             return this;
         }
 
-        ClientSetup handler(App.Handler value) {
+        ClientSetup handler(final App.Handler value) {
             this.handler = value;
             return this;
         }
 
-        ClientSetup shutdown(Duration graceValue, Duration deadlineValue) {
+        ClientSetup shutdown(final Duration graceValue, final Duration deadlineValue) {
             this.grace = graceValue;
             this.deadline = deadlineValue;
             return this;
@@ -90,12 +90,12 @@ abstract class Rig implements AutoCloseable {
     final ExecutorService pool;
     final ToggleExecutor executor;
 
-    Rig(boolean tls, Spec spec) {
+    Rig(final boolean tls, final Spec spec) {
         this.tls = tls;
         this.spec = spec;
-        AtomicInteger count = new AtomicInteger();
-        ThreadFactory factory = task -> {
-            Thread thread = new Thread(task, "app-executor-" + count.incrementAndGet());
+        final AtomicInteger count = new AtomicInteger();
+        final ThreadFactory factory = task -> {
+            final Thread thread = new Thread(task, "app-executor-" + count.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         };
@@ -121,16 +121,16 @@ abstract class Rig implements AutoCloseable {
         return new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
     }
 
-    static <T> T get(CompletableFuture<T> future) throws Exception {
+    static <T> T get(final CompletableFuture<T> future) throws Exception {
         return future.get(WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
-    <T> T result(Result<T> result) throws Exception {
+    <T> T result(final Result<T> result) throws Exception {
         return result.toCompletionStage(pool).toCompletableFuture().get(WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
-    static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+    static void awaitTrue(final BooleanSupplier condition) throws Exception {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
@@ -139,7 +139,7 @@ abstract class Rig implements AutoCloseable {
         }
     }
 
-    static long current(App.Server server, Resource resource) {
+    static long current(final App.Server server, final Resource resource) {
         return server.usage(resource).current();
     }
 

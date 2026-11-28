@@ -30,14 +30,14 @@ final class TlsFixture implements AutoCloseable {
     final Endpoint endpoint = OpenEndpoint.server();
     final TlsOutputDriver driver;
 
-    TlsFixture(String protocol, int reservedPackets) throws Exception {
-        SSLContext context = TlsProbe.context();
+    TlsFixture(final String protocol, final int reservedPackets) throws Exception {
+        final SSLContext context = TlsProbe.context();
         server = (SSLServerSocket)
                 context.getServerSocketFactory().createServerSocket(0, 1, InetAddress.getLoopbackAddress());
         server.setReceiveBufferSize(4096);
         server.setEnabledProtocols(new String[] {protocol});
-        Future<SSLSocket> accepted = serverThread.submit(() -> {
-            SSLSocket socket = (SSLSocket) server.accept();
+        final Future<SSLSocket> accepted = serverThread.submit(() -> {
+            final SSLSocket socket = (SSLSocket) server.accept();
             socket.setSoTimeout(10_000);
             socket.startHandshake();
             return socket;
@@ -53,24 +53,24 @@ final class TlsFixture implements AutoCloseable {
                 .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()))
                 .sync()
                 .channel();
-        SSLEngine engine = onLoop(() -> TlsOutputDriver.handshakeClient(context, channel, protocol));
+        final SSLEngine engine = onLoop(() -> TlsOutputDriver.handshakeClient(context, channel, protocol));
         peer = accepted.get(10, TimeUnit.SECONDS);
         driver = onLoop(() -> new TlsOutputDriver(channel, endpoint, engine, reservedPackets));
     }
 
-    <T> T onLoop(Callable<T> task) throws Exception {
+    <T> T onLoop(final Callable<T> task) throws Exception {
         return channel.eventLoop().submit(task).sync().getNow();
     }
 
-    byte[] read(int count) throws IOException {
-        byte[] bytes = new byte[count];
+    byte[] read(final int count) throws IOException {
+        final byte[] bytes = new byte[count];
         new DataInputStream(peer.getInputStream()).readFully(bytes);
         return bytes;
     }
 
     byte[] readToEnd() throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] chunk = new byte[8192];
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final byte[] chunk = new byte[8192];
         int n;
         while ((n = peer.getInputStream().read(chunk)) >= 0) out.write(chunk, 0, n);
         return out.toByteArray();

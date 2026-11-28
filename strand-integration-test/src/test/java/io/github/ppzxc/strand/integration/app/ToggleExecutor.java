@@ -11,26 +11,26 @@ final class ToggleExecutor implements Executor {
     private volatile boolean rejecting;
     private boolean stalled;
 
-    ToggleExecutor(Executor delegate) {
+    ToggleExecutor(final Executor delegate) {
         this.delegate = delegate;
     }
 
-    void rejecting(boolean value) {
+    void rejecting(final boolean value) {
         this.rejecting = value;
     }
 
-    synchronized void stalled(boolean value) {
+    synchronized void stalled(final boolean value) {
         this.stalled = value;
     }
 
     void releaseStalled() {
-        List<Runnable> tasks;
+        final List<Runnable> tasks;
         synchronized (this) {
             stalled = false;
             tasks = new ArrayList<>(stalledTasks);
             stalledTasks.clear();
         }
-        for (Runnable task : tasks) {
+        for (final Runnable task : tasks) {
             delegate.execute(task);
         }
     }
@@ -40,7 +40,7 @@ final class ToggleExecutor implements Executor {
     }
 
     @Override
-    public void execute(Runnable task) {
+    public void execute(final Runnable task) {
         if (rejecting) {
             throw new RejectedExecutionException("테스트가 거절한다");
         }

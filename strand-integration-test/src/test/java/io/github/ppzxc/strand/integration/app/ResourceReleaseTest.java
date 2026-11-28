@@ -33,8 +33,8 @@ class ResourceReleaseTest {
         return RigKind.all();
     }
 
-    private static void spinUntilDone(Result<?> result) {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(Rig.WAIT_SECONDS);
+    private static void spinUntilDone(final Result<?> result) {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(Rig.WAIT_SECONDS);
         while (!result.isDone()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("완료하지 않았다");
@@ -45,28 +45,28 @@ class ResourceReleaseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void socketsAreAlreadyReleasedWhenConnectionClosedIsObservedOnBothSides(RigKind kind) throws Exception {
+    void socketsAreAlreadyReleasedWhenConnectionClosedIsObservedOnBothSides(final RigKind kind) throws Exception {
         assumeTrue(ResourceProbe.socketsVisible(), "/proc/self/fd가 없는 플랫폼");
-        Rig rig = kind.open();
+        final Rig rig = kind.open();
         closeables.add(rig);
-        List<App.In> served = new CopyOnWriteArrayList<>();
-        App.Server server = rig.server(new Rig.ServerSetup().handler(request -> {
+        final List<App.In> served = new CopyOnWriteArrayList<>();
+        final App.Server server = rig.server(new Rig.ServerSetup().handler(request -> {
             served.add(request);
             request.respond(Status.OK, request.payload());
         }));
-        App.Client client = rig.client();
-        App.Lsn listener = Rig.get(server.listen());
+        final App.Client client = rig.client();
+        final App.Lsn listener = Rig.get(server.listen());
         closeables.add(listener::close);
 
-        Set<String> baseline = ResourceProbe.sockets();
+        final Set<String> baseline = ResourceProbe.sockets();
 
         for (int i = 0; i < 10; i++) {
-            App.Conn connection = Rig.get(client.connect(listener.address()));
-            RequestResult echoed = rig.result(connection
+            final App.Conn connection = Rig.get(client.connect(listener.address()));
+            final RequestResult echoed = rig.result(connection
                     .request(Request.of(TYPE, "ping".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline())
                     .result());
             assertThat(echoed.status()).isEqualTo(Status.OK);
-            App.Conn accepted = served.get(served.size() - 1).connection();
+            final App.Conn accepted = served.get(served.size() - 1).connection();
 
             if (i % 2 == 0) {
                 connection.close();
@@ -84,23 +84,23 @@ class ResourceReleaseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void nothingTheTestStartedRemainsAfterTheOwnersReportTheirResourcesTerminated(RigKind kind) throws Exception {
-        Set<Thread> threadsBefore = ResourceProbe.strandThreads();
-        Set<String> socketsBefore = ResourceProbe.socketsVisible() ? ResourceProbe.sockets() : null;
-        Rig rig = kind.open();
+    void nothingTheTestStartedRemainsAfterTheOwnersReportTheirResourcesTerminated(final RigKind kind) throws Exception {
+        final Set<Thread> threadsBefore = ResourceProbe.strandThreads();
+        final Set<String> socketsBefore = ResourceProbe.socketsVisible() ? ResourceProbe.sockets() : null;
+        final Rig rig = kind.open();
         closeables.add(rig);
-        List<App.In> held = new CopyOnWriteArrayList<>();
-        App.Server server = rig.server(new Rig.ServerSetup()
+        final List<App.In> held = new CopyOnWriteArrayList<>();
+        final App.Server server = rig.server(new Rig.ServerSetup()
                 .shutdown(java.time.Duration.ofMillis(100), java.time.Duration.ofSeconds(5))
                 .handler(held::add));
-        App.Client client = rig.client();
-        App.Lsn listener = Rig.get(server.listen());
-        App.Conn closedEarly = Rig.get(client.connect(listener.address()));
+        final App.Client client = rig.client();
+        final App.Lsn listener = Rig.get(server.listen());
+        final App.Conn closedEarly = Rig.get(client.connect(listener.address()));
         closedEarly.close();
         awaitTrue(() -> closedEarly.closed().isDone());
 
-        App.Conn busy = Rig.get(client.connect(listener.address()));
-        io.github.ppzxc.strand.api.RequestHandle pending =
+        final App.Conn busy = Rig.get(client.connect(listener.address()));
+        final io.github.ppzxc.strand.api.RequestHandle pending =
                 busy.request(Request.of(TYPE, "hold".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 1);
 
@@ -123,7 +123,7 @@ class ResourceReleaseTest {
         }
 
         awaitTrue(() -> {
-            Set<Thread> remaining = ResourceProbe.strandThreads();
+            final Set<Thread> remaining = ResourceProbe.strandThreads();
             remaining.removeAll(threadsBefore);
             return remaining.isEmpty();
         });
@@ -140,24 +140,24 @@ class ResourceReleaseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void tlsPlaintextAndCiphertextSpacesAreCountedSeparatelyAndReturnedAfterTheRealCleanup(RigKind kind)
+    void tlsPlaintextAndCiphertextSpacesAreCountedSeparatelyAndReturnedAfterTheRealCleanup(final RigKind kind)
             throws Exception {
-        Rig rig = kind.open();
+        final Rig rig = kind.open();
         closeables.add(rig);
-        List<App.In> served = new CopyOnWriteArrayList<>();
-        App.Server server = rig.server(new Rig.ServerSetup().handler(served::add));
-        App.Client client = rig.client();
-        App.Lsn listener = Rig.get(server.listen());
+        final List<App.In> served = new CopyOnWriteArrayList<>();
+        final App.Server server = rig.server(new Rig.ServerSetup().handler(served::add));
+        final App.Client client = rig.client();
+        final App.Lsn listener = Rig.get(server.listen());
         closeables.add(listener::close);
-        App.Conn connection = Rig.get(client.connect(listener.address()));
+        final App.Conn connection = Rig.get(client.connect(listener.address()));
         connection.request(Request.of(TYPE, new byte[1]), RequestOptions.noDeadline());
         awaitTrue(() -> served.size() == 1);
 
-        long plaintext = client.usage(io.github.ppzxc.strand.api.Resource.TLS_PLAINTEXT_BYTES)
+        final long plaintext = client.usage(io.github.ppzxc.strand.api.Resource.TLS_PLAINTEXT_BYTES)
                 .current();
-        long ciphertext = client.usage(io.github.ppzxc.strand.api.Resource.TLS_CIPHERTEXT_BYTES)
+        final long ciphertext = client.usage(io.github.ppzxc.strand.api.Resource.TLS_CIPHERTEXT_BYTES)
                 .current();
-        long control = client.usage(io.github.ppzxc.strand.api.Resource.TLS_CONTROL_BYTES)
+        final long control = client.usage(io.github.ppzxc.strand.api.Resource.TLS_CONTROL_BYTES)
                 .current();
         if (kind.isTls()) {
 
@@ -172,7 +172,7 @@ class ResourceReleaseTest {
         awaitTrue(() -> connection.closed().isDone());
         awaitTrue(() -> served.get(0).connection().closed().isDone());
 
-        for (io.github.ppzxc.strand.api.Resource resource : new io.github.ppzxc.strand.api.Resource[] {
+        for (final io.github.ppzxc.strand.api.Resource resource : new io.github.ppzxc.strand.api.Resource[] {
             io.github.ppzxc.strand.api.Resource.TLS_PLAINTEXT_BYTES,
             io.github.ppzxc.strand.api.Resource.TLS_CIPHERTEXT_BYTES,
             io.github.ppzxc.strand.api.Resource.TLS_CONTROL_BYTES

@@ -23,9 +23,9 @@ final class ResourceProbe {
     }
 
     static Set<String> sockets() throws IOException {
-        Set<String> found = new HashSet<>();
+        final Set<String> found = new HashSet<>();
         try (DirectoryStream<Path> fds = Files.newDirectoryStream(FD)) {
-            for (Path fd : fds) {
+            for (final Path fd : fds) {
                 String target;
                 try {
                     target = Files.readSymbolicLink(fd).toString();
@@ -40,15 +40,15 @@ final class ResourceProbe {
         return found;
     }
 
-    static Set<String> socketsSince(Set<String> baseline) throws IOException {
-        Set<String> now = sockets();
+    static Set<String> socketsSince(final Set<String> baseline) throws IOException {
+        final Set<String> now = sockets();
         now.removeAll(baseline);
         return now;
     }
 
     static Set<Thread> strandThreads() {
-        Set<Thread> found = new HashSet<>();
-        for (Thread thread : Thread.getAllStackTraces().keySet()) {
+        final Set<Thread> found = new HashSet<>();
+        for (final Thread thread : Thread.getAllStackTraces().keySet()) {
             // These JVM-wide executors outlive individual test rigs.
             if (thread.isAlive()
                     && thread.getName().startsWith("strand-")
@@ -60,11 +60,11 @@ final class ResourceProbe {
         return found;
     }
 
-    static boolean hasScheduledTasks(EventLoopGroup group) throws Exception {
-        Method method = AbstractScheduledEventExecutor.class.getDeclaredMethod("hasScheduledTasks");
+    static boolean hasScheduledTasks(final EventLoopGroup group) throws Exception {
+        final Method method = AbstractScheduledEventExecutor.class.getDeclaredMethod("hasScheduledTasks");
         method.setAccessible(true);
-        for (EventExecutor executor : group) {
-            Boolean scheduled =
+        for (final EventExecutor executor : group) {
+            final Boolean scheduled =
                     executor.submit(() -> (Boolean) method.invoke(executor)).get(Rig.WAIT_SECONDS, TimeUnit.SECONDS);
             if (scheduled) {
                 return true;

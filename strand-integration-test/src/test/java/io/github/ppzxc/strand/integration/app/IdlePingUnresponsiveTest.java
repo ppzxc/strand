@@ -37,29 +37,30 @@ class IdlePingUnresponsiveTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void anIdleConnectionToAPeerThatStoppedReadingEndsAsUnresponsive(RigKind kind) throws Exception {
-        Rig rig = kind.open();
+    void anIdleConnectionToAPeerThatStoppedReadingEndsAsUnresponsive(final RigKind kind) throws Exception {
+        final Rig rig = kind.open();
         closeables.add(rig);
-        List<App.In> held = new CopyOnWriteArrayList<>();
-        App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
-        App.Lsn listener = Rig.get(server.listen());
+        final List<App.In> held = new CopyOnWriteArrayList<>();
+        final App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
+        final App.Lsn listener = Rig.get(server.listen());
         closeables.add(listener::close);
-        PausableRelay relay = new PausableRelay(listener.address());
+        final PausableRelay relay = new PausableRelay(listener.address());
         closeables.add(relay);
-        App.Client client = rig.client(new Rig.ClientSetup().liveness(Duration.ofMillis(20), Duration.ofMillis(200)));
-        App.Conn connection = Rig.get(client.connect(relay.address()));
+        final App.Client client =
+                rig.client(new Rig.ClientSetup().liveness(Duration.ofMillis(20), Duration.ofMillis(200)));
+        final App.Conn connection = Rig.get(client.connect(relay.address()));
         closeables.add(connection::abort);
-        RequestHandle pending = connection.request(
+        final RequestHandle pending = connection.request(
                 Request.of(TYPE, "idle".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 1);
 
         relay.pauseClientToServer();
 
         awaitTrue(() -> connection.closed().isDone());
-        CloseNotice notice = rig.result(connection.closed());
+        final CloseNotice notice = rig.result(connection.closed());
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE);
-        RequestResult result = rig.result(pending.result());
+        final RequestResult result = rig.result(pending.result());
         assertThat(result.certainty()).isEqualTo(Certainty.UNKNOWN);
     }
 }

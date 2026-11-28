@@ -24,18 +24,18 @@ class RequestResponseIntegrationTest {
 
     @TransportTest
     @DisplayName("겹쳐 낸 요청마다 응답이 자기 stream_id로 돌아온다 (규격 4.2)")
-    void eachOverlappingRequestGetsItsOwnResponse(Transport transport) throws Exception {
+    void eachOverlappingRequestGetsItsOwnResponse(final Transport transport) throws Exception {
         try (TcpServer server =
                         TcpServer.start(transport, type -> type == FIRST_TYPE ? STATUS_FOR_FIRST : STATUS_FOR_SECOND);
                 Peer client = Peer.connect(transport, server.port(), null)) {
-            Peer serverSide = server.awaitPeer();
-            CompletableFuture<RequestResult> first =
+            final Peer serverSide = server.awaitPeer();
+            final CompletableFuture<RequestResult> first =
                     client.request(FIRST_TYPE, Fixtures.payload("first")).result();
-            CompletableFuture<RequestResult> second =
+            final CompletableFuture<RequestResult> second =
                     client.request(SECOND_TYPE, Fixtures.payload("second")).result();
 
-            RequestResult firstResult = first.get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            RequestResult secondResult = second.get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            final RequestResult firstResult = first.get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            final RequestResult secondResult = second.get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
 
             assertThat(firstResult.certainty()).isEqualTo(Certainty.RESPONSE);
             assertThat(firstResult.status()).isEqualTo(STATUS_FOR_FIRST);
@@ -46,7 +46,7 @@ class RequestResponseIntegrationTest {
                 return;
             }
 
-            Map<Integer, Long> streamByType = new java.util.HashMap<>();
+            final Map<Integer, Long> streamByType = new java.util.HashMap<>();
             Fixtures.requestTypeByStream(serverSide.passage().readFrames(), true)
                     .forEach((streamId, type) -> streamByType.put(type, streamId));
             assertThat(streamByType).containsOnly(entry(FIRST_TYPE, 1L), entry(SECOND_TYPE, 3L));
@@ -55,10 +55,10 @@ class RequestResponseIntegrationTest {
 
     @TransportTest
     @DisplayName("응답을 받은 요청의 결과 확정성은 응답 받음이다 (규격 1.3)")
-    void answeredRequestHasResponseCertainty(Transport transport) throws Exception {
+    void answeredRequestHasResponseCertainty(final Transport transport) throws Exception {
         try (TcpServer server = TcpServer.start(transport, type -> STATUS_FOR_FIRST);
                 Peer client = Peer.connect(transport, server.port(), null)) {
-            RequestResult result = client.request(FIRST_TYPE, Fixtures.payload("first"))
+            final RequestResult result = client.request(FIRST_TYPE, Fixtures.payload("first"))
                     .result()
                     .get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
 

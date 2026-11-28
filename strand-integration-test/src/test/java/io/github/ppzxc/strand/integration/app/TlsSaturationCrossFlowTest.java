@@ -54,56 +54,57 @@ class TlsSaturationCrossFlowTest {
         return RigKind.tls();
     }
 
-    private static Request request(byte[] payload) {
+    private static Request request(final byte[] payload) {
         return Request.of(TYPE, payload);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void ciphertextSaturationKeepsCancelResultAndCloseProgressingAndKeepsLimits(RigKind kind) throws Exception {
-        Rig rig = kind.open(new Spec().perConnection(SENT + 8).owner(SENT + 8).bodyBytes(1L << 30, 1L << 31));
+    void ciphertextSaturationKeepsCancelResultAndCloseProgressingAndKeepsLimits(final RigKind kind) throws Exception {
+        final Rig rig =
+                kind.open(new Spec().perConnection(SENT + 8).owner(SENT + 8).bodyBytes(1L << 30, 1L << 31));
         closeables.add(rig);
-        List<App.In> held = new CopyOnWriteArrayList<>();
-        App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
-        App.Lsn listener = Rig.get(server.listen());
+        final List<App.In> held = new CopyOnWriteArrayList<>();
+        final App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
+        final App.Lsn listener = Rig.get(server.listen());
         closeables.add(listener::close);
-        PausableRelay relay = new PausableRelay(listener.address());
+        final PausableRelay relay = new PausableRelay(listener.address());
         closeables.add(relay);
-        App.Client client = rig.client();
-        App.Conn connection = Rig.get(client.connect(relay.address()));
+        final App.Client client = rig.client();
+        final App.Conn connection = Rig.get(client.connect(relay.address()));
         closeables.add(connection::abort);
 
-        RequestHandle answeredHandle =
+        final RequestHandle answeredHandle =
                 connection.request(request("first".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 1);
         assertThat(rig.result(held.get(0).respond(Status.OK, "answer".getBytes(StandardCharsets.UTF_8)))
                         .kind())
                 .isEqualTo(AcceptanceKind.ACCEPTED);
-        RequestResult answered = rig.result(answeredHandle.result());
+        final RequestResult answered = rig.result(answeredHandle.result());
         assertThat(answered.status()).isEqualTo(Status.OK);
 
         relay.pauseClientToServer();
-        List<RequestHandle> sent = new ArrayList<>();
-        byte[] payload = new byte[PAYLOAD];
+        final List<RequestHandle> sent = new ArrayList<>();
+        final byte[] payload = new byte[PAYLOAD];
         for (int i = 0; i < SENT; i++) {
             sent.add(connection.request(request(payload), RequestOptions.noDeadline()));
         }
         awaitStable(held);
-        int delivered = held.size();
+        final int delivered = held.size();
         assertThat(delivered).as("멈춘 상대에게 모든 요청이 닿지 못해야 한다").isLessThan(SENT + 1);
 
-        RequestHandle stuck = sent.get(SENT - 1);
+        final RequestHandle stuck = sent.get(SENT - 1);
         assertThat(stuck.result().isDone()).isFalse();
         stuck.cancel();
         awaitTrue(() -> stuck.result().isDone());
-        RequestResult cancelled = stuck.result().resultNow();
+        final RequestResult cancelled = stuck.result().resultNow();
         assertThat(cancelled.status()).isEqualTo(Status.CANCELLED);
 
         assertThat(answeredHandle.result().resultNow()).isSameAs(answered);
 
         connection.abort();
         awaitTrue(() -> connection.closed().isDone());
-        for (RequestHandle handle : sent) {
+        for (final RequestHandle handle : sent) {
             awaitTrue(() -> handle.result().isDone());
         }
         assertThat(stuck.result().resultNow()).isSameAs(cancelled);
@@ -111,7 +112,7 @@ class TlsSaturationCrossFlowTest {
         assertThat(sent.get(SENT - 2).result().resultNow().certainty())
                 .isIn(Certainty.UNKNOWN, Certainty.NOT_PROCESSED);
 
-        for (Resource resource : TRACKED) {
+        for (final Resource resource : TRACKED) {
             assertThat(client.usage(resource).highWater())
                     .as("client %s", resource)
                     .isLessThanOrEqualTo(client.usage(resource).limit());
@@ -122,22 +123,22 @@ class TlsSaturationCrossFlowTest {
         assertThat(client.usage(Resource.TLS_CIPHERTEXT_BYTES).highWater()).isPositive();
 
         relay.close();
-        for (Resource resource : TRACKED) {
+        for (final Resource resource : TRACKED) {
             awaitTrue(() -> client.usage(resource).current() == 0);
             awaitTrue(() -> server.usage(resource).current() == 0);
         }
     }
 
-    private static void awaitStable(List<App.In> held) throws Exception {
+    private static void awaitStable(final List<App.In> held) throws Exception {
         int last = -1;
         int stableRounds = 0;
-        long limit = System.nanoTime() + 20_000_000_000L;
+        final long limit = System.nanoTime() + 20_000_000_000L;
         while (stableRounds < 30) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("전달 수가 안정되지 않았다");
             }
             Thread.sleep(20);
-            int now = held.size();
+            final int now = held.size();
             stableRounds = now == last ? stableRounds + 1 : 0;
             last = now;
         }

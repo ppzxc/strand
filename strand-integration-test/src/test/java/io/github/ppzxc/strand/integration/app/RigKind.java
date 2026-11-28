@@ -6,7 +6,7 @@ final class RigKind {
     private final boolean netty;
     private final boolean tls;
 
-    private RigKind(boolean netty, boolean tls) {
+    private RigKind(final boolean netty, final boolean tls) {
         this.netty = netty;
         this.tls = tls;
     }
@@ -32,7 +32,7 @@ final class RigKind {
         return tls;
     }
 
-    Rig open(Spec spec) throws Exception {
+    Rig open(final Spec spec) throws Exception {
         return netty ? new NettyRig(tls, spec) : new NioRig(tls, spec);
     }
 

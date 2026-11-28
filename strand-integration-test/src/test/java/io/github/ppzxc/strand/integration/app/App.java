@@ -61,7 +61,7 @@ final class App {
         final Handler handler;
         final Runnable disposal;
 
-        Prepared(Handler handler, Runnable disposal) {
+        Prepared(final Handler handler, final Runnable disposal) {
             this.handler = handler;
             this.disposal = disposal;
         }

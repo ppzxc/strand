@@ -26,18 +26,19 @@ final class Fixtures {
 
     private Fixtures() {}
 
-    static byte[] payload(String text) {
+    static byte[] payload(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    static <T> T await(Result<T> result) throws Exception {
+    static <T> T await(final Result<T> result) throws Exception {
         return result.toCompletionStage(Peer.HANDLERS).toCompletableFuture().get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
     }
 
-    static Map<Long, Integer> requestTypeByStream(List<ControlledPassage.Frame> frames, boolean sentByClient) {
-        Map<Long, Integer> typeByStream = new HashMap<>();
-        for (ControlledPassage.Frame frame : frames) {
-            boolean oddStream = (frame.streamId() & 1) == 1;
+    static Map<Long, Integer> requestTypeByStream(
+            final List<ControlledPassage.Frame> frames, final boolean sentByClient) {
+        final Map<Long, Integer> typeByStream = new HashMap<>();
+        for (final ControlledPassage.Frame frame : frames) {
+            final boolean oddStream = (frame.streamId() & 1) == 1;
             if (frame.type() >= APPLICATION_TYPE && oddStream == sentByClient) {
                 typeByStream.put(frame.streamId(), frame.type());
             }

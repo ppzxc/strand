@@ -20,54 +20,54 @@ final class Spec {
     long bodyBytes = 1 << 20;
     long ownerBodyBytes = 1 << 24;
 
-    Spec perConnection(long value) {
+    Spec perConnection(final long value) {
         this.perConnection = value;
         return this;
     }
 
-    Spec owner(long value) {
+    Spec owner(final long value) {
         this.owner = value;
         return this;
     }
 
-    Spec connections(long value) {
+    Spec connections(final long value) {
         this.connections = value;
         return this;
     }
 
-    Spec preparing(long value) {
+    Spec preparing(final long value) {
         this.preparing = value;
         return this;
     }
 
-    Spec ownerOutgoingCount(long value) {
+    Spec ownerOutgoingCount(final long value) {
         this.ownerOutgoingCount = value;
         return this;
     }
 
-    Spec ownerIncomingCount(long value) {
+    Spec ownerIncomingCount(final long value) {
         this.ownerIncomingCount = value;
         return this;
     }
 
-    Spec observations(long perConnection, long owner) {
+    Spec observations(final long perConnection, final long owner) {
         this.perConnectionObservations = perConnection;
         this.ownerObservations = owner;
         return this;
     }
 
-    Spec bodyBytes(long perConnection, long owner) {
+    Spec bodyBytes(final long perConnection, final long owner) {
         this.bodyBytes = perConnection;
         this.ownerBodyBytes = owner;
         return this;
     }
 
-    Spec connectionHandlerTasks(long value) {
+    Spec connectionHandlerTasks(final long value) {
         this.connectionHandlerTasks = value;
         return this;
     }
 
-    ResourceLimits build(long[] min) {
+    ResourceLimits build(final long[] min) {
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(perConnection, bodyBytes)

@@ -53,8 +53,8 @@ final class NettyWire implements Wire {
                 TestNio.REQUESTS_PER_CONNECTION));
     }
 
-    private static <T> CompletableFuture<T> cf(Future<T> future) {
-        CompletableFuture<T> result = new CompletableFuture<>();
+    private static <T> CompletableFuture<T> cf(final Future<T> future) {
+        final CompletableFuture<T> result = new CompletableFuture<>();
         future.addListener(done -> {
             if (done.isSuccess()) {
                 result.complete(future.getNow());
@@ -68,7 +68,7 @@ final class NettyWire implements Wire {
     private static final class In implements Incoming {
         private final IncomingRequest request;
 
-        In(IncomingRequest request) {
+        In(final IncomingRequest request) {
             this.request = request;
         }
 
@@ -83,7 +83,7 @@ final class NettyWire implements Wire {
         }
 
         @Override
-        public Result<ResponseAcceptance> respond(int status, byte[] body) {
+        public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
             return request.respond(status, body);
         }
     }
@@ -91,17 +91,17 @@ final class NettyWire implements Wire {
     private static final class Conn implements Wire.Conn {
         private final NettyStrandConnection connection;
 
-        Conn(NettyStrandConnection connection) {
+        Conn(final NettyStrandConnection connection) {
             this.connection = connection;
         }
 
         @Override
-        public RequestHandle request(Request request) {
+        public RequestHandle request(final Request request) {
             return connection.request(request);
         }
 
         @Override
-        public RequestHandle request(Request request, RequestOptions options) {
+        public RequestHandle request(final Request request, final RequestOptions options) {
             return connection.request(request, options);
         }
 
@@ -126,13 +126,13 @@ final class NettyWire implements Wire {
         }
     }
 
-    private static RequestHandler handler(Handler handler) {
+    private static RequestHandler handler(final Handler handler) {
         return request -> handler.handle(new In(request));
     }
 
     @Override
-    public Server startServer(Function<Wire.Conn, Handler> handlers) throws Exception {
-        NettyStrandServer server = NettyStrandServer.builder()
+    public Server startServer(final Function<Wire.Conn, Handler> handlers) throws Exception {
+        final NettyStrandServer server = NettyStrandServer.builder()
                 .eventLoopGroup(GROUP)
                 .executor(Peer.HANDLERS)
                 .resourceLimits(limits())
@@ -143,9 +143,9 @@ final class NettyWire implements Wire {
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handlerFactory(connection -> PreparedHandler.of(handler(handlers.apply(new Conn(connection)))))
                 .build();
-        Listener listener = cf(server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0)))
+        final Listener listener = cf(server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0)))
                 .get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        int port = ((InetSocketAddress) listener.localAddress()).getPort();
+        final int port = ((InetSocketAddress) listener.localAddress()).getPort();
         return new Server() {
             @Override
             public int port() {
@@ -153,7 +153,7 @@ final class NettyWire implements Wire {
             }
 
             @Override
-            public ResourceUsage usage(Resource resource) {
+            public ResourceUsage usage(final Resource resource) {
                 return server.resourceUsage(resource);
             }
 
@@ -170,8 +170,8 @@ final class NettyWire implements Wire {
     }
 
     @Override
-    public Client newClient(Handler handler, @Nullable Duration idlePingInterval) {
-        NettyStrandClient.Builder builder = NettyStrandClient.builder()
+    public Client newClient(final Handler handler, final @Nullable Duration idlePingInterval) {
+        final NettyStrandClient.Builder builder = NettyStrandClient.builder()
                 .eventLoopGroup(GROUP)
                 .executor(Peer.HANDLERS)
                 .resourceLimits(limits())
@@ -183,10 +183,10 @@ final class NettyWire implements Wire {
         if (idlePingInterval != null) {
             builder.idlePingInterval(idlePingInterval);
         }
-        NettyStrandClient client = builder.build();
+        final NettyStrandClient client = builder.build();
         return new Client() {
             @Override
-            public CompletableFuture<Wire.Conn> connect(InetSocketAddress address) {
+            public CompletableFuture<Wire.Conn> connect(final InetSocketAddress address) {
                 return cf(client.connect(address)).thenApply(Conn::new);
             }
 

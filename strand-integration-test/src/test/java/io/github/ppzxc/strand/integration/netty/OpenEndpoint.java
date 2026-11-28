@@ -17,11 +17,11 @@ final class OpenEndpoint {
     private OpenEndpoint() {}
 
     static Endpoint server() {
-        EndpointConfig config = EndpointConfig.defaults().maxFrameSize(1_048_576);
-        Endpoint client = Endpoint.client(config);
-        Endpoint server = Endpoint.server(config);
+        final EndpointConfig config = EndpointConfig.defaults().maxFrameSize(1_048_576);
+        final Endpoint client = Endpoint.client(config);
+        final Endpoint server = Endpoint.server(config);
         for (int round = 0; round < 8; round++) {
-            boolean moved = relay(client, server) | relay(server, client);
+            final boolean moved = relay(client, server) | relay(server, client);
             if (!moved) break;
         }
         TestMessages.drainEvents(server);
@@ -29,50 +29,50 @@ final class OpenEndpoint {
         return server;
     }
 
-    private static boolean relay(Endpoint from, Endpoint to) {
+    private static boolean relay(final Endpoint from, final Endpoint to) {
         boolean moved = false;
-        for (OutboundMessage message : TestMessages.takeOutputs(from)) {
+        for (final OutboundMessage message : TestMessages.takeOutputs(from)) {
             TestMessages.deliver(to, message.bytes());
             moved = true;
         }
         return moved;
     }
 
-    static List<byte[]> frames(byte[] wire) {
-        List<byte[]> frames = new ArrayList<>();
+    static List<byte[]> frames(final byte[] wire) {
+        final List<byte[]> frames = new ArrayList<>();
         int at = 0;
         while (at < wire.length) {
             if (wire.length - at < 4) {
                 frames.add(java.util.Arrays.copyOfRange(wire, at, wire.length));
                 break;
             }
-            long length = ((wire[at] & 0xffL) << 24)
+            final long length = ((wire[at] & 0xffL) << 24)
                     | ((wire[at + 1] & 0xffL) << 16)
                     | ((wire[at + 2] & 0xffL) << 8)
                     | (wire[at + 3] & 0xffL);
-            int end = (int) Math.min(wire.length, at + 4 + length);
+            final int end = (int) Math.min(wire.length, at + 4 + length);
             frames.add(java.util.Arrays.copyOfRange(wire, at, end));
             at = end;
         }
         return frames;
     }
 
-    static boolean isComplete(byte[] frame) {
+    static boolean isComplete(final byte[] frame) {
         if (frame.length < 4) return false;
-        long length = ((frame[0] & 0xffL) << 24)
+        final long length = ((frame[0] & 0xffL) << 24)
                 | ((frame[1] & 0xffL) << 16)
                 | ((frame[2] & 0xffL) << 8)
                 | (frame[3] & 0xffL);
         return frame.length == 4 + length;
     }
 
-    static int typeOf(byte[] frame) {
+    static int typeOf(final byte[] frame) {
         return ((frame[4] & 0xff) << 8) | (frame[5] & 0xff);
     }
 
-    static byte[] concat(byte[]... parts) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        for (byte[] part : parts) out.write(part, 0, part.length);
+    static byte[] concat(final byte[]... parts) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (final byte[] part : parts) out.write(part, 0, part.length);
         return out.toByteArray();
     }
 }

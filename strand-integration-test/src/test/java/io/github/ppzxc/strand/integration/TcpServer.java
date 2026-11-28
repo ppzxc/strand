@@ -19,11 +19,11 @@ final class TcpServer implements AutoCloseable {
     private final List<Peer> peers = new CopyOnWriteArrayList<>();
     private final BlockingQueue<Peer> accepted = new LinkedBlockingQueue<>();
 
-    private TcpServer(Transport transport, @Nullable IntUnaryOperator statusForType) throws Exception {
-        Wire wire = transport.wire();
+    private TcpServer(final Transport transport, final @Nullable IntUnaryOperator statusForType) throws Exception {
+        final Wire wire = transport.wire();
         this.server = wire.startServer(connection -> {
-            Peer.Inbox inbox = new Peer.Inbox();
-            Peer peer = new Peer(connection, null, wire.claimPassage(true), inbox);
+            final Peer.Inbox inbox = new Peer.Inbox();
+            final Peer peer = new Peer(connection, null, wire.claimPassage(true), inbox);
             peers.add(peer);
             accepted.add(peer);
             return inbox.handler(statusForType);
@@ -32,15 +32,15 @@ final class TcpServer implements AutoCloseable {
         BY_PORT.put(port, this);
     }
 
-    static TcpServer start(Transport transport) throws Exception {
+    static TcpServer start(final Transport transport) throws Exception {
         return start(transport, null);
     }
 
-    static TcpServer start(Transport transport, @Nullable IntUnaryOperator statusForType) throws Exception {
+    static TcpServer start(final Transport transport, final @Nullable IntUnaryOperator statusForType) throws Exception {
         return new TcpServer(transport, statusForType);
     }
 
-    static @Nullable TcpServer byPort(int port) {
+    static @Nullable TcpServer byPort(final int port) {
         return BY_PORT.get(port);
     }
 
@@ -49,7 +49,7 @@ final class TcpServer implements AutoCloseable {
     }
 
     Peer awaitPeer() throws InterruptedException {
-        Peer peer = accepted.poll(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        final Peer peer = accepted.poll(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
         if (peer == null) {
             throw new AssertionError("서버에 연결이 " + Fixtures.TIMEOUT_MS + "ms 안에 들어오지 않았다");
         }
@@ -65,7 +65,7 @@ final class TcpServer implements AutoCloseable {
     public void close() throws IOException {
         BY_PORT.remove(port);
         server.closeListener();
-        for (Peer peer : peers) {
+        for (final Peer peer : peers) {
             peer.close();
         }
         try {

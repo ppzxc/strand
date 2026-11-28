@@ -35,7 +35,8 @@ final class TlsOutputDriver {
     private boolean retryScheduled;
     private boolean closeAfterFlush;
 
-    TlsOutputDriver(BoundaryChannel channel, Endpoint endpoint, SSLEngine engine, int reservedPackets) {
+    TlsOutputDriver(
+            final BoundaryChannel channel, final Endpoint endpoint, final SSLEngine engine, final int reservedPackets) {
         this.channel = channel;
         this.endpoint = endpoint;
         this.engine = engine;
@@ -47,16 +48,17 @@ final class TlsOutputDriver {
         });
     }
 
-    static SSLEngine handshakeClient(SSLContext context, BoundaryChannel channel, String protocol) throws Exception {
-        SSLEngine engine = context.createSSLEngine("localhost", 0);
+    static SSLEngine handshakeClient(final SSLContext context, final BoundaryChannel channel, final String protocol)
+            throws Exception {
+        final SSLEngine engine = context.createSSLEngine("localhost", 0);
         engine.setUseClientMode(true);
         engine.setEnabledProtocols(new String[] {protocol});
         engine.beginHandshake();
-        ByteBuffer incoming = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
-        ByteBuffer outgoing = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
-        ByteBuffer application = ByteBuffer.allocate(engine.getSession().getApplicationBufferSize() * 2);
-        ByteBuffer empty = ByteBuffer.allocate(0);
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        final ByteBuffer incoming = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
+        final ByteBuffer outgoing = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
+        final ByteBuffer application = ByteBuffer.allocate(engine.getSession().getApplicationBufferSize() * 2);
+        final ByteBuffer empty = ByteBuffer.allocate(0);
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 
         while (engine.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
             if (System.nanoTime() > deadline) throw new IllegalStateException("TLS handshake timed out");
@@ -74,7 +76,7 @@ final class TlsOutputDriver {
                     }
                     break;
                 case NEED_UNWRAP:
-                    int n = channel.readAttempt(incoming);
+                    final int n = channel.readAttempt(incoming);
                     if (n < 0) throw new IllegalStateException("peer closed during handshake");
                     incoming.flip();
                     engine.unwrap(incoming, application);
@@ -88,14 +90,14 @@ final class TlsOutputDriver {
         return engine;
     }
 
-    void command(Runnable command) {
+    void command(final Runnable command) {
         channel.eventLoop().execute(() -> {
             command.run();
             pump();
         });
     }
 
-    void enqueue(Runnable command) {
+    void enqueue(final Runnable command) {
         channel.eventLoop().execute(command);
     }
 
@@ -108,7 +110,7 @@ final class TlsOutputDriver {
         try {
             while (true) {
                 flushCiphertext();
-                EndpointOutput output = endpoint.nextOutput();
+                final EndpointOutput output = endpoint.nextOutput();
                 if (output == null) {
                     plaintext = null;
                     break;
@@ -124,9 +126,9 @@ final class TlsOutputDriver {
                     plaintext = ByteBuffer.wrap(output.bytes());
                     plaintextId = output.id();
                 }
-                ByteBuf reservation = allocator.directBuffer(packetSize);
+                final ByteBuf reservation = allocator.directBuffer(packetSize);
                 allocated.add(reservation);
-                SSLEngineResult result = engine.wrap(plaintext, reservation.nioBuffer(0, packetSize));
+                final SSLEngineResult result = engine.wrap(plaintext, reservation.nioBuffer(0, packetSize));
                 if (result.getStatus() != SSLEngineResult.Status.OK) {
                     throw new SSLException("unexpected wrap result " + result);
                 }
@@ -151,8 +153,8 @@ final class TlsOutputDriver {
 
     private void flushCiphertext() throws IOException {
         while (!ciphertext.isEmpty()) {
-            ByteBuf head = ciphertext.peekFirst();
-            int count = channel.writeAttempt(head.nioBuffer());
+            final ByteBuf head = ciphertext.peekFirst();
+            final int count = channel.writeAttempt(head.nioBuffer());
             ciphertextWrites.add(count);
             if (count == 0) {
                 zeroCiphertextWrites++;
@@ -188,9 +190,9 @@ final class TlsOutputDriver {
         channel.eventLoop().execute(() -> {
             try {
                 engine.closeOutbound();
-                ByteBuf notify = allocator.directBuffer(packetSize);
+                final ByteBuf notify = allocator.directBuffer(packetSize);
                 allocated.add(notify);
-                SSLEngineResult result = engine.wrap(ByteBuffer.allocate(0), notify.nioBuffer(0, packetSize));
+                final SSLEngineResult result = engine.wrap(ByteBuffer.allocate(0), notify.nioBuffer(0, packetSize));
                 notify.writerIndex(result.bytesProduced());
                 ciphertext.addLast(notify);
                 closeAfterFlush = true;
@@ -202,7 +204,7 @@ final class TlsOutputDriver {
     }
 
     private void releaseAll() {
-        for (ByteBuf buffer : ciphertext) buffer.release();
+        for (final ByteBuf buffer : ciphertext) buffer.release();
         ciphertext.clear();
     }
 
@@ -216,7 +218,7 @@ final class TlsOutputDriver {
 
     int queuedCiphertextBytes() {
         int bytes = 0;
-        for (ByteBuf buffer : ciphertext) bytes += buffer.readableBytes();
+        for (final ByteBuf buffer : ciphertext) bytes += buffer.readableBytes();
         return bytes;
     }
 
@@ -245,7 +247,7 @@ final class TlsOutputDriver {
     }
 
     boolean allReleased() {
-        for (ByteBuf buffer : allocated) {
+        for (final ByteBuf buffer : allocated) {
             if (buffer.refCnt() != 0) return false;
         }
         return allocator.metric().usedDirectMemory() == 0;

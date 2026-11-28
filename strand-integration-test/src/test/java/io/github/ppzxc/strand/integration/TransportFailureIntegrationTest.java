@@ -17,23 +17,23 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @ExtendWith(PassageObservation.class)
 class TransportFailureIntegrationTest {
 
-    private static RequestResult await(Peer.Sent sent) throws Exception {
+    private static RequestResult await(final Peer.Sent sent) throws Exception {
         return sent.result().get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
     }
 
     @TransportTest
     @DisplayName("CLOSE 없이 TCP가 끊기면 대기 요청이 UNAVAILABLE로 끝나고 종료 알림이 한 번 온다 (규격 3.5)")
-    void abruptDisconnectFailsPendingRequestOnce(Transport transport) throws Exception {
+    void abruptDisconnectFailsPendingRequestOnce(final Transport transport) throws Exception {
         try (TcpServer server = TcpServer.start(transport);
                 Peer client = Peer.connect(transport, server.port(), null)) {
-            Peer serverSide = server.awaitPeer();
-            Peer.Sent handle = client.request(APPLICATION_TYPE, Fixtures.payload("hello"));
+            final Peer serverSide = server.awaitPeer();
+            final Peer.Sent handle = client.request(APPLICATION_TYPE, Fixtures.payload("hello"));
             client.logResult(handle);
             serverSide.awaitRequest();
 
             serverSide.stop();
-            RequestResult result = await(handle);
-            CloseNotice closed = client.awaitClosed();
+            final RequestResult result = await(handle);
+            final CloseNotice closed = client.awaitClosed();
             client.awaitResultsLogged();
             client.stop();
 
@@ -50,19 +50,19 @@ class TransportFailureIntegrationTest {
     @Test
     @DisplayName("[nio 전용] 프레임을 보내지 못한 요청은 연결이 끝날 때 처리 안 됨으로 끝난다 (규격 3.5)")
     void requestNeverWrittenEndsAsNotProcessed() throws Exception {
-        Transport transport = Transport.NIO;
+        final Transport transport = Transport.NIO;
         try (TcpServer server = TcpServer.start(transport);
                 Peer client = Peer.connect(transport, server.port(), null)) {
-            Peer serverSide = server.awaitPeer();
-            ControlledPassage passage = client.passage();
+            final Peer serverSide = server.awaitPeer();
+            final ControlledPassage passage = client.passage();
 
             passage.writeCapacity(0);
-            int framesBefore = passage.writtenFrames().size();
-            Peer.Sent handle = client.request(APPLICATION_TYPE, Fixtures.payload("hello"));
+            final int framesBefore = passage.writtenFrames().size();
+            final Peer.Sent handle = client.request(APPLICATION_TYPE, Fixtures.payload("hello"));
             client.logResult(handle);
 
             serverSide.stop();
-            RequestResult result = await(handle);
+            final RequestResult result = await(handle);
             client.awaitClosed();
 
             client.awaitResultsLogged();
@@ -80,14 +80,14 @@ class TransportFailureIntegrationTest {
     @Test
     @DisplayName("[nio 전용] 1바이트씩 읽어도 프레임이 조립되어 요청과 응답이 오간다 (규격 2.1)")
     void framesAreReassembledFromOneByteReads() throws Exception {
-        Transport transport = Transport.NIO;
+        final Transport transport = Transport.NIO;
         PassageObservation.splitReads(1);
         try (TcpServer server = TcpServer.start(transport, type -> STATUS_OK);
                 Peer client = Peer.connect(transport, server.port(), null)) {
-            Peer serverSide = server.awaitPeer();
+            final Peer serverSide = server.awaitPeer();
 
-            RequestResult result = await(client.request(APPLICATION_TYPE, Fixtures.payload("hello")));
-            Wire.Incoming received = serverSide.awaitRequest();
+            final RequestResult result = await(client.request(APPLICATION_TYPE, Fixtures.payload("hello")));
+            final Wire.Incoming received = serverSide.awaitRequest();
 
             assertThat(received.type()).isEqualTo(APPLICATION_TYPE);
             assertThat(received.payload()).isEqualTo(Fixtures.payload("hello"));

@@ -26,7 +26,7 @@ public final class PassageObservation implements BeforeEachCallback, AfterEachCa
 
     static PassageWrapping.Wrapper wrapper() {
         return (side, passage) -> {
-            ControlledPassage controlled = new ControlledPassage(passage);
+            final ControlledPassage controlled = new ControlledPassage(passage);
             if (readChunkBytes != Integer.MAX_VALUE) {
                 controlled.readChunkBytes(readChunkBytes);
             }
@@ -41,15 +41,15 @@ public final class PassageObservation implements BeforeEachCallback, AfterEachCa
         readChunkBytes = Integer.MAX_VALUE;
     }
 
-    private static ConcurrentLinkedQueue<ControlledPassage> queue(PassageWrapping.Side side) {
+    private static ConcurrentLinkedQueue<ControlledPassage> queue(final PassageWrapping.Side side) {
         return side == PassageWrapping.Side.CLIENT ? CLIENT : SERVER;
     }
 
-    static void splitReads(int bytes) {
+    static void splitReads(final int bytes) {
         readChunkBytes = bytes;
     }
 
-    static @Nullable ControlledPassage claim(PassageWrapping.Side side) {
+    static @Nullable ControlledPassage claim(final PassageWrapping.Side side) {
         return queue(side).poll();
     }
 }

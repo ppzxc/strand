@@ -16,12 +16,12 @@ final class PausableRelay implements AutoCloseable {
     private final List<Socket> sockets = new CopyOnWriteArrayList<>();
     private volatile boolean paused;
 
-    PausableRelay(InetSocketAddress target) throws IOException {
+    PausableRelay(final InetSocketAddress target) throws IOException {
         this.target = target;
         this.server = new ServerSocket();
         server.setReceiveBufferSize(4096);
         server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
-        Thread acceptor = new Thread(this::acceptLoop, "relay-accept");
+        final Thread acceptor = new Thread(this::acceptLoop, "relay-accept");
         acceptor.setDaemon(true);
         acceptor.start();
     }
@@ -40,7 +40,7 @@ final class PausableRelay implements AutoCloseable {
 
         final String threadName;
 
-        Direction(String threadName) {
+        Direction(final String threadName) {
             this.threadName = threadName;
         }
     }
@@ -48,8 +48,8 @@ final class PausableRelay implements AutoCloseable {
     private void acceptLoop() {
         try {
             while (!server.isClosed()) {
-                Socket client = server.accept();
-                Socket upstream = new Socket(target.getAddress(), target.getPort());
+                final Socket client = server.accept();
+                final Socket upstream = new Socket(target.getAddress(), target.getPort());
                 sockets.add(client);
                 sockets.add(upstream);
                 pump(Direction.CLIENT_TO_SERVER, client, upstream);
@@ -60,18 +60,18 @@ final class PausableRelay implements AutoCloseable {
         }
     }
 
-    private void pump(Direction direction, Socket from, Socket to) {
-        Thread thread = new Thread(
+    private void pump(final Direction direction, final Socket from, final Socket to) {
+        final Thread thread = new Thread(
                 () -> {
-                    byte[] buffer = new byte[2048];
+                    final byte[] buffer = new byte[2048];
                     try {
-                        InputStream in = from.getInputStream();
-                        OutputStream out = to.getOutputStream();
+                        final InputStream in = from.getInputStream();
+                        final OutputStream out = to.getOutputStream();
                         while (true) {
                             while (direction == Direction.CLIENT_TO_SERVER && paused) {
                                 Thread.sleep(5);
                             }
-                            int read = in.read(buffer);
+                            final int read = in.read(buffer);
                             if (read < 0) {
                                 break;
                             }
@@ -90,7 +90,7 @@ final class PausableRelay implements AutoCloseable {
         thread.start();
     }
 
-    private static void closeQuietly(Socket socket) {
+    private static void closeQuietly(final Socket socket) {
         try {
             socket.close();
         } catch (IOException ignored) {
@@ -101,7 +101,7 @@ final class PausableRelay implements AutoCloseable {
     @Override
     public void close() throws IOException {
         server.close();
-        for (Socket socket : sockets) {
+        for (final Socket socket : sockets) {
             closeQuietly(socket);
         }
     }

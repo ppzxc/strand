@@ -12,17 +12,17 @@ class CloseIntegrationTest {
 
     @TransportTest
     @DisplayName("NO_ERROR CLOSE로 끝내면 양쪽이 종료 알림을 정확히 한 번씩 받는다 (규격 3.5)")
-    void normalCloseNotifiesOncePerSide(Transport transport) throws Exception {
+    void normalCloseNotifiesOncePerSide(final Transport transport) throws Exception {
         try (TcpServer server = TcpServer.start(transport, type -> STATUS_OK);
                 Peer client = Peer.connect(transport, server.port(), null)) {
-            Peer serverSide = server.awaitPeer();
+            final Peer serverSide = server.awaitPeer();
             client.request(APPLICATION_TYPE, Fixtures.payload("hello"))
                     .result()
                     .get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
 
             client.closeConnection();
-            CloseNotice atClient = client.awaitClosed();
-            CloseNotice atServer = serverSide.awaitClosed();
+            final CloseNotice atClient = client.awaitClosed();
+            final CloseNotice atServer = serverSide.awaitClosed();
             client.stop();
             serverSide.stop();
 

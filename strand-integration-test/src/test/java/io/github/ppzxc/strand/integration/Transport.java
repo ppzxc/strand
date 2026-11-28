@@ -9,7 +9,7 @@ enum Transport {
 
     private final Supplier<Wire> factory;
 
-    Transport(Supplier<Wire> factory) {
+    Transport(final Supplier<Wire> factory) {
         this.factory = factory;
     }
 

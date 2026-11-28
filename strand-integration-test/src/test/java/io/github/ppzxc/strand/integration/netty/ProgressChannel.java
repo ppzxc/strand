@@ -24,10 +24,10 @@ public final class ProgressChannel extends BoundaryChannel {
     private final java.util.Set<ByteBuf> pending =
             java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<ByteBuf, Boolean>());
 
-    io.netty.channel.ChannelFuture send(ByteBuf frame) {
+    io.netty.channel.ChannelFuture send(final ByteBuf frame) {
         if (!frame.isDirect()) throw new IllegalArgumentException("direct buffer required");
-        io.netty.channel.ChannelPromise promise = newPromise();
-        Runnable task = () -> {
+        final io.netty.channel.ChannelPromise promise = newPromise();
+        final Runnable task = () -> {
             pending.add(frame);
             promise.addListener(future -> {
                 pending.remove(frame);
@@ -50,7 +50,7 @@ public final class ProgressChannel extends BoundaryChannel {
         return pending.size() + started.size() + withdrawn.size();
     }
 
-    void withdraw(ByteBuf frame) {
+    void withdraw(final ByteBuf frame) {
         if (!eventLoop().inEventLoop()) throw new IllegalStateException("event loop required");
         if (pending.contains(frame) && !started.contains(frame)) withdrawn.add(frame);
     }
@@ -67,12 +67,12 @@ public final class ProgressChannel extends BoundaryChannel {
     }
 
     @Override
-    protected void doWrite(ChannelOutboundBuffer outbound) throws Exception {
+    protected void doWrite(final ChannelOutboundBuffer outbound) throws Exception {
         for (int attempts = 0; attempts < 16; attempts++) {
-            Object current = outbound.current();
+            final Object current = outbound.current();
             if (current == null) return;
             if (!(current instanceof ByteBuf)) throw new IllegalArgumentException("only ByteBuf is supported");
-            ByteBuf frame = (ByteBuf) current;
+            final ByteBuf frame = (ByteBuf) current;
             if (withdrawn.remove(frame)) {
                 outbound.remove();
                 continue;
@@ -81,8 +81,8 @@ public final class ProgressChannel extends BoundaryChannel {
                 outbound.remove();
                 continue;
             }
-            ByteBuffer bytes = frame.nioBuffer();
-            int count = javaChannel().write(bytes);
+            final ByteBuffer bytes = frame.nioBuffer();
+            final int count = javaChannel().write(bytes);
             if (count == 0) {
                 zeroWrites++;
                 incompleteWrite(true);
@@ -91,7 +91,7 @@ public final class ProgressChannel extends BoundaryChannel {
             started.add(frame);
             progress.add(count);
             referenceCounts.add(frame.refCnt());
-            boolean complete = count == frame.readableBytes();
+            final boolean complete = count == frame.readableBytes();
             outbound.removeBytes(count);
             if (complete) started.remove(frame);
         }

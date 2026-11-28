@@ -31,14 +31,14 @@ import org.jspecify.annotations.Nullable;
 final class NioWire implements Wire {
 
     @Override
-    public @Nullable ControlledPassage claimPassage(boolean server) {
+    public @Nullable ControlledPassage claimPassage(final boolean server) {
         return PassageObservation.claim(server ? PassageWrapping.Side.SERVER : PassageWrapping.Side.CLIENT);
     }
 
     private static final class In implements Incoming {
         private final IncomingRequest request;
 
-        In(IncomingRequest request) {
+        In(final IncomingRequest request) {
             this.request = request;
         }
 
@@ -53,7 +53,7 @@ final class NioWire implements Wire {
         }
 
         @Override
-        public Result<ResponseAcceptance> respond(int status, byte[] body) {
+        public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
             return request.respond(status, body);
         }
     }
@@ -61,17 +61,17 @@ final class NioWire implements Wire {
     private static final class Conn implements Wire.Conn {
         private final NioStrandConnection connection;
 
-        Conn(NioStrandConnection connection) {
+        Conn(final NioStrandConnection connection) {
             this.connection = connection;
         }
 
         @Override
-        public RequestHandle request(Request request) {
+        public RequestHandle request(final Request request) {
             return connection.request(request);
         }
 
         @Override
-        public RequestHandle request(Request request, RequestOptions options) {
+        public RequestHandle request(final Request request, final RequestOptions options) {
             return connection.request(request, options);
         }
 
@@ -96,20 +96,20 @@ final class NioWire implements Wire {
         }
     }
 
-    private static RequestHandler handler(Handler handler) {
+    private static RequestHandler handler(final Handler handler) {
         return request -> handler.handle(new In(request));
     }
 
     @Override
-    public Server startServer(Function<Wire.Conn, Handler> handlers) throws Exception {
-        NioStrandServer server = PassageWrapped.server(
+    public Server startServer(final Function<Wire.Conn, Handler> handlers) throws Exception {
+        final NioStrandServer server = PassageWrapped.server(
                         TestNio.serverBuilder(Peer.HANDLERS), PassageObservation.wrapper())
                 .handlerFactory(connection -> PreparedHandler.of(handler(handlers.apply(new Conn(connection)))))
                 .build();
-        Listener listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+        final Listener listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
                 .toCompletableFuture()
                 .get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        int port = ((InetSocketAddress) listener.localAddress()).getPort();
+        final int port = ((InetSocketAddress) listener.localAddress()).getPort();
         return new Server() {
             @Override
             public int port() {
@@ -117,7 +117,7 @@ final class NioWire implements Wire {
             }
 
             @Override
-            public ResourceUsage usage(Resource resource) {
+            public ResourceUsage usage(final Resource resource) {
                 return server.resourceUsage(resource);
             }
 
@@ -134,17 +134,17 @@ final class NioWire implements Wire {
     }
 
     @Override
-    public Client newClient(Handler handler, @Nullable Duration idlePingInterval) {
-        NioStrandClient.Builder builder = PassageWrapped.client(
+    public Client newClient(final Handler handler, final @Nullable Duration idlePingInterval) {
+        final NioStrandClient.Builder builder = PassageWrapped.client(
                         TestNio.clientBuilder(Peer.HANDLERS), PassageObservation.wrapper())
                 .handler(handler(handler));
         if (idlePingInterval != null) {
             builder.idlePingInterval(idlePingInterval);
         }
-        NioStrandClient client = builder.build();
+        final NioStrandClient client = builder.build();
         return new Client() {
             @Override
-            public CompletableFuture<Wire.Conn> connect(InetSocketAddress address) {
+            public CompletableFuture<Wire.Conn> connect(final InetSocketAddress address) {
                 return client.connect(address).toCompletableFuture().thenApply(Conn::new);
             }
 

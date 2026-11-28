@@ -5,14 +5,14 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 public class BoundaryChannel extends NioSocketChannel {
-    public int readAttempt(ByteBuffer bytes) throws IOException {
+    public int readAttempt(final ByteBuffer bytes) throws IOException {
         if (!eventLoop().inEventLoop()) {
             throw new IllegalStateException("read must run on event loop");
         }
         return javaChannel().read(bytes);
     }
 
-    public int writeAttempt(ByteBuffer bytes) throws IOException {
+    public int writeAttempt(final ByteBuffer bytes) throws IOException {
         if (!eventLoop().inEventLoop()) {
             throw new IllegalStateException("write must run on event loop");
         }

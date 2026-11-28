@@ -41,15 +41,15 @@ class CredentialCloseTest {
         final App.Conn server;
         final List<App.In> served = new CopyOnWriteArrayList<>();
 
-        Pair(RigKind kind) throws Exception {
+        Pair(final RigKind kind) throws Exception {
             rig = kind.open();
             closeables.add(rig);
-            AtomicReference<App.Conn> accepted = new AtomicReference<>();
-            App.Server s = rig.server(new Rig.ServerSetup().factory(connection -> {
+            final AtomicReference<App.Conn> accepted = new AtomicReference<>();
+            final App.Server s = rig.server(new Rig.ServerSetup().factory(connection -> {
                 accepted.set(connection);
                 return new App.Prepared(served::add, () -> {});
             }));
-            App.Lsn listener = Rig.get(s.listen());
+            final App.Lsn listener = Rig.get(s.listen());
             closeables.add(listener::close);
             client = Rig.get(rig.client().connect(listener.address()));
             closeables.add(client::abort);
@@ -68,7 +68,7 @@ class CredentialCloseTest {
         void sendPending() throws Exception {
 
             while (served.isEmpty()) {
-                RequestHandle handle = client.request(
+                final RequestHandle handle = client.request(
                         Request.of(TYPE, "p".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline());
                 awaitTrue(() -> !served.isEmpty() || handle.result().isDone());
             }
@@ -76,14 +76,15 @@ class CredentialCloseTest {
         }
     }
 
-    private void expectErrorClose(RigKind kind, Consumer<App.Conn> action, long errorCode) throws Exception {
-        Pair pair = new Pair(kind);
+    private void expectErrorClose(final RigKind kind, final Consumer<App.Conn> action, final long errorCode)
+            throws Exception {
+        final Pair pair = new Pair(kind);
         action.accept(pair.server);
-        CloseNotice peer = pair.clientNotice();
+        final CloseNotice peer = pair.clientNotice();
         assertThat(peer.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(peer.errorCode()).isEqualTo(errorCode);
         assertThat(peer.sender()).contains(CloseNotice.Sender.PEER);
-        CloseNotice local = pair.serverNotice();
+        final CloseNotice local = pair.serverNotice();
         assertThat(local.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(local.errorCode()).isEqualTo(errorCode);
         assertThat(local.sender()).contains(CloseNotice.Sender.LOCAL);
@@ -91,33 +92,33 @@ class CredentialCloseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void expiredCredentialClosesWithNoErrorSeenAsPeerClose(RigKind kind) throws Exception {
-        Pair pair = new Pair(kind);
+    void expiredCredentialClosesWithNoErrorSeenAsPeerClose(final RigKind kind) throws Exception {
+        final Pair pair = new Pair(kind);
         pair.server.expireCredential();
-        CloseNotice peer = pair.clientNotice();
+        final CloseNotice peer = pair.clientNotice();
         assertThat(peer.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(peer.sender()).contains(CloseNotice.Sender.PEER);
-        CloseNotice local = pair.serverNotice();
+        final CloseNotice local = pair.serverNotice();
         assertThat(local.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         assertThat(local.sender()).contains(CloseNotice.Sender.LOCAL);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void revokedCredentialClosesWithUnauthenticated(RigKind kind) throws Exception {
+    void revokedCredentialClosesWithUnauthenticated(final RigKind kind) throws Exception {
         expectErrorClose(kind, App.Conn::revokeCredential, UNAUTHENTICATED);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void excessiveUseClosesWithExcessiveUse(RigKind kind) throws Exception {
+    void excessiveUseClosesWithExcessiveUse(final RigKind kind) throws Exception {
         expectErrorClose(kind, App.Conn::closeExcessiveUse, EXCESSIVE_USE);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void expiryClosesOnlyAfterPendingStreamsEnd(RigKind kind) throws Exception {
-        Pair pair = new Pair(kind);
+    void expiryClosesOnlyAfterPendingStreamsEnd(final RigKind kind) throws Exception {
+        final Pair pair = new Pair(kind);
         pair.sendPending();
         pair.server.expireCredential();
 
@@ -129,8 +130,8 @@ class CredentialCloseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void revocationClosesAtOnceEvenWithPendingStream(RigKind kind) throws Exception {
-        Pair pair = new Pair(kind);
+    void revocationClosesAtOnceEvenWithPendingStream(final RigKind kind) throws Exception {
+        final Pair pair = new Pair(kind);
         pair.sendPending();
         pair.server.revokeCredential();
         assertThat(pair.clientNotice().errorCode()).isEqualTo(UNAUTHENTICATED);
@@ -138,8 +139,8 @@ class CredentialCloseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void excessiveUseClosesAtOnceEvenWithPendingStream(RigKind kind) throws Exception {
-        Pair pair = new Pair(kind);
+    void excessiveUseClosesAtOnceEvenWithPendingStream(final RigKind kind) throws Exception {
+        final Pair pair = new Pair(kind);
         pair.sendPending();
         pair.server.closeExcessiveUse();
         assertThat(pair.clientNotice().errorCode()).isEqualTo(EXCESSIVE_USE);
@@ -147,8 +148,8 @@ class CredentialCloseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void actionsAfterTheConnectionEndedDoNothing(RigKind kind) throws Exception {
-        Pair pair = new Pair(kind);
+    void actionsAfterTheConnectionEndedDoNothing(final RigKind kind) throws Exception {
+        final Pair pair = new Pair(kind);
         pair.server.revokeCredential();
         pair.clientNotice();
         pair.serverNotice();
@@ -161,8 +162,8 @@ class CredentialCloseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void actionsAfterSendingCloseKeepTheFirstReason(RigKind kind) throws Exception {
-        Pair pair = new Pair(kind);
+    void actionsAfterSendingCloseKeepTheFirstReason(final RigKind kind) throws Exception {
+        final Pair pair = new Pair(kind);
         pair.server.close();
         pair.server.revokeCredential();
         pair.server.closeExcessiveUse();
@@ -172,8 +173,8 @@ class CredentialCloseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void actionsAfterReceivingCloseDoNothing(RigKind kind) throws Exception {
-        Pair pair = new Pair(kind);
+    void actionsAfterReceivingCloseDoNothing(final RigKind kind) throws Exception {
+        final Pair pair = new Pair(kind);
         pair.client.close();
         assertThat(pair.serverNotice().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         pair.server.revokeCredential();
@@ -183,8 +184,8 @@ class CredentialCloseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void clientConnectionRejectsExpiryAndRevocation(RigKind kind) throws Exception {
-        Pair pair = new Pair(kind);
+    void clientConnectionRejectsExpiryAndRevocation(final RigKind kind) throws Exception {
+        final Pair pair = new Pair(kind);
         assertThatThrownBy(pair.client::expireCredential).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(pair.client::revokeCredential).isInstanceOf(IllegalStateException.class);
 

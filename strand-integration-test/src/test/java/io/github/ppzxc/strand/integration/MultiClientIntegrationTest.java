@@ -27,35 +27,35 @@ class MultiClientIntegrationTest {
 
     private static final long FIRST_CLIENT_STREAM_ID = 1L;
 
-    private static TcpServer startServer(Transport transport) throws Exception {
+    private static TcpServer startServer(final Transport transport) throws Exception {
         return TcpServer.start(transport, type -> type - APPLICATION_TYPE);
     }
 
-    private static CompletableFuture<RequestResult> requestFor(Peer client, int index) {
-        Peer.Sent sent = client.request(APPLICATION_TYPE + index, Fixtures.payload("client-" + index));
+    private static CompletableFuture<RequestResult> requestFor(final Peer client, final int index) {
+        final Peer.Sent sent = client.request(APPLICATION_TYPE + index, Fixtures.payload("client-" + index));
         client.logResult(sent);
         return sent.result();
     }
 
-    private static RequestResult await(CompletableFuture<RequestResult> future) throws Exception {
+    private static RequestResult await(final CompletableFuture<RequestResult> future) throws Exception {
         return future.get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
     }
 
     @TransportTest
     @DisplayName("클라이언트 16개가 동시에 연결해도 응답이 자기 연결로만 돌아온다 (규격 4.2)")
-    void concurrentClientsEachGetTheirOwnResponse(Transport transport) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(CLIENT_COUNT);
+    void concurrentClientsEachGetTheirOwnResponse(final Transport transport) throws Exception {
+        final ExecutorService pool = Executors.newFixedThreadPool(CLIENT_COUNT);
         try (TcpServer server = startServer(transport)) {
-            CountDownLatch start = new CountDownLatch(1);
-            List<Future<RequestResult>> results = new ArrayList<>();
+            final CountDownLatch start = new CountDownLatch(1);
+            final List<Future<RequestResult>> results = new ArrayList<>();
             for (int i = 0; i < CLIENT_COUNT; i++) {
-                int index = i;
+                final int index = i;
                 results.add(pool.submit(() -> connectAndRequest(transport, server.port(), index, start)));
             }
             start.countDown();
 
             for (int i = 0; i < CLIENT_COUNT; i++) {
-                RequestResult result = results.get(i).get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                final RequestResult result = results.get(i).get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
                 assertThat(result.certainty()).as("클라이언트 %d의 결과 확정성", i).isEqualTo(Certainty.RESPONSE);
                 assertThat(result.status()).as("클라이언트 %d의 status", i).isEqualTo(i);
             }
@@ -64,11 +64,11 @@ class MultiClientIntegrationTest {
                 return;
             }
 
-            Map<Integer, Long> streamByType = new HashMap<>();
+            final Map<Integer, Long> streamByType = new HashMap<>();
             for (int i = 0; i < CLIENT_COUNT; i++) {
-                Peer serverSide = server.awaitPeer();
+                final Peer serverSide = server.awaitPeer();
                 serverSide.awaitRequest();
-                for (ControlledPassage.Frame frame : serverSide.passage().readFrames()) {
+                for (final ControlledPassage.Frame frame : serverSide.passage().readFrames()) {
                     if (frame.type() >= APPLICATION_TYPE) {
                         streamByType.put(frame.type(), frame.streamId());
                     }
@@ -82,8 +82,8 @@ class MultiClientIntegrationTest {
         }
     }
 
-    private static RequestResult connectAndRequest(Transport transport, int port, int index, CountDownLatch start)
-            throws Exception {
+    private static RequestResult connectAndRequest(
+            final Transport transport, final int port, final int index, final CountDownLatch start) throws Exception {
         start.await();
         try (Peer client = Peer.connect(transport, port, null)) {
             return await(requestFor(client, index));
@@ -92,36 +92,36 @@ class MultiClientIntegrationTest {
 
     @TransportTest
     @DisplayName("수립된 연결 하나가 비정상 종료돼도 나머지 연결은 영향을 받지 않는다 (규격 3.5, 4.2)")
-    void oneAbruptDisconnectDoesNotAffectOthers(Transport transport) throws Exception {
-        int aborted = 0;
-        List<Peer> clients = new ArrayList<>();
-        List<Peer> serverSides = new ArrayList<>();
+    void oneAbruptDisconnectDoesNotAffectOthers(final Transport transport) throws Exception {
+        final int aborted = 0;
+        final List<Peer> clients = new ArrayList<>();
+        final List<Peer> serverSides = new ArrayList<>();
         try (TcpServer server = startServer(transport)) {
             for (int i = 0; i < CLIENT_COUNT; i++) {
                 clients.add(Peer.connect(transport, server.port(), null));
 
                 serverSides.add(server.awaitPeer());
             }
-            List<CompletableFuture<RequestResult>> first = new ArrayList<>();
+            final List<CompletableFuture<RequestResult>> first = new ArrayList<>();
             for (int i = 0; i < CLIENT_COUNT; i++) {
                 first.add(requestFor(clients.get(i), i));
             }
             for (int i = 0; i < CLIENT_COUNT; i++) {
-                RequestResult result = await(first.get(i));
+                final RequestResult result = await(first.get(i));
                 assertThat(result.status()).isEqualTo(i);
                 assertThat(result.certainty()).isEqualTo(Certainty.RESPONSE);
             }
 
-            List<CompletableFuture<RequestResult>> second = new ArrayList<>();
+            final List<CompletableFuture<RequestResult>> second = new ArrayList<>();
             for (int i = 0; i < CLIENT_COUNT; i++) {
                 if (i != aborted) {
                     second.add(requestFor(clients.get(i), i));
                 }
             }
             clients.get(aborted).stop();
-            CloseNotice abortedNotice = serverSides.get(aborted).awaitClosed();
+            final CloseNotice abortedNotice = serverSides.get(aborted).awaitClosed();
             for (int i = 0; i < second.size(); i++) {
-                int client = i < aborted ? i : i + 1;
+                final int client = i < aborted ? i : i + 1;
                 assertThat(await(second.get(i)).status()).isEqualTo(client);
             }
 
@@ -132,11 +132,11 @@ class MultiClientIntegrationTest {
                 }
                 serverSides.get(i).awaitClosed();
             }
-            for (Peer peer : clients) {
+            for (final Peer peer : clients) {
                 peer.awaitResultsLogged();
                 peer.stop();
             }
-            for (Peer peer : serverSides) {
+            for (final Peer peer : serverSides) {
                 peer.stop();
             }
 
@@ -167,7 +167,7 @@ class MultiClientIntegrationTest {
                 }
             }
         } finally {
-            for (Peer client : clients) {
+            for (final Peer client : clients) {
                 client.stop();
             }
         }
