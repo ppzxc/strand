@@ -42,6 +42,8 @@ import org.jspecify.annotations.Nullable;
 public final class WebSocketWire implements MessageWire {
     public static final String SUBPROTOCOL = "strand";
 
+    private static final byte[] EMPTY = new byte[0];
+
     private static final int MAX_HTTP_BYTES = 16 * 1024;
 
     private final int maxMessageBytes;
@@ -160,9 +162,9 @@ public final class WebSocketWire implements MessageWire {
     }
 
     @Override
-    public byte @Nullable [] pollWire() {
+    public byte[] pollWire() {
         if (!wirePending()) {
-            return null;
+            return EMPTY;
         }
         final ByteBuf out = Unpooled.buffer();
         try {
@@ -170,7 +172,7 @@ public final class WebSocketWire implements MessageWire {
             pendingHandshakeResponse = false;
             drain(encoder, out, true);
             if (!out.isReadable()) {
-                return null;
+                return EMPTY;
             }
             return ByteBufUtil.getBytes(out);
         } finally {

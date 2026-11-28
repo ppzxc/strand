@@ -15,7 +15,7 @@ public interface MessageWire {
     @Nullable
     WireMessage pollMessage();
 
-    byte @Nullable [] pollWire();
+    byte[] pollWire();
 
     boolean wirePending();
 

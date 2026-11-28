@@ -11,7 +11,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.Objects;
 import org.junit.jupiter.api.Test;
 
 class WebSocketWireTest {
@@ -24,8 +23,8 @@ class WebSocketWireTest {
     }
 
     private static RawWebSocket.Frame onlyFrame(final byte[] wire) throws IOException {
-        return RawWebSocket.read(
-                new ByteArrayInputStream(Objects.requireNonNull(wire, "expected websocket wire output")));
+        assertThat(wire).as("expected websocket wire output").isNotEmpty();
+        return RawWebSocket.read(new ByteArrayInputStream(wire));
     }
 
     @Test
@@ -48,11 +47,10 @@ class WebSocketWireTest {
         assertThat(message.bytes()).containsExactly(1, 2, 3);
         assertThat(message.toString()).contains("BINARY");
         assertThat(wire.wirePending()).isTrue();
-        final RawWebSocket.Frame frame =
-                onlyFrame(Objects.requireNonNull(wire.pollWire(), "binary message produces one frame"));
+        final RawWebSocket.Frame frame = onlyFrame(wire.pollWire());
         assertThat(frame.opcode).isEqualTo(RawWebSocket.BINARY);
         assertThat(frame.payload).containsExactly(9);
-        assertThat(wire.pollWire()).isNull();
+        assertThat(wire.pollWire()).isEmpty();
         assertThat(wire.hasMessages()).isFalse();
         wire.release();
         wire.release();
@@ -83,8 +81,7 @@ class WebSocketWireTest {
         wire.feed(clientFrame(RawWebSocket.PONG, true, new byte[0]));
 
         assertThat(wire.pollMessage()).isNull();
-        final RawWebSocket.Frame pong =
-                onlyFrame(Objects.requireNonNull(wire.pollWire(), "ping produces a pong frame"));
+        final RawWebSocket.Frame pong = onlyFrame(wire.pollWire());
         assertThat(pong.opcode).isEqualTo(RawWebSocket.PONG);
         assertThat(pong.payload).containsExactly(5);
     }
@@ -96,13 +93,12 @@ class WebSocketWireTest {
         wire.feed(clientFrame(RawWebSocket.CLOSE, true, RawWebSocket.closePayload(1001)));
 
         assertThat(wire.pollMessage().kind()).isEqualTo(WireMessage.Kind.PEER_CLOSED);
-        final RawWebSocket.Frame echo =
-                onlyFrame(Objects.requireNonNull(wire.pollWire(), "peer close produces an echo frame"));
+        final RawWebSocket.Frame echo = onlyFrame(wire.pollWire());
         assertThat(echo.closeStatus()).isEqualTo(1001);
         assertThat(echo.closeReason()).isEmpty();
         assertThat(wire.closeSent()).isTrue();
         wire.sendClose(1000);
-        assertThat(wire.pollWire()).isNull();
+        assertThat(wire.pollWire()).isEmpty();
         assertThatThrownBy(() -> wire.sendMessage(new byte[] {1})).isInstanceOf(IOException.class);
         final WireMessage ignored = WireMessage.peerClosed();
         assertThat(ignored.kind()).isEqualTo(WireMessage.Kind.PEER_CLOSED);
@@ -124,10 +120,9 @@ class WebSocketWireTest {
         wire.sendClose(1000);
         wire.sendClose(1011);
 
-        final RawWebSocket.Frame close =
-                onlyFrame(Objects.requireNonNull(wire.pollWire(), "close request produces a frame"));
+        final RawWebSocket.Frame close = onlyFrame(wire.pollWire());
         assertThat(close.closeStatus()).isEqualTo(1000);
-        assertThat(wire.pollWire()).isNull();
+        assertThat(wire.pollWire()).isEmpty();
 
         final WebSocketWire serverBefore = WebSocketWire.server("/s", MAX);
         serverBefore.sendClose(1000);
@@ -184,7 +179,7 @@ class WebSocketWireTest {
     void aClientRejectsANon101ResponseAndGarbage() throws IOException {
         final MessageWire refused = WebSocketWire.client(URI.create("ws://h:1/s"), MAX);
         refused.start();
-        assertThat(refused.pollWire()).isNotNull();
+        assertThat(refused.pollWire()).isNotEmpty();
         final MessageWire garbage = WebSocketWire.client(URI.create("ws://h:1/s"), MAX);
         garbage.start();
 
@@ -201,7 +196,7 @@ class WebSocketWireTest {
 
         assertThat(server.established()).isFalse();
         assertThat(server.wirePending()).isFalse();
-        assertThat(server.pollWire()).isNull();
+        assertThat(server.pollWire()).isEmpty();
         assertThat(server.pollMessage()).isNull();
     }
 }

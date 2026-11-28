@@ -1950,7 +1950,7 @@ final class ConnectionEngine {
                     byte[] bytes = pendingBytes;
                     if (bytes == null) {
                         bytes = messages.pollWire();
-                        if (bytes == null) {
+                        if (bytes.length == 0) {
                             return true;
                         }
                         pendingBytes = bytes;
