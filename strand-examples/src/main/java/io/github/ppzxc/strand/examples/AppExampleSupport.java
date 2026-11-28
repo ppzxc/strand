@@ -2,10 +2,13 @@ package io.github.ppzxc.strand.examples;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.ConnectionLimits;
+import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.RequestResult;
+import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.Status;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -23,7 +26,7 @@ final class AppExampleSupport {
 
     static final String AUTH_MECHANISM = "BEARER";
     static final String PRINCIPAL = "demo-client";
-    static final byte[] AUTH_SECRET = "demo-token".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    static final byte[] AUTH_SECRET = "demo-token".getBytes(StandardCharsets.UTF_8);
 
     static final long MAX_FRAME_SIZE = 65_536;
 
@@ -46,14 +49,14 @@ final class AppExampleSupport {
 
     private AppExampleSupport() {}
 
-    static ResourceLimits limits(final io.github.ppzxc.strand.api.MinimumProgressSpace space) {
+    static ResourceLimits limits(final MinimumProgressSpace space) {
         return limits(new long[] {
-            space.get(io.github.ppzxc.strand.api.Resource.FRAME_ASSEMBLY_BYTES),
-            space.get(io.github.ppzxc.strand.api.Resource.CONTROL_OUTPUT_BYTES),
-            space.get(io.github.ppzxc.strand.api.Resource.RESULT_EVENT_BYTES),
-            space.get(io.github.ppzxc.strand.api.Resource.TLS_PLAINTEXT_BYTES),
-            space.get(io.github.ppzxc.strand.api.Resource.TLS_CIPHERTEXT_BYTES),
-            space.get(io.github.ppzxc.strand.api.Resource.TLS_CONTROL_BYTES)
+            space.get(Resource.FRAME_ASSEMBLY_BYTES),
+            space.get(Resource.CONTROL_OUTPUT_BYTES),
+            space.get(Resource.RESULT_EVENT_BYTES),
+            space.get(Resource.TLS_PLAINTEXT_BYTES),
+            space.get(Resource.TLS_CIPHERTEXT_BYTES),
+            space.get(Resource.TLS_CONTROL_BYTES)
         });
     }
 

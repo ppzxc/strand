@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -126,6 +127,6 @@ class EndpointPartialRequestCertaintyTest {
     private static void deliver(
             final Endpoint from, final Endpoint to, final EndpointOutput output, final int offset, final int count) {
         from.outputProgress(output.id(), count);
-        Drive.receive(to, java.util.Arrays.copyOfRange(output.bytes(), offset, offset + count));
+        Drive.receive(to, Arrays.copyOfRange(output.bytes(), offset, offset + count));
     }
 }

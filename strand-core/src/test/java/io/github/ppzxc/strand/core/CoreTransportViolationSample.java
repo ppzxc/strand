@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.core;
 
+import io.github.ppzxc.strand.netty.TransportType;
+
 final class CoreTransportViolationSample {
-    io.github.ppzxc.strand.netty.TransportType transport;
+    TransportType transport;
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -49,7 +50,7 @@ class EndpointTicketOrderTest {
             trace.append("message ").append(Arrays.toString(message.bytes())).append('\n');
             final byte[] bytes = message.bytes();
             if (bytes.length >= 16 && Frames.readUnsignedShort(bytes, 4) == REQUEST_TYPE) {
-                sentStreams.add(java.nio.ByteBuffer.wrap(bytes, 8, 8).getLong());
+                sentStreams.add(ByteBuffer.wrap(bytes, 8, 8).getLong());
             }
         }
         states(trace, endpoint, tickets);

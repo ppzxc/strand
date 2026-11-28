@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -69,7 +70,7 @@ class EndpointTest {
     }
 
     private static byte[] concat(final List<OutboundMessage> messages) {
-        final java.io.ByteArrayOutputStream joined = new java.io.ByteArrayOutputStream();
+        final ByteArrayOutputStream joined = new ByteArrayOutputStream();
         for (final OutboundMessage message : messages) {
             joined.write(message.bytes(), 0, message.bytes().length);
         }

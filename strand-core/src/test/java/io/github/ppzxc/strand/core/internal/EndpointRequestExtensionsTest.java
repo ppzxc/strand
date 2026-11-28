@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -49,8 +50,7 @@ class EndpointRequestExtensionsTest {
         System.arraycopy(EXTENSIONS, 0, expectedTail, 0, EXTENSIONS.length);
         expectedTail[EXTENSIONS.length] = 1;
         expectedTail[EXTENSIONS.length + 1] = 2;
-        assertThat(java.util.Arrays.copyOfRange(frame, Frames.HEADER_SIZE, frame.length))
-                .isEqualTo(expectedTail);
+        assertThat(Arrays.copyOfRange(frame, Frames.HEADER_SIZE, frame.length)).isEqualTo(expectedTail);
 
         assertThat(Frames.readUnsignedInt(frame, 0)).isEqualTo(frame.length - Frames.LENGTH_FIELD_SIZE);
     }

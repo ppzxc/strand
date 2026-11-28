@@ -8,6 +8,7 @@ import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,7 +41,7 @@ class CoreKnowsNoUsageEnvironmentTest {
     }
 
     private static boolean mentionsUsageEnvironment(final String name) {
-        return name.toLowerCase(java.util.Locale.ROOT).contains("websocket");
+        return name.toLowerCase(Locale.ROOT).contains("websocket");
     }
 
     @Test

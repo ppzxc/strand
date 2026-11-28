@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.OptionalLong;
@@ -28,7 +29,7 @@ class EndpointPeerResetEventTest {
     }
 
     private static List<Event.Kind> kinds(final List<Event> events) {
-        final java.util.ArrayList<Event.Kind> kinds = new java.util.ArrayList<>();
+        final ArrayList<Event.Kind> kinds = new ArrayList<>();
         events.forEach(event -> kinds.add(event.kind()));
         return kinds;
     }

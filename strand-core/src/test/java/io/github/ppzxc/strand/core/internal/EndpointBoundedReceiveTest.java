@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 class EndpointBoundedReceiveTest {
@@ -14,7 +15,7 @@ class EndpointBoundedReceiveTest {
         assertThat(server.receiveBounded(first, 0, first.length, 1, EndpointDriver.ROOMY)
                         .consumed())
                 .isEqualTo(4);
-        java.util.Arrays.fill(first, (byte) 0);
+        Arrays.fill(first, (byte) 0);
         final byte[] rest = EndpointTest.bytes("52300000" + "0000001000010000000000000000000000000000");
         assertThat(server.receiveBounded(rest, 0, rest.length, 1, EndpointDriver.ROOMY)
                         .consumed())

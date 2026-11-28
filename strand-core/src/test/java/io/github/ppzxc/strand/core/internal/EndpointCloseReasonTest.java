@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -92,7 +93,7 @@ class EndpointCloseReasonTest {
 
         final byte[] frame = Drive.drainMessages(server).get(0).bytes();
         assertThat(frame).hasSize(65_534);
-        assertThat(EndpointTest.hex(java.util.Arrays.copyOfRange(frame, frame.length - 3, frame.length)))
+        assertThat(EndpointTest.hex(Arrays.copyOfRange(frame, frame.length - 3, frame.length)))
                 .isEqualTo("eab080");
     }
 

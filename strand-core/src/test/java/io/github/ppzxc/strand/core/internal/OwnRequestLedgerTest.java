@@ -2,9 +2,12 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
@@ -693,10 +696,10 @@ class OwnRequestLedgerTest {
         accept(1, 0);
         accept(3, 1);
         accept(5, 2);
-        final java.lang.reflect.Field byTicket = OwnRequestLedger.class.getDeclaredField("byTicket");
+        final Field byTicket = OwnRequestLedger.class.getDeclaredField("byTicket");
         byTicket.setAccessible(true);
-        final Object middle = ((java.util.Map<?, ?>) byTicket.get(ledger)).get(1L);
-        final java.lang.reflect.Method unwrite = OwnRequestLedger.class.getDeclaredMethod("unwrite", middle.getClass());
+        final Object middle = ((Map<?, ?>) byTicket.get(ledger)).get(1L);
+        final Method unwrite = OwnRequestLedger.class.getDeclaredMethod("unwrite", middle.getClass());
         unwrite.setAccessible(true);
         unwrite.invoke(ledger, middle);
         unwrite.invoke(ledger, middle);

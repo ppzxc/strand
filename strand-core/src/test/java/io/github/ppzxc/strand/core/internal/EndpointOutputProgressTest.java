@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 class EndpointOutputProgressTest {
@@ -150,8 +151,7 @@ class EndpointOutputProgressTest {
         final EndpointOutput request = server.nextOutput();
         server.cancelRequest(ticket);
 
-        org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
-                .isThrownBy(() -> server.outputProgress(request.id(), 1));
+        Assertions.assertThatIllegalArgumentException().isThrownBy(() -> server.outputProgress(request.id(), 1));
     }
 
     @Test
@@ -165,7 +165,6 @@ class EndpointOutputProgressTest {
 
         assertThat(next.id()).isNotEqualTo(request.id());
         assertThat(next.bytes()[5]).isEqualTo((byte) 2);
-        org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
-                .isThrownBy(() -> server.outputProgress(request.id(), 1));
+        Assertions.assertThatIllegalArgumentException().isThrownBy(() -> server.outputProgress(request.id(), 1));
     }
 }
