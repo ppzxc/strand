@@ -14,18 +14,18 @@ import org.junit.jupiter.api.Test;
 class AppExamplesTest {
 
     private static void assertFullFlow(final AppExampleSupport.Outcome outcome) {
-        assertThat(outcome.authenticatedPrincipal).isEqualTo(AppExampleSupport.PRINCIPAL);
-        assertThat(outcome.echoStatus).isEqualTo(Status.OK);
+        assertThat(outcome.authenticatedPrincipal()).isEqualTo(AppExampleSupport.PRINCIPAL);
+        assertThat(outcome.echoStatus()).isEqualTo(Status.OK);
         assertThat(outcome.echoBody).isEqualTo("echo:hello");
 
-        assertThat(outcome.reverseStatus).isEqualTo(Status.OK);
+        assertThat(outcome.reverseStatus()).isEqualTo(Status.OK);
         assertThat(outcome.reverseBody).isEqualTo("ack");
-        assertThat(outcome.cancelledStatus).isEqualTo(Status.CANCELLED);
-        assertThat(outcome.deadlineStatus).isEqualTo(Status.DEADLINE_EXCEEDED);
+        assertThat(outcome.cancelledStatus()).isEqualTo(Status.CANCELLED);
+        assertThat(outcome.deadlineStatus()).isEqualTo(Status.DEADLINE_EXCEEDED);
         assertThat(outcome.closeKind).isEqualTo("CLOSE");
-        assertThat(outcome.serverShutdown).isEqualTo("COMPLETED");
-        assertThat(outcome.clientShutdown).isEqualTo("COMPLETED");
-        assertThat(outcome.stateReleased).isTrue();
+        assertThat(outcome.serverShutdown()).isEqualTo("COMPLETED");
+        assertThat(outcome.clientShutdown()).isEqualTo("COMPLETED");
+        assertThat(outcome.stateReleased()).isTrue();
     }
 
     @Test
@@ -43,7 +43,7 @@ class AppExamplesTest {
         final AppExampleSupport.Outcome outcome =
                 NettyAppExample.run(NettySecurity.externallySecured(), NettySecurity.externallySecured());
         assertFullFlow(outcome);
-        assertThat(outcome.conversionCancelKeptRequest).isTrue();
+        assertThat(outcome.conversionCancelKeptRequest()).isTrue();
     }
 
     @Test
@@ -51,7 +51,7 @@ class AppExamplesTest {
         final AppExampleSupport.Outcome outcome =
                 NettyAppExample.run(NettySecurity.tls(TestTls.server()), NettySecurity.tls(TestTls.client()));
         assertFullFlow(outcome);
-        assertThat(outcome.conversionCancelKeptRequest).isTrue();
+        assertThat(outcome.conversionCancelKeptRequest()).isTrue();
     }
 
     @Test
@@ -59,7 +59,7 @@ class AppExamplesTest {
         final AppExampleSupport.Outcome outcome = NettyAppExample.run(
                 NettySecurity.externallySecured(), NettySecurity.externallySecured(), Transport.webSocket("/strand"));
         assertFullFlow(outcome);
-        assertThat(outcome.conversionCancelKeptRequest).isTrue();
+        assertThat(outcome.conversionCancelKeptRequest()).isTrue();
     }
 
     @Test

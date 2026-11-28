@@ -115,6 +115,42 @@ final class AppExampleSupport {
         volatile String clientShutdown = "";
         volatile String authenticatedPrincipal = "";
         volatile boolean stateReleased;
+
+        String authenticatedPrincipal() {
+            return authenticatedPrincipal;
+        }
+
+        int cancelledStatus() {
+            return cancelledStatus;
+        }
+
+        String clientShutdown() {
+            return clientShutdown;
+        }
+
+        boolean conversionCancelKeptRequest() {
+            return conversionCancelKeptRequest;
+        }
+
+        int deadlineStatus() {
+            return deadlineStatus;
+        }
+
+        int echoStatus() {
+            return echoStatus;
+        }
+
+        int reverseStatus() {
+            return reverseStatus;
+        }
+
+        String serverShutdown() {
+            return serverShutdown;
+        }
+
+        boolean stateReleased() {
+            return stateReleased;
+        }
     }
 
     static RequestResult requestAfterRefusal(final Callable<RequestResult> attempt) throws Exception {
