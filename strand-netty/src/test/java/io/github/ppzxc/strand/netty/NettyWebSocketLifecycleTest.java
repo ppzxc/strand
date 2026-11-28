@@ -8,6 +8,7 @@ import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -15,14 +16,18 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyWebSocketLifecycleTest {
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
 
@@ -62,6 +67,9 @@ class NettyWebSocketLifecycleTest {
                             closeables.add(socket);
                         }
                     } catch (IOException e) {
+                        if (!server.isClosed()) {
+                            throw new UncheckedIOException(e);
+                        }
                     }
                 },
                 "silent-server");
@@ -74,7 +82,7 @@ class NettyWebSocketLifecycleTest {
     void authenticationSucceedsAndFailsLikeTcp() throws Exception {
         final AppFixture fixture = fixture();
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(credentials -> "OK".equals(credentials.mechanism())
+                .authenticate(credentials -> Objects.equals(credentials.mechanism(), "OK")
                         ? AuthenticationResult.accepted("alice")
                         : AuthenticationResult.rejected())
                 .handler(request -> request.respond(Status.OK, request.payload()))
@@ -87,7 +95,7 @@ class NettyWebSocketLifecycleTest {
                 .build()
                 .connect(AppFixture.loopback(listener), Transport.webSocket()));
         closeables.add(accepted::abort);
-        final ExecutionException rejected = org.junit.jupiter.api.Assertions.assertThrows(
+        final ExecutionException rejected = Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(fixture.clientBuilder()
                         .credentials(Credentials.of("BAD", new byte[] {1}))
@@ -130,7 +138,7 @@ class NettyWebSocketLifecycleTest {
         final AppFixture fixture = fixture();
         final ServerSocket silent = silentServer();
 
-        final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
+        final ExecutionException failure = Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(fixture.clientBuilder()
                         .preparationDeadline(Duration.ofMillis(400))
@@ -157,8 +165,8 @@ class NettyWebSocketLifecycleTest {
 
         assertThat(attempt.cancel()).isTrue();
 
-        final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
-                ExecutionException.class, () -> AppFixture.get(attempt.result()));
+        final ExecutionException failure =
+                Assertions.assertThrows(ExecutionException.class, () -> AppFixture.get(attempt.result()));
         final PreparationFailure preparation = ((PreparationFailedException) failure.getCause()).failure();
         assertThat(preparation.cause()).isInstanceOf(ConnectionAttemptCancelledException.class);
         AppFixture.get(attempt.transportReleased());
@@ -210,10 +218,10 @@ class NettyWebSocketLifecycleTest {
                 .preparationDeadline(Duration.ofSeconds(3))
                 .build();
 
-        org.junit.jupiter.api.Assertions.assertThrows(
+        Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(client.connect(AppFixture.loopback(webSocket), Transport.tcp())));
-        org.junit.jupiter.api.Assertions.assertThrows(
+        Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(client.connect(AppFixture.loopback(tcp), Transport.webSocket("/s"))));
     }

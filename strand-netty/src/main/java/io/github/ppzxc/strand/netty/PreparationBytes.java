@@ -2,7 +2,9 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class PreparationBytes {
     private final ConnectionBudgets budgets;
     private long held;

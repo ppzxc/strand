@@ -19,9 +19,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyWebSocketTlsTest {
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
 
@@ -44,7 +48,7 @@ class NettyWebSocketTlsTest {
         return fixture;
     }
 
-    private Listener listen(final AppFixture fixture, final AtomicReference<PreparationFailure> failure)
+    private Listener listen(final AppFixture fixture, final @Nullable AtomicReference<PreparationFailure> failure)
             throws Exception {
         final NettyStrandServer.Builder builder = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
@@ -122,7 +126,7 @@ class NettyWebSocketTlsTest {
         final Listener listener = listen(tls, serverFailure);
         final AppFixture plain = plainFixture();
 
-        final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
+        final ExecutionException failure = Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(plain.clientBuilder()
                         .preparationDeadline(Duration.ofSeconds(5))
@@ -141,7 +145,7 @@ class NettyWebSocketTlsTest {
         final Listener listener = listen(plain, serverFailure);
         final AppFixture tls = tlsFixture();
 
-        final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
+        final ExecutionException failure = Assertions.assertThrows(
                 ExecutionException.class,
                 () -> AppFixture.get(tls.clientBuilder()
                         .preparationDeadline(Duration.ofSeconds(5))

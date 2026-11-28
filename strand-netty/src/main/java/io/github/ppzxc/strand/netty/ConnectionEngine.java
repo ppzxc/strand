@@ -47,6 +47,7 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.EventLoop;
 import io.netty.channel.FixedRecvByteBufAllocator;
 import io.netty.util.ReferenceCountUtil;
+import io.netty.util.concurrent.Promise;
 import java.io.EOFException;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -55,8 +56,10 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -74,8 +77,10 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.net.ssl.SSLEngine;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class ConnectionEngine {
     static final int MAX_UNITS_PER_STEP = 64;
     static final int TCP_READ_CHUNK_BYTES = 16 * 1024;
@@ -162,7 +167,7 @@ final class ConnectionEngine {
         }
         armPreparationTimer();
         if (!target.isUnresolved()) {
-            runOnLoop(() -> connectTo(java.util.Collections.singletonList(target), 0));
+            runOnLoop(() -> connectTo(Collections.singletonList(target), 0));
             return;
         }
         if (!p.budgets.owner().tryReserve(Resource.RESOLVE_TASKS, 1)) {
@@ -257,6 +262,11 @@ final class ConnectionEngine {
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
+    @PolicyException(
+            rule = "FutureReturnValueIgnored",
+            reason = "The failed channel is closed for cleanup; the installed close listener owns terminal handling.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void connectFailed(final StrandChannel failed, final Throwable cause) {
         if (attemptEnded()) {
             return;
@@ -313,6 +323,18 @@ final class ConnectionEngine {
     }
 
     @SuppressWarnings({"FutureReturnValueIgnored", "EmptyCatch"})
+    @PolicyException(
+            rule = "FutureReturnValueIgnored",
+            reason =
+                    "The timer is scheduled only for its deadline callback; retaining its future would not change timer ownership.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "EmptyCatch",
+            reason =
+                    "The event loop can reject the deadline timer while shutting down; connection termination is handled by the close callback.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void armPreparationTimer() {
         final long remaining = Math.max(0, p.preparationDeadlineAtNanos - p.nanoClock.getAsLong());
         try {
@@ -331,6 +353,12 @@ final class ConnectionEngine {
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
+    @PolicyException(
+            rule = "FutureReturnValueIgnored",
+            reason =
+                    "Channel closure is observed by the installed channel close callback, which completes transport cleanup.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void closeChannel() {
         if (channel.isRegistered()) {
             channel.close();
@@ -432,6 +460,11 @@ final class ConnectionEngine {
     }
 
     @SuppressWarnings("EmptyCatch")
+    @PolicyException(
+            rule = "EmptyCatch",
+            reason = "A rejected retry means the event loop is stopping; completion runs immediately after the catch.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void complete() {
         if (channel.socketHeld() && !loop.isShuttingDown()) {
             try {
@@ -672,7 +705,7 @@ final class ConnectionEngine {
         return new Handle(entry);
     }
 
-    private long deadlineAfter(final java.time.Duration duration) {
+    private long deadlineAfter(final Duration duration) {
         long nanos;
         try {
             nanos = duration.toNanos();
@@ -1048,7 +1081,7 @@ final class ConnectionEngine {
     }
 
     private void completeReleased() {
-        final io.netty.util.concurrent.Promise<Void> released = p.released;
+        final Promise<@Nullable Void> released = p.released;
         if (released == null || releasedNotified) {
             return;
         }
@@ -1072,6 +1105,12 @@ final class ConnectionEngine {
     }
 
     @SuppressWarnings("EmptyCatch")
+    @PolicyException(
+            rule = "EmptyCatch",
+            reason =
+                    "The rejection is thrown only when the failure is already the same cause; retaining it as suppressed would be illegal.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void notifyFailed(final PreparationFailure failure) {
         try {
             p.appExecutor.execute(() -> p.observer.failed(failure));
@@ -1290,7 +1329,13 @@ final class ConnectionEngine {
             reason = "정제된 Throwable로 스택과 중첩 cause만 보존하고 메시지는 제외한다.",
             approvedBy = "Codex independent review",
             reviewBy = "2027-02-23")
-    private void diagnoseHandlerFailure(final IncomingRequest request, final Throwable failure) {
+    @PolicyException(
+            rule = "EmptyCatch",
+            reason =
+                    "Failure diagnostics must not throw a second exception while the request handler failure is being contained.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private static void diagnoseHandlerFailure(final IncomingRequest request, final Throwable failure) {
         try {
             LOGGER.log(Level.WARNING, "받은 요청 핸들러가 예외를 던졌다(type=" + request.type() + ")", sanitizedFailure(failure));
         } catch (RuntimeException ignored) {
@@ -2043,8 +2088,6 @@ final class ConnectionEngine {
                 case CLOSED:
                     onClosed(event);
                     break;
-                default:
-                    throw new IllegalStateException("처리하지 않는 사건 종류: " + event.kind());
             }
         }
 

@@ -1,6 +1,11 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import org.jspecify.annotations.NullMarked;
+
+/// Represents one decoded wire message.
+@NullMarked
 public final class WireMessage {
+    /// Identifies the kind of a decoded wire message.
     public enum Kind {
         BINARY,
         UNSUPPORTED,
@@ -43,7 +48,7 @@ public final class WireMessage {
         return bytes.clone();
     }
 
-    /** Returns the number of payload bytes. */
+    /// Returns the number of payload bytes.
     public int length() {
         return bytes.length;
     }

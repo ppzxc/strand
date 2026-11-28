@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -12,8 +13,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class SerialExecutorTest {
 
     @Test
@@ -23,7 +26,7 @@ class SerialExecutorTest {
             final SerialExecutor serial = new SerialExecutor(pool);
             final AtomicInteger running = new AtomicInteger();
             final AtomicInteger overlap = new AtomicInteger();
-            final List<Integer> order = java.util.Collections.synchronizedList(new ArrayList<>());
+            final List<Integer> order = Collections.synchronizedList(new ArrayList<>());
             final CountDownLatch done = new CountDownLatch(50);
             for (int i = 0; i < 50; i++) {
                 final int n = i;

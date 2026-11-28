@@ -7,11 +7,15 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Resource;
+import io.github.ppzxc.strand.api.ResponseAcceptance;
+import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.Event;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.util.OptionalLong;
@@ -22,15 +26,19 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@NullMarked
 class NettyStrandIncomingEndTest {
     private static final int FIRST_COUNT = 1;
 
-    private AppFixture fixture;
-    private PeerLink peer;
+    private @Nullable AppFixture fixture;
+    private @Nullable PeerLink peer;
     private final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
 
     @AfterEach
@@ -50,9 +58,8 @@ class NettyStrandIncomingEndTest {
                 .handler(handler)
                 .build();
         final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        final Socket socket = new Socket(
-                java.net.InetAddress.getLoopbackAddress(),
-                ((java.net.InetSocketAddress) listener.localAddress()).getPort());
+        final Socket socket =
+                new Socket(InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort());
         peer = new PeerLink(Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(8)), socket);
         peer.run(endpoint -> {});
         NettyRig.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
@@ -64,9 +71,7 @@ class NettyStrandIncomingEndTest {
         return request;
     }
 
-    private static AcceptanceKind kindOf(
-            final io.github.ppzxc.strand.api.Result<io.github.ppzxc.strand.api.ResponseAcceptance> result)
-            throws Exception {
+    private static AcceptanceKind kindOf(final Result<ResponseAcceptance> result) throws Exception {
         NettyRig.awaitTrue(result::isDone);
         return result.resultNow().kind();
     }
@@ -111,7 +116,7 @@ class NettyStrandIncomingEndTest {
         listener.close();
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void aPeerResetEndsTheReceivedRequestAsPeerResetWithItsErrorCode() throws Exception {
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
@@ -133,7 +138,7 @@ class NettyStrandIncomingEndTest {
                 .isZero();
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void respondingToARequestThePeerResetReportsRequestEndedAndLeavesTheEndAsPeerReset() throws Exception {
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
@@ -145,7 +150,7 @@ class NettyStrandIncomingEndTest {
         assertThat(request.ended().resultNow().isPeerReset()).isTrue();
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void anAcceptedResponseEndsTheRequestAsResponseAcceptedAndALaterResetChangesNothing() throws Exception {
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
@@ -161,7 +166,7 @@ class NettyStrandIncomingEndTest {
         assertThat(request.ended().resultNow().isResponseAccepted()).isTrue();
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void aConnectionEndEndsTheRequestAsConnectionEndAndIsPreservedBeforeTheClosedResult() throws Exception {
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
@@ -176,7 +181,7 @@ class NettyStrandIncomingEndTest {
         assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.REQUEST_ENDED);
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void aRequestThatEndedWhileWaitingForTheHandlerExecutorNeverStartsItsHandler() throws Exception {
         final CountDownLatch firstStarted = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);

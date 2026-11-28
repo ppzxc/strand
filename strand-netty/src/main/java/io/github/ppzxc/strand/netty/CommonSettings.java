@@ -18,8 +18,11 @@ import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.function.LongPredicate;
 import java.util.function.LongSupplier;
+import javax.net.ssl.SSLContext;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 abstract class CommonSettings<B extends CommonSettings<B>> {
     static final long DEFAULT_WRITE_QUEUE_BYTES = WriteQueueLimit.DEFAULT_ABSOLUTE_LIMIT;
 
@@ -287,7 +290,7 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
         }
 
         ConnectionParams.@Nullable Tls tls(final @Nullable String clientHost, final int clientPort) {
-            final javax.net.ssl.SSLContext context = security.tlsContext();
+            final SSLContext context = security.tlsContext();
             return context == null
                     ? null
                     : new ConnectionParams.Tls(context, Objects.requireNonNull(tlsSizes), clientHost, clientPort);

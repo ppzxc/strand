@@ -7,13 +7,18 @@ import io.netty.buffer.ByteBufAllocator;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
+import java.util.Objects;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLEngineResult.HandshakeStatus;
 import javax.net.ssl.SSLException;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/// Moves application data through a TLS engine and channel.
+@NullMarked
 public final class TlsPipe {
+    /// Writes encrypted bytes to the transport.
     public interface Sink {
         int write(ByteBuffer bytes) throws IOException;
     }
@@ -226,7 +231,7 @@ public final class TlsPipe {
         if (!handshakeDone && result.getHandshakeStatus() == HandshakeStatus.FINISHED) {
             handshakeDone = true;
             final String protocol = TlsEngines.negotiatedProtocol(engine);
-            if (requireAlpn && !TlsEngines.ALPN_IDENTIFIER.equals(protocol)) {
+            if (requireAlpn && !Objects.equals(protocol, TlsEngines.ALPN_IDENTIFIER)) {
                 throw new SSLException("ALPN 식별자 " + TlsEngines.ALPN_IDENTIFIER + "가 협상되지 않았다");
             }
         }
@@ -235,7 +240,7 @@ public final class TlsPipe {
     private void requireNoRenegotiation() throws SSLException {
         if (handshakeDone
                 && engine.getHandshakeStatus() != HandshakeStatus.NOT_HANDSHAKING
-                && !"TLSv1.3".equals(engine.getSession().getProtocol())
+                && !Objects.equals(engine.getSession().getProtocol(), "TLSv1.3")
                 && !closeNotified
                 && !peerEnded) {
             throw new SSLException("TLS 재협상은 허용하지 않는다");
@@ -243,6 +248,12 @@ public final class TlsPipe {
     }
 
     @SuppressWarnings("ReferenceEquality")
+    @PolicyException(
+            rule = "ReferenceEquality",
+            reason =
+                    "ByteBuf identity distinguishes the data and control output slots so the matching slot is released exactly once.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void flush() throws IOException {
         ByteBuf head = outQueue.peek();
         while (head != null) {
@@ -265,6 +276,12 @@ public final class TlsPipe {
     }
 
     @SuppressWarnings("EmptyCatch")
+    @PolicyException(
+            rule = "EmptyCatch",
+            reason =
+                    "TLS close output is best effort after shutdown begins; later write failures cannot restore the output stream.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public void shutdownOutput() {
         try {
             closeNotified = true;

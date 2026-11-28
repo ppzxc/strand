@@ -3,7 +3,9 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class IncomingState {
     final long streamId;
     final long reservedBytes;

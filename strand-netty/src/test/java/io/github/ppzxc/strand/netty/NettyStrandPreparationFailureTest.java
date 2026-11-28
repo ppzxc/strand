@@ -4,21 +4,28 @@ import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.CloseNotice.Kind;
+import io.github.ppzxc.strand.api.CloseNotice.Sender;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.netty.internal.TestTls;
 import java.net.BindException;
 import java.net.ConnectException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -27,9 +34,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import javax.net.ssl.SSLException;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyStrandPreparationFailureTest {
 
     private static final String SECRET = "TOP-SECRET-TOKEN";
@@ -64,7 +73,7 @@ class NettyStrandPreparationFailureTest {
             stage.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
-            if (cause instanceof java.util.concurrent.CompletionException) {
+            if (cause instanceof CompletionException) {
                 cause = cause.getCause();
             }
             assertThat(cause).isInstanceOf(PreparationFailedException.class);
@@ -223,8 +232,7 @@ class NettyStrandPreparationFailureTest {
         assertThat(serverFailure).isNotNull();
         assertThat(serverFailure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
         assertThat(serverFailure.cause()).isSameAs(boom);
-        assertThat(fixture.result(connection.closed()).kind())
-                .isEqualTo(io.github.ppzxc.strand.api.CloseNotice.Kind.ERROR_CLOSE);
+        assertThat(fixture.result(connection.closed()).kind()).isEqualTo(Kind.ERROR_CLOSE);
         awaitTrue(() -> server.resourceUsage(Resource.FACTORY_TASKS).current() == 0);
     }
 
@@ -269,7 +277,7 @@ class NettyStrandPreparationFailureTest {
                 .build();
         final Listener listener = listen(server);
         final NettyStrandClient client = fixture.clientBuilder()
-                .security(NettySecurity.tls(io.github.ppzxc.strand.netty.internal.TestTls.stranger()))
+                .security(NettySecurity.tls(TestTls.stranger()))
                 .build();
 
         final PreparationFailure clientFailure =
@@ -501,13 +509,20 @@ class NettyStrandPreparationFailureTest {
         final AppFixture fixture = fixture(false);
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        assertThatThrownBy(() -> client.connect(new java.net.SocketAddress() {
+        assertThatThrownBy(() -> client.connect(new SocketAddress() {
                     private static final long serialVersionUID = 1L;
                 }))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
+    @SuppressWarnings("InitializeInline")
+    @PolicyException(
+            rule = "InitializeInline",
+            reason =
+                    "PMD requires the declaration at method entry; the result depends on the connection established below.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void aServerThatCannotBeReachedReportsAnUnusedRequestResultOnlyThroughRetainedResults() throws Exception {
         final AppFixture fixture = fixture(false);
         final RequestResult rejected;
@@ -577,9 +592,9 @@ class NettyStrandPreparationFailureTest {
                 failureOf(AppFixture.cf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
 
         assertThat(failure.cause()).isInstanceOf(ConnectionEndedException.class);
-        final io.github.ppzxc.strand.api.CloseNotice notice = ((ConnectionEndedException) failure.cause()).notice();
-        assertThat(notice.kind()).isEqualTo(io.github.ppzxc.strand.api.CloseNotice.Kind.ERROR_CLOSE);
+        final CloseNotice notice = ((ConnectionEndedException) failure.cause()).notice();
+        assertThat(notice.kind()).isEqualTo(Kind.ERROR_CLOSE);
         assertThat(notice.errorCode()).isEqualTo(7);
-        assertThat(notice.sender()).hasValue(io.github.ppzxc.strand.api.CloseNotice.Sender.PEER);
+        assertThat(notice.sender()).hasValue(Sender.PEER);
     }
 }

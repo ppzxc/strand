@@ -1,8 +1,11 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.PolicyException;
+import org.jspecify.annotations.NullMarked;
 
+/// Processes requests received by a Netty server.
 @FunctionalInterface
+@NullMarked
 public interface RequestHandler {
 
     /// Processes one incoming request; callback failures become internal request failures.

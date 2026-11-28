@@ -6,14 +6,20 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.UnaryOperator;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyEngineClockTest {
     private static final long ACK_TIMEOUT_MS = 1000;
     private static final long IDLE_INTERVAL_MS = 3000;
@@ -24,18 +30,17 @@ class NettyEngineClockTest {
     private static final int FLOOD_SIZE = 20_000;
     private static final byte[] BODY = new byte[20];
 
-    private NettyEngineRig rig;
+    private @Nullable NettyEngineRig rig;
     private final ByteArrayOutputStream swallowed = new ByteArrayOutputStream();
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws IOException {
         if (rig != null) {
             rig.close();
         }
     }
 
-    private static NettyEngineRig.Tuning tuning(
-            final UnaryOperator<io.github.ppzxc.strand.core.internal.EndpointConfig> config) {
+    private static NettyEngineRig.Tuning tuning(final UnaryOperator<EndpointConfig> config) {
         return new NettyEngineRig.Tuning().config(config);
     }
 
@@ -161,7 +166,7 @@ class NettyEngineClockTest {
         handle.result().observe(result -> writtenWhenEnded.set(rig.channel.written()));
 
         rig.clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(105));
-        final java.util.concurrent.CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, index -> pingFrame());
+        final CompletableFuture<@Nullable Void> flood = rig.flood(FLOOD_SIZE, index -> pingFrame());
 
         assertThat(rig.fixture.result(handle.result()).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
         NettyRig.awaitTrue(() -> !rig.channel.config().isAutoRead());

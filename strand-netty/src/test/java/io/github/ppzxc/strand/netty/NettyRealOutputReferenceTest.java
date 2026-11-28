@@ -6,14 +6,17 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@NullMarked
 class NettyRealOutputReferenceTest {
     private static final byte[] BIG = new byte[900 * 1024];
 
-    private NettyRealRig rig;
+    private @Nullable NettyRealRig rig;
 
     @AfterEach
     void tearDown() {

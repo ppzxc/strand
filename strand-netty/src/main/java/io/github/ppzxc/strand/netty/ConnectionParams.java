@@ -7,12 +7,15 @@ import io.github.ppzxc.strand.netty.internal.SerialExecutor;
 import io.github.ppzxc.strand.netty.internal.TlsSizes;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.channel.EventLoop;
+import io.netty.util.concurrent.Promise;
 import java.net.SocketAddress;
 import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
 import javax.net.ssl.SSLContext;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class ConnectionParams {
     enum Role {
         CLIENT,
@@ -73,7 +76,9 @@ final class ConnectionParams {
     PreparationBytes preparationBytes;
 
     volatile Runnable terminated = () -> {};
-    io.netty.util.concurrent.@Nullable Promise<Void> released;
+
+    @Nullable
+    Promise<@Nullable Void> released;
 
     @Nullable
     UnreleasedHandlers unreleased;

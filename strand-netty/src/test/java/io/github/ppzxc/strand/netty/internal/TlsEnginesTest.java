@@ -3,10 +3,25 @@ package io.github.ppzxc.strand.netty.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
+import java.security.SecureRandom;
+import javax.net.ssl.KeyManager;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLContextSpi;
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLEngineResult;
+import javax.net.ssl.SSLEngineResult.HandshakeStatus;
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLServerSocketFactory;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSessionContext;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManager;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class TlsEnginesTest {
 
     @Test
@@ -28,7 +43,7 @@ class TlsEnginesTest {
 
     @Test
     void alpnIsSupportedOnlyWhenBothTheSetterAndTheGetterExist() throws Exception {
-        final java.lang.reflect.Method method = Object.class.getMethod("toString");
+        final Method method = Object.class.getMethod("toString");
 
         assertThat(new TlsEngines.Alpn(method, method).supported()).isTrue();
         assertThat(new TlsEngines.Alpn(method, null).supported()).isFalse();
@@ -47,11 +62,11 @@ class TlsEnginesTest {
     @Test
     void theNegotiatedProtocolOfAnEngineWithoutALegibleGetterIsNull() throws Exception {
         final SSLEngine engine = TlsEngines.client(TestTls.client(), "localhost", 1);
-        final java.lang.reflect.Method notAGetter = Object.class.getMethod("toString");
+        final Method notAGetter = Object.class.getMethod("toString");
 
         assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, notAGetter)))
                 .isNotNull();
-        final java.lang.reflect.Method failing = SSLEngine.class.getMethod("getHandshakeSession");
+        final Method failing = SSLEngine.class.getMethod("getHandshakeSession");
         assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, failing)))
                 .isNull();
     }
@@ -61,20 +76,17 @@ class TlsEnginesTest {
         final SSLContext legacy = SSLContext.getInstance("TLS");
         legacy.init(null, null, null);
         final SSLContext only11 = new SSLContext(
-                new javax.net.ssl.SSLContextSpi() {
+                new SSLContextSpi() {
                     @Override
-                    protected void engineInit(
-                            javax.net.ssl.KeyManager[] km,
-                            javax.net.ssl.TrustManager[] tm,
-                            java.security.SecureRandom sr) {}
+                    protected void engineInit(KeyManager[] km, TrustManager[] tm, SecureRandom sr) {}
 
                     @Override
-                    protected javax.net.ssl.SSLSocketFactory engineGetSocketFactory() {
+                    protected SSLSocketFactory engineGetSocketFactory() {
                         return legacy.getSocketFactory();
                     }
 
                     @Override
-                    protected javax.net.ssl.SSLServerSocketFactory engineGetServerSocketFactory() {
+                    protected SSLServerSocketFactory engineGetServerSocketFactory() {
                         return legacy.getServerSocketFactory();
                     }
 
@@ -89,12 +101,12 @@ class TlsEnginesTest {
                     }
 
                     @Override
-                    protected javax.net.ssl.SSLSessionContext engineGetServerSessionContext() {
+                    protected SSLSessionContext engineGetServerSessionContext() {
                         return legacy.getServerSessionContext();
                     }
 
                     @Override
-                    protected javax.net.ssl.SSLSessionContext engineGetClientSessionContext() {
+                    protected SSLSessionContext engineGetClientSessionContext() {
                         return legacy.getClientSessionContext();
                     }
                 },
@@ -107,23 +119,21 @@ class TlsEnginesTest {
     }
 
     private static SSLEngine restricted(final SSLEngine real) {
-        return new javax.net.ssl.SSLEngine() {
+        return new SSLEngine() {
             @Override
             public String[] getSupportedProtocols() {
                 return new String[] {"TLSv1.1", "TLSv1"};
             }
 
             @Override
-            public javax.net.ssl.SSLEngineResult wrap(
-                    final java.nio.ByteBuffer[] a, final int o, final int l, final java.nio.ByteBuffer d)
-                    throws javax.net.ssl.SSLException {
+            public SSLEngineResult wrap(final ByteBuffer[] a, final int o, final int l, final ByteBuffer d)
+                    throws SSLException {
                 return real.wrap(a, o, l, d);
             }
 
             @Override
-            public javax.net.ssl.SSLEngineResult unwrap(
-                    final java.nio.ByteBuffer s, final java.nio.ByteBuffer[] d, final int o, final int l)
-                    throws javax.net.ssl.SSLException {
+            public SSLEngineResult unwrap(final ByteBuffer s, final ByteBuffer[] d, final int o, final int l)
+                    throws SSLException {
                 return real.unwrap(s, d, o, l);
             }
 
@@ -133,7 +143,7 @@ class TlsEnginesTest {
             }
 
             @Override
-            public void closeInbound() throws javax.net.ssl.SSLException {
+            public void closeInbound() throws SSLException {
                 real.closeInbound();
             }
 
@@ -178,17 +188,17 @@ class TlsEnginesTest {
             }
 
             @Override
-            public javax.net.ssl.SSLSession getSession() {
+            public SSLSession getSession() {
                 return real.getSession();
             }
 
             @Override
-            public void beginHandshake() throws javax.net.ssl.SSLException {
+            public void beginHandshake() throws SSLException {
                 real.beginHandshake();
             }
 
             @Override
-            public javax.net.ssl.SSLEngineResult.HandshakeStatus getHandshakeStatus() {
+            public HandshakeStatus getHandshakeStatus() {
                 return real.getHandshakeStatus();
             }
 

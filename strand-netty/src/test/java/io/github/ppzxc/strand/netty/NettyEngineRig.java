@@ -11,13 +11,16 @@ import io.github.ppzxc.strand.netty.internal.SerialExecutor;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoop;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
@@ -33,7 +36,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntFunction;
 import java.util.function.UnaryOperator;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class NettyEngineRig implements AutoCloseable {
     static final int TYPE = AppFixture.TYPE;
     private static final int SMALL_BUFFER = 4096;
@@ -165,18 +171,22 @@ final class NettyEngineRig implements AutoCloseable {
     final EventLoop loop;
     final NettyStrandConnection connection;
     final OwnerBudgets owner;
+
+    @Nullable
     PeerLink peer;
+
     private Socket peerSocket;
     private final AtomicInteger flooded = new AtomicInteger();
     private final ConnectionParams.Role role;
     private final EndpointConfig peerConfig;
     private final Set<Long> ignoredStreams = Collections.synchronizedSet(new HashSet<>());
-    private ServerSocket clientListener;
-    private ServerSocketChannel serverListener;
+    private @Nullable ServerSocket clientListener;
+    private @Nullable ServerSocketChannel serverListener;
     private Socket serverSideSocket;
     private final CompletableFuture<NettyStrandConnection> ready = new CompletableFuture<>();
 
-    private NettyEngineRig(final ConnectionParams.Role role, final RequestHandler handler, final Tuning tuning)
+    private NettyEngineRig(
+            final ConnectionParams.Role role, final @Nullable RequestHandler handler, final Tuning tuning)
             throws Exception {
         this.role = role;
         this.fixture = new AppFixture.Spec().perConnection(tuning.perConnection).plain();
@@ -198,10 +208,10 @@ final class NettyEngineRig implements AutoCloseable {
             clientListener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
             target = new InetSocketAddress(InetAddress.getLoopbackAddress(), clientListener.getLocalPort());
             channel = new TestChannel();
-            channel.config().setOption(io.netty.channel.ChannelOption.SO_RCVBUF, SMALL_BUFFER);
+            channel.config().setOption(ChannelOption.SO_RCVBUF, SMALL_BUFFER);
         } else {
             serverListener = ServerSocketChannel.open();
-            serverListener.setOption(java.net.StandardSocketOptions.SO_RCVBUF, SMALL_BUFFER);
+            serverListener.setOption(StandardSocketOptions.SO_RCVBUF, SMALL_BUFFER);
             serverListener.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
             final int port = ((InetSocketAddress) serverListener.getLocalAddress()).getPort();
             serverSideSocket = new Socket();
@@ -309,7 +319,7 @@ final class NettyEngineRig implements AutoCloseable {
     }
 
     void onLoop(final Runnable task) throws Exception {
-        final CompletableFuture<Void> done = new CompletableFuture<>();
+        final CompletableFuture<@Nullable Void> done = new CompletableFuture<>();
         loop.execute(() -> {
             try {
                 task.run();
@@ -333,12 +343,12 @@ final class NettyEngineRig implements AutoCloseable {
         peer.disconnect();
     }
 
-    CompletableFuture<Void> flood(final int count, final IntFunction<byte[]> frameOf) {
-        final CompletableFuture<Void> done = new CompletableFuture<>();
+    CompletableFuture<@Nullable Void> flood(final int count, final IntFunction<byte[]> frameOf) {
+        final CompletableFuture<@Nullable Void> done = new CompletableFuture<>();
         final Thread thread = new Thread(
                 () -> {
                     try {
-                        final java.io.OutputStream out = peerSocket.getOutputStream();
+                        final OutputStream out = peerSocket.getOutputStream();
                         for (int index = 0; index < count; index += 100) {
                             final ByteArrayOutputStream batch = new ByteArrayOutputStream();
                             final int end = Math.min(count, index + 100);
@@ -388,27 +398,17 @@ final class NettyEngineRig implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public void close() throws IOException {
         connection.abort();
         if (peer != null) {
             peer.close();
         }
-        closeQuietly(clientListener);
-        try {
-            if (serverListener != null) {
-                serverListener.close();
-            }
-        } catch (IOException ignored) {
+        if (clientListener != null) {
+            clientListener.close();
+        }
+        if (serverListener != null) {
+            serverListener.close();
         }
         fixture.close();
-    }
-
-    private static void closeQuietly(final ServerSocket socket) {
-        try {
-            if (socket != null) {
-                socket.close();
-            }
-        } catch (IOException ignored) {
-        }
     }
 }

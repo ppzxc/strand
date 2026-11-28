@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.ObservationBudget;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
@@ -8,6 +9,7 @@ import io.github.ppzxc.strand.api.ShutdownDeadlineExceededException;
 import io.github.ppzxc.strand.api.ShutdownKind;
 import io.github.ppzxc.strand.api.ShutdownResult;
 import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
+import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
 import java.util.ArrayList;
@@ -17,8 +19,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.LongSupplier;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class OwnerShutdown {
     private static final Resource[] TASKS = {
         Resource.HANDLER_TASKS, Resource.FACTORY_TASKS, Resource.AUTHENTICATION_TASKS, Resource.RESOLVE_TASKS
@@ -38,8 +42,8 @@ final class OwnerShutdown {
     private long changeVersion;
 
     private final ResultCompletion<ShutdownResult> result;
-    private final Promise<Void> stopped;
-    private final Promise<Void> terminated;
+    private final Promise<@Nullable Void> stopped;
+    private final Promise<@Nullable Void> terminated;
 
     OwnerShutdown(final CommonSettings.Common common, final @Nullable UnreleasedHandlers unreleased) {
         this.owner = common.owner;
@@ -51,7 +55,7 @@ final class OwnerShutdown {
                 common.executor,
                 new ObservationBudget(common.owner.usage(Resource.OBSERVATIONS).limit()),
                 common.owner.observationBudget());
-        final io.netty.channel.EventLoop loop = common.group.next();
+        final EventLoop loop = common.group.next();
         this.stopped = loop.newPromise();
         this.terminated = loop.newPromise();
         stopped.setUncancellable();
@@ -78,14 +82,13 @@ final class OwnerShutdown {
         }
     }
 
-    void unregister(final NettyStrandConnection connection) {
-        synchronized (lock) {
-            connections.remove(connection);
-            signalChange();
-        }
-    }
-
     @SuppressWarnings("FutureReturnValueIgnored")
+    @PolicyException(
+            rule = "FutureReturnValueIgnored",
+            reason =
+                    "The termination callback is registered only to wake shutdown progress; the dependent future is not part of the lifecycle API.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     boolean register(final Listener listener) {
         synchronized (lock) {
             if (shuttingDown) {
@@ -96,6 +99,13 @@ final class OwnerShutdown {
         }
         listener.terminated().thenRun(this::poke);
         return true;
+    }
+
+    void unregister(final NettyStrandConnection connection) {
+        synchronized (lock) {
+            connections.remove(connection);
+            signalChange();
+        }
     }
 
     private void poke() {
@@ -109,7 +119,7 @@ final class OwnerShutdown {
         lock.notifyAll();
     }
 
-    Future<Void> shutdown() {
+    Future<@Nullable Void> shutdown() {
         final List<NettyStrandConnection> toClose = new ArrayList<>();
         final List<Listener> toStop = new ArrayList<>();
         final boolean first;
@@ -137,7 +147,7 @@ final class OwnerShutdown {
         return result;
     }
 
-    Future<Void> terminated() {
+    Future<@Nullable Void> terminated() {
         return terminated;
     }
 

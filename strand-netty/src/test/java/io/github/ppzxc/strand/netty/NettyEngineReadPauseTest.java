@@ -7,6 +7,7 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,9 +15,12 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyEngineReadPauseTest {
     private static final int PING_TYPE = 0x0002;
     private static final int HEADER = 20;
@@ -30,10 +34,10 @@ class NettyEngineReadPauseTest {
     private static final long PLENTY = 100_000_000;
     private static final int SOCKET_SLACK_FRAMES = 1500;
 
-    private NettyEngineRig rig;
+    private @Nullable NettyEngineRig rig;
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws IOException {
         if (rig != null) {
             rig.close();
         }
@@ -111,7 +115,7 @@ class NettyEngineReadPauseTest {
         rig = NettyEngineRig.client(tuning(2, 2));
         rig.channel.capacity(0);
 
-        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
+        final CompletableFuture<@Nullable Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
         awaitReadPaused();
 
         final long limitFrames = (2L * 2 * MAX_FRAME_SIZE + MAX_FRAME_SIZE) / PING_FRAME;
@@ -126,7 +130,8 @@ class NettyEngineReadPauseTest {
         rig = NettyEngineRig.client(tuning(0, 2));
         rig.channel.capacity(0);
 
-        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToClient);
+        final CompletableFuture<@Nullable Void> flood =
+                rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToClient);
         awaitReadPaused();
 
         assertThat(flood.isDone()).isFalse();
@@ -140,7 +145,8 @@ class NettyEngineReadPauseTest {
         rig = NettyEngineRig.server(request -> request.respond(0, new byte[100]), tuning(2, 2));
         rig.channel.capacity(0);
 
-        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToServer);
+        final CompletableFuture<@Nullable Void> flood =
+                rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToServer);
         awaitReadPaused();
 
         assertThat(flood.isDone()).isFalse();
@@ -153,7 +159,7 @@ class NettyEngineReadPauseTest {
     void readingStartsAgainWhenTheQueueDropsBelowTheLimit() throws Exception {
         rig = NettyEngineRig.client(tuning(2, 2));
         rig.channel.capacity(0);
-        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
+        final CompletableFuture<@Nullable Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
         awaitReadPaused();
         assertThat(flood.isDone()).isFalse();
 
@@ -203,7 +209,7 @@ class NettyEngineReadPauseTest {
         rig = NettyEngineRig.client(tuning(2, 2).writeQueueBytes(MAX_FRAME_SIZE));
         rig.channel.capacity(0);
 
-        final CompletableFuture<Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
+        final CompletableFuture<@Nullable Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
         awaitReadPaused();
 
         final int capFrames = MAX_FRAME_SIZE / PING_FRAME;

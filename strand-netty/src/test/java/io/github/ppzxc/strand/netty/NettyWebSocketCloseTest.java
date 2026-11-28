@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
 import java.time.Duration;
@@ -12,11 +13,14 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+@NullMarked
 class NettyWebSocketCloseTest {
     private static final String PATH = "/strand";
 
@@ -35,8 +39,8 @@ class NettyWebSocketCloseTest {
     private void startServer(
             final CredentialVerifier verifier,
             final ConnectionHandlerFactory factory,
-            final Duration idle,
-            final Duration ack)
+            final @Nullable Duration idle,
+            final @Nullable Duration ack)
             throws Exception {
         fixture = AppFixture.plain();
         closeables.add(fixture);
@@ -231,8 +235,7 @@ class NettyWebSocketCloseTest {
     @Test
     void aPrefaceErrorClosesWith1002() throws Exception {
         startServer();
-        final WsPeer peer =
-                WsPeer.connect(port, PATH, io.github.ppzxc.strand.core.internal.EndpointConfig.defaults(), false);
+        final WsPeer peer = WsPeer.connect(port, PATH, EndpointConfig.defaults(), false);
         closeables.add(peer);
 
         peer.sendBinary(new byte[8]);

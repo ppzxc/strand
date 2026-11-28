@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.Certainty;
+import io.github.ppzxc.strand.api.ObservationBudget;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -21,9 +22,11 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyResultsTest {
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
 
@@ -59,7 +62,9 @@ class NettyResultsTest {
     private static void awaitTrue(final BooleanSupplier condition) throws Exception {
         final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) throw new AssertionError("조건이 충족되지 않았다");
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("조건이 충족되지 않았다");
+            }
             Thread.sleep(5);
         }
     }
@@ -260,10 +265,8 @@ class NettyResultsTest {
 
     @Test
     void rejectsResultsThatAreNotFromThisTransport() {
-        final ResultCompletion<RequestResult> foreign = new ResultCompletion<>(
-                Runnable::run,
-                new io.github.ppzxc.strand.api.ObservationBudget(1),
-                new io.github.ppzxc.strand.api.ObservationBudget(1));
+        final ResultCompletion<RequestResult> foreign =
+                new ResultCompletion<>(Runnable::run, new ObservationBudget(1), new ObservationBudget(1));
         final Result<RequestResult> result = foreign;
         assertThatThrownBy(() -> NettyResults.toFuture(result)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> NettyResults.toFuture(null)).isInstanceOf(NullPointerException.class);

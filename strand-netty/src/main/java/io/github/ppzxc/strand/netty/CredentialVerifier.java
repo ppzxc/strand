@@ -1,8 +1,11 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.PolicyException;
+import org.jspecify.annotations.NullMarked;
 
+/// Verifies credentials supplied during connection setup.
 @FunctionalInterface
+@NullMarked
 public interface CredentialVerifier {
 
     /// Verifies credentials and returns the authentication decision.

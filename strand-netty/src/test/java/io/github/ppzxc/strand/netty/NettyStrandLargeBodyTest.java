@@ -9,13 +9,16 @@ import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@NullMarked
 class NettyStrandLargeBodyTest {
 
     private final List<AutoCloseable> closeables = new ArrayList<>();
@@ -65,7 +68,7 @@ class NettyStrandLargeBodyTest {
             assertThat(result.status())
                     .as("status of %d (%s)", i, result.resource())
                     .isEqualTo(Status.OK);
-            assertThat(java.util.Arrays.equals(result.payload(), bodies[i])).isTrue();
+            assertThat(Arrays.equals(result.payload(), bodies[i])).isTrue();
         }
         assertThat(connection.resourceUsage(Resource.OUTGOING_BYTES).current()).isZero();
         assertThat(connection.resourceUsage(Resource.OUTGOING_BYTES).highWater())

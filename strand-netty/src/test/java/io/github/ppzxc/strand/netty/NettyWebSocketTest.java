@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Request;
@@ -20,14 +21,19 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyWebSocketTest {
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -50,7 +56,8 @@ class NettyWebSocketTest {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    private NettyStrandServer echoServer(final AppFixture fixture, final AtomicReference<PreparationFailure> failure) {
+    private static NettyStrandServer echoServer(
+            final AppFixture fixture, final @Nullable AtomicReference<PreparationFailure> failure) {
         final NettyStrandServer.Builder builder = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handler(request -> request.respond(Status.OK, request.payload()));
@@ -90,18 +97,15 @@ class NettyWebSocketTest {
             final byte[] buffer = new byte[1024];
             final InputStream in = socket.getInputStream();
             int count;
-            try {
-                while ((count = in.read(buffer)) >= 0) {
-                    response.write(buffer, 0, count);
-                }
-            } catch (IOException ignored) {
+            while ((count = in.read(buffer)) >= 0) {
+                response.write(buffer, 0, count);
             }
             final String text = new String(response.toByteArray(), StandardCharsets.US_ASCII);
             return text.contains("\r\n") ? text.substring(0, text.indexOf("\r\n")) : text;
         }
     }
 
-    private static String upgradeRequest(final String path, final String subprotocol) {
+    private static String upgradeRequest(final String path, final @Nullable String subprotocol) {
         return "GET " + path + " HTTP/1.1\r\n"
                 + "Host: localhost\r\n"
                 + "Upgrade: websocket\r\n"
@@ -227,7 +231,7 @@ class NettyWebSocketTest {
                     new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort()),
                     Transport.webSocket("/strand")));
 
-            final ExecutionException failure = org.junit.jupiter.api.Assertions.assertThrows(
+            final ExecutionException failure = Assertions.assertThrows(
                     ExecutionException.class, () -> result.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS));
             assertThat(failure.getCause()).isInstanceOf(PreparationFailedException.class);
             final PreparationFailure preparation = ((PreparationFailedException) failure.getCause()).failure();
@@ -244,7 +248,8 @@ class NettyWebSocketTest {
                     () -> {
                         try (Socket socket = fake.accept()) {
                             seen.set(readHeaders(socket));
-                        } catch (IOException ignored) {
+                        } catch (IOException failure) {
+                            seen.set("I/O failure: " + failure);
                         }
                     },
                     "fake-ws-server");
@@ -254,15 +259,18 @@ class NettyWebSocketTest {
             final InetSocketAddress address =
                     new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort());
 
-            AppFixture.cf(client.connect(address, Transport.webSocket("/strand/v1")));
+            final CompletableFuture<NettyStrandConnection> attempt =
+                    AppFixture.cf(client.connect(address, Transport.webSocket("/strand/v1")));
             awaitNotNull(seen);
+            assertThatThrownBy(() -> attempt.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
+                    .isInstanceOf(ExecutionException.class)
+                    .hasCauseInstanceOf(PreparationFailedException.class);
 
             final String request = seen.get();
             assertThat(request).startsWith("GET /strand/v1 HTTP/1.1\r\n");
-            assertThat(request.toLowerCase(java.util.Locale.ROOT))
+            assertThat(request.toLowerCase(Locale.ROOT))
                     .contains("sec-websocket-protocol: strand\r\n")
-                    .contains("host: " + address.getHostString().toLowerCase(java.util.Locale.ROOT) + ":"
-                            + fake.getLocalPort());
+                    .contains("host: " + address.getHostString().toLowerCase(Locale.ROOT) + ":" + fake.getLocalPort());
         }
     }
 
@@ -285,7 +293,7 @@ class NettyWebSocketTest {
             final String request = readHeaders(socket);
             String key = null;
             for (final String line : request.split("\r\n", -1)) {
-                if (line.toLowerCase(java.util.Locale.ROOT).startsWith("sec-websocket-key:")) {
+                if (line.toLowerCase(Locale.ROOT).startsWith("sec-websocket-key:")) {
                     key = line.substring(line.indexOf(':') + 1).trim();
                 }
             }

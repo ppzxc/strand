@@ -7,8 +7,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
+import java.net.InetSocketAddress;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NoCodecTest {
 
     @Test
@@ -53,7 +56,7 @@ class NoCodecTest {
                     .handler(request -> request.respond(Status.OK, request.payload()))
                     .build();
             final NettyStrandClient client = fixture.clientBuilder().build();
-            final java.net.InetSocketAddress address = AppFixture.anyLoopback();
+            final InetSocketAddress address = AppFixture.anyLoopback();
 
             assertThatThrownBy(() -> server.listen(address, Transport.webSocket()))
                     .isInstanceOf(IllegalStateException.class)

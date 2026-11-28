@@ -3,8 +3,11 @@ package io.github.ppzxc.strand.netty.internal;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.Endpoint;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/// Derives the memory needed for protocol progress.
+@NullMarked
 public final class ProgressSpace {
     static final long CONTROL_OUTPUT_UNIT = Endpoint.FRAME_HEADER_SIZE + Integer.BYTES + Long.BYTES;
 

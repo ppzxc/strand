@@ -1,7 +1,9 @@
 package io.github.ppzxc.strand.netty;
 
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class ConnectAttemptState {
     private boolean cancelRequested;
     private boolean confirmed;

@@ -7,14 +7,18 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
+import java.io.IOException;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyEngineFailureTest {
-    private NettyEngineRig rig;
+    private @Nullable NettyEngineRig rig;
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws IOException {
         if (rig != null) {
             rig.close();
         }

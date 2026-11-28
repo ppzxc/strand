@@ -15,10 +15,14 @@ import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/// Opens Strand connections over Netty transports.
+@NullMarked
 public final class NettyStrandClient {
     private final CommonSettings.Common common;
     private final EndpointConfigSource configSource;
@@ -49,6 +53,7 @@ public final class NettyStrandClient {
         return new Builder();
     }
 
+    /// Builds a configured NettyStrandClient.
     public static final class Builder extends CommonSettings<Builder> {
         private @Nullable Credentials credentials;
         private @Nullable RequestHandler handler;
@@ -94,18 +99,22 @@ public final class NettyStrandClient {
         }
     }
 
+    /// Connects to an address over TCP.
     public Future<NettyStrandConnection> connect(final SocketAddress address) {
         return connect(address, Transport.tcp());
     }
 
+    /// Connects to an address with the selected transport.
     public Future<NettyStrandConnection> connect(final SocketAddress address, final Transport transport) {
         return connectAttempt(address, transport).result();
     }
 
+    /// Starts a cancellable TCP connection attempt.
     public NettyConnectAttempt connectAttempt(final SocketAddress address) {
         return connectAttempt(address, Transport.tcp());
     }
 
+    /// Starts a cancellable attempt with the selected transport.
     public NettyConnectAttempt connectAttempt(final SocketAddress address, final Transport transport) {
         Objects.requireNonNull(transport, "transport");
         if (transport.isWebSocket()) {
@@ -119,7 +128,7 @@ public final class NettyStrandClient {
         final EventLoop loop = common.group.next();
         final Promise<NettyStrandConnection> promise = loop.newPromise();
         promise.setUncancellable();
-        final Promise<Void> released = loop.newPromise();
+        final Promise<@Nullable Void> released = loop.newPromise();
         released.setUncancellable();
         final ConnectAttemptState state = new ConnectAttemptState();
         final NettyConnectAttempt attempt = new NettyConnectAttempt(promise, released, state);
@@ -193,7 +202,7 @@ public final class NettyStrandClient {
 
     private static void failShutdown(
             final Promise<NettyStrandConnection> promise,
-            final Promise<Void> released,
+            final Promise<@Nullable Void> released,
             final InetSocketAddress target) {
         promise.tryFailure(new PreparationFailedException(new PreparationFailure(
                 target, PreparationStage.CONNECTION, new IllegalStateException("전체 종료를 시작해 새 연결 시도를 받지 않는다"))));
@@ -216,27 +225,27 @@ public final class NettyStrandClient {
     }
 
     private long retainedInputBytes(final InetSocketAddress target) {
-        final long bytes = target.getHostString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        final long bytes = target.getHostString().getBytes(StandardCharsets.UTF_8).length;
         return bytes + credentialBytes;
     }
 
-    /** Returns the current and peak usage of an owner-scoped resource. */
+    /// Returns the current and peak usage of an owner-scoped resource.
     public ResourceUsage resourceUsage(final Resource resource) {
         return common.owner.usage(resource);
     }
 
-    /** Stops this client and closes its connections. */
-    public Future<Void> shutdown() {
+    /// Stops this client and closes its connections.
+    public Future<@Nullable Void> shutdown() {
         return lifecycle.shutdown();
     }
 
-    /** Returns the final outcome of this client's shutdown. */
+    /// Returns the final outcome of this client's shutdown.
     public Result<ShutdownResult> shutdownResult() {
         return lifecycle.result();
     }
 
-    /** Returns a future that completes after all client resources are released. */
-    public Future<Void> resourcesTerminated() {
+    /// Returns a future that completes after all client resources are released.
+    public Future<@Nullable Void> resourcesTerminated() {
         return lifecycle.terminated();
     }
 }

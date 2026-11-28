@@ -10,7 +10,9 @@ import io.netty.util.concurrent.Future;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class LoopBoundResult implements Result<RequestResult> {
     private final ResultCompletion<RequestResult> delegate;
     private final EventLoop loop;
@@ -40,7 +42,9 @@ final class LoopBoundResult implements Result<RequestResult> {
         @Override
         public boolean cancel(final boolean mayInterruptIfRunning) {
             final boolean cancelled = super.cancel(mayInterruptIfRunning);
-            if (cancelled) listening.cancel();
+            if (cancelled) {
+                listening.cancel();
+            }
             return cancelled;
         }
     }

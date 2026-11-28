@@ -1,5 +1,9 @@
 package io.github.ppzxc.strand.netty;
 
+import org.jspecify.annotations.NullMarked;
+
+/// Signals that a Netty connection attempt failed during preparation.
+@NullMarked
 public final class PreparationFailedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
@@ -10,6 +14,7 @@ public final class PreparationFailedException extends RuntimeException {
         this.failure = failure;
     }
 
+    /// Returns the details of the preparation failure.
     public PreparationFailure failure() {
         return failure;
     }

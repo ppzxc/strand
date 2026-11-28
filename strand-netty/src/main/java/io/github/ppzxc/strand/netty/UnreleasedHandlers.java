@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class UnreleasedHandlers {
     private final Set<UnreleasedHandler> entries = new LinkedHashSet<>();
     private volatile Runnable changeObserver = () -> {};

@@ -9,13 +9,17 @@ import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
 import io.netty.buffer.UnpooledByteBufAllocator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@NullMarked
 class NettyStrandBufferOwnershipTest {
 
     private final List<AutoCloseable> closeables = new ArrayList<>();
@@ -39,8 +43,7 @@ class NettyStrandBufferOwnershipTest {
         final AppFixture fixture = transport.equals("tls") ? spec.tls() : spec.plain();
         closeables.add(fixture);
         final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
-        final java.util.concurrent.CompletableFuture<NettyStrandConnection> accepted =
-                new java.util.concurrent.CompletableFuture<>();
+        final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
         final NettyStrandServer server = fixture.serverBuilder()
                 .allocator(allocator)
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -66,7 +69,7 @@ class NettyStrandBufferOwnershipTest {
         for (int i = 0; i < bodies.length; i++) {
             final RequestResult result = fixture.result(handles[i].result());
             assertThat(result.status()).isEqualTo(Status.OK);
-            assertThat(java.util.Arrays.equals(result.payload(), bodies[i])).isTrue();
+            assertThat(Arrays.equals(result.payload(), bodies[i])).isTrue();
         }
         final NettyStrandConnection peer = AppFixture.get(accepted);
 

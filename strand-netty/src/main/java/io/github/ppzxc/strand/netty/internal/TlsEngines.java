@@ -9,8 +9,11 @@ import java.util.Objects;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLParameters;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/// Creates and configures TLS engines for Netty connections.
+@NullMarked
 public final class TlsEngines {
     public static final String ALPN_IDENTIFIER = "strand";
 
@@ -59,10 +62,6 @@ public final class TlsEngines {
         return client(context, host, port, SYSTEM);
     }
 
-    public static SSLEngine clientWithoutAlpn(final SSLContext context, final String host, final int port) {
-        return client(context, host, port, null);
-    }
-
     static SSLEngine client(final SSLContext context, final String host, final int port, final @Nullable Alpn alpn) {
         final SSLEngine engine = context.createSSLEngine(host, port);
         engine.setUseClientMode(true);
@@ -70,12 +69,12 @@ public final class TlsEngines {
         return engine;
     }
 
-    public static SSLEngine server(final SSLContext context) {
-        return server(context, SYSTEM);
+    public static SSLEngine clientWithoutAlpn(final SSLContext context, final String host, final int port) {
+        return client(context, host, port, null);
     }
 
-    public static SSLEngine serverWithoutAlpn(final SSLContext context) {
-        return server(context, null);
+    public static SSLEngine server(final SSLContext context) {
+        return server(context, SYSTEM);
     }
 
     static SSLEngine server(final SSLContext context, final @Nullable Alpn alpn) {
@@ -83,6 +82,10 @@ public final class TlsEngines {
         engine.setUseClientMode(false);
         configure(engine, false, alpn);
         return engine;
+    }
+
+    public static SSLEngine serverWithoutAlpn(final SSLContext context) {
+        return server(context, null);
     }
 
     private static void configure(final SSLEngine engine, final boolean verifyHostName, final @Nullable Alpn alpn) {

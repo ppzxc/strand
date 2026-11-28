@@ -2,7 +2,10 @@ package io.github.ppzxc.strand.netty;
 
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.NullMarked;
 
+/// Holds credentials supplied by a Netty client.
+@NullMarked
 public final class Credentials {
     private static final Pattern MECHANISM = Pattern.compile("[A-Z0-9_-]{1,20}");
 
@@ -14,6 +17,7 @@ public final class Credentials {
         this.secret = secret;
     }
 
+    /// Creates credentials with a copied secret.
     public static Credentials of(final String mechanism, final byte[] secret) {
         Objects.requireNonNull(mechanism, "mechanism");
         Objects.requireNonNull(secret, "secret");
@@ -23,14 +27,17 @@ public final class Credentials {
         return new Credentials(mechanism, secret.clone());
     }
 
+    /// Returns the credential mechanism.
     public String mechanism() {
         return mechanism;
     }
 
+    /// Returns a copy of the credential secret.
     public byte[] secret() {
         return secret.clone();
     }
 
+    /// Returns a description that omits the secret.
     @Override
     public String toString() {
         return "Credentials[mechanism=" + mechanism + ", secret=<redacted>]";

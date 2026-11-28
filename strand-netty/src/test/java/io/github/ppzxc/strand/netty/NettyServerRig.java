@@ -17,11 +17,16 @@ import java.net.Socket;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.function.UnaryOperator;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class NettyServerRig implements AutoCloseable {
     private static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);
 
@@ -35,13 +40,13 @@ final class NettyServerRig implements AutoCloseable {
     private final ServerSocketChannel listener;
     private final Socket socket;
 
-    private java.util.concurrent.CountDownLatch gateRelease;
+    private @Nullable CountDownLatch gateRelease;
 
     NettyServerRig(final RequestHandler handler) throws Exception {
         this(handler, null);
     }
 
-    NettyServerRig(final RequestHandler handler, final java.util.function.UnaryOperator<Executor> wrapExecutor)
+    NettyServerRig(final RequestHandler handler, final @Nullable UnaryOperator<Executor> wrapExecutor)
             throws Exception {
         final EndpointConfig config = EndpointConfig.defaults()
                 .knownTypes(Collections.singleton(AppFixture.TYPE))
@@ -114,8 +119,8 @@ final class NettyServerRig implements AutoCloseable {
     }
 
     void closeGate() throws InterruptedException {
-        final java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
         gateRelease = release;
         loop.execute(() -> {
             entered.countDown();
@@ -131,7 +136,7 @@ final class NettyServerRig implements AutoCloseable {
     }
 
     void openGate() {
-        final java.util.concurrent.CountDownLatch release = gateRelease;
+        final CountDownLatch release = gateRelease;
         gateRelease = null;
         if (release != null) {
             release.countDown();
@@ -147,14 +152,11 @@ final class NettyServerRig implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public void close() throws IOException {
         openGate();
         connection.abort();
         peer.close();
-        try {
-            listener.close();
-        } catch (IOException ignored) {
-        }
+        listener.close();
         fixture.close();
     }
 }

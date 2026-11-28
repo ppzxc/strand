@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.WeakHashMap;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class EndpointFeed {
     private static final CollectionSpace SPACE = CollectionSpace.of(1 << 16, 1 << 16);
     private static final Map<Endpoint, EndpointDriver> DRIVERS = Collections.synchronizedMap(new WeakHashMap<>());

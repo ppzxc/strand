@@ -1,7 +1,10 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
+import org.jspecify.annotations.NullMarked;
 
+/// Signals that a connection has ended.
+@NullMarked
 public final class ConnectionEndedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
@@ -12,6 +15,7 @@ public final class ConnectionEndedException extends RuntimeException {
         this.notice = notice;
     }
 
+    /// Returns the close notice for the ended connection.
     public CloseNotice notice() {
         return notice;
     }

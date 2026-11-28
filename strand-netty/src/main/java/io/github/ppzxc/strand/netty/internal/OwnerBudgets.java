@@ -6,7 +6,11 @@ import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 
+/// Tracks resource budgets shared by a Netty owner.
+@NullMarked
 public final class OwnerBudgets {
     private static final Resource[] OWNER_ONLY = {
         Resource.PREPARING_CONNECTIONS,
@@ -48,7 +52,7 @@ public final class OwnerBudgets {
     }
 
     public void onRelease(final Runnable observer) {
-        this.releaseObserver = java.util.Objects.requireNonNull(observer);
+        this.releaseObserver = Objects.requireNonNull(observer);
     }
 
     public long current(final Resource resource) {

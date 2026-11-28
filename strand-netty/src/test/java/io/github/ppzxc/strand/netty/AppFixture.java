@@ -3,9 +3,13 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.OwnerLimits;
+import io.github.ppzxc.strand.api.Request;
+import io.github.ppzxc.strand.api.RequestHandle;
+import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.Result;
+import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.internal.TestTls;
 import io.netty.channel.EventLoopGroup;
@@ -14,30 +18,38 @@ import io.netty.util.concurrent.Future;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class AppFixture implements AutoCloseable {
     static final int TYPE = 0x0100;
     static final long WAIT_SECONDS = 15;
 
-    static final class ToggleExecutor implements java.util.concurrent.Executor {
-        private final java.util.concurrent.Executor delegate;
+    static final class ToggleExecutor implements Executor {
+        private final Executor delegate;
         volatile boolean rejecting;
-        final java.util.concurrent.atomic.AtomicInteger acceptRemaining =
-                new java.util.concurrent.atomic.AtomicInteger(Integer.MAX_VALUE);
+        final AtomicInteger acceptRemaining = new AtomicInteger(Integer.MAX_VALUE);
 
-        ToggleExecutor(final java.util.concurrent.Executor delegate) {
+        ToggleExecutor(final Executor delegate) {
             this.delegate = delegate;
         }
 
-        private final java.util.Set<Integer> rejectedNumbers = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        private final Set<Integer> rejectedNumbers = ConcurrentHashMap.newKeySet();
         private final AtomicInteger submitted = new AtomicInteger();
-        private final java.util.List<String> journal = new java.util.concurrent.CopyOnWriteArrayList<>();
+        private final List<String> journal = new CopyOnWriteArrayList<>();
 
         String journal() {
             return String.join("\n", journal);
@@ -66,8 +78,7 @@ final class AppFixture implements AutoCloseable {
             rejectedNumbers.add(number);
         }
 
-        private final java.util.concurrent.atomic.AtomicBoolean rejectNext =
-                new java.util.concurrent.atomic.AtomicBoolean();
+        private final AtomicBoolean rejectNext = new AtomicBoolean();
 
         void rejectNextTask() {
             rejectNext.set(true);
@@ -99,7 +110,7 @@ final class AppFixture implements AutoCloseable {
                     || rejectedNumbers.contains(number);
             journal.add("#" + number + (reject ? " 거절 " : " 수락 ") + caller());
             if (reject) {
-                throw new java.util.concurrent.RejectedExecutionException("테스트가 거절한다");
+                throw new RejectedExecutionException("테스트가 거절한다");
             }
             delegate.execute(task);
         }
@@ -383,30 +394,25 @@ final class AppFixture implements AutoCloseable {
         return result.toCompletionStage(pool).toCompletableFuture().get(WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
-    void requestWhenServed(
-            final NettyStrandConnection connection,
-            final io.github.ppzxc.strand.api.Request request,
-            boolean unanswered)
+    void requestWhenServed(final NettyStrandConnection connection, final Request request, boolean unanswered)
             throws Exception {
         for (int attempt = 0; attempt < 100; attempt++) {
-            final io.github.ppzxc.strand.api.RequestHandle handle = connection.request(request);
+            final RequestHandle handle = connection.request(request);
             Thread.sleep(50);
             if (!handle.result().isDone()) {
                 return;
             }
-            if (handle.result().resultNow().status() != io.github.ppzxc.strand.api.Status.UNAVAILABLE) {
+            if (handle.result().resultNow().status() != Status.UNAVAILABLE) {
                 return;
             }
         }
         throw new AssertionError("서버가 핸들러를 활성화하지 않았다");
     }
 
-    io.github.ppzxc.strand.api.RequestResult requestWhenServed(
-            final NettyStrandConnection connection, final io.github.ppzxc.strand.api.Request request) throws Exception {
+    RequestResult requestWhenServed(final NettyStrandConnection connection, final Request request) throws Exception {
         for (int attempt = 0; attempt < 100; attempt++) {
-            final io.github.ppzxc.strand.api.RequestResult result =
-                    result(connection.request(request).result());
-            if (result.status() != io.github.ppzxc.strand.api.Status.UNAVAILABLE) {
+            final RequestResult result = result(connection.request(request).result());
+            if (result.status() != Status.UNAVAILABLE) {
                 return result;
             }
             Thread.sleep(20);

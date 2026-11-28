@@ -1,9 +1,13 @@
 package io.github.ppzxc.strand.netty;
 
 import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/// Selects the transport used for a connection.
+@NullMarked
 public final class Transport {
+    /// The default WebSocket path.
     public static final String DEFAULT_PATH = "/";
 
     private static final Transport TCP = new Transport(null);
@@ -14,14 +18,17 @@ public final class Transport {
         this.path = path;
     }
 
+    /// Selects the TCP transport.
     public static Transport tcp() {
         return TCP;
     }
 
+    /// Selects the WebSocket transport with the default path.
     public static Transport webSocket() {
         return webSocket(DEFAULT_PATH);
     }
 
+    /// Selects the WebSocket transport with the supplied path.
     public static Transport webSocket(final String path) {
         Objects.requireNonNull(path, "path");
         if (path.isEmpty() || path.charAt(0) != '/') {
@@ -36,24 +43,29 @@ public final class Transport {
         return new Transport(path);
     }
 
+    /// Returns whether this transport uses WebSocket.
     public boolean isWebSocket() {
         return path != null;
     }
 
+    /// Returns the WebSocket path, or null for TCP.
     public @Nullable String path() {
         return path;
     }
 
+    /// Compares transports by their WebSocket paths.
     @Override
-    public boolean equals(final Object other) {
+    public boolean equals(final @Nullable Object other) {
         return other instanceof Transport && Objects.equals(path, ((Transport) other).path);
     }
 
+    /// Returns a hash code consistent with equals.
     @Override
     public int hashCode() {
         return Objects.hashCode(path);
     }
 
+    /// Returns a description of this transport.
     @Override
     public String toString() {
         return path == null ? "tcp" : "webSocket(" + path + ")";

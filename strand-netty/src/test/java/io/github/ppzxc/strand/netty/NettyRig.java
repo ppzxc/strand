@@ -21,6 +21,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
+import java.nio.channels.SocketChannel;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,7 +33,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class NettyRig implements AutoCloseable {
     static final int TYPE = AppFixture.TYPE;
     private static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);
@@ -43,10 +47,6 @@ final class NettyRig implements AutoCloseable {
         private final AtomicLong stalls = new AtomicLong();
         private volatile boolean failing;
 
-        LimitedChannel() {
-            super();
-        }
-
         void capacity(final long bytes) {
             capacity.set(bytes);
         }
@@ -55,8 +55,12 @@ final class NettyRig implements AutoCloseable {
             return stalls.get();
         }
 
-        LimitedChannel(final java.nio.channels.SocketChannel accepted) {
+        LimitedChannel(final SocketChannel accepted) {
             super(null, accepted);
+        }
+
+        LimitedChannel() {
+            super();
         }
 
         @Override
@@ -86,12 +90,17 @@ final class NettyRig implements AutoCloseable {
     final AtomicLong clock = new AtomicLong(TimeUnit.SECONDS.toNanos(1_000));
     final LimitedChannel channel = new LimitedChannel();
     final EventLoop loop = fixture.group.next();
+
+    @Nullable
     PeerLink peer;
+
+    @Nullable
     NettyStrandConnection connection;
-    private ServerSocket listener;
+
+    private @Nullable ServerSocket listener;
     private final Set<Long> sentinelStreams = Collections.synchronizedSet(new HashSet<>());
     private CountDownLatch gateEntered;
-    private CountDownLatch gateRelease;
+    private @Nullable CountDownLatch gateRelease;
 
     private NettyRig() {}
 
@@ -212,7 +221,7 @@ final class NettyRig implements AutoCloseable {
     }
 
     void inSameStep(final Runnable before, final byte[] input) throws Exception {
-        final CompletableFuture<Void> done = new CompletableFuture<>();
+        final CompletableFuture<@Nullable Void> done = new CompletableFuture<>();
         loop.execute(() -> {
             try {
                 before.run();
@@ -226,7 +235,7 @@ final class NettyRig implements AutoCloseable {
     }
 
     void onLoop(final Runnable task) throws Exception {
-        final CompletableFuture<Void> done = new CompletableFuture<>();
+        final CompletableFuture<@Nullable Void> done = new CompletableFuture<>();
         loop.execute(() -> {
             try {
                 task.run();
@@ -317,7 +326,7 @@ final class NettyRig implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public void close() throws IOException {
         openGate();
         if (connection != null) {
             connection.abort();
@@ -325,11 +334,8 @@ final class NettyRig implements AutoCloseable {
         if (peer != null) {
             peer.close();
         }
-        try {
-            if (listener != null) {
-                listener.close();
-            }
-        } catch (IOException ignored) {
+        if (listener != null) {
+            listener.close();
         }
         fixture.close();
     }

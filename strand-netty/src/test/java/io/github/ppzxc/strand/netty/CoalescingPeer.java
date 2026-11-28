@@ -11,7 +11,9 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class CoalescingPeer implements AutoCloseable {
 
     private final ServerSocket listener;

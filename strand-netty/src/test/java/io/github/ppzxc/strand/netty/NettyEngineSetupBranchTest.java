@@ -4,13 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.Resource;
+import io.netty.buffer.Unpooled;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyEngineSetupBranchTest {
 
     private static Throwable failureOf(final NettyRig rig) {
@@ -67,7 +71,7 @@ class NettyEngineSetupBranchTest {
     @Test
     void aCancelDeliveredAfterThePreparationEndedChangesNothing() throws Exception {
         try (NettyRig rig = NettyRig.client()) {
-            final java.lang.reflect.Field field = NettyStrandConnection.class.getDeclaredField("engine");
+            final Field field = NettyStrandConnection.class.getDeclaredField("engine");
             field.setAccessible(true);
             final ConnectionEngine engine = (ConnectionEngine) field.get(rig.connection);
 
@@ -168,7 +172,7 @@ class NettyEngineSetupBranchTest {
 
             rig.onLoop(() -> {
                 rig.channel.pipeline().fireChannelActive();
-                rig.channel.pipeline().fireChannelRead(io.netty.buffer.Unpooled.wrappedBuffer(new byte[] {1, 2, 3}));
+                rig.channel.pipeline().fireChannelRead(Unpooled.wrappedBuffer(new byte[] {1, 2, 3}));
             });
             rig.settleLoop();
 
@@ -181,8 +185,7 @@ class NettyEngineSetupBranchTest {
         try (NettyRig rig = NettyRig.idle()) {
             rig.loop.register(rig.channel).sync();
 
-            rig.onLoop(() ->
-                    rig.channel.pipeline().fireChannelRead(io.netty.buffer.Unpooled.wrappedBuffer(new byte[] {1})));
+            rig.onLoop(() -> rig.channel.pipeline().fireChannelRead(Unpooled.wrappedBuffer(new byte[] {1})));
             rig.settleLoop();
 
             assertThat(rig.ready.isDone()).isFalse();

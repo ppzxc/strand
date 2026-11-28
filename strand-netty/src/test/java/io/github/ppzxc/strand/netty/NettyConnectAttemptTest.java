@@ -1,15 +1,20 @@
 package io.github.ppzxc.strand.netty;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
+import java.net.ConnectException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -19,9 +24,11 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyConnectAttemptTest {
 
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
@@ -44,7 +51,7 @@ class NettyConnectAttemptTest {
         return listener;
     }
 
-    private static InetAddress loopback(final int last) throws java.net.UnknownHostException {
+    private static InetAddress loopback(final int last) throws UnknownHostException {
         return InetAddress.getByAddress(new byte[] {127, 0, 0, (byte) last});
     }
 
@@ -197,7 +204,7 @@ class NettyConnectAttemptTest {
         final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 1)));
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
-        assertThat(failure.cause()).isInstanceOf(java.net.ConnectException.class);
+        assertThat(failure.cause()).isInstanceOf(ConnectException.class);
         assertThat(failure.cause().getMessage()).contains("127.0.0.3");
         assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).current()).isZero();
         awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
@@ -230,11 +237,12 @@ class NettyConnectAttemptTest {
             assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).current()).isEqualTo(1);
             hold.countDown();
             awaitTrue(() -> client.resourceUsage(Resource.RESOLVE_TASKS).current() == 0);
-            try {
-                watcher.accept().close();
-                throw new AssertionError("늦은 해석 결과로 소켓을 열었다");
-            } catch (SocketTimeoutException expected) {
-            }
+            assertThatThrownBy(() -> {
+                        try (Socket late = watcher.accept()) {
+                            throw new AssertionError("늦은 해석 결과로 소켓을 열었다: " + late);
+                        }
+                    })
+                    .isInstanceOf(SocketTimeoutException.class);
         }
     }
 
@@ -330,7 +338,7 @@ class NettyConnectAttemptTest {
                     })
                     .build();
             clientFixture.executor.rejectNextReadyNotification();
-            final java.net.InetSocketAddress addr = peer.address();
+            final InetSocketAddress addr = peer.address();
 
             final PreparationFailure failure = failureOf(client.connectAttempt(addr));
             Thread.sleep(300);
@@ -391,7 +399,7 @@ class NettyConnectAttemptTest {
         final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
 
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
-        assertThat(failure.cause()).isInstanceOf(java.net.UnknownHostException.class);
+        assertThat(failure.cause()).isInstanceOf(UnknownHostException.class);
         awaitTrue(() -> client.resourceUsage(Resource.RESOLVE_TASKS).current() == 0);
     }
 
@@ -399,11 +407,11 @@ class NettyConnectAttemptTest {
     void aResolverThatReturnsNothingIsTreatedAsFindingNoAddress() throws Exception {
         final AppFixture fixture = track(AppFixture.plain());
         final NettyStrandClient client =
-                fixture.clientBuilder().resolver(host -> null).build();
+                fixture.clientBuilder().resolver(host -> new InetAddress[0]).build();
 
         final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
 
-        assertThat(failure.cause()).isInstanceOf(java.net.UnknownHostException.class);
+        assertThat(failure.cause()).isInstanceOf(UnknownHostException.class);
     }
 
     @Test
@@ -457,8 +465,9 @@ class NettyConnectAttemptTest {
     void cancellingWhileTheTcpConnectIsPendingEndsTheAttemptAsCancelledAndClosesTheChannel() throws Exception {
         final AppFixture fixture = track(AppFixture.plain());
         try (ServerSocket silent = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
-                java.net.Socket first = new java.net.Socket(InetAddress.getLoopbackAddress(), silent.getLocalPort());
-                java.net.Socket second = new java.net.Socket()) {
+                Socket first = new Socket(InetAddress.getLoopbackAddress(), silent.getLocalPort());
+                Socket second = new Socket()) {
+            assertThat(first.isConnected()).isTrue();
             second.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), silent.getLocalPort()), 1000);
             final NettyStrandClient client = fixture.clientBuilder().build();
             final NettyConnectAttempt attempt = client.connectAttempt(
@@ -475,7 +484,7 @@ class NettyConnectAttemptTest {
     }
 
     private static List<Throwable> rootCauses(final Throwable failure) {
-        final List<Throwable> chain = new java.util.ArrayList<>();
+        final List<Throwable> chain = new ArrayList<>();
         for (Throwable t = failure; t != null; t = t.getCause()) {
             chain.add(t);
         }

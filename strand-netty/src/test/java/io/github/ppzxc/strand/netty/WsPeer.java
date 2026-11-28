@@ -10,13 +10,19 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class WsPeer implements AutoCloseable {
     private final Socket socket;
     private final InputStream in;
@@ -57,13 +63,13 @@ final class WsPeer implements AutoCloseable {
         final String key = RawWebSocket.newKey();
         socket.getOutputStream()
                 .write(RawWebSocket.upgradeRequest(path, "localhost:" + port, key, "strand")
-                        .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                        .getBytes(StandardCharsets.US_ASCII));
         socket.getOutputStream().flush();
         final InputStream in = socket.getInputStream();
         final String response = RawWebSocket.readHeaders(in);
         if (!response.startsWith("HTTP/1.1 101")
                 || !RawWebSocket.acceptFor(key).equals(RawWebSocket.header(response, "sec-websocket-accept"))
-                || !"strand".equals(RawWebSocket.header(response, "sec-websocket-protocol"))) {
+                || !Objects.equals(RawWebSocket.header(response, "sec-websocket-protocol"), "strand")) {
             socket.close();
             throw new AssertionError("업그레이드가 기대와 다르다:\n" + response);
         }
@@ -99,8 +105,8 @@ final class WsPeer implements AutoCloseable {
                 }
             }
         } catch (IOException e) {
+            ended = true;
         }
-        ended = true;
     }
 
     private static String describe(final RawWebSocket.Frame frame) {
@@ -145,12 +151,12 @@ final class WsPeer implements AutoCloseable {
         events.addAll(driver.takeEvents());
     }
 
-    synchronized void run(final java.util.function.Consumer<Endpoint> action) {
+    synchronized void run(final Consumer<Endpoint> action) {
         action.accept(driver.endpoint());
         pump();
     }
 
-    synchronized List<byte[]> runDetached(final java.util.function.Consumer<Endpoint> action) {
+    synchronized List<byte[]> runDetached(final Consumer<Endpoint> action) {
         action.accept(driver.endpoint());
         final List<byte[]> captured = new ArrayList<>();
         for (final OutboundMessage message : driver.flush()) {
@@ -169,8 +175,7 @@ final class WsPeer implements AutoCloseable {
     }
 
     void sendText(final String text) throws IOException {
-        sendRaw(RawWebSocket.encode(
-                RawWebSocket.TEXT, true, text.getBytes(java.nio.charset.StandardCharsets.UTF_8), true));
+        sendRaw(RawWebSocket.encode(RawWebSocket.TEXT, true, text.getBytes(StandardCharsets.UTF_8), true));
     }
 
     void sendClose(final int status) throws IOException {
@@ -182,7 +187,7 @@ final class WsPeer implements AutoCloseable {
         for (int i = 0; i < parts; i++) {
             final int from = i * size;
             final int to = Math.min(payload.length, from + size);
-            final byte[] piece = java.util.Arrays.copyOfRange(payload, from, to);
+            final byte[] piece = Arrays.copyOfRange(payload, from, to);
             final boolean last = i == parts - 1;
             sendRaw(RawWebSocket.encode(i == 0 ? RawWebSocket.BINARY : RawWebSocket.CONTINUATION, last, piece, true));
         }
@@ -245,7 +250,8 @@ final class WsPeer implements AutoCloseable {
     void disconnect() {
         try {
             socket.close();
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            ended = true;
         }
     }
 

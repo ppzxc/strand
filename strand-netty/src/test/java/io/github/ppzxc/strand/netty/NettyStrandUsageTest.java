@@ -22,16 +22,20 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Handler;
+import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
 import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@NullMarked
 class NettyStrandUsageTest {
 
     private static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.netty");
@@ -61,7 +65,7 @@ class NettyStrandUsageTest {
 
     private static RequestResult requestWhenReady(
             final AppFixture fixture, final NettyStrandConnection connection, final byte[] payload) throws Exception {
-        final long limit = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         RequestResult result =
                 fixture.result(connection.request(Request.of(TYPE, payload)).result());
         while (result.status() == Status.UNAVAILABLE
@@ -289,7 +293,7 @@ class NettyStrandUsageTest {
                 .findFirst()
                 .orElseThrow(AssertionError::new);
         final String rendered = new SimpleFormatter().format(record);
-        assertThat(record.getLevel()).isEqualTo(java.util.logging.Level.WARNING);
+        assertThat(record.getLevel()).isEqualTo(Level.WARNING);
         assertThat(record.getMessage()).contains("type=" + TYPE).doesNotContain("상대=", "body-secret");
         assertThat(record.getThrown()).isNotNull();
         assertThat(rendered)
@@ -304,7 +308,7 @@ class NettyStrandUsageTest {
         final AppFixture fixture = fixture(transport);
         final List<String> threads = new CopyOnWriteArrayList<>();
         final List<Integer> overlap = new CopyOnWriteArrayList<>();
-        final java.util.concurrent.atomic.AtomicInteger running = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger running = new AtomicInteger();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> {
                     threads.add(Thread.currentThread().getName());

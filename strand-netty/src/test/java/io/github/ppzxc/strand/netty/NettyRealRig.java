@@ -30,7 +30,10 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class NettyRealRig implements AutoCloseable {
     static final class RecordingChannel extends StrandChannel {
         final AtomicLong consumed = new AtomicLong();
@@ -158,12 +161,23 @@ final class NettyRealRig implements AutoCloseable {
         }
     }
 
+    @Nullable
     AppFixture fixture;
+
     final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
+
+    @Nullable
     NettyStrandServer server;
+
+    @Nullable
     Listener listener;
+
+    @Nullable
     PausableRelay relay;
+
     final RecordingChannel recording = new RecordingChannel();
+
+    @Nullable
     NettyStrandConnection connection;
 
     NettyRealRig(final boolean tls) throws Exception {
@@ -274,11 +288,8 @@ final class NettyRealRig implements AutoCloseable {
         if (relay != null) {
             relay.close();
         }
-        try {
-            if (listener != null) {
-                listener.close();
-            }
-        } catch (Exception ignored) {
+        if (listener != null) {
+            listener.close();
         }
         if (fixture != null) {
             fixture.close();

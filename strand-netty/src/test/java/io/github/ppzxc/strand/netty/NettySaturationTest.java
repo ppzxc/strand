@@ -34,9 +34,11 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettySaturationTest {
     private static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.netty");
 

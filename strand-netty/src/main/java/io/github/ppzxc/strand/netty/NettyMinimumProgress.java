@@ -5,10 +5,14 @@ import io.github.ppzxc.strand.netty.internal.ProgressSpace;
 import io.github.ppzxc.strand.netty.internal.TlsSizes;
 import java.util.Objects;
 import javax.net.ssl.SSLContext;
+import org.jspecify.annotations.NullMarked;
 
+/// Computes the minimum buffer space needed for progress.
+@NullMarked
 public final class NettyMinimumProgress {
     private NettyMinimumProgress() {}
 
+    /// Derives the minimum progress space for the supplied settings.
     public static MinimumProgressSpace of(
             final NettySecurity security,
             final long maxFrameSize,

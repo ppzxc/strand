@@ -7,10 +7,14 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Locale;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class RawWebSocket {
     static final int CONTINUATION = 0x0;
     static final int TEXT = 0x1;
@@ -44,7 +48,8 @@ final class RawWebSocket {
         }
     }
 
-    static String upgradeRequest(final String path, final String host, final String key, final String subprotocol) {
+    static String upgradeRequest(
+            final String path, final String host, final String key, final @Nullable String subprotocol) {
         return "GET " + path + " HTTP/1.1\r\n"
                 + "Host: " + host + "\r\n"
                 + "Upgrade: websocket\r\n"
@@ -66,7 +71,7 @@ final class RawWebSocket {
             return Base64.getEncoder()
                     .encodeToString(MessageDigest.getInstance("SHA-1")
                             .digest((key + GUID).getBytes(StandardCharsets.US_ASCII)));
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }

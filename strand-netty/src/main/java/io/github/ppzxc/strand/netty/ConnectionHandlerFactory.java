@@ -1,8 +1,11 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.PolicyException;
+import org.jspecify.annotations.NullMarked;
 
+/// Creates a handler for an authenticated connection.
 @FunctionalInterface
+@NullMarked
 public interface ConnectionHandlerFactory {
 
     /// Creates the prepared request handler for an authenticated connection.

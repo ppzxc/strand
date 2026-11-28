@@ -5,17 +5,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.CloseReason;
+import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
 import java.io.ByteArrayOutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyWebSocketMessageTest {
     private static final String PATH = "/strand";
 
@@ -105,7 +116,7 @@ class NettyWebSocketMessageTest {
         final byte[] ping = peer.runDetached(endpoint -> endpoint.ping(new byte[] {1, 2, 3, 4, 5, 6, 7, 8}))
                 .get(0);
 
-        peer.sendBinary(java.util.Arrays.copyOf(ping, ping.length - 1));
+        peer.sendBinary(Arrays.copyOf(ping, ping.length - 1));
 
         WsPeer.await(peer::sawClosed);
         assertThat(closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
@@ -116,7 +127,7 @@ class NettyWebSocketMessageTest {
         final WsPeer peer = peer(startServer());
         awaitOpen(peer);
         final byte[] body = new byte[3000];
-        java.util.Arrays.fill(body, (byte) 9);
+        Arrays.fill(body, (byte) 9);
         final byte[] request = peer.runDetached(endpoint -> endpoint.request(AppFixture.TYPE, body))
                 .get(0);
 
@@ -159,8 +170,7 @@ class NettyWebSocketMessageTest {
     @Test
     void anInvalidPrefaceClosesWithoutSendingAConnectionClose() throws Exception {
         final int port = startServer();
-        final WsPeer peer =
-                WsPeer.connect(port, PATH, io.github.ppzxc.strand.core.internal.EndpointConfig.defaults(), false);
+        final WsPeer peer = WsPeer.connect(port, PATH, EndpointConfig.defaults(), false);
         closeables.add(peer);
 
         peer.sendBinary(new byte[8]);
@@ -199,12 +209,12 @@ class NettyWebSocketMessageTest {
     void theClientSideTreatsATextMessageFromTheServerAsAConnectionError() throws Exception {
         final AppFixture appFixture = AppFixture.plain();
         closeables.add(appFixture);
-        final java.net.ServerSocket fake = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress());
+        final ServerSocket fake = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
         closeables.add(fake);
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         final Thread server = new Thread(
                 () -> {
-                    try (java.net.Socket socket = fake.accept()) {
+                    try (Socket socket = fake.accept()) {
                         final String request = RawWebSocket.readHeaders(socket.getInputStream());
                         final String key = RawWebSocket.header(request, "sec-websocket-key");
                         socket.getOutputStream()
@@ -213,7 +223,7 @@ class NettyWebSocketMessageTest {
                                                         + "Sec-WebSocket-Accept: " + RawWebSocket.acceptFor(key)
                                                         + "\r\n"
                                                         + "Sec-WebSocket-Protocol: strand\r\n\r\n")
-                                                .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                                                .getBytes(StandardCharsets.US_ASCII));
                         socket.getOutputStream().flush();
                         RawWebSocket.write(
                                 socket.getOutputStream(),
@@ -227,14 +237,13 @@ class NettyWebSocketMessageTest {
         server.setDaemon(true);
         server.start();
 
-        final java.util.concurrent.ExecutionException result = org.junit.jupiter.api.Assertions.assertThrows(
-                java.util.concurrent.ExecutionException.class,
+        final ExecutionException result = Assertions.assertThrows(
+                ExecutionException.class,
                 () -> AppFixture.get(appFixture
                         .clientBuilder()
                         .build()
                         .connect(
-                                new java.net.InetSocketAddress(
-                                        java.net.InetAddress.getLoopbackAddress(), fake.getLocalPort()),
+                                new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort()),
                                 Transport.webSocket())));
         assertThat(result.getCause()).isInstanceOf(PreparationFailedException.class);
         assertThat(((PreparationFailedException) result.getCause()).failure().stage())

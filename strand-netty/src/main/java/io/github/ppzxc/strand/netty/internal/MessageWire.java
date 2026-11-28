@@ -1,8 +1,11 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import java.io.IOException;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/// Defines the message operations used by the Netty transport.
+@NullMarked
 public interface MessageWire {
     void start() throws IOException;
 

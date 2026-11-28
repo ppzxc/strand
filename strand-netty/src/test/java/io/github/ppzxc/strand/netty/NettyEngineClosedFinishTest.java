@@ -3,10 +3,14 @@ package io.github.ppzxc.strand.netty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
+import java.io.IOException;
 import java.time.Duration;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyEngineClosedFinishTest {
     private static final long LIMIT_MS = 5000;
     private static final long ACK_TIMEOUT_MS = 1000;
@@ -14,10 +18,10 @@ class NettyEngineClosedFinishTest {
     private static final long UNRESPONSIVE_ERROR_CODE = 6;
     private static final long PLENTY = 1_000_000;
 
-    private NettyEngineRig rig;
+    private @Nullable NettyEngineRig rig;
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws IOException {
         if (rig != null) {
             rig.close();
         }

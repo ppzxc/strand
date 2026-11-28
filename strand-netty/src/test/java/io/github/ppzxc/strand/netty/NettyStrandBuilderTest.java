@@ -14,10 +14,13 @@ import io.github.ppzxc.strand.netty.internal.TestTls;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyStrandBuilderTest {
 
     private ExecutorService executor;
@@ -295,7 +298,7 @@ class NettyStrandBuilderTest {
     };
 
     private static ResourceLimits limitsFrom(
-            final MinimumProgressSpace space, final Resource shortKind, final boolean shortOwner) {
+            final MinimumProgressSpace space, final @Nullable Resource shortKind, final boolean shortOwner) {
         final long[] c = new long[6];
         final long[] o = new long[6];
         for (int i = 0; i < 6; i++) {

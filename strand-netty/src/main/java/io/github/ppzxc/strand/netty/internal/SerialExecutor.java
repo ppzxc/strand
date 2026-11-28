@@ -1,11 +1,15 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.NullMarked;
 
+/// Runs submitted tasks one at a time over an executor.
+@NullMarked
 public final class SerialExecutor implements Executor {
     private final Executor backing;
     private final ArrayDeque<Runnable> queue = new ArrayDeque<>();
@@ -39,6 +43,12 @@ public final class SerialExecutor implements Executor {
     }
 
     @SuppressWarnings("EmptyCatch")
+    @PolicyException(
+            rule = "EmptyCatch",
+            reason =
+                    "Each queued task is isolated so an application task failure cannot prevent later submitted tasks from running.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void drain(final Thread submitter) {
         if (Thread.currentThread() == submitter) {
             throw new RejectedExecutionException("실행기가 제출 스레드에서 바로 실행했다");

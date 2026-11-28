@@ -13,10 +13,13 @@ import io.github.ppzxc.strand.api.Status;
 import java.time.Duration;
 import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@NullMarked
 class NettyRealTransportOutcomeTest {
     private static final byte[] BIG = new byte[900 * 1024];
     private static final byte[] SMALL = new byte[] {1, 2, 3};
@@ -25,7 +28,7 @@ class NettyRealTransportOutcomeTest {
 
     private static final long CANCEL_CODE = 4;
 
-    private NettyRealRig rig;
+    private @Nullable NettyRealRig rig;
 
     @AfterEach
     void tearDown() {
@@ -54,7 +57,7 @@ class NettyRealTransportOutcomeTest {
         assertThat(result.certainty()).isEqualTo(certainty);
     }
 
-    private RequestHandle blockWithAPartiallyWrittenRequest(final Duration deadline) throws Exception {
+    private RequestHandle blockWithAPartiallyWrittenRequest(final @Nullable Duration deadline) throws Exception {
         rig.relay.pause();
         final long consumedBefore = rig.recording.consumed.get();
         final long stallsBefore = rig.recording.stalls.get();

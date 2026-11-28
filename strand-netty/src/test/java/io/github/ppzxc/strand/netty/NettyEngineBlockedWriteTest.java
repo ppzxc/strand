@@ -8,13 +8,17 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.Status;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyEngineBlockedWriteTest {
     private static final long ACK_TIMEOUT_MS = 1000;
     private static final long IDLE_INTERVAL_MS = 3000;
@@ -23,10 +27,10 @@ class NettyEngineBlockedWriteTest {
     private static final long PLENTY = 1_000_000;
     private static final byte[] BODY = new byte[50];
 
-    private NettyEngineRig rig;
+    private @Nullable NettyEngineRig rig;
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws IOException {
         if (rig != null) {
             rig.close();
         }

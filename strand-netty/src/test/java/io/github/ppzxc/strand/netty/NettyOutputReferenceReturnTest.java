@@ -10,6 +10,7 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.Status;
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Queue;
 import java.util.concurrent.BlockingQueue;
@@ -17,17 +18,20 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyOutputReferenceReturnTest {
     private static final byte[] BODY = new byte[200];
 
-    private NettyRig client;
-    private NettyServerRig server;
+    private @Nullable NettyRig client;
+    private @Nullable NettyServerRig server;
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws IOException {
         if (client != null) {
             client.close();
         }

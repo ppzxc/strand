@@ -11,18 +11,22 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
+import java.io.IOException;
 import java.time.Duration;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyRequestOutcomeTest {
     private static final Duration DEADLINE = Duration.ofMillis(10);
     private static final byte[] BODY = new byte[200];
 
-    private NettyRig rig;
+    private @Nullable NettyRig rig;
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws IOException {
         if (rig != null) {
             rig.close();
         }
@@ -50,7 +54,7 @@ class NettyRequestOutcomeTest {
         return rig.peerRequestStreams().get(count - 1);
     }
 
-    private RequestHandle sendWithWriteLimit(final long bytes, final Duration deadline) throws Exception {
+    private RequestHandle sendWithWriteLimit(final long bytes, final @Nullable Duration deadline) throws Exception {
         final long writtenBefore = rig.written();
         final long stallsBefore = rig.stalls();
         rig.writeCapacity(bytes);

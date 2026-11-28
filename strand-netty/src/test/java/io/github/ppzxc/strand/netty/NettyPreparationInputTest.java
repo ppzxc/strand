@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.Resource;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -17,14 +19,15 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyPreparationInputTest {
     private static final int HELLO = 0x0001;
     private static final int PING = 0x0002;
     private static final int CLOSE = 0x0003;
-    private static final int RESET = 0x0004;
     private static final int AUTH = 0x0005;
     private static final int ACK = 0x01;
     private static final int PROTOCOL_ERROR = 1;
@@ -105,8 +108,8 @@ class NettyPreparationInputTest {
         byte[] readUntil(final int type, final int flags) throws IOException {
             while (true) {
                 final byte[] frame = readFrame();
-                if (frame == null) {
-                    return null;
+                if (frame.length == 0) {
+                    return frame;
                 }
                 final int gotType = ((frame[4] & 0xFF) << 8) | (frame[5] & 0xFF);
                 if (gotType == type && (frame[6] & 0xFF) == flags) {
@@ -119,8 +122,8 @@ class NettyPreparationInputTest {
             final byte[] head = new byte[4];
             try {
                 in.readFully(head);
-            } catch (java.io.EOFException e) {
-                return null;
+            } catch (EOFException e) {
+                return new byte[0];
             }
             final int length =
                     ((head[0] & 0xFF) << 24) | ((head[1] & 0xFF) << 16) | ((head[2] & 0xFF) << 8) | (head[3] & 0xFF);
@@ -176,8 +179,8 @@ class NettyPreparationInputTest {
             final byte[] ack = peer.readUntil(PING, ACK);
             peer.write(frame(0x0100, 0, 1, new byte[0]));
 
-            assertThat(ack).isNotNull();
-            assertThat(java.util.Arrays.copyOfRange(ack, 20, 28)).containsExactly(pingPayload);
+            assertThat(ack).isNotEmpty();
+            assertThat(Arrays.copyOfRange(ack, 20, 28)).containsExactly(pingPayload);
             assertThat(blocked.handled.await(300, TimeUnit.MILLISECONDS)).isFalse();
             assertThat(blocked.failures.poll(300, TimeUnit.MILLISECONDS)).isNull();
             assertThat(blocked.server
@@ -201,7 +204,7 @@ class NettyPreparationInputTest {
             peer.write(frame(AUTH, 0, 0, new byte[] {1, 'X'}));
             final byte[] close = peer.readUntil(CLOSE, 0);
 
-            assertThat(close).isNotNull();
+            assertThat(close).isNotEmpty();
             assertThat(close[23] & 0xFF).isEqualTo(PROTOCOL_ERROR);
             final PreparationFailure failure = blocked.failures.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
             assertThat(failure).isNotNull();

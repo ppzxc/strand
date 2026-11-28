@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
 import io.github.ppzxc.strand.core.internal.Event;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -10,7 +11,9 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class PeerLink implements AutoCloseable {
     private final Endpoint peer;
     private final Socket socket;
@@ -32,7 +35,8 @@ final class PeerLink implements AutoCloseable {
             for (; ; ) {
                 final int count = in.read(buffer);
                 if (count < 0) {
-                    break;
+                    ended = true;
+                    return;
                 }
                 final byte[] chunk = new byte[count];
                 System.arraycopy(buffer, 0, chunk, 0, count);
@@ -42,8 +46,8 @@ final class PeerLink implements AutoCloseable {
                 }
             }
         } catch (IOException e) {
+            ended = true;
         }
-        ended = true;
     }
 
     synchronized void run(final Consumer<Endpoint> action) {
@@ -53,7 +57,7 @@ final class PeerLink implements AutoCloseable {
 
     synchronized byte[] runDetached(final Consumer<Endpoint> action) {
         action.accept(peer);
-        final java.io.ByteArrayOutputStream collected = new java.io.ByteArrayOutputStream();
+        final ByteArrayOutputStream collected = new ByteArrayOutputStream();
         for (EndpointOutput output = peer.nextOutput(); output != null; output = peer.nextOutput()) {
             collected.write(output.bytes(), 0, output.length());
             peer.outputProgress(output.id(), output.length());
@@ -110,7 +114,8 @@ final class PeerLink implements AutoCloseable {
     void disconnect() {
         try {
             socket.close();
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            ended = true;
         }
     }
 

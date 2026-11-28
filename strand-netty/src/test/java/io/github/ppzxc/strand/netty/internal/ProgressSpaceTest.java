@@ -8,8 +8,10 @@ import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import javax.net.ssl.SSLContext;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ProgressSpaceTest {
 
     private static final long MAX_FRAME = 65_536;

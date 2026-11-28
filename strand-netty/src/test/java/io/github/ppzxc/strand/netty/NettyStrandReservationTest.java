@@ -14,6 +14,7 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Status;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -21,14 +22,18 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import org.assertj.core.api.Assertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyStrandReservationTest {
 
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
@@ -348,9 +353,9 @@ class NettyStrandReservationTest {
         connection.request(Request.of(TYPE, bytes("q")));
         final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> request.respond(256, new byte[0]))
+        Assertions.assertThatThrownBy(() -> request.respond(256, new byte[0]))
                 .isInstanceOf(IllegalArgumentException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> request.respond(-1, new byte[0]))
+        Assertions.assertThatThrownBy(() -> request.respond(-1, new byte[0]))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -583,10 +588,14 @@ class NettyStrandReservationTest {
                 AppFixture.cf(client.connect(AppFixture.loopback(listener)));
         awaitTrue(() -> app.resourceUsage(Resource.PREPARING_CONNECTIONS).current() == 1);
 
-        AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+        final CompletableFuture<NettyStrandConnection> second =
+                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
         final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
 
         assertThat(failure).isNotNull();
+        Assertions.assertThatThrownBy(() -> second.get(15, TimeUnit.SECONDS))
+                .isInstanceOf(ExecutionException.class)
+                .hasCauseInstanceOf(PreparationFailedException.class);
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         assertThat(((ResourceExhaustedException) failure.cause()).resource()).isEqualTo(Resource.PREPARING_CONNECTIONS);
         hold.countDown();
@@ -608,10 +617,14 @@ class NettyStrandReservationTest {
         final NettyStrandClient client = clientFixture.clientBuilder().build();
         final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
 
-        AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+        final CompletableFuture<NettyStrandConnection> second =
+                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
         final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
 
         assertThat(failure).isNotNull();
+        Assertions.assertThatThrownBy(() -> second.get(15, TimeUnit.SECONDS))
+                .isInstanceOf(ExecutionException.class)
+                .hasCauseInstanceOf(PreparationFailedException.class);
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         assertThat(((ResourceExhaustedException) failure.cause()).resource()).isEqualTo(Resource.FRAME_ASSEMBLY_BYTES);
         assertThat(app.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isEqualTo(1);
@@ -631,7 +644,7 @@ class NettyStrandReservationTest {
         final CompletableFuture<NettyStrandConnection> second =
                 AppFixture.cf(client.connect(AppFixture.loopback(listener)));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> second.get(15, TimeUnit.SECONDS))
+        Assertions.assertThatThrownBy(() -> second.get(15, TimeUnit.SECONDS))
                 .hasRootCauseInstanceOf(ResourceExhaustedException.class);
         first.abort();
     }
@@ -665,9 +678,8 @@ class NettyStrandReservationTest {
         final Listener listener = listen(server);
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        final NettyStrandConnection connection =
-                AppFixture.get(client.connect(java.net.InetSocketAddress.createUnresolved(
-                        "localhost", ((java.net.InetSocketAddress) listener.localAddress()).getPort())));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(InetSocketAddress.createUnresolved(
+                "localhost", ((InetSocketAddress) listener.localAddress()).getPort())));
 
         assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).highWater()).isEqualTo(1);
         assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).current()).isZero();
@@ -692,8 +704,11 @@ class NettyStrandReservationTest {
             try {
                 attempt.get(15, TimeUnit.SECONDS).abort();
                 return false;
-            } catch (java.util.concurrent.ExecutionException e) {
+            } catch (ExecutionException e) {
                 return e.getCause() instanceof PreparationFailedException;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
             } catch (Exception e) {
                 throw new AssertionError(e);
             }

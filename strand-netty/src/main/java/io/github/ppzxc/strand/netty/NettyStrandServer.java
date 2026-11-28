@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -21,8 +22,11 @@ import java.net.SocketAddress;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/// Accepts Strand connections over Netty transports.
+@NullMarked
 public final class NettyStrandServer {
     private final CommonSettings.Common common;
     private final CredentialVerifier verifier;
@@ -50,6 +54,7 @@ public final class NettyStrandServer {
         return new Builder();
     }
 
+    /// Builds a configured NettyStrandServer.
     public static final class Builder extends CommonSettings<Builder> {
         private @Nullable CredentialVerifier verifier;
         private @Nullable RequestHandler handler;
@@ -106,7 +111,14 @@ public final class NettyStrandServer {
         return listen(address, Transport.tcp());
     }
 
+    /// Starts listening at an address with the selected transport.
     @SuppressWarnings("FutureReturnValueIgnored")
+    @PolicyException(
+            rule = "FutureReturnValueIgnored",
+            reason =
+                    "Registration and bind completion are handled by their listeners, which settle the returned promise.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public Future<Listener> listen(final SocketAddress address, final Transport transport) {
         Objects.requireNonNull(address, "address");
         Objects.requireNonNull(transport, "transport");
@@ -239,6 +251,12 @@ public final class NettyStrandServer {
     }
 
     @SuppressWarnings("EmptyCatch")
+    @PolicyException(
+            rule = "EmptyCatch",
+            reason =
+                    "A rejected application executor cannot deliver the best-effort connection failure callback; channel cleanup is independent.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void report(final PreparationFailure failure) {
         try {
             common.executor.execute(() -> deliver(failure));
@@ -247,6 +265,11 @@ public final class NettyStrandServer {
     }
 
     @SuppressWarnings("EmptyCatch")
+    @PolicyException(
+            rule = "EmptyCatch",
+            reason = "Exceptions from the user failure callback must not escape onto the connection event loop.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void deliver(final PreparationFailure failure) {
         final Consumer<PreparationFailure> listener = failureListener;
         if (listener == null) {
@@ -258,23 +281,28 @@ public final class NettyStrandServer {
         }
     }
 
+    /// Returns prepared handlers not yet claimed or released.
     public List<UnreleasedHandler> unreleasedHandlers() {
         return unreleased.snapshot();
     }
 
+    /// Returns usage for an owner-scoped resource.
     public ResourceUsage resourceUsage(final Resource resource) {
         return common.owner.usage(resource);
     }
 
-    public Future<Void> shutdown() {
+    /// Stops this server and closes its connections.
+    public Future<@Nullable Void> shutdown() {
         return lifecycle.shutdown();
     }
 
+    /// Returns the final outcome of this server shutdown.
     public Result<ShutdownResult> shutdownResult() {
         return lifecycle.result();
     }
 
-    public Future<Void> resourcesTerminated() {
+    /// Returns a future completed after server resources are released.
+    public Future<@Nullable Void> resourcesTerminated() {
         return lifecycle.terminated();
     }
 }

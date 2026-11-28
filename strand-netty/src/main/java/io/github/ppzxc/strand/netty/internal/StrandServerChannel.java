@@ -5,7 +5,10 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import java.io.IOException;
 import java.nio.channels.SocketChannel;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 
+/// Adapts a Netty server socket to the Strand listener.
+@NullMarked
 public final class StrandServerChannel extends NioServerSocketChannel {
     @Override
     @SuppressWarnings("THROWS_METHOD_THROWS_RUNTIMEEXCEPTION")

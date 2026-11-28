@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
@@ -36,9 +37,13 @@ import io.netty.util.ReferenceCountUtil;
 import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayDeque;
+import java.util.Objects;
 import java.util.function.Supplier;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/// Encodes and decodes WebSocket transport messages.
+@NullMarked
 public final class WebSocketWire implements MessageWire {
     public static final String SUBPROTOCOL = "strand";
 
@@ -94,6 +99,11 @@ public final class WebSocketWire implements MessageWire {
         return wire;
     }
 
+    @Override
+    public boolean established() {
+        return established;
+    }
+
     private static WebSocket13FrameDecoder frameDecoder(final boolean client, final int maxMessageBytes) {
         return new WebSocket13FrameDecoder(WebSocketDecoderConfig.newBuilder()
                 .expectMaskedFrames(!client)
@@ -106,6 +116,12 @@ public final class WebSocketWire implements MessageWire {
 
     @Override
     @SuppressWarnings("FutureReturnValueIgnored")
+    @PolicyException(
+            rule = "FutureReturnValueIgnored",
+            reason =
+                    "The client handshaker's future is completed through inbound handshake events handled by this wire.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public void start() throws IOException {
         final WebSocketClientHandshaker handshaker = clientHandshaker;
         if (handshaker == null) {
@@ -126,7 +142,7 @@ public final class WebSocketWire implements MessageWire {
         final boolean wasEstablished = established;
         try {
             handshake.writeInbound(Unpooled.wrappedBuffer(bytes));
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             if (!established && upgradeFailure == null) {
                 upgradeFailure = new WireUpgradeException("업그레이드 중 입력을 해석하지 못했다", 0, e);
             } else if (established) {
@@ -144,11 +160,6 @@ public final class WebSocketWire implements MessageWire {
             broken = true;
             throw new WireUpgradeException("업그레이드를 마치기 전에 통로가 닫혔다", 0);
         }
-    }
-
-    @Override
-    public boolean established() {
-        return established;
     }
 
     @Override
@@ -316,7 +327,7 @@ public final class WebSocketWire implements MessageWire {
         }
 
         private static boolean isUpgrade(final FullHttpRequest request) {
-            return HttpMethod.GET.equals(request.method())
+            return Objects.equals(request.method(), HttpMethod.GET)
                     && request.headers().containsValue(HttpHeaderNames.CONNECTION, HttpHeaderValues.UPGRADE, true)
                     && request.headers().containsValue(HttpHeaderNames.UPGRADE, HttpHeaderValues.WEBSOCKET, true);
         }
@@ -327,7 +338,7 @@ public final class WebSocketWire implements MessageWire {
                 while (from <= header.length()) {
                     final int comma = header.indexOf(',', from);
                     final int to = comma < 0 ? header.length() : comma;
-                    if (SUBPROTOCOL.equals(header.substring(from, to).trim())) {
+                    if (header.substring(from, to).trim().equals(SUBPROTOCOL)) {
                         return true;
                     }
                     from = to + 1;
@@ -393,7 +404,7 @@ public final class WebSocketWire implements MessageWire {
             final WebSocketWire self = wire.get();
             try {
                 handshaker.finishHandshake(ctx.channel(), response);
-                if (!SUBPROTOCOL.equals(handshaker.actualSubprotocol())) {
+                if (!Objects.equals(handshaker.actualSubprotocol(), SUBPROTOCOL)) {
                     self.upgradeFailure = new WireUpgradeException(
                             "서버가 하위 프로토콜 " + SUBPROTOCOL + "을(를) 선택하지 않았다",
                             response.status().code());

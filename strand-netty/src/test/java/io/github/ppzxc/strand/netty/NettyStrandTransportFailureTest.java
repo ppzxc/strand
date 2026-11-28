@@ -16,11 +16,14 @@ import java.net.Socket;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyStrandTransportFailureTest {
-    private AppFixture fixture;
+    private @Nullable AppFixture fixture;
 
     @AfterEach
     void cleanUp() {

@@ -11,17 +11,20 @@ import io.github.ppzxc.strand.core.internal.Event;
 import java.io.EOFException;
 import java.io.IOException;
 import java.time.Duration;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyEngineConnectionEndTest {
     private static final byte[] BODY = new byte[20];
     private static final long FINISH_MS = 100;
 
-    private NettyEngineRig rig;
+    private @Nullable NettyEngineRig rig;
 
     @AfterEach
-    void tearDown() {
+    void tearDown() throws IOException {
         if (rig != null) {
             rig.close();
         }

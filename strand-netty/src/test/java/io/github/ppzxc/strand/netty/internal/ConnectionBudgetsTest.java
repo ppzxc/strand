@@ -6,8 +6,11 @@ import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
+import org.assertj.core.api.Assertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ConnectionBudgetsTest {
 
     static ResourceLimits limits(final long connectionCount, final long ownerCount) {
@@ -101,11 +104,11 @@ class ConnectionBudgetsTest {
         final OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
         final ConnectionBudgets connection = owner.newConnection(limits(2, 3));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> owner.tryReserve(Resource.PEER_FRAME_SIZE, 1))
+        Assertions.assertThatThrownBy(() -> owner.tryReserve(Resource.PEER_FRAME_SIZE, 1))
                 .isInstanceOf(IllegalArgumentException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> connection.usage(Resource.PREPARING_CONNECTIONS))
+        Assertions.assertThatThrownBy(() -> connection.usage(Resource.PREPARING_CONNECTIONS))
                 .isInstanceOf(IllegalArgumentException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> connection.tryReserve(Resource.TOTAL_CONNECTIONS, 1))
+        Assertions.assertThatThrownBy(() -> connection.tryReserve(Resource.TOTAL_CONNECTIONS, 1))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

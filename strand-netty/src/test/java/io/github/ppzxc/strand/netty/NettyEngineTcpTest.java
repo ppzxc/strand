@@ -11,13 +11,16 @@ import java.io.EOFException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyEngineTcpTest {
     private static final byte[] SMALL = new byte[10];
 
-    private NettyRealRig rig;
+    private @Nullable NettyRealRig rig;
 
     @AfterEach
     void tearDown() {

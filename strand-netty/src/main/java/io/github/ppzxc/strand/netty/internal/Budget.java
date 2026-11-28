@@ -3,7 +3,9 @@ package io.github.ppzxc.strand.netty.internal;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class Budget {
     private final Resource resource;
     private final long limit;

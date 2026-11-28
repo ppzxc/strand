@@ -5,8 +5,12 @@ import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
+import io.github.ppzxc.strand.core.internal.Status;
 import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 
+/// Represents a request received by a Netty server.
+@NullMarked
 public final class IncomingRequest {
     private final ConnectionEngine engine;
     private final NettyStrandConnection connection;
@@ -49,13 +53,15 @@ public final class IncomingRequest {
         return connection;
     }
 
+    /// Responds to this request with the supplied status and body.
     public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
-        if (!io.github.ppzxc.strand.core.internal.Status.isValid(status)) {
+        if (!Status.isValid(status)) {
             throw new IllegalArgumentException("status는 0~16이어야 한다: " + status);
         }
         return engine.respond(this, status, Objects.requireNonNull(body, "body"));
     }
 
+    /// Returns the result that completes when this request ends.
     public Result<RequestEnd> ended() {
         return ended;
     }
