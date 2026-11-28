@@ -1,7 +1,9 @@
 package io.github.ppzxc.strand.conformance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,15 @@ class RequirementIndexTest {
             kinds.add(problem.kind().name());
         }
         return kinds;
+    }
+
+    @Test
+    void repositoryRootRejectsASpecificationPathWithoutAParent() {
+        assertThatThrownBy(() -> RequirementIndex.repositoryRoot(Paths.get(System.getProperty("file.separator"))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("docs/specification/")
+                .hasMessageContaining(
+                        Paths.get(System.getProperty("file.separator")).toString());
     }
 
     @Test

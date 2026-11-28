@@ -1575,7 +1575,6 @@ Error Prone	strand-conformance	test	FieldMissingNullable	strand-conformance/src/
 Error Prone	strand-conformance	test	Varifier	strand-conformance/src/test/java/io/github/ppzxc/strand/conformance/RequirementIndex.java	423	Consider using `var` here to avoid boilerplate.
 Error Prone	strand-conformance	test	Varifier	strand-conformance/src/test/java/io/github/ppzxc/strand/conformance/RequirementIndex.java	424	Consider using `var` here to avoid boilerplate.
 Error Prone	strand-conformance	test	Varifier	strand-conformance/src/test/java/io/github/ppzxc/strand/conformance/RequirementIndex.java	428	Consider using `var` here to avoid boilerplate.
-Error Prone	strand-conformance	test	AddNullMarkedToClass	strand-conformance/src/test/java/io/github/ppzxc/strand/conformance/RequirementIndexTest.java	9	Apply @NullMarked to this class
 Error Prone	strand-integration-test	test	try	strand-integration-test/src/test/java/io/github/ppzxc/strand/integration/netty/CoreTcpDeliveryTest.java	19	auto-closeable resource TcpFixture has a member method close() that could throw InterruptedException
 Error Prone	strand-integration-test	test	try	strand-integration-test/src/test/java/io/github/ppzxc/strand/integration/netty/CoreTcpDeliveryTest.java	44	auto-closeable resource TcpFixture has a member method close() that could throw InterruptedException
 Error Prone	strand-integration-test	test	try	strand-integration-test/src/test/java/io/github/ppzxc/strand/integration/netty/CoreTcpDeliveryTest.java	72	auto-closeable resource TcpFixture has a member method close() that could throw InterruptedException
@@ -3368,3 +3367,4 @@ Error Prone	strand-netty	test	UnnecessarilyFullyQualified	strand-netty/src/test/
 Error Prone	strand-netty	test	Varifier	strand-netty/src/test/java/io/github/ppzxc/strand/netty/internal/TlsEnginesTest.java	63	Consider using `var` here to avoid boilerplate.
 Error Prone	strand-netty	test	AddNullMarkedToClass	strand-netty/src/test/java/io/github/ppzxc/strand/netty/internal/TlsPipeTest.java	16	Apply @NullMarked to this class
 Error Prone	strand-netty	test	Varifier	strand-netty/src/test/java/io/github/ppzxc/strand/netty/internal/TlsPipeTest.java	211	Consider using `var` here to avoid boilerplate.
+Error Prone	strand-conformance	test	AddNullMarkedToClass	strand-conformance/src/test/java/io/github/ppzxc/strand/conformance/RequirementIndexTest.java	11	Apply @NullMarked to this class

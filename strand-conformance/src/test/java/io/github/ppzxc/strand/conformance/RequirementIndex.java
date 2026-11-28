@@ -167,9 +167,14 @@ final class RequirementIndex {
     }
 
     static Path repositoryRoot() {
-        Path docs = specificationFile().getParent().getParent();
+        return repositoryRoot(specificationFile());
+    }
+
+    static Path repositoryRoot(final Path specification) {
+        final Path parent = specification.getParent();
+        final Path docs = parent == null ? null : parent.getParent();
         if (docs == null || !"docs".equals(String.valueOf(docs.getFileName()))) {
-            throw new IllegalStateException("규격 문서가 docs/specification/ 아래에 있지 않다: " + specificationFile());
+            throw new IllegalStateException("규격 문서가 docs/specification/ 아래에 있지 않다: " + specification);
         }
         return docs.getParent();
     }
