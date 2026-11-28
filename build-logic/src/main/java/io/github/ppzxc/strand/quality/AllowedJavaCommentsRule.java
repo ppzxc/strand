@@ -14,14 +14,14 @@ import net.sourceforge.pmd.reporting.RuleContext;
 
 public final class AllowedJavaCommentsRule extends AbstractJavaRule {
     @Override
-    public Object visit(ASTCompilationUnit compilationUnit, Object data) {
-        List<JavaComment> comments = compilationUnit.getComments();
+    public Object visit(final ASTCompilationUnit compilationUnit, final Object data) {
+        final List<JavaComment> comments = compilationUnit.getComments();
         for (int index = 0; index < comments.size(); index++) {
-            JavaComment comment = comments.get(index);
+            final JavaComment comment = comments.get(index);
             if (allowed(comment, index, compilationUnit)) {
                 continue;
             }
-            RuleContext context = (RuleContext) data;
+            final RuleContext context = (RuleContext) data;
             context.addViolationWithPosition(
                     comment,
                     compilationUnit.getAstInfo(),
@@ -31,9 +31,9 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
         return super.visit(compilationUnit, data);
     }
 
-    private static boolean allowed(JavaComment comment, int index, ASTCompilationUnit root) {
+    private static boolean allowed(final JavaComment comment, final int index, final ASTCompilationUnit root) {
         if (comment instanceof JavadocComment) {
-            JavadocCommentOwner owner = ((JavadocComment) comment).getOwner();
+            final JavadocCommentOwner owner = ((JavadocComment) comment).getOwner();
             if (owner == null) {
                 return false;
             }
@@ -49,15 +49,15 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
         return index == 0 && isLeadingLicense(comment, root);
     }
 
-    private static boolean isVisibleDeclaration(JavadocCommentOwner owner) {
+    private static boolean isVisibleDeclaration(final JavadocCommentOwner owner) {
         if (owner instanceof ModifierOwner) {
-            ModifierOwner.Visibility visibility = ((ModifierOwner) owner).getVisibility();
+            final ModifierOwner.Visibility visibility = ((ModifierOwner) owner).getVisibility();
             return visibility == ModifierOwner.Visibility.V_PUBLIC
                     || visibility == ModifierOwner.Visibility.V_PROTECTED;
         }
         if (owner instanceof ASTFieldDeclaration) {
-            ASTFieldDeclaration field = (ASTFieldDeclaration) owner;
-            net.sourceforge.pmd.lang.java.ast.ASTModifierList modifiers =
+            final ASTFieldDeclaration field = (ASTFieldDeclaration) owner;
+            final net.sourceforge.pmd.lang.java.ast.ASTModifierList modifiers =
                     field.firstChild(net.sourceforge.pmd.lang.java.ast.ASTModifierList.class);
             return modifiers != null
                             && (modifiers.hasAny(net.sourceforge.pmd.lang.java.ast.JModifier.PUBLIC)
@@ -69,14 +69,14 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
         return owner instanceof ASTTypeDeclaration;
     }
 
-    private static boolean allEnclosingTypesVisible(Node node) {
+    private static boolean allEnclosingTypesVisible(final Node node) {
         ASTTypeDeclaration type = node instanceof ASTTypeDeclaration
                 ? (ASTTypeDeclaration) node
                 : node instanceof net.sourceforge.pmd.lang.java.ast.JavaNode
                         ? ((net.sourceforge.pmd.lang.java.ast.JavaNode) node).getEnclosingType()
                         : null;
         while (type != null) {
-            ModifierOwner.Visibility visibility = type.getVisibility();
+            final ModifierOwner.Visibility visibility = type.getVisibility();
             if (visibility != ModifierOwner.Visibility.V_PUBLIC && visibility != ModifierOwner.Visibility.V_PROTECTED) {
                 return false;
             }
@@ -85,7 +85,7 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
         return true;
     }
 
-    private static boolean isLeadingLicense(JavaComment comment, ASTCompilationUnit root) {
+    private static boolean isLeadingLicense(final JavaComment comment, final ASTCompilationUnit root) {
         if (!root.getAstInfo()
                 .getTextDocument()
                 .getText()
@@ -94,7 +94,7 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
                 .isBlank()) {
             return false;
         }
-        String text = comment.getText().toString().toLowerCase(java.util.Locale.ROOT);
+        final String text = comment.getText().toString().toLowerCase(java.util.Locale.ROOT);
         return text.contains("copyright")
                 || text.contains("license")
                 || text.contains("spdx-license-identifier")

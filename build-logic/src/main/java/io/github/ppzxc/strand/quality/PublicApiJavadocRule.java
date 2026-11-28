@@ -14,13 +14,14 @@ import net.sourceforge.pmd.reporting.RuleContext;
 
 public final class PublicApiJavadocRule extends AbstractJavaRule {
     @Override
-    public Object visit(ASTCompilationUnit compilationUnit, Object data) {
-        String path = compilationUnit.getAstInfo().getTextDocument().getFileId().getOriginalPath();
+    public Object visit(final ASTCompilationUnit compilationUnit, final Object data) {
+        final String path =
+                compilationUnit.getAstInfo().getTextDocument().getFileId().getOriginalPath();
         if (!isPublishedSource(path) || compilationUnit.getPackageName().contains(".internal")) {
             return super.visit(compilationUnit, data);
         }
 
-        List<JavadocCommentOwner> declarations = new java.util.ArrayList<>();
+        final List<JavadocCommentOwner> declarations = new java.util.ArrayList<>();
         declarations.addAll(
                 compilationUnit.descendants(ASTTypeDeclaration.class).toList());
         declarations.addAll(
@@ -29,8 +30,8 @@ public final class PublicApiJavadocRule extends AbstractJavaRule {
                 compilationUnit.descendants(ASTConstructorDeclaration.class).toList());
         declarations.addAll(
                 compilationUnit.descendants(ASTFieldDeclaration.class).toList());
-        RuleContext context = (RuleContext) data;
-        for (JavadocCommentOwner declaration : declarations) {
+        final RuleContext context = (RuleContext) data;
+        for (final JavadocCommentOwner declaration : declarations) {
             if (isExposed(declaration) && declaration.getJavadocComment() == null) {
                 context.addViolationWithMessage((Node) declaration, "Public API declaration requires Javadoc.");
             }
@@ -38,7 +39,7 @@ public final class PublicApiJavadocRule extends AbstractJavaRule {
         return super.visit(compilationUnit, data);
     }
 
-    private static boolean isPublishedSource(String path) {
+    private static boolean isPublishedSource(final String path) {
         return (path.contains("strand-api/src/main/java/")
                         || path.contains("strand-core/src/main/java/")
                         || path.contains("strand-nio/src/main/java/")
@@ -46,20 +47,20 @@ public final class PublicApiJavadocRule extends AbstractJavaRule {
                 && path.contains("src/main/java/");
     }
 
-    private static boolean isExposed(JavadocCommentOwner declaration) {
+    private static boolean isExposed(final JavadocCommentOwner declaration) {
         if (declaration instanceof ASTTypeDeclaration) {
-            ASTTypeDeclaration type = (ASTTypeDeclaration) declaration;
+            final ASTTypeDeclaration type = (ASTTypeDeclaration) declaration;
             return visible(type) && allEnclosingTypesVisible(type.getEnclosingType());
         }
         if (declaration instanceof ModifierOwner) {
-            ModifierOwner owner = (ModifierOwner) declaration;
+            final ModifierOwner owner = (ModifierOwner) declaration;
             return visible(owner)
                     && allEnclosingTypesVisible(
                             ((net.sourceforge.pmd.lang.java.ast.JavaNode) owner).getEnclosingType());
         }
         if (declaration instanceof ASTFieldDeclaration) {
-            ASTFieldDeclaration field = (ASTFieldDeclaration) declaration;
-            net.sourceforge.pmd.lang.java.ast.ASTModifierList modifiers =
+            final ASTFieldDeclaration field = (ASTFieldDeclaration) declaration;
+            final net.sourceforge.pmd.lang.java.ast.ASTModifierList modifiers =
                     field.firstChild(net.sourceforge.pmd.lang.java.ast.ASTModifierList.class);
             return ((modifiers != null
                                     && (modifiers.hasAny(net.sourceforge.pmd.lang.java.ast.JModifier.PUBLIC)
@@ -72,8 +73,8 @@ public final class PublicApiJavadocRule extends AbstractJavaRule {
         return false;
     }
 
-    private static boolean visible(ModifierOwner owner) {
-        ModifierOwner.Visibility visibility = owner.getVisibility();
+    private static boolean visible(final ModifierOwner owner) {
+        final ModifierOwner.Visibility visibility = owner.getVisibility();
         return visibility == ModifierOwner.Visibility.V_PUBLIC || visibility == ModifierOwner.Visibility.V_PROTECTED;
     }
 

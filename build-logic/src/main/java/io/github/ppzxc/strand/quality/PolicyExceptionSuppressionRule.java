@@ -22,8 +22,8 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
     private static final String SUPPRESS_WARNINGS = "SuppressWarnings";
 
     @Override
-    public Object visit(ASTCompilationUnit compilationUnit, Object data) {
-        Set<ASTBodyDeclaration> declarations = compilationUnit
+    public Object visit(final ASTCompilationUnit compilationUnit, final Object data) {
+        final Set<ASTBodyDeclaration> declarations = compilationUnit
                 .descendants(ASTAnnotation.class)
                 .toStream()
                 .filter(annotation -> isSuppression(annotation)
@@ -33,25 +33,25 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
                 .filter(declaration -> declaration != null)
                 .collect(Collectors.toSet());
 
-        for (ASTBodyDeclaration declaration : declarations) {
+        for (final ASTBodyDeclaration declaration : declarations) {
             checkDeclaration(declaration, (RuleContext) data);
         }
         return super.visit(compilationUnit, data);
     }
 
-    private static void checkDeclaration(ASTBodyDeclaration declaration, RuleContext context) {
-        List<ASTAnnotation> annotations =
+    private static void checkDeclaration(final ASTBodyDeclaration declaration, final RuleContext context) {
+        final List<ASTAnnotation> annotations =
                 declaration.descendants(ASTAnnotation.class).toList();
-        Map<String, Integer> suppressions = new HashMap<>();
-        Map<String, Integer> exceptions = new HashMap<>();
+        final Map<String, Integer> suppressions = new HashMap<>();
+        final Map<String, Integer> exceptions = new HashMap<>();
         boolean invalidException = false;
 
-        for (ASTAnnotation annotation : annotations) {
+        for (final ASTAnnotation annotation : annotations) {
             if (enclosingDeclaration(annotation) != declaration) {
                 continue;
             }
             if (isSuppression(annotation)) {
-                for (ASTMemberValue value : annotation.getFlatValue("value")) {
+                for (final ASTMemberValue value : annotation.getFlatValue("value")) {
                     if (value instanceof ASTStringLiteral) {
                         increment(suppressions, ((ASTStringLiteral) value).getConstValue());
                     } else {
@@ -59,10 +59,10 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
                     }
                 }
             } else if (annotation.getSimpleName().equals(POLICY_EXCEPTION)) {
-                String rule = stringAttribute(annotation, "rule");
-                String reason = stringAttribute(annotation, "reason");
-                String approvedBy = stringAttribute(annotation, "approvedBy");
-                String reviewBy = stringAttribute(annotation, "reviewBy");
+                final String rule = stringAttribute(annotation, "rule");
+                final String reason = stringAttribute(annotation, "reason");
+                final String approvedBy = stringAttribute(annotation, "approvedBy");
+                final String reviewBy = stringAttribute(annotation, "reviewBy");
                 if (rule == null
                         || reason == null
                         || reason.trim().isEmpty()
@@ -93,15 +93,15 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
     }
 
     private static void reportDifference(
-            ASTBodyDeclaration declaration,
-            RuleContext context,
-            Map<String, Integer> actual,
-            Map<String, Integer> expected,
-            boolean missingException) {
-        for (Map.Entry<String, Integer> entry : actual.entrySet()) {
-            int difference = entry.getValue() - expected.getOrDefault(entry.getKey(), 0);
+            final ASTBodyDeclaration declaration,
+            final RuleContext context,
+            final Map<String, Integer> actual,
+            final Map<String, Integer> expected,
+            final boolean missingException) {
+        for (final Map.Entry<String, Integer> entry : actual.entrySet()) {
+            final int difference = entry.getValue() - expected.getOrDefault(entry.getKey(), 0);
             for (int index = 0; index < difference; index++) {
-                String message = missingException
+                final String message = missingException
                         ? "Missing @PolicyException for rule '" + entry.getKey() + "'"
                         : "Unused @PolicyException for rule '" + entry.getKey() + "'";
                 context.addViolationWithMessage(declaration, message);
@@ -109,7 +109,7 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
         }
     }
 
-    private static ASTBodyDeclaration enclosingDeclaration(ASTAnnotation annotation) {
+    private static ASTBodyDeclaration enclosingDeclaration(final ASTAnnotation annotation) {
         Node parent = annotation.getParent();
         while (parent != null && !(parent instanceof ASTBodyDeclaration)) {
             parent = parent.getParent();
@@ -117,17 +117,17 @@ public final class PolicyExceptionSuppressionRule extends AbstractJavaRule {
         return (ASTBodyDeclaration) parent;
     }
 
-    private static boolean isSuppression(ASTAnnotation annotation) {
+    private static boolean isSuppression(final ASTAnnotation annotation) {
         return annotation.getSimpleName().equals(SUPPRESS_WARNINGS)
                 || annotation.getSimpleName().equals(SUPPRESS_FB_WARNINGS);
     }
 
-    private static String stringAttribute(ASTAnnotation annotation, String name) {
-        ASTMemberValue value = annotation.getAttribute(name);
+    private static String stringAttribute(final ASTAnnotation annotation, final String name) {
+        final ASTMemberValue value = annotation.getAttribute(name);
         return value instanceof ASTStringLiteral ? ((ASTStringLiteral) value).getConstValue() : null;
     }
 
-    private static void increment(Map<String, Integer> values, String value) {
+    private static void increment(final Map<String, Integer> values, final String value) {
         values.put(value, values.getOrDefault(value, 0) + 1);
     }
 }

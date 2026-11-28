@@ -29,14 +29,14 @@ class NullnessImportRuleTest {
                         + "class Sample {}\n"));
     }
 
-    private static long violations(String source) {
+    private static long violations(final String source) {
         return report(source).getViolations().stream()
                 .filter(violation -> violation.getRule().getName().equals("NUL-002"))
                 .count();
     }
 
-    private static Report report(String source) {
-        PMDConfiguration configuration = new PMDConfiguration();
+    private static Report report(final String source) {
+        final PMDConfiguration configuration = new PMDConfiguration();
         try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
             pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("java-style-ruleset.xml"));
             pmd.files().addSourceFile(FileId.fromPathLikeString("Sample.java"), source);

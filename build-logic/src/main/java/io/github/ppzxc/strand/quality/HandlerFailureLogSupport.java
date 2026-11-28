@@ -10,13 +10,13 @@ import net.sourceforge.pmd.lang.java.ast.ASTMethodDeclaration;
 final class HandlerFailureLogSupport {
     private HandlerFailureLogSupport() {}
 
-    static boolean hasApprovedMessage(ASTMethodDeclaration method) {
-        ASTMethodCall loggerCall = loggerCall(method);
+    static boolean hasApprovedMessage(final ASTMethodDeclaration method) {
+        final ASTMethodCall loggerCall = loggerCall(method);
         if (loggerCall == null || loggerCall.getArguments().size() != 3) {
             return false;
         }
-        List<String> arguments = loggerCall.getArguments().toStream().toList(HandlerFailureLogSupport::source);
-        Set<String> calls = method.descendants(ASTMethodCall.class)
+        final List<String> arguments = loggerCall.getArguments().toStream().toList(HandlerFailureLogSupport::source);
+        final Set<String> calls = method.descendants(ASTMethodCall.class)
                 .toStream()
                 .map(ASTMethodCall::getMethodName)
                 .collect(Collectors.toSet());
@@ -26,17 +26,17 @@ final class HandlerFailureLogSupport {
                 && calls.containsAll(Set.of("log", "type"));
     }
 
-    static boolean hasSanitizedThrowable(ASTMethodDeclaration method) {
-        ASTMethodCall loggerCall = loggerCall(method);
+    static boolean hasSanitizedThrowable(final ASTMethodDeclaration method) {
+        final ASTMethodCall loggerCall = loggerCall(method);
         if (loggerCall == null || loggerCall.getArguments().size() != 3) {
             return false;
         }
-        List<String> arguments = loggerCall.getArguments().toStream().toList(HandlerFailureLogSupport::source);
+        final List<String> arguments = loggerCall.getArguments().toStream().toList(HandlerFailureLogSupport::source);
         return arguments.get(2).equals("sanitizedFailure(failure)");
     }
 
-    private static ASTMethodCall loggerCall(ASTMethodDeclaration method) {
-        List<ASTMethodCall> calls = method.descendants(ASTMethodCall.class)
+    private static ASTMethodCall loggerCall(final ASTMethodDeclaration method) {
+        final List<ASTMethodCall> calls = method.descendants(ASTMethodCall.class)
                 .filter(call -> call.getMethodName().equals("log")
                         && call.getQualifier() != null
                         && "LOGGER".equals(source(call.getQualifier())))
@@ -44,7 +44,7 @@ final class HandlerFailureLogSupport {
         return calls.size() == 1 ? calls.get(0) : null;
     }
 
-    private static String source(Node node) {
+    private static String source(final Node node) {
         return node.getTextDocument()
                 .sliceOriginalText(node.getTextRegion())
                 .toString()

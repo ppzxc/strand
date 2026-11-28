@@ -10,10 +10,10 @@ abstract class HandlerFailureLogRule extends AbstractJavaRule {
     protected abstract boolean isValid(ASTMethodDeclaration method);
 
     @Override
-    public Object visit(ASTCompilationUnit compilationUnit, Object data) {
-        RuleContext context = (RuleContext) data;
-        for (ASTMethodDeclaration method : compilationUnit.descendants(ASTMethodDeclaration.class)) {
-            ASTClassDeclaration owner =
+    public Object visit(final ASTCompilationUnit compilationUnit, final Object data) {
+        final RuleContext context = (RuleContext) data;
+        for (final ASTMethodDeclaration method : compilationUnit.descendants(ASTMethodDeclaration.class)) {
+            final ASTClassDeclaration owner =
                     method.ancestors(ASTClassDeclaration.class).first();
             if ("ConnectionEngine".equals(owner == null ? null : owner.getSimpleName())
                     && "diagnoseHandlerFailure".equals(method.getName())

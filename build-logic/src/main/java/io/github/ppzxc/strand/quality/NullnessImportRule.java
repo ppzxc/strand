@@ -21,11 +21,11 @@ public final class NullnessImportRule extends AbstractJavaRule {
             "UnknownNullability");
 
     @Override
-    public Object visit(ASTImportDeclaration declaration, Object data) {
-        String importedName = declaration.getImportedName();
-        String simpleName = declaration.getImportedSimpleName();
-        boolean jspecify = importedName.startsWith("org.jspecify.annotations.");
-        boolean knownNullnessType = simpleName != null && NULLNESS_ANNOTATIONS.contains(simpleName);
+    public Object visit(final ASTImportDeclaration declaration, final Object data) {
+        final String importedName = declaration.getImportedName();
+        final String simpleName = declaration.getImportedSimpleName();
+        final boolean jspecify = importedName.startsWith("org.jspecify.annotations.");
+        final boolean knownNullnessType = simpleName != null && NULLNESS_ANNOTATIONS.contains(simpleName);
 
         if (!jspecify && knownNullnessType) {
             ((RuleContext) data).addViolation(declaration);

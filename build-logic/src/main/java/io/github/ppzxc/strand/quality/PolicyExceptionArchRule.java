@@ -19,14 +19,14 @@ public final class PolicyExceptionArchRule {
 
     private PolicyExceptionArchRule() {}
 
-    public static void check(JavaClasses importedClasses, LocalDate today) {
+    public static void check(final JavaClasses importedClasses, final LocalDate today) {
         classes().should(notHaveExpiredExceptions(today)).check(importedClasses);
     }
 
-    private static ArchCondition<JavaClass> notHaveExpiredExceptions(LocalDate today) {
+    private static ArchCondition<JavaClass> notHaveExpiredExceptions(final LocalDate today) {
         return new ArchCondition<JavaClass>("not have expired @PolicyException annotations") {
             @Override
-            public void check(JavaClass item, ConditionEvents events) {
+            public void check(final JavaClass item, final ConditionEvents events) {
                 Stream.concat(
                                 Stream.of(item.getAnnotations()),
                                 Stream.concat(
@@ -41,22 +41,25 @@ public final class PolicyExceptionArchRule {
         };
     }
 
-    private static Stream<JavaAnnotation<?>> policyExceptions(JavaAnnotation<?> annotation) {
+    private static Stream<JavaAnnotation<?>> policyExceptions(final JavaAnnotation<?> annotation) {
         if (annotation.getRawType().getName().equals(EXCEPTION_NAME)) {
             return Stream.of(annotation);
         }
         if (annotation.getRawType().getName().equals(EXCEPTIONS_NAME)) {
-            Object values = annotation.get("value").get();
+            final Object values = annotation.get("value").get();
             return Arrays.stream((JavaAnnotation<?>[]) values);
         }
         return Stream.empty();
     }
 
     private static void checkReviewDate(
-            JavaClass item, JavaAnnotation<?> annotation, LocalDate today, ConditionEvents events) {
-        String reviewBy = annotation.get("reviewBy").get().toString();
-        LocalDate date = LocalDate.parse(reviewBy);
-        boolean expired = today.isAfter(date);
+            final JavaClass item,
+            final JavaAnnotation<?> annotation,
+            final LocalDate today,
+            final ConditionEvents events) {
+        final String reviewBy = annotation.get("reviewBy").get().toString();
+        final LocalDate date = LocalDate.parse(reviewBy);
+        final boolean expired = today.isAfter(date);
         events.add(new SimpleConditionEvent(
                 item, !expired, item.getName() + " has expired @PolicyException reviewBy=" + reviewBy));
     }

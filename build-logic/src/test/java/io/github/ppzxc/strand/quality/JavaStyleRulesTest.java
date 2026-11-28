@@ -90,12 +90,12 @@ class JavaStyleRulesTest {
         assertEquals(1, violations("Sample.java", "import static java.util.Collections.*;\nclass Sample {}\n"));
     }
 
-    private static int violations(String path, String source) {
+    private static int violations(final String path, final String source) {
         return report(path, source).getViolations().size();
     }
 
-    private static Report report(String path, String source) {
-        PMDConfiguration configuration = new PMDConfiguration();
+    private static Report report(final String path, final String source) {
+        final PMDConfiguration configuration = new PMDConfiguration();
         try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
             pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("java-style-ruleset.xml"));
             pmd.files().addSourceFile(FileId.fromPathLikeString(path), source);
