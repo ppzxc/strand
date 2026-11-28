@@ -111,7 +111,8 @@ public final class NettyStrandClient {
         if (transport.isWebSocket()) {
             WireFactory.requireCodec();
         }
-        if (!(Objects.requireNonNull(address, "address") instanceof InetSocketAddress)) {
+        Objects.requireNonNull(address, "address");
+        if (!(address instanceof InetSocketAddress)) {
             throw new IllegalArgumentException("TCP 주소(InetSocketAddress)여야 한다");
         }
         final InetSocketAddress target = (InetSocketAddress) address;
