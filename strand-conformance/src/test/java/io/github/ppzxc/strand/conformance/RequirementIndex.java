@@ -27,7 +27,7 @@ final class RequirementIndex {
         private final String text;
         private final boolean mandatory;
 
-        Keyword(String text, boolean mandatory) {
+        Keyword(final String text, final boolean mandatory) {
             this.text = text;
             this.mandatory = mandatory;
         }
@@ -36,8 +36,8 @@ final class RequirementIndex {
             return mandatory;
         }
 
-        static Keyword of(String text) {
-            for (Keyword keyword : values()) {
+        static Keyword of(final String text) {
+            for (final Keyword keyword : values()) {
                 if (keyword.text.equals(text)) {
                     return keyword;
                 }
@@ -66,7 +66,7 @@ final class RequirementIndex {
         private final String section;
         private final Keyword keyword;
 
-        Requirement(String id, String section, Keyword keyword) {
+        Requirement(final String id, final String section, final Keyword keyword) {
             this.id = id;
             this.section = section;
             this.keyword = keyword;
@@ -90,7 +90,7 @@ final class RequirementIndex {
         private final int line;
         private final String detail;
 
-        Problem(ProblemKind kind, int line, String detail) {
+        Problem(final ProblemKind kind, final int line, final String detail) {
             this.kind = kind;
             this.line = line;
             this.detail = detail;
@@ -136,8 +136,8 @@ final class RequirementIndex {
 
     private RequirementIndex() {}
 
-    static RequirementIndex parse(String markdown) {
-        RequirementIndex index = new RequirementIndex();
+    static RequirementIndex parse(final String markdown) {
+        final RequirementIndex index = new RequirementIndex();
         index.scan(markdown.split("\r?\n", -1));
         return index;
     }
@@ -147,17 +147,17 @@ final class RequirementIndex {
     private static final Map<Path, RequirementIndex> BY_FILE = new HashMap<>();
 
     static synchronized RequirementIndex ofSpecification() {
-        Path file = specificationFile();
+        final Path file = specificationFile();
         return BY_FILE.computeIfAbsent(file, RequirementIndex::readSpecification);
     }
 
     static Path specificationFile() {
-        String property = System.getProperty(SPEC_FILE_PROPERTY);
+        final String property = System.getProperty(SPEC_FILE_PROPERTY);
         if (property != null) {
             return Paths.get(property).toAbsolutePath().normalize();
         }
         for (Path dir = Paths.get("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
-            Path candidate =
+            final Path candidate =
                     dir.resolve("docs/specification/STRAND_SPECIFICATION.md").normalize();
             if (Files.exists(candidate)) {
                 return candidate;
@@ -179,7 +179,7 @@ final class RequirementIndex {
         return docs.getParent();
     }
 
-    private static RequirementIndex readSpecification(Path spec) {
+    private static RequirementIndex readSpecification(final Path spec) {
         try {
             return parse(new String(Files.readAllBytes(spec), StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -191,14 +191,14 @@ final class RequirementIndex {
         return Collections.unmodifiableCollection(requirements.values());
     }
 
-    Requirement requirement(String id) {
+    Requirement requirement(final String id) {
         return requirements.get(id);
     }
 
-    List<String> sectionsOf(String owner, List<String> ids) {
-        List<String> sections = new ArrayList<>();
-        for (String id : ids) {
-            Requirement found = requirements.get(id);
+    List<String> sectionsOf(final String owner, final List<String> ids) {
+        final List<String> sections = new ArrayList<>();
+        for (final String id : ids) {
+            final Requirement found = requirements.get(id);
             if (found == null) {
                 throw new AssertionError(owner + "의 요구사항 식별자가 규격에 없다: " + id);
             }
@@ -225,7 +225,7 @@ final class RequirementIndex {
         final boolean lead;
         final List<String> anchors = new ArrayList<>();
 
-        Bracket(Keyword keyword, boolean lead) {
+        Bracket(final Keyword keyword, final boolean lead) {
             this.keyword = keyword;
             this.lead = lead;
         }
@@ -233,11 +233,11 @@ final class RequirementIndex {
 
     private String section;
 
-    private void scan(String[] lines) {
+    private void scan(final String[] lines) {
         int i = 0;
         while (i < lines.length) {
-            String line = lines[i];
-            Matcher heading = HEADING.matcher(line);
+            final String line = lines[i];
+            final Matcher heading = HEADING.matcher(line);
             if (heading.find()) {
                 section = heading.group(1);
                 i++;
@@ -255,7 +255,7 @@ final class RequirementIndex {
         }
     }
 
-    private static int skipFence(String[] lines, int open) {
+    private static int skipFence(final String[] lines, final int open) {
         int i = open + 1;
         while (i < lines.length && !lines[i].startsWith("```")) {
             i++;
@@ -263,15 +263,15 @@ final class RequirementIndex {
         return Math.min(i + 1, lines.length);
     }
 
-    private int scanBlock(String[] lines, int index) {
-        Keyword lead = scanPlain(lines[index], index);
+    private int scanBlock(final String[] lines, final int index) {
+        final Keyword lead = scanPlain(lines[index], index);
         if (lead == null) {
             return index + 1;
         }
         return scanEnumeration(lines, index + 1, lead);
     }
 
-    private int scanEnumeration(String[] lines, int start, Keyword lead) {
+    private int scanEnumeration(final String[] lines, final int start, final Keyword lead) {
         int i = start;
         while (i < lines.length && lines[i].trim().isEmpty()) {
             i++;
@@ -286,11 +286,11 @@ final class RequirementIndex {
         return start;
     }
 
-    private int scanTable(String[] lines, int start, Keyword lead) {
+    private int scanTable(final String[] lines, final int start, final Keyword lead) {
         int i = start;
         int row = 0;
         while (i < lines.length && lines[i].trim().startsWith("|")) {
-            String line = lines[i].trim();
+            final String line = lines[i].trim();
             if (row == 1 && TABLE_SEPARATOR.matcher(line).matches()) {
                 row++;
                 i++;
@@ -307,7 +307,7 @@ final class RequirementIndex {
         return i;
     }
 
-    private int scanList(String[] lines, int start, Keyword lead) {
+    private int scanList(final String[] lines, final int start, final Keyword lead) {
         int i = start;
         while (i < lines.length && LIST_MARKER.matcher(lines[i]).matches()) {
             int end = i + 1;
@@ -319,7 +319,7 @@ final class RequirementIndex {
             while (last > i + 1 && lines[last - 1].trim().isEmpty()) {
                 last--;
             }
-            String[] item = new String[last - i];
+            final String[] item = new String[last - i];
             System.arraycopy(lines, i, item, 0, item.length);
             scanItem(item, i, lead);
             i = end;
@@ -327,8 +327,8 @@ final class RequirementIndex {
         return i;
     }
 
-    private static boolean continuesItem(String[] lines, int index) {
-        String line = lines[index];
+    private static boolean continuesItem(final String[] lines, final int index) {
+        final String line = lines[index];
         if (line.trim().isEmpty()) {
             int next = index + 1;
             while (next < lines.length && lines[next].trim().isEmpty()) {
@@ -341,35 +341,35 @@ final class RequirementIndex {
         return line.startsWith(" ") || line.startsWith("\t");
     }
 
-    private Keyword scanPlain(String line, int index) {
-        Scan scan = scanLine(line);
+    private Keyword scanPlain(final String line, final int index) {
+        final Scan scan = scanLine(line);
         Keyword lead = null;
-        for (Bracket bracket : scan.brackets) {
+        for (final Bracket bracket : scan.brackets) {
             if (bracket.lead) {
                 lead = bracket.keyword;
-                for (String anchor : bracket.anchors) {
+                for (final String anchor : bracket.anchors) {
                     problem(ProblemKind.ORPHAN_ANCHOR, index, "열거 줄 뒤에는 앵커를 두지 않는다: " + anchor);
                 }
             } else {
                 acceptBracket(bracket, index);
             }
         }
-        for (String anchor : scan.looseAnchors) {
+        for (final String anchor : scan.looseAnchors) {
             problem(ProblemKind.ORPHAN_ANCHOR, index, "앵커가 놓일 수 없는 자리다: " + anchor);
         }
         record(scan, index);
         return lead;
     }
 
-    private void scanItem(String[] itemLines, int firstIndex, Keyword lead) {
+    private void scanItem(final String[] itemLines, final int firstIndex, final Keyword lead) {
         int anchors = 0;
         boolean reported = false;
         for (int k = 0; k < itemLines.length; k++) {
-            int index = firstIndex + k;
-            Scan scan = scanLine(itemLines[k]);
-            for (Bracket bracket : scan.brackets) {
+            final int index = firstIndex + k;
+            final Scan scan = scanLine(itemLines[k]);
+            for (final Bracket bracket : scan.brackets) {
                 if (bracket.lead) {
-                    for (String anchor : bracket.anchors) {
+                    for (final String anchor : bracket.anchors) {
                         problem(ProblemKind.ORPHAN_ANCHOR, index, "열거 줄 뒤에는 앵커를 두지 않는다: " + anchor);
                     }
                 } else {
@@ -378,7 +378,7 @@ final class RequirementIndex {
                     reported |= bracket.anchors.isEmpty();
                 }
             }
-            for (String anchor : scan.looseAnchors) {
+            for (final String anchor : scan.looseAnchors) {
                 add(anchor, lead, index);
                 anchors++;
             }
@@ -389,22 +389,22 @@ final class RequirementIndex {
         }
     }
 
-    private void acceptBracket(Bracket bracket, int index) {
+    private void acceptBracket(final Bracket bracket, final int index) {
         if (bracket.anchors.isEmpty()) {
             problem(ProblemKind.ANCHORLESS_KEYWORD, index, "키워드 괄호 뒤에 앵커가 없다: " + bracket.keyword);
         }
-        for (String anchor : bracket.anchors) {
+        for (final String anchor : bracket.anchors) {
             add(anchor, bracket.keyword, index);
         }
     }
 
-    private void record(Scan scan, int index) {
+    private void record(final Scan scan, final int index) {
         for (int k = 0; k < scan.outsideKeywords; k++) {
             problem(ProblemKind.KEYWORD_OUTSIDE_PARENTHESIS, index, "키워드가 괄호 밖에 있다");
         }
     }
 
-    private void add(String id, Keyword keyword, int index) {
+    private void add(final String id, final Keyword keyword, final int index) {
         if (!Check.REQUIREMENT_ID.matcher(id).matches()) {
             problem(ProblemKind.INVALID_ANCHOR, index, "식별자 형식이 아니다: " + id);
             return;
@@ -420,22 +420,22 @@ final class RequirementIndex {
         requirements.put(id, new Requirement(id, section, keyword));
     }
 
-    private void problem(ProblemKind kind, int index, String detail) {
+    private void problem(final ProblemKind kind, final int index, final String detail) {
         problems.add(new Problem(kind, index + 1, detail));
     }
 
-    private Scan scanLine(String line) {
-        Scan scan = new Scan();
-        StringBuilder rest = new StringBuilder(line);
-        boolean[] claimed = new boolean[line.length()];
-        Matcher parenthesis = PARENTHESIS.matcher(line);
+    private Scan scanLine(final String line) {
+        final Scan scan = new Scan();
+        final StringBuilder rest = new StringBuilder(line);
+        final boolean[] claimed = new boolean[line.length()];
+        final Matcher parenthesis = PARENTHESIS.matcher(line);
         while (parenthesis.find()) {
-            Bracket bracket = new Bracket(Keyword.of(parenthesis.group(2)), parenthesis.group(1) != null);
+            final Bracket bracket = new Bracket(Keyword.of(parenthesis.group(2)), parenthesis.group(1) != null);
             blank(rest, parenthesis.start(), parenthesis.end());
-            int end = parenthesis.end();
-            Matcher run = ANCHOR_RUN.matcher(line).region(end, line.length());
+            final int end = parenthesis.end();
+            final Matcher run = ANCHOR_RUN.matcher(line).region(end, line.length());
             if (run.lookingAt()) {
-                Matcher anchor = ANCHOR.matcher(run.group());
+                final Matcher anchor = ANCHOR.matcher(run.group());
                 while (anchor.find()) {
                     bracket.anchors.add(anchor.group(1));
                 }
@@ -445,20 +445,20 @@ final class RequirementIndex {
             }
             scan.brackets.add(bracket);
         }
-        Matcher anchor = ANCHOR.matcher(line);
+        final Matcher anchor = ANCHOR.matcher(line);
         while (anchor.find()) {
             if (!claimed[anchor.start()]) {
                 scan.looseAnchors.add(anchor.group(1));
             }
         }
-        Matcher outside = KEYWORD.matcher(rest);
+        final Matcher outside = KEYWORD.matcher(rest);
         while (outside.find()) {
             scan.outsideKeywords++;
         }
         return scan;
     }
 
-    private static void blank(StringBuilder text, int start, int end) {
+    private static void blank(final StringBuilder text, final int start, final int end) {
         for (int p = start; p < end; p++) {
             text.setCharAt(p, ' ');
         }

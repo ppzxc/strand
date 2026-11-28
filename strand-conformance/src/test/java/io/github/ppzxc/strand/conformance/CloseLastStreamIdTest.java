@@ -26,33 +26,33 @@ class CloseLastStreamIdTest {
             "close-races/malformed-close-fails-pending-request-with-unavailable",
             "close-races/close-payload-eleven-bytes-closes-silently"));
 
-    private static List<JsonObject> steps(JsonObject vector) {
-        List<JsonObject> result = new ArrayList<>();
-        for (JsonElement step : vector.getAsJsonArray("steps")) {
+    private static List<JsonObject> steps(final JsonObject vector) {
+        final List<JsonObject> result = new ArrayList<>();
+        for (final JsonElement step : vector.getAsJsonArray("steps")) {
             result.add(step.getAsJsonObject());
         }
         return result;
     }
 
-    private static List<String> receivedHex(JsonObject step) {
-        String kind = step.get("kind").getAsString();
+    private static List<String> receivedHex(final JsonObject step) {
+        final String kind = step.get("kind").getAsString();
         if ("recv".equals(kind) || "recv_message".equals(kind)) {
             return Arrays.asList(step.get("hex").getAsString().replaceAll("\\s", ""));
         }
         return new ArrayList<>();
     }
 
-    private static List<Long> closeFrames(String hex) {
-        List<Long> result = new ArrayList<>();
+    private static List<Long> closeFrames(final String hex) {
+        final List<Long> result = new ArrayList<>();
         int pos = 0;
         while (hex.length() - pos >= 40) {
-            long length = Long.parseLong(hex.substring(pos, pos + 8), 16);
-            int type = Integer.parseInt(hex.substring(pos + 8, pos + 12), 16);
-            long total = (4 + length) * 2;
+            final long length = Long.parseLong(hex.substring(pos, pos + 8), 16);
+            final int type = Integer.parseInt(hex.substring(pos + 8, pos + 12), 16);
+            final long total = (4 + length) * 2;
             if (length < 16 || hex.length() - pos < total) {
                 break;
             }
-            long extensions = Long.parseLong(hex.substring(pos + 32, pos + 36), 16);
+            final long extensions = Long.parseLong(hex.substring(pos + 32, pos + 36), 16);
             if (type == 3) {
                 result.add(length - 16 - extensions);
             }
@@ -64,10 +64,10 @@ class CloseLastStreamIdTest {
     @Test
     void everyCloseTheImplementationSendsComparesLastStreamId() {
         int seen = 0;
-        for (Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-            for (JsonObject step : steps(entry.getValue())) {
-                for (JsonElement item : step.getAsJsonArray("send")) {
-                    JsonObject frame = item.getAsJsonObject();
+        for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
+            for (final JsonObject step : steps(entry.getValue())) {
+                for (final JsonElement item : step.getAsJsonArray("send")) {
+                    final JsonObject frame = item.getAsJsonObject();
                     if ("CLOSE".equals(frame.get("type").getAsString())) {
                         seen++;
                         assertThat(frame.has("last_stream_id"))
@@ -86,10 +86,10 @@ class CloseLastStreamIdTest {
     @Test
     void everyCloseTheImplementationReceivesCarriesLastStreamIdBytes() {
         int seen = 0;
-        for (Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-            for (JsonObject step : steps(entry.getValue())) {
-                for (String hex : receivedHex(step)) {
-                    for (long close : closeFrames(hex)) {
+        for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
+            for (final JsonObject step : steps(entry.getValue())) {
+                for (final String hex : receivedHex(step)) {
+                    for (final long close : closeFrames(hex)) {
                         seen++;
                         if (!SHORT_CLOSE_VECTORS.contains(entry.getKey())) {
                             assertThat(close).as(entry.getKey()).isGreaterThanOrEqualTo(12);
@@ -103,13 +103,13 @@ class CloseLastStreamIdTest {
 
     @Test
     void shortCloseVectorsReallyReceiveAClosePayloadBelowTwelveBytes() {
-        for (String key : SHORT_CLOSE_VECTORS) {
-            JsonObject vector = RawVectors.byKey().get(key);
+        for (final String key : SHORT_CLOSE_VECTORS) {
+            final JsonObject vector = RawVectors.byKey().get(key);
             assertThat(vector).as(key).isNotNull();
             boolean found = false;
-            for (JsonObject step : steps(vector)) {
-                for (String hex : receivedHex(step)) {
-                    for (long close : closeFrames(hex)) {
+            for (final JsonObject step : steps(vector)) {
+                for (final String hex : receivedHex(step)) {
+                    for (final long close : closeFrames(hex)) {
                         found = true;
                         assertThat(close).as(key).isLessThan(12);
                     }
@@ -132,16 +132,16 @@ class CloseLastStreamIdTest {
 
     @Test
     void newVectorsExist() {
-        for (String key : NEW_VECTORS) {
+        for (final String key : NEW_VECTORS) {
             assertThat(RawVectors.byKey()).as(key).containsKey(key);
         }
     }
 
-    private static String results(String key) {
-        StringBuilder sb = new StringBuilder();
-        for (JsonObject step : steps(RawVectors.byKey().get(key))) {
-            for (JsonElement e : step.getAsJsonArray("events")) {
-                JsonObject event = e.getAsJsonObject();
+    private static String results(final String key) {
+        final StringBuilder sb = new StringBuilder();
+        for (final JsonObject step : steps(RawVectors.byKey().get(key))) {
+            for (final JsonElement e : step.getAsJsonArray("events")) {
+                final JsonObject event = e.getAsJsonObject();
                 if ("result".equals(event.get("event").getAsString())) {
                     sb.append(event.get("stream_id").getAsString())
                             .append('=')
@@ -169,10 +169,10 @@ class CloseLastStreamIdTest {
 
     @Test
     void requestsAfterCloseAreDroppedWithoutAnyOutput() {
-        for (String key : Arrays.asList(
+        for (final String key : Arrays.asList(
                 "backpressure/request-after-close-received-is-dropped-silently",
                 "backpressure/request-after-close-sent-is-dropped-silently")) {
-            JsonObject last = steps(RawVectors.byKey().get(key))
+            final JsonObject last = steps(RawVectors.byKey().get(key))
                     .get(steps(RawVectors.byKey().get(key)).size() - 1);
             assertThat(last.get("kind").getAsString()).as(key).isEqualTo("recv");
             assertThat(last.getAsJsonArray("send")).as(key).isEmpty();
@@ -182,23 +182,23 @@ class CloseLastStreamIdTest {
 
     @Test
     void oldRefusalAfterCloseRuleIsGoneFromSpecification() throws IOException {
-        String spec = new String(Files.readAllBytes(SPEC), StandardCharsets.UTF_8);
+        final String spec = new String(Files.readAllBytes(SPEC), StandardCharsets.UTF_8);
         assertThat(spec).doesNotContain("보내기로 한 `RESET(REFUSED)`");
         assertThat(spec).doesNotContain("CLOSE를 보냈거나 받은 뒤이거나 `n + 1");
     }
 
     @Test
     void noVectorRefusesARequestWithResetAfterAnyCloseWasSentOrReceived() {
-        for (Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
+        for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
             boolean closeSeen = false;
-            for (JsonObject step : steps(entry.getValue())) {
-                for (String hex : receivedHex(step)) {
+            for (final JsonObject step : steps(entry.getValue())) {
+                for (final String hex : receivedHex(step)) {
                     if (!closeFrames(hex).isEmpty()) {
                         closeSeen = true;
                     }
                 }
-                for (JsonElement item : step.getAsJsonArray("send")) {
-                    JsonObject frame = item.getAsJsonObject();
+                for (final JsonElement item : step.getAsJsonArray("send")) {
+                    final JsonObject frame = item.getAsJsonObject();
                     if (closeSeen
                             && "RESET".equals(frame.get("type").getAsString())
                             && "REFUSED".equals(frame.get("error_code").getAsString())) {
@@ -214,7 +214,7 @@ class CloseLastStreamIdTest {
 
     @Test
     void specificationHasTheClosePayloadAndTheGiveBackSubsection() throws IOException {
-        String spec = new String(Files.readAllBytes(SPEC), StandardCharsets.UTF_8);
+        final String spec = new String(Files.readAllBytes(SPEC), StandardCharsets.UTF_8);
         assertThat(spec).contains("`last_stream_id` u64").contains("## 3.5").contains("#### 3.5.1");
     }
 }

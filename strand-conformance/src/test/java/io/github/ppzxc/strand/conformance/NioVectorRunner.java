@@ -18,17 +18,17 @@ final class NioVectorRunner {
 
     private NioVectorRunner() {}
 
-    static List<String> unsupportedFeatures(ConformanceVector vector) {
-        List<String> unsupported = new ArrayList<>();
-        JsonObject setup = vector.setup();
+    static List<String> unsupportedFeatures(final ConformanceVector vector) {
+        final List<String> unsupported = new ArrayList<>();
+        final JsonObject setup = vector.setup();
         if (!"client".equals(setup.get("role").getAsString())) {
             unsupported.add("setup.role");
         }
         if (!setup.get("established").getAsBoolean()) {
             unsupported.add("setup.established");
         }
-        Set<String> supportedSetup = new HashSet<>(Arrays.asList("role", "established", "transport"));
-        for (String key : setup.keySet()) {
+        final Set<String> supportedSetup = new HashSet<>(Arrays.asList("role", "established", "transport"));
+        for (final String key : setup.keySet()) {
             if (!supportedSetup.contains(key)) {
                 unsupported.add("setup." + key);
             }
@@ -38,7 +38,7 @@ final class NioVectorRunner {
             unsupported.add("setup.transport");
         }
 
-        List<JsonObject> steps = vector.steps();
+        final List<JsonObject> steps = vector.steps();
         if (steps.size() != 2) {
             unsupported.add("steps: NIO vector requires one request and one cancel");
         }
@@ -46,8 +46,8 @@ final class NioVectorRunner {
                 || !StepKind.REQUEST_NAME.equals(steps.get(0).get(StepKind.TAG).getAsString())) {
             unsupported.add("steps[0]: request required");
         } else {
-            JsonObject request = steps.get(0);
-            for (String unsupportedRequestFeature : StepKind.of(request).unsupportedParts(request)) {
+            final JsonObject request = steps.get(0);
+            for (final String unsupportedRequestFeature : StepKind.of(request).unsupportedParts(request)) {
                 if (!"request.write_limit_bytes".equals(unsupportedRequestFeature)) {
                     unsupported.add(unsupportedRequestFeature);
                 }
@@ -55,9 +55,9 @@ final class NioVectorRunner {
             if (!request.has("write_limit_bytes")) {
                 unsupported.add("request.write_limit_bytes");
             }
-            Set<String> supportedRequest = new HashSet<>(Arrays.asList(
+            final Set<String> supportedRequest = new HashSet<>(Arrays.asList(
                     "kind", "type", "name", "write_limit_bytes", "payload", "extensions", "send", "events"));
-            for (String key : request.keySet()) {
+            for (final String key : request.keySet()) {
                 if (!supportedRequest.contains(key)) {
                     unsupported.add("request." + key);
                 }
@@ -76,7 +76,7 @@ final class NioVectorRunner {
             }
         }
         if (steps.size() > 1) {
-            JsonObject cancel = steps.get(1);
+            final JsonObject cancel = steps.get(1);
             if (!StepKind.CANCEL_NAME.equals(cancel.get(StepKind.TAG).getAsString())) {
                 unsupported.add("steps[1]: cancel required");
             } else {
@@ -87,8 +87,8 @@ final class NioVectorRunner {
                         && !steps.get(0).get("name").equals(cancel.get("request"))) {
                     unsupported.add("cancel.request must name the request step");
                 }
-                Set<String> supportedCancel = new HashSet<>(Arrays.asList("kind", "request", "send", "events"));
-                for (String key : cancel.keySet()) {
+                final Set<String> supportedCancel = new HashSet<>(Arrays.asList("kind", "request", "send", "events"));
+                for (final String key : cancel.keySet()) {
                     if (!supportedCancel.contains(key)) {
                         unsupported.add("cancel." + key);
                     }
@@ -98,8 +98,8 @@ final class NioVectorRunner {
         return Collections.unmodifiableList(unsupported);
     }
 
-    static VectorOutcome evaluate(ConformanceVector vector, String vectorId) {
-        List<String> unsupported = unsupportedFeatures(vector);
+    static VectorOutcome evaluate(final ConformanceVector vector, final String vectorId) {
+        final List<String> unsupported = unsupportedFeatures(vector);
         if (!unsupported.isEmpty()) {
             return VectorOutcome.unsupported(vectorId, unsupported);
         }
@@ -111,20 +111,21 @@ final class NioVectorRunner {
         }
     }
 
-    private static void runPartialWriteCancellation(ConformanceVector vector) throws Exception {
-        List<JsonObject> steps = vector.steps();
+    private static void runPartialWriteCancellation(final ConformanceVector vector) throws Exception {
+        final List<JsonObject> steps = vector.steps();
         assertThat(steps).hasSize(2);
-        JsonObject requestStep = steps.get(0);
-        JsonObject cancelStep = steps.get(1);
+        final JsonObject requestStep = steps.get(0);
+        final JsonObject cancelStep = steps.get(1);
         assertThat(requestStep.getAsJsonArray("send")).isEmpty();
         assertThat(requestStep.getAsJsonArray("events")).isEmpty();
-        PartialWriteObservation.Result actual = PartialWriteObservation.cancelAfterPartialWrite(
+        final PartialWriteObservation.Result actual = PartialWriteObservation.cancelAfterPartialWrite(
                 requestStep.get("type").getAsInt(),
                 Bytes.fromHex(VectorSchema.hexOrEmpty(requestStep, "payload")),
                 requestStep.get("write_limit_bytes").getAsInt());
 
         assertThat(cancelStep.getAsJsonArray("events")).hasSize(1);
-        JsonObject expectedEvent = cancelStep.getAsJsonArray("events").get(0).getAsJsonObject();
+        final JsonObject expectedEvent =
+                cancelStep.getAsJsonArray("events").get(0).getAsJsonObject();
         assertThat(expectedEvent.get("event").getAsString()).isEqualTo("result");
         assertThat(expectedEvent.has("stream_id")).isTrue();
         assertThat(actual.resultDeliveries()).isEqualTo(1);
@@ -135,11 +136,11 @@ final class NioVectorRunner {
         assertThat(actual.certainty().name().toLowerCase(Locale.ROOT))
                 .isEqualTo(expectedEvent.get("certainty").getAsString());
 
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        for (byte[] frame : actual.frames()) output.write(frame);
-        List<String> actualFrames = FrameKind.describe(output.toByteArray(), false, true);
-        List<String> expectedFrames = new ArrayList<>();
-        JsonArray sends = cancelStep.getAsJsonArray("send");
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        for (final byte[] frame : actual.frames()) output.write(frame);
+        final List<String> actualFrames = FrameKind.describe(output.toByteArray(), false, true);
+        final List<String> expectedFrames = new ArrayList<>();
+        final JsonArray sends = cancelStep.getAsJsonArray("send");
         for (int i = 0; i < sends.size(); i++) {
             expectedFrames.add(FrameKind.expected(sends.get(i).getAsJsonObject()));
         }

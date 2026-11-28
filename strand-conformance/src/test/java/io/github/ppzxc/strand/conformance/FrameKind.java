@@ -22,7 +22,7 @@ final class FrameKind {
     private static final class Fields extends LinkedHashMap<String, String> {
         private static final long serialVersionUID = 1L;
 
-        Fields with(String name, String value) {
+        Fields with(final String name, final String value) {
             put(name, value);
             return this;
         }
@@ -37,7 +37,7 @@ final class FrameKind {
         final int extensions;
         final byte[] payload;
 
-        Wire(byte[] frame) {
+        Wire(final byte[] frame) {
             this.type = Bytes.readUnsignedShort(frame, Protocol.TYPE_AT);
             this.flags = frame[Protocol.FLAGS_AT] & 0xFF;
             this.status = frame[Protocol.STATUS_AT] & 0xFF;
@@ -55,7 +55,7 @@ final class FrameKind {
         }
 
         Fields head() {
-            Fields fields =
+            final Fields fields =
                     new Fields().with("flags", flagsText(flags)).with("stream_id", Long.toUnsignedString(streamId));
             if (extensions != 0) {
                 fields.with("extensions", String.valueOf(extensions));
@@ -83,12 +83,12 @@ final class FrameKind {
                     .allow("stream_id", VectorSchema.ZERO_STREAM_ID)
                     .allow("params", FieldCheck.object(VectorSchema.HELLO_PARAMS)),
             frame -> {
-                boolean ack = VectorSchema.hasFlag(frame, "ACK");
+                final boolean ack = VectorSchema.hasFlag(frame, "ACK");
                 return controlHead(ack)
                         .with("params", ack ? "-" : paramsText(Protocol.helloParams(frame.getAsJsonObject("params"))));
             },
             frame -> {
-                boolean ack = VectorSchema.hasFlag(frame, "ACK");
+                final boolean ack = VectorSchema.hasFlag(frame, "ACK");
                 return control(Protocol.TYPE_HELLO, ack, ack ? new byte[0] : helloPayload(frame));
             },
             (wire, client) -> wire.head().with("params", wire.payload.length == 0 ? "-" : paramsText(wire.payload)));
@@ -119,7 +119,7 @@ final class FrameKind {
                     .allow("params", FieldCheck.object(VectorSchema.AUTH_PARAMS)),
             frame -> {
                 if (VectorSchema.hasFlag(frame, "ACK")) {
-                    JsonObject params = frame.has("params") ? frame.getAsJsonObject("params") : null;
+                    final JsonObject params = frame.has("params") ? frame.getAsJsonObject("params") : null;
                     return controlHead(true)
                             .with(
                                     "params",
@@ -141,8 +141,8 @@ final class FrameKind {
                 if (VectorSchema.hasFlag(frame, "ACK")) {
                     return control(Protocol.TYPE_AUTH, true, authAckPayload(frame));
                 }
-                byte[] name = frame.get("mechanism").getAsString().getBytes(StandardCharsets.US_ASCII);
-                byte[] credentials = Bytes.fromHex(
+                final byte[] name = frame.get("mechanism").getAsString().getBytes(StandardCharsets.US_ASCII);
+                final byte[] credentials = Bytes.fromHex(
                         frame.has("credentials") ? frame.get("credentials").getAsString() : "");
                 return control(
                         Protocol.TYPE_AUTH,
@@ -156,7 +156,7 @@ final class FrameKind {
                 if (wire.payload.length < 1) {
                     return null;
                 }
-                int nameLength = wire.payload[0] & 0xFF;
+                final int nameLength = wire.payload[0] & 0xFF;
                 return wire.head()
                         .with("mechanism", new String(wire.payload, 1, nameLength, StandardCharsets.US_ASCII))
                         .with(
@@ -173,7 +173,7 @@ final class FrameKind {
                     .allow("stream_id", VectorSchema.ZERO_STREAM_ID)
                     .allow("reason", Check::string),
             frame -> {
-                Fields fields = controlHead(false)
+                final Fields fields = controlHead(false)
                         .with("error_code", Protocol.nameOfError(frame.get("error_code")))
                         .with("last_stream_id", frame.get("last_stream_id").getAsString());
                 if (frame.has("reason")) {
@@ -182,12 +182,12 @@ final class FrameKind {
                 return fields;
             },
             frame -> {
-                ByteArrayOutputStream payload = new ByteArrayOutputStream();
+                final ByteArrayOutputStream payload = new ByteArrayOutputStream();
                 Bytes.writeInt(payload, Protocol.errorCode(frame.get("error_code")));
                 Bytes.writeLong(
                         payload,
                         Long.parseUnsignedLong(frame.get("last_stream_id").getAsString()));
-                byte[] reason = reasonBytes(frame);
+                final byte[] reason = reasonBytes(frame);
                 payload.write(reason, 0, reason.length);
                 return control(Protocol.TYPE_CLOSE, false, payload.toByteArray());
             },
@@ -212,7 +212,7 @@ final class FrameKind {
                     .with("stream_id", String.valueOf(Protocol.streamId(frame.get("stream_id"))))
                     .with("error_code", Protocol.nameOfError(frame.get("error_code"))),
             frame -> {
-                ByteArrayOutputStream payload = new ByteArrayOutputStream();
+                final ByteArrayOutputStream payload = new ByteArrayOutputStream();
                 Bytes.writeInt(payload, Protocol.errorCode(frame.get("error_code")));
                 return Bytes.concat(
                         header(Protocol.TYPE_RESET, 0, 0, Protocol.streamId(frame.get("stream_id")), payload.size()),
@@ -240,7 +240,7 @@ final class FrameKind {
                     .allow("extensions", Check::extensions)
                     .allow("payload", Check::hex),
             frame -> {
-                Fields fields = new Fields()
+                final Fields fields = new Fields()
                         .with("type", String.valueOf(frame.get("type").getAsInt()))
                         .with("flags", flagsText(0))
                         .with("stream_id", String.valueOf(Protocol.streamId(frame.get("stream_id"))));
@@ -251,9 +251,9 @@ final class FrameKind {
                         "payload", frame.has("payload") ? frame.get("payload").getAsString() : "");
             },
             frame -> {
-                byte[] payload = Bytes.fromHex(
+                final byte[] payload = Bytes.fromHex(
                         frame.has("payload") ? frame.get("payload").getAsString() : "");
-                int status = frame.has("status") ? Protocol.statusCode(frame.get("status")) : 0;
+                final int status = frame.has("status") ? Protocol.statusCode(frame.get("status")) : 0;
                 return Bytes.concat(
                         header(
                                 frame.get("type").getAsInt(),
@@ -264,7 +264,7 @@ final class FrameKind {
                         payload);
             },
             (wire, client) -> {
-                Fields fields = new Fields().with("type", String.valueOf(wire.type));
+                final Fields fields = new Fields().with("type", String.valueOf(wire.type));
                 fields.putAll(wire.head());
                 if (isResponse(wire, client)) {
                     fields.with("status", Protocol.nameOfStatus(wire.status));
@@ -282,10 +282,10 @@ final class FrameKind {
     private static final Map<String, FrameKind> KINDS_BY_NAME;
 
     static {
-        List<FrameKind> decoding = new ArrayList<>();
-        Map<String, Shape> shapes = new LinkedHashMap<>();
-        Map<String, FrameKind> kinds = new LinkedHashMap<>();
-        for (FrameKind kind : NAMED) {
+        final List<FrameKind> decoding = new ArrayList<>();
+        final Map<String, Shape> shapes = new LinkedHashMap<>();
+        final Map<String, FrameKind> kinds = new LinkedHashMap<>();
+        for (final FrameKind kind : NAMED) {
             shapes.put(kind.name, kind.shape);
             kinds.put(kind.name, kind);
             if (kind.onWire != null) {
@@ -308,12 +308,12 @@ final class FrameKind {
     private final BiFunction<Wire, Boolean, Fields> decoder;
 
     private FrameKind(
-            String name,
-            IntPredicate onWire,
-            Shape shape,
-            Function<JsonObject, Fields> expected,
-            Function<JsonObject, byte[]> encoder,
-            BiFunction<Wire, Boolean, Fields> decoder) {
+            final String name,
+            final IntPredicate onWire,
+            final Shape shape,
+            final Function<JsonObject, Fields> expected,
+            final Function<JsonObject, byte[]> encoder,
+            final BiFunction<Wire, Boolean, Fields> decoder) {
         this.name = name;
         this.onWire = onWire;
         this.shape = shape;
@@ -322,7 +322,7 @@ final class FrameKind {
         this.decoder = decoder;
     }
 
-    private static IntPredicate typeIs(int type) {
+    private static IntPredicate typeIs(final int type) {
         return actual -> actual == type;
     }
 
@@ -334,8 +334,8 @@ final class FrameKind {
         return APPLICATION_KIND.shape;
     }
 
-    static boolean isSupported(JsonObject frame) {
-        String type = VectorSchema.frameType(frame);
+    static boolean isSupported(final JsonObject frame) {
+        final String type = VectorSchema.frameType(frame);
         if (type != null) {
             return byName(type) != null;
         }
@@ -343,69 +343,69 @@ final class FrameKind {
                 && APPLICATION_KIND.onWire.test(frame.get("type").getAsInt());
     }
 
-    static boolean hasSupportedFlags(JsonObject frame) {
+    static boolean hasSupportedFlags(final JsonObject frame) {
         return !frame.has("flags") || frame.getAsJsonArray("flags").size() == 0 || VectorSchema.hasFlag(frame, "ACK");
     }
 
-    private static FrameKind byName(String name) {
+    private static FrameKind byName(final String name) {
         return KINDS_BY_NAME.get(name);
     }
 
-    private static FrameKind of(JsonObject frame) {
-        String type = VectorSchema.frameType(frame);
+    private static FrameKind of(final JsonObject frame) {
+        final String type = VectorSchema.frameType(frame);
         if (type == null) {
             return APPLICATION_KIND;
         }
-        FrameKind kind = byName(type);
+        final FrameKind kind = byName(type);
         if (kind == null) {
             throw new IllegalArgumentException("알 수 없는 프레임 종류: " + type);
         }
         return kind;
     }
 
-    static String expected(JsonObject frame) {
-        FrameKind kind = of(frame);
+    static String expected(final JsonObject frame) {
+        final FrameKind kind = of(frame);
         return format(kind.name, kind.expected.apply(frame));
     }
 
-    static byte[] encode(JsonObject frame) {
-        FrameKind kind = of(frame);
+    static byte[] encode(final JsonObject frame) {
+        final FrameKind kind = of(frame);
         if (kind.encoder == null) {
             throw new IllegalArgumentException(kind.name + "은 바이트로 인코딩하지 않는다");
         }
         return kind.encoder.apply(frame);
     }
 
-    static String webSocketClose(int code) {
+    static String webSocketClose(final int code) {
         return format(WEBSOCKET_CLOSE, webSocketCloseFields(code));
     }
 
-    private static Fields webSocketCloseFields(int code) {
+    private static Fields webSocketCloseFields(final int code) {
         return new Fields().with("code", String.valueOf(code));
     }
 
-    static List<String> describe(byte[] output, boolean startsWithPreface, boolean client) {
-        List<String> result = new ArrayList<>();
+    static List<String> describe(final byte[] output, final boolean startsWithPreface, final boolean client) {
+        final List<String> result = new ArrayList<>();
         byte[] rest = output;
-        byte[] preface = PREFACE_BYTES;
+        final byte[] preface = PREFACE_BYTES;
         if (startsWithPreface
                 && rest.length >= preface.length
                 && Arrays.equals(Arrays.copyOf(rest, preface.length), preface)) {
             result.add(format(PREFACE_KIND.name, new Fields()));
             rest = Arrays.copyOfRange(rest, preface.length, rest.length);
         }
-        for (byte[] frame : split(rest)) {
-            Wire wire = new Wire(frame);
+        for (final byte[] frame : split(rest)) {
+            final Wire wire = new Wire(frame);
             result.add(describeFrame(wire, client));
         }
         return result;
     }
 
-    private static boolean isResponse(Wire wire, boolean client) {
+    private static boolean isResponse(final Wire wire, final boolean client) {
         return (wire.streamId & 1) != (client ? 1 : 0);
     }
 
-    private static void markNonZero(Fields fields, Wire wire, boolean response) {
+    private static void markNonZero(final Fields fields, final Wire wire, final boolean response) {
         if (wire.reserved != 0) {
             fields.with("reserved", String.format("0x%04x", wire.reserved));
         }
@@ -414,14 +414,14 @@ final class FrameKind {
         }
     }
 
-    private static byte[] reasonBytes(JsonObject close) {
+    private static byte[] reasonBytes(final JsonObject close) {
         return close.has("reason") ? close.get("reason").getAsString().getBytes(StandardCharsets.UTF_8) : new byte[0];
     }
 
-    private static String describeFrame(Wire wire, boolean client) {
-        for (FrameKind kind : DECODING) {
+    private static String describeFrame(final Wire wire, final boolean client) {
+        for (final FrameKind kind : DECODING) {
             if (kind.onWire.test(wire.type)) {
-                Fields fields = kind.decoder.apply(wire, client);
+                final Fields fields = kind.decoder.apply(wire, client);
                 if (fields != null) {
                     markNonZero(fields, wire, kind == APPLICATION_KIND && isResponse(wire, client));
                     return format(kind.name, fields);
@@ -429,17 +429,17 @@ final class FrameKind {
             }
         }
 
-        Fields unknown = wire.head().with("payload", Bytes.toHex(wire.payload));
+        final Fields unknown = wire.head().with("payload", Bytes.toHex(wire.payload));
         markNonZero(unknown, wire, false);
         return format(String.format("type=0x%04x", wire.type), unknown);
     }
 
     private static final Pattern REASON_FIELD = Pattern.compile(" reason=[0-9a-f]*");
 
-    static List<String> comparable(List<String> actual, JsonArray expectedSend) {
-        List<String> result = new ArrayList<>(actual);
+    static List<String> comparable(final List<String> actual, final JsonArray expectedSend) {
+        final List<String> result = new ArrayList<>(actual);
         for (int i = 0; i < result.size() && i < expectedSend.size(); i++) {
-            JsonObject expected = expectedSend.get(i).getAsJsonObject();
+            final JsonObject expected = expectedSend.get(i).getAsJsonObject();
             if ("CLOSE".equals(VectorSchema.frameType(expected)) && !expected.has("reason")) {
                 result.set(i, REASON_FIELD.matcher(result.get(i)).replaceFirst(""));
             }
@@ -447,18 +447,18 @@ final class FrameKind {
         return result;
     }
 
-    private static List<byte[]> split(byte[] output) {
-        List<byte[]> result = new ArrayList<>();
+    private static List<byte[]> split(final byte[] output) {
+        final List<byte[]> result = new ArrayList<>();
         int at = 0;
         while (at + Protocol.LENGTH_SIZE <= output.length) {
-            long length = Bytes.readUnsignedInt(output, at);
+            final long length = Bytes.readUnsignedInt(output, at);
             assertThat(length)
                     .as("프레임 length는 %d 이상이어야 한다", Protocol.MIN_FRAME_LENGTH)
                     .isGreaterThanOrEqualTo(Protocol.MIN_FRAME_LENGTH);
             assertThat(at + Protocol.LENGTH_SIZE + length)
                     .as("보낸 바이트가 프레임 경계에서 끝나야 한다")
                     .isLessThanOrEqualTo(output.length);
-            int size = (int) (Protocol.LENGTH_SIZE + length);
+            final int size = (int) (Protocol.LENGTH_SIZE + length);
             result.add(Arrays.copyOfRange(output, at, at + size));
             at += size;
         }
@@ -466,36 +466,36 @@ final class FrameKind {
         return result;
     }
 
-    private static String format(String name, Fields fields) {
-        StringBuilder text = new StringBuilder(name);
-        for (Map.Entry<String, String> field : fields.entrySet()) {
+    private static String format(final String name, final Fields fields) {
+        final StringBuilder text = new StringBuilder(name);
+        for (final Map.Entry<String, String> field : fields.entrySet()) {
             text.append(' ').append(field.getKey()).append('=').append(field.getValue());
         }
         return text.toString();
     }
 
-    private static String flagsText(int flags) {
+    private static String flagsText(final int flags) {
         if (flags == 0) {
             return "-";
         }
         return flags == Protocol.ACK_FLAG ? "ACK" : String.format("0x%02x", flags);
     }
 
-    private static Fields controlHead(boolean ack) {
+    private static Fields controlHead(final boolean ack) {
         return new Fields()
                 .with("flags", flagsText(ack ? Protocol.ACK_FLAG : 0))
                 .with("stream_id", "0");
     }
 
-    private static String paramsText(Map<String, Long> params) {
+    private static String paramsText(final Map<String, Long> params) {
         return params.toString();
     }
 
-    private static String paramsText(byte[] payload) {
-        Map<String, Long> filled = new LinkedHashMap<>(Protocol.HELLO_DEFAULTS);
+    private static String paramsText(final byte[] payload) {
+        final Map<String, Long> filled = new LinkedHashMap<>(Protocol.HELLO_DEFAULTS);
         for (int at = 0; at + Protocol.PARAM_ENTRY_SIZE <= payload.length; at += Protocol.PARAM_ENTRY_SIZE) {
-            int id = Bytes.readUnsignedShort(payload, at);
-            String name = Protocol.HELLO_PARAM_NAMES.containsKey(id)
+            final int id = Bytes.readUnsignedShort(payload, at);
+            final String name = Protocol.HELLO_PARAM_NAMES.containsKey(id)
                     ? Protocol.HELLO_PARAM_NAMES.get(id)
                     : String.format("0x%04x", id);
             filled.put(name, Bytes.readUnsignedInt(payload, at + 2));
@@ -503,13 +503,13 @@ final class FrameKind {
         return paramsText(filled);
     }
 
-    private static String authParamsText(byte[] payload) {
+    private static String authParamsText(final byte[] payload) {
         if (payload.length == 0) {
             return "-";
         }
-        StringBuilder text = new StringBuilder();
+        final StringBuilder text = new StringBuilder();
         for (int at = 0; at + Protocol.PARAM_ENTRY_SIZE <= payload.length; at += Protocol.PARAM_ENTRY_SIZE) {
-            int id = Bytes.readUnsignedShort(payload, at);
+            final int id = Bytes.readUnsignedShort(payload, at);
             text.append(text.length() == 0 ? "" : ",")
                     .append(
                             id == Protocol.AUTH_PARAM_CREDENTIAL_LIFETIME
@@ -521,18 +521,18 @@ final class FrameKind {
         return text.toString();
     }
 
-    private static byte[] helloPayload(JsonObject frame) {
-        Map<String, Long> params = Protocol.helloParams(frame.getAsJsonObject("params"));
-        ByteArrayOutputStream payload = new ByteArrayOutputStream();
-        for (Map.Entry<Integer, String> param : Protocol.HELLO_PARAM_NAMES.entrySet()) {
+    private static byte[] helloPayload(final JsonObject frame) {
+        final Map<String, Long> params = Protocol.helloParams(frame.getAsJsonObject("params"));
+        final ByteArrayOutputStream payload = new ByteArrayOutputStream();
+        for (final Map.Entry<Integer, String> param : Protocol.HELLO_PARAM_NAMES.entrySet()) {
             Bytes.writeShort(payload, param.getKey());
             Bytes.writeInt(payload, params.get(param.getValue()));
         }
         return payload.toByteArray();
     }
 
-    private static byte[] authAckPayload(JsonObject frame) {
-        ByteArrayOutputStream payload = new ByteArrayOutputStream();
+    private static byte[] authAckPayload(final JsonObject frame) {
+        final ByteArrayOutputStream payload = new ByteArrayOutputStream();
         if (frame.has("params") && frame.getAsJsonObject("params").has("credential_lifetime")) {
             Bytes.writeShort(payload, Protocol.AUTH_PARAM_CREDENTIAL_LIFETIME);
             Bytes.writeInt(
@@ -542,12 +542,13 @@ final class FrameKind {
         return payload.toByteArray();
     }
 
-    private static byte[] control(int type, boolean ack, byte[] payload) {
+    private static byte[] control(final int type, final boolean ack, final byte[] payload) {
         return Bytes.concat(header(type, ack ? Protocol.ACK_FLAG : 0, 0, 0L, payload.length), payload);
     }
 
-    private static byte[] header(int type, int flags, int status, long streamId, int payloadSize) {
-        ByteArrayOutputStream header = new ByteArrayOutputStream();
+    private static byte[] header(
+            final int type, final int flags, final int status, final long streamId, final int payloadSize) {
+        final ByteArrayOutputStream header = new ByteArrayOutputStream();
         Bytes.writeInt(header, Protocol.HEADER_SIZE - Protocol.LENGTH_SIZE + payloadSize);
         Bytes.writeShort(header, type);
         header.write(flags);

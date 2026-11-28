@@ -33,8 +33,8 @@ final class NettyMessageWireHarness implements Transmission {
 
     static final VectorRunner.Medium MEDIUM = new VectorRunner.Medium() {
         @Override
-        public List<String> unsupportedSetup(JsonObject setup) {
-            boolean webSocket = setup.has("transport")
+        public List<String> unsupportedSetup(final JsonObject setup) {
+            final boolean webSocket = setup.has("transport")
                     && VectorSchema.WEBSOCKET.equals(setup.get("transport").getAsString());
             return webSocket ? Collections.<String>emptyList() : Collections.singletonList("setup.transport");
         }
@@ -45,7 +45,7 @@ final class NettyMessageWireHarness implements Transmission {
         }
 
         @Override
-        public Transmission open(boolean client, boolean webSocket, int maxFrameSize) {
+        public Transmission open(final boolean client, boolean webSocket, final int maxFrameSize) {
             return new NettyMessageWireHarness(client, maxFrameSize);
         }
     };
@@ -58,7 +58,7 @@ final class NettyMessageWireHarness implements Transmission {
 
     private final List<Integer> closeStatuses = new ArrayList<>();
 
-    NettyMessageWireHarness(boolean endpointIsClient, int maxMessageBytes) {
+    NettyMessageWireHarness(final boolean endpointIsClient, final int maxMessageBytes) {
         this.wire = WebSocketWire.established(endpointIsClient, maxMessageBytes);
         this.peerEncoder = new EmbeddedChannel(new WebSocket13FrameEncoder(!endpointIsClient));
         this.peerDecoder = new EmbeddedChannel(new WebSocket13FrameDecoder(WebSocketDecoderConfig.newBuilder()
@@ -70,13 +70,13 @@ final class NettyMessageWireHarness implements Transmission {
     }
 
     @Override
-    public void deliver(EndpointDriver driver, byte[] bytes) {
+    public void deliver(final EndpointDriver driver, final byte[] bytes) {
         inbound(driver, true, bytes);
     }
 
     @Override
-    public void apply(EndpointDriver driver, JsonObject step, Map<String, Long> requestTickets) {
-        StepKind kind = StepKind.of(step);
+    public void apply(final EndpointDriver driver, final JsonObject step, final Map<String, Long> requestTickets) {
+        final StepKind kind = StepKind.of(step);
         if (kind.inbound() == StepKind.Inbound.MESSAGE) {
 
             inbound(
@@ -89,15 +89,15 @@ final class NettyMessageWireHarness implements Transmission {
     }
 
     @Override
-    public List<String> observeAfter(List<Event> events) {
+    public List<String> observeAfter(final List<Event> events) {
         return closesNormally(events)
                 ? Collections.singletonList(FrameKind.webSocketClose(Protocol.NORMAL_CLOSURE))
                 : Collections.<String>emptyList();
     }
 
-    void inbound(EndpointDriver driver, boolean binary, byte[] payload) {
-        ByteBuf content = Unpooled.wrappedBuffer(payload);
-        WebSocketFrame frame = binary ? new BinaryWebSocketFrame(content) : new TextWebSocketFrame(content);
+    void inbound(final EndpointDriver driver, final boolean binary, final byte[] payload) {
+        final ByteBuf content = Unpooled.wrappedBuffer(payload);
+        final WebSocketFrame frame = binary ? new BinaryWebSocketFrame(content) : new TextWebSocketFrame(content);
         assertThat(peerEncoder.writeOutbound(frame)).as("메시지 프레임 인코딩").isTrue();
         try {
             wire.feed(readAll(peerEncoder));
@@ -123,9 +123,9 @@ final class NettyMessageWireHarness implements Transmission {
     }
 
     @Override
-    public List<byte[]> transmit(List<OutboundMessage> messages) {
+    public List<byte[]> transmit(final List<OutboundMessage> messages) {
         try {
-            for (OutboundMessage message : messages) {
+            for (final OutboundMessage message : messages) {
                 wire.sendMessage(message.bytes());
             }
         } catch (IOException e) {
@@ -134,10 +134,10 @@ final class NettyMessageWireHarness implements Transmission {
         return decodeWire();
     }
 
-    boolean closesNormally(List<Event> events) {
-        for (Event event : events) {
+    boolean closesNormally(final List<Event> events) {
+        for (final Event event : events) {
             if (event.kind() == Event.Kind.CLOSED) {
-                int status = WebSocketStatus.of(event.closeReason().get());
+                final int status = WebSocketStatus.of(event.closeReason().get());
                 if (status != WebSocketStatus.NONE) {
                     wire.sendClose(status);
                 }
@@ -148,7 +148,7 @@ final class NettyMessageWireHarness implements Transmission {
     }
 
     private List<byte[]> decodeWire() {
-        List<byte[]> binaries = new ArrayList<>();
+        final List<byte[]> binaries = new ArrayList<>();
         byte[] out = wire.pollWire();
         while (out != null) {
             peerDecoder.writeInbound(Unpooled.wrappedBuffer(out));
@@ -158,7 +158,7 @@ final class NettyMessageWireHarness implements Transmission {
                     if (next instanceof BinaryWebSocketFrame) {
                         binaries.add(ByteBufUtil.getBytes(((BinaryWebSocketFrame) next).content()));
                     } else if (next instanceof CloseWebSocketFrame) {
-                        CloseWebSocketFrame close = (CloseWebSocketFrame) next;
+                        final CloseWebSocketFrame close = (CloseWebSocketFrame) next;
                         closeStatuses.add(close.statusCode());
                         assertThat(close.reasonText()).as("Close 사유는 늘 비어 있다").isEmpty();
                     } else {
@@ -174,12 +174,12 @@ final class NettyMessageWireHarness implements Transmission {
         return binaries;
     }
 
-    private static byte[] readAll(EmbeddedChannel channel) {
-        ByteBuf all = Unpooled.buffer();
+    private static byte[] readAll(final EmbeddedChannel channel) {
+        final ByteBuf all = Unpooled.buffer();
         try {
             Object next = channel.readOutbound();
             while (next != null) {
-                ByteBuf buffer = (ByteBuf) next;
+                final ByteBuf buffer = (ByteBuf) next;
                 all.writeBytes(buffer);
                 buffer.release();
                 next = channel.readOutbound();

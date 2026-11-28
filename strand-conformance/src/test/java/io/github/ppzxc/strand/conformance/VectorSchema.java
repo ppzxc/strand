@@ -70,7 +70,7 @@ final class VectorSchema {
 
     private static Shape helloShape() {
         Shape shape = Shape.EMPTY;
-        for (String name : Protocol.HELLO_DEFAULTS.keySet()) {
+        for (final String name : Protocol.HELLO_DEFAULTS.keySet()) {
             shape = shape.allow(name, U32);
         }
         return shape;
@@ -80,7 +80,7 @@ final class VectorSchema {
 
     private static Shape configShape() {
         Shape shape = Shape.EMPTY;
-        for (String key : Protocol.CONFIG_DEFAULTS.keySet()) {
+        for (final String key : Protocol.CONFIG_DEFAULTS.keySet()) {
             shape = shape.allow(key, POSITIVE_U32);
         }
         return shape;
@@ -90,16 +90,16 @@ final class VectorSchema {
         return new ArrayList<>(SETUP.names());
     }
 
-    static String hexOrEmpty(JsonObject object, String field) {
+    static String hexOrEmpty(final JsonObject object, final String field) {
         return object.has(field) ? object.get(field).getAsString() : "";
     }
 
-    static long requestFrameSize(JsonObject request) {
+    static long requestFrameSize(final JsonObject request) {
         long size = Protocol.HEADER_SIZE + (long) Bytes.fromHex(hexOrEmpty(request, "payload")).length;
         if (request.has("extensions")) {
-            JsonArray extensions = request.getAsJsonArray("extensions");
+            final JsonArray extensions = request.getAsJsonArray("extensions");
             for (int i = 0; i < extensions.size(); i++) {
-                JsonObject extension = extensions.get(i).getAsJsonObject();
+                final JsonObject extension = extensions.get(i).getAsJsonObject();
                 size += 4L + Bytes.fromHex(extension.get("value").getAsString()).length;
             }
         }
@@ -132,19 +132,19 @@ final class VectorSchema {
 
     private VectorSchema() {}
 
-    static void setup(Check c, String path, JsonElement element) {
-        JsonObject setup = c.object(path, element, SETUP);
+    static void setup(final Check c, final String path, final JsonElement element) {
+        final JsonObject setup = c.object(path, element, SETUP);
         if (setup.has("auth")
                 && (setup.getAsJsonObject("auth").has("decision")
                         || setup.getAsJsonObject("auth").has("lifetime_seconds"))
                 && "client".equals(setup.get("role").getAsString())) {
-            JsonObject auth = setup.getAsJsonObject("auth");
-            String field = auth.has("decision") ? "decision" : "lifetime_seconds";
+            final JsonObject auth = setup.getAsJsonObject("auth");
+            final String field = auth.has("decision") ? "decision" : "lifetime_seconds";
             throw c.failAt(Check.child(Check.child(path, "auth"), field), "서버 인증 설정은 서버 역할에서만 쓸 수 있다");
         }
         if (setup.has("next_stream_id")) {
-            boolean client = "client".equals(setup.get("role").getAsString());
-            BigInteger next = new BigInteger(setup.get("next_stream_id").getAsString());
+            final boolean client = "client".equals(setup.get("role").getAsString());
+            final BigInteger next = new BigInteger(setup.get("next_stream_id").getAsString());
             if (next.testBit(0) != client) {
                 throw c.failAt(
                         Check.child(path, "next_stream_id"),
@@ -153,17 +153,17 @@ final class VectorSchema {
         }
     }
 
-    static void crossCheck(Check c, JsonObject vector) {
-        JsonObject setup = vector.getAsJsonObject("setup");
-        String transport = setup.has("transport") ? setup.get("transport").getAsString() : DEFAULT_TRANSPORT;
-        JsonArray steps = vector.getAsJsonArray("steps");
-        boolean server = "server".equals(setup.get("role").getAsString());
-        boolean[] authAckReceived = AuthGate.ackReceivedThrough(vector);
+    static void crossCheck(final Check c, final JsonObject vector) {
+        final JsonObject setup = vector.getAsJsonObject("setup");
+        final String transport = setup.has("transport") ? setup.get("transport").getAsString() : DEFAULT_TRANSPORT;
+        final JsonArray steps = vector.getAsJsonArray("steps");
+        final boolean server = "server".equals(setup.get("role").getAsString());
+        final boolean[] authAckReceived = AuthGate.ackReceivedThrough(vector);
         boolean authGateOpen = setup.get("established").getAsBoolean();
-        Set<String> requestNames = new HashSet<>();
+        final Set<String> requestNames = new HashSet<>();
         for (int i = 0; i < steps.size(); i++) {
-            JsonObject step = steps.get(i).getAsJsonObject();
-            StepKind kind = StepKind.of(step);
+            final JsonObject step = steps.get(i).getAsJsonObject();
+            final StepKind kind = StepKind.of(step);
             if (StepKind.REQUEST_NAME.equals(kind.name()) && step.has("write_limit_bytes")) {
                 if (step.get("write_limit_bytes").getAsLong() >= requestFrameSize(step)) {
                     throw c.failAt(
@@ -171,14 +171,14 @@ final class VectorSchema {
                 }
             }
             if (StepKind.REQUEST_NAME.equals(kind.name()) && step.has("name")) {
-                String name = step.get("name").getAsString();
+                final String name = step.get("name").getAsString();
                 if (name.trim().isEmpty() || !requestNames.add(name)) {
                     throw c.failAt(Check.child(Check.item("steps", i), "name"), "요청 이름은 비어 있지 않고 벡터 안에서 유일해야 한다");
                 }
             }
             if (StepKind.CANCEL_NAME.equals(kind.name())) {
-                boolean byStreamId = step.has("stream_id");
-                boolean byName = step.has("request");
+                final boolean byStreamId = step.has("stream_id");
+                final boolean byName = step.has("request");
                 if (byStreamId == byName) {
                     throw c.failAt(
                             Check.child(Check.item("steps", i), "kind"), "cancel은 stream_id 또는 request 이름 하나로 지정한다");
@@ -209,8 +209,8 @@ final class VectorSchema {
         }
     }
 
-    private static void rejectWebSocketClose(Check c, int stepIndex, JsonObject step) {
-        JsonArray send = step.getAsJsonArray("send");
+    private static void rejectWebSocketClose(final Check c, final int stepIndex, final JsonObject step) {
+        final JsonArray send = step.getAsJsonArray("send");
         for (int j = 0; j < send.size(); j++) {
             if ("WEBSOCKET_CLOSE".equals(frameType(send.get(j).getAsJsonObject()))) {
                 throw c.failAt(
@@ -220,9 +220,9 @@ final class VectorSchema {
         }
     }
 
-    private static boolean sendsAuthAck(JsonObject step) {
-        for (JsonElement frame : step.getAsJsonArray("send")) {
-            JsonObject f = frame.getAsJsonObject();
+    private static boolean sendsAuthAck(final JsonObject step) {
+        for (final JsonElement frame : step.getAsJsonArray("send")) {
+            final JsonObject f = frame.getAsJsonObject();
             if ("AUTH".equals(frameType(f)) && hasFlag(f, "ACK")) {
                 return true;
             }
@@ -230,8 +230,8 @@ final class VectorSchema {
         return false;
     }
 
-    static String frameType(JsonObject frame) {
-        JsonElement type = frame.get(FRAME_TAG);
+    static String frameType(final JsonObject frame) {
+        final JsonElement type = frame.get(FRAME_TAG);
         return type != null
                         && type.isJsonPrimitive()
                         && type.getAsJsonPrimitive().isString()
@@ -239,12 +239,12 @@ final class VectorSchema {
                 : null;
     }
 
-    static boolean hasFlag(JsonObject frame, String flag) {
-        JsonElement flags = frame.get("flags");
+    static boolean hasFlag(final JsonObject frame, final String flag) {
+        final JsonElement flags = frame.get("flags");
         return flags != null && flags.isJsonArray() && flags.getAsJsonArray().contains(new JsonPrimitive(flag));
     }
 
-    static void localResult(Check c, String path, JsonObject event) {
+    static void localResult(final Check c, final String path, final JsonObject event) {
         if (event.has("stream_id")) {
             return;
         }
@@ -258,29 +258,29 @@ final class VectorSchema {
         }
     }
 
-    static void steps(Check c, String path, JsonElement element) {
-        JsonArray array = c.array(path, element);
+    static void steps(final Check c, final String path, final JsonElement element) {
+        final JsonArray array = c.array(path, element);
         if (array.isEmpty()) {
             throw c.failAt(path, "하나 이상이어야 한다");
         }
         for (int i = 0; i < array.size(); i++) {
-            String stepPath = Check.item(path, i);
+            final String stepPath = Check.item(path, i);
             c.objectNamedBy(stepPath, array.get(i), StepKind.TAG, StepKind.LABEL, StepKind.shapesByName());
         }
     }
 
-    static void frames(Check c, String path, JsonElement element) {
-        JsonArray array = c.array(path, element);
+    static void frames(final Check c, final String path, final JsonElement element) {
+        final JsonArray array = c.array(path, element);
         for (int i = 0; i < array.size(); i++) {
             frame(c, Check.item(path, i), array.get(i));
         }
     }
 
-    static void events(Check c, String path, JsonElement element) {
-        JsonArray array = c.array(path, element);
+    static void events(final Check c, final String path, final JsonElement element) {
+        final JsonArray array = c.array(path, element);
         for (int i = 0; i < array.size(); i++) {
-            String eventPath = Check.item(path, i);
-            JsonObject event =
+            final String eventPath = Check.item(path, i);
+            final JsonObject event =
                     c.objectNamedBy(eventPath, array.get(i), EventKind.TAG, EVENT_LABEL, EventKind.shapesByName());
             if ("result".equals(event.get(EventKind.TAG).getAsString())) {
                 localResult(c, eventPath, event);
@@ -288,25 +288,25 @@ final class VectorSchema {
         }
     }
 
-    private static void frame(Check c, String path, JsonElement element) {
-        JsonElement type = c.tag(path, element, FRAME_TAG);
-        String typePath = Check.child(path, FRAME_TAG);
-        Shape shape;
+    private static void frame(final Check c, final String path, final JsonElement element) {
+        final JsonElement type = c.tag(path, element, FRAME_TAG);
+        final String typePath = Check.child(path, FRAME_TAG);
+        final Shape shape;
         if (Check.isString(type)) {
             shape = c.shapeFor(typePath, FRAME_LABEL, FrameKind.shapesByName(), type.getAsString());
         } else {
             APP_TYPE.check(c, typePath, type);
             shape = FrameKind.applicationShape();
         }
-        JsonObject frame = c.object(path, element, shape);
+        final JsonObject frame = c.object(path, element, shape);
         if ("AUTH".equals(frameType(frame))) {
             authFrame(c, path, frame);
         }
     }
 
-    private static void authFrame(Check c, String path, JsonObject frame) {
+    private static void authFrame(final Check c, final String path, final JsonObject frame) {
         if (hasFlag(frame, "ACK")) {
-            for (String field : new String[] {"mechanism", "credentials"}) {
+            for (final String field : new String[] {"mechanism", "credentials"}) {
                 if (frame.has(field)) {
                     throw c.failAt(Check.child(path, field), "AUTH(ACK) 항목에는 " + field + "를 쓸 수 없다(ACK이면 params만 쓴다)");
                 }

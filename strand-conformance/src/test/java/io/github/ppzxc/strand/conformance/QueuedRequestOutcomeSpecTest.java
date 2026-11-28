@@ -20,8 +20,8 @@ class QueuedRequestOutcomeSpecTest {
         return Files.readAllLines(SPEC, StandardCharsets.UTF_8);
     }
 
-    private static String section(String heading) throws IOException {
-        List<String> lines = lines();
+    private static String section(final String heading) throws IOException {
+        final List<String> lines = lines();
         int start = -1;
         for (int i = 0; i < lines.size(); i++) {
             if (lines.get(i).startsWith("#") && lines.get(i).contains(heading)) {
@@ -30,20 +30,20 @@ class QueuedRequestOutcomeSpecTest {
             }
         }
         assertThat(start).as("절 " + heading).isPositive();
-        StringBuilder out = new StringBuilder();
+        final StringBuilder out = new StringBuilder();
         for (int i = start; i < lines.size() && !lines.get(i).startsWith("#"); i++) {
             out.append(lines.get(i)).append('\n');
         }
         return out.toString();
     }
 
-    private static List<String> rows(String text) {
+    private static List<String> rows(final String text) {
         return java.util.Arrays.stream(text.split("\n"))
                 .filter(l -> l.startsWith("|"))
                 .collect(Collectors.toList());
     }
 
-    private static List<String> linesWith(String needle) throws IOException {
+    private static List<String> linesWith(final String needle) throws IOException {
         return lines().stream().filter(l -> l.contains(needle)).collect(Collectors.toList());
     }
 
@@ -69,7 +69,7 @@ class QueuedRequestOutcomeSpecTest {
 
     @Test
     void endOfConnectionJudgesCertaintyByRequestStage() throws IOException {
-        String close = section("3.5 연결 종료");
+        final String close = section("3.5 연결 종료");
         assertThat(close)
                 .contains("쓰기를 시작하기 전이면(CLOSE를 보내거나 받은 때 이 단계였던 요청 포함) 처리 안 됨이다")
                 .contains("넘겼으면 결과 모름이다")
@@ -78,8 +78,8 @@ class QueuedRequestOutcomeSpecTest {
 
     @Test
     void cancelRowsSplitAtTheFirstWrittenByte() throws IOException {
-        String reset = section("4.4 스트림 중단");
-        List<String> rows = rows(reset);
+        final String reset = section("4.4 스트림 중단");
+        final List<String> rows = rows(reset);
         assertThat(rows.stream().filter(l -> l.contains("쓰기를 시작하기 전에")).collect(Collectors.toList()))
                 .singleElement()
                 .asString()
@@ -101,7 +101,7 @@ class QueuedRequestOutcomeSpecTest {
 
     @Test
     void deadlineBeforeAnyByteWrittenDiscardsFrameWithoutReset() throws IOException {
-        String deadline = section("4.4.1 요청 기한");
+        final String deadline = section("4.4.1 요청 기한");
         assertThat(deadline)
                 .contains("쓰기를 시작하기 전이면")
                 .contains("대기열 요청")
@@ -120,18 +120,18 @@ class QueuedRequestOutcomeSpecTest {
 
     @Test
     void idlePingIsLimitedToOneOutstanding() throws IOException {
-        String idle = section("3.4.1 유휴 시 PING");
+        final String idle = section("3.4.1 유휴 시 PING");
         assertThat(idle).contains("하나만").contains("(SHOULD)").contains("새로 보내지 않는다");
     }
 
     @Test
     void deadlineRequirementsOfSection441AreCoveredByVectorsNotExcluded() throws IOException {
-        RequirementIndex index = RequirementIndex.ofSpecification();
-        UncoveredRequirements uncovered = UncoveredRequirements.load();
-        Set<String> referenced = RawVectors.referencedRequirements();
+        final RequirementIndex index = RequirementIndex.ofSpecification();
+        final UncoveredRequirements uncovered = UncoveredRequirements.load();
+        final Set<String> referenced = RawVectors.referencedRequirements();
 
         int checked = 0;
-        for (RequirementIndex.Requirement requirement : index.requirements()) {
+        for (final RequirementIndex.Requirement requirement : index.requirements()) {
             if (requirement.section().equals("4.4.1") && requirement.keyword().mandatory()) {
                 assertThat(referenced).as(requirement.id()).contains(requirement.id());
                 assertThat(uncovered.ids()).as(requirement.id()).doesNotContain(requirement.id());

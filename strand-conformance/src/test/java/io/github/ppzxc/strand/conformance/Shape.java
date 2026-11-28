@@ -14,29 +14,29 @@ final class Shape {
     private final Map<String, FieldCheck> required;
     private final Map<String, FieldCheck> optional;
 
-    private Shape(Map<String, FieldCheck> required, Map<String, FieldCheck> optional) {
+    private Shape(final Map<String, FieldCheck> required, final Map<String, FieldCheck> optional) {
         this.required = required;
         this.optional = optional;
     }
 
-    Shape require(String name, FieldCheck check) {
-        Map<String, FieldCheck> next = new LinkedHashMap<>(required);
+    Shape require(final String name, final FieldCheck check) {
+        final Map<String, FieldCheck> next = new LinkedHashMap<>(required);
         next.put(name, check);
         return new Shape(next, optional);
     }
 
-    Shape allow(String name, FieldCheck check) {
-        Map<String, FieldCheck> next = new LinkedHashMap<>(optional);
+    Shape allow(final String name, final FieldCheck check) {
+        final Map<String, FieldCheck> next = new LinkedHashMap<>(optional);
         next.put(name, check);
         return new Shape(required, next);
     }
 
-    boolean declares(String name) {
+    boolean declares(final String name) {
         return required.containsKey(name) || optional.containsKey(name);
     }
 
-    FieldCheck checkOf(String name) {
-        FieldCheck check = required.containsKey(name) ? required.get(name) : optional.get(name);
+    FieldCheck checkOf(final String name) {
+        final FieldCheck check = required.containsKey(name) ? required.get(name) : optional.get(name);
         if (check == null) {
             throw new IllegalArgumentException("선언되지 않은 필드: " + name);
         }
@@ -44,7 +44,7 @@ final class Shape {
     }
 
     Set<String> names() {
-        Set<String> all = new LinkedHashSet<>(required.keySet());
+        final Set<String> all = new LinkedHashSet<>(required.keySet());
         all.addAll(optional.keySet());
         return Collections.unmodifiableSet(all);
     }

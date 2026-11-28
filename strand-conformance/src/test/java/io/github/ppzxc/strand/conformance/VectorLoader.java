@@ -17,7 +17,7 @@ final class VectorLoader {
 
     private VectorLoader() {}
 
-    static List<ConformanceVector> load(Path file) {
+    static List<ConformanceVector> load(final Path file) {
         try {
             return parse(file.getFileName().toString(), new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -25,18 +25,18 @@ final class VectorLoader {
         }
     }
 
-    static List<ConformanceVector> parse(String fileName, String json) {
-        Check fileCheck = Check.forFile(fileName);
+    static List<ConformanceVector> parse(final String fileName, final String json) {
+        final Check fileCheck = Check.forFile(fileName);
         if (json.trim().isEmpty()) {
             throw fileCheck.fail("파일이 비어 있다");
         }
-        JsonObject file = fileCheck.object(Check.ROOT, StrictJson.read(fileName, json), VectorSchema.FILE);
+        final JsonObject file = fileCheck.object(Check.ROOT, StrictJson.read(fileName, json), VectorSchema.FILE);
 
-        List<ConformanceVector> result = new ArrayList<>();
-        Set<String> ids = new HashSet<>();
-        JsonArray vectors = file.getAsJsonArray("vectors");
+        final List<ConformanceVector> result = new ArrayList<>();
+        final Set<String> ids = new HashSet<>();
+        final JsonArray vectors = file.getAsJsonArray("vectors");
         for (int index = 0; index < vectors.size(); index++) {
-            ConformanceVector vector = parseVector(fileName, index, vectors.get(index));
+            final ConformanceVector vector = parseVector(fileName, index, vectors.get(index));
             if (!ids.add(vector.id())) {
                 throw Check.forVector(fileName, index, vector.id()).fail("id 중복");
             }
@@ -45,17 +45,17 @@ final class VectorLoader {
         return result;
     }
 
-    private static ConformanceVector parseVector(String fileName, int index, JsonElement element) {
-        Check check = Check.forVector(fileName, index, element);
-        JsonObject vector = check.object(Check.ROOT, element, VectorSchema.VECTOR);
+    private static ConformanceVector parseVector(final String fileName, final int index, final JsonElement element) {
+        final Check check = Check.forVector(fileName, index, element);
+        final JsonObject vector = check.object(Check.ROOT, element, VectorSchema.VECTOR);
         VectorSchema.crossCheck(check, vector);
 
-        List<String> requirements = new ArrayList<>();
-        for (JsonElement id : vector.getAsJsonArray("requirements")) {
+        final List<String> requirements = new ArrayList<>();
+        for (final JsonElement id : vector.getAsJsonArray("requirements")) {
             requirements.add(id.getAsString());
         }
-        List<JsonObject> steps = new ArrayList<>();
-        for (JsonElement step : vector.getAsJsonArray("steps")) {
+        final List<JsonObject> steps = new ArrayList<>();
+        for (final JsonElement step : vector.getAsJsonArray("steps")) {
             steps.add(step.getAsJsonObject());
         }
         return new ConformanceVector(

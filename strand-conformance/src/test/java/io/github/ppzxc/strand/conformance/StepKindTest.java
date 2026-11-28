@@ -9,11 +9,11 @@ import org.junit.jupiter.api.Test;
 
 class StepKindTest {
 
-    private static JsonObject json(String text) {
+    private static JsonObject json(final String text) {
         return JsonParser.parseString(text).getAsJsonObject();
     }
 
-    private static StepKind kind(String name) {
+    private static StepKind kind(final String name) {
         return StepKind.of(json("{\"kind\":\"" + name + "\"}"));
     }
 

@@ -23,7 +23,7 @@ class ProtocolTest {
 
     @Test
     void configLimitReadsTheVectorsValueOrTheSpecifiedDefault() {
-        JsonObject given =
+        final JsonObject given =
                 JsonParser.parseString("{\"config\":{\"ack_timeout_ms\":1000}}").getAsJsonObject();
         assertThat(Protocol.configLimit(given, Protocol.ACK_TIMEOUT_MS)).isEqualTo(1000L);
         assertThat(Protocol.configLimit(given, Protocol.AUTH_TIMEOUT_MS)).isEqualTo(10000L);

@@ -15,7 +15,11 @@ final class ConformanceVector {
     private final List<JsonObject> steps;
 
     ConformanceVector(
-            String id, String description, List<String> requirements, JsonObject setup, List<JsonObject> steps) {
+            final String id,
+            final String description,
+            final List<String> requirements,
+            final JsonObject setup,
+            final List<JsonObject> steps) {
         this.id = id;
         this.description = description;
         this.requirements = frozen(requirements, UnaryOperator.<String>identity());
@@ -23,9 +27,9 @@ final class ConformanceVector {
         this.steps = frozen(steps, JsonObject::deepCopy);
     }
 
-    private static <T> List<T> frozen(List<T> items, UnaryOperator<T> copier) {
-        List<T> copy = new ArrayList<>(items.size());
-        for (T item : items) {
+    private static <T> List<T> frozen(final List<T> items, final UnaryOperator<T> copier) {
+        final List<T> copy = new ArrayList<>(items.size());
+        for (final T item : items) {
             copy.add(copier.apply(item));
         }
         return Collections.unmodifiableList(copy);

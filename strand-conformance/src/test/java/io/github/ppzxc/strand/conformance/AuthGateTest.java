@@ -12,18 +12,18 @@ class AuthGateTest {
     private static final String AUTH_ACK = "00000010" + "0005" + "01" + "00" + ZERO_STREAM + "0000" + "0000";
     private static final String AUTH_REQUEST = "00000010" + "0005" + "00" + "00" + ZERO_STREAM + "0000" + "0000";
 
-    private static String recv(String hex) {
+    private static String recv(final String hex) {
         return "{\"kind\":\"recv\",\"hex\":\"" + hex + "\",\"send\":[],\"events\":[]}";
     }
 
-    private static JsonObject vector(String... steps) {
+    private static JsonObject vector(final String... steps) {
         return JsonParser.parseString("{\"setup\":{},\"steps\":[" + String.join(",", steps) + "]}")
                 .getAsJsonObject();
     }
 
     @Test
     void anAuthAckIsKnownOnceItArrivesSplitAcrossRecvSteps() {
-        JsonObject v = vector(recv(AUTH_ACK.substring(0, 10)), recv(AUTH_ACK.substring(10)));
+        final JsonObject v = vector(recv(AUTH_ACK.substring(0, 10)), recv(AUTH_ACK.substring(10)));
 
         assertThat(AuthGate.ackReceivedThrough(v)).containsExactly(false, true);
     }
@@ -35,8 +35,8 @@ class AuthGateTest {
 
     @Test
     void aDisconnectForgetsTheAuthAckOfTheEndedConnection() {
-        String disconnect = "{\"kind\":\"disconnect\",\"send\":[],\"events\":[]}";
-        JsonObject v = vector(recv(AUTH_ACK), disconnect, recv(AUTH_REQUEST));
+        final String disconnect = "{\"kind\":\"disconnect\",\"send\":[],\"events\":[]}";
+        final JsonObject v = vector(recv(AUTH_ACK), disconnect, recv(AUTH_REQUEST));
 
         assertThat(AuthGate.ackReceivedThrough(v)).containsExactly(true, true, false);
     }

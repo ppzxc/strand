@@ -17,10 +17,10 @@ final class StrictJson {
 
     private StrictJson() {}
 
-    static JsonElement read(String fileName, String json) {
+    static JsonElement read(final String fileName, final String json) {
         try (JsonReader reader = new JsonReader(new StringReader(json))) {
             reader.setStrictness(Strictness.STRICT);
-            JsonElement root = readValue(fileName, reader);
+            final JsonElement root = readValue(fileName, reader);
             if (reader.peek() != JsonToken.END_DOCUMENT) {
                 throw fail(fileName, "JSON 문법 오류: 최상위 값 뒤에 내용이 더 있다");
             }
@@ -30,13 +30,13 @@ final class StrictJson {
         }
     }
 
-    private static JsonElement readValue(String fileName, JsonReader reader) throws IOException {
+    private static JsonElement readValue(final String fileName, final JsonReader reader) throws IOException {
         switch (reader.peek()) {
             case BEGIN_OBJECT:
-                JsonObject object = new JsonObject();
+                final JsonObject object = new JsonObject();
                 reader.beginObject();
                 while (reader.hasNext()) {
-                    String name = reader.nextName();
+                    final String name = reader.nextName();
                     if (object.has(name)) {
                         throw fail(fileName, "JSON 중복 키: " + name);
                     }
@@ -45,7 +45,7 @@ final class StrictJson {
                 reader.endObject();
                 return object;
             case BEGIN_ARRAY:
-                JsonArray array = new JsonArray();
+                final JsonArray array = new JsonArray();
                 reader.beginArray();
                 while (reader.hasNext()) {
                     array.add(readValue(fileName, reader));
@@ -66,7 +66,7 @@ final class StrictJson {
         }
     }
 
-    private static InvalidVectorException fail(String fileName, String message) {
+    private static InvalidVectorException fail(final String fileName, final String message) {
         return Check.forFile(fileName).fail(message);
     }
 }

@@ -35,7 +35,10 @@ final class VectorRunner {
         private final boolean transientFailure;
 
         private AuthScenario(
-                String mechanism, String credentialsHex, OptionalLong lifetimeSeconds, boolean transientFailure) {
+                final String mechanism,
+                final String credentialsHex,
+                final OptionalLong lifetimeSeconds,
+                final boolean transientFailure) {
             this.mechanism = mechanism;
             this.credentialsHex = credentialsHex;
             this.lifetimeSeconds = lifetimeSeconds;
@@ -47,7 +50,7 @@ final class VectorRunner {
         }
 
         @Override
-        public AuthDecision decide(String mechanism, byte[] credentials) {
+        public AuthDecision decide(final String mechanism, final byte[] credentials) {
             if (transientFailure) {
                 return AuthDecision.TRANSIENT_FAILURE;
             }
@@ -61,18 +64,18 @@ final class VectorRunner {
             return lifetimeSeconds;
         }
 
-        private static AuthScenario from(JsonObject setup) {
-            JsonObject auth = setup.has("auth") ? setup.getAsJsonObject("auth") : null;
-            String mechanism = auth != null && auth.has("mechanism")
+        private static AuthScenario from(final JsonObject setup) {
+            final JsonObject auth = setup.has("auth") ? setup.getAsJsonObject("auth") : null;
+            final String mechanism = auth != null && auth.has("mechanism")
                     ? auth.get("mechanism").getAsString()
                     : Protocol.DEFAULT_AUTH_MECHANISM;
-            String credentialsHex = auth != null && auth.has("credentials")
+            final String credentialsHex = auth != null && auth.has("credentials")
                     ? auth.get("credentials").getAsString()
                     : "";
-            OptionalLong lifetimeSeconds = auth != null && auth.has("lifetime_seconds")
+            final OptionalLong lifetimeSeconds = auth != null && auth.has("lifetime_seconds")
                     ? OptionalLong.of(auth.get("lifetime_seconds").getAsLong())
                     : OptionalLong.empty();
-            boolean transientFailure = auth != null
+            final boolean transientFailure = auth != null
                     && auth.has("decision")
                     && "transient_failure".equals(auth.get("decision").getAsString());
             return new AuthScenario(mechanism, credentialsHex, lifetimeSeconds, transientFailure);
@@ -95,12 +98,12 @@ final class VectorRunner {
         }
 
         @Override
-        public boolean carriesFrame(JsonObject frame) {
+        public boolean carriesFrame(final JsonObject frame) {
             return !"WEBSOCKET_CLOSE".equals(VectorSchema.frameType(frame));
         }
 
         @Override
-        public Transmission open(boolean client, boolean webSocket, int maxFrameSize) {
+        public Transmission open(boolean client, final boolean webSocket, int maxFrameSize) {
             return new DirectTransmission(webSocket);
         }
     };
@@ -108,12 +111,12 @@ final class VectorRunner {
     private static final class DirectTransmission implements Transmission {
         private final boolean webSocket;
 
-        private DirectTransmission(boolean webSocket) {
+        private DirectTransmission(final boolean webSocket) {
             this.webSocket = webSocket;
         }
 
         @Override
-        public void deliver(EndpointDriver driver, byte[] bytes) {
+        public void deliver(final EndpointDriver driver, final byte[] bytes) {
             if (webSocket) {
                 driver.receiveUnit(bytes);
             } else {
@@ -122,12 +125,12 @@ final class VectorRunner {
         }
 
         @Override
-        public void apply(EndpointDriver driver, JsonObject step, Map<String, Long> requestTickets) {
+        public void apply(final EndpointDriver driver, final JsonObject step, final Map<String, Long> requestTickets) {
             StepKind.of(step).execute(driver, step, requestTickets);
         }
 
         @Override
-        public List<byte[]> transmit(List<OutboundMessage> sent) {
+        public List<byte[]> transmit(final List<OutboundMessage> sent) {
             return bytesOf(sent);
         }
 
@@ -145,7 +148,11 @@ final class VectorRunner {
     private final EndpointDriver driver;
     private final VirtualCredentialLifetime credentialLifetime;
 
-    VectorRunner(boolean client, boolean webSocket, Endpoint endpoint, OptionalLong credentialLifetimeSeconds) {
+    VectorRunner(
+            final boolean client,
+            final boolean webSocket,
+            final Endpoint endpoint,
+            final OptionalLong credentialLifetimeSeconds) {
         this(
                 client,
                 webSocket,
@@ -156,12 +163,12 @@ final class VectorRunner {
     }
 
     private VectorRunner(
-            boolean client,
-            boolean webSocket,
-            Endpoint endpoint,
-            OptionalLong credentialLifetimeSeconds,
-            AuthScenario auth,
-            Transmission transmission) {
+            final boolean client,
+            final boolean webSocket,
+            final Endpoint endpoint,
+            final OptionalLong credentialLifetimeSeconds,
+            final AuthScenario auth,
+            final Transmission transmission) {
         this.client = client;
         this.webSocket = webSocket;
         this.transmission = transmission;
@@ -175,23 +182,23 @@ final class VectorRunner {
         this.credentialLifetime = new VirtualCredentialLifetime(credentialLifetimeSeconds);
     }
 
-    static void run(ConformanceVector vector) {
-        VectorOutcome outcome = evaluate(vector);
+    static void run(final ConformanceVector vector) {
+        final VectorOutcome outcome = evaluate(vector);
         assertThat(outcome.status())
                 .as("벡터 %s: %s", vector.id(), outcome.details())
                 .isEqualTo(VectorOutcome.Status.PASS);
     }
 
-    static VectorOutcome evaluate(ConformanceVector vector) {
+    static VectorOutcome evaluate(final ConformanceVector vector) {
         return evaluate(vector, vector.id());
     }
 
-    static VectorOutcome evaluate(ConformanceVector vector, String vectorId) {
+    static VectorOutcome evaluate(final ConformanceVector vector, final String vectorId) {
         return evaluate(vector, vectorId, DIRECT);
     }
 
-    static VectorOutcome evaluate(ConformanceVector vector, String vectorId, Medium medium) {
-        List<String> unsupported = unsupportedFeatures(vector, medium);
+    static VectorOutcome evaluate(final ConformanceVector vector, final String vectorId, final Medium medium) {
+        final List<String> unsupported = unsupportedFeatures(vector, medium);
         if (!unsupported.isEmpty()) {
             return VectorOutcome.unsupported(vectorId, unsupported);
         }
@@ -203,21 +210,21 @@ final class VectorRunner {
         }
     }
 
-    private static void runSupported(ConformanceVector vector, Medium medium) {
-        JsonObject setup = vector.setup();
+    private static void runSupported(final ConformanceVector vector, final Medium medium) {
+        final JsonObject setup = vector.setup();
 
-        boolean client = setup.get("role").getAsString().equals("client");
-        AuthScenario auth = AuthScenario.from(setup);
-        boolean webSocket = isWebSocket(setup);
-        EndpointConfig config = configOf(setup, webSocket, auth);
+        final boolean client = setup.get("role").getAsString().equals("client");
+        final AuthScenario auth = AuthScenario.from(setup);
+        final boolean webSocket = isWebSocket(setup);
+        final EndpointConfig config = configOf(setup, webSocket, auth);
 
-        Transmission transmission = medium.open(
+        final Transmission transmission = medium.open(
                 client,
                 webSocket,
                 Protocol.helloParams(setup.getAsJsonObject("local_hello"))
                         .get("max_frame_size")
                         .intValue());
-        VectorRunner runner = new VectorRunner(
+        final VectorRunner runner = new VectorRunner(
                 client,
                 webSocket,
                 client ? Endpoint.client(config) : Endpoint.server(config),
@@ -232,21 +239,21 @@ final class VectorRunner {
             opening = new ArrayList<>();
         }
         int number = 0;
-        Map<String, Long> requestTickets = new HashMap<>();
-        for (JsonObject step : vector.steps()) {
+        final Map<String, Long> requestTickets = new HashMap<>();
+        for (final JsonObject step : vector.steps()) {
             number++;
             runner.apply(step, requestTickets);
             runner.advanceVirtualCredentialClock(step);
-            List<OutboundMessage> sent = new ArrayList<>(opening);
+            final List<OutboundMessage> sent = new ArrayList<>(opening);
             if (!StepKind.of(step).holdsOutput(step)) {
 
                 sent.addAll(runner.driver.flush(writeLimit(step)));
             }
             runner.credentialLifetime.observeSentMessages(sent);
-            boolean startsWithPreface = !opening.isEmpty();
+            final boolean startsWithPreface = !opening.isEmpty();
             opening = new ArrayList<>();
-            List<Event> events = runner.driver.takeEvents();
-            List<String> observed = runner.describeBytes(transmission.transmit(sent), startsWithPreface);
+            final List<Event> events = runner.driver.takeEvents();
+            final List<String> observed = runner.describeBytes(transmission.transmit(sent), startsWithPreface);
             observed.addAll(transmission.observeAfter(events));
             assertThat(FrameKind.comparable(observed, step.getAsJsonArray("send")))
                     .as("%d번째 단계의 send", number)
@@ -255,45 +262,45 @@ final class VectorRunner {
         }
     }
 
-    private static long writeLimit(JsonObject step) {
+    private static long writeLimit(final JsonObject step) {
         return step.has("write_limit_bytes") ? step.get("write_limit_bytes").getAsLong() : Long.MAX_VALUE;
     }
 
-    static List<String> unsupportedFeatures(ConformanceVector vector) {
+    static List<String> unsupportedFeatures(final ConformanceVector vector) {
         return unsupportedFeatures(vector, DIRECT);
     }
 
-    static List<String> unsupportedFeatures(ConformanceVector vector, Medium medium) {
-        JsonObject setup = vector.setup();
-        List<String> unsupported = new ArrayList<>();
+    static List<String> unsupportedFeatures(final ConformanceVector vector, final Medium medium) {
+        final JsonObject setup = vector.setup();
+        final List<String> unsupported = new ArrayList<>();
         unsupported.addAll(medium.unsupportedSetup(setup));
-        for (String key : setup.keySet()) {
+        for (final String key : setup.keySet()) {
             addIfUnsupported(unsupported, SUPPORTED_SETUP.contains(key), "setup." + key);
         }
         if (setup.has("config")) {
-            for (String key : setup.getAsJsonObject("config").keySet()) {
+            for (final String key : setup.getAsJsonObject("config").keySet()) {
                 addIfUnsupported(unsupported, Protocol.CONFIG_DEFAULTS.containsKey(key), "config." + key);
             }
         }
-        for (JsonObject step : vector.steps()) {
+        for (final JsonObject step : vector.steps()) {
 
             addIfUnsupported(
                     unsupported, !(step.has("write_limit_bytes") && isWebSocket(setup)), "request.write_limit_bytes");
-            String kindName = step.get(StepKind.TAG).getAsString();
-            StepKind kind = StepKind.named(kindName);
+            final String kindName = step.get(StepKind.TAG).getAsString();
+            final StepKind kind = StepKind.named(kindName);
             addIfUnsupported(unsupported, kind != null, "단계 " + kindName);
             if (kind != null) {
-                for (String unsupportedPart : kind.unsupportedParts(step)) {
+                for (final String unsupportedPart : kind.unsupportedParts(step)) {
                     addIfUnsupported(unsupported, false, unsupportedPart);
                 }
             }
-            for (JsonElement element : step.getAsJsonArray("send")) {
-                JsonObject frame = element.getAsJsonObject();
+            for (final JsonElement element : step.getAsJsonArray("send")) {
+                final JsonObject frame = element.getAsJsonObject();
                 addIfUnsupported(unsupported, FrameKind.isSupported(frame), "프레임 " + frame.get("type"));
                 addIfUnsupported(unsupported, medium.carriesFrame(frame), "프레임 " + frame.get("type"));
                 addIfUnsupported(unsupported, FrameKind.hasSupportedFlags(frame), "프레임 flags");
             }
-            for (JsonElement event : step.getAsJsonArray("events")) {
+            for (final JsonElement event : step.getAsJsonArray("events")) {
                 addIfUnsupported(
                         unsupported,
                         EventKind.isSupported(
@@ -304,20 +311,20 @@ final class VectorRunner {
         return Collections.unmodifiableList(new ArrayList<>(unsupported));
     }
 
-    private static void addIfUnsupported(List<String> unsupported, boolean supported, String what) {
+    private static void addIfUnsupported(final List<String> unsupported, final boolean supported, final String what) {
         if (!supported && what != null && !unsupported.contains(what)) {
             unsupported.add(what);
         }
     }
 
-    private static boolean isWebSocket(JsonObject setup) {
+    private static boolean isWebSocket(final JsonObject setup) {
         return setup.has("transport") && setup.get("transport").getAsString().equals(VectorSchema.WEBSOCKET);
     }
 
-    private static EndpointConfig configOf(JsonObject setup, boolean webSocket, AuthScenario auth) {
-        Map<String, Long> hello = Protocol.helloParams(setup.getAsJsonObject("local_hello"));
-        long ackTimeout = Protocol.configLimit(setup, Protocol.ACK_TIMEOUT_MS);
-        long authTimeout = Protocol.configLimit(setup, Protocol.AUTH_TIMEOUT_MS);
+    private static EndpointConfig configOf(final JsonObject setup, boolean webSocket, final AuthScenario auth) {
+        final Map<String, Long> hello = Protocol.helloParams(setup.getAsJsonObject("local_hello"));
+        final long ackTimeout = Protocol.configLimit(setup, Protocol.ACK_TIMEOUT_MS);
+        final long authTimeout = Protocol.configLimit(setup, Protocol.AUTH_TIMEOUT_MS);
         EndpointConfig config = EndpointConfig.defaults()
                 .idleIntervalMs(0)
                 .maxFrameSize(hello.get("max_frame_size"))
@@ -329,12 +336,12 @@ final class VectorRunner {
             config = config.nextStreamId(streamId(setup.get("next_stream_id")));
         }
         if (setup.has("auth")) {
-            byte[] expectedCredentials = Bytes.fromHex(auth.credentialsHex);
+            final byte[] expectedCredentials = Bytes.fromHex(auth.credentialsHex);
             config = config.auth(auth.mechanism, expectedCredentials);
         }
         if (setup.has("known_types")) {
-            Set<Integer> known = new HashSet<>();
-            for (JsonElement type : setup.getAsJsonArray("known_types")) {
+            final Set<Integer> known = new HashSet<>();
+            for (final JsonElement type : setup.getAsJsonArray("known_types")) {
                 known.add(type.getAsInt());
             }
             config = config.knownTypes(known);
@@ -342,19 +349,19 @@ final class VectorRunner {
         return config;
     }
 
-    private void establish(List<OutboundMessage> opening, JsonObject peerHello, AuthScenario auth) {
-        JsonObject peerHelloFrame = control("HELLO", false);
+    private void establish(final List<OutboundMessage> opening, final JsonObject peerHello, final AuthScenario auth) {
+        final JsonObject peerHelloFrame = control("HELLO", false);
         if (peerHello != null) {
             peerHelloFrame.add("params", peerHello);
         }
-        JsonObject helloAck = control("HELLO", true);
-        JsonObject authAck = control("AUTH", true);
+        final JsonObject helloAck = control("HELLO", true);
+        final JsonObject authAck = control("AUTH", true);
         if (auth.lifetimeSeconds.isPresent()) {
-            JsonObject params = new JsonObject();
+            final JsonObject params = new JsonObject();
             params.addProperty("credential_lifetime", auth.lifetimeSeconds.getAsLong());
             authAck.add("params", params);
         }
-        JsonObject authFrame = control("AUTH", false);
+        final JsonObject authFrame = control("AUTH", false);
         authFrame.addProperty("mechanism", auth.mechanism);
         authFrame.addProperty("credentials", auth.credentialsHex);
 
@@ -365,7 +372,7 @@ final class VectorRunner {
         }
         assertThat(describeMessages(hello, client)).as("수립: 연결을 연 뒤의 출력").hasSize(client ? 2 : 1);
         deliver(FrameKind.encode(peerHelloFrame));
-        List<String> afterPeerHello = describeMessages(driver.flush(), false);
+        final List<String> afterPeerHello = describeMessages(driver.flush(), false);
         if (client) {
 
             assertThat(afterPeerHello)
@@ -388,26 +395,26 @@ final class VectorRunner {
         assertThat(describe(driver.takeEvents())).as("수립: 이벤트").isEmpty();
     }
 
-    private void deliver(byte[] bytes) {
+    private void deliver(final byte[] bytes) {
         transmission.deliver(driver, bytes);
     }
 
-    private static JsonObject control(String type, boolean ack) {
-        JsonObject frame = new JsonObject();
+    private static JsonObject control(final String type, final boolean ack) {
+        final JsonObject frame = new JsonObject();
         frame.addProperty("type", type);
         if (ack) {
-            JsonArray flags = new JsonArray();
+            final JsonArray flags = new JsonArray();
             flags.add("ACK");
             frame.add("flags", flags);
         }
         return frame;
     }
 
-    private void apply(JsonObject step, Map<String, Long> requestTickets) {
+    private void apply(final JsonObject step, final Map<String, Long> requestTickets) {
         transmission.apply(driver, step, requestTickets);
     }
 
-    private void advanceVirtualCredentialClock(JsonObject step) {
+    private void advanceVirtualCredentialClock(final JsonObject step) {
         if (StepKind.of(step).advancesTime()) {
             if (credentialLifetime.advanceTime(StepKind.of(step).timeAdvanceMilliseconds(step))
                     == ExpiryTransition.EXPIRED) {
@@ -422,13 +429,13 @@ final class VectorRunner {
         private long expiresAtMs;
         private boolean running;
 
-        private VirtualCredentialLifetime(OptionalLong lifetimeSeconds) {
+        private VirtualCredentialLifetime(final OptionalLong lifetimeSeconds) {
             this.lifetimeMs = lifetimeSeconds.isPresent()
                     ? OptionalLong.of(lifetimeSeconds.getAsLong() * 1000)
                     : OptionalLong.empty();
         }
 
-        private ExpiryTransition advanceTime(long milliseconds) {
+        private ExpiryTransition advanceTime(final long milliseconds) {
             nowMs += milliseconds;
             if (running && nowMs > expiresAtMs) {
                 running = false;
@@ -437,7 +444,7 @@ final class VectorRunner {
             return ExpiryTransition.NONE;
         }
 
-        private void observeSentMessages(List<OutboundMessage> messages) {
+        private void observeSentMessages(final List<OutboundMessage> messages) {
             if (messages.stream().anyMatch(VirtualCredentialLifetime::isAuthAck)) {
                 startAtCurrentTime();
             }
@@ -450,8 +457,8 @@ final class VectorRunner {
             }
         }
 
-        private static boolean isAuthAck(OutboundMessage message) {
-            byte[] bytes = message.bytes();
+        private static boolean isAuthAck(final OutboundMessage message) {
+            final byte[] bytes = message.bytes();
             return bytes.length >= Protocol.HEADER_SIZE
                     && Protocol.frameType(bytes) == Protocol.TYPE_AUTH
                     && (Protocol.frameFlags(bytes) & Protocol.ACK_FLAG) != 0;
@@ -463,28 +470,28 @@ final class VectorRunner {
         EXPIRED
     }
 
-    private static List<String> expectedFrames(JsonObject step) {
-        List<String> result = new ArrayList<>();
-        for (JsonElement element : step.getAsJsonArray("send")) {
-            JsonObject frame = element.getAsJsonObject();
+    private static List<String> expectedFrames(final JsonObject step) {
+        final List<String> result = new ArrayList<>();
+        for (final JsonElement element : step.getAsJsonArray("send")) {
+            final JsonObject frame = element.getAsJsonObject();
             result.add(FrameKind.expected(frame));
         }
         return result;
     }
 
-    private static List<String> expectedEvents(JsonObject step) {
-        List<String> result = new ArrayList<>();
-        for (JsonElement element : step.getAsJsonArray("events")) {
-            JsonObject event = element.getAsJsonObject();
+    private static List<String> expectedEvents(final JsonObject step) {
+        final List<String> result = new ArrayList<>();
+        for (final JsonElement element : step.getAsJsonArray("events")) {
+            final JsonObject event = element.getAsJsonObject();
             result.add(EventKind.expected(event));
         }
         return result;
     }
 
-    private static List<String> describe(List<Event> events) {
-        List<String> result = new ArrayList<>();
-        for (Event event : events) {
-            String text = EventKind.actual(event);
+    private static List<String> describe(final List<Event> events) {
+        final List<String> result = new ArrayList<>();
+        for (final Event event : events) {
+            final String text = EventKind.actual(event);
 
             if (text != null) {
                 result.add(text);
@@ -493,27 +500,27 @@ final class VectorRunner {
         return result;
     }
 
-    List<String> describeMessages(List<OutboundMessage> messages, boolean startsWithPreface) {
+    List<String> describeMessages(final List<OutboundMessage> messages, final boolean startsWithPreface) {
         return describeBytes(bytesOf(messages), startsWithPreface);
     }
 
-    private static List<byte[]> bytesOf(List<OutboundMessage> messages) {
-        List<byte[]> bytes = new ArrayList<>();
-        for (OutboundMessage message : messages) {
+    private static List<byte[]> bytesOf(final List<OutboundMessage> messages) {
+        final List<byte[]> bytes = new ArrayList<>();
+        for (final OutboundMessage message : messages) {
             bytes.add(message.bytes());
         }
         return bytes;
     }
 
-    private List<String> describeBytes(List<byte[]> messages, boolean startsWithPreface) {
-        List<String> result = new ArrayList<>();
-        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+    private List<String> describeBytes(final List<byte[]> messages, final boolean startsWithPreface) {
+        final List<String> result = new ArrayList<>();
+        final ByteArrayOutputStream stream = new ByteArrayOutputStream();
         boolean first = true;
-        for (byte[] message : messages) {
-            boolean withPreface = startsWithPreface && first;
+        for (final byte[] message : messages) {
+            final boolean withPreface = startsWithPreface && first;
             first = false;
             if (webSocket) {
-                List<String> frames = FrameKind.describe(message, withPreface, client);
+                final List<String> frames = FrameKind.describe(message, withPreface, client);
                 assertThat(frames).as("WebSocket 메시지마다 프레임이 하나").hasSize(1);
                 result.addAll(frames);
             } else {

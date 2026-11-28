@@ -16,60 +16,61 @@ final class ConformanceReport {
 
     private final Map<String, List<VectorOutcome>> byPath;
 
-    private ConformanceReport(Map<String, List<VectorOutcome>> byPath) {
-        Map<String, List<VectorOutcome>> copy = new LinkedHashMap<>();
-        for (Map.Entry<String, List<VectorOutcome>> entry : byPath.entrySet()) {
+    private ConformanceReport(final Map<String, List<VectorOutcome>> byPath) {
+        final Map<String, List<VectorOutcome>> copy = new LinkedHashMap<>();
+        for (final Map.Entry<String, List<VectorOutcome>> entry : byPath.entrySet()) {
             copy.put(entry.getKey(), Collections.unmodifiableList(new ArrayList<>(entry.getValue())));
         }
         this.byPath = Collections.unmodifiableMap(copy);
     }
 
-    static ConformanceReport forPath(String path, List<VectorOutcome> outcomes) {
-        Map<String, List<VectorOutcome>> result = new LinkedHashMap<>();
+    static ConformanceReport forPath(final String path, final List<VectorOutcome> outcomes) {
+        final Map<String, List<VectorOutcome>> result = new LinkedHashMap<>();
         result.put(path, outcomes);
         return new ConformanceReport(result);
     }
 
-    static ConformanceReport integrated(Map<String, List<VectorOutcome>> outcomesByPath) {
-        Map<String, Map<String, VectorOutcome>> vectorsByPath = new LinkedHashMap<>();
-        LinkedHashSet<String> ids = new LinkedHashSet<>();
-        for (Map.Entry<String, List<VectorOutcome>> path : outcomesByPath.entrySet()) {
-            Map<String, VectorOutcome> byId = new LinkedHashMap<>();
-            for (VectorOutcome outcome : path.getValue()) {
+    static ConformanceReport integrated(final Map<String, List<VectorOutcome>> outcomesByPath) {
+        final Map<String, Map<String, VectorOutcome>> vectorsByPath = new LinkedHashMap<>();
+        final LinkedHashSet<String> ids = new LinkedHashSet<>();
+        for (final Map.Entry<String, List<VectorOutcome>> path : outcomesByPath.entrySet()) {
+            final Map<String, VectorOutcome> byId = new LinkedHashMap<>();
+            for (final VectorOutcome outcome : path.getValue()) {
                 byId.put(outcome.vectorId(), outcome);
                 ids.add(outcome.vectorId());
             }
             vectorsByPath.put(path.getKey(), byId);
         }
-        List<VectorOutcome> integrated = new ArrayList<>();
-        for (String id : ids) {
+        final List<VectorOutcome> integrated = new ArrayList<>();
+        for (final String id : ids) {
             integrated.add(integrate(id, vectorsByPath));
         }
         return forPath(INTEGRATED_PATH, integrated);
     }
 
-    static VectorOutcome integratedOutcome(String vectorId, VectorOutcome core, VectorOutcome nio) {
-        Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
+    static VectorOutcome integratedOutcome(final String vectorId, final VectorOutcome core, final VectorOutcome nio) {
+        final Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
         byPath.put(CORE_PATH, Collections.singletonMap(vectorId, core));
         byPath.put(NIO_PATH, Collections.singletonMap(vectorId, nio));
         return integrate(vectorId, byPath);
     }
 
     static VectorOutcome integratedOutcome(
-            String vectorId, VectorOutcome core, VectorOutcome nio, VectorOutcome netty) {
-        Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
+            final String vectorId, final VectorOutcome core, final VectorOutcome nio, final VectorOutcome netty) {
+        final Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
         byPath.put(CORE_PATH, Collections.singletonMap(vectorId, core));
         byPath.put(NIO_PATH, Collections.singletonMap(vectorId, nio));
         byPath.put(NETTY_PATH, Collections.singletonMap(vectorId, netty));
         return integrate(vectorId, byPath);
     }
 
-    private static VectorOutcome integrate(String id, Map<String, Map<String, VectorOutcome>> vectorsByPath) {
-        List<String> failures = new ArrayList<>();
-        List<String> unsupported = new ArrayList<>();
+    private static VectorOutcome integrate(
+            final String id, final Map<String, Map<String, VectorOutcome>> vectorsByPath) {
+        final List<String> failures = new ArrayList<>();
+        final List<String> unsupported = new ArrayList<>();
         boolean passed = false;
-        for (Map.Entry<String, Map<String, VectorOutcome>> path : vectorsByPath.entrySet()) {
-            VectorOutcome outcome = path.getValue().get(id);
+        for (final Map.Entry<String, Map<String, VectorOutcome>> path : vectorsByPath.entrySet()) {
+            final VectorOutcome outcome = path.getValue().get(id);
             if (outcome == null) {
                 continue;
             }
@@ -78,7 +79,7 @@ final class ConformanceReport {
             } else if (outcome.status() == VectorOutcome.Status.PASS) {
                 passed = true;
             } else {
-                for (String detail : outcome.details()) unsupported.add(path.getKey() + ": " + detail);
+                for (final String detail : outcome.details()) unsupported.add(path.getKey() + ": " + detail);
             }
         }
         if (!failures.isEmpty()) {
@@ -90,10 +91,10 @@ final class ConformanceReport {
         return VectorOutcome.unsupported(id, unsupported);
     }
 
-    int count(VectorOutcome.Status status) {
+    int count(final VectorOutcome.Status status) {
         int count = 0;
-        for (List<VectorOutcome> outcomes : byPath.values()) {
-            for (VectorOutcome outcome : outcomes) {
+        for (final List<VectorOutcome> outcomes : byPath.values()) {
+            for (final VectorOutcome outcome : outcomes) {
                 if (outcome.status() == status) {
                     count++;
                 }
@@ -103,8 +104,8 @@ final class ConformanceReport {
     }
 
     List<VectorOutcome> outcomes() {
-        List<VectorOutcome> outcomes = new ArrayList<>();
-        for (List<VectorOutcome> path : byPath.values()) outcomes.addAll(path);
+        final List<VectorOutcome> outcomes = new ArrayList<>();
+        for (final List<VectorOutcome> path : byPath.values()) outcomes.addAll(path);
         return Collections.unmodifiableList(outcomes);
     }
 
@@ -113,9 +114,9 @@ final class ConformanceReport {
     }
 
     String summary() {
-        List<String> details = new ArrayList<>();
-        for (Map.Entry<String, List<VectorOutcome>> path : byPath.entrySet()) {
-            for (VectorOutcome outcome : path.getValue()) {
+        final List<String> details = new ArrayList<>();
+        for (final Map.Entry<String, List<VectorOutcome>> path : byPath.entrySet()) {
+            for (final VectorOutcome outcome : path.getValue()) {
                 if (outcome.status() != VectorOutcome.Status.PASS) {
                     details.add(path.getKey() + "/" + outcome.vectorId() + " " + outcome.status() + " "
                             + outcome.details());

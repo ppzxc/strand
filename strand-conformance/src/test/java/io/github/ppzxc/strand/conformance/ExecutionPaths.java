@@ -20,8 +20,8 @@ final class ExecutionPaths {
         return ALL;
     }
 
-    static ExecutionPath named(String name) {
-        for (ExecutionPath path : ALL) {
+    static ExecutionPath named(final String name) {
+        for (final ExecutionPath path : ALL) {
             if (path.name().equals(name)) {
                 return path;
             }
@@ -33,7 +33,7 @@ final class ExecutionPaths {
         private final String name;
         private final VectorRunner.Medium medium;
 
-        private MediumPath(String name, VectorRunner.Medium medium) {
+        private MediumPath(final String name, final VectorRunner.Medium medium) {
             this.name = name;
             this.medium = medium;
         }
@@ -44,12 +44,12 @@ final class ExecutionPaths {
         }
 
         @Override
-        public List<String> unsupportedFeatures(ConformanceVector vector) {
+        public List<String> unsupportedFeatures(final ConformanceVector vector) {
             return VectorRunner.unsupportedFeatures(vector, medium);
         }
 
         @Override
-        public VectorOutcome evaluate(ConformanceVector vector, String vectorId) {
+        public VectorOutcome evaluate(final ConformanceVector vector, final String vectorId) {
             return VectorRunner.evaluate(vector, vectorId, medium);
         }
     }
@@ -61,12 +61,12 @@ final class ExecutionPaths {
         }
 
         @Override
-        public List<String> unsupportedFeatures(ConformanceVector vector) {
+        public List<String> unsupportedFeatures(final ConformanceVector vector) {
             return NioVectorRunner.unsupportedFeatures(vector);
         }
 
         @Override
-        public VectorOutcome evaluate(ConformanceVector vector, String vectorId) {
+        public VectorOutcome evaluate(final ConformanceVector vector, final String vectorId) {
             return NioVectorRunner.evaluate(vector, vectorId);
         }
     }

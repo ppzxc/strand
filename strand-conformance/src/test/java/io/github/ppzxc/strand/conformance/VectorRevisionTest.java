@@ -43,17 +43,18 @@ class VectorRevisionTest {
             "stream-closed",
             "content-type");
 
-    private static List<String> removedConceptPaths(JsonElement root) {
-        List<String> found = new ArrayList<>();
+    private static List<String> removedConceptPaths(final JsonElement root) {
+        final List<String> found = new ArrayList<>();
         collectRemoved(root, "$", false, found);
         return found;
     }
 
-    private static void collectRemoved(JsonElement node, String path, boolean enumPosition, List<String> found) {
+    private static void collectRemoved(
+            final JsonElement node, final String path, final boolean enumPosition, final List<String> found) {
         if (node.isJsonObject()) {
-            for (java.util.Map.Entry<String, JsonElement> member :
+            for (final java.util.Map.Entry<String, JsonElement> member :
                     node.getAsJsonObject().entrySet()) {
-                String child = path + "." + member.getKey();
+                final String child = path + "." + member.getKey();
                 if (REMOVED_KEYS.contains(member.getKey())) {
                     found.add(child);
                 }
@@ -61,7 +62,7 @@ class VectorRevisionTest {
             }
         } else if (node.isJsonArray()) {
             int i = 0;
-            for (JsonElement item : node.getAsJsonArray()) {
+            for (final JsonElement item : node.getAsJsonArray()) {
                 collectRemoved(item, path + "[" + i++ + "]", enumPosition, found);
             }
         } else if (enumPosition
@@ -72,9 +73,9 @@ class VectorRevisionTest {
     }
 
     private static List<String> allIds() throws IOException {
-        List<String> ids = new ArrayList<>();
-        for (Path file : RawVectors.files()) {
-            for (JsonObject vector : RawVectors.vectors(file)) {
+        final List<String> ids = new ArrayList<>();
+        for (final Path file : RawVectors.files()) {
+            for (final JsonObject vector : RawVectors.vectors(file)) {
                 ids.add(vector.get("id").getAsString());
             }
         }
@@ -93,7 +94,7 @@ class VectorRevisionTest {
 
     @Test
     void removedConceptsDoNotAppearInVectorFiles() throws IOException {
-        for (Path file : RawVectors.files()) {
+        for (final Path file : RawVectors.files()) {
             try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 assertThat(removedConceptPaths(JsonParser.parseReader(reader)))
                         .as("%s", file.getFileName())
@@ -136,11 +137,11 @@ class VectorRevisionTest {
 
     @Test
     void everyRequirementReferencePointsToAnExistingIdentifier() {
-        RequirementIndex index = RequirementIndex.ofSpecification();
+        final RequirementIndex index = RequirementIndex.ofSpecification();
         assertThat(index.requirement("req-check-new-request-order")).isNotNull();
-        for (Path file : RawVectors.files()) {
-            for (JsonObject vector : RawVectors.vectors(file)) {
-                for (String id : RawVectors.requirementsOf(vector)) {
+        for (final Path file : RawVectors.files()) {
+            for (final JsonObject vector : RawVectors.vectors(file)) {
+                for (final String id : RawVectors.requirementsOf(vector)) {
                     assertThat(index.requirement(id))
                             .as(
                                     "%s/%s의 requirements %s",
@@ -159,7 +160,7 @@ class VectorRevisionTest {
 
     @Test
     void vectorFilesDoNotMentionTheRemovedErrorCodeName() throws IOException {
-        for (Path file : RawVectors.files()) {
+        for (final Path file : RawVectors.files()) {
             assertThat(String.join("\n", Files.readAllLines(file, StandardCharsets.UTF_8)))
                     .as("%s", file.getFileName())
                     .doesNotContain("OVERLOAD");
@@ -168,7 +169,7 @@ class VectorRevisionTest {
 
     @Test
     void vectorFilesAreNamedByTheNewNames() throws IOException {
-        List<String> names =
+        final List<String> names =
                 RawVectors.files().stream().map(p -> p.getFileName().toString()).collect(Collectors.toList());
 
         assertThat(names).contains("backpressure.json", "streams.json");
@@ -177,8 +178,8 @@ class VectorRevisionTest {
 
     @Test
     void idsDoNotUseRemovedConcepts() throws IOException {
-        for (String id : allIds()) {
-            for (String word : REMOVED_ID_WORDS) {
+        for (final String id : allIds()) {
+            for (final String word : REMOVED_ID_WORDS) {
                 assertThat(id).as(id).doesNotContain(word);
             }
         }

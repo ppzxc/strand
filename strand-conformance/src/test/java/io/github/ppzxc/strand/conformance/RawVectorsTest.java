@@ -17,13 +17,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 class RawVectorsTest {
 
-    private static JsonObject vector(String id) {
+    private static JsonObject vector(final String id) {
         return JsonParser.parseString("{\"id\":\"" + id + "\"}").getAsJsonObject();
     }
 
     @Test
     void aDuplicateKeyIsRejected() {
-        Map<String, JsonObject> target = new LinkedHashMap<>();
+        final Map<String, JsonObject> target = new LinkedHashMap<>();
         RawVectors.put(target, "f/a", vector("a"));
 
         assertThatThrownBy(() -> RawVectors.put(target, "f/a", vector("a")))
@@ -40,16 +40,16 @@ class RawVectorsTest {
     @Test
     void vectorsOfAFileAreServedFromTheCache() {
         assertThat(RawVectors.files()).isNotEmpty();
-        Path file = RawVectors.files().get(0);
+        final Path file = RawVectors.files().get(0);
 
         assertThat(RawVectors.vectors(file)).isSameAs(RawVectors.vectors(file));
     }
 
     @Test
-    void aChangedVectorDirectoryIsReadAgain(@TempDir Path other) throws IOException {
+    void aChangedVectorDirectoryIsReadAgain(@TempDir final Path other) throws IOException {
         Files.write(other.resolve("only.json"), "{\"vectors\":[{\"id\":\"x\"}]}".getBytes(StandardCharsets.UTF_8));
-        String original = System.getProperty(VectorSuite.VECTORS_DIR_PROPERTY);
-        List<Path> before = RawVectors.files();
+        final String original = System.getProperty(VectorSuite.VECTORS_DIR_PROPERTY);
+        final List<Path> before = RawVectors.files();
         try {
             System.setProperty(VectorSuite.VECTORS_DIR_PROPERTY, other.toString());
 

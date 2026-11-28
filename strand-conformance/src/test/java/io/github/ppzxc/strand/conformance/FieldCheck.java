@@ -11,27 +11,27 @@ interface FieldCheck {
 
     void check(Check c, String path, JsonElement element);
 
-    static FieldCheck range(long min, long max) {
+    static FieldCheck range(final long min, final long max) {
         return (c, path, element) -> c.range(path, element, min, max);
     }
 
-    static FieldCheck decimal(BigInteger min, BigInteger max) {
+    static FieldCheck decimal(final BigInteger min, final BigInteger max) {
         return (c, path, element) -> c.decimal(path, element, min, max);
     }
 
-    static FieldCheck named(List<String> names, long reservedMax) {
+    static FieldCheck named(final List<String> names, final long reservedMax) {
         return (c, path, element) -> c.named(path, element, names, reservedMax);
     }
 
-    static FieldCheck oneOf(List<String> allowed) {
+    static FieldCheck oneOf(final List<String> allowed) {
         return (c, path, element) -> c.oneOf(path, element, allowed);
     }
 
-    static FieldCheck flags(List<String> allowed) {
+    static FieldCheck flags(final List<String> allowed) {
         return (c, path, element) -> c.flags(path, element, allowed);
     }
 
-    static FieldCheck object(Shape shape) {
+    static FieldCheck object(final Shape shape) {
         return (c, path, element) -> c.object(path, element, shape);
     }
 }

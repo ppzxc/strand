@@ -41,10 +41,10 @@ class FrameLayoutTest {
             "websocket/message-shorter-than-frame-closes",
             "websocket/close-message-size-mismatch-closes-silently"));
 
-    private static List<String> hexes(JsonObject vector) {
-        List<String> result = new ArrayList<>();
-        for (JsonElement step : vector.getAsJsonArray("steps")) {
-            JsonObject s = step.getAsJsonObject();
+    private static List<String> hexes(final JsonObject vector) {
+        final List<String> result = new ArrayList<>();
+        for (final JsonElement step : vector.getAsJsonArray("steps")) {
+            final JsonObject s = step.getAsJsonObject();
             if (s.has("hex")) {
                 result.add(Bytes.compactHex(s.get("hex").getAsString()));
             }
@@ -52,14 +52,14 @@ class FrameLayoutTest {
         return result;
     }
 
-    private static String decodeProblem(String hex) {
-        byte[] bytes = Bytes.fromHex(hex);
+    private static String decodeProblem(final String hex) {
+        final byte[] bytes = Bytes.fromHex(hex);
         int pos = hex.startsWith(PREFACE) ? 8 : 0;
         while (pos < bytes.length) {
             if (bytes.length - pos < HEADER_SIZE) {
                 return "헤더(20바이트)보다 짧은 꼬리 " + (bytes.length - pos) + "바이트";
             }
-            long length = Bytes.readUnsignedInt(bytes, pos);
+            final long length = Bytes.readUnsignedInt(bytes, pos);
             if (length < MIN_LENGTH) {
                 return "length " + length + " < 16";
             }
@@ -73,13 +73,14 @@ class FrameLayoutTest {
 
     @Test
     void everyFrameInEveryVectorDecodesWithA20ByteHeader() {
-        for (Path file : RawVectors.files()) {
-            for (JsonObject vector : RawVectors.vectors(file)) {
-                String key = VectorSuite.fileKey(file) + "/" + vector.get("id").getAsString();
+        for (final Path file : RawVectors.files()) {
+            for (final JsonObject vector : RawVectors.vectors(file)) {
+                final String key =
+                        VectorSuite.fileKey(file) + "/" + vector.get("id").getAsString();
                 if (INTENTIONALLY_MALFORMED.contains(key)) {
                     continue;
                 }
-                for (String hex : hexes(vector)) {
+                for (final String hex : hexes(vector)) {
                     assertThat(decodeProblem(hex)).as(key).isNull();
                 }
             }
@@ -93,11 +94,11 @@ class FrameLayoutTest {
 
     @Test
     void streamIdsAreWithin63Bits() {
-        Pattern field = Pattern.compile("\"(?:next_)?stream_id\":\"(\\d+)\"");
-        BigInteger max = BigInteger.ONE.shiftLeft(63).subtract(BigInteger.ONE);
+        final Pattern field = Pattern.compile("\"(?:next_)?stream_id\":\"(\\d+)\"");
+        final BigInteger max = BigInteger.ONE.shiftLeft(63).subtract(BigInteger.ONE);
         int found = 0;
-        for (Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-            Matcher m = field.matcher(entry.getValue().toString());
+        for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
+            final Matcher m = field.matcher(entry.getValue().toString());
             while (m.find()) {
                 found++;
                 assertThat(new BigInteger(m.group(1)))
@@ -110,7 +111,7 @@ class FrameLayoutTest {
 
     @Test
     void largestStreamIdIs2Pow63Minus1() {
-        JsonObject largest = RawVectors.byKey().get("streams/request-with-largest-stream-id-is-accepted");
+        final JsonObject largest = RawVectors.byKey().get("streams/request-with-largest-stream-id-is-accepted");
 
         assertThat(hexes(largest).get(0).substring(16, 32)).isEqualTo("7fffffffffffffff");
     }

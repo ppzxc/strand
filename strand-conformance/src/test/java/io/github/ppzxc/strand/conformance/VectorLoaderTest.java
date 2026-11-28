@@ -28,19 +28,20 @@ class VectorLoaderTest {
     private static final String STEP = "{\"kind\":\"recv\",\"hex\":\"00ff\",\"send\":[],\"events\":[]}";
     private static final String VALID_VECTOR = vector("a", "[\"req-a-b\"]", SETUP, "[" + STEP + "]");
 
-    private static String vector(String id, String requirements, String setup, String steps) {
+    private static String vector(final String id, final String requirements, final String setup, final String steps) {
         return "{\"id\":\"" + id + "\",\"description\":\"d\",\"requirements\":" + requirements + ",\"setup\":" + setup
                 + ",\"steps\":" + steps + "}";
     }
 
-    private static String file(String... vectors) {
+    private static String file(final String... vectors) {
         return "{\"format\":2,\"vectors\":[" + String.join(",", vectors) + "]}";
     }
 
     @Test
     void rejectsServerAuthenticationDecisionForClientRole() {
-        String setup = "{\"role\":\"client\",\"established\":false," + "\"auth\":{\"decision\":\"transient_failure\"}}";
-        String invalid = file(vector(
+        final String setup =
+                "{\"role\":\"client\",\"established\":false," + "\"auth\":{\"decision\":\"transient_failure\"}}";
+        final String invalid = file(vector(
                 "client-auth-decision", "[\"req-auth-transient-failure-close-internal\"]", setup, "[" + STEP + "]"));
 
         assertThatThrownBy(() -> VectorLoader.parse("x.json", invalid))
@@ -50,7 +51,7 @@ class VectorLoaderTest {
 
     @Test
     void rejectsCredentialLifetimeForClientRole() {
-        String setup = "{\"role\":\"client\",\"established\":false," + "\"auth\":{\"lifetime_seconds\":5}}";
+        final String setup = "{\"role\":\"client\",\"established\":false," + "\"auth\":{\"lifetime_seconds\":5}}";
 
         assertThatThrownBy(() -> VectorLoader.parse(
                         "x.json",
@@ -65,8 +66,8 @@ class VectorLoaderTest {
 
     @Test
     void rejectsCredentialNotificationBeforeTheAuthGateOpens() {
-        String setup = "{\"role\":\"server\",\"established\":false}";
-        String step = "{\"kind\":\"credential_expired\",\"send\":[],\"events\":[]}";
+        final String setup = "{\"role\":\"server\",\"established\":false}";
+        final String step = "{\"kind\":\"credential_expired\",\"send\":[],\"events\":[]}";
 
         assertThatThrownBy(() -> VectorLoader.parse(
                         "x.json",
@@ -81,25 +82,25 @@ class VectorLoaderTest {
 
     @Test
     void rejectsInvalidNamedCancellationReferences() {
-        String setup = "{\"role\":\"client\",\"established\":false}";
-        String requestA = "{\"kind\":\"request\",\"type\":257,\"name\":\"same\",\"send\":[],\"events\":[]}";
-        String requestB = requestA;
-        String duplicate = file(vector(
+        final String setup = "{\"role\":\"client\",\"established\":false}";
+        final String requestA = "{\"kind\":\"request\",\"type\":257,\"name\":\"same\",\"send\":[],\"events\":[]}";
+        final String requestB = requestA;
+        final String duplicate = file(vector(
                 "duplicate",
                 "[\"req-reset-local-cancel-before-write\"]",
                 setup,
                 "[" + requestA + "," + requestB + "]"));
-        String undeclared = file(vector(
+        final String undeclared = file(vector(
                 "undeclared",
                 "[\"req-reset-local-cancel-before-write\"]",
                 setup,
                 "[{\"kind\":\"cancel\",\"request\":\"missing\",\"send\":[],\"events\":[]}]"));
-        String missingSelector = file(vector(
+        final String missingSelector = file(vector(
                 "missing-selector",
                 "[\"req-reset-local-cancel-before-write\"]",
                 setup,
                 "[{\"kind\":\"cancel\",\"send\":[],\"events\":[]}]"));
-        String ambiguous = file(
+        final String ambiguous = file(
                 vector(
                         "ambiguous",
                         "[\"req-reset-local-cancel-before-write\"]",
@@ -123,8 +124,8 @@ class VectorLoaderTest {
 
     @Test
     void rejectsWriteLimitThatDoesNotStopInsideRequestFrame() {
-        String setup = "{\"role\":\"client\",\"established\":true}";
-        String step = "{\"kind\":\"request\",\"type\":256,\"payload\":\"abcd\","
+        final String setup = "{\"role\":\"client\",\"established\":true}";
+        final String step = "{\"kind\":\"request\",\"type\":256,\"payload\":\"abcd\","
                 + "\"write_limit_bytes\":24,\"send\":[],\"events\":[]}";
 
         assertThatThrownBy(() -> VectorLoader.parse(
@@ -137,8 +138,8 @@ class VectorLoaderTest {
 
     @Test
     void writeLimitCountsEncodedRequestExtensionsAsPartOfTheFrame() {
-        String setup = "{\"role\":\"client\",\"established\":true}";
-        String step = "{\"kind\":\"request\",\"type\":256,\"extensions\":["
+        final String setup = "{\"role\":\"client\",\"established\":true}";
+        final String step = "{\"kind\":\"request\",\"type\":256,\"extensions\":["
                 + "{\"tag\":1,\"value\":\"0102\"}],\"write_limit_bytes\":24,\"send\":[],\"events\":[]}";
 
         assertThatCode(() -> VectorLoader.parse(
@@ -149,8 +150,8 @@ class VectorLoaderTest {
 
     @Test
     void rejectsWhitespaceOnlyRequestName() {
-        String setup = "{\"role\":\"client\",\"established\":true}";
-        String step = "{\"kind\":\"request\",\"type\":256,\"name\":\"  \",\"send\":[],\"events\":[]}";
+        final String setup = "{\"role\":\"client\",\"established\":true}";
+        final String step = "{\"kind\":\"request\",\"type\":256,\"name\":\"  \",\"send\":[],\"events\":[]}";
 
         assertThatThrownBy(() -> VectorLoader.parse(
                         "blank-name.json", file(vector("blank-name", "[\"req-cancel\"]", setup, "[" + step + "]"))))
@@ -158,19 +159,19 @@ class VectorLoaderTest {
                 .hasMessageContaining("name");
     }
 
-    private static String fileWithStep(String stepFields) {
+    private static String fileWithStep(final String stepFields) {
         return file(vector("a", "[\"req-a-b\"]", SETUP, "[{" + stepFields + "}]"));
     }
 
-    private static String fileWithSetup(String setup) {
+    private static String fileWithSetup(final String setup) {
         return file(vector("a", "[\"req-a-b\"]", setup, "[" + STEP + "]"));
     }
 
-    private static String recvWithSend(String frame) {
+    private static String recvWithSend(final String frame) {
         return fileWithStep("\"kind\":\"recv\",\"hex\":\"00\",\"send\":[" + frame + "],\"events\":[]");
     }
 
-    private static String recvWithEvent(String event) {
+    private static String recvWithEvent(final String event) {
         return fileWithStep("\"kind\":\"recv\",\"hex\":\"00\",\"send\":[],\"events\":[" + event + "]");
     }
 
@@ -209,7 +210,7 @@ class VectorLoaderTest {
 
     @Test
     void acceptsEveryCertaintyValueAndAResultWithoutStreamId() {
-        for (String certainty : new String[] {"response", "not_processed", "unknown"}) {
+        for (final String certainty : new String[] {"response", "not_processed", "unknown"}) {
             assertThat(VectorLoader.parse(
                             "x.json",
                             recvWithEvent("{\"event\":\"result\",\"stream_id\":\"1\",\"status\":\"OK\",\"certainty\":\""
@@ -225,7 +226,7 @@ class VectorLoaderTest {
 
     @Test
     void acceptsQueuedRequestOutcomesWithoutStreamId() {
-        for (String status : new String[] {"UNAVAILABLE", "CANCELLED", "DEADLINE_EXCEEDED"}) {
+        for (final String status : new String[] {"UNAVAILABLE", "CANCELLED", "DEADLINE_EXCEEDED"}) {
             assertThat(VectorLoader.parse(
                             "x.json",
                             recvWithEvent("{\"event\":\"result\",\"status\":\"" + status
@@ -244,20 +245,21 @@ class VectorLoaderTest {
 
     @Test
     void requestStepMayCarryAPositiveDeadline() {
-        String step = "\"kind\":\"request\",\"type\":257,\"deadline_ms\":100,\"send\":[],\"events\":[]";
+        final String step = "\"kind\":\"request\",\"type\":257,\"deadline_ms\":100,\"send\":[],\"events\":[]";
         assertThat(VectorLoader.parse("x.json", fileWithStep(step))).hasSize(1);
         assertThatThrownBy(() -> VectorLoader.parse("x.json", fileWithStep(step.replace("100", "0"))))
                 .isInstanceOf(InvalidVectorException.class)
                 .hasMessageContaining("deadline_ms");
     }
 
-    private static String withRequirements(String requirements) {
+    private static String withRequirements(final String requirements) {
         return vector("a", requirements, SETUP, "[" + STEP + "]");
     }
 
     @Test
     void requirementsIsARequiredListOfRequirementIds() {
-        ConformanceVector vector = VectorLoader.parse("x.json", file(withRequirements("[\"req-a-b\",\"req-c-send\"]")))
+        final ConformanceVector vector = VectorLoader.parse(
+                        "x.json", file(withRequirements("[\"req-a-b\",\"req-c-send\"]")))
                 .get(0);
         assertThat(vector.requirements()).containsExactly("req-a-b", "req-c-send");
         assertThatThrownBy(() -> vector.requirements().add("x")).isInstanceOf(UnsupportedOperationException.class);
@@ -266,7 +268,7 @@ class VectorLoaderTest {
     @Test
     void optionalFieldsMayBeOmitted() {
 
-        String steps = "[" + STEP
+        final String steps = "[" + STEP
                 + ",{\"kind\":\"request\",\"type\":256,\"send\":[{\"type\":\"PREFACE\"},{\"type\":\"HELLO\"},"
                 + "{\"type\":\"CLOSE\",\"error_code\":\"NO_ERROR\",\"last_stream_id\":\"0\"},"
                 + "{\"type\":\"RESET\",\"stream_id\":\"1\",\"error_code\":\"CANCEL\"},"
@@ -279,11 +281,11 @@ class VectorLoaderTest {
 
     @Test
     void acceptsOptionalFieldsWhenPresent() {
-        String setup = "{\"role\":\"client\",\"established\":true,"
+        final String setup = "{\"role\":\"client\",\"established\":true,"
                 + "\"local_hello\":{\"max_frame_size\":16384,\"max_concurrent_streams\":1,\"capabilities\":0},"
                 + "\"peer_hello\":{},\"config\":{\"ack_timeout_ms\":5000},"
                 + "\"transport\":\"tcp\",\"next_stream_id\":\"1\",\"known_types\":[256,257]}";
-        String steps = "["
+        final String steps = "["
                 + "{\"kind\":\"request\",\"type\":257,\"extensions\":[{\"tag\":1,\"value\":\"0a\"}],\"payload\":\"0b\","
                 + "\"send\":[{\"type\":\"PREFACE\"},{\"type\":257,\"stream_id\":\"1\","
                 + "\"status\":17,\"extensions\":[{\"tag\":1,\"value\":\"\"}],\"payload\":\"\"},"
@@ -305,14 +307,14 @@ class VectorLoaderTest {
 
     @Test
     void streamNumbersAboveTwoToThe53AreReadExactly() {
-        String big = "9007199254740993";
-        String setup = "{\"role\":\"client\",\"established\":true,\"next_stream_id\":\"" + big + "\"}";
-        String steps = "[{\"kind\":\"respond\",\"stream_id\":\"" + big + "\",\"status\":\"OK\","
+        final String big = "9007199254740993";
+        final String setup = "{\"role\":\"client\",\"established\":true,\"next_stream_id\":\"" + big + "\"}";
+        final String steps = "[{\"kind\":\"respond\",\"stream_id\":\"" + big + "\",\"status\":\"OK\","
                 + "\"send\":[{\"type\":\"RESET\",\"stream_id\":\"" + big + "\",\"error_code\":\"CANCEL\"}],"
                 + "\"events\":[{\"event\":\"result\",\"stream_id\":\"" + big
                 + "\",\"status\":\"OK\",\"certainty\":\"response\"}]}]";
 
-        ConformanceVector vector = VectorLoader.parse("x.json", file(vector("a", "[\"req-a-b\"]", setup, steps)))
+        final ConformanceVector vector = VectorLoader.parse("x.json", file(vector("a", "[\"req-a-b\"]", setup, steps)))
                 .get(0);
 
         assertThat(vector.setup().get("next_stream_id").getAsString()).isEqualTo(big);
@@ -337,7 +339,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsNumericStreamNumbers() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected(
                 "step stream_id",
                 fileWithStep("\"kind\":\"cancel\",\"stream_id\":1,\"send\":[],\"events\":[]"),
@@ -373,7 +375,7 @@ class VectorLoaderTest {
         return t.stream();
     }
 
-    private static DynamicTest rejected(String name, String json, String... messageParts) {
+    private static DynamicTest rejected(final String name, final String json, final String... messageParts) {
         return DynamicTest.dynamicTest(
                 name,
                 () -> assertThatThrownBy(() -> VectorLoader.parse("x.json", json))
@@ -384,7 +386,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsTopLevelViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected("higher format", "{\"format\":3,\"vectors\":[]}", "format"));
         t.add(rejected("format 1", "{\"format\":1,\"vectors\":[]}", "format"));
         t.add(rejected("zero format", "{\"format\":0,\"vectors\":[]}", "format"));
@@ -403,7 +405,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsVectorViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected(
                 "unknown vector field",
                 file(VALID_VECTOR.replace("\"id\":\"a\"", "\"id\":\"a\",\"result\":\"valid\"")),
@@ -437,7 +439,7 @@ class VectorLoaderTest {
                 "steps",
                 "a"));
         t.add(rejected("duplicate id in file", file(VALID_VECTOR, VALID_VECTOR), "id 중복", "a"));
-        for (String badId : new String[] {"", "A", "a_b", "-a", "a-", "a--b", "a b", "가"}) {
+        for (final String badId : new String[] {"", "A", "a_b", "-a", "a-", "a--b", "a b", "가"}) {
             t.add(rejected(
                     "bad id '" + badId + "'", file(vector(badId, "[\"req-a-b\"]", SETUP, "[" + STEP + "]")), "id"));
         }
@@ -448,7 +450,7 @@ class VectorLoaderTest {
                 "description",
                 "a"));
         t.add(rejected("empty steps", file(vector("a", "[\"req-a-b\"]", SETUP, "[]")), "steps", "a"));
-        for (String bad : new String[] {
+        for (final String bad : new String[] {
             "[]",
             "[3]",
             "[\"a-b\"]",
@@ -465,7 +467,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsSetupViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected("missing role", fileWithSetup("{\"established\":true}"), "role", "a"));
         t.add(rejected("missing established", fileWithSetup("{\"role\":\"client\"}"), "established", "a"));
         t.add(rejected("unknown field", fileWithSetup("{\"role\":\"client\",\"established\":true,\"x\":1}"), "x", "a"));
@@ -490,7 +492,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsStepViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected(
                 "unknown step kind", fileWithStep("\"kind\":\"wait\",\"send\":[],\"events\":[]"), "kind", "wait", "a"));
         t.add(rejected("missing step kind", fileWithStep("\"send\":[],\"events\":[]"), "kind", "a"));
@@ -554,7 +556,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsBadHex() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected(
                 "odd digits", fileWithStep("\"kind\":\"recv\",\"hex\":\"00f\",\"send\":[],\"events\":[]"), "홀수", "a"));
         t.add(rejected(
@@ -586,7 +588,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsBadExpectations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected("unknown frame type name", recvWithSend("{\"type\":\"PONG\"}"), "type", "a"));
         t.add(rejected("app frame type below 256", recvWithSend("{\"type\":3,\"stream_id\":\"1\"}"), "type", "a"));
         t.add(rejected("ping missing payload", recvWithSend("{\"type\":\"PING\"}"), "payload", "a"));
@@ -607,7 +609,7 @@ class VectorLoaderTest {
         return t.stream();
     }
 
-    private static void assertMessage(String json, String expected) {
+    private static void assertMessage(final String json, final String expected) {
         assertThatThrownBy(() -> VectorLoader.parse("x.json", json))
                 .isInstanceOf(InvalidVectorException.class)
                 .hasMessage(expected);
@@ -643,7 +645,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsControlFrameFieldViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected("hello flag other than ACK", recvWithSend("{\"type\":\"HELLO\",\"flags\":[\"END\"]}"), "flags"));
         t.add(rejected(
                 "hello stream_id not zero", recvWithSend("{\"type\":\"HELLO\",\"stream_id\":\"1\"}"), "stream_id"));
@@ -698,23 +700,23 @@ class VectorLoaderTest {
         assertThatThrownBy(() -> parseErrorCode("4294967296")).isInstanceOf(InvalidVectorException.class);
     }
 
-    private static List<ConformanceVector> parseStatus(int status) {
+    private static List<ConformanceVector> parseStatus(final int status) {
         return VectorLoader.parse(
                 "x.json",
                 fileWithStep("\"kind\":\"respond\",\"stream_id\":\"1\",\"status\":" + status
                         + ",\"send\":[],\"events\":[]"));
     }
 
-    private static List<ConformanceVector> parseErrorCode(String code) {
+    private static List<ConformanceVector> parseErrorCode(final String code) {
         return VectorLoader.parse(
                 "x.json", fileWithStep("\"kind\":\"close\",\"error_code\":" + code + ",\"send\":[],\"events\":[]"));
     }
 
-    private static String setupWith(String extraFields) {
+    private static String setupWith(final String extraFields) {
         return fileWithSetup("{\"role\":\"server\",\"established\":true," + extraFields + "}");
     }
 
-    private static String clientSetupWith(String extraFields) {
+    private static String clientSetupWith(final String extraFields) {
         return fileWithSetup("{\"role\":\"client\",\"established\":true," + extraFields + "}");
     }
 
@@ -722,7 +724,7 @@ class VectorLoaderTest {
     private static final String MESSAGE_STEP =
             "{\"kind\":\"recv_message\",\"opcode\":\"binary\",\"hex\":\"00\",\"send\":[],\"events\":[]}";
 
-    private static String fileWithTransportAndStep(String transport, String step) {
+    private static String fileWithTransportAndStep(final String transport, final String step) {
         return file(vector(
                 "a",
                 "[\"req-a-b\"]",
@@ -762,7 +764,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsInvalidCloseLastStreamId() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected(
                 "missing",
                 recvWithSend("{\"type\":\"CLOSE\",\"error_code\":\"NO_ERROR\"}"),
@@ -787,8 +789,8 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsFieldsRemovedInSpecification010() {
-        List<DynamicTest> t = new ArrayList<>();
-        for (String hello : new String[] {"max_pending_bytes", "content_types", "content_type"}) {
+        final List<DynamicTest> t = new ArrayList<>();
+        for (final String hello : new String[] {"max_pending_bytes", "content_types", "content_type"}) {
             t.add(rejected(
                     "local_hello." + hello, setupWith("\"local_hello\":{\"" + hello + "\":1}"), "알 수 없는 필드", hello));
         }
@@ -802,14 +804,14 @@ class VectorLoaderTest {
                 setupWith("\"config\":{\"hello_timeout_ms\":1000}"),
                 "알 수 없는 필드",
                 "hello_timeout_ms"));
-        for (String flag : new String[] {"RESPONSE", "END"}) {
+        for (final String flag : new String[] {"RESPONSE", "END"}) {
             t.add(rejected(
                     "app frame flag " + flag,
                     recvWithSend("{\"type\":256,\"flags\":[\"" + flag + "\"],\"stream_id\":\"1\"}"),
                     "알 수 없는 필드",
                     "flags"));
         }
-        for (String name : new String[] {"FRAME_SIZE_ERROR", "HELLO_TIMEOUT", "STREAM_CLOSED"}) {
+        for (final String name : new String[] {"FRAME_SIZE_ERROR", "HELLO_TIMEOUT", "STREAM_CLOSED"}) {
             t.add(rejected(
                     "error_code " + name,
                     fileWithStep("\"kind\":\"close\",\"error_code\":\"" + name + "\",\"send\":[],\"events\":[]"),
@@ -821,7 +823,7 @@ class VectorLoaderTest {
 
     @Test
     void acceptsEveryErrorCodeNameOfSection252() {
-        for (String name : new String[] {
+        for (final String name : new String[] {
             "NO_ERROR",
             "PROTOCOL_ERROR",
             "INTERNAL_ERROR",
@@ -841,13 +843,14 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsPingStepViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected(
                 "ping step missing payload",
                 fileWithStep("\"kind\":\"ping\",\"send\":[],\"events\":[]"),
                 "필수 필드 누락",
                 "payload"));
-        for (String payload : new String[] {"0102", "010203040506070809", "010203040506070A", "01020304 05060708"}) {
+        for (final String payload :
+                new String[] {"0102", "010203040506070809", "010203040506070A", "01020304 05060708"}) {
             t.add(rejected(
                     "ping step payload '" + payload + "'",
                     fileWithStep("\"kind\":\"ping\",\"payload\":\"" + payload + "\",\"send\":[],\"events\":[]"),
@@ -868,11 +871,11 @@ class VectorLoaderTest {
     private static final String HELLO_ACK_STEP =
             "{\"kind\":\"recv\",\"hex\":\"00\",\"send\":[{\"type\":\"HELLO\",\"flags\":[\"ACK\"]}],\"events\":[]}";
 
-    private static String fileWithEstablished(boolean established, String... steps) {
+    private static String fileWithEstablished(final boolean established, final String... steps) {
         return fileWithRole("server", established, steps);
     }
 
-    private static String fileWithRole(String role, boolean established, String... steps) {
+    private static String fileWithRole(final String role, final boolean established, final String... steps) {
         return file(vector(
                 "a",
                 "[\"req-a-b\"]",
@@ -882,7 +885,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsPingStepBeforeTheAuthGateOpens() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected(
                 "ping as first step before establishment", fileWithEstablished(false, PING_STEP), "ping", "AUTH"));
         t.add(rejected(
@@ -916,13 +919,13 @@ class VectorLoaderTest {
                 .hasSize(1);
     }
 
-    private static String authFrame(String fields) {
+    private static String authFrame(final String fields) {
         return recvWithSend("{\"type\":\"AUTH\"" + (fields.isEmpty() ? "" : "," + fields) + "}");
     }
 
     @Test
     void acceptsSetupAuthAndTheAuthTimeout() {
-        for (String auth : new String[] {
+        for (final String auth : new String[] {
             "{}",
             "{\"mechanism\":\"PLAIN\"}",
             "{\"credentials\":\"0075736572\"}",
@@ -939,7 +942,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsSetupAuthViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected("auth not an object", setupWith("\"auth\":\"PLAIN\""), "auth", "객체"));
         t.add(rejected("auth unknown field", setupWith("\"auth\":{\"user\":\"x\"}"), "auth", "알 수 없는 필드", "user"));
         t.add(rejected("empty mechanism", setupWith("\"auth\":{\"mechanism\":\"\"}"), "auth.mechanism"));
@@ -964,7 +967,7 @@ class VectorLoaderTest {
 
     @Test
     void acceptsAuthItemsInSend() {
-        for (String frame : new String[] {
+        for (final String frame : new String[] {
             "\"mechanism\":\"PLAIN\"",
             "\"mechanism\":\"PLAIN\",\"credentials\":\"0075\"",
             "\"mechanism\":\"ANONYMOUS\",\"credentials\":\"\",\"stream_id\":\"0\",\"flags\":[]",
@@ -978,7 +981,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsAuthItemViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected("AUTH without mechanism", authFrame(""), "mechanism"));
         t.add(rejected("AUTH with credentials only", authFrame("\"credentials\":\"00\""), "mechanism"));
         t.add(rejected("AUTH with params", authFrame("\"mechanism\":\"PLAIN\",\"params\":{}"), "params", "ACK"));
@@ -1013,7 +1016,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsTransportViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected("unknown transport", setupWith("\"transport\":\"udp\""), "transport"));
         t.add(rejected(
                 "recv step on websocket", fileWithTransportAndStep("websocket", RECV_STEP), "websocket", "recv"));
@@ -1043,14 +1046,14 @@ class VectorLoaderTest {
         return t.stream();
     }
 
-    private static String disconnectWithSend(String send) {
+    private static String disconnectWithSend(final String send) {
         return "{\"kind\":\"disconnect\",\"send\":[" + send + "],\"events\":[]}";
     }
 
     @TestFactory
     Stream<DynamicTest> checksWebSocketCloseItems() {
-        String close = "{\"type\":\"WEBSOCKET_CLOSE\",\"code\":1000}";
-        List<DynamicTest> t = new ArrayList<>();
+        final String close = "{\"type\":\"WEBSOCKET_CLOSE\",\"code\":1000}";
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(DynamicTest.dynamicTest(
                 "accepted on websocket",
                 () -> assertThat(VectorLoader.parse(
@@ -1071,7 +1074,7 @@ class VectorLoaderTest {
 
     @Test
     void acceptsWebsocketMessagesAndTcpBytes() {
-        String text = MESSAGE_STEP.replace("binary", "text");
+        final String text = MESSAGE_STEP.replace("binary", "text");
         assertThat(VectorLoader.parse("x.json", fileWithTransportAndStep("websocket", MESSAGE_STEP)))
                 .hasSize(1);
         assertThat(VectorLoader.parse("x.json", fileWithTransportAndStep("websocket", text)))
@@ -1086,7 +1089,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsNextStreamIdViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected("zero", clientSetupWith("\"next_stream_id\":\"0\""), "next_stream_id"));
         t.add(rejected("2^63", setupWith("\"next_stream_id\":\"9223372036854775808\""), "next_stream_id"));
         t.add(rejected("number instead of string", clientSetupWith("\"next_stream_id\":1"), "next_stream_id", "문자열"));
@@ -1114,7 +1117,7 @@ class VectorLoaderTest {
 
     @TestFactory
     Stream<DynamicTest> rejectsKnownTypesViolations() {
-        List<DynamicTest> t = new ArrayList<>();
+        final List<DynamicTest> t = new ArrayList<>();
         t.add(rejected("below 256", setupWith("\"known_types\":[256,255]"), "known_types"));
         t.add(rejected("above u16", setupWith("\"known_types\":[65536]"), "known_types"));
         t.add(rejected("non-integer element", setupWith("\"known_types\":[256.5]"), "known_types"));
@@ -1132,10 +1135,10 @@ class VectorLoaderTest {
                 .hasSize(1);
     }
 
-    private static List<String> jsonBlocks(String markdown) {
-        Matcher m =
+    private static List<String> jsonBlocks(final String markdown) {
+        final Matcher m =
                 Pattern.compile("```json\\r?\\n(.*?)\\r?\\n```", Pattern.DOTALL).matcher(markdown);
-        List<String> blocks = new ArrayList<>();
+        final List<String> blocks = new ArrayList<>();
         while (m.find()) {
             blocks.add(m.group(1));
         }
@@ -1144,20 +1147,20 @@ class VectorLoaderTest {
 
     @Test
     void jsonBlocksAreFoundWithLfAndCrlfLineEndings() {
-        String lf = "text\n```json\n{\"a\":1}\n```\nmore\n```json\n[2]\n```\n";
+        final String lf = "text\n```json\n{\"a\":1}\n```\nmore\n```json\n[2]\n```\n";
 
         assertThat(jsonBlocks(lf)).containsExactly("{\"a\":1}", "[2]");
         assertThat(jsonBlocks(lf.replace("\n", "\r\n"))).containsExactly("{\"a\":1}", "[2]");
     }
 
     private static String formatDocument() throws IOException {
-        Path doc = RequirementIndex.repositoryRoot().resolve("docs/specification/STRAND_CONFORMANCE_VECTORS.md");
+        final Path doc = RequirementIndex.repositoryRoot().resolve("docs/specification/STRAND_CONFORMANCE_VECTORS.md");
         return new String(Files.readAllBytes(doc), StandardCharsets.UTF_8);
     }
 
     @Test
     void jsonExamplesInTheFormatDocumentPassTheLoader() throws IOException {
-        List<String> blocks = jsonBlocks(formatDocument());
+        final List<String> blocks = jsonBlocks(formatDocument());
         for (int i = 0; i < blocks.size(); i++) {
             assertThat(VectorLoader.parse("doc-example-" + (i + 1) + ".json", blocks.get(i)))
                     .isNotEmpty();
@@ -1167,14 +1170,14 @@ class VectorLoaderTest {
 
     @Test
     void firstFormatDocumentExampleMatchesTheSameVectorInSampleJson() throws IOException {
-        List<ConformanceVector> documented = VectorLoader.parse("doc-example-1.json", firstJsonBlockOfSection2());
-        Path sample = VectorSuite.defaultDirectory().resolve("sample.json");
-        List<ConformanceVector> shipped =
+        final List<ConformanceVector> documented = VectorLoader.parse("doc-example-1.json", firstJsonBlockOfSection2());
+        final Path sample = VectorSuite.defaultDirectory().resolve("sample.json");
+        final List<ConformanceVector> shipped =
                 VectorLoader.parse("sample.json", new String(Files.readAllBytes(sample), StandardCharsets.UTF_8));
 
         assertThat(documented).isNotEmpty();
-        for (ConformanceVector example : documented) {
-            ConformanceVector twin = shipped.stream()
+        for (final ConformanceVector example : documented) {
+            final ConformanceVector twin = shipped.stream()
                     .filter(v -> v.id().equals(example.id()))
                     .findFirst()
                     .orElse(null);
@@ -1192,24 +1195,25 @@ class VectorLoaderTest {
     }
 
     private static String firstJsonBlockOfSection2() throws IOException {
-        String doc = formatDocument();
-        Matcher section = Pattern.compile("(?m)^## 2\\. [^\\n]*$(.*?)(?=^## |\\z)", Pattern.DOTALL)
+        final String doc = formatDocument();
+        final Matcher section = Pattern.compile("(?m)^## 2\\. [^\\n]*$(.*?)(?=^## |\\z)", Pattern.DOTALL)
                 .matcher(doc);
         assertThat(section.find()).as("형식 문서 2절").isTrue();
-        List<String> blocks = jsonBlocks(section.group(1));
+        final List<String> blocks = jsonBlocks(section.group(1));
         assertThat(blocks).as("2절의 json 블록").isNotEmpty();
         return blocks.get(0);
     }
 
-    private static JsonObject withoutHexSpaces(JsonObject json) {
-        JsonObject copy = json.deepCopy();
+    private static JsonObject withoutHexSpaces(final JsonObject json) {
+        final JsonObject copy = json.deepCopy();
         stripHexSpaces(copy);
         return copy;
     }
 
-    private static void stripHexSpaces(JsonElement node) {
+    private static void stripHexSpaces(final JsonElement node) {
         if (node.isJsonObject()) {
-            for (Map.Entry<String, JsonElement> field : node.getAsJsonObject().entrySet()) {
+            for (final Map.Entry<String, JsonElement> field :
+                    node.getAsJsonObject().entrySet()) {
                 if (field.getKey().equals("hex") && field.getValue().isJsonPrimitive()) {
                     field.setValue(
                             new JsonPrimitive(field.getValue().getAsString().replaceAll("\\s+", "")));
@@ -1224,7 +1228,7 @@ class VectorLoaderTest {
 
     @Test
     void vectorKeepsItsOwnCopiesOfSetupAndSteps() {
-        ConformanceVector vector =
+        final ConformanceVector vector =
                 VectorLoader.parse("x.json", file(VALID_VECTOR)).get(0);
 
         vector.setup().addProperty("role", "client");

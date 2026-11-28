@@ -51,11 +51,11 @@ final class EventKind {
     private final Function<Event, String> actual;
 
     private EventKind(
-            String name,
-            Event.Kind coreKind,
-            Shape shape,
-            Function<JsonObject, String> expected,
-            Function<Event, String> actual) {
+            final String name,
+            final Event.Kind coreKind,
+            final Shape shape,
+            final Function<JsonObject, String> expected,
+            final Function<Event, String> actual) {
         this.name = name;
         this.coreKind = coreKind;
         this.shape = shape;
@@ -66,8 +66,8 @@ final class EventKind {
     private static final Map<String, Shape> SHAPES_BY_NAME = shapes();
 
     private static Map<String, Shape> shapes() {
-        Map<String, Shape> shapes = new LinkedHashMap<>();
-        for (EventKind kind : ALL) {
+        final Map<String, Shape> shapes = new LinkedHashMap<>();
+        for (final EventKind kind : ALL) {
             shapes.put(kind.name, kind.shape);
         }
         return Collections.unmodifiableMap(shapes);
@@ -77,12 +77,12 @@ final class EventKind {
         return SHAPES_BY_NAME;
     }
 
-    static boolean isSupported(String name) {
+    static boolean isSupported(final String name) {
         return find(name) != null;
     }
 
-    static String expected(JsonObject event) {
-        EventKind kind = find(event.get(TAG).getAsString());
+    static String expected(final JsonObject event) {
+        final EventKind kind = find(event.get(TAG).getAsString());
         if (kind == null) {
             throw new IllegalArgumentException("알 수 없는 이벤트: " + event);
         }
@@ -92,11 +92,11 @@ final class EventKind {
     private static final java.util.Set<Event.Kind> NOT_IN_VECTOR_FORMAT =
             java.util.EnumSet.of(Event.Kind.AUTHENTICATED, Event.Kind.REQUEST_RESET);
 
-    static String actual(Event event) {
+    static String actual(final Event event) {
         if (NOT_IN_VECTOR_FORMAT.contains(event.kind())) {
             return null;
         }
-        for (EventKind kind : ALL) {
+        for (final EventKind kind : ALL) {
             if (kind.coreKind == event.kind()) {
                 return kind.actual.apply(event);
             }
@@ -104,8 +104,8 @@ final class EventKind {
         throw new AssertionError("정의 없는 이벤트 종류: " + event.kind());
     }
 
-    private static EventKind find(String name) {
-        for (EventKind kind : ALL) {
+    private static EventKind find(final String name) {
+        for (final EventKind kind : ALL) {
             if (kind.name.equals(name)) {
                 return kind;
             }
@@ -113,12 +113,12 @@ final class EventKind {
         return null;
     }
 
-    private static String result(String streamId, String status, String certainty) {
+    private static String result(final String streamId, final String status, final String certainty) {
         return "result stream_id=" + (streamId == null ? "-" : streamId) + " status=" + status + " certainty="
                 + certainty;
     }
 
-    private static String requestReceived(long streamId, int type) {
+    private static String requestReceived(final long streamId, final int type) {
         return "request_received stream_id=" + streamId + " type=" + type;
     }
 }

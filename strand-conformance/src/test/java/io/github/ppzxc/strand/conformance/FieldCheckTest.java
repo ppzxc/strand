@@ -16,7 +16,7 @@ class FieldCheckTest {
 
     @Test
     void rangeRejectsOutsideBoundsAtThePath() {
-        FieldCheck check = FieldCheck.range(1, 5);
+        final FieldCheck check = FieldCheck.range(1, 5);
         assertThatCode(() -> check.check(CHECK, "a.b", JsonParser.parseString("5")))
                 .doesNotThrowAnyException();
         assertThatThrownBy(() -> check.check(CHECK, "a.b", JsonParser.parseString("6")))
@@ -25,7 +25,7 @@ class FieldCheckTest {
 
     @Test
     void decimalTakesStringsOnly() {
-        FieldCheck check = FieldCheck.decimal(BigInteger.ZERO, BigInteger.ZERO);
+        final FieldCheck check = FieldCheck.decimal(BigInteger.ZERO, BigInteger.ZERO);
         assertThatCode(() -> check.check(CHECK, "id", JsonParser.parseString("\"0\"")))
                 .doesNotThrowAnyException();
         assertThatThrownBy(() -> check.check(CHECK, "id", JsonParser.parseString("0")))
@@ -34,7 +34,7 @@ class FieldCheckTest {
 
     @Test
     void namedAcceptsListedNamesAndReservedIntegersAfterThem() {
-        FieldCheck check = FieldCheck.named(Arrays.asList("A", "B"), 5);
+        final FieldCheck check = FieldCheck.named(Arrays.asList("A", "B"), 5);
         assertThatCode(() -> check.check(CHECK, "s", JsonParser.parseString("\"B\"")))
                 .doesNotThrowAnyException();
         assertThatCode(() -> check.check(CHECK, "s", JsonParser.parseString("5")))
@@ -68,8 +68,9 @@ class FieldCheckTest {
 
     @Test
     void shapeRunsTheCheckItHoldsForEachDeclaredField() {
-        Shape shape = Shape.EMPTY.require("n", FieldCheck.range(1, 5)).allow("o", FieldCheck.oneOf(Arrays.asList("x")));
-        JsonObject ok = JsonParser.parseString("{\"n\":2,\"o\":\"x\"}").getAsJsonObject();
+        final Shape shape =
+                Shape.EMPTY.require("n", FieldCheck.range(1, 5)).allow("o", FieldCheck.oneOf(Arrays.asList("x")));
+        final JsonObject ok = JsonParser.parseString("{\"n\":2,\"o\":\"x\"}").getAsJsonObject();
         assertThat(CHECK.object("p", ok, shape)).isSameAs(ok);
         assertThatThrownBy(() -> CHECK.object("p", JsonParser.parseString("{\"n\":9}"), shape))
                 .hasMessage("f.json: p.n: 1 이상 5 이하여야 한다: 9");
@@ -78,8 +79,8 @@ class FieldCheckTest {
 
     @Test
     void nestedObjectCheckReportsTheNestedPath() {
-        Shape inner = Shape.EMPTY.require("k", FieldCheck.range(0, 1));
-        Shape outer = Shape.EMPTY.require("in", FieldCheck.object(inner));
+        final Shape inner = Shape.EMPTY.require("k", FieldCheck.range(0, 1));
+        final Shape outer = Shape.EMPTY.require("in", FieldCheck.object(inner));
         assertThatThrownBy(() -> CHECK.object("p", JsonParser.parseString("{\"in\":{\"k\":2}}"), outer))
                 .hasMessage("f.json: p.in.k: 0 이상 1 이하여야 한다: 2");
     }

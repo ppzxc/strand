@@ -24,19 +24,19 @@ class MaxFrameSizeRangeTest {
     private static final List<String> OLD_VALUES =
             Arrays.asList("4 MiB", "16 MiB", "4,194,304", "16,777,216", "16,777,217");
 
-    private static String read(Path file) throws IOException {
+    private static String read(final Path file) throws IOException {
         return String.join("\n", Files.readAllLines(file, StandardCharsets.UTF_8));
     }
 
-    private static String helloValue(String hex) {
+    private static String helloValue(final String hex) {
 
         return hex.substring(hex.length() - 8);
     }
 
-    private static long helloValueAt(String key, int step) {
-        JsonObject vector = RawVectors.byKey().get(key);
+    private static long helloValueAt(final String key, final int step) {
+        final JsonObject vector = RawVectors.byKey().get(key);
         assertThat(vector).as(key).isNotNull();
-        String hex = vector.getAsJsonArray("steps")
+        final String hex = vector.getAsJsonArray("steps")
                 .get(step)
                 .getAsJsonObject()
                 .get("hex")
@@ -47,7 +47,7 @@ class MaxFrameSizeRangeTest {
     @Test
     void specificationDefinesTheDefaultAndTheRangeInTheParameterTable() throws IOException {
         String row = null;
-        for (String line : Files.readAllLines(SPEC, StandardCharsets.UTF_8)) {
+        for (final String line : Files.readAllLines(SPEC, StandardCharsets.UTF_8)) {
             if (line.startsWith("| `0x0001` | `max_frame_size`")) {
                 row = line;
             }
@@ -57,20 +57,20 @@ class MaxFrameSizeRangeTest {
 
     @Test
     void noOldDefaultOrLimitRemainsInSpecificationOrFormatOrVectors() throws IOException {
-        List<String> texts = new ArrayList<>();
+        final List<String> texts = new ArrayList<>();
         texts.add(read(SPEC));
         texts.add(read(FORMAT));
-        for (Path file : RawVectors.files()) {
+        for (final Path file : RawVectors.files()) {
             texts.add(read(file));
         }
-        for (String text : texts) {
+        for (final String text : texts) {
             assertThat(text).doesNotContain(OLD_VALUES);
         }
     }
 
     @Test
     void clientHelloBoundaryVectorsUseTheNewRange() {
-        String p = "hello-establishment/negotiation-";
+        final String p = "hello-establishment/negotiation-";
         assertThat(helloValueAt(p + "accepts-max-frame-size-at-range-minimum", 1))
                 .isEqualTo(KIB_16);
         assertThat(helloValueAt(p + "accepts-max-frame-size-at-range-maximum", 1))
@@ -83,7 +83,7 @@ class MaxFrameSizeRangeTest {
 
     @Test
     void serverHelloBoundaryVectorsUseTheNewRange() {
-        String p = "hello-establishment/client-";
+        final String p = "hello-establishment/client-";
         assertThat(helloValueAt(p + "accepts-server-max-frame-size-at-range-minimum", 0))
                 .isEqualTo(KIB_16);
         assertThat(helloValueAt(p + "accepts-server-max-frame-size-at-range-maximum", 0))

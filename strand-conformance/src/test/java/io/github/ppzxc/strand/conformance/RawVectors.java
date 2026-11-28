@@ -26,11 +26,11 @@ final class RawVectors {
     private RawVectors() {}
 
     static synchronized Map<String, JsonObject> byKey() {
-        Snapshot current = current();
+        final Snapshot current = current();
         if (current.byKey == null) {
-            Map<String, JsonObject> result = new LinkedHashMap<>();
-            for (Path file : current.files) {
-                for (JsonObject vector : current.vectors(file)) {
+            final Map<String, JsonObject> result = new LinkedHashMap<>();
+            for (final Path file : current.files) {
+                for (final JsonObject vector : current.vectors(file)) {
                     put(
                             result,
                             VectorSuite.fileKey(file) + "/" + vector.get("id").getAsString(),
@@ -42,26 +42,26 @@ final class RawVectors {
         return current.byKey;
     }
 
-    static void put(Map<String, JsonObject> target, String key, JsonObject vector) {
+    static void put(final Map<String, JsonObject> target, final String key, final JsonObject vector) {
         if (target.put(key, vector) != null) {
             throw new IllegalStateException("벡터 키가 겹친다: " + key);
         }
     }
 
-    static List<String> requirementsOf(JsonObject vector) {
+    static List<String> requirementsOf(final JsonObject vector) {
         if (!vector.has("requirements")) {
             throw new IllegalStateException("requirements가 없는 벡터: " + vector.get("id"));
         }
-        List<String> ids = new ArrayList<>();
-        for (JsonElement id : vector.getAsJsonArray("requirements")) {
+        final List<String> ids = new ArrayList<>();
+        for (final JsonElement id : vector.getAsJsonArray("requirements")) {
             ids.add(id.getAsString());
         }
         return ids;
     }
 
     static Map<String, List<String>> requirementsByKey() {
-        Map<String, List<String>> result = new TreeMap<>();
-        for (Map.Entry<String, JsonObject> vector : byKey().entrySet()) {
+        final Map<String, List<String>> result = new TreeMap<>();
+        for (final Map.Entry<String, JsonObject> vector : byKey().entrySet()) {
             result.put(vector.getKey(), requirementsOf(vector.getValue()));
         }
         return result;
@@ -71,9 +71,9 @@ final class RawVectors {
         return referencedIn(requirementsByKey());
     }
 
-    static SortedSet<String> referencedIn(Map<String, List<String>> byVector) {
-        SortedSet<String> result = new TreeSet<>();
-        for (List<String> ids : byVector.values()) {
+    static SortedSet<String> referencedIn(final Map<String, List<String>> byVector) {
+        final SortedSet<String> result = new TreeSet<>();
+        for (final List<String> ids : byVector.values()) {
             result.addAll(ids);
         }
         return result;
@@ -83,12 +83,12 @@ final class RawVectors {
         return current().files;
     }
 
-    static synchronized List<JsonObject> vectors(Path file) {
+    static synchronized List<JsonObject> vectors(final Path file) {
         return current().vectors(file);
     }
 
     private static Snapshot current() {
-        Path directory = VectorSuite.defaultDirectory();
+        final Path directory = VectorSuite.defaultDirectory();
         if (snapshot == null || !snapshot.directory.equals(directory)) {
             snapshot = new Snapshot(directory);
         }
@@ -101,20 +101,20 @@ final class RawVectors {
         final Map<Path, List<JsonObject>> vectorsByFile = new HashMap<>();
         Map<String, JsonObject> byKey;
 
-        Snapshot(Path directory) {
+        Snapshot(final Path directory) {
             this.directory = directory;
             this.files = Collections.unmodifiableList(VectorSuite.jsonFiles(directory));
         }
 
-        List<JsonObject> vectors(Path file) {
+        List<JsonObject> vectors(final Path file) {
             return vectorsByFile.computeIfAbsent(file, RawVectors::read);
         }
     }
 
-    private static List<JsonObject> read(Path file) {
+    private static List<JsonObject> read(final Path file) {
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            List<JsonObject> result = new ArrayList<>();
-            for (JsonElement v :
+            final List<JsonObject> result = new ArrayList<>();
+            for (final JsonElement v :
                     JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("vectors")) {
                 result.add(v.getAsJsonObject());
             }

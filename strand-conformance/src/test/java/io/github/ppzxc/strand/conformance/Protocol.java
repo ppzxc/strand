@@ -63,15 +63,15 @@ final class Protocol {
 
     static final int AUTH_PARAM_CREDENTIAL_LIFETIME = 1;
 
-    static int frameType(byte[] bytes) {
+    static int frameType(final byte[] bytes) {
         return ((bytes[TYPE_AT] & 0xFF) << Byte.SIZE) | (bytes[TYPE_AT + 1] & 0xFF);
     }
 
-    static int frameFlags(byte[] bytes) {
+    static int frameFlags(final byte[] bytes) {
         return bytes[FLAGS_AT] & 0xFF;
     }
 
-    static String streamIdFromFrame(byte[] bytes) {
+    static String streamIdFromFrame(final byte[] bytes) {
         long streamId = 0;
         for (int i = STREAM_ID_AT; i < STREAM_ID_AT + Long.BYTES; i++) {
             streamId = (streamId << Byte.SIZE) | (bytes[i] & 0xFFL);
@@ -80,8 +80,8 @@ final class Protocol {
     }
 
     static {
-        Map<Integer, String> names = new LinkedHashMap<>();
-        Map<String, Long> defaults = new LinkedHashMap<>();
+        final Map<Integer, String> names = new LinkedHashMap<>();
+        final Map<String, Long> defaults = new LinkedHashMap<>();
         helloParam(names, defaults, 1, "max_frame_size", 65_536L);
         helloParam(names, defaults, 2, "max_concurrent_streams", 100L);
         helloParam(names, defaults, 3, "capabilities", 0L);
@@ -90,7 +90,11 @@ final class Protocol {
     }
 
     private static void helloParam(
-            Map<Integer, String> names, Map<String, Long> defaults, int id, String name, long fallback) {
+            final Map<Integer, String> names,
+            final Map<String, Long> defaults,
+            final int id,
+            final String name,
+            final long fallback) {
         names.put(id, name);
         defaults.put(name, fallback);
     }
@@ -101,21 +105,21 @@ final class Protocol {
     static final String AUTH_TIMEOUT_MS = "auth_timeout_ms";
 
     static {
-        Map<String, Long> defaults = new LinkedHashMap<>();
+        final Map<String, Long> defaults = new LinkedHashMap<>();
         defaults.put(ACK_TIMEOUT_MS, 5000L);
         defaults.put(AUTH_TIMEOUT_MS, 10000L);
         CONFIG_DEFAULTS = Collections.unmodifiableMap(defaults);
     }
 
-    private static long defaultLimit(String name) {
-        Long fallback = CONFIG_DEFAULTS.get(name);
+    private static long defaultLimit(final String name) {
+        final Long fallback = CONFIG_DEFAULTS.get(name);
         if (fallback == null) {
             throw new IllegalArgumentException("알 수 없는 config 키: " + name);
         }
         return fallback;
     }
 
-    static long configLimit(JsonObject setup, String name) {
+    static long configLimit(final JsonObject setup, final String name) {
         return setup.has("config") && setup.getAsJsonObject("config").has(name)
                 ? setup.getAsJsonObject("config").get(name).getAsLong()
                 : defaultLimit(name);
@@ -150,48 +154,48 @@ final class Protocol {
             "UNRESPONSIVE",
             "UNAUTHENTICATED");
 
-    static Map<String, Long> helloParams(JsonObject given) {
-        Map<String, Long> params = new LinkedHashMap<>(HELLO_DEFAULTS);
+    static Map<String, Long> helloParams(final JsonObject given) {
+        final Map<String, Long> params = new LinkedHashMap<>(HELLO_DEFAULTS);
         if (given != null) {
-            for (String name : given.keySet()) {
+            for (final String name : given.keySet()) {
                 params.put(name, given.get(name).getAsLong());
             }
         }
         return params;
     }
 
-    static long streamId(JsonElement element) {
+    static long streamId(final JsonElement element) {
         assertThat(element.getAsJsonPrimitive().isString())
                 .as("스트림 번호는 문자열이다: %s", element)
                 .isTrue();
         return Long.parseLong(element.getAsString());
     }
 
-    static int errorCode(JsonElement element) {
+    static int errorCode(final JsonElement element) {
         return element.getAsJsonPrimitive().isString()
                 ? ERROR_CODE_NAMES.indexOf(element.getAsString())
                 : element.getAsInt();
     }
 
-    static String nameOfError(JsonElement element) {
+    static String nameOfError(final JsonElement element) {
         return nameOfError(errorCode(element));
     }
 
-    static String nameOfError(int code) {
+    static String nameOfError(final int code) {
         return code < ERROR_CODE_NAMES.size() ? ERROR_CODE_NAMES.get(code) : String.valueOf(code);
     }
 
-    static int statusCode(JsonElement element) {
+    static int statusCode(final JsonElement element) {
         return element.getAsJsonPrimitive().isString()
                 ? STATUS_NAMES.indexOf(element.getAsString())
                 : element.getAsInt();
     }
 
-    static String nameOfStatus(JsonElement element) {
+    static String nameOfStatus(final JsonElement element) {
         return element.getAsJsonPrimitive().isString() ? element.getAsString() : nameOfStatus(element.getAsInt());
     }
 
-    static String nameOfStatus(int status) {
+    static String nameOfStatus(final int status) {
         return status < STATUS_NAMES.size() ? STATUS_NAMES.get(status) : String.valueOf(status);
     }
 }

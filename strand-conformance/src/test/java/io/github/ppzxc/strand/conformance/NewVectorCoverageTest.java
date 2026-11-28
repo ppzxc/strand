@@ -19,24 +19,24 @@ class NewVectorCoverageTest {
     private static final List<Integer> EXCLUDED = Arrays.asList(28, 32);
 
     private static Map<Integer, List<String>> required() throws IOException {
-        Map<Integer, List<String>> result = new LinkedHashMap<>();
-        for (String line : UncoveredRequirements.dataLines("/required-vectors.txt")) {
-            String[] parts = line.split(" ");
-            int n = Integer.parseInt(parts[0].substring("B-".length()));
+        final Map<Integer, List<String>> result = new LinkedHashMap<>();
+        for (final String line : UncoveredRequirements.dataLines("/required-vectors.txt")) {
+            final String[] parts = line.split(" ");
+            final int n = Integer.parseInt(parts[0].substring("B-".length()));
             result.computeIfAbsent(n, k -> new ArrayList<>()).add(parts[1]);
         }
         return result;
     }
 
-    private static JsonObject vector(String key) {
-        JsonObject vector = RawVectors.byKey().get(key);
+    private static JsonObject vector(final String key) {
+        final JsonObject vector = RawVectors.byKey().get(key);
         assertThat(vector).as(key).isNotNull();
         return vector;
     }
 
     @Test
     void everyBItemExceptTheExcludedOnesHasVectors() throws IOException {
-        TreeSet<Integer> expected = new TreeSet<>();
+        final TreeSet<Integer> expected = new TreeSet<>();
         for (int n = 1; n <= 32; n++) {
             if (!EXCLUDED.contains(n)) {
                 expected.add(n);
@@ -47,9 +47,9 @@ class NewVectorCoverageTest {
 
     @Test
     void everyRequiredVectorExists() throws IOException {
-        Map<String, JsonObject> vectors = RawVectors.byKey();
-        for (Map.Entry<Integer, List<String>> entry : required().entrySet()) {
-            for (String key : entry.getValue()) {
+        final Map<String, JsonObject> vectors = RawVectors.byKey();
+        for (final Map.Entry<Integer, List<String>> entry : required().entrySet()) {
+            for (final String key : entry.getValue()) {
                 assertThat(vectors).as("B-%d의 %s", entry.getKey(), key).containsKey(key);
             }
         }
@@ -57,19 +57,19 @@ class NewVectorCoverageTest {
 
     @Test
     void aVectorUsesKnownTypesAndExpectsUnimplementedWithoutClosing() {
-        JsonObject v = vector("request-checks/unknown-type-request-is-answered-unimplemented");
+        final JsonObject v = vector("request-checks/unknown-type-request-is-answered-unimplemented");
         assertThat(v.getAsJsonObject("setup").has("known_types")).isTrue();
 
         assertThat(sentFrames(v)).contains("258/UNIMPLEMENTED").noneMatch(f -> f.startsWith("CLOSE/"));
         assertThat(eventNames(v)).doesNotContain("closed").contains("request_received");
     }
 
-    private static List<String> sentFrames(JsonObject vector) {
-        List<String> frames = new ArrayList<>();
-        for (JsonElement step : vector.getAsJsonArray("steps")) {
-            for (JsonElement f : step.getAsJsonObject().getAsJsonArray("send")) {
-                JsonObject frame = f.getAsJsonObject();
-                String detail = frame.has("status")
+    private static List<String> sentFrames(final JsonObject vector) {
+        final List<String> frames = new ArrayList<>();
+        for (final JsonElement step : vector.getAsJsonArray("steps")) {
+            for (final JsonElement f : step.getAsJsonObject().getAsJsonArray("send")) {
+                final JsonObject frame = f.getAsJsonObject();
+                final String detail = frame.has("status")
                         ? frame.get("status").getAsString()
                         : frame.has("error_code") ? frame.get("error_code").getAsString() : "";
                 frames.add(frame.get("type").getAsString() + "/" + detail);
@@ -78,10 +78,10 @@ class NewVectorCoverageTest {
         return frames;
     }
 
-    private static List<String> eventNames(JsonObject vector) {
-        List<String> names = new ArrayList<>();
-        for (JsonElement step : vector.getAsJsonArray("steps")) {
-            for (JsonElement e : step.getAsJsonObject().getAsJsonArray("events")) {
+    private static List<String> eventNames(final JsonObject vector) {
+        final List<String> names = new ArrayList<>();
+        for (final JsonElement step : vector.getAsJsonArray("steps")) {
+            for (final JsonElement e : step.getAsJsonObject().getAsJsonArray("events")) {
                 names.add(e.getAsJsonObject().get("event").getAsString());
             }
         }
@@ -90,10 +90,11 @@ class NewVectorCoverageTest {
 
     @Test
     void aVectorUsesTheWebSocketTransport() {
-        JsonObject setup = vector("websocket/established-ping-is-acknowledged").getAsJsonObject("setup");
+        final JsonObject setup =
+                vector("websocket/established-ping-is-acknowledged").getAsJsonObject("setup");
         assertThat(setup.get("transport").getAsString()).isEqualTo("websocket");
-        List<String> kinds = new ArrayList<>();
-        for (JsonElement step :
+        final List<String> kinds = new ArrayList<>();
+        for (final JsonElement step :
                 vector("websocket/established-ping-is-acknowledged").getAsJsonArray("steps")) {
             kinds.add(step.getAsJsonObject().get("kind").getAsString());
         }
@@ -102,21 +103,21 @@ class NewVectorCoverageTest {
 
     @Test
     void aVectorUsesNextStreamIdForNumberExhaustion() {
-        JsonObject client = vector("streams/exhaustion-after-last-number-sends-close-client")
+        final JsonObject client = vector("streams/exhaustion-after-last-number-sends-close-client")
                 .getAsJsonObject("setup");
         assertThat(client.get("next_stream_id").getAsString()).isEqualTo("9223372036854775807");
-        JsonObject server = vector("streams/exhaustion-after-last-number-sends-close-server")
+        final JsonObject server = vector("streams/exhaustion-after-last-number-sends-close-server")
                 .getAsJsonObject("setup");
         assertThat(server.get("next_stream_id").getAsString()).isEqualTo("9223372036854775806");
     }
 
     @Test
     void aVectorUsesPingStepWithAckTimeout() {
-        JsonObject v = vector("ack-timeout/ping-ack-timeout-before-and-after-limit");
+        final JsonObject v = vector("ack-timeout/ping-ack-timeout-before-and-after-limit");
         assertThat(v.getAsJsonObject("setup").getAsJsonObject("config").has("ack_timeout_ms"))
                 .isTrue();
-        List<String> kinds = new ArrayList<>();
-        for (JsonElement step : v.getAsJsonArray("steps")) {
+        final List<String> kinds = new ArrayList<>();
+        for (final JsonElement step : v.getAsJsonArray("steps")) {
             kinds.add(step.getAsJsonObject().get("kind").getAsString());
         }
         assertThat(kinds).contains("ping", "advance");
@@ -125,10 +126,10 @@ class NewVectorCoverageTest {
     @Test
     void timeVectorsNeverReachTheLimitExactly() {
         int declared = 0;
-        for (Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-            JsonObject vector = entry.getValue();
-            JsonObject setup = vector.getAsJsonObject("setup");
-            boolean declaresAckTimeout =
+        for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
+            final JsonObject vector = entry.getValue();
+            final JsonObject setup = vector.getAsJsonObject("setup");
+            final boolean declaresAckTimeout =
                     (setup.has("config") && setup.getAsJsonObject("config").has("ack_timeout_ms"))
                             || entry.getKey().contains("ack-timeout");
             if (declaresAckTimeout) {
@@ -140,7 +141,7 @@ class NewVectorCoverageTest {
                         .as("%s: 확인 대기 한도를 보려면 advance 단계가 있어야 한다", entry.getKey())
                         .isTrue();
             }
-            boolean declaresAuthTimeout =
+            final boolean declaresAuthTimeout =
                     (setup.has("config") && setup.getAsJsonObject("config").has("auth_timeout_ms"))
                             || entry.getKey().contains("auth-wait");
             if (declaresAuthTimeout) {
@@ -166,14 +167,14 @@ class NewVectorCoverageTest {
 
     @Test
     void requestCheckOrderIsRefusedThenUnimplementedThenInvalidArgument() {
-        for (String key : Arrays.asList(
+        for (final String key : Arrays.asList(
                 "request-checks/limit-refusal-precedes-unknown-type",
                 "request-checks/limit-refusal-precedes-bad-extension-value")) {
 
             assertThat(sentFrames(vector(key))).as(key).containsExactly("RESET/REFUSED");
         }
 
-        for (String key : Arrays.asList(
+        for (final String key : Arrays.asList(
                 "request-checks/closing-drops-unknown-type-request",
                 "request-checks/closing-drops-bad-extension-value-request",
                 "request-checks/closing-drops-unknown-type-with-bad-extension-value")) {
@@ -189,11 +190,11 @@ class NewVectorCoverageTest {
 
     @Test
     void applicationCloseAfterAnyCloseSendsNothing() {
-        for (String key : Arrays.asList(
+        for (final String key : Arrays.asList(
                 "close-races/application-close-after-close-sent-sends-nothing",
                 "close-races/application-close-after-close-received-sends-nothing")) {
-            JsonArray steps = vector(key).getAsJsonArray("steps");
-            JsonObject last = steps.get(steps.size() - 1).getAsJsonObject();
+            final JsonArray steps = vector(key).getAsJsonArray("steps");
+            final JsonObject last = steps.get(steps.size() - 1).getAsJsonObject();
             assertThat(last.get("kind").getAsString()).isEqualTo("close");
             assertThat(last.getAsJsonArray("send")).isEmpty();
         }

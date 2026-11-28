@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class EventKindTest {
 
-    private static JsonObject json(String text) {
+    private static JsonObject json(final String text) {
         return JsonParser.parseString(text).getAsJsonObject();
     }
 

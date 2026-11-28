@@ -25,22 +25,22 @@ class SpecFinalizationTest {
     private static final Path FORMAT = ROOT.resolve("docs/specification/STRAND_CONFORMANCE_VECTORS.md");
     private static final Path GLOSSARY = ROOT.resolve("GLOSSARY.md");
 
-    private static List<String> lines(Path file) throws IOException {
+    private static List<String> lines(final Path file) throws IOException {
         return Files.readAllLines(file, StandardCharsets.UTF_8);
     }
 
-    private static String read(Path file) throws IOException {
+    private static String read(final Path file) throws IOException {
         return String.join("\n", lines(file));
     }
 
     private static Set<String> specTerms() throws IOException {
-        Set<String> terms = new LinkedHashSet<>();
+        final Set<String> terms = new LinkedHashSet<>();
         boolean in = false;
-        for (String line : lines(SPEC)) {
+        for (final String line : lines(SPEC)) {
             if (line.startsWith("### ")) {
                 in = line.startsWith("### 1.3 ");
             } else if (in && line.startsWith("| **")) {
-                Matcher m = Pattern.compile("^\\| \\*\\*(.+?)\\*\\*").matcher(line);
+                final Matcher m = Pattern.compile("^\\| \\*\\*(.+?)\\*\\*").matcher(line);
                 if (m.find()) {
                     terms.add(m.group(1));
                 }
@@ -51,10 +51,11 @@ class SpecFinalizationTest {
 
     @Test
     void projectVersionMatchesSpecMajorMinor() throws IOException {
-        Matcher spec =
+        final Matcher spec =
                 Pattern.compile("\\*\\*규격 버전 \\(Version\\)\\*\\*: (\\S+)").matcher(read(SPEC));
         assertThat(spec.find()).as("규격의 규격 버전 줄").isTrue();
-        Matcher project = Pattern.compile("(?m)^version=(\\S+)$").matcher(read(ROOT.resolve("gradle.properties")));
+        final Matcher project =
+                Pattern.compile("(?m)^version=(\\S+)$").matcher(read(ROOT.resolve("gradle.properties")));
         assertThat(project.find()).as("gradle.properties의 version").isTrue();
 
         assertThat(majorMinor(project.group(1)))
@@ -69,8 +70,8 @@ class SpecFinalizationTest {
         assertThat(majorMinor("0.2.0-SNAPSHOT")).isEqualTo("0.2");
     }
 
-    private static String majorMinor(String version) {
-        Matcher m = Pattern.compile("^(\\d+\\.\\d+)(?:\\..*|-.*)?$").matcher(version);
+    private static String majorMinor(final String version) {
+        final Matcher m = Pattern.compile("^(\\d+\\.\\d+)(?:\\..*|-.*)?$").matcher(version);
         assertThat(m.matches()).as("version 형식 " + version).isTrue();
         return m.group(1);
     }
@@ -82,11 +83,11 @@ class SpecFinalizationTest {
 
     @Test
     void everyGlossaryTermLinkedToSection13IsDefinedThere() throws IOException {
-        List<String> glossary = lines(GLOSSARY);
-        Set<String> terms = specTerms();
-        List<String> missing = new ArrayList<>();
+        final List<String> glossary = lines(GLOSSARY);
+        final Set<String> terms = specTerms();
+        final List<String> missing = new ArrayList<>();
         for (int i = 0; i + 1 < glossary.size(); i++) {
-            Matcher name = Pattern.compile("^\\*\\*(.+?)\\*\\*:$").matcher(glossary.get(i));
+            final Matcher name = Pattern.compile("^\\*\\*(.+?)\\*\\*:$").matcher(glossary.get(i));
             if (name.find() && glossary.get(i + 1).contains("STRAND_SPECIFICATION.md#13-용어")) {
                 if (!terms.contains(name.group(1))) {
                     missing.add(name.group(1));
@@ -103,7 +104,7 @@ class SpecFinalizationTest {
 
     @Test
     void glossaryIntroFollowsPositioning() throws IOException {
-        String intro = lines(GLOSSARY).stream()
+        final String intro = lines(GLOSSARY).stream()
                 .filter(l -> l.startsWith("strand는 "))
                 .findFirst()
                 .orElseThrow(AssertionError::new);
@@ -112,7 +113,7 @@ class SpecFinalizationTest {
 
     @Test
     void timeoutHintIsDistinguishedFromRequestDeadline() throws IOException {
-        String row = lines(SPEC).stream()
+        final String row = lines(SPEC).stream()
                 .filter(l -> l.startsWith("| `0x0001` | `timeout`"))
                 .findFirst()
                 .orElseThrow(AssertionError::new);
@@ -121,19 +122,19 @@ class SpecFinalizationTest {
 
     @Test
     void specificationsLeaveNoVersion010Traces() throws IOException {
-        for (Path file : java.util.Arrays.asList(SPEC, FORMAT)) {
-            String text = read(file);
+        for (final Path file : java.util.Arrays.asList(SPEC, FORMAT)) {
+            final String text = read(file);
             assertThat(text).as(file.getFileName().toString()).doesNotContain("세션");
             assertThat(text).doesNotContain("16바이트").doesNotContain("OVERLOAD").doesNotContain("vector-format-1");
         }
     }
 
     private static List<String> exampleBlocks() throws IOException {
-        List<String> blocks = new ArrayList<>();
+        final List<String> blocks = new ArrayList<>();
         boolean section10 = false;
         boolean inBlock = false;
-        StringBuilder current = new StringBuilder();
-        for (String line : lines(FORMAT)) {
+        final StringBuilder current = new StringBuilder();
+        for (final String line : lines(FORMAT)) {
             if (line.startsWith("## ")) {
                 section10 = line.startsWith("## 10. ");
             } else if (section10 && line.equals("```json")) {
@@ -151,10 +152,10 @@ class SpecFinalizationTest {
 
     @Test
     void examplesAreFormat2VectorsThatLoad() throws IOException {
-        List<String> blocks = exampleBlocks();
+        final List<String> blocks = exampleBlocks();
         assertThat(blocks).as("10.1~10.4 예시").hasSizeGreaterThanOrEqualTo(4);
-        for (String block : blocks) {
-            JsonObject file = JsonParser.parseString(block).getAsJsonObject();
+        for (final String block : blocks) {
+            final JsonObject file = JsonParser.parseString(block).getAsJsonObject();
             assertThat(file.get("format").getAsInt()).isEqualTo(2);
             assertThat(VectorLoader.parse("example.json", block)).isNotEmpty();
         }
@@ -163,15 +164,15 @@ class SpecFinalizationTest {
     @Test
     void exampleHexFramesHave20ByteHeadersAndConsistentLength() throws IOException {
         int frames = 0;
-        for (String block : exampleBlocks()) {
-            for (JsonElement vector :
+        for (final String block : exampleBlocks()) {
+            for (final JsonElement vector :
                     JsonParser.parseString(block).getAsJsonObject().getAsJsonArray("vectors")) {
-                for (JsonElement step : vector.getAsJsonObject().getAsJsonArray("steps")) {
-                    JsonObject s = step.getAsJsonObject();
+                for (final JsonElement step : vector.getAsJsonObject().getAsJsonArray("steps")) {
+                    final JsonObject s = step.getAsJsonObject();
                     if (!s.has("hex")) {
                         continue;
                     }
-                    byte[] bytes = Bytes.fromHex(s.get("hex").getAsString());
+                    final byte[] bytes = Bytes.fromHex(s.get("hex").getAsString());
                     int at = 0;
                     if (bytes.length >= 8
                             && Bytes.toHex(java.util.Arrays.copyOf(bytes, 6)).equals("c0de53545230")) {
@@ -179,7 +180,7 @@ class SpecFinalizationTest {
                     }
                     while (at < bytes.length) {
                         assertThat(bytes.length - at).as("헤더 20바이트 이상: %s", s).isGreaterThanOrEqualTo(20);
-                        long length = Bytes.readUnsignedInt(bytes, at);
+                        final long length = Bytes.readUnsignedInt(bytes, at);
                         assertThat(length).as("length는 16 이상: %s", s).isGreaterThanOrEqualTo(16);
                         assertThat(at + 4L + length)
                                 .as("프레임 경계가 hex 끝과 맞는다: %s", s)
@@ -198,12 +199,12 @@ class SpecFinalizationTest {
     void exampleResultsCarryCertaintyAndCloseCarriesLastStreamId() throws IOException {
         int results = 0;
         int closes = 0;
-        for (String block : exampleBlocks()) {
-            for (JsonElement vector :
+        for (final String block : exampleBlocks()) {
+            for (final JsonElement vector :
                     JsonParser.parseString(block).getAsJsonObject().getAsJsonArray("vectors")) {
-                for (JsonElement step : vector.getAsJsonObject().getAsJsonArray("steps")) {
-                    JsonObject s = step.getAsJsonObject();
-                    for (JsonElement ev : array(s, "events")) {
+                for (final JsonElement step : vector.getAsJsonObject().getAsJsonArray("steps")) {
+                    final JsonObject s = step.getAsJsonObject();
+                    for (final JsonElement ev : array(s, "events")) {
                         if (ev.getAsJsonObject().get("event").getAsString().equals("result")) {
                             results++;
                             assertThat(ev.getAsJsonObject().has("certainty"))
@@ -211,7 +212,7 @@ class SpecFinalizationTest {
                                     .isTrue();
                         }
                     }
-                    for (JsonElement frame : array(s, "send")) {
+                    for (final JsonElement frame : array(s, "send")) {
                         if (frame.getAsJsonObject().get("type").getAsString().equals("CLOSE")) {
                             closes++;
                             assertThat(frame.getAsJsonObject().has("last_stream_id"))
@@ -226,7 +227,7 @@ class SpecFinalizationTest {
         assertThat(closes).isGreaterThanOrEqualTo(1);
     }
 
-    private static JsonArray array(JsonObject o, String key) {
+    private static JsonArray array(final JsonObject o, final String key) {
         return o.has(key) ? o.getAsJsonArray(key) : new JsonArray();
     }
 }

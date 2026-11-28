@@ -27,8 +27,8 @@ class PayloadOpaqueSpecTest {
 
     @Test
     void protobufMappingAppendixIsMarkedNonNormative() throws IOException {
-        List<String> lines = lines();
-        int at = lines.indexOf(APPENDIX_HEADING);
+        final List<String> lines = lines();
+        final int at = lines.indexOf(APPENDIX_HEADING);
         assertThat(at).as("비규범 부록 제목").isGreaterThanOrEqualTo(0);
         assertThat(lines.subList(at + 1, Math.min(lines.size(), at + 6)))
                 .as("부록이 비규범임을 본문에서도 밝힌다")
@@ -37,10 +37,10 @@ class PayloadOpaqueSpecTest {
 
     @Test
     void normativeBodyDoesNotMentionProtobuf() throws IOException {
-        List<String> lines = lines();
-        int appendix = lines.indexOf(APPENDIX_HEADING);
+        final List<String> lines = lines();
+        final int appendix = lines.indexOf(APPENDIX_HEADING);
         assertThat(appendix).isGreaterThanOrEqualTo(0);
-        List<String> offending = new ArrayList<>();
+        final List<String> offending = new ArrayList<>();
         for (int i = 0; i < appendix; i++) {
             if (!FOOTNOTE_DEFINITION.matcher(lines.get(i)).find()
                     && PROTOBUF.matcher(lines.get(i)).find()) {
@@ -52,15 +52,15 @@ class PayloadOpaqueSpecTest {
 
     @Test
     void everyFootnoteDefinitionIsCited() throws IOException {
-        List<String> lines = lines();
-        List<String> uncited = new ArrayList<>();
-        for (String line : lines) {
-            Matcher m = FOOTNOTE_DEFINITION.matcher(line);
+        final List<String> lines = lines();
+        final List<String> uncited = new ArrayList<>();
+        for (final String line : lines) {
+            final Matcher m = FOOTNOTE_DEFINITION.matcher(line);
             if (!m.find()) {
                 continue;
             }
-            String ref = "[^" + m.group(1) + "]";
-            boolean cited =
+            final String ref = "[^" + m.group(1) + "]";
+            final boolean cited =
                     lines.stream().anyMatch(l -> !FOOTNOTE_DEFINITION.matcher(l).find() && l.contains(ref));
             if (!cited) {
                 uncited.add(ref);

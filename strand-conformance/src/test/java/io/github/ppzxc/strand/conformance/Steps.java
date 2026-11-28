@@ -8,12 +8,12 @@ final class Steps {
 
     private Steps() {}
 
-    static boolean endsConnection(JsonObject step) {
+    static boolean endsConnection(final JsonObject step) {
         if (StepKind.of(step).endsConnection()) {
             return true;
         }
-        for (JsonElement event : step.getAsJsonArray("events")) {
-            JsonElement name = event.getAsJsonObject().get("event");
+        for (final JsonElement event : step.getAsJsonArray("events")) {
+            final JsonElement name = event.getAsJsonObject().get("event");
             if (name != null && name.isJsonPrimitive() && name.getAsString().equals("closed")) {
                 return true;
             }
@@ -21,7 +21,7 @@ final class Steps {
         return false;
     }
 
-    static String normalizedHex(String hex) {
+    static String normalizedHex(final String hex) {
         return Bytes.compactHex(hex).toLowerCase(Locale.ROOT);
     }
 }

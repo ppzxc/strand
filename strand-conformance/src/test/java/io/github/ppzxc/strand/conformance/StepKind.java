@@ -79,8 +79,8 @@ final class StepKind {
                             .allow("payload", Check::hex)
                             .allow("deadline_ms", VectorSchema.POSITIVE_U32),
                     (driver, step, requestTickets) -> {
-                        byte[] payload = Bytes.fromHex(VectorSchema.hexOrEmpty(step, "payload"));
-                        long ticket = step.has("deadline_ms")
+                        final byte[] payload = Bytes.fromHex(VectorSchema.hexOrEmpty(step, "payload"));
+                        final long ticket = step.has("deadline_ms")
                                 ? driver.endpoint()
                                         .request(
                                                 step.get("type").getAsInt(),
@@ -91,7 +91,7 @@ final class StepKind {
                             requestTickets.put(step.get("name").getAsString(), ticket);
                     })
             .unsupportedParts(step -> {
-                List<String> unsupported = new ArrayList<>();
+                final List<String> unsupported = new ArrayList<>();
                 if (step.has("extensions") && step.getAsJsonArray("extensions").size() > 0) {
                     unsupported.add("request.extensions");
                 }
@@ -167,25 +167,26 @@ final class StepKind {
     private String onlyOnTransport;
     private Function<JsonObject, List<String>> unsupportedParts = step -> Collections.emptyList();
 
-    private StepKind(String name, Shape shape, StepExecution execution) {
+    private StepKind(final String name, final Shape shape, final StepExecution execution) {
         this.name = name;
         this.shape = shape;
         this.execution = execution;
     }
 
-    private static StepKind define(String name, Shape shape, BiConsumer<EndpointDriver, JsonObject> execution) {
+    private static StepKind define(
+            final String name, final Shape shape, final BiConsumer<EndpointDriver, JsonObject> execution) {
         return register(name, shape, (driver, step, requestTickets) -> execution.accept(driver, step));
     }
 
-    private static StepKind register(String name, Shape shape, StepExecution execution) {
-        StepKind kind = new StepKind(name, shape, execution);
+    private static StepKind register(final String name, final Shape shape, final StepExecution execution) {
+        final StepKind kind = new StepKind(name, shape, execution);
         if (REGISTRY.put(name, kind) != null) {
             throw new IllegalStateException("단계 종류 정의가 겹친다: " + name);
         }
         return kind;
     }
 
-    private StepKind inbound(Inbound value) {
+    private StepKind inbound(final Inbound value) {
         this.inbound = value;
         return this;
     }
@@ -210,19 +211,19 @@ final class StepKind {
         return this;
     }
 
-    private StepKind onlyOnTransport(String transport) {
+    private StepKind onlyOnTransport(final String transport) {
         this.onlyOnTransport = transport;
         return this;
     }
 
-    private StepKind unsupportedParts(Function<JsonObject, List<String>> value) {
+    private StepKind unsupportedParts(final Function<JsonObject, List<String>> value) {
         this.unsupportedParts = value;
         return this;
     }
 
     private static Map<String, Shape> shapes() {
-        Map<String, Shape> shapes = new LinkedHashMap<>();
-        for (StepKind kind : REGISTRY.values()) {
+        final Map<String, Shape> shapes = new LinkedHashMap<>();
+        for (final StepKind kind : REGISTRY.values()) {
             shapes.put(kind.name, kind.shape);
         }
         return Collections.unmodifiableMap(shapes);
@@ -232,16 +233,16 @@ final class StepKind {
         return SHAPES_BY_NAME;
     }
 
-    static StepKind of(JsonObject step) {
-        String name = step.get(TAG).getAsString();
-        StepKind kind = REGISTRY.get(name);
+    static StepKind of(final JsonObject step) {
+        final String name = step.get(TAG).getAsString();
+        final StepKind kind = REGISTRY.get(name);
         if (kind == null) {
             throw new IllegalArgumentException("알 수 없는 단계 kind: " + name);
         }
         return kind;
     }
 
-    static StepKind named(String name) {
+    static StepKind named(final String name) {
         return REGISTRY.get(name);
     }
 
@@ -249,11 +250,11 @@ final class StepKind {
         return name;
     }
 
-    void execute(EndpointDriver driver, JsonObject step, Map<String, Long> requestTickets) {
+    void execute(final EndpointDriver driver, final JsonObject step, final Map<String, Long> requestTickets) {
         execution.execute(driver, step, requestTickets);
     }
 
-    List<String> unsupportedParts(JsonObject step) {
+    List<String> unsupportedParts(final JsonObject step) {
         return unsupportedParts.apply(step);
     }
 
@@ -265,11 +266,11 @@ final class StepKind {
         return advancesTime;
     }
 
-    boolean holdsOutput(JsonObject step) {
+    boolean holdsOutput(final JsonObject step) {
         return step.has(HOLD_OUTPUT_FIELD) && step.get(HOLD_OUTPUT_FIELD).getAsBoolean();
     }
 
-    long timeAdvanceMilliseconds(JsonObject step) {
+    long timeAdvanceMilliseconds(final JsonObject step) {
         return step.get(TIME_ADVANCE_FIELD).getAsLong();
     }
 

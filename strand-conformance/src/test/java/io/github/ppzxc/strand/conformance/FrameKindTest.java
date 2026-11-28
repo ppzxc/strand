@@ -41,7 +41,7 @@ class FrameKindTest {
         SAMPLES.put("WEBSOCKET_CLOSE", new String[] {"{\"type\":\"WEBSOCKET_CLOSE\",\"code\":1000}"});
     }
 
-    private static JsonObject json(String text) {
+    private static JsonObject json(final String text) {
         return JsonParser.parseString(text).getAsJsonObject();
     }
 
@@ -53,13 +53,13 @@ class FrameKindTest {
 
     @Test
     void renderingTheExpectedJsonEqualsRenderingItsEncodedBytes() {
-        for (Map.Entry<String, String[]> kind : SAMPLES.entrySet()) {
+        for (final Map.Entry<String, String[]> kind : SAMPLES.entrySet()) {
             if (kind.getKey().equals("WEBSOCKET_CLOSE")) {
                 continue;
             }
-            for (String sample : kind.getValue()) {
-                JsonObject frame = json(sample);
-                JsonArray expectedSend = new JsonArray();
+            for (final String sample : kind.getValue()) {
+                final JsonObject frame = json(sample);
+                final JsonArray expectedSend = new JsonArray();
                 expectedSend.add(frame);
                 assertThat(FrameKind.comparable(
                                 FrameKind.describe(
@@ -74,11 +74,11 @@ class FrameKindTest {
     @Test
     void anApplicationFrameRendersTheSameFromJsonAndBytes() {
 
-        String request = "{\"type\":256,\"stream_id\":\"1\",\"payload\":\"abcd\"}";
-        String response = "{\"type\":300,\"stream_id\":\"2\",\"status\":\"NOT_FOUND\",\"payload\":\"\"}";
-        String reserved = "{\"type\":256,\"stream_id\":\"4\",\"status\":99}";
-        for (String sample : new String[] {request, response, reserved}) {
-            JsonObject frame = json(sample);
+        final String request = "{\"type\":256,\"stream_id\":\"1\",\"payload\":\"abcd\"}";
+        final String response = "{\"type\":300,\"stream_id\":\"2\",\"status\":\"NOT_FOUND\",\"payload\":\"\"}";
+        final String reserved = "{\"type\":256,\"stream_id\":\"4\",\"status\":99}";
+        for (final String sample : new String[] {request, response, reserved}) {
+            final JsonObject frame = json(sample);
             assertThat(FrameKind.describe(FrameKind.encode(frame), false, true))
                     .as(sample)
                     .containsExactly(FrameKind.expected(frame));
@@ -87,8 +87,8 @@ class FrameKindTest {
 
     @Test
     void theServerRoleSkipsStatusOnEvenStreamsAndShowsItOnOddOnes() {
-        JsonObject own = json("{\"type\":256,\"stream_id\":\"2\",\"payload\":\"\"}");
-        JsonObject peers = json("{\"type\":256,\"stream_id\":\"1\",\"status\":\"OK\",\"payload\":\"\"}");
+        final JsonObject own = json("{\"type\":256,\"stream_id\":\"2\",\"payload\":\"\"}");
+        final JsonObject peers = json("{\"type\":256,\"stream_id\":\"1\",\"status\":\"OK\",\"payload\":\"\"}");
 
         assertThat(FrameKind.describe(FrameKind.encode(own), false, false)).containsExactly(FrameKind.expected(own));
         assertThat(FrameKind.describe(FrameKind.encode(peers), false, false))
@@ -104,7 +104,7 @@ class FrameKindTest {
                         json("{\"type\":\"CLOSE\",\"error_code\":\"NO_ERROR\",\"last_stream_id\":\"5\"}")))
                 .isEqualTo("CLOSE flags=- stream_id=0 error_code=NO_ERROR last_stream_id=5");
 
-        byte[] withExtensions =
+        final byte[] withExtensions =
                 Bytes.fromHex("00000012" + "0002" + "02" + "00" + "0000000000000000" + "0002" + "0000" + "abcd" + "");
         assertThat(FrameKind.describe(withExtensions, false, true))
                 .containsExactly("PING flags=0x02 stream_id=0 extensions=2 payload=");
@@ -112,7 +112,7 @@ class FrameKindTest {
 
     @Test
     void aWebSocketCloseHasNoBytesAndRendersFromItsCode() {
-        JsonObject close = json(SAMPLES.get("WEBSOCKET_CLOSE")[0]);
+        final JsonObject close = json(SAMPLES.get("WEBSOCKET_CLOSE")[0]);
 
         assertThat(FrameKind.webSocketClose(1000)).isEqualTo(FrameKind.expected(close));
         assertThatThrownBy(() -> FrameKind.encode(close)).isInstanceOf(IllegalArgumentException.class);
@@ -120,7 +120,7 @@ class FrameKindTest {
 
     @Test
     void aFrameOfNoKnownKindRendersItsRawTypeNumber() {
-        byte[] bytes = Bytes.fromHex("00000010" + "0010" + "00" + "00" + "0000000000000000" + "00000000");
+        final byte[] bytes = Bytes.fromHex("00000010" + "0010" + "00" + "00" + "0000000000000000" + "00000000");
 
         assertThat(FrameKind.describe(bytes, false, true)).containsExactly("type=0x0010 flags=- stream_id=0 payload=");
     }
@@ -128,11 +128,11 @@ class FrameKindTest {
     @Test
     void malformedSentBytesFailAsReadableAssertions() {
 
-        byte[] tooShort = Bytes.fromHex("00000004" + "00000000");
+        final byte[] tooShort = Bytes.fromHex("00000004" + "00000000");
 
-        byte[] tooLong = Bytes.fromHex("80000000" + "0010" + "00" + "00" + "0000000000000000" + "00000000");
+        final byte[] tooLong = Bytes.fromHex("80000000" + "0010" + "00" + "00" + "0000000000000000" + "00000000");
 
-        byte[] extensionsOutOfFrame =
+        final byte[] extensionsOutOfFrame =
                 Bytes.fromHex("00000010" + "0010" + "00" + "00" + "0000000000000000" + "00ff" + "0000");
 
         assertThatThrownBy(() -> FrameKind.describe(tooShort, false, true)).isInstanceOf(AssertionError.class);

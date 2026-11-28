@@ -17,8 +17,8 @@ final class AckWaits {
 
     private AckWaits() {}
 
-    static boolean reachesLimitExactly(JsonObject vector) {
-        for (Sample sample : samples(vector)) {
+    static boolean reachesLimitExactly(final JsonObject vector) {
+        for (final Sample sample : samples(vector)) {
             if (sample.elapsed == sample.limit) {
                 return true;
             }
@@ -26,15 +26,15 @@ final class AckWaits {
         return false;
     }
 
-    static boolean startsAnyWait(JsonObject vector) {
-        boolean server = isServerSide(vector);
+    static boolean startsAnyWait(final JsonObject vector) {
+        final boolean server = isServerSide(vector);
         return anyStep(vector, step -> !startedBy(step, server).isEmpty());
     }
 
-    static boolean startsAuthWait(JsonObject vector) {
-        boolean server = isServerSide(vector);
+    static boolean startsAuthWait(final JsonObject vector) {
+        final boolean server = isServerSide(vector);
         return anyStep(vector, step -> {
-            for (Wait wait : startedBy(step, server)) {
+            for (final Wait wait : startedBy(step, server)) {
                 if (wait.type == Protocol.TYPE_AUTH || wait.type == AUTH_REQUEST) {
                     return true;
                 }
@@ -43,12 +43,12 @@ final class AckWaits {
         });
     }
 
-    static boolean hasAdvance(JsonObject vector) {
+    static boolean hasAdvance(final JsonObject vector) {
         return anyStep(vector, step -> StepKind.of(step).advancesTime());
     }
 
-    private static boolean anyStep(JsonObject vector, Predicate<JsonObject> matches) {
-        for (JsonElement step : vector.getAsJsonArray("steps")) {
+    private static boolean anyStep(final JsonObject vector, final Predicate<JsonObject> matches) {
+        for (final JsonElement step : vector.getAsJsonArray("steps")) {
             if (matches.test(step.getAsJsonObject())) {
                 return true;
             }
@@ -56,28 +56,29 @@ final class AckWaits {
         return false;
     }
 
-    private static boolean isServerSide(JsonObject vector) {
-        JsonObject setup = vector.getAsJsonObject("setup");
-        boolean client = setup.has("role") && setup.get("role").getAsString().equals("client");
-        boolean established =
+    private static boolean isServerSide(final JsonObject vector) {
+        final JsonObject setup = vector.getAsJsonObject("setup");
+        final boolean client =
+                setup.has("role") && setup.get("role").getAsString().equals("client");
+        final boolean established =
                 setup.has("established") && setup.get("established").getAsBoolean();
         return !client && !established;
     }
 
-    static List<Long> elapsedAtEachAdvance(JsonObject vector) {
-        List<Long> result = new ArrayList<>();
-        for (Sample sample : samples(vector)) {
+    static List<Long> elapsedAtEachAdvance(final JsonObject vector) {
+        final List<Long> result = new ArrayList<>();
+        for (final Sample sample : samples(vector)) {
             result.add(sample.elapsed);
         }
         return result;
     }
 
-    static int maxLimitsCrossedInOneAdvance(JsonObject vector) {
-        Map<Integer, Set<String>> crossed = new HashMap<>();
+    static int maxLimitsCrossedInOneAdvance(final JsonObject vector) {
+        final Map<Integer, Set<String>> crossed = new HashMap<>();
         int max = 0;
-        for (Sample sample : samples(vector)) {
+        for (final Sample sample : samples(vector)) {
             if (sample.elapsed - sample.ms < sample.limit && sample.elapsed > sample.limit) {
-                Set<String> reasons = crossed.computeIfAbsent(sample.step, k -> new HashSet<>());
+                final Set<String> reasons = crossed.computeIfAbsent(sample.step, k -> new HashSet<>());
                 reasons.add(sample.reason);
                 max = Math.max(max, reasons.size());
             }
@@ -85,28 +86,28 @@ final class AckWaits {
         return max;
     }
 
-    private static List<Sample> samples(JsonObject vector) {
-        JsonObject setup = vector.getAsJsonObject("setup");
-        long ackLimit = Protocol.configLimit(setup, Protocol.ACK_TIMEOUT_MS);
-        long authLimit = Protocol.configLimit(setup, Protocol.AUTH_TIMEOUT_MS);
-        boolean server = isServerSide(vector);
-        List<Wait> running = new ArrayList<>();
-        List<Sample> result = new ArrayList<>();
+    private static List<Sample> samples(final JsonObject vector) {
+        final JsonObject setup = vector.getAsJsonObject("setup");
+        final long ackLimit = Protocol.configLimit(setup, Protocol.ACK_TIMEOUT_MS);
+        final long authLimit = Protocol.configLimit(setup, Protocol.AUTH_TIMEOUT_MS);
+        final boolean server = isServerSide(vector);
+        final List<Wait> running = new ArrayList<>();
+        final List<Sample> result = new ArrayList<>();
         InboundFrames stream = new InboundFrames();
         int index = -1;
-        for (JsonElement element : vector.getAsJsonArray("steps")) {
+        for (final JsonElement element : vector.getAsJsonArray("steps")) {
             index++;
-            JsonObject step = element.getAsJsonObject();
+            final JsonObject step = element.getAsJsonObject();
 
-            for (Ack ack : acknowledgedBy(step, stream)) {
+            for (final Ack ack : acknowledgedBy(step, stream)) {
                 endOldestMatching(running, ack);
             }
             running.addAll(startedBy(step, server));
             if (StepKind.of(step).advancesTime()) {
-                long ms = step.get("ms").getAsLong();
-                for (Wait wait : running) {
+                final long ms = step.get("ms").getAsLong();
+                for (final Wait wait : running) {
                     wait.elapsed += ms;
-                    boolean authWait = wait.type == AUTH_REQUEST;
+                    final boolean authWait = wait.type == AUTH_REQUEST;
                     result.add(new Sample(
                             index,
                             wait.elapsed,
@@ -124,10 +125,10 @@ final class AckWaits {
         return result;
     }
 
-    private static List<Ack> acknowledgedBy(JsonObject step, InboundFrames stream) {
-        List<Ack> acks = new ArrayList<>();
-        for (InboundFrames.Frame frame : InboundFrames.receivedBy(step, stream)) {
-            int type = frame.type;
+    private static List<Ack> acknowledgedBy(final JsonObject step, final InboundFrames stream) {
+        final List<Ack> acks = new ArrayList<>();
+        for (final InboundFrames.Frame frame : InboundFrames.receivedBy(step, stream)) {
+            final int type = frame.type;
             if (AuthGate.isAuthAck(frame)) {
                 acks.add(new Ack(Protocol.TYPE_AUTH, null));
             } else if (AuthGate.isAuthRequest(frame)) {
@@ -140,8 +141,8 @@ final class AckWaits {
         return acks;
     }
 
-    private static void endOldestMatching(List<Wait> running, Ack ack) {
-        for (Iterator<Wait> it = running.iterator(); it.hasNext(); ) {
+    private static void endOldestMatching(final List<Wait> running, final Ack ack) {
+        for (final Iterator<Wait> it = running.iterator(); it.hasNext(); ) {
             if (ack.endsWait(it.next())) {
                 it.remove();
                 return;
@@ -149,11 +150,11 @@ final class AckWaits {
         }
     }
 
-    private static List<Wait> startedBy(JsonObject step, boolean server) {
-        List<Wait> waits = new ArrayList<>();
-        for (JsonElement frame : step.getAsJsonArray("send")) {
-            JsonObject f = frame.getAsJsonObject();
-            String type = VectorSchema.frameType(f);
+    private static List<Wait> startedBy(final JsonObject step, final boolean server) {
+        final List<Wait> waits = new ArrayList<>();
+        for (final JsonElement frame : step.getAsJsonArray("send")) {
+            final JsonObject f = frame.getAsJsonObject();
+            final String type = VectorSchema.frameType(f);
             if (type == null) {
                 continue;
             }
@@ -174,8 +175,8 @@ final class AckWaits {
         return waits;
     }
 
-    private static String pingPayload(JsonObject step, JsonObject frame) {
-        JsonElement payload = StepKind.of(step).sendsPing() ? step.get("payload") : frame.get("payload");
+    private static String pingPayload(final JsonObject step, final JsonObject frame) {
+        final JsonElement payload = StepKind.of(step).sendsPing() ? step.get("payload") : frame.get("payload");
         return payload != null
                         && payload.isJsonPrimitive()
                         && payload.getAsJsonPrimitive().isString()
@@ -190,7 +191,7 @@ final class AckWaits {
         final long limit;
         final String reason;
 
-        Sample(int step, long elapsed, long ms, long limit, String reason) {
+        Sample(final int step, final long elapsed, final long ms, final long limit, final String reason) {
             this.step = step;
             this.elapsed = elapsed;
             this.ms = ms;
@@ -204,7 +205,7 @@ final class AckWaits {
         final String payload;
         long elapsed;
 
-        Wait(int type, String payload) {
+        Wait(final int type, final String payload) {
             this.type = type;
             this.payload = payload;
         }
@@ -214,12 +215,12 @@ final class AckWaits {
         final int type;
         final String payload;
 
-        Ack(int type, String payload) {
+        Ack(final int type, final String payload) {
             this.type = type;
             this.payload = payload;
         }
 
-        boolean endsWait(Wait wait) {
+        boolean endsWait(final Wait wait) {
             if (wait.type != type) {
                 return false;
             }

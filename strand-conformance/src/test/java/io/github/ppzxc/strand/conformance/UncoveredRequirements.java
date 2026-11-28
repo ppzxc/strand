@@ -28,10 +28,10 @@ final class UncoveredRequirements {
 
     private UncoveredRequirements() {}
 
-    static UncoveredRequirements parse(List<String> lines) {
-        UncoveredRequirements result = new UncoveredRequirements();
-        for (String line : significant(lines)) {
-            String[] parts = line.split("\\s+", 3);
+    static UncoveredRequirements parse(final List<String> lines) {
+        final UncoveredRequirements result = new UncoveredRequirements();
+        for (final String line : significant(lines)) {
+            final String[] parts = line.split("\\s+", 3);
             if (parts.length < 3) {
                 result.problems.add("`req-… 범주 사유` 형식이 아니다: " + line);
                 continue;
@@ -57,19 +57,19 @@ final class UncoveredRequirements {
         return parse(resourceLines("/uncovered-requirements.txt"));
     }
 
-    static List<String> dataLines(String name) throws IOException {
+    static List<String> dataLines(final String name) throws IOException {
         return significant(resourceLines(name));
     }
 
-    private static List<String> significant(List<String> lines) {
+    private static List<String> significant(final List<String> lines) {
         return lines.stream()
                 .map(String::trim)
                 .filter(line -> !line.isEmpty() && !line.startsWith("#"))
                 .collect(Collectors.toList());
     }
 
-    static List<String> resourceLines(String name) throws IOException {
-        InputStream stream = UncoveredRequirements.class.getResourceAsStream(name);
+    static List<String> resourceLines(final String name) throws IOException {
+        final InputStream stream = UncoveredRequirements.class.getResourceAsStream(name);
         if (stream == null) {
             throw new IllegalStateException(name + " 리소스가 없다");
         }
@@ -87,11 +87,11 @@ final class UncoveredRequirements {
         return Collections.unmodifiableSet(entries.keySet());
     }
 
-    String category(String id) {
+    String category(final String id) {
         return entries.get(id)[0];
     }
 
-    String reason(String id) {
+    String reason(final String id) {
         return entries.get(id)[1];
     }
 }

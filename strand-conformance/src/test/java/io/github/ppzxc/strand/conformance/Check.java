@@ -27,76 +27,76 @@ final class Check {
     private final String fileName;
     private final String location;
 
-    private Check(String fileName, String location) {
+    private Check(final String fileName, final String location) {
         this.fileName = fileName;
         this.location = location;
     }
 
-    static Check forFile(String fileName) {
+    static Check forFile(final String fileName) {
         return new Check(fileName, "");
     }
 
-    static Check forVector(String fileName, int index, JsonElement element) {
+    static Check forVector(final String fileName, final int index, final JsonElement element) {
         return new Check(fileName, locationOf(index, idOrEmpty(element)));
     }
 
-    static Check forVector(String fileName, int index, String id) {
+    static Check forVector(final String fileName, final int index, final String id) {
         return new Check(fileName, locationOf(index, id));
     }
 
-    private static String locationOf(int index, String id) {
+    private static String locationOf(final int index, final String id) {
         return id.isEmpty() ? "[" + index + "]" : "[" + index + "](id=" + id + ")";
     }
 
-    private static String idOrEmpty(JsonElement element) {
+    private static String idOrEmpty(final JsonElement element) {
         if (element.isJsonObject() && isString(element.getAsJsonObject().get("id"))) {
             return element.getAsJsonObject().get("id").getAsString();
         }
         return "";
     }
 
-    InvalidVectorException fail(String message) {
+    InvalidVectorException fail(final String message) {
         return new InvalidVectorException(fileName + ": " + (location.isEmpty() ? "" : location + " ") + message);
     }
 
-    InvalidVectorException failAt(String path, String message) {
+    InvalidVectorException failAt(final String path, final String message) {
         return path.equals(ROOT) ? fail(message) : fail(path + ": " + message);
     }
 
-    static String child(String path, String name) {
+    static String child(final String path, final String name) {
         return path.equals(ROOT) ? name : path + "." + name;
     }
 
-    static String item(String path, int index) {
+    static String item(final String path, final int index) {
         return path + "[" + index + "]";
     }
 
-    JsonObject object(String path, JsonElement element, Shape shape) {
+    JsonObject object(final String path, final JsonElement element, final Shape shape) {
         if (!element.isJsonObject()) {
             throw failAt(path, "객체여야 한다");
         }
-        JsonObject object = element.getAsJsonObject();
-        for (String name : object.keySet()) {
+        final JsonObject object = element.getAsJsonObject();
+        for (final String name : object.keySet()) {
             if (!shape.declares(name)) {
                 throw failAt(path, "알 수 없는 필드: " + name);
             }
         }
-        for (String name : shape.requiredNames()) {
+        for (final String name : shape.requiredNames()) {
             if (!object.has(name)) {
                 throw failAt(path, "필수 필드 누락: " + name);
             }
         }
-        for (String name : object.keySet()) {
+        for (final String name : object.keySet()) {
             shape.checkOf(name).check(this, child(path, name), object.get(name));
         }
         return object;
     }
 
-    JsonElement tag(String path, JsonElement element, String tagField) {
+    JsonElement tag(final String path, final JsonElement element, final String tagField) {
         if (!element.isJsonObject()) {
             throw failAt(path, "객체여야 한다");
         }
-        JsonElement tag = element.getAsJsonObject().get(tagField);
+        final JsonElement tag = element.getAsJsonObject().get(tagField);
         if (tag == null) {
             throw failAt(path, "필수 필드 누락: " + tagField);
         }
@@ -104,77 +104,82 @@ final class Check {
     }
 
     JsonObject objectNamedBy(
-            String path, JsonElement element, String tagField, String tagLabel, Map<String, Shape> shapesByName) {
-        String tagPath = child(path, tagField);
-        String name = string(tagPath, tag(path, element, tagField));
+            final String path,
+            final JsonElement element,
+            final String tagField,
+            final String tagLabel,
+            final Map<String, Shape> shapesByName) {
+        final String tagPath = child(path, tagField);
+        final String name = string(tagPath, tag(path, element, tagField));
         return object(path, element, shapeFor(tagPath, tagLabel, shapesByName, name));
     }
 
-    Shape shapeFor(String tagPath, String tagLabel, Map<String, Shape> shapesByName, String name) {
-        Shape shape = shapesByName.get(name);
+    Shape shapeFor(
+            final String tagPath, final String tagLabel, final Map<String, Shape> shapesByName, final String name) {
+        final Shape shape = shapesByName.get(name);
         if (shape == null) {
             throw failAt(tagPath, "알 수 없는 " + tagLabel + ": " + name);
         }
         return shape;
     }
 
-    String string(String path, JsonElement element) {
+    String string(final String path, final JsonElement element) {
         if (!isString(element)) {
             throw failAt(path, "문자열이어야 한다");
         }
         return element.getAsString();
     }
 
-    JsonArray array(String path, JsonElement element) {
+    JsonArray array(final String path, final JsonElement element) {
         if (!element.isJsonArray()) {
             throw failAt(path, "배열이어야 한다");
         }
         return element.getAsJsonArray();
     }
 
-    void bool(String path, JsonElement element) {
+    void bool(final String path, final JsonElement element) {
         if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isBoolean()) {
             throw failAt(path, "불리언이어야 한다");
         }
     }
 
-    static boolean isString(JsonElement value) {
+    static boolean isString(final JsonElement value) {
         return value != null
                 && value.isJsonPrimitive()
                 && value.getAsJsonPrimitive().isString();
     }
 
-    void format(String path, JsonElement value, int knownFormat) {
+    void format(final String path, final JsonElement value, final int knownFormat) {
         if (!isInteger(value)) {
             throw failAt(path, "정수여야 한다");
         }
-        BigInteger format = integer(value);
+        final BigInteger format = integer(value);
         if (!format.equals(BigInteger.valueOf(knownFormat))) {
             throw failAt(path, "지원하지 않는 format이다(아는 것은 " + knownFormat + "): " + format);
         }
     }
 
-    void id(String path, JsonElement element) {
-        String id = string(path, element);
+    void id(final String path, final JsonElement element) {
+        final String id = string(path, element);
         if (!ID.matcher(id).matches()) {
             throw failAt(path, "kebab-case([a-z0-9]+(-[a-z0-9]+)*)가 아니다: '" + id + "'");
         }
     }
 
-    void nonEmptyText(String path, JsonElement element) {
+    void nonEmptyText(final String path, final JsonElement element) {
         if (string(path, element).isEmpty()) {
             throw failAt(path, "비어 있으면 안 된다");
         }
     }
 
-    void requirementIds(String path, JsonElement element) {
-        JsonArray array = array(path, element);
+    void requirementIds(final String path, final JsonElement element) {
+        final JsonArray array = array(path, element);
         if (array.isEmpty()) {
             throw failAt(path, "비어 있으면 안 된다");
         }
-        Set<String> seen = new HashSet<>();
+        final Set<String> seen = new HashSet<>();
         for (int i = 0; i < array.size(); i++) {
-            String id = string(item(path, i), array.get(i));
+            final String id = string(item(path, i), array.get(i));
             if (!REQUIREMENT_ID.matcher(id).matches()) {
                 throw failAt(item(path, i), "요구사항 식별자가 아니다(req-로 시작하는 소문자 kebab-case): '" + id + "'");
             }
@@ -184,28 +189,28 @@ final class Check {
         }
     }
 
-    void oneOf(String path, JsonElement element, List<String> allowed) {
-        String value = string(path, element);
+    void oneOf(final String path, final JsonElement element, final List<String> allowed) {
+        final String value = string(path, element);
         if (!allowed.contains(value)) {
             throw failAt(path, String.join(" 또는 ", allowed) + "여야 한다: " + value);
         }
     }
 
-    void mechanism(String path, JsonElement element) {
-        String mechanism = string(path, element);
+    void mechanism(final String path, final JsonElement element) {
+        final String mechanism = string(path, element);
         if (!MECHANISM.matcher(mechanism).matches()) {
             throw failAt(path, "대문자·숫자·하이픈·밑줄로 이뤄진 1~20자여야 한다: '" + mechanism + "'");
         }
     }
 
-    void pingPayload(String path, JsonElement element) {
-        String payload = string(path, element);
+    void pingPayload(final String path, final JsonElement element) {
+        final String payload = string(path, element);
         if (!PING_PAYLOAD.matcher(payload).matches()) {
             throw failAt(path, "공백 없는 소문자 16자리 hex여야 한다: '" + payload + "'");
         }
     }
 
-    private boolean isInteger(JsonElement element) {
+    private boolean isInteger(final JsonElement element) {
         if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
             return false;
         }
@@ -217,35 +222,35 @@ final class Check {
         }
     }
 
-    private BigInteger integer(JsonElement element) {
+    private BigInteger integer(final JsonElement element) {
         return element.getAsBigDecimal().toBigIntegerExact();
     }
 
-    void decimal(String path, JsonElement element, BigInteger min, BigInteger max) {
+    void decimal(final String path, final JsonElement element, final BigInteger min, final BigInteger max) {
         if (!isString(element)) {
             throw failAt(path, "10진수 문자열이어야 한다(JSON 수가 아니다)");
         }
-        String text = element.getAsString();
+        final String text = element.getAsString();
         if (text.length() > MAX_DECIMAL_DIGITS || !DECIMAL.matcher(text).matches()) {
             throw failAt(path, "앞자리 0과 부호 없는 10진수 문자열이어야 한다: '" + text + "'");
         }
-        BigInteger value = new BigInteger(text);
+        final BigInteger value = new BigInteger(text);
         if (value.compareTo(min) < 0 || value.compareTo(max) > 0) {
             throw failAt(path, min + " 이상 " + max + " 이하여야 한다: " + value);
         }
     }
 
-    void range(String path, JsonElement element, long min, long max) {
+    void range(final String path, final JsonElement element, final long min, final long max) {
         if (!isInteger(element)) {
             throw failAt(path, "정수여야 한다");
         }
-        BigInteger value = integer(element);
+        final BigInteger value = integer(element);
         if (value.compareTo(BigInteger.valueOf(min)) < 0 || value.compareTo(BigInteger.valueOf(max)) > 0) {
             throw failAt(path, min + " 이상 " + max + " 이하여야 한다: " + value);
         }
     }
 
-    void named(String path, JsonElement element, List<String> names, long reservedMax) {
+    void named(final String path, final JsonElement element, final List<String> names, final long reservedMax) {
         if (isString(element)) {
             if (!names.contains(element.getAsString())) {
                 throw failAt(path, "알 수 없는 이름: " + element.getAsString());
@@ -255,10 +260,10 @@ final class Check {
         range(path, element, names.size(), reservedMax);
     }
 
-    void hex(String path, JsonElement element) {
-        String text = string(path, element);
+    void hex(final String path, final JsonElement element) {
+        final String text = string(path, element);
         int digits = 0;
-        for (char c : text.toCharArray()) {
+        for (final char c : text.toCharArray()) {
             if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
                 continue;
             }
@@ -275,34 +280,34 @@ final class Check {
         }
     }
 
-    void extensions(String path, JsonElement element) {
-        JsonArray array = array(path, element);
+    void extensions(final String path, final JsonElement element) {
+        final JsonArray array = array(path, element);
         for (int i = 0; i < array.size(); i++) {
             object(item(path, i), array.get(i), VectorSchema.EXTENSION_ENTRY);
         }
     }
 
-    void uniqueAppTypes(String path, JsonElement element) {
-        JsonArray array = array(path, element);
-        Set<BigInteger> seen = new HashSet<>();
+    void uniqueAppTypes(final String path, final JsonElement element) {
+        final JsonArray array = array(path, element);
+        final Set<BigInteger> seen = new HashSet<>();
         for (int i = 0; i < array.size(); i++) {
             VectorSchema.APP_TYPE.check(this, item(path, i), array.get(i));
-            BigInteger value = integer(array.get(i));
+            final BigInteger value = integer(array.get(i));
             if (!seen.add(value)) {
                 throw failAt(item(path, i), "중복 값: " + value);
             }
         }
     }
 
-    long longOf(JsonObject object, String name) {
+    long longOf(final JsonObject object, final String name) {
         return integer(object.get(name)).longValueExact();
     }
 
-    void flags(String path, JsonElement element, List<String> allowed) {
-        JsonArray array = array(path, element);
-        Set<String> seen = new HashSet<>();
+    void flags(final String path, final JsonElement element, final List<String> allowed) {
+        final JsonArray array = array(path, element);
+        final Set<String> seen = new HashSet<>();
         for (int i = 0; i < array.size(); i++) {
-            String flag = string(item(path, i), array.get(i));
+            final String flag = string(item(path, i), array.get(i));
             if (!allowed.contains(flag)) {
                 throw failAt(item(path, i), "허용되지 않는 플래그: " + flag + " (허용: " + allowed + ")");
             }

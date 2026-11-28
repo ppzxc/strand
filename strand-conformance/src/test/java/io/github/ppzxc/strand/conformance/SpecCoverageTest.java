@@ -14,10 +14,12 @@ import org.junit.jupiter.api.Test;
 class SpecCoverageTest {
 
     private static List<String> uncoveredMandatory(
-            RequirementIndex index, Map<String, List<String>> byVector, UncoveredRequirements exclusions) {
-        Set<String> referenced = RawVectors.referencedIn(byVector);
-        List<String> result = new ArrayList<>();
-        for (RequirementIndex.Requirement requirement : index.requirements()) {
+            final RequirementIndex index,
+            final Map<String, List<String>> byVector,
+            final UncoveredRequirements exclusions) {
+        final Set<String> referenced = RawVectors.referencedIn(byVector);
+        final List<String> result = new ArrayList<>();
+        for (final RequirementIndex.Requirement requirement : index.requirements()) {
             if (requirement.keyword().mandatory()
                     && !referenced.contains(requirement.id())
                     && !exclusions.ids().contains(requirement.id())) {
@@ -28,11 +30,13 @@ class SpecCoverageTest {
     }
 
     private static List<String> exclusionProblems(
-            RequirementIndex index, Map<String, List<String>> byVector, UncoveredRequirements exclusions) {
-        List<String> problems = new ArrayList<>(exclusions.problems());
-        Set<String> referenced = RawVectors.referencedIn(byVector);
-        for (String id : exclusions.ids()) {
-            RequirementIndex.Requirement requirement = index.requirement(id);
+            final RequirementIndex index,
+            final Map<String, List<String>> byVector,
+            final UncoveredRequirements exclusions) {
+        final List<String> problems = new ArrayList<>(exclusions.problems());
+        final Set<String> referenced = RawVectors.referencedIn(byVector);
+        for (final String id : exclusions.ids()) {
+            final RequirementIndex.Requirement requirement = index.requirement(id);
             if (requirement == null) {
                 problems.add("제외 목록의 식별자가 규격에 없다: " + id);
             } else if (!requirement.keyword().mandatory()) {
@@ -60,27 +64,27 @@ class SpecCoverageTest {
 
     @Test
     void uncoveredMandatoryRequirementIsNamedInTheFailure() {
-        RequirementIndex index = RequirementIndex.parse("## 2. 절\n"
+        final RequirementIndex index = RequirementIndex.parse("## 2. 절\n"
                 + "하나(MUST)<a id=\"req-cov\"></a>\n"
                 + "둘(MUST NOT)<a id=\"req-excl\"></a>\n"
                 + "셋(MUST)<a id=\"req-miss\"></a>\n"
                 + "넷(SHOULD)<a id=\"req-soft\"></a>\n");
-        Map<String, List<String>> vectors = new TreeMap<>();
+        final Map<String, List<String>> vectors = new TreeMap<>();
         vectors.put("f.json/a", Arrays.asList("req-cov"));
-        UncoveredRequirements exclusions = UncoveredRequirements.parse(Arrays.asList("req-excl 관측불가 사유"));
+        final UncoveredRequirements exclusions = UncoveredRequirements.parse(Arrays.asList("req-excl 관측불가 사유"));
 
         assertThat(uncoveredMandatory(index, vectors, exclusions)).containsExactly("req-miss");
     }
 
     @Test
     void badExclusionLinesAreNamedInTheFailure() {
-        RequirementIndex index = RequirementIndex.parse("## 2. 절\n"
+        final RequirementIndex index = RequirementIndex.parse("## 2. 절\n"
                 + "하나(MUST)<a id=\"req-cov\"></a>\n"
                 + "둘(MUST)<a id=\"req-ok\"></a>\n"
                 + "셋(SHOULD)<a id=\"req-soft\"></a>\n");
-        Map<String, List<String>> vectors = new TreeMap<>();
+        final Map<String, List<String>> vectors = new TreeMap<>();
         vectors.put("f.json/a", Arrays.asList("req-cov"));
-        UncoveredRequirements exclusions = UncoveredRequirements.parse(Arrays.asList(
+        final UncoveredRequirements exclusions = UncoveredRequirements.parse(Arrays.asList(
                 "# 주석",
                 "",
                 "req-ok 관측불가 정상",
@@ -103,8 +107,8 @@ class SpecCoverageTest {
 
     @Test
     void exclusionsUseOnlyTheTwoCategories() throws IOException {
-        UncoveredRequirements exclusions = UncoveredRequirements.load();
-        for (String id : exclusions.ids()) {
+        final UncoveredRequirements exclusions = UncoveredRequirements.load();
+        for (final String id : exclusions.ids()) {
             assertThat(exclusions.category(id)).as(id).isIn(UncoveredRequirements.CATEGORIES);
             assertThat(exclusions.reason(id)).as(id).isNotBlank();
         }
@@ -119,7 +123,7 @@ class SpecCoverageTest {
 
     @Test
     void knownRequirementsSitInTheExpectedSections() throws IOException {
-        RequirementIndex index = index();
+        final RequirementIndex index = index();
         assertRequirement(index, "req-ws-subprotocol-client-offer", "1.2.1", RequirementIndex.Keyword.MUST);
         assertRequirement(index, "req-status-reserved-unknown-recv", "2.5.1", RequirementIndex.Keyword.MUST);
         assertRequirement(index, "req-hello-send-independent-frames", "3.2.2", RequirementIndex.Keyword.MUST);
@@ -132,15 +136,15 @@ class SpecCoverageTest {
 
     @Test
     void sendAndRecvAnchorsAreSeparateRequirements() throws IOException {
-        RequirementIndex index = index();
+        final RequirementIndex index = index();
 
         int pairs = 0;
-        for (RequirementIndex.Requirement send : index.requirements()) {
+        for (final RequirementIndex.Requirement send : index.requirements()) {
             if (!send.id().endsWith("-send")) {
                 continue;
             }
-            String stem = send.id().substring(0, send.id().length() - "-send".length());
-            RequirementIndex.Requirement recv = index.requirement(stem + "-recv");
+            final String stem = send.id().substring(0, send.id().length() - "-send".length());
+            final RequirementIndex.Requirement recv = index.requirement(stem + "-recv");
             if (recv != null) {
                 pairs++;
                 assertThat(recv.section()).as(stem).isEqualTo(send.section());
@@ -158,9 +162,9 @@ class SpecCoverageTest {
     @Test
     void section51DefinesOnlyTheCheckOrderAndReactions() throws IOException {
         int inSection = 0;
-        for (RequirementIndex.Requirement requirement : index().requirements()) {
-            boolean inTable = requirement.section().equals("5.1");
-            boolean checkId = requirement.id().startsWith("req-check-");
+        for (final RequirementIndex.Requirement requirement : index().requirements()) {
+            final boolean inTable = requirement.section().equals("5.1");
+            final boolean checkId = requirement.id().startsWith("req-check-");
             assertThat(inTable)
                     .as("%s: 5.1절의 앵커는 req-check-이고, req-check-는 5.1절에만 있다", requirement.id())
                     .isEqualTo(checkId);
@@ -172,8 +176,11 @@ class SpecCoverageTest {
     }
 
     private static void assertRequirement(
-            RequirementIndex index, String id, String section, RequirementIndex.Keyword keyword) {
-        RequirementIndex.Requirement requirement = index.requirement(id);
+            final RequirementIndex index,
+            final String id,
+            final String section,
+            final RequirementIndex.Keyword keyword) {
+        final RequirementIndex.Requirement requirement = index.requirement(id);
         assertThat(requirement).as(id).isNotNull();
         assertThat(requirement.section()).as(id + " 절").isEqualTo(section);
         assertThat(requirement.keyword()).as(id + " 키워드").isEqualTo(keyword);
@@ -187,10 +194,11 @@ class SpecCoverageTest {
         return UncoveredRequirements.dataLines("/deleted-requirement-ids.txt");
     }
 
-    private static List<String> unknownReferences(RequirementIndex index, Map<String, List<String>> byVector) {
-        List<String> problems = new ArrayList<>();
-        for (Map.Entry<String, List<String>> vector : byVector.entrySet()) {
-            for (String id : vector.getValue()) {
+    private static List<String> unknownReferences(
+            final RequirementIndex index, final Map<String, List<String>> byVector) {
+        final List<String> problems = new ArrayList<>();
+        for (final Map.Entry<String, List<String>> vector : byVector.entrySet()) {
+            for (final String id : vector.getValue()) {
                 if (index.requirement(id) == null) {
                     problems.add(vector.getKey() + "의 requirements가 규격에 없는 식별자를 가리킨다: " + id);
                 }
@@ -199,11 +207,12 @@ class SpecCoverageTest {
         return problems;
     }
 
-    private static List<String> shouldReferences(RequirementIndex index, Map<String, List<String>> byVector) {
-        List<String> problems = new ArrayList<>();
-        for (Map.Entry<String, List<String>> vector : byVector.entrySet()) {
-            for (String id : vector.getValue()) {
-                RequirementIndex.Requirement requirement = index.requirement(id);
+    private static List<String> shouldReferences(
+            final RequirementIndex index, final Map<String, List<String>> byVector) {
+        final List<String> problems = new ArrayList<>();
+        for (final Map.Entry<String, List<String>> vector : byVector.entrySet()) {
+            for (final String id : vector.getValue()) {
+                final RequirementIndex.Requirement requirement = index.requirement(id);
                 if (requirement != null && !requirement.keyword().mandatory()) {
                     problems.add(vector.getKey() + "의 requirements가 " + requirement.keyword() + " 요구사항을 가리킨다: " + id);
                 }
@@ -213,16 +222,16 @@ class SpecCoverageTest {
     }
 
     private static List<String> revivedDeletedIds(
-            RequirementIndex index,
-            Map<String, List<String>> byVector,
-            UncoveredRequirements exclusions,
-            List<String> deleted) {
-        List<String> problems = new ArrayList<>();
-        for (String id : deleted) {
+            final RequirementIndex index,
+            final Map<String, List<String>> byVector,
+            final UncoveredRequirements exclusions,
+            final List<String> deleted) {
+        final List<String> problems = new ArrayList<>();
+        for (final String id : deleted) {
             if (index.requirement(id) != null) {
                 problems.add("지운 식별자가 규격 앵커로 다시 나온다: " + id);
             }
-            for (Map.Entry<String, List<String>> vector : byVector.entrySet()) {
+            for (final Map.Entry<String, List<String>> vector : byVector.entrySet()) {
                 if (vector.getValue().contains(id)) {
                     problems.add("지운 식별자를 " + vector.getKey() + "의 requirements가 가리킨다: " + id);
                 }
@@ -251,8 +260,8 @@ class SpecCoverageTest {
 
     @Test
     void unknownIdentifierIsNamedInTheFailure() {
-        RequirementIndex index = RequirementIndex.parse("## 2. 절\n보낸다(MUST)<a id=\"req-known\"></a>\n");
-        Map<String, List<String>> vectors = new TreeMap<>();
+        final RequirementIndex index = RequirementIndex.parse("## 2. 절\n보낸다(MUST)<a id=\"req-known\"></a>\n");
+        final Map<String, List<String>> vectors = new TreeMap<>();
         vectors.put("f.json/ok", Arrays.asList("req-known"));
         vectors.put("f.json/typo", Arrays.asList("req-knwon"));
 
@@ -263,12 +272,12 @@ class SpecCoverageTest {
 
     @Test
     void shouldRequirementsCannotBeReferenced() {
-        RequirementIndex index = RequirementIndex.parse("## 2. 절\n"
+        final RequirementIndex index = RequirementIndex.parse("## 2. 절\n"
                 + "하나(MUST)<a id=\"req-m\"></a>\n"
                 + "둘(MUST NOT)<a id=\"req-mn\"></a>\n"
                 + "셋(SHOULD)<a id=\"req-s\"></a>\n"
                 + "넷(SHOULD NOT)<a id=\"req-sn\"></a>\n");
-        Map<String, List<String>> vectors = new TreeMap<>();
+        final Map<String, List<String>> vectors = new TreeMap<>();
         vectors.put("f.json/a", Arrays.asList("req-m", "req-mn", "req-s"));
         vectors.put("f.json/b", Arrays.asList("req-sn"));
 
@@ -280,8 +289,8 @@ class SpecCoverageTest {
 
     @Test
     void deletedNameInASpecAnchorVectorOrExclusionFails() {
-        RequirementIndex index = RequirementIndex.parse("## 2. 절\n보낸다(MUST)<a id=\"req-old\"></a>\n");
-        Map<String, List<String>> vectors = new TreeMap<>();
+        final RequirementIndex index = RequirementIndex.parse("## 2. 절\n보낸다(MUST)<a id=\"req-old\"></a>\n");
+        final Map<String, List<String>> vectors = new TreeMap<>();
         vectors.put("f.json/a", Arrays.asList("req-gone"));
 
         assertThat(revivedDeletedIds(

@@ -12,8 +12,8 @@ interface ExecutionPath {
 
     VectorOutcome evaluate(ConformanceVector vector, String vectorId);
 
-    default void run(ConformanceVector vector) {
-        VectorOutcome outcome = evaluate(vector, vector.id());
+    default void run(final ConformanceVector vector) {
+        final VectorOutcome outcome = evaluate(vector, vector.id());
         assertThat(outcome.status())
                 .as("%s 경로 벡터 %s: %s", name(), vector.id(), outcome.details())
                 .isEqualTo(VectorOutcome.Status.PASS);

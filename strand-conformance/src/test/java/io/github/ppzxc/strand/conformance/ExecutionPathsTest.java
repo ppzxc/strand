@@ -13,8 +13,8 @@ class ExecutionPathsTest {
 
     @Test
     void pathsAreCoreNioNettyInReportOrder() {
-        List<String> names = new ArrayList<>();
-        for (ExecutionPath path : ExecutionPaths.all()) {
+        final List<String> names = new ArrayList<>();
+        for (final ExecutionPath path : ExecutionPaths.all()) {
             names.add(path.name());
         }
 
@@ -36,7 +36,7 @@ class ExecutionPathsTest {
 
     @Test
     void everyPathReportsAnUnsupportedVectorWithoutRunningIt() {
-        ConformanceVector future = new ConformanceVector(
+        final ConformanceVector future = new ConformanceVector(
                 "v",
                 "d",
                 Arrays.asList("req-ping-ack-reply"),
@@ -44,7 +44,7 @@ class ExecutionPathsTest {
                         .getAsJsonObject(),
                 new ArrayList<>());
 
-        for (ExecutionPath path : ExecutionPaths.all()) {
+        for (final ExecutionPath path : ExecutionPaths.all()) {
             assertThat(path.evaluate(future, "v").status()).as(path.name()).isEqualTo(VectorOutcome.Status.UNSUPPORTED);
         }
     }
