@@ -360,6 +360,12 @@ The final focused command `./gradlew checkPolicyExceptions :strand-integration-t
 
 `PolicyExceptionArchRuleTest` used a nested helper named `CurrentException`, but the helper is a policy-annotated fixture class and does not extend `Throwable`. Renaming it to `CurrentPolicyType` preserves the expiry-policy test and removes the misleading exception-name finding without a suppression. The focused policy-rule tests, build-logic SpotBugs/PMD report gates, and Spotless passed. Both build-logic SpotBugs reports now have 0 findings, errors, and missing classes; PMD is 117 main / 66 test. The changed build-logic test sources also compile without the prior `AddNullMarkedToClass`, `StringConcatToTextBlock`, or Java-8-incompatible `Varifier` warnings in these files.
 
+### Netty test SpotBugs P2 findings
+
+The refreshed Netty test report had 11 P2 findings. `TestTls` had racy lazy-static and synchronized-accessor findings; it now uses a nested class-initialization holder with final context values and restores interruption if keytool setup is interrupted. `WebSocketWireTest` now checks that `pollWire()` produced bytes before frame parsing. `NettyWebSocketMessageTest` passes the bound port directly from setup to its peer helper instead of sharing a primitive field. The request-end test now checks both the handler start count and release-latch timeout. The fake WebSocket server catches only `IOException` and `GeneralSecurityException`, then surfaces those failures.
+
+The full `:strand-netty:test` suite, `checkPolicyExceptions`, SpotBugs and PMD report gates, and Spotless passed. The final Netty test SpotBugs report has 152 findings, all P3, with 0 P1/P2, errors, and missing classes; the 11 P2s are gone. Netty PMD reports are 1,317 main / 4,019 test. These are focused module reports, not the final managed+consumer acceptance run.
+
 The first capture is diagnostic evidence, not an allow-baseline. The last full managed inventory recorded 22,988 PMD findings, 462 SpotBugs findings (including 73 P2), and 3,374 Error Prone warnings, but it predates later module batches and the focused changes above. Those counts are a checkpoint, not the current residual total. The zero-unresolved-diagnostics acceptance criterion remains open until a fresh complete `deployTest` confirms managed and all four independent consumer targets have zero findings, analyzer errors, and missing reports.
 
 ### Examples SpotBugs P2 findings

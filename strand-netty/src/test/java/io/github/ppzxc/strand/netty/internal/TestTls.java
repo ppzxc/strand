@@ -4,44 +4,69 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public final class TestTls {
     private static final char[] PASSWORD = "changeit".toCharArray();
-    private static SSLContext server;
-    private static SSLContext client;
-    private static SSLContext stranger;
 
     private TestTls() {}
 
-    public static synchronized SSLContext server() throws Exception {
-        init();
-        return server;
+    /// Returns the test server TLS context.
+    public static SSLContext server() {
+        return Holder.CONTEXTS.server;
     }
 
-    public static synchronized SSLContext client() throws Exception {
-        init();
-        return client;
+    /// Returns the test client TLS context.
+    public static SSLContext client() {
+        return Holder.CONTEXTS.client;
     }
 
-    public static synchronized SSLContext stranger() throws Exception {
-        init();
-        return stranger;
+    /// Returns a TLS context that does not trust the test server.
+    public static SSLContext stranger() {
+        return Holder.CONTEXTS.stranger;
     }
 
-    private static void init() throws Exception {
-        if (server != null) {
-            return;
+    private static final class Holder {
+        private static final Contexts CONTEXTS = load();
+    }
+
+    private static final class Contexts {
+        private final SSLContext server;
+        private final SSLContext client;
+        private final SSLContext stranger;
+
+        private Contexts(final SSLContext server, final SSLContext client, final SSLContext stranger) {
+            this.server = server;
+            this.client = client;
+            this.stranger = stranger;
         }
+    }
+
+    private static Contexts load() {
+        try {
+            return createContexts();
+        } catch (final InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new ExceptionInInitializerError(failure);
+        } catch (final IOException | GeneralSecurityException failure) {
+            throw new ExceptionInInitializerError(failure);
+        }
+    }
+
+    private static Contexts createContexts() throws IOException, GeneralSecurityException, InterruptedException {
         final Path dir = Files.createTempDirectory("strand-tls");
         final Path store = dir.resolve("ks.p12");
-        final String keytool = java.nio.file.Paths.get(System.getProperty("java.home"), "bin", "keytool")
-                .toString();
+        final String keytool =
+                Paths.get(System.getProperty("java.home"), "bin", "keytool").toString();
         final Process process = new ProcessBuilder(Arrays.asList(
                         keytool,
                         "-genkeypair",
@@ -84,8 +109,6 @@ public final class TestTls {
         clientContext.init(null, trust.getTrustManagers(), null);
         final SSLContext strangerContext = SSLContext.getInstance("TLS");
         strangerContext.init(null, null, null);
-        server = serverContext;
-        client = clientContext;
-        stranger = strangerContext;
+        return new Contexts(serverContext, clientContext, strangerContext);
     }
 }

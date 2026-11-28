@@ -16,6 +16,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.List;
@@ -299,7 +300,8 @@ class NettyWebSocketTest {
                             .getBytes(StandardCharsets.US_ASCII));
             socket.getOutputStream().flush();
             socket.getInputStream().read();
-        } catch (Exception ignored) {
+        } catch (IOException | GeneralSecurityException failure) {
+            throw new IllegalStateException("could not answer the WebSocket upgrade", failure);
         }
     }
 

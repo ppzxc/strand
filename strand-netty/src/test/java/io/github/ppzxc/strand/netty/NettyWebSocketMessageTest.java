@@ -22,7 +22,6 @@ class NettyWebSocketMessageTest {
     private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
     private final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
     private AppFixture fixture;
-    private int port;
 
     @AfterEach
     void cleanUp() throws Exception {
@@ -31,11 +30,11 @@ class NettyWebSocketMessageTest {
         }
     }
 
-    private void startServer() throws Exception {
-        startServer(AppFixture.plain());
+    private int startServer() throws Exception {
+        return startServer(AppFixture.plain());
     }
 
-    private void startServer(final AppFixture appFixture) throws Exception {
+    private int startServer(final AppFixture appFixture) throws Exception {
         fixture = appFixture;
         closeables.add(fixture);
         final NettyStrandServer server = fixture.serverBuilder()
@@ -47,10 +46,10 @@ class NettyWebSocketMessageTest {
                 .build();
         final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket(PATH)));
         closeables.add(listener::close);
-        port = AppFixture.loopback(listener).getPort();
+        return AppFixture.loopback(listener).getPort();
     }
 
-    private WsPeer peer() throws Exception {
+    private WsPeer peer(final int port) throws Exception {
         final WsPeer peer = WsPeer.connect(port, PATH);
         closeables.add(peer);
         return peer;
@@ -71,8 +70,7 @@ class NettyWebSocketMessageTest {
 
     @Test
     void aTextMessageIsAConnectionError() throws Exception {
-        startServer();
-        final WsPeer peer = peer();
+        final WsPeer peer = peer(startServer());
         awaitOpen(peer);
 
         peer.sendText("hello");
@@ -86,8 +84,7 @@ class NettyWebSocketMessageTest {
 
     @Test
     void aMessageHoldingTwoFramesIsAConnectionError() throws Exception {
-        startServer();
-        final WsPeer peer = peer();
+        final WsPeer peer = peer(startServer());
         awaitOpen(peer);
         final byte[] ping =
                 peer.runDetached(endpoint -> endpoint.ping(new byte[8])).get(0);
@@ -103,8 +100,7 @@ class NettyWebSocketMessageTest {
 
     @Test
     void aMessageHoldingHalfAFrameIsAConnectionError() throws Exception {
-        startServer();
-        final WsPeer peer = peer();
+        final WsPeer peer = peer(startServer());
         awaitOpen(peer);
         final byte[] ping = peer.runDetached(endpoint -> endpoint.ping(new byte[] {1, 2, 3, 4, 5, 6, 7, 8}))
                 .get(0);
@@ -117,8 +113,7 @@ class NettyWebSocketMessageTest {
 
     @Test
     void aFragmentedMessageIsAssembledIntoOneFrame() throws Exception {
-        startServer();
-        final WsPeer peer = peer();
+        final WsPeer peer = peer(startServer());
         awaitOpen(peer);
         final byte[] body = new byte[3000];
         java.util.Arrays.fill(body, (byte) 9);
@@ -139,8 +134,7 @@ class NettyWebSocketMessageTest {
 
     @Test
     void aFrameLongerThanMaxFrameSizeIsRejectedBeforeItsPayloadArrives() throws Exception {
-        startServer();
-        final WsPeer peer = peer();
+        final WsPeer peer = peer(startServer());
         awaitOpen(peer);
 
         peer.sendRaw(RawWebSocket.headerClaiming(RawWebSocket.BINARY, true, fixture.maxFrameSize + 1, true));
@@ -151,8 +145,7 @@ class NettyWebSocketMessageTest {
 
     @Test
     void fragmentsThatAddUpPastMaxFrameSizeAreRejectedBeforeTheLastFragment() throws Exception {
-        startServer();
-        final WsPeer peer = peer();
+        final WsPeer peer = peer(startServer());
         awaitOpen(peer);
         final int piece = (int) (fixture.maxFrameSize / 2) + 1;
 
@@ -165,7 +158,7 @@ class NettyWebSocketMessageTest {
 
     @Test
     void anInvalidPrefaceClosesWithoutSendingAConnectionClose() throws Exception {
-        startServer();
+        final int port = startServer();
         final WsPeer peer =
                 WsPeer.connect(port, PATH, io.github.ppzxc.strand.core.internal.EndpointConfig.defaults(), false);
         closeables.add(peer);
@@ -179,8 +172,7 @@ class NettyWebSocketMessageTest {
 
     @Test
     void aPeerThatClosesWebSocketWithoutAConnectionCloseIsReportedAsDisconnected() throws Exception {
-        startServer();
-        final WsPeer peer = peer();
+        final WsPeer peer = peer(startServer());
         awaitOpen(peer);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 
@@ -194,8 +186,7 @@ class NettyWebSocketMessageTest {
 
     @Test
     void aSocketThatDropsIsReportedAsDisconnected() throws Exception {
-        startServer();
-        final WsPeer peer = peer();
+        final WsPeer peer = peer(startServer());
         awaitOpen(peer);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 

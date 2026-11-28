@@ -26,6 +26,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class NettyStrandIncomingEndTest {
+    private static final int FIRST_COUNT = 1;
+
     private AppFixture fixture;
     private PeerLink peer;
     private final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
@@ -180,9 +182,13 @@ class NettyStrandIncomingEndTest {
         final AtomicInteger started = new AtomicInteger();
         startServerWithRawClient(request -> {
             received.add(request);
-            started.incrementAndGet();
+            if (started.incrementAndGet() != FIRST_COUNT) {
+                throw new AssertionError("handler started more than once");
+            }
             firstStarted.countDown();
-            release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+            if (!release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)) {
+                throw new AssertionError("handler was not released in time");
+            }
         });
         final long[] second = new long[1];
         peer.run(endpoint -> {
