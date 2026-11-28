@@ -1,11 +1,16 @@
 package io.github.ppzxc.strand.quality;
 
 import java.util.List;
+import java.util.Locale;
 import net.sourceforge.pmd.lang.ast.Node;
 import net.sourceforge.pmd.lang.java.ast.ASTCompilationUnit;
 import net.sourceforge.pmd.lang.java.ast.ASTFieldDeclaration;
+import net.sourceforge.pmd.lang.java.ast.ASTModifierList;
+import net.sourceforge.pmd.lang.java.ast.ASTPackageDeclaration;
 import net.sourceforge.pmd.lang.java.ast.ASTTypeDeclaration;
+import net.sourceforge.pmd.lang.java.ast.JModifier;
 import net.sourceforge.pmd.lang.java.ast.JavaComment;
+import net.sourceforge.pmd.lang.java.ast.JavaNode;
 import net.sourceforge.pmd.lang.java.ast.JavadocComment;
 import net.sourceforge.pmd.lang.java.ast.JavadocCommentOwner;
 import net.sourceforge.pmd.lang.java.ast.ModifierOwner;
@@ -37,7 +42,7 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
             if (owner == null) {
                 return false;
             }
-            if (owner instanceof net.sourceforge.pmd.lang.java.ast.ASTPackageDeclaration) {
+            if (owner instanceof ASTPackageDeclaration) {
                 return root.getAstInfo()
                         .getTextDocument()
                         .getFileId()
@@ -57,11 +62,8 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
         }
         if (owner instanceof ASTFieldDeclaration) {
             final ASTFieldDeclaration field = (ASTFieldDeclaration) owner;
-            final net.sourceforge.pmd.lang.java.ast.ASTModifierList modifiers =
-                    field.firstChild(net.sourceforge.pmd.lang.java.ast.ASTModifierList.class);
-            return modifiers != null
-                            && (modifiers.hasAny(net.sourceforge.pmd.lang.java.ast.JModifier.PUBLIC)
-                                    || modifiers.hasAny(net.sourceforge.pmd.lang.java.ast.JModifier.PROTECTED))
+            final ASTModifierList modifiers = field.firstChild(ASTModifierList.class);
+            return modifiers != null && (modifiers.hasAny(JModifier.PUBLIC) || modifiers.hasAny(JModifier.PROTECTED))
                     || field.getEnclosingType() != null
                             && (field.getEnclosingType().isInterface()
                                     || field.getEnclosingType().isAnnotation());
@@ -72,9 +74,7 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
     private static boolean allEnclosingTypesVisible(final Node node) {
         ASTTypeDeclaration type = node instanceof ASTTypeDeclaration
                 ? (ASTTypeDeclaration) node
-                : node instanceof net.sourceforge.pmd.lang.java.ast.JavaNode
-                        ? ((net.sourceforge.pmd.lang.java.ast.JavaNode) node).getEnclosingType()
-                        : null;
+                : node instanceof JavaNode ? ((JavaNode) node).getEnclosingType() : null;
         while (type != null) {
             final ModifierOwner.Visibility visibility = type.getVisibility();
             if (visibility != ModifierOwner.Visibility.V_PUBLIC && visibility != ModifierOwner.Visibility.V_PROTECTED) {
@@ -94,7 +94,7 @@ public final class AllowedJavaCommentsRule extends AbstractJavaRule {
                 .isBlank()) {
             return false;
         }
-        final String text = comment.getText().toString().toLowerCase(java.util.Locale.ROOT);
+        final String text = comment.getText().toString().toLowerCase(Locale.ROOT);
         return text.contains("copyright")
                 || text.contains("license")
                 || text.contains("spdx-license-identifier")

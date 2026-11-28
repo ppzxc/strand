@@ -1,12 +1,16 @@
 package io.github.ppzxc.strand.quality;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.sourceforge.pmd.lang.ast.Node;
 import net.sourceforge.pmd.lang.java.ast.ASTCompilationUnit;
 import net.sourceforge.pmd.lang.java.ast.ASTConstructorDeclaration;
 import net.sourceforge.pmd.lang.java.ast.ASTFieldDeclaration;
 import net.sourceforge.pmd.lang.java.ast.ASTMethodDeclaration;
+import net.sourceforge.pmd.lang.java.ast.ASTModifierList;
 import net.sourceforge.pmd.lang.java.ast.ASTTypeDeclaration;
+import net.sourceforge.pmd.lang.java.ast.JModifier;
+import net.sourceforge.pmd.lang.java.ast.JavaNode;
 import net.sourceforge.pmd.lang.java.ast.JavadocCommentOwner;
 import net.sourceforge.pmd.lang.java.ast.ModifierOwner;
 import net.sourceforge.pmd.lang.java.rule.AbstractJavaRule;
@@ -21,7 +25,7 @@ public final class PublicApiJavadocRule extends AbstractJavaRule {
             return super.visit(compilationUnit, data);
         }
 
-        final List<JavadocCommentOwner> declarations = new java.util.ArrayList<>();
+        final List<JavadocCommentOwner> declarations = new ArrayList<>();
         declarations.addAll(
                 compilationUnit.descendants(ASTTypeDeclaration.class).toList());
         declarations.addAll(
@@ -54,17 +58,12 @@ public final class PublicApiJavadocRule extends AbstractJavaRule {
         }
         if (declaration instanceof ModifierOwner) {
             final ModifierOwner owner = (ModifierOwner) declaration;
-            return visible(owner)
-                    && allEnclosingTypesVisible(
-                            ((net.sourceforge.pmd.lang.java.ast.JavaNode) owner).getEnclosingType());
+            return visible(owner) && allEnclosingTypesVisible(((JavaNode) owner).getEnclosingType());
         }
         if (declaration instanceof ASTFieldDeclaration) {
             final ASTFieldDeclaration field = (ASTFieldDeclaration) declaration;
-            final net.sourceforge.pmd.lang.java.ast.ASTModifierList modifiers =
-                    field.firstChild(net.sourceforge.pmd.lang.java.ast.ASTModifierList.class);
-            return ((modifiers != null
-                                    && (modifiers.hasAny(net.sourceforge.pmd.lang.java.ast.JModifier.PUBLIC)
-                                            || modifiers.hasAny(net.sourceforge.pmd.lang.java.ast.JModifier.PROTECTED)))
+            final ASTModifierList modifiers = field.firstChild(ASTModifierList.class);
+            return ((modifiers != null && (modifiers.hasAny(JModifier.PUBLIC) || modifiers.hasAny(JModifier.PROTECTED)))
                             || field.getEnclosingType() != null
                                     && (field.getEnclosingType().isInterface()
                                             || field.getEnclosingType().isAnnotation()))
