@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -118,10 +122,9 @@ class ResultCertaintyTest {
     }
 
     @Test
-    void formatDocumentSection62ListsTheQueuedRequestOutcomes() throws java.io.IOException {
-        final java.nio.file.Path doc =
-                RequirementIndex.repositoryRoot().resolve("docs/specification/STRAND_CONFORMANCE_VECTORS.md");
-        final String text = new String(java.nio.file.Files.readAllBytes(doc), java.nio.charset.StandardCharsets.UTF_8);
+    void formatDocumentSection62ListsTheQueuedRequestOutcomes() throws IOException {
+        final Path doc = RequirementIndex.repositoryRoot().resolve("docs/specification/STRAND_CONFORMANCE_VECTORS.md");
+        final String text = new String(Files.readAllBytes(doc), StandardCharsets.UTF_8);
         final String section = text.substring(text.indexOf("### 6.2"), text.indexOf("## 7."));
         assertThat(section)
                 .contains("`UNAVAILABLE`", "`CANCELLED`", "`DEADLINE_EXCEEDED`")

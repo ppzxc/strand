@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map.Entry;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +53,7 @@ class VectorRevisionTest {
     private static void collectRemoved(
             final JsonElement node, final String path, final boolean enumPosition, final List<String> found) {
         if (node.isJsonObject()) {
-            for (final java.util.Map.Entry<String, JsonElement> member :
+            for (final Entry<String, JsonElement> member :
                     node.getAsJsonObject().entrySet()) {
                 final String child = path + "." + member.getKey();
                 if (REMOVED_KEYS.contains(member.getKey())) {

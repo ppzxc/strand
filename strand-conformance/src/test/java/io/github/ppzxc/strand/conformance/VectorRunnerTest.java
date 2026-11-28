@@ -4,15 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
+import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
@@ -348,19 +356,18 @@ class VectorRunnerTest {
 
     @Test
     void partialWriteVectorPassesThroughProgressReports() {
-        final ConformanceVector v = VectorLoader.load(java.nio.file.Paths.get(
-                        System.getProperty("strand.conformance.vectors.dir"), "partial-write-cancel.json"))
+        final ConformanceVector v = VectorLoader.load(
+                        Paths.get(System.getProperty("strand.conformance.vectors.dir"), "partial-write-cancel.json"))
                 .get(0);
 
         assertThat(VectorRunner.evaluate(v).status()).isEqualTo(VectorOutcome.Status.PASS);
     }
 
     @Test
-    void runnerSourcesDoNotUseTheBatchDrivingMode() throws java.io.IOException {
-        final java.nio.file.Path dir = java.nio.file.Paths.get("src/test/java/io/github/ppzxc/strand/conformance");
+    void runnerSourcesDoNotUseTheBatchDrivingMode() throws IOException {
+        final Path dir = Paths.get("src/test/java/io/github/ppzxc/strand/conformance");
         for (final String file : new String[] {"VectorRunner.java", "StepKind.java"}) {
-            final String source = new String(
-                    java.nio.file.Files.readAllBytes(dir.resolve(file)), java.nio.charset.StandardCharsets.UTF_8);
+            final String source = new String(Files.readAllBytes(dir.resolve(file)), StandardCharsets.UTF_8);
             assertThat(source)
                     .as(file)
                     .doesNotContain(".drainMessages(")
@@ -425,7 +432,7 @@ class VectorRunnerTest {
 
     @Test
     void integratedResultPassesIfAnyPathPassesUnlessAnotherPathFails() {
-        final java.util.Map<String, List<VectorOutcome>> outcomes = new java.util.LinkedHashMap<>();
+        final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
         outcomes.put(ConformanceReport.CORE_PATH, Arrays.asList(VectorOutcome.pass("v")));
         outcomes.put("transport", Arrays.asList(VectorOutcome.unsupported("v", Arrays.asList("partial write"))));
         final ConformanceReport passing = ConformanceReport.integrated(outcomes);
@@ -440,7 +447,7 @@ class VectorRunnerTest {
 
     @Test
     void integratedResultKeepsEveryPathFailureAndCause() {
-        final java.util.Map<String, List<VectorOutcome>> outcomes = new java.util.LinkedHashMap<>();
+        final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
         outcomes.put(ConformanceReport.CORE_PATH, Arrays.asList(VectorOutcome.fail("v", "wrong close")));
         outcomes.put(ConformanceReport.NIO_PATH, Arrays.asList(VectorOutcome.fail("v", "missing reset")));
 
@@ -453,7 +460,7 @@ class VectorRunnerTest {
 
     @Test
     void integratedResultIsUnsupportedWhenEveryPathIsUnsupported() {
-        final java.util.Map<String, List<VectorOutcome>> outcomes = new java.util.LinkedHashMap<>();
+        final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
         outcomes.put(
                 ConformanceReport.CORE_PATH,
                 Arrays.asList(VectorOutcome.unsupported("v", Arrays.asList("write limit"))));
@@ -689,7 +696,7 @@ class VectorRunnerTest {
 
     private static List<String> expectedCloseRendered(final String reasonField) {
         final List<String> result = new ArrayList<>();
-        for (final com.google.gson.JsonElement element :
+        for (final JsonElement element :
                 JsonParser.parseString(expectedClose(reasonField)).getAsJsonArray()) {
             result.add(FrameKind.expected(element.getAsJsonObject()));
         }

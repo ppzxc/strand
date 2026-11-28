@@ -4,10 +4,12 @@ import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.core.internal.Event;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 final class EventKind {
@@ -89,8 +91,8 @@ final class EventKind {
         return kind.expected.apply(event);
     }
 
-    private static final java.util.Set<Event.Kind> NOT_IN_VECTOR_FORMAT =
-            java.util.EnumSet.of(Event.Kind.AUTHENTICATED, Event.Kind.REQUEST_RESET);
+    private static final Set<Event.Kind> NOT_IN_VECTOR_FORMAT =
+            EnumSet.of(Event.Kind.AUTHENTICATED, Event.Kind.REQUEST_RESET);
 
     static String actual(final Event event) {
         if (NOT_IN_VECTOR_FORMAT.contains(event.kind())) {

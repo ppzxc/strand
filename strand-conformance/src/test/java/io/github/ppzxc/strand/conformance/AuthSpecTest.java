@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +54,7 @@ class AuthSpecTest {
     }
 
     private static List<String> sectionsContaining(final String needle) throws IOException {
-        final List<String> found = new java.util.ArrayList<>();
+        final List<String> found = new ArrayList<>();
         for (final Map.Entry<String, String> e : sections().entrySet()) {
             if (e.getValue().contains(needle)) {
                 found.add(e.getKey());

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -38,9 +39,7 @@ class QueuedRequestOutcomeSpecTest {
     }
 
     private static List<String> rows(final String text) {
-        return java.util.Arrays.stream(text.split("\n"))
-                .filter(l -> l.startsWith("|"))
-                .collect(Collectors.toList());
+        return Arrays.stream(text.split("\n")).filter(l -> l.startsWith("|")).collect(Collectors.toList());
     }
 
     private static List<String> linesWith(final String needle) throws IOException {

@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -122,7 +123,7 @@ class SpecFinalizationTest {
 
     @Test
     void specificationsLeaveNoVersion010Traces() throws IOException {
-        for (final Path file : java.util.Arrays.asList(SPEC, FORMAT)) {
+        for (final Path file : Arrays.asList(SPEC, FORMAT)) {
             final String text = read(file);
             assertThat(text).as(file.getFileName().toString()).doesNotContain("세션");
             assertThat(text).doesNotContain("16바이트").doesNotContain("OVERLOAD").doesNotContain("vector-format-1");
@@ -175,7 +176,7 @@ class SpecFinalizationTest {
                     final byte[] bytes = Bytes.fromHex(s.get("hex").getAsString());
                     int at = 0;
                     if (bytes.length >= 8
-                            && Bytes.toHex(java.util.Arrays.copyOf(bytes, 6)).equals("c0de53545230")) {
+                            && Bytes.toHex(Arrays.copyOf(bytes, 6)).equals("c0de53545230")) {
                         at = 8;
                     }
                     while (at < bytes.length) {
