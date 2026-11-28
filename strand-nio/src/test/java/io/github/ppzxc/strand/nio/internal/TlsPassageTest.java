@@ -3,6 +3,8 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -170,6 +172,16 @@ class TlsPassageTest {
         rawClient.cancel(true);
     }
 
+    @SuppressFBWarnings(
+            value = "SF_SWITCH_FALLTHROUGH",
+            justification =
+                    "SpotBugs 4.10.5 reports fall-through for this status switch although every NEED_TASK, NEED_WRAP, and NEED_UNWRAP case ends with break, and the default returns; control flow has no case fall-through.")
+    @PolicyException(
+            rule = "SF_SWITCH_FALLTHROUGH",
+            reason =
+                    "SpotBugs 4.10.5 reports fall-through for this status switch although every NEED_TASK, NEED_WRAP, and NEED_UNWRAP case ends with break, and the default returns; control flow has no case fall-through.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static void rawHandshake(final java.nio.channels.SocketChannel channel, final SSLEngine engine) {
         try {
             engine.beginHandshake();

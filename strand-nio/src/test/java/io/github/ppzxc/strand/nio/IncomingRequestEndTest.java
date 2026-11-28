@@ -163,7 +163,9 @@ class IncomingRequestEndTest {
         rig = EngineRig.server(request -> {
             started.incrementAndGet();
             firstStarted.countDown();
-            release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+            if (!release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)) {
+                throw new AssertionError("The test releases the blocked handler before its timeout");
+            }
         });
         rig.peer.request(EngineRig.TYPE, new byte[] {1});
         final long second = rig.peer.request(EngineRig.TYPE, new byte[] {2});

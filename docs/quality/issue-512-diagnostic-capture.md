@@ -17,7 +17,7 @@ The full `./gradlew deployTest --console=plain --no-parallel --rerun-tasks --no-
 | Tool | Managed findings | Managed reports | Analysis/report failures |
 |---|---:|---:|---:|
 | PMD | 22,988 | 19 | 0 report-processing errors |
-| SpotBugs | 464 | 19 | 0 errors; 0 missing classes; priorities P1/P2/P3: 0/75/389 |
+| SpotBugs | 462 | 19 | 0 errors; 0 missing classes; priorities P1/P2/P3: 0/73/389 |
 | Error Prone | 3,374 | 19 source-set compiler logs | 0 compiler errors; warnings remain |
 
 The exact residual source locations are in [the current PMD TSV](issue-512-pmd-current.tsv), [the current SpotBugs TSV](issue-512-spotbugs-current.tsv), and [the current Error Prone TSV](issue-512-error-prone-current.tsv). These are assembled from the latest available reports/logs per module; the full exact-source acceptance run below remains the completion gate. Error Prone rows are separated by module and source set; the only four consumer javac diagnostics in the prior complete run were the existing modulepath `requires-automatic` entries below.
@@ -323,4 +323,10 @@ The current NIO PMD reports contained 612 required-final findings in `main`, 1,8
 
 Verification used `./gradlew :strand-nio:pmdMain :strand-nio:pmdTest :strand-nio:pmdTestFixtures :strand-nio:verifyPmdReports :strand-nio:test spotlessCheck --rerun-tasks --no-build-cache --console=plain --no-parallel`. The full NIO test suite, PMD report gate, and Spotless passed. The matching source-location inventory was refreshed from these reports.
 
-The first capture is diagnostic evidence, not an allow-baseline. Its totals predate the #514/#515 sources. The latest assembled reports record the added sources and current residual findings, but the zero-unresolved-diagnostics acceptance criterion remains open: 22,988 PMD findings, 464 SpotBugs findings (including 75 P2), and 3,374 Error Prone warnings remain in managed sources. Continue with remaining high-severity SpotBugs and correctness-sensitive Error Prone findings, then clear the enabled PMD rules without broad exclusions.
+### NIO test SpotBugs P2 findings
+
+The refreshed NIO test report initially contained two P2 findings: an ignored timed `CountDownLatch.await` result in `IncomingRequestEndTest`, and `SF_SWITCH_FALLTHROUGH` in `TlsPassageTest.rawHandshake`. The test now fails explicitly if the release latch times out. The TLS method has an explicit exit from each handshake status; replacing the `switch` with equivalent `if` branches still produced the same SpotBugs warning, so it was restored and given a method-scoped `@SuppressFBWarnings` paired with `@PolicyException`. The reason records the exact SpotBugs 4.10.5 false positive; approval is `ppzxc (#512)` with review date `2027-02-23`.
+
+`checkPolicyExceptions`, `IncomingRequestEndTest`, `TlsPassageTest`, the NIO test SpotBugs/PMD report gates, and Spotless passed. NIO test SpotBugs fell from 124 findings (2 P2) to 122 (0 P2), with zero report errors and missing classes. PMD remained at 1,036 main / 3,310 test / 416 testFixtures, with both required-final rules at zero. Four legacy suppression-baseline locations were updated only for line shifts in `ResultCompletion` and `TcpConnectorBranchTest`.
+
+The first capture is diagnostic evidence, not an allow-baseline. Its totals predate the #514/#515 sources. The latest assembled reports record the added sources and current residual findings, but the zero-unresolved-diagnostics acceptance criterion remains open: 22,988 PMD findings, 462 SpotBugs findings (including 73 P2), and 3,374 Error Prone warnings remain in managed sources. Continue with remaining high-severity SpotBugs and correctness-sensitive Error Prone findings, then clear the enabled PMD rules without broad exclusions.

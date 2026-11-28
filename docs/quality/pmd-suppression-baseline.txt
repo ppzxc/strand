@@ -1,7 +1,7 @@
 # Existing legacy violations at baseline commit c6d25ab. Exact messages and repeated entries preserve same-line findings.
-strand-api/src/main/java/io/github/ppzxc/strand/api/ResultCompletion.java:138:Missing @PolicyException for rule EmptyCatch
-strand-api/src/main/java/io/github/ppzxc/strand/api/ResultCompletion.java:163:Missing @PolicyException for rule FutureReturnValueIgnored
-strand-api/src/main/java/io/github/ppzxc/strand/api/ResultCompletion.java:54:Missing @PolicyException for rule EmptyCatch
+strand-api/src/main/java/io/github/ppzxc/strand/api/ResultCompletion.java:140:Missing @PolicyException for rule EmptyCatch
+strand-api/src/main/java/io/github/ppzxc/strand/api/ResultCompletion.java:165:Missing @PolicyException for rule FutureReturnValueIgnored
+strand-api/src/main/java/io/github/ppzxc/strand/api/ResultCompletion.java:56:Missing @PolicyException for rule EmptyCatch
 strand-api/src/main/java/io/github/ppzxc/strand/api/ShutdownResult.java:12:Missing @PolicyException for rule serial
 strand-netty/src/main/java/io/github/ppzxc/strand/netty/ConnectionEngine.java:1069:Missing @PolicyException for rule EmptyCatch
 strand-netty/src/main/java/io/github/ppzxc/strand/netty/ConnectionEngine.java:1286:Missing @PolicyException for rule EmptyCatch
@@ -28,4 +28,4 @@ strand-nio/src/main/java/io/github/ppzxc/strand/nio/PassageFactory.java:15:Missi
 strand-nio/src/main/java/io/github/ppzxc/strand/nio/internal/SerialExecutor.java:9:Missing @PolicyException for rule EmptyCatch
 strand-nio/src/main/java/io/github/ppzxc/strand/nio/internal/TcpPassage.java:13:Missing @PolicyException for rule EmptyCatch
 strand-nio/src/main/java/io/github/ppzxc/strand/nio/internal/TlsPassage.java:15:Missing @PolicyException for rule EmptyCatch
-strand-nio/src/test/java/io/github/ppzxc/strand/nio/TcpConnectorBranchTest.java:145:Missing @PolicyException for rule unchecked
+strand-nio/src/test/java/io/github/ppzxc/strand/nio/TcpConnectorBranchTest.java:146:Missing @PolicyException for rule unchecked
