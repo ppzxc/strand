@@ -1,10 +1,12 @@
 package io.github.ppzxc.strand.api;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 
 public final class Extensions {
     private final Map<Integer, byte[]> values;
@@ -18,7 +20,7 @@ public final class Extensions {
     }
 
     public byte[] toWire() {
-        final java.util.TreeMap<Integer, byte[]> sorted = new java.util.TreeMap<>(values);
+        final TreeMap<Integer, byte[]> sorted = new TreeMap<>(values);
         int size = 0;
         for (final byte[] value : sorted.values()) size += 4 + value.length;
         final byte[] out = new byte[size];
@@ -47,7 +49,7 @@ public final class Extensions {
             at += 4;
             if (length > wire.length - at) throw new IllegalArgumentException("truncated extension value");
             if (seen.put(tag, Boolean.TRUE) != null) throw new IllegalArgumentException("duplicate extension tag");
-            builder.put(tag, java.util.Arrays.copyOfRange(wire, at, at + length));
+            builder.put(tag, Arrays.copyOfRange(wire, at, at + length));
             at += length;
         }
         return builder.build();

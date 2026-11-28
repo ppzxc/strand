@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.api;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class ExtensionsTest {
@@ -38,7 +39,7 @@ class ExtensionsTest {
     @Test
     void emptyExtensionsEncodeToNothing() {
         assertEquals(0, Extensions.builder().build().toWire().length);
-        assertTrue(Extensions.fromWire(new byte[0]).get(1).equals(java.util.Optional.empty()));
+        assertTrue(Extensions.fromWire(new byte[0]).get(1).equals(Optional.empty()));
     }
 
     @Test

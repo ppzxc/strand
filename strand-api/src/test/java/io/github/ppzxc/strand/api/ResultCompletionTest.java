@@ -2,6 +2,10 @@ package io.github.ppzxc.strand.api;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.Test;
 
@@ -10,9 +14,9 @@ class ResultCompletionTest {
     void cancelledSubmittedConversionRetainsSlotUntilExecutorRuns() {
         final ObservationBudget connection = new ObservationBudget(1);
         final ObservationBudget owner = new ObservationBudget(1);
-        final java.util.List<Runnable> queue = new java.util.ArrayList<>();
+        final List<Runnable> queue = new ArrayList<>();
         final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
-        final java.util.concurrent.CompletableFuture<String> stage =
+        final CompletableFuture<String> stage =
                 result.toCompletionStage(queue::add).toCompletableFuture();
         result.complete("done");
         stage.cancel(false);
@@ -26,7 +30,7 @@ class ResultCompletionTest {
         final ObservationBudget connection = new ObservationBudget(1);
         final ObservationBudget owner = new ObservationBudget(1);
         final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
-        final java.util.concurrent.CompletableFuture<String> stage =
+        final CompletableFuture<String> stage =
                 result.toCompletionStage(Runnable::run).toCompletableFuture();
         assertTrue(stage.cancel(false));
         final Observation observation = result.observe(value -> {});
@@ -57,7 +61,7 @@ class ResultCompletionTest {
     void stageCancellationDoesNotCancelTheRetainedResult() {
         final ResultCompletion<String> result =
                 new ResultCompletion<>(Runnable::run, new ObservationBudget(10), new ObservationBudget(10));
-        final java.util.concurrent.CompletableFuture<String> cancelled =
+        final CompletableFuture<String> cancelled =
                 result.toCompletionStage(Runnable::run).toCompletableFuture();
         cancelled.cancel(false);
         result.complete("retained");
@@ -130,11 +134,11 @@ class ResultCompletionTest {
         final ObservationBudget owner = new ObservationBudget(1);
         final ResultCompletion<String> result =
                 new ResultCompletion<>(command -> fail("must not use the executor"), connection, owner);
-        final java.util.List<String> seen = new java.util.ArrayList<>();
+        final List<String> seen = new ArrayList<>();
         result.listen(seen::add);
         assertEquals(1, connection.usage().current());
         result.complete("done");
-        assertEquals(java.util.Collections.singletonList("done"), seen);
+        assertEquals(Collections.singletonList("done"), seen);
         assertEquals(0, connection.usage().current());
         assertEquals(0, owner.usage().current());
     }
@@ -144,9 +148,9 @@ class ResultCompletionTest {
         final ResultCompletion<String> result =
                 new ResultCompletion<>(Runnable::run, new ObservationBudget(1), new ObservationBudget(1));
         result.complete("done");
-        final java.util.List<String> seen = new java.util.ArrayList<>();
+        final List<String> seen = new ArrayList<>();
         result.listen(seen::add);
-        assertEquals(java.util.Collections.singletonList("done"), seen);
+        assertEquals(Collections.singletonList("done"), seen);
     }
 
     @Test
@@ -235,7 +239,7 @@ class ResultCompletionTest {
         final ObservationBudget dedicated = new ObservationBudget(1);
         final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner, dedicated);
 
-        final java.util.concurrent.CompletableFuture<String> stage =
+        final CompletableFuture<String> stage =
                 result.toCompletionStage(Runnable::run).toCompletableFuture();
         assertEquals(1, dedicated.usage().current());
         assertEquals(0, connection.usage().current());

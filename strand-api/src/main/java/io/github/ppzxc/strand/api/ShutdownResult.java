@@ -1,10 +1,11 @@
 package io.github.ppzxc.strand.api;
 
+import java.io.Serializable;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 
-public final class ShutdownResult implements java.io.Serializable {
+public final class ShutdownResult implements Serializable {
     private static final long serialVersionUID = 1L;
     private final ShutdownKind kind;
 
