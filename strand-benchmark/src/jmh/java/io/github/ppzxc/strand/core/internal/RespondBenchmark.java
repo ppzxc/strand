@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Level;
@@ -12,6 +13,13 @@ import org.openjdk.jmh.annotations.TearDown;
 /// Benchmarks responding to queued requests.
 @State(Scope.Benchmark)
 @NullMarked
+@SuppressWarnings("PMD.AtLeastOneConstructor")
+@PolicyException(
+        rule = "PMD.AtLeastOneConstructor",
+        reason =
+                "JMH instantiates this public benchmark through its implicit public no-arg constructor; declaring one explicitly adds a rejected empty constructor.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 public class RespondBenchmark {
 
     private static final byte[] BODY = new byte[16];

@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -13,6 +14,13 @@ import org.openjdk.jmh.infra.Blackhole;
 /// Benchmarks outbox operations under queued request load.
 @State(Scope.Benchmark)
 @NullMarked
+@SuppressWarnings("PMD.AtLeastOneConstructor")
+@PolicyException(
+        rule = "PMD.AtLeastOneConstructor",
+        reason =
+                "JMH instantiates this public benchmark through its implicit public no-arg constructor; declaring one explicitly adds a rejected empty constructor.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 public class OutboxBenchmark {
 
     private static final byte[] EMPTY = new byte[0];
@@ -27,9 +35,17 @@ public class OutboxBenchmark {
 
     /// Prepares the configured number of queued requests.
     @Setup(Level.Invocation)
+    @SuppressWarnings("InitializeInline")
+    @PolicyException(
+            rule = "InitializeInline",
+            reason = "PMD requires block-leading uninitialized locals before invocation setup uses them.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public void prepare() {
-        final Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(requests));
-        final Endpoint client = pair[0];
+        final Endpoint[] pair;
+        final Endpoint client;
+        pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(requests));
+        client = pair[0];
         server = pair[1];
         clock = new BenchSupport.Clock();
         for (int i = 0; i < requests; i++) {

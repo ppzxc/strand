@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -13,6 +14,13 @@ import org.openjdk.jmh.annotations.TearDown;
 /// Benchmarks ping frame receive throughput.
 @State(Scope.Benchmark)
 @NullMarked
+@SuppressWarnings("PMD.AtLeastOneConstructor")
+@PolicyException(
+        rule = "PMD.AtLeastOneConstructor",
+        reason =
+                "JMH instantiates this public benchmark through its implicit public no-arg constructor; declaring one explicitly adds a rejected empty constructor.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 public class ReceivePingBenchmark {
 
     @Param({"1000", "10000", "100000"})
@@ -23,10 +31,18 @@ public class ReceivePingBenchmark {
 
     /// Prepares ping frames for each benchmark invocation.
     @Setup(Level.Invocation)
+    @SuppressWarnings("InitializeInline")
+    @PolicyException(
+            rule = "InitializeInline",
+            reason = "PMD requires block-leading uninitialized locals before invocation setup reuses them.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public void prepare() {
-        final Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults());
+        final Endpoint[] pair;
+        final byte[] payload;
+        pair = BenchSupport.establish(EndpointConfig.defaults());
         server = pair[1];
-        final byte[] payload = new byte[8];
+        payload = new byte[8];
         for (int i = 0; i < pings; i++) {
             pair[0].ping(payload);
         }
