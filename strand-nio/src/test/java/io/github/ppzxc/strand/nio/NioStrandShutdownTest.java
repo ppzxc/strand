@@ -28,6 +28,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
@@ -454,24 +455,32 @@ class NioStrandShutdownTest {
                 .build();
         listen(server);
         final CountDownLatch callbackEntered = new CountDownLatch(1);
+        final CountDownLatch callbackFinished = new CountDownLatch(1);
         final CountDownLatch releaseCallback = new CountDownLatch(1);
         final CountDownLatch executorHeld = new CountDownLatch(1);
+        final CountDownLatch executorFinished = new CountDownLatch(1);
         final CountDownLatch releaseExecutor = new CountDownLatch(1);
+        final AtomicBoolean executorWaitTimedOut = new AtomicBoolean();
+        final AtomicBoolean callbackWaitTimedOut = new AtomicBoolean();
         appExecutor.execute(() -> {
             executorHeld.countDown();
             try {
-                releaseExecutor.await(5, TimeUnit.SECONDS);
+                executorWaitTimedOut.set(!releaseExecutor.await(5, TimeUnit.SECONDS));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            } finally {
+                executorFinished.countDown();
             }
         });
         assertThat(executorHeld.await(5, TimeUnit.SECONDS)).isTrue();
         server.shutdown().thenRun(() -> {
             callbackEntered.countDown();
             try {
-                releaseCallback.await(5, TimeUnit.SECONDS);
+                callbackWaitTimedOut.set(!releaseCallback.await(5, TimeUnit.SECONDS));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            } finally {
+                callbackFinished.countDown();
             }
         });
 
@@ -480,8 +489,13 @@ class NioStrandShutdownTest {
             assertThat(callbackEntered.await(5, TimeUnit.SECONDS)).isTrue();
             server.resourcesTerminated().toCompletableFuture().get(5, TimeUnit.SECONDS);
         } finally {
+            releaseExecutor.countDown();
             releaseCallback.countDown();
         }
+        assertThat(executorFinished.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(callbackFinished.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(executorWaitTimedOut.get()).isFalse();
+        assertThat(callbackWaitTimedOut.get()).isFalse();
     }
 
     @Test

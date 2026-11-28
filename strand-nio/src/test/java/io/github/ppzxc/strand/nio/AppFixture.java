@@ -117,16 +117,11 @@ final class AppFixture implements AutoCloseable {
     final ToggleExecutor executor;
     final NioSecurity serverSecurity;
     final NioSecurity clientSecurity;
-    final boolean tls;
     long maxFrameSize = EndpointConfig.DEFAULT_MAX_FRAME_SIZE;
     final ResourceLimits limits;
 
     private AppFixture(
-            final boolean tls,
-            final ResourceLimits limits,
-            final NioSecurity serverSecurity,
-            final NioSecurity clientSecurity) {
-        this.tls = tls;
+            final ResourceLimits limits, final NioSecurity serverSecurity, final NioSecurity clientSecurity) {
         this.limits = limits;
         this.serverSecurity = serverSecurity;
         this.clientSecurity = clientSecurity;
@@ -146,7 +141,6 @@ final class AppFixture implements AutoCloseable {
 
     static AppFixture plain(final long perConnection, final long owner, final long connections) {
         return new AppFixture(
-                false,
                 limits(perConnection, owner, connections, NioSecurity.externallySecured()),
                 NioSecurity.externallySecured(),
                 NioSecurity.externallySecured());
@@ -154,7 +148,7 @@ final class AppFixture implements AutoCloseable {
 
     static AppFixture tls() throws Exception {
         final NioSecurity client = NioSecurity.tls(TestTls.client());
-        return new AppFixture(true, limits(8, 8, 4, client), NioSecurity.tls(TestTls.server()), client);
+        return new AppFixture(limits(8, 8, 4, client), NioSecurity.tls(TestTls.server()), client);
     }
 
     static final class Spec {
@@ -257,7 +251,6 @@ final class AppFixture implements AutoCloseable {
 
         AppFixture plain() {
             final AppFixture fixture = new AppFixture(
-                    false,
                     build(NioSecurity.externallySecured()),
                     NioSecurity.externallySecured(),
                     NioSecurity.externallySecured());
@@ -267,7 +260,7 @@ final class AppFixture implements AutoCloseable {
 
         AppFixture tls() throws Exception {
             final NioSecurity client = NioSecurity.tls(TestTls.client());
-            final AppFixture fixture = new AppFixture(true, build(client), NioSecurity.tls(TestTls.server()), client);
+            final AppFixture fixture = new AppFixture(build(client), NioSecurity.tls(TestTls.server()), client);
             fixture.maxFrameSize = maxFrameSize;
             return fixture;
         }

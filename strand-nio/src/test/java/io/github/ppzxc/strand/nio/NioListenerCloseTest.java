@@ -17,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -151,6 +152,7 @@ class NioListenerCloseTest {
         final AppFixture fixture = track(AppFixture.plain());
         final CountDownLatch inAdmit = new CountDownLatch(1);
         final CountDownLatch finishAdmit = new CountDownLatch(1);
+        final AtomicBoolean admitTimedOut = new AtomicBoolean();
         final ServerSocketChannel server = ServerSocketChannel.open();
         closeables.add(server::close);
         server.bind(AppFixture.anyLoopback());
@@ -160,7 +162,7 @@ class NioListenerCloseTest {
                 accepted -> {
                     inAdmit.countDown();
                     try {
-                        finishAdmit.await(30, TimeUnit.SECONDS);
+                        admitTimedOut.set(!finishAdmit.await(30, TimeUnit.SECONDS));
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     }
@@ -178,5 +180,6 @@ class NioListenerCloseTest {
         assertThat(listener.closed().toCompletableFuture().isDone()).isFalse();
         finishAdmit.countDown();
         AppFixture.get(listener.closed());
+        assertThat(admitTimedOut.get()).isFalse();
     }
 }

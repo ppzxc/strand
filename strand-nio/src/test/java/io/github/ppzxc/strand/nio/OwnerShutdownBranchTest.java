@@ -62,7 +62,7 @@ class OwnerShutdownBranchTest {
                 accepted -> {
                     inAccept.countDown();
                     try {
-                        release.await(30, TimeUnit.SECONDS);
+                        release.await();
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     }

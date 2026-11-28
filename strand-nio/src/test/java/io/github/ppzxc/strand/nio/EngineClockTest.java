@@ -2,7 +2,9 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.Certainty;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -25,6 +27,17 @@ class EngineClockTest {
     private static final byte[] BODY = new byte[20];
 
     private final FloodPassage flood = new FloodPassage();
+
+    @SuppressFBWarnings(
+            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            justification =
+                    "Each test assigns this rig before helper use; SpotBugs does not model JUnit's per-test lifecycle.")
+    @PolicyException(
+            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            reason =
+                    "Each test assigns this rig before helper use; JUnit-created test instances are not initialized through constructors.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private EngineRig rig;
 
     @AfterEach

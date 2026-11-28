@@ -2,6 +2,8 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Resource;
@@ -13,6 +15,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 class RealOutputReferenceTest {
     private static final byte[] BIG = new byte[900 * 1024];
 
+    @SuppressFBWarnings(
+            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            justification =
+                    "Each parameterized test assigns this rig before helper use; SpotBugs does not model JUnit's per-test lifecycle.")
+    @PolicyException(
+            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            reason =
+                    "Each parameterized test assigns this rig before helper use; JUnit-created test instances are not initialized through constructors.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private RealRig rig;
 
     @AfterEach

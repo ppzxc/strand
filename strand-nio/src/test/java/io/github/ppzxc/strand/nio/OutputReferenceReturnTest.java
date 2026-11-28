@@ -2,8 +2,10 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Certainty;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Resource;
@@ -23,6 +25,16 @@ import org.junit.jupiter.api.Test;
 class OutputReferenceReturnTest {
     private static final byte[] BODY = new byte[200];
 
+    @SuppressFBWarnings(
+            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            justification =
+                    "Each test assigns this rig before publishing handler callbacks; SpotBugs does not model JUnit's per-test lifecycle.")
+    @PolicyException(
+            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            reason =
+                    "Each test assigns this rig before helper use or callback publication; JUnit-created test instances are not initialized through constructors.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private EngineRig rig;
 
     @AfterEach

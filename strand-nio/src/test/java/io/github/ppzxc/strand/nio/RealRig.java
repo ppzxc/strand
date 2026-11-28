@@ -305,11 +305,7 @@ final class RealRig implements AutoCloseable {
     public void close() {
         connection.abort();
         relay.close();
-        try {
-            listener.close();
-        } catch (Exception ignored) {
-
-        }
+        listener.close();
         fixture.close();
     }
 }

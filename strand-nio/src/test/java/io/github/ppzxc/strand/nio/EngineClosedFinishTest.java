@@ -2,7 +2,9 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,16 @@ class EngineClosedFinishTest {
     private static final long UNRESPONSIVE_ERROR_CODE = 6;
     private static final long PLENTY = 1_000_000;
 
+    @SuppressFBWarnings(
+            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            justification =
+                    "Each test assigns this rig before helper use; SpotBugs does not model JUnit's per-test lifecycle.")
+    @PolicyException(
+            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            reason =
+                    "Each test assigns this rig before helper use; JUnit-created test instances are not initialized through constructors.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private EngineRig rig;
 
     @AfterEach

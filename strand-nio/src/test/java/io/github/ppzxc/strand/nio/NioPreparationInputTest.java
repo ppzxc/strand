@@ -105,8 +105,8 @@ class NioPreparationInputTest {
         byte[] readUntil(final int type, final int flags) throws IOException {
             while (true) {
                 final byte[] frame = readFrame();
-                if (frame == null) {
-                    return null;
+                if (frame.length == 0) {
+                    return frame;
                 }
                 final int gotType = ((frame[4] & 0xFF) << 8) | (frame[5] & 0xFF);
                 if (gotType == type && (frame[6] & 0xFF) == flags) {
@@ -120,7 +120,7 @@ class NioPreparationInputTest {
             try {
                 in.readFully(head);
             } catch (java.io.EOFException e) {
-                return null;
+                return new byte[0];
             }
             final int length =
                     ((head[0] & 0xFF) << 24) | ((head[1] & 0xFF) << 16) | ((head[2] & 0xFF) << 8) | (head[3] & 0xFF);
@@ -136,7 +136,7 @@ class NioPreparationInputTest {
         }
     }
 
-    private final class BlockedFactoryServer {
+    private static final class BlockedFactoryServer {
         final AppFixture fixture;
         final CountDownLatch factoryEntered = new CountDownLatch(1);
         final CountDownLatch releaseFactory = new CountDownLatch(1);
@@ -145,7 +145,7 @@ class NioPreparationInputTest {
         final NioStrandServer server;
         final InetSocketAddress address;
 
-        BlockedFactoryServer() throws Exception {
+        BlockedFactoryServer(final List<AutoCloseable> closeables) throws Exception {
             fixture = AppFixture.plain();
             closeables.add(fixture);
             server = fixture.serverBuilder()
@@ -165,7 +165,7 @@ class NioPreparationInputTest {
 
     @Test
     void aPingDuringPreparationIsAcknowledgedAndARequestBeforeTheHandlerIsHeldUntilItIsActivated() throws Exception {
-        final BlockedFactoryServer blocked = new BlockedFactoryServer();
+        final BlockedFactoryServer blocked = new BlockedFactoryServer(closeables);
         try (RawPeer peer = new RawPeer(blocked.address)) {
             peer.handshakeAndAuthenticate();
             assertThat(blocked.factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
@@ -176,7 +176,7 @@ class NioPreparationInputTest {
             final byte[] ack = peer.readUntil(PING, ACK);
             peer.write(frame(0x0100, 0, 1, new byte[0]));
 
-            assertThat(ack).isNotNull();
+            assertThat(ack).isNotEmpty();
             assertThat(java.util.Arrays.copyOfRange(ack, 20, 28)).containsExactly(pingPayload);
 
             assertThat(blocked.handled.await(300, TimeUnit.MILLISECONDS)).isFalse();
@@ -193,7 +193,7 @@ class NioPreparationInputTest {
 
     @Test
     void aSecondAuthDuringPreparationIsAConnectionErrorThatFailsThePreparation() throws Exception {
-        final BlockedFactoryServer blocked = new BlockedFactoryServer();
+        final BlockedFactoryServer blocked = new BlockedFactoryServer(closeables);
         try (RawPeer peer = new RawPeer(blocked.address)) {
             peer.handshakeAndAuthenticate();
             assertThat(blocked.factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
@@ -202,7 +202,7 @@ class NioPreparationInputTest {
             peer.write(frame(AUTH, 0, 0, new byte[] {1, 'X'}));
             final byte[] close = peer.readUntil(CLOSE, 0);
 
-            assertThat(close).isNotNull();
+            assertThat(close).isNotEmpty();
             assertThat(close[23] & 0xFF).isEqualTo(PROTOCOL_ERROR);
             final PreparationFailure failure = blocked.failures.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
             assertThat(failure).isNotNull();
@@ -219,7 +219,7 @@ class NioPreparationInputTest {
 
     @Test
     void aCloseDuringPreparationFailsThePreparationAtTheFactoryStage() throws Exception {
-        final BlockedFactoryServer blocked = new BlockedFactoryServer();
+        final BlockedFactoryServer blocked = new BlockedFactoryServer(closeables);
         try (RawPeer peer = new RawPeer(blocked.address)) {
             peer.handshakeAndAuthenticate();
             assertThat(blocked.factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
