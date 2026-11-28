@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -125,7 +126,9 @@ class SpecFinalizationTest {
     void specificationsLeaveNoVersion010Traces() throws IOException {
         for (final Path file : Arrays.asList(SPEC, FORMAT)) {
             final String text = read(file);
-            assertThat(text).as(file.getFileName().toString()).doesNotContain("세션");
+            assertThat(text)
+                    .as(Objects.requireNonNull(file.getFileName()).toString())
+                    .doesNotContain("세션");
             assertThat(text).doesNotContain("16바이트").doesNotContain("OVERLOAD").doesNotContain("vector-format-1");
         }
     }

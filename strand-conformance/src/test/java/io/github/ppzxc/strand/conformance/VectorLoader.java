@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 final class VectorLoader {
@@ -19,7 +20,9 @@ final class VectorLoader {
 
     static List<ConformanceVector> load(final Path file) {
         try {
-            return parse(file.getFileName().toString(), new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+            return parse(
+                    Objects.requireNonNull(file.getFileName()).toString(),
+                    new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

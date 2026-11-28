@@ -10,6 +10,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
@@ -52,14 +53,14 @@ final class VectorSuite {
     }
 
     static String fileKey(final Path file) {
-        final String fileName = file.getFileName().toString();
-        return fileName.substring(0, fileName.length() - ".json".length());
+        return Objects.requireNonNull(file.getFileName()).toString().replaceFirst("\\.json$", "");
     }
 
     static List<Path> jsonFiles(final Path directory) {
         try (Stream<Path> children = Files.list(directory)) {
-            final List<Path> files = children.filter(
-                            p -> p.getFileName().toString().endsWith(".json"))
+            final List<Path> files = children.filter(path -> Objects.requireNonNull(path.getFileName())
+                            .toString()
+                            .endsWith(".json"))
                     .collect(Collectors.toList());
             Collections.sort(files);
             return files;

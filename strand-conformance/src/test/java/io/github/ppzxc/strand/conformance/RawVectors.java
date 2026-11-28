@@ -87,7 +87,7 @@ final class RawVectors {
         return current().vectors(file);
     }
 
-    private static Snapshot current() {
+    private static synchronized Snapshot current() {
         final Path directory = VectorSuite.defaultDirectory();
         if (snapshot == null || !snapshot.directory.equals(directory)) {
             snapshot = new Snapshot(directory);

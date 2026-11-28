@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -170,8 +171,9 @@ class VectorRevisionTest {
 
     @Test
     void vectorFilesAreNamedByTheNewNames() throws IOException {
-        final List<String> names =
-                RawVectors.files().stream().map(p -> p.getFileName().toString()).collect(Collectors.toList());
+        final List<String> names = RawVectors.files().stream()
+                .map(path -> Objects.requireNonNull(path.getFileName()).toString())
+                .collect(Collectors.toList());
 
         assertThat(names).contains("backpressure.json", "streams.json");
         assertThat(names).doesNotContain("pending-bytes.json", "stream-boundaries.json");

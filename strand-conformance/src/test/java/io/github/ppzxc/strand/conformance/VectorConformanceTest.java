@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Assumptions;
@@ -44,7 +45,7 @@ class VectorConformanceTest {
         assertThat(files).isNotEmpty();
         for (final Path file : files) {
             assertThat(VectorLoader.load(file))
-                    .as(file.getFileName().toString())
+                    .as(Objects.requireNonNull(file.getFileName()).toString())
                     .isNotEmpty();
         }
     }
