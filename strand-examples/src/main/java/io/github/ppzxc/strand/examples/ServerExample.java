@@ -10,8 +10,10 @@ import io.github.ppzxc.strand.nio.NioStrandServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -19,13 +21,13 @@ public final class ServerExample {
 
     private ServerExample() {}
 
-    public static void main(final String[] args) throws Exception {
+    public static void main(final String[] args) throws InterruptedException, ExecutionException, TimeoutException {
         final Server server = start(Integer.parseInt(ExampleSupport.arg(args, 0, "9000")));
         System.out.println("대기 중 " + server.port());
         Thread.currentThread().join();
     }
 
-    static Server start(final int port) throws Exception {
+    static Server start(final int port) throws InterruptedException, ExecutionException, TimeoutException {
 
         final ExecutorService executor = AppExampleSupport.newAppExecutor("strand-server-example");
         final NioSecurity security = NioSecurity.externallySecured();

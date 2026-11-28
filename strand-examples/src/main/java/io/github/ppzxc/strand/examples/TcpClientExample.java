@@ -11,8 +11,10 @@ import io.github.ppzxc.strand.nio.NioStrandClient;
 import io.github.ppzxc.strand.nio.NioStrandConnection;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -20,12 +22,13 @@ public final class TcpClientExample {
 
     private TcpClientExample() {}
 
-    public static void main(final String[] args) throws Exception {
+    public static void main(final String[] args) throws InterruptedException, ExecutionException, TimeoutException {
         System.out.println("strand core " + StrandVersion.get());
         run(ExampleSupport.arg(args, 0, "localhost"), Integer.parseInt(ExampleSupport.arg(args, 1, "9000")));
     }
 
-    static RequestResult run(final String host, final int port) throws Exception {
+    static RequestResult run(final String host, final int port)
+            throws InterruptedException, ExecutionException, TimeoutException {
 
         final ExecutorService executor = AppExampleSupport.newAppExecutor("strand-tcp-client-example");
         final NioSecurity security = NioSecurity.externallySecured();
