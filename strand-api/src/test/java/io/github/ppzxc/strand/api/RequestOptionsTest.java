@@ -8,6 +8,13 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings({"PMD.AtLeastOneConstructor"})
+@PolicyException(
+        rule = "PMD.AtLeastOneConstructor",
+        reason =
+                "JUnit creates this package-private test class with its implicit constructor; an explicit constructor conflicts with UnnecessaryConstructor.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class RequestOptionsTest {
     @Test
     void distinguishesImmediateDeadlineFromNoDeadlineAndRejectsNegative() {
