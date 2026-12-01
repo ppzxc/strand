@@ -1,8 +1,11 @@
 package io.github.ppzxc.strand.load;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Observation;
 import io.github.ppzxc.strand.api.ObservationBudget;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
@@ -14,13 +17,38 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings({"PMD.AtLeastOneConstructor", "PMD.DoNotUseThreads"})
+@PolicyException(
+        rule = "PMD.AtLeastOneConstructor",
+        reason =
+                "JUnit 5 constructs this package-private test class through its implicit no-argument constructor; an explicit empty constructor adds no behavior.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@PolicyException(
+        rule = "PMD.DoNotUseThreads",
+        reason =
+                "This test uses a scheduled callback executor to verify expiration handling in a standalone module, not a J2EE web application.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 @NullMarked
 class ObservationMonitorTest {
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void slotExhaustionIsReportedOnceWithoutRunningTheResultCallback() throws InterruptedException {
         final ObservationBudget connectionBudget = new ObservationBudget(1);
         final ObservationBudget ownerBudget = new ObservationBudget(1);
@@ -29,12 +57,25 @@ class ObservationMonitorTest {
         result.observe(value -> {});
         result.observe(value -> {});
         final Observation observation = result.observe(value -> {});
-        verifyFailureReportedOnce(observation);
+        assertThat(observation.failureNow()).isPresent();
+        assertFailureReportedOnce(observation);
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void delayedCallbackSubmissionRejectionIsReportedOnce() throws InterruptedException {
-        final SoftAssertions softly = new SoftAssertions();
         final ObservationBudget connectionBudget = new ObservationBudget(1);
         final ObservationBudget ownerBudget = new ObservationBudget(1);
         final ResultCompletion<RequestResult> result =
@@ -42,7 +83,7 @@ class ObservationMonitorTest {
         final Executor rejected = command -> {
             throw new RejectedExecutionException("executor stopped");
         };
-        final Observation observation = result.observe(value -> {}, rejected);
+        final Observation observation = result.observe(rejected, value -> {});
         try (ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor()) {
             final AtomicBoolean completed = new AtomicBoolean();
             final AtomicInteger failures = new AtomicInteger();
@@ -54,16 +95,20 @@ class ObservationMonitorTest {
 
             result.complete(new RequestResult(Status.OK, Certainty.RESPONSE, new byte[0]));
 
-            softly.assertThat(failed.await(1, TimeUnit.SECONDS)).isTrue();
-            softly.assertThat(failures).hasValue(1);
-            softly.assertThat(completed).isTrue();
+            assertThat(failed.await(1, TimeUnit.SECONDS)).isTrue();
+            assertThat(failures).hasValue(1);
+            assertThat(completed).isTrue();
         }
-        softly.assertAll();
     }
 
-    private static void verifyFailureReportedOnce(final Observation observation) throws InterruptedException {
-        final SoftAssertions softly = new SoftAssertions();
-        softly.assertThat(observation.failureNow()).isPresent();
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private static void assertFailureReportedOnce(final Observation observation) throws InterruptedException {
         try (ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor()) {
             final AtomicBoolean completed = new AtomicBoolean();
             final AtomicInteger failures = new AtomicInteger();
@@ -73,10 +118,9 @@ class ObservationMonitorTest {
                 failed.countDown();
             });
 
-            softly.assertThat(failed.await(1, TimeUnit.SECONDS)).isTrue();
-            softly.assertThat(failures).hasValue(1);
-            softly.assertThat(completed).isTrue();
+            assertThat(failed.await(1, TimeUnit.SECONDS)).isTrue();
+            assertThat(failures).hasValue(1);
+            assertThat(completed).isTrue();
         }
-        softly.assertAll();
     }
 }

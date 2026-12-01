@@ -24,7 +24,6 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
-import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.data.Offset;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -32,20 +31,41 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-@NullMarked
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
+@SuppressWarnings({"PMD.AtLeastOneConstructor", "PMD.GodClass", "PMD.TooManyMethods"})
 @PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
+        rule = "PMD.AtLeastOneConstructor",
         reason =
-                "Independent CLI and JSON contract cases repeat exact inputs; shared constants would couple expected values to fixtures.",
+                "JUnit 5 constructs this package-private test class through its implicit no-argument constructor; an explicit empty constructor adds no behavior.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@NullMarked
+@PolicyException(
+        rule = "PMD.GodClass",
+        reason =
+                "This test class keeps the load CLI integration matrix and shared process fixture together; splitting it would duplicate the harness.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@PolicyException(
+        rule = "PMD.TooManyMethods",
+        reason =
+                "This test class keeps related load CLI scenarios beside one shared process fixture; its method count reflects that contract coverage.",
         approvedBy = "ppzxc (#512)",
         reviewBy = "2027-02-23")
 class LoadCliTest {
+    private static final String SERVER_ROLE = "server";
+
     @TempDir
     Path dir;
 
     private record Outcome(int exit, String out, String err) {}
 
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static Outcome run(final String... args) {
         final List<String> all = new ArrayList<>(Arrays.asList(args));
         if (all.contains("--tls-on")) {
@@ -56,12 +76,26 @@ class LoadCliTest {
         return execute(all.toArray(new String[0]));
     }
 
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static Outcome runTls(final String... args) {
         final List<String> all = new ArrayList<>(Arrays.asList(args));
         all.add("--tls-on");
         return run(all.toArray(new String[0]));
     }
 
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static Outcome execute(final String... args) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final ByteArrayOutputStream err = new ByteArrayOutputStream();
@@ -82,8 +116,30 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"missing", "empty", "not-a-number", "zero", "too-large"})
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void invalidLoadgenPortIsReportedAsConfigurationError(final String invalidPort) {
-        final SoftAssertions softly = new SoftAssertions();
         final String[] args = Objects.equals(invalidPort, "missing")
                 ? new String[] {"loadgen"}
                 : Objects.equals(invalidPort, "empty")
@@ -98,16 +154,47 @@ class LoadCliTest {
 
         final Outcome outcome = execute(args);
 
-        softly.assertThat(outcome.exit).isEqualTo(2);
-        softly.assertThat(outcome.err).contains("설정 오류", "--port");
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(2);
+        assertThat(outcome.err).contains("설정 오류", "--port");
+    }
+
+    @Test
+    void serverPortWithoutValueReturnsConfigurationExitCode() {
+        assertThat(execute("server", "--port").exit).isEqualTo(2);
+    }
+
+    @Test
+    void serverPortWithoutValueReportsConfigurationError() {
+        assertThat(execute(SERVER_ROLE, "--port").err).contains("설정 오류", "--port");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(final String transport)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run(
@@ -127,90 +214,165 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        softly.assertThat(json.get("schemaVersion").getAsInt()).isEqualTo(1);
-        softly.assertThat(json.get("status").getAsString()).isEqualTo("OK");
+        assertThat(json.get("schemaVersion").getAsInt()).isEqualTo(1);
+        assertThat(json.get("status").getAsString()).isEqualTo("OK");
         final JsonObject metadata = json.getAsJsonObject("metadata");
-        softly.assertThat(metadata.get("jdk").getAsString()).isNotBlank();
-        softly.assertThat(metadata.get("os").getAsString()).isNotBlank();
-        softly.assertThat(metadata.get("cores").getAsInt()).isPositive();
-        softly.assertThat(metadata.has("gitSha")).isTrue();
+        assertThat(metadata.get("jdk").getAsString()).isNotBlank();
+        assertThat(metadata.get("os").getAsString()).isNotBlank();
+        assertThat(metadata.get("cores").getAsInt()).isPositive();
+        assertThat(metadata.has("gitSha")).isTrue();
         final JsonObject config = metadata.getAsJsonObject("config");
-        softly.assertThat(config.get("transport").getAsString()).isEqualTo(transport);
+        assertThat(config.get("transport").getAsString()).isEqualTo(transport);
 
-        softly.assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("nio");
-        softly.assertThat(config.get("connections").getAsInt()).isEqualTo(1);
-        softly.assertThat(config.get("bodyBytes").getAsInt()).isEqualTo(64);
-        softly.assertThat(config.get("loadModel").getAsString()).isEqualTo("closed-loop");
-        softly.assertThat(config.get("tls").getAsBoolean()).isFalse();
+        assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("nio");
+        assertThat(config.get("connections").getAsInt()).isEqualTo(1);
+        assertThat(config.get("bodyBytes").getAsInt()).isEqualTo(64);
+        assertThat(config.get("loadModel").getAsString()).isEqualTo("closed-loop");
+        assertThat(config.get("tls").getAsBoolean()).isFalse();
 
         final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
         final long requests = measurement.get("requests").getAsLong();
-        softly.assertThat(requests).isPositive();
-        softly.assertThat(measurement.get("responses").getAsLong()).isEqualTo(requests);
-        softly.assertThat(measurement.get("errors").getAsLong()).isZero();
-        softly.assertThat(measurement.get("unknown").getAsLong()).isZero();
-        softly.assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
-        softly.assertAll();
+        assertThat(requests).isPositive();
+        assertThat(measurement.get("responses").getAsLong()).isEqualTo(requests);
+        assertThat(measurement.get("errors").getAsLong()).isZero();
+        assertThat(measurement.get("unknown").getAsLong()).isZero();
+        assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
     }
 
     @Test
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void processesAreGoneAfterTheRun()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run(
                 "run", "--warmup", "200ms", "--measure", "500ms", "--repetitions", "1", "--output", result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject processes = firstRun(readResult(result)).getAsJsonObject("processes");
-        for (final String role : new String[] {"server", "loadgen"}) {
+        for (final String role : new String[] {SERVER_ROLE, "loadgen"}) {
             final long pid = processes.get(role).getAsLong();
-            softly.assertThat(ProcessHandle.of(pid).filter(ProcessHandle::isAlive))
+            assertThat(ProcessHandle.of(pid).filter(ProcessHandle::isAlive))
                     .as(role + " pid " + pid)
                     .isEmpty();
         }
-        softly.assertAll();
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void invalidConfigurationFailsBeforeAnyProcessStarts() {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run("run", "--connections", "0", "--output", result.toString());
 
-        softly.assertThat(outcome.exit).isEqualTo(2);
-        softly.assertThat(outcome.err).contains("--connections");
-        softly.assertThat(result).doesNotExist();
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(2);
+        assertThat(outcome.err).contains("--connections");
+        assertThat(result).doesNotExist();
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void unknownTransportFailsWithAClearMessage() {
-        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run("run", "--transport", "carrier-pigeon");
 
-        softly.assertThat(outcome.exit).isEqualTo(2);
-        softly.assertThat(outcome.err).contains("--transport").contains("carrier-pigeon");
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(2);
+        assertThat(outcome.err).contains("--transport").contains("carrier-pigeon");
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void unknownOptionFailsWithAClearMessage() {
-        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run("run", "--no-such-option", "1");
 
-        softly.assertThat(outcome.exit).isEqualTo(2);
-        softly.assertThat(outcome.err).contains("--no-such-option");
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(2);
+        assertThat(outcome.err).contains("--no-such-option");
     }
 
     @Test
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void abnormalServerExitFailsTheWholeRunAndLeavesNoPartialResult() {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run(
@@ -224,12 +386,24 @@ class LoadCliTest {
                 "--chaos-kill-server-after",
                 "700ms");
 
-        softly.assertThat(outcome.exit).isEqualTo(1);
-        softly.assertThat(outcome.err).contains("서버");
-        softly.assertThat(result).doesNotExist();
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(1);
+        assertThat(outcome.err).contains("서버");
+        assertThat(result).doesNotExist();
     }
 
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private JsonObject openRun(final String... extra)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("open.json");
@@ -261,48 +435,102 @@ class LoadCliTest {
     }
 
     @Test
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void openLoopReportsPercentilesAndKeepsTheScheduledRate()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final JsonObject json = openRun();
 
-        softly.assertThat(json.getAsJsonObject("metadata")
+        assertThat(json.getAsJsonObject("metadata")
                         .getAsJsonObject("config")
                         .get("loadModel")
                         .getAsString())
                 .isEqualTo("open-loop");
         final JsonObject run = firstRun(json);
-        softly.assertThat(latencyMicros(run, "p50")).isPositive();
-        softly.assertThat(latencyMicros(run, "p99")).isGreaterThanOrEqualTo(latencyMicros(run, "p50"));
-        softly.assertThat(latencyMicros(run, "p999")).isGreaterThanOrEqualTo(latencyMicros(run, "p99"));
+        assertThat(latencyMicros(run, "p50")).isPositive();
+        assertThat(latencyMicros(run, "p99")).isGreaterThanOrEqualTo(latencyMicros(run, "p50"));
+        assertThat(latencyMicros(run, "p999")).isGreaterThanOrEqualTo(latencyMicros(run, "p99"));
         final JsonObject measurement = run.getAsJsonObject("measurement");
-        softly.assertThat(measurement.get("errors").getAsLong()).isZero();
-        softly.assertThat(measurement.get("responses").getAsLong())
+        assertThat(measurement.get("errors").getAsLong()).isZero();
+        assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
 
-        softly.assertThat(measurement.get("requests").getAsLong()).isBetween(80L, 120L);
-        softly.assertAll();
+        assertThat(measurement.get("requests").getAsLong()).isBetween(80L, 120L);
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void openLoopP99ReflectsInjectedServerDelay()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final JsonObject delayed = openRun("--server-delay", "100ms");
 
-        softly.assertThat(latencyMicros(firstRun(delayed), "p99")).isGreaterThanOrEqualTo(95_000);
-        softly.assertThat(firstRun(delayed)
+        assertThat(latencyMicros(firstRun(delayed), "p99")).isGreaterThanOrEqualTo(95_000);
+        assertThat(firstRun(delayed)
                         .getAsJsonObject("measurement")
                         .get("errors")
                         .getAsLong())
                 .isZero();
-        softly.assertAll();
     }
 
     @Test
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void repetitionsAreSummarizedAsMedianAndRange()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("reps.json");
 
         final Outcome outcome = run(
@@ -320,37 +548,53 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        softly.assertThat(json.getAsJsonArray("runs")).hasSize(3);
+        assertThat(json.getAsJsonArray("runs")).hasSize(3);
         final JsonObject p99 =
                 json.getAsJsonObject("summary").getAsJsonObject("latencyMicros").getAsJsonObject("p99");
-        softly.assertThat(p99.get("min").getAsDouble())
+        assertThat(p99.get("min").getAsDouble())
                 .isLessThanOrEqualTo(p99.get("median").getAsDouble());
-        softly.assertThat(p99.get("median").getAsDouble())
+        assertThat(p99.get("median").getAsDouble())
                 .isLessThanOrEqualTo(p99.get("max").getAsDouble());
-        softly.assertThat(json.getAsJsonObject("summary")
+        assertThat(json.getAsJsonObject("summary")
                         .getAsJsonObject("throughputPerSecond")
                         .has("median"))
                 .isTrue();
-        softly.assertAll();
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void rateAsPercentOfSaturationIsResolvedFromAClosedLoopRun()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final JsonObject json = openRun("--rate", "50%");
 
         final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
         final double saturation = config.get("saturationThroughputPerSecond").getAsDouble();
-        softly.assertThat(saturation).isPositive();
-        softly.assertThat(config.get("rateTargetPerSecond").getAsDouble())
-                .isCloseTo(saturation * 0.5, Offset.offset(1.0));
-        softly.assertAll();
+        assertThat(saturation).isPositive();
+        assertThat(config.get("rateTargetPerSecond").getAsDouble()).isCloseTo(saturation * 0.5, Offset.offset(1.0));
     }
 
     @Test
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void generatorThatCannotKeepTheScheduleIsFlagged()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
 
@@ -364,20 +608,53 @@ class LoadCliTest {
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void openLoopWithoutRateIsAConfigurationError() {
-        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run("run", "--load-model", "open");
 
-        softly.assertThat(outcome.exit).isEqualTo(2);
-        softly.assertThat(outcome.err).contains("--rate");
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(2);
+        assertThat(outcome.err).contains("--rate");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(final String transport)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("tls-" + transport + ".json");
 
         final Outcome outcome = runTls(
@@ -393,40 +670,61 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
         final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
-        softly.assertThat(config.get("tls").getAsBoolean()).isTrue();
+        assertThat(config.get("tls").getAsBoolean()).isTrue();
         final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
-        softly.assertThat(measurement.get("errors").getAsLong()).isZero();
-        softly.assertThat(measurement.get("responses").getAsLong())
+        assertThat(measurement.get("errors").getAsLong()).isZero();
+        assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
 
         final JsonObject negotiated = measurement.getAsJsonObject("negotiatedTls");
-        softly.assertThat(negotiated.get("protocol").getAsString()).isEqualTo("TLSv1.3");
-        softly.assertThat(negotiated.get("cipherSuite").getAsString()).isEqualTo("TLS_AES_128_GCM_SHA256");
-        softly.assertAll();
+        assertThat(negotiated.get("protocol").getAsString()).isEqualTo("TLSv1.3");
+        assertThat(negotiated.get("cipherSuite").getAsString()).isEqualTo("TLS_AES_128_GCM_SHA256");
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void plaintextIsMarkedAsAHarnessOnlyControl() throws IOException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("plain.json");
 
         final Outcome outcome = run(
                 "run", "--warmup", "100ms", "--measure", "500ms", "--repetitions", "1", "--output", result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject config = readResult(result).getAsJsonObject("metadata").getAsJsonObject("config");
-        softly.assertThat(config.get("tls").getAsBoolean()).isFalse();
-        softly.assertThat(config.get("plaintextControl").getAsBoolean()).isTrue();
-        softly.assertThat(firstRun(readResult(result))
-                        .getAsJsonObject("measurement")
-                        .has("negotiatedTls"))
+        assertThat(config.get("tls").getAsBoolean()).isFalse();
+        assertThat(config.get("plaintextControl").getAsBoolean()).isTrue();
+        assertThat(firstRun(readResult(result)).getAsJsonObject("measurement").has("negotiatedTls"))
                 .isFalse();
-        softly.assertAll();
     }
 
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private JsonObject plan(final String... extra)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("plan.json");
@@ -438,22 +736,44 @@ class LoadCliTest {
     }
 
     @Test
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void coreMatrixPlanIsTheEightTlsCells()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final JsonObject json = plan();
 
         final JsonArray cells = json.getAsJsonArray("cells");
-        softly.assertThat(cells).hasSize(8);
+        assertThat(cells).hasSize(8);
         final Set<String> seen = new HashSet<>();
         for (final JsonElement element : cells) {
             final JsonObject cell = element.getAsJsonObject();
-            softly.assertThat(cell.get("tls").getAsBoolean()).isTrue();
+            assertThat(cell.get("tls").getAsBoolean()).isTrue();
             seen.add(cell.get("transport").getAsString() + "/"
                     + cell.get("connections").getAsInt() + "/"
                     + cell.get("bodyBytes").getAsInt());
         }
-        softly.assertThat(seen)
+        assertThat(seen)
                 .containsExactlyInAnyOrder(
                         "nio/1/64",
                         "nio/1/1024",
@@ -463,13 +783,24 @@ class LoadCliTest {
                         "netty/1/1024",
                         "netty/100/64",
                         "netty/100/1024");
-        softly.assertAll();
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void extendedMatrixAddsThousandConnectionsLargeBodiesAndPlaintext()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final JsonObject json = plan("--extended");
 
         boolean thousand = false;
@@ -481,15 +812,36 @@ class LoadCliTest {
             large |= cell.get("bodyBytes").getAsInt() == 65_536;
             plaintext |= !cell.get("tls").getAsBoolean();
         }
-        softly.assertThat(json.getAsJsonArray("cells").size()).isGreaterThan(8);
-        softly.assertThat(thousand && large && plaintext).isTrue();
-        softly.assertAll();
+        assertThat(json.getAsJsonArray("cells").size()).isGreaterThan(8);
+        assertThat(thousand && large && plaintext).isTrue();
     }
 
     @Test
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void matrixRunProducesCellsWithMedianRangeErrorsAndATableFromTheJson()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("matrix.json");
 
         final Outcome outcome = execute(
@@ -507,57 +859,78 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        softly.assertThat(json.get("status").getAsString()).isEqualTo("OK");
-        softly.assertThat(json.getAsJsonObject("metadata").get("jdk").getAsString())
-                .isNotBlank();
+        assertThat(json.get("status").getAsString()).isEqualTo("OK");
+        assertThat(json.getAsJsonObject("metadata").get("jdk").getAsString()).isNotBlank();
         final JsonArray cells = json.getAsJsonArray("cells");
-        softly.assertThat(cells).hasSize(2);
+        assertThat(cells).hasSize(2);
         for (final JsonElement element : cells) {
             final JsonObject cell = element.getAsJsonObject();
             final JsonObject closed = cell.getAsJsonObject("closedLoop");
-            softly.assertThat(closed.getAsJsonObject("summary")
+            assertThat(closed.getAsJsonObject("summary")
                             .getAsJsonObject("throughputPerSecond")
                             .has("median"))
                     .isTrue();
-            softly.assertThat(closed.getAsJsonObject("summary")
+            assertThat(closed.getAsJsonObject("summary")
                             .getAsJsonObject("throughputPerSecond")
                             .has("min"))
                     .isTrue();
             final JsonObject open = cell.getAsJsonObject("openLoop");
-            softly.assertThat(open.has("50") && open.has("80")).isTrue();
-            softly.assertThat(open.getAsJsonObject("50")
+            assertThat(open.has("50") && open.has("80")).isTrue();
+            assertThat(open.getAsJsonObject("50")
                             .getAsJsonObject("config")
                             .get("rateFractionOfSaturation")
                             .getAsDouble())
                     .isEqualTo(0.5);
-            softly.assertThat(cell.get("errors").getAsLong()).isZero();
-            softly.assertThat(cell.has("unknown")).isTrue();
+            assertThat(cell.get("errors").getAsLong()).isZero();
+            assertThat(cell.has("unknown")).isTrue();
         }
 
         final Outcome table = execute("table", "--input", result.toString());
-        softly.assertThat(table.exit).as(table.err).isZero();
-        softly.assertThat(table.out).contains("| transport").contains("nio").contains("netty");
-        softly.assertAll();
+        assertThat(table.exit).as(table.err).isZero();
+        assertThat(table.out).contains("| transport").contains("nio").contains("netty");
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void tableOfAMissingFileFailsWithAClearMessage() {
-        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome =
                 execute("table", "--input", dir.resolve("absent.json").toString());
 
-        softly.assertThat(outcome.exit).isEqualTo(2);
-        softly.assertThat(outcome.err).contains("absent.json");
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(2);
+        assertThat(outcome.err).contains("absent.json");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void resultCarriesResourceUsageNextToThroughput(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("resources.json");
 
         final Outcome outcome = run(
@@ -573,33 +946,42 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject measurement = firstRun(readResult(result)).getAsJsonObject("measurement");
-        softly.assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
+        assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
         final JsonObject resources = measurement.getAsJsonObject("resources");
-        for (final String role : new String[] {"server", "loadgen"}) {
-            final JsonObject roleResources = resources.getAsJsonObject(role);
-            softly.assertThat(roleResources.get("cpuSeconds").getAsDouble())
+        for (final String role : new String[] {SERVER_ROLE, "loadgen"}) {
+            final JsonObject resource = resources.getAsJsonObject(role);
+            assertThat(resource.get("cpuSeconds").getAsDouble())
                     .as(role + " cpu")
                     .isPositive();
-            softly.assertThat(roleResources.get("cpuCores").getAsDouble()).isPositive();
-            softly.assertThat(roleResources.get("rssBytes").getAsLong())
-                    .as(role + " rss")
-                    .isPositive();
-            softly.assertThat(roleResources.get("threads").getAsInt()).isPositive();
-            softly.assertThat(roleResources.get("heapUsedBytes").getAsLong()).isPositive();
-            softly.assertThat(roleResources.get("gcCount").getAsLong()).isGreaterThanOrEqualTo(0);
-            softly.assertThat(roleResources.get("gcTimeMillis").getAsLong()).isGreaterThanOrEqualTo(0);
-            softly.assertThat(roleResources.get("allocatedBytes").getAsLong())
+            assertThat(resource.get("cpuCores").getAsDouble()).isPositive();
+            assertThat(resource.get("rssBytes").getAsLong()).as(role + " rss").isPositive();
+            assertThat(resource.get("threads").getAsInt()).isPositive();
+            assertThat(resource.get("heapUsedBytes").getAsLong()).isPositive();
+            assertThat(resource.get("gcCount").getAsLong()).isGreaterThanOrEqualTo(0);
+            assertThat(resource.get("gcTimeMillis").getAsLong()).isGreaterThanOrEqualTo(0);
+            assertThat(resource.get("allocatedBytes").getAsLong())
                     .as(role + " alloc")
                     .isPositive();
         }
-        softly.assertAll();
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void jfrOptionRecordsBothProcesses() throws IOException, InterruptedException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("jfr.json");
         final Path profiles = dir.resolve("profiles");
 
@@ -617,33 +999,55 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         try (Stream<Path> files = Files.list(profiles)) {
             final List<String> names = files.map(
                             p -> Objects.requireNonNull(p.getFileName()).toString())
                     .toList();
-            softly.assertThat(names).anyMatch(n -> n.startsWith("server-") && n.endsWith(".jfr"));
-            softly.assertThat(names).anyMatch(n -> n.startsWith("loadgen-") && n.endsWith(".jfr"));
+            assertThat(names).anyMatch(n -> n.startsWith("server-") && n.endsWith(".jfr"));
+            assertThat(names).anyMatch(n -> n.startsWith("loadgen-") && n.endsWith(".jfr"));
         }
-        softly.assertAll();
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void missingAsyncProfilerLibraryFailsWithAClearMessage() {
-        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run(
                 "run", "--async-profiler", dir.resolve("libasyncProfiler.so").toString());
 
-        softly.assertThat(outcome.exit).isEqualTo(2);
-        softly.assertThat(outcome.err).contains("--async-profiler").contains("libasyncProfiler.so");
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(2);
+        assertThat(outcome.err).contains("--async-profiler").contains("libasyncProfiler.so");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("stall-" + transport + ".json");
 
         final Outcome outcome = run(
@@ -659,65 +1063,108 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        softly.assertThat(json.get("kind").getAsString()).isEqualTo("write-stall");
+        assertThat(json.get("kind").getAsString()).isEqualTo("write-stall");
         final JsonObject stall = json.getAsJsonObject("stall");
-        softly.assertThat(stall.get("detected").getAsBoolean()).isTrue();
+        assertThat(stall.get("detected").getAsBoolean()).isTrue();
 
-        softly.assertThat(stall.get("detectionMillis").getAsLong()).isBetween(1L, 30_000L);
+        assertThat(stall.get("detectionMillis").getAsLong()).isBetween(1L, 30_000L);
         final JsonObject close = stall.getAsJsonObject("close");
-        softly.assertThat(close.get("kind").getAsString()).isNotBlank();
-        softly.assertThat(close.has("cause")).isTrue();
+        assertThat(close.get("kind").getAsString()).isNotBlank();
+        assertThat(close.has("cause")).isTrue();
         final JsonObject memory = stall.getAsJsonObject("memory");
-        softly.assertThat(memory.get("baselineRssBytes").getAsLong()).isPositive();
-        softly.assertThat(memory.get("peakRssBytes").getAsLong())
+        assertThat(memory.get("baselineRssBytes").getAsLong()).isPositive();
+        assertThat(memory.get("peakRssBytes").getAsLong())
                 .isGreaterThanOrEqualTo(memory.get("baselineRssBytes").getAsLong());
-        softly.assertThat(memory.has("peakGrowthBytes")).isTrue();
-        softly.assertAll();
+        assertThat(memory.has("peakGrowthBytes")).isTrue();
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void stallScenarioFailsWhenTheStalledPeerIsNeverDetected() {
-        final SoftAssertions softly = new SoftAssertions();
 
         final Outcome outcome = run("stall", "--idle-ping", "0s", "--ack-timeout", "1s", "--max-wait", "4s");
 
-        softly.assertThat(outcome.exit).isEqualTo(1);
-        softly.assertThat(outcome.err).contains("감지");
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(1);
+        assertThat(outcome.err).contains("감지");
     }
 
     @Test
+    @SuppressWarnings({
+        "PMD.AvoidDuplicateLiterals",
+        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+        "PMD.UnitTestContainsTooManyAsserts"
+    })
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void soakDefaultsToOneHourAndLongSelectsEightHours()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path normal = dir.resolve("soak-plan.json");
         final Path longer = dir.resolve("soak-plan-long.json");
 
-        softly.assertThat(execute("soak", "--plan", "--output", normal.toString()).exit)
+        assertThat(execute("soak", "--plan", "--output", normal.toString()).exit)
                 .isZero();
-        softly.assertThat(execute("soak", "--plan", "--long", "--output", longer.toString()).exit)
+        assertThat(execute("soak", "--plan", "--long", "--output", longer.toString()).exit)
                 .isZero();
 
-        softly.assertThat(readResult(normal)
+        assertThat(readResult(normal)
                         .getAsJsonObject("config")
                         .get("durationMillis")
                         .getAsLong())
                 .isEqualTo(3_600_000L);
-        softly.assertThat(readResult(longer)
+        assertThat(readResult(longer)
                         .getAsJsonObject("config")
                         .get("durationMillis")
                         .getAsLong())
                 .isEqualTo(28_800_000L);
-        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void soakRecordsResourceTrendsAndLeakCount(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("soak-" + transport + ".json");
 
         final Outcome outcome = run(
@@ -735,33 +1182,41 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        softly.assertThat(json.get("kind").getAsString()).isEqualTo("soak");
-        for (final String role : new String[] {"server", "loadgen"}) {
+        assertThat(json.get("kind").getAsString()).isEqualTo("soak");
+        for (final String role : new String[] {SERVER_ROLE, "loadgen"}) {
             final JsonArray series = json.getAsJsonObject("series").getAsJsonArray(role);
-            softly.assertThat(series.size()).as(role + " samples").isGreaterThanOrEqualTo(4);
+            assertThat(series.size()).as(role + " samples").isGreaterThanOrEqualTo(4);
             final JsonObject last = series.get(series.size() - 1).getAsJsonObject();
-            softly.assertThat(last.get("rssBytes").getAsLong()).isPositive();
-            softly.assertThat(last.get("threads").getAsInt()).isPositive();
-            softly.assertThat(last.get("tSeconds").getAsDouble()).isGreaterThan(3.0);
-            softly.assertThat(last.has("gcCount")).isTrue();
+            assertThat(last.get("rssBytes").getAsLong()).isPositive();
+            assertThat(last.get("threads").getAsInt()).isPositive();
+            assertThat(last.get("tSeconds").getAsDouble()).isGreaterThan(3.0);
+            assertThat(last.has("gcCount")).isTrue();
         }
-        softly.assertThat(json.getAsJsonObject("leaks").get("count").getAsLong())
-                .isZero();
-        softly.assertThat(
-                        json.getAsJsonObject("trend").getAsJsonObject("server").has("rssGrowthBytesPerHour"))
+        assertThat(json.getAsJsonObject("leaks").get("count").getAsLong()).isZero();
+        assertThat(json.getAsJsonObject("trend").getAsJsonObject(SERVER_ROLE).has("rssGrowthBytesPerHour"))
                 .isTrue();
-        softly.assertThat(json.getAsJsonObject("load").get("errors").getAsLong())
-                .isZero();
-        softly.assertAll();
+        assertThat(json.getAsJsonObject("load").get("errors").getAsLong()).isZero();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"tcp", "websocket"})
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void nettyBindingsRunWithANettyClientAndRecordTheBinding(final String binding)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("binding-" + binding + ".json");
 
         final Outcome outcome = run(
@@ -781,27 +1236,37 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
         final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
-        softly.assertThat(config.get("binding").getAsString()).isEqualTo(binding);
-        softly.assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("netty");
+        assertThat(config.get("binding").getAsString()).isEqualTo(binding);
+        assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("netty");
         final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
-        softly.assertThat(measurement.get("errors").getAsLong()).isZero();
-        softly.assertThat(measurement.get("responses").getAsLong())
+        assertThat(measurement.get("errors").getAsLong()).isZero();
+        assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
-        softly.assertThat(measurement.get("requests").getAsLong()).isPositive();
-        softly.assertAll();
+        assertThat(measurement.get("requests").getAsLong()).isPositive();
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void websocketBindingNeedsNettyOnBothSides() {
-        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run("run", "--transport", "nio", "--binding", "websocket");
 
-        softly.assertThat(outcome.exit).isEqualTo(2);
-        softly.assertThat(outcome.err).contains("--binding");
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(2);
+        assertThat(outcome.err).contains("--binding");
     }
 
     @Test
@@ -836,9 +1301,21 @@ class LoadCliTest {
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void tcpAndWebSocketBindingsComeOutInTheSameSchema()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("bindings.json");
 
         final Outcome outcome = execute(
@@ -858,36 +1335,46 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonArray cells = readResult(result).getAsJsonArray("cells");
-        softly.assertThat(cells).hasSize(2);
+        assertThat(cells).hasSize(2);
         final JsonObject tcp = cells.get(0).getAsJsonObject();
-        final JsonObject webSocketCell = cells.get(1).getAsJsonObject();
-        softly.assertThat(tcp.get("transport").getAsString()).isEqualTo("netty-tcp");
-        softly.assertThat(webSocketCell.get("transport").getAsString()).isEqualTo("netty-ws");
-        softly.assertThat(webSocketCell.keySet()).isEqualTo(tcp.keySet());
-        softly.assertThat(webSocketCell
+        final JsonObject websocket = cells.get(1).getAsJsonObject();
+        assertThat(tcp.get("transport").getAsString()).isEqualTo("netty-tcp");
+        assertThat(websocket.get("transport").getAsString()).isEqualTo("netty-ws");
+        assertThat(websocket.keySet()).isEqualTo(tcp.keySet());
+        assertThat(websocket
                         .getAsJsonObject("closedLoop")
                         .getAsJsonObject("summary")
                         .keySet())
                 .isEqualTo(tcp.getAsJsonObject("closedLoop")
                         .getAsJsonObject("summary")
                         .keySet());
-        softly.assertThat(webSocketCell.get("errors").getAsLong()).isZero();
-        softly.assertAll();
+        assertThat(websocket.get("errors").getAsLong()).isZero();
     }
 
     @Test
+    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void tableOfAPlanFileIsAConfigurationError() throws IOException, InterruptedException {
-        final SoftAssertions softly = new SoftAssertions();
         final Path plan = dir.resolve("plan-for-table.json");
-        softly.assertThat(execute("matrix", "--plan", "--output", plan.toString()).exit)
+        assertThat(execute("matrix", "--plan", "--output", plan.toString()).exit)
                 .isZero();
 
         final Outcome outcome = execute("table", "--input", plan.toString());
 
-        softly.assertThat(outcome.exit).isEqualTo(2);
-        softly.assertThat(outcome.err).contains("status");
-        softly.assertAll();
+        assertThat(outcome.exit).isEqualTo(2);
+        assertThat(outcome.err).contains("status");
     }
 }

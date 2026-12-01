@@ -1,7 +1,11 @@
 package io.github.ppzxc.strand.load;
 
+import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -11,10 +15,14 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManagerFactory;
 import org.jspecify.annotations.NullMarked;
 
@@ -35,6 +43,50 @@ final class LoadTls {
                 "-Djdk.tls.server.cipherSuites=" + CIPHER_SUITE);
     }
 
+    @SuppressWarnings("PMD.LawOfDemeter")
+    @PolicyException(
+            rule = "PMD.LawOfDemeter",
+            reason =
+                    "SSLContext exposes its SocketFactory as the JDK entry point for opening the TLS probe connection.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    static JsonObject probe(final SSLContext context, final InetSocketAddress address) throws IOException {
+        try (Socket connected = context.getSocketFactory().createSocket(address.getAddress(), address.getPort())) {
+            return tlsDetails(connected);
+        }
+    }
+
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "TLS parameters must be applied and the handshake completed before session details are read; keep each value at that protocol step.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private static JsonObject tlsDetails(final Socket connected) throws IOException {
+        if (!(connected instanceof SSLSocket socket)) {
+            throw new IOException("TLS socket factory returned a non-TLS socket");
+        }
+        final SSLParameters parameters = socket.getSSLParameters();
+        parameters.setApplicationProtocols(new String[] {ALPN});
+        socket.setSSLParameters(parameters);
+        socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(LoadSupport.WAIT_SECONDS));
+        socket.startHandshake();
+        final SSLSession session = socket.getSession();
+        final JsonObject tls = new JsonObject();
+        tls.addProperty("protocol", session.getProtocol());
+        tls.addProperty("cipherSuite", session.getCipherSuite());
+        tls.addProperty("alpn", socket.getApplicationProtocol());
+        return tls;
+    }
+
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static Path createKeystore(final Path dir) throws IOException, InterruptedException {
         final Path store = dir.resolve("load-ks.p12");
         final String keytool =
@@ -81,6 +133,13 @@ final class LoadTls {
         }
     }
 
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static SSLContext serverContext(final Path store) throws IOException, GeneralSecurityException {
         final KeyStore keyStore = load(store);
         final KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
@@ -90,6 +149,13 @@ final class LoadTls {
         return context;
     }
 
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static SSLContext clientContext(final Path store) throws IOException, GeneralSecurityException {
         final TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         trust.init(load(store));
@@ -98,6 +164,13 @@ final class LoadTls {
         return context;
     }
 
+    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
+    @PolicyException(
+            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
+            reason =
+                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static KeyStore load(final Path store) throws IOException, GeneralSecurityException {
         final KeyStore keyStore = KeyStore.getInstance("PKCS12");
         try (InputStream input = Files.newInputStream(store)) {
