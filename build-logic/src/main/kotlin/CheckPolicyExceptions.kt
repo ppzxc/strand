@@ -27,6 +27,14 @@ abstract class CheckPolicyExceptions : DefaultTask() {
   @get:PathSensitive(PathSensitivity.RELATIVE)
   abstract val baseline: RegularFileProperty
 
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val policyRuleSet: RegularFileProperty
+
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val handlerLoggingRuleSet: RegularFileProperty
+
   @get:Internal
   abstract val projectRoot: org.gradle.api.file.DirectoryProperty
 
@@ -35,8 +43,10 @@ abstract class CheckPolicyExceptions : DefaultTask() {
     val root = projectRoot.get().asFile.toPath()
     val configuration = PMDConfiguration()
     val report = PmdAnalysis.create(configuration).use { pmd ->
-      pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("policy-exception-ruleset.xml"))
-      pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("handler-logging-ruleset.xml"))
+      val policyRules = policyRuleSet.get().asFile
+      pmd.addRuleSet(pmd.newRuleSetLoader().loadFromString(policyRules.path, policyRules.readText()))
+      val handlerRules = handlerLoggingRuleSet.get().asFile
+      pmd.addRuleSet(pmd.newRuleSetLoader().loadFromString(handlerRules.path, handlerRules.readText()))
       sourceFiles.files.forEach { pmd.files().addFile(it.toPath()) }
       pmd.performAnalysisAndCollectReport()
     }

@@ -20,15 +20,20 @@ abstract class CheckJavaComments : DefaultTask() {
   @get:PathSensitive(PathSensitivity.RELATIVE)
   abstract val baseline: RegularFileProperty
 
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val ruleSetFile: RegularFileProperty
+
   @get:Internal
   abstract val projectRoot: DirectoryProperty
 
   @TaskAction
   fun checkComments() {
     val root = projectRoot.get().asFile
+    val rules = root.resolve("config/pmd/java-style-ruleset.xml")
     val configuration = PMDConfiguration()
     val current = PmdAnalysis.create(configuration).use { pmd ->
-      pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("java-style-ruleset.xml"))
+      pmd.addRuleSet(pmd.newRuleSetLoader().loadFromString(rules.path, rules.readText()))
       sourceFiles.files.forEach { pmd.files().addFile(it.toPath()) }
       pmd.performAnalysisAndCollectReport().violations.map { violation ->
         val path = violation.fileId.absolutePath
