@@ -45,7 +45,7 @@ import org.jspecify.annotations.Nullable;
 public final class NioAppExample {
     private NioAppExample() {}
 
-    public static void main(String[] args) throws InterruptedException, ExecutionException, TimeoutException {
+    public static void main(final String[] args) throws InterruptedException, ExecutionException, TimeoutException {
         final AppExampleSupport.Outcome outcome = run(NioSecurity.externallySecured(), NioSecurity.externallySecured());
         ExampleSupport.log(
                 "echo=" + outcome.echoBody + " reverse=" + outcome.reverseBody + " close=" + outcome.closeKind);

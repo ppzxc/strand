@@ -50,7 +50,7 @@ import org.jspecify.annotations.Nullable;
 public final class NettyAppExample {
     private NettyAppExample() {}
 
-    public static void main(String[] args) throws InterruptedException, ExecutionException, TimeoutException {
+    public static void main(final String[] args) throws InterruptedException, ExecutionException, TimeoutException {
         final AppExampleSupport.Outcome outcome =
                 run(NettySecurity.externallySecured(), NettySecurity.externallySecured());
         ExampleSupport.log(

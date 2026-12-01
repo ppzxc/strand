@@ -36,7 +36,7 @@ public final class NettyWebSocketExample {
 
     private NettyWebSocketExample() {}
 
-    public static void main(String[] args) throws InterruptedException, ExecutionException, TimeoutException {
+    public static void main(final String[] args) throws InterruptedException, ExecutionException, TimeoutException {
         ExampleSupport.log("echo=" + run(NettySecurity.externallySecured(), NettySecurity.externallySecured()));
     }
 

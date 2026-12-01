@@ -83,7 +83,7 @@ class MainWarningFailureTest {
     val result = f.run("compileJava")
 
     assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
-    assertThat(result.output).doesNotContain("[UnnecessaryFinal]", "[Var] Unnecessary 'final' modifier")
+    assertThat(result.output).doesNotContain("[UnnecessaryFinal]", "[Var] Unnecessary 'final' modifier", "[Varifier]")
   }
 
   @Test
