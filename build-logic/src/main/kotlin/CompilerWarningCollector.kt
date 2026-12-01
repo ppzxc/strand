@@ -21,6 +21,7 @@ class CompilerWarningCollector(
   private val sourceSet: String,
   private val targetRelease: Int,
   private val exceptions: List<CompilerWarningException>,
+  private val reportOnlyRuleIds: Set<String> = emptySet(),
 ) : StandardOutputListener, Serializable {
   private val warnings = mutableListOf<String>()
 
@@ -37,6 +38,8 @@ class CompilerWarningCollector(
     if (match == null && !line.trimStart().startsWith("warning:")) return false
     val diagnostic = (match?.groupValues?.get(2) ?: line.substringAfter("warning:")).trim()
     if (exceptions.any { it.applies(diagnostic, taskName, sourceSet, targetRelease) }) return false
+    val ruleId = CHECK_ID.find(diagnostic)?.groupValues?.get(1)
+    if (ruleId in reportOnlyRuleIds) return false
     if (path == null) return true
     return sourceRoots.any { path.startsWith(it.replace('\\', '/').trimEnd('/') + "/") }
   }
@@ -52,6 +55,8 @@ class CompilerWarningCollector(
 
   private companion object {
     const val serialVersionUID = 1L
+
+    val CHECK_ID = Regex("""^\[(\w+)] """)
 
     val SOURCE_WARNING = Regex("""^\s*(.+\.java):\d+: warning:\s*(.*)$""")
   }
