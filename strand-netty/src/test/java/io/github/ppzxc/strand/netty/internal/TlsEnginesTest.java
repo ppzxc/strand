@@ -5,7 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
+import java.security.KeyManagementException;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import javax.net.ssl.KeyManager;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLContextSpi;
@@ -18,6 +22,7 @@ import javax.net.ssl.SSLSession;
 import javax.net.ssl.SSLSessionContext;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -30,217 +35,260 @@ class TlsEnginesTest {
     }
 
     @Test
-    void aRuntimeWithoutAlpnCannotCreateEnginesBecauseTheClientMustOfferTheIdentifier() throws Exception {
-        final SSLContext context = TestTls.client();
+    void aRuntimeWithoutAlpnCannotCreateEnginesBecauseTheClientMustOfferTheIdentifier()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
 
-        assertThatThrownBy(() -> TlsEngines.client(context, "localhost", 1, TlsEngines.Alpn.unsupported()))
+        final SSLContext context = TlsTestSupport.client();
+
+        softly.assertThatThrownBy(() -> TlsEngines.client(context, "localhost", 1, TlsEngines.Alpn.unsupported()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ALPN");
-        assertThatThrownBy(() -> TlsEngines.server(TestTls.server(), TlsEngines.Alpn.unsupported()))
+        softly.assertThatThrownBy(() -> TlsEngines.server(TlsTestSupport.server(), TlsEngines.Alpn.unsupported()))
                 .isInstanceOf(IllegalStateException.class);
-        assertThat(TlsEngines.Alpn.unsupported().supported()).isFalse();
+        softly.assertThat(TlsEngines.Alpn.unsupported().supported()).isFalse();
+        softly.assertAll();
     }
 
     @Test
-    void alpnIsSupportedOnlyWhenBothTheSetterAndTheGetterExist() throws Exception {
+    void alpnIsSupportedOnlyWhenBothTheSetterAndTheGetterExist() throws NoSuchMethodException {
+        final SoftAssertions softly = new SoftAssertions();
+
         final Method method = Object.class.getMethod("toString");
 
-        assertThat(new TlsEngines.Alpn(method, method).supported()).isTrue();
-        assertThat(new TlsEngines.Alpn(method, null).supported()).isFalse();
-        assertThat(new TlsEngines.Alpn(null, method).supported()).isFalse();
+        softly.assertThat(new TlsEngines.Alpn(method, method).supported()).isTrue();
+        softly.assertThat(new TlsEngines.Alpn(method, null).supported()).isFalse();
+        softly.assertThat(new TlsEngines.Alpn(null, method).supported()).isFalse();
+        softly.assertAll();
     }
 
     @Test
-    void anEngineThatNeverNegotiatedHasNoProtocol() throws Exception {
-        final SSLEngine engine = TlsEngines.client(TestTls.client(), "localhost", 1);
+    void anEngineThatNeverNegotiatedHasNoProtocol() throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
 
-        assertThat(TlsEngines.negotiatedProtocol(engine)).isNull();
-        assertThat(TlsEngines.negotiatedProtocol(engine, TlsEngines.Alpn.unsupported()))
+        final SSLEngine engine = TlsEngines.client(TlsTestSupport.client(), "localhost", 1);
+
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine)).isNull();
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine, TlsEngines.Alpn.unsupported()))
                 .isNull();
+        softly.assertAll();
     }
 
     @Test
-    void theNegotiatedProtocolOfAnEngineWithoutALegibleGetterIsNull() throws Exception {
-        final SSLEngine engine = TlsEngines.client(TestTls.client(), "localhost", 1);
+    void theNegotiatedProtocolOfAnEngineWithoutALegibleGetterIsNull() throws NoSuchMethodException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final SSLEngine engine = TlsEngines.client(TlsTestSupport.client(), "localhost", 1);
         final Method notAGetter = Object.class.getMethod("toString");
 
-        assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, notAGetter)))
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, notAGetter)))
                 .isNotNull();
         final Method failing = SSLEngine.class.getMethod("getHandshakeSession");
-        assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, failing)))
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, failing)))
                 .isNull();
+        softly.assertAll();
     }
 
     @Test
-    void anEngineWhoseSupportedProtocolsLackTls12IsRefused() throws Exception {
+    void anEngineWhoseSupportedProtocolsLackTls12IsRefused() throws KeyManagementException, NoSuchAlgorithmException {
         final SSLContext legacy = SSLContext.getInstance("TLS");
         legacy.init(null, null, null);
-        final SSLContext only11 = new SSLContext(
-                new SSLContextSpi() {
-                    @Override
-                    protected void engineInit(KeyManager[] km, TrustManager[] tm, SecureRandom sr) {}
-
-                    @Override
-                    protected SSLSocketFactory engineGetSocketFactory() {
-                        return legacy.getSocketFactory();
-                    }
-
-                    @Override
-                    protected SSLServerSocketFactory engineGetServerSocketFactory() {
-                        return legacy.getServerSocketFactory();
-                    }
-
-                    @Override
-                    protected SSLEngine engineCreateSSLEngine() {
-                        return restricted(legacy.createSSLEngine());
-                    }
-
-                    @Override
-                    protected SSLEngine engineCreateSSLEngine(final String host, final int port) {
-                        return restricted(legacy.createSSLEngine(host, port));
-                    }
-
-                    @Override
-                    protected SSLSessionContext engineGetServerSessionContext() {
-                        return legacy.getServerSessionContext();
-                    }
-
-                    @Override
-                    protected SSLSessionContext engineGetClientSessionContext() {
-                        return legacy.getClientSessionContext();
-                    }
-                },
-                legacy.getProvider(),
-                "TLS") {};
+        final SSLContext only11 = new Tls11Context(legacy);
 
         assertThatThrownBy(() -> TlsEngines.server(only11))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("TLS 1.2");
     }
 
-    private static SSLEngine restricted(final SSLEngine real) {
-        return new SSLEngine() {
-            @Override
-            public String[] getSupportedProtocols() {
-                return new String[] {"TLSv1.1", "TLSv1"};
-            }
+    private static final class Tls11Context extends SSLContext {
+        Tls11Context(final SSLContext delegate) {
+            super(new Tls11ContextSpi(delegate), delegate.getProvider(), "TLS");
+        }
+    }
 
-            @Override
-            public SSLEngineResult wrap(final ByteBuffer[] a, final int o, final int l, final ByteBuffer d)
-                    throws SSLException {
-                return real.wrap(a, o, l, d);
-            }
+    private static final class Tls11ContextSpi extends SSLContextSpi {
+        private final SSLContext delegate;
 
-            @Override
-            public SSLEngineResult unwrap(final ByteBuffer s, final ByteBuffer[] d, final int o, final int l)
-                    throws SSLException {
-                return real.unwrap(s, d, o, l);
-            }
+        Tls11ContextSpi(final SSLContext delegate) {
+            super();
+            this.delegate = delegate;
+        }
 
-            @Override
-            public Runnable getDelegatedTask() {
-                return real.getDelegatedTask();
-            }
+        @Override
+        protected void engineInit(
+                final KeyManager[] keyManagers, final TrustManager[] trustManagers, final SecureRandom secureRandom) {}
 
-            @Override
-            public void closeInbound() throws SSLException {
-                real.closeInbound();
-            }
+        @Override
+        protected SSLSocketFactory engineGetSocketFactory() {
+            return delegate.getSocketFactory();
+        }
 
-            @Override
-            public boolean isInboundDone() {
-                return real.isInboundDone();
-            }
+        @Override
+        protected SSLServerSocketFactory engineGetServerSocketFactory() {
+            return delegate.getServerSocketFactory();
+        }
 
-            @Override
-            public void closeOutbound() {
-                real.closeOutbound();
-            }
+        @Override
+        protected SSLEngine engineCreateSSLEngine() {
+            return restricted(delegate.createSSLEngine());
+        }
 
-            @Override
-            public boolean isOutboundDone() {
-                return real.isOutboundDone();
-            }
+        @Override
+        protected SSLEngine engineCreateSSLEngine(final String host, final int port) {
+            return restricted(delegate.createSSLEngine(host, port));
+        }
 
-            @Override
-            public String[] getSupportedCipherSuites() {
-                return real.getSupportedCipherSuites();
-            }
+        @Override
+        protected SSLSessionContext engineGetServerSessionContext() {
+            return delegate.getServerSessionContext();
+        }
 
-            @Override
-            public String[] getEnabledCipherSuites() {
-                return real.getEnabledCipherSuites();
-            }
+        @Override
+        protected SSLSessionContext engineGetClientSessionContext() {
+            return delegate.getClientSessionContext();
+        }
+    }
 
-            @Override
-            public void setEnabledCipherSuites(final String[] s) {
-                real.setEnabledCipherSuites(s);
-            }
+    private static final class RestrictedEngine extends SSLEngine {
+        private final SSLEngine delegate;
 
-            @Override
-            public String[] getEnabledProtocols() {
-                return real.getEnabledProtocols();
-            }
+        RestrictedEngine(final SSLEngine delegate) {
+            super();
+            this.delegate = delegate;
+        }
 
-            @Override
-            public void setEnabledProtocols(final String[] p) {
-                real.setEnabledProtocols(p);
-            }
+        @Override
+        public String[] getSupportedProtocols() {
+            return new String[] {"TLSv1.1", "TLSv1"};
+        }
 
-            @Override
-            public SSLSession getSession() {
-                return real.getSession();
-            }
+        @Override
+        public SSLEngineResult wrap(
+                final ByteBuffer[] sourceBuffers,
+                final int sourceOffset,
+                final int sourceLength,
+                final ByteBuffer destination)
+                throws SSLException {
+            return delegate.wrap(sourceBuffers, sourceOffset, sourceLength, destination);
+        }
 
-            @Override
-            public void beginHandshake() throws SSLException {
-                real.beginHandshake();
-            }
+        @Override
+        public SSLEngineResult unwrap(
+                final ByteBuffer source,
+                final ByteBuffer[] destinations,
+                final int destinationOffset,
+                final int destinationLength)
+                throws SSLException {
+            return delegate.unwrap(source, destinations, destinationOffset, destinationLength);
+        }
 
-            @Override
-            public HandshakeStatus getHandshakeStatus() {
-                return real.getHandshakeStatus();
-            }
+        @Override
+        public Runnable getDelegatedTask() {
+            return delegate.getDelegatedTask();
+        }
 
-            @Override
-            public void setUseClientMode(final boolean mode) {
-                real.setUseClientMode(mode);
-            }
+        @Override
+        public void closeInbound() throws SSLException {
+            delegate.closeInbound();
+        }
 
-            @Override
-            public boolean getUseClientMode() {
-                return real.getUseClientMode();
-            }
+        @Override
+        public boolean isInboundDone() {
+            return delegate.isInboundDone();
+        }
 
-            @Override
-            public void setNeedClientAuth(final boolean need) {
-                real.setNeedClientAuth(need);
-            }
+        @Override
+        public void closeOutbound() {
+            delegate.closeOutbound();
+        }
 
-            @Override
-            public boolean getNeedClientAuth() {
-                return real.getNeedClientAuth();
-            }
+        @Override
+        public boolean isOutboundDone() {
+            return delegate.isOutboundDone();
+        }
 
-            @Override
-            public void setWantClientAuth(final boolean want) {
-                real.setWantClientAuth(want);
-            }
+        @Override
+        public String[] getSupportedCipherSuites() {
+            return delegate.getSupportedCipherSuites();
+        }
 
-            @Override
-            public boolean getWantClientAuth() {
-                return real.getWantClientAuth();
-            }
+        @Override
+        public String[] getEnabledCipherSuites() {
+            return delegate.getEnabledCipherSuites();
+        }
 
-            @Override
-            public void setEnableSessionCreation(final boolean flag) {
-                real.setEnableSessionCreation(flag);
-            }
+        @Override
+        public void setEnabledCipherSuites(final String[] suites) {
+            delegate.setEnabledCipherSuites(suites);
+        }
 
-            @Override
-            public boolean getEnableSessionCreation() {
-                return real.getEnableSessionCreation();
-            }
-        };
+        @Override
+        public String[] getEnabledProtocols() {
+            return delegate.getEnabledProtocols();
+        }
+
+        @Override
+        public void setEnabledProtocols(final String[] protocols) {
+            delegate.setEnabledProtocols(protocols);
+        }
+
+        @Override
+        public SSLSession getSession() {
+            return delegate.getSession();
+        }
+
+        @Override
+        public void beginHandshake() throws SSLException {
+            delegate.beginHandshake();
+        }
+
+        @Override
+        public HandshakeStatus getHandshakeStatus() {
+            return delegate.getHandshakeStatus();
+        }
+
+        @Override
+        public void setUseClientMode(final boolean mode) {
+            delegate.setUseClientMode(mode);
+        }
+
+        @Override
+        public boolean getUseClientMode() {
+            return delegate.getUseClientMode();
+        }
+
+        @Override
+        public void setNeedClientAuth(final boolean need) {
+            delegate.setNeedClientAuth(need);
+        }
+
+        @Override
+        public boolean getNeedClientAuth() {
+            return delegate.getNeedClientAuth();
+        }
+
+        @Override
+        public void setWantClientAuth(final boolean want) {
+            delegate.setWantClientAuth(want);
+        }
+
+        @Override
+        public boolean getWantClientAuth() {
+            return delegate.getWantClientAuth();
+        }
+
+        @Override
+        public void setEnableSessionCreation(final boolean flag) {
+            delegate.setEnableSessionCreation(flag);
+        }
+
+        @Override
+        public boolean getEnableSessionCreation() {
+            return delegate.getEnableSessionCreation();
+        }
+    }
+
+    private static SSLEngine restricted(final SSLEngine delegate) {
+        return new RestrictedEngine(delegate);
     }
 }

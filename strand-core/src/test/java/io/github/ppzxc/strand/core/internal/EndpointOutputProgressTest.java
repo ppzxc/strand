@@ -3,8 +3,11 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.assertj.core.api.Assertions;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointOutputProgressTest {
     @Test
     void partiallyDeliveredRequestIsNotCountedAsFullySentForPeerClose() {
@@ -36,19 +39,21 @@ class EndpointOutputProgressTest {
 
     @Test
     void acknowledgementTimeoutStartsAfterFullOutputDelivery() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         final EndpointOutput preface = Drive.nextOutput(client);
         client.outputProgress(preface.id(), preface.bytes().length);
         final EndpointOutput hello = Drive.nextOutput(client);
         client.outputProgress(hello.id(), 1);
         Drive.advance(client, 6000);
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
         client.outputProgress(hello.id(), hello.bytes().length - 1);
         Drive.advance(client, 5001);
-        assertThat(Drive.drainEvents(client)).extracting(Event::kind).contains(Event.Kind.CLOSED);
+        softly.assertThat(Drive.drainEvents(client)).extracting(Event::kind).contains(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
-    private Endpoint openServer() {
+    private static Endpoint openServer() {
         final Endpoint server = Drive.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
@@ -61,14 +66,16 @@ class EndpointOutputProgressTest {
 
     @Test
     void partialRequestRemainsAheadOfCancellationReset() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         final long ticket = server.request(257, new byte[0]);
         final EndpointOutput request = Drive.nextOutput(server);
         server.outputProgress(request.id(), 1);
         server.cancelRequest(ticket);
-        assertThat(Drive.nextOutput(server).id()).isEqualTo(request.id());
+        softly.assertThat(Drive.nextOutput(server).id()).isEqualTo(request.id());
         server.outputProgress(request.id(), request.bytes().length - 1);
-        assertThat(Drive.nextOutput(server).bytes()).isEqualTo(Frames.reset(2, ErrorCode.CANCEL));
+        softly.assertThat(Drive.nextOutput(server).bytes()).isEqualTo(Frames.reset(2, ErrorCode.CANCEL));
+        softly.assertAll();
     }
 
     @Test
@@ -83,15 +90,17 @@ class EndpointOutputProgressTest {
 
     @Test
     void disconnectBeforeFullDeliveryIsNotProcessed() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         server.request(257, new byte[0]);
         final EndpointOutput request = Drive.nextOutput(server);
         server.outputProgress(request.id(), 1);
         server.disconnect();
-        assertThat(Drive.drainEvents(server))
+        softly.assertThat(Drive.drainEvents(server))
                 .first()
-                .satisfies(e -> assertThat(e.certainty()).hasValue(Certainty.NOT_PROCESSED));
-        assertThat(server.nextOutput()).isNull();
+                .satisfies(e -> softly.assertThat(e.certainty()).hasValue(Certainty.NOT_PROCESSED));
+        softly.assertThat(server.nextOutput()).isNull();
+        softly.assertAll();
     }
 
     @Test
@@ -121,27 +130,31 @@ class EndpointOutputProgressTest {
 
     @Test
     void zeroProgressKeepsOutputAndFullProgressMovesToNext() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         final EndpointOutput preface = Drive.nextOutput(client);
-        assertThat(preface.bytes()).isEqualTo(EndpointTest.bytes("c0de535452300000"));
+        softly.assertThat(preface.bytes()).isEqualTo(EndpointTest.bytes("c0de535452300000"));
         client.outputProgress(preface.id(), 0);
-        assertThat(Drive.nextOutput(client).id()).isEqualTo(preface.id());
+        softly.assertThat(Drive.nextOutput(client).id()).isEqualTo(preface.id());
         client.outputProgress(preface.id(), preface.bytes().length);
-        assertThat(Drive.nextOutput(client).id()).isNotEqualTo(preface.id());
+        softly.assertThat(Drive.nextOutput(client).id()).isNotEqualTo(preface.id());
+        softly.assertAll();
     }
 
     @Test
     void duplicateOrLateRequestCompletionDoesNotProduceASecondResult() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         final long ticket = server.request(257, new byte[0]);
         Drive.drainMessages(server);
         Drive.receive(server, Frames.response(257, 2, 0));
-        assertThat(Drive.drainEvents(server)).extracting(Event::kind).containsExactly(Event.Kind.RESULT);
+        softly.assertThat(Drive.drainEvents(server)).extracting(Event::kind).containsExactly(Event.Kind.RESULT);
 
         Drive.receive(server, Frames.response(257, 2, 0));
         server.cancelRequest(ticket);
 
-        assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
@@ -156,6 +169,7 @@ class EndpointOutputProgressTest {
 
     @Test
     void higherPriorityOutputBeforeAnyProgressGetsANewIdentifier() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         server.request(257, new byte[0]);
         final EndpointOutput request = Drive.nextOutput(server);
@@ -163,8 +177,9 @@ class EndpointOutputProgressTest {
 
         final EndpointOutput next = Drive.nextOutput(server);
 
-        assertThat(next.id()).isNotEqualTo(request.id());
-        assertThat(next.bytes()[5]).isEqualTo((byte) 2);
-        Assertions.assertThatIllegalArgumentException().isThrownBy(() -> server.outputProgress(request.id(), 1));
+        softly.assertThat(next.id()).isNotEqualTo(request.id());
+        softly.assertThat(next.bytes()[5]).isEqualTo((byte) 2);
+        softly.assertThatIllegalArgumentException().isThrownBy(() -> server.outputProgress(request.id(), 1));
+        softly.assertAll();
     }
 }

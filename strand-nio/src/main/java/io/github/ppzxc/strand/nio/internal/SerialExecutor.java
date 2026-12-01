@@ -1,14 +1,20 @@
 package io.github.ppzxc.strand.nio.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.NullMarked;
 
-@SuppressWarnings("EmptyCatch")
+/** Runs submitted tasks one at a time on a backing executor. */
+@NullMarked
 public final class SerialExecutor implements Executor {
     private final Executor backing;
-    private final ArrayDeque<Runnable> queue = new ArrayDeque<>();
+    private final Deque<Runnable> queue = new ArrayDeque<>();
+    private final ReentrantLock lock = new ReentrantLock();
     private boolean scheduled;
 
     public SerialExecutor(final Executor backing) {
@@ -19,7 +25,8 @@ public final class SerialExecutor implements Executor {
     public void execute(final Runnable task) {
         Objects.requireNonNull(task);
 
-        synchronized (this) {
+        lock.lock();
+        try {
             queue.add(task);
             if (!scheduled) {
 
@@ -32,26 +39,42 @@ public final class SerialExecutor implements Executor {
                     throw e;
                 }
             }
+        } finally {
+            lock.unlock();
         }
     }
 
-    synchronized int queuedTasks() {
-        return queue.size();
+    int queuedTasks() {
+        lock.lock();
+        try {
+            return queue.size();
+        } finally {
+            lock.unlock();
+        }
     }
 
+    @SuppressWarnings("EmptyCatch")
+    @PolicyException(
+            rule = "EmptyCatch",
+            reason = "Each task failure is isolated so the serial executor continues draining later queued tasks.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void drain() {
         for (; ; ) {
             final Runnable task;
-            synchronized (this) {
+            lock.lock();
+            try {
                 task = queue.poll();
                 if (task == null) {
                     scheduled = false;
                     return;
                 }
+            } finally {
+                lock.unlock();
             }
             try {
                 task.run();
-            } catch (Throwable ignored) {
+            } catch (RuntimeException | Error ignored) {
 
             }
         }
@@ -65,7 +88,7 @@ public final class SerialExecutor implements Executor {
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("실행기가 확인 작업을 받지 않는다", e);
         }
-        if (ranOn.get() == caller) {
+        if (caller.equals(ranOn.get())) {
             throw new IllegalArgumentException("호출 스레드에서 바로 실행하는 실행기는 지원하지 않는다");
         }
     }

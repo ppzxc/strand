@@ -1,0 +1,110 @@
+import groovy.xml.XmlSlurper
+import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.gradle.api.plugins.quality.Pmd
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileCollection
+import org.gradle.api.file.FileTreeElement
+import org.gradle.api.provider.MapProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.specs.Spec
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.util.PatternSet
+
+apply plugin: 'pmd'
+
+def pmdVersion = extensions.getByType(VersionCatalogsExtension).named('libs').findVersion('pmd').get().requiredVersion
+
+pmd {
+  toolVersion = pmdVersion
+  rulesMinimumPriority = 5
+  ruleSets = []
+  ruleSetFiles = files(new File(buildscript.sourceFile.parentFile, 'pmd-java.xml'))
+  ignoreFailures = true
+}
+
+final class UnmanagedJavaSource implements Spec<FileTreeElement>, Serializable {
+  private final File sourceRoot
+  private final File buildDirectory
+
+  UnmanagedJavaSource(File sourceRoot, File buildDirectory) {
+    this.sourceRoot = sourceRoot.canonicalFile
+    this.buildDirectory = buildDirectory.canonicalFile
+  }
+
+  @Override
+  boolean isSatisfiedBy(FileTreeElement entry) {
+    def path = entry.file.canonicalFile.toPath()
+    def root = sourceRoot.toPath()
+    return !path.startsWith(root) || path.startsWith(buildDirectory.toPath()) ||
+        root.relativize(path).iterator().any { it.toString() in ['build', 'generated', 'vendor', 'third-party', 'third_party'] }
+  }
+}
+
+abstract class VerifyPmdReports extends DefaultTask {
+  @Input abstract Property<String> getEngineVersion()
+  @Internal abstract MapProperty<String, FileCollection> getJavaSources()
+  @Internal abstract DirectoryProperty getReportDirectory()
+
+  @TaskAction
+  void verifyReports() {
+    javaSources.get().each { name, sources ->
+      if (!sources.empty) {
+        File report = reportDirectory.file("${name}.xml").get().asFile
+        if (!report.isFile()) {
+          throw new GradleException("Missing PMD report: ${report}")
+        }
+        def xml = new XmlSlurper().parse(report)
+        if (xml.name() != 'pmd' || xml.@version.text() != engineVersion.get()) {
+          throw new GradleException("Invalid PMD ${engineVersion.get()} report: ${report}")
+        }
+        def errors = xml.error.collect { "${it.@filename}: ${it.@msg}" } +
+            xml.configerror.collect { "${it.@rule}: ${it.@msg}" }
+        if (!errors.empty) {
+          throw new GradleException("PMD analysis failed in ${report}:\n${errors.join('\n')}")
+        }
+        logger.lifecycle("PMD ${path} ${name}: ${sources.files.size()} Java files, ${xml.file.violation.size()} violations")
+      }
+    }
+  }
+}
+
+def verifyPmdReports = tasks.register('verifyPmdReports', VerifyPmdReports) {
+  group = 'verification'
+  description = 'Verifies that PMD has reported on each nonempty Java source set.'
+  engineVersion = pmdVersion
+  reportDirectory = layout.buildDirectory.dir('reports/pmd')
+}
+
+def checkout = buildscript.sourceFile.parentFile.parentFile.parentFile.canonicalFile
+def sourceRoot = projectDir.canonicalFile.toPath().startsWith(checkout.toPath()) ? checkout : projectDir
+def unmanagedSources = new PatternSet().exclude(new UnmanagedJavaSource(sourceRoot, layout.buildDirectory.get().asFile))
+
+sourceSets.configureEach { sourceSet ->
+  def sourceName = sourceSet.name
+  def sources = sourceSet.allJava.matching(unmanagedSources)
+  def report = layout.buildDirectory.file("reports/pmd/${sourceName}.xml")
+  def pmdTask = tasks.named(sourceSet.getTaskName('pmd', null), Pmd) {
+    setSource(sources)
+    inputs.file(new File(buildscript.sourceFile.parentFile, 'pmd-java.xml'))
+    if (sourceName in ['test', 'testFixtures']) {
+      ruleSetFiles = files(new File(buildscript.sourceFile.parentFile, 'pmd-java-test.xml'))
+    } else if (sourceName == 'jmh') {
+      ruleSetFiles = files(new File(buildscript.sourceFile.parentFile, 'pmd-java-jmh.xml'))
+    }
+    reports {
+      xml.required = true
+      xml.outputLocation = report
+      html.required = false
+    }
+  }
+  verifyPmdReports.configure {
+    dependsOn(pmdTask)
+    javaSources.put(sourceName, sources)
+  }
+}
+
+tasks.named('check') {
+  dependsOn(verifyPmdReports)
+}

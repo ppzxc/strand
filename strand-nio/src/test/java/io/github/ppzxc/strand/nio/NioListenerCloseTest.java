@@ -4,10 +4,14 @@ import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
+import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.StandardSocketOptions;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
@@ -17,32 +21,39 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
+@SuppressWarnings({"PMD.UnnecessaryModifier"})
+@PolicyException(
+        rule = "PMD.UnnecessaryModifier",
+        reason =
+                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class NioListenerCloseTest {
-
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    private final List<Runnable> closeables = new CopyOnWriteArrayList<>();
 
     @AfterEach
-    void cleanUp() throws Exception {
-        for (final AutoCloseable closeable : closeables) {
-            closeable.close();
+    void cleanUp() throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        for (final Runnable closeable : closeables) {
+            closeable.run();
         }
     }
 
-    private AppFixture track(final AppFixture fixture) {
-        closeables.add(fixture);
-        return fixture;
-    }
-
-    private NioStrandServer.Builder acceptingServer(final AppFixture fixture) {
+    private static NioStrandServer.Builder acceptingServer(final AppFixture fixture) {
         return fixture.serverBuilder().authenticate(c -> AuthenticationResult.accepted("p"));
     }
 
-    private Listener listen(final NioStrandServer server) throws Exception {
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+    private Listener listen(final NioStrandServer server)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Listener listener = AppFixtureSupport.get(server.listen(AppFixtureSupport.anyLoopback()));
         closeables.add(listener::close);
         return listener;
     }
@@ -52,134 +63,167 @@ class NioListenerCloseTest {
     }
 
     @Test
-    void closedIsNotDoneBeforeCloseAndCompletesAfterTheListeningSocketIsReleased() throws Exception {
-        final AppFixture fixture = track(AppFixture.plain());
-        final Listener listener =
-                listen(acceptingServer(fixture).handler(r -> {}).build());
-        final int port = ((InetSocketAddress) listener.localAddress()).getPort();
+    void closedIsNotDoneBeforeCloseAndCompletesAfterTheListeningSocketIsReleased()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+            final Listener listener =
+                    listen(acceptingServer(fixture).handler(r -> {}).build());
+            final int port = ((InetSocketAddress) listener.localAddress()).getPort();
 
-        assertThat(listener.closed().toCompletableFuture().isDone()).isFalse();
-        listener.close();
-        AppFixture.get(listener.closed());
+            softly.assertThat(listener.closed().toCompletableFuture().isDone()).isFalse();
+            listener.close();
+            AppFixtureSupport.get(listener.closed());
 
-        try (ServerSocketChannel again = ServerSocketChannel.open()) {
-            again.setOption(java.net.StandardSocketOptions.SO_REUSEADDR, true);
-            again.bind(new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), port));
-            assertThat(again.isOpen()).isTrue();
+            try (ServerSocketChannel again = ServerSocketChannel.open()) {
+                again.setOption(StandardSocketOptions.SO_REUSEADDR, true);
+                again.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
+                softly.assertThat(again.isOpen()).isTrue();
+            }
+            softly.assertAll();
         }
     }
 
     @Test
-    void closeIsIdempotentAndClosedKeepsTheSameCompletion() throws Exception {
-        final AppFixture fixture = track(AppFixture.plain());
-        final Listener listener =
-                listen(acceptingServer(fixture).handler(r -> {}).build());
+    void closeIsIdempotentAndClosedKeepsTheSameCompletion()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+            final Listener listener =
+                    listen(acceptingServer(fixture).handler(r -> {}).build());
 
-        listener.close();
-        listener.close();
-        AppFixture.get(listener.closed());
-        listener.close();
+            listener.close();
+            listener.close();
+            AppFixtureSupport.get(listener.closed());
+            listener.close();
 
-        assertThat(listener.closed().toCompletableFuture().isDone()).isTrue();
+            assertThat(listener.closed().toCompletableFuture().isDone()).isTrue();
+        }
     }
 
     @Test
-    void registeredActiveConnectionsSurviveListenerCloseAndClosedDoesNotWaitForThem() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
-        final Listener listener = listen(acceptingServer(server)
-                .handler(request -> request.respond(Status.OK, bytes("still")))
-                .build());
-        final NioStrandClient client = clientFixture.clientBuilder().build();
-        final NioStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        closeables.add(connection::abort);
+    void registeredActiveConnectionsSurviveListenerCloseAndClosedDoesNotWaitForThem()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        try (final AppFixture server = AppFixtureFactory.plain()) {
+            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+                final Listener listener = listen(acceptingServer(server)
+                        .handler(request -> request.respond(Status.OK, bytes("still")))
+                        .build());
+                final NioStrandClient client = clientFixture.clientBuilder().build();
+                final NioStrandConnection connection =
+                        AppFixtureSupport.get(client.connect(AppFixtureSupport.loopback(listener)));
+                closeables.add(connection::abort);
 
-        listener.close();
-        AppFixture.get(listener.closed());
+                listener.close();
+                AppFixtureSupport.get(listener.closed());
 
-        assertThat(connection.closed().isDone()).isFalse();
-        final RequestResult result = clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("q")));
-        assertThat(result.status()).isEqualTo(Status.OK);
-        assertThat(new String(result.payload(), StandardCharsets.UTF_8)).isEqualTo("still");
+                softly.assertThat(connection.closed().isDone()).isFalse();
+                final RequestResult result = clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("q")));
+                softly.assertThat(result.status()).isEqualTo(Status.OK);
+                softly.assertThat(new String(result.payload(), StandardCharsets.UTF_8))
+                        .isEqualTo("still");
+                softly.assertAll();
+            }
+        }
     }
 
     @Test
-    void aConnectionStillPreparingWhenTheListenerClosesIsKept() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
-        final CountDownLatch authStarted = new CountDownLatch(1);
-        final CompletableFuture<Void> finishAuth = new CompletableFuture<>();
-        final Listener listener = listen(server.serverBuilder()
-                .authenticate(c -> {
-                    authStarted.countDown();
-                    finishAuth.get(30, TimeUnit.SECONDS);
-                    return AuthenticationResult.accepted("p");
-                })
-                .handler(r -> {})
-                .build());
-        final NioStrandClient client = clientFixture.clientBuilder().build();
-        final CompletableFuture<NioStrandConnection> connecting =
-                client.connect(AppFixture.loopback(listener)).toCompletableFuture();
-        assertThat(authStarted.await(15, TimeUnit.SECONDS)).isTrue();
+    void aConnectionStillPreparingWhenTheListenerClosesIsKept()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        try (final AppFixture server = AppFixtureFactory.plain()) {
+            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+                final CountDownLatch authStarted = new CountDownLatch(1);
+                final CompletableFuture<@Nullable Void> finishAuth = new CompletableFuture<>();
+                final Listener listener = listen(server.serverBuilder()
+                        .authenticate(c -> {
+                            authStarted.countDown();
+                            finishAuth.get(30, TimeUnit.SECONDS);
+                            return AuthenticationResult.accepted("p");
+                        })
+                        .handler(r -> {})
+                        .build());
+                final NioStrandClient client = clientFixture.clientBuilder().build();
+                final CompletableFuture<NioStrandConnection> connecting =
+                        client.connect(AppFixtureSupport.loopback(listener)).toCompletableFuture();
+                if (!authStarted.await(15, TimeUnit.SECONDS)) {
+                    throw new AssertionError("authentication did not start");
+                }
 
-        listener.close();
-        AppFixture.get(listener.closed());
-        assertThat(connecting.isDone()).isFalse();
-        finishAuth.complete(null);
+                listener.close();
+                AppFixtureSupport.get(listener.closed());
+                softly.assertThat(connecting.isDone()).isFalse();
+                finishAuth.complete(null);
 
-        final NioStrandConnection connection = connecting.get(15, TimeUnit.SECONDS);
-        closeables.add(connection::abort);
-        assertThat(connection.closed().isDone()).isFalse();
+                final NioStrandConnection connection = connecting.get(15, TimeUnit.SECONDS);
+                closeables.add(connection::abort);
+                softly.assertThat(connection.closed().isDone()).isFalse();
+                softly.assertAll();
+            }
+        }
     }
 
     @Test
-    void aNewConnectionAfterCloseIsNotAccepted() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
-        final Listener listener =
-                listen(acceptingServer(server).handler(r -> {}).build());
-        listener.close();
-        AppFixture.get(listener.closed());
-        final NioStrandClient client = clientFixture.clientBuilder().build();
+    void aNewConnectionAfterCloseIsNotAccepted()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        try (final AppFixture server = AppFixtureFactory.plain()) {
+            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+                final Listener listener =
+                        listen(acceptingServer(server).handler(r -> {}).build());
+                listener.close();
+                AppFixtureSupport.get(listener.closed());
+                final NioStrandClient client = clientFixture.clientBuilder().build();
 
-        assertThatThrownBy(() -> AppFixture.get(client.connect(AppFixture.loopback(listener))))
-                .isInstanceOf(ExecutionException.class)
-                .hasCauseInstanceOf(PreparationFailedException.class);
+                assertThatThrownBy(() -> AppFixtureSupport.get(client.connect(AppFixtureSupport.loopback(listener))))
+                        .isInstanceOf(ExecutionException.class)
+                        .hasCauseInstanceOf(PreparationFailedException.class);
+            }
+        }
     }
 
     @Test
-    void closedWaitsForTheRacingAcceptedSocketToBeCleanedUp() throws Exception {
-        final AppFixture fixture = track(AppFixture.plain());
-        final CountDownLatch inAdmit = new CountDownLatch(1);
-        final CountDownLatch finishAdmit = new CountDownLatch(1);
-        final AtomicBoolean admitTimedOut = new AtomicBoolean();
-        final ServerSocketChannel server = ServerSocketChannel.open();
-        closeables.add(server::close);
-        server.bind(AppFixture.anyLoopback());
-        final Listener listener = new Listener(
-                server,
-                server.getLocalAddress(),
-                accepted -> {
-                    inAdmit.countDown();
-                    try {
-                        admitTimedOut.set(!finishAdmit.await(30, TimeUnit.SECONDS));
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
+    void closedWaitsForTheRacingAcceptedSocketToBeCleanedUp()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+            final CountDownLatch inAdmit = new CountDownLatch(1);
+            final CountDownLatch finishAdmit = new CountDownLatch(1);
+            final AtomicBoolean admitTimedOut = new AtomicBoolean();
+            try (final ServerSocketChannel server = ServerSocketChannel.open()) {
+                server.bind(AppFixtureSupport.anyLoopback());
+                final Listener listener = new Listener(
+                        server,
+                        server.getLocalAddress(),
+                        accepted -> {
+                            inAdmit.countDown();
+                            try {
+                                admitTimedOut.set(!finishAdmit.await(30, TimeUnit.SECONDS));
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                            PassageFactory.closeQuietly(accepted);
+                        },
+                        fixture.executor,
+                        TimeUnit.SECONDS.toNanos(5));
+                closeables.add(listener::close);
+                try (final SocketChannel client = SocketChannel.open(server.getLocalAddress())) {
+                    if (!client.isConnected()) {
+                        throw new AssertionError("client did not connect");
                     }
-                    PassageFactory.closeQuietly(accepted);
-                },
-                fixture.executor,
-                TimeUnit.SECONDS.toNanos(5));
-        closeables.add(listener::close);
-        final SocketChannel client = SocketChannel.open(server.getLocalAddress());
-        closeables.add(client::close);
-        assertThat(inAdmit.await(15, TimeUnit.SECONDS)).isTrue();
+                    if (!inAdmit.await(15, TimeUnit.SECONDS)) {
+                        throw new AssertionError("listener did not admit the connection");
+                    }
 
-        listener.close();
+                    listener.close();
 
-        assertThat(listener.closed().toCompletableFuture().isDone()).isFalse();
-        finishAdmit.countDown();
-        AppFixture.get(listener.closed());
-        assertThat(admitTimedOut.get()).isFalse();
+                    softly.assertThat(listener.closed().toCompletableFuture().isDone())
+                            .isFalse();
+                    finishAdmit.countDown();
+                    AppFixtureSupport.get(listener.closed());
+                    softly.assertThat(admitTimedOut.get()).isFalse();
+                    softly.assertAll();
+                }
+            }
+        }
     }
 }

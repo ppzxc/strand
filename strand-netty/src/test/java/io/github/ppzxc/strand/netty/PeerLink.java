@@ -10,6 +10,7 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 
@@ -17,8 +18,8 @@ import org.jspecify.annotations.NullMarked;
 final class PeerLink implements AutoCloseable {
     private final Endpoint peer;
     private final Socket socket;
-    private final List<Event> events = new ArrayList<>();
-    private volatile boolean ended;
+    private final List<Event> receivedEvents = new ArrayList<>();
+    private final AtomicBoolean connectionEnded = new AtomicBoolean();
 
     PeerLink(final Endpoint peer, final Socket socket) {
         this.peer = peer;
@@ -31,22 +32,22 @@ final class PeerLink implements AutoCloseable {
     private void readLoop() {
         final byte[] buffer = new byte[16 * 1024];
         try {
-            final InputStream in = socket.getInputStream();
+            final InputStream input = socket.getInputStream();
             for (; ; ) {
-                final int count = in.read(buffer);
+                final int count = input.read(buffer);
                 if (count < 0) {
-                    ended = true;
+                    connectionEnded.set(true);
                     return;
                 }
                 final byte[] chunk = new byte[count];
                 System.arraycopy(buffer, 0, chunk, 0, count);
                 synchronized (this) {
-                    events.addAll(EndpointFeed.receive(peer, chunk));
+                    appendEvents(EndpointFeed.receive(peer, chunk));
                     flush();
                 }
             }
         } catch (IOException e) {
-            ended = true;
+            connectionEnded.set(true);
         }
     }
 
@@ -62,7 +63,7 @@ final class PeerLink implements AutoCloseable {
             collected.write(output.bytes(), 0, output.length());
             peer.outputProgress(output.id(), output.length());
         }
-        events.addAll(EndpointFeed.drain(peer));
+        appendEvents(EndpointFeed.drain(peer));
         return collected.toByteArray();
     }
 
@@ -81,41 +82,53 @@ final class PeerLink implements AutoCloseable {
             }
             out.flush();
         } catch (IOException e) {
-            ended = true;
+            connectionEnded.set(true);
         }
-        events.addAll(EndpointFeed.drain(peer));
+        appendEvents(EndpointFeed.drain(peer));
+    }
+
+    private void appendEvents(final List<Event> received) {
+        synchronized (receivedEvents) {
+            receivedEvents.addAll(received);
+        }
     }
 
     synchronized List<Event> events() {
-        return new ArrayList<>(events);
+        synchronized (receivedEvents) {
+            return new ArrayList<>(receivedEvents);
+        }
     }
 
     synchronized List<Long> requestStreams() {
         final List<Long> streams = new ArrayList<>();
-        events.stream()
-                .filter(event -> event.kind() == Event.Kind.REQUEST_RECEIVED)
-                .forEach(event -> streams.add(event.streamId()));
+        synchronized (receivedEvents) {
+            receivedEvents.stream()
+                    .filter(event -> event.kind() == Event.Kind.REQUEST_RECEIVED)
+                    .forEach(event -> streams.add(event.streamId()));
+        }
         return streams;
     }
 
     synchronized List<long[]> resets() {
         final List<long[]> resets = new ArrayList<>();
-        events.stream()
-                .filter(event -> event.kind() == Event.Kind.REQUEST_RESET)
-                .forEach(event -> resets.add(
-                        new long[] {event.streamId(), event.resetErrorCode().getAsLong()}));
+        synchronized (receivedEvents) {
+            receivedEvents.stream()
+                    .filter(event -> event.kind() == Event.Kind.REQUEST_RESET)
+                    .forEach(event -> resets.add(
+                            new long[] {event.streamId(), event.resetErrorCode().getAsLong()}));
+        }
         return resets;
     }
 
     boolean ended() {
-        return ended;
+        return connectionEnded.get();
     }
 
     void disconnect() {
         try {
             socket.close();
         } catch (IOException e) {
-            ended = true;
+            connectionEnded.set(true);
         }
     }
 

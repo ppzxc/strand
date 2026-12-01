@@ -27,7 +27,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class NettyMessageWireHarness implements Transmission {
     private static final int RECEIVE_LIMIT = 1 << 26;
 
@@ -35,7 +38,7 @@ final class NettyMessageWireHarness implements Transmission {
         @Override
         public List<String> unsupportedSetup(final JsonObject setup) {
             final boolean webSocket = setup.has("transport")
-                    && VectorSchema.WEBSOCKET.equals(setup.get("transport").getAsString());
+                    && Objects.equals(setup.get("transport").getAsString(), VectorSchema.WEBSOCKET);
             return webSocket ? Collections.<String>emptyList() : Collections.singletonList("setup.transport");
         }
 
@@ -81,7 +84,7 @@ final class NettyMessageWireHarness implements Transmission {
 
             inbound(
                     driver,
-                    step.get("opcode").getAsString().equals("binary"),
+                    Objects.equals(step.get("opcode").getAsString(), "binary"),
                     Bytes.fromHex(step.get("hex").getAsString()));
             return;
         }
@@ -150,7 +153,7 @@ final class NettyMessageWireHarness implements Transmission {
     private List<byte[]> decodeWire() {
         final List<byte[]> binaries = new ArrayList<>();
         byte[] out = wire.pollWire();
-        while (out != null) {
+        while (out.length > 0) {
             peerDecoder.writeInbound(Unpooled.wrappedBuffer(out));
             Object next = peerDecoder.readInbound();
             while (next != null) {

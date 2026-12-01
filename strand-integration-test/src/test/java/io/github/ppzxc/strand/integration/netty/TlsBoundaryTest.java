@@ -2,11 +2,20 @@ package io.github.ppzxc.strand.integration.netty;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.security.GeneralSecurityException;
+import java.util.Arrays;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class TlsBoundaryTest {
     @Test
-    void reportsPlaintextConsumptionSeparatelyFromActualCiphertextWrite() throws Exception {
+    void reportsPlaintextConsumptionSeparatelyFromActualCiphertextWrite()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final TlsProbe.Result result = TlsProbe.exchange(new byte[] {1, 2, 3, 4});
         assertThat(result.plaintextConsumed).isEqualTo(4);
         assertThat(result.ciphertextWritten).isPositive();
@@ -14,7 +23,8 @@ class TlsBoundaryTest {
     }
 
     @Test
-    void ciphertextSocketProgressCanStopAfterPlaintextConsumption() throws Exception {
+    void ciphertextSocketProgressCanStopAfterPlaintextConsumption()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final int[] observed = TlsProbe.pressure();
         assertThat(observed[0]).isPositive();
         assertThat(observed[1]).isPositive();
@@ -22,7 +32,8 @@ class TlsBoundaryTest {
     }
 
     @Test
-    void ciphertextTravelsThroughTheExperimentalNettyOutboundPath() throws Exception {
+    void ciphertextTravelsThroughTheExperimentalNettyOutboundPath()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final TlsProbe.Result result = TlsProbe.exchangeOutbound(new byte[] {5, 6, 7});
         assertThat(result.plaintextConsumed).isEqualTo(3);
         assertThat(result.ciphertextWritten).isPositive();
@@ -30,7 +41,8 @@ class TlsBoundaryTest {
     }
 
     @Test
-    void nettyOutboundReportsTlsCiphertextBackpressureAfterPlaintextConsumption() throws Exception {
+    void nettyOutboundReportsTlsCiphertextBackpressureAfterPlaintextConsumption()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final int[] observed = TlsProbe.pressureOutbound();
         assertThat(observed[0]).isPositive();
         assertThat(observed[1]).isPositive();
@@ -38,16 +50,17 @@ class TlsBoundaryTest {
     }
 
     @Test
-    void partialPlaintextConsumptionCanFinishRequestBeforeReset() throws Exception {
-        final byte[] request = new byte[32768];
-        java.nio.ByteBuffer.wrap(request)
+    void partialPlaintextConsumptionCanFinishRequestBeforeReset()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final byte[] request = new byte[32_768];
+        ByteBuffer.wrap(request)
                 .putInt(request.length - 4)
                 .putShort((short) 0x0101)
                 .put((byte) 0)
                 .put((byte) 0)
                 .putLong(1)
                 .putInt(0);
-        final byte[] reset = java.nio.ByteBuffer.allocate(24)
+        final byte[] reset = ByteBuffer.allocate(24)
                 .putInt(20)
                 .putShort((short) 4)
                 .put((byte) 0)
@@ -57,18 +70,20 @@ class TlsBoundaryTest {
                 .putInt(4)
                 .array();
         final TlsProbe.Result result = TlsProbe.exchangePartial(request, reset);
-        assertThat(result.plaintextConsumed).isPositive().isLessThan(request.length);
-        final byte[] expected = java.util.Arrays.copyOf(request, request.length + reset.length);
+        assertThat(result.plaintextConsumed > 0).isTrue();
+        assertThat(result.plaintextConsumed).isLessThan(request.length);
+        final byte[] expected = Arrays.copyOf(request, request.length + reset.length);
         System.arraycopy(reset, 0, expected, request.length, reset.length);
         assertThat(result.received).containsExactly(expected);
     }
 
     @Test
-    void plaintextConsumptionPrecedesTlsAndTransportCleanup() throws Exception {
+    void plaintextConsumptionPrecedesTlsAndTransportCleanup()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final TlsProbe.CloseResult result = TlsProbe.exchangeAndClose(new byte[] {9, 8, 7});
         assertThat(result.plaintextConsumed).isEqualTo(3);
-        assertThat(result.tlsOpenAfterConsumption).isTrue();
-        assertThat(result.transportOpenAfterConsumption).isTrue();
+        assertThat(result.tlsOpenAfterRead).isTrue();
+        assertThat(result.transportOpen).isTrue();
         assertThat(result.peerReceived).containsExactly(9, 8, 7);
         assertThat(result.tlsClosed).isTrue();
         assertThat(result.transportClosed).isTrue();

@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import io.github.ppzxc.strand.api.ObservationBudget;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -27,12 +28,20 @@ public final class ConnectionBudgets {
         Resource.TLS_CONTROL_BYTES
     };
 
-    private final OwnerBudgets owner;
+    private final OwnerBudgets ownerBudgets;
+
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "This EnumMap is fully initialized in the constructor and never structurally mutated afterward.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private final Map<Resource, Budget> budgets = new EnumMap<>(Resource.class);
+
     private final ObservationBudget observations;
 
     ConnectionBudgets(final OwnerBudgets owner, final ResourceLimits limits) {
-        this.owner = owner;
+        this.ownerBudgets = owner;
         for (final Resource resource : SHARED) {
             budgets.put(resource, new Budget(resource, limits.perConnection().get(resource)));
         }
@@ -40,19 +49,26 @@ public final class ConnectionBudgets {
     }
 
     public boolean tryReserve(final Resource resource, final long amount) {
-        if (!budget(resource).tryAcquire(amount)) {
-            return false;
+        final Budget connection = budget(resource);
+        final boolean connAcquired = connection.tryAcquire(amount);
+        final boolean ownerAcquired = connAcquired && ownerBudgets.tryReserve(resource, amount);
+        if (connAcquired && !ownerAcquired) {
+            connection.release(amount);
         }
-        if (owner.tryReserve(resource, amount)) {
-            return true;
-        }
-        budget(resource).release(amount);
-        return false;
+        return ownerAcquired;
     }
 
     public void release(final Resource resource, final long amount) {
-        owner.release(resource, amount);
+        ownerBudgets.release(resource, amount);
         budget(resource).release(amount);
+    }
+
+    public boolean tryReserveOwner(final Resource resource, final long amount) {
+        return ownerBudgets.tryReserve(resource, amount);
+    }
+
+    public void releaseOwner(final Resource resource, final long amount) {
+        ownerBudgets.release(resource, amount);
     }
 
     public ResourceUsage usage(final Resource resource) {
@@ -73,7 +89,11 @@ public final class ConnectionBudgets {
         return observations;
     }
 
+    public ObservationBudget ownerObservationBudget() {
+        return ownerBudgets.observationBudget();
+    }
+
     public OwnerBudgets owner() {
-        return owner;
+        return ownerBudgets;
     }
 }

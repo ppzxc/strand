@@ -83,7 +83,7 @@
             <arg>-Xlint:all</arg>
             <arg>-Xmaxwarns</arg>
             <arg>0</arg>
-            <arg>-Xplugin:ErrorProne @../../build-logic/src/main/resources/errorprone/collection.cfg</arg>
+            <arg>-Xplugin:ErrorProne @../../config/errorprone/collection.cfg</arg>
           </compilerArgs>
           <annotationProcessorPaths>
             <path>

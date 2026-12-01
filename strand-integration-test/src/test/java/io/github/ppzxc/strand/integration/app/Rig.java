@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
 import java.net.InetAddress;
@@ -7,45 +8,62 @@ import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 abstract class Rig implements AutoCloseable {
     static final int TYPE = 0x0100;
     static final long WAIT_SECONDS = 15;
 
+    final Spec spec;
+    final ExecutorService pool;
+    final ToggleExecutor executor;
+
     static final class ServerSetup {
-        App.AuthCheck auth = mechanism -> "peer";
+        App.AuthCheck authCheck = mechanism -> "peer";
         OptionalLong lifetime = OptionalLong.empty();
-        App.Factory factory;
-        App.Handler handler = request -> {};
+
+        App.@Nullable Factory handlerFactory;
+
+        App.Handler requestHandler = request -> {};
         Duration grace = Duration.ofSeconds(1);
         Duration deadline = Duration.ofSeconds(5);
 
+        @CanIgnoreReturnValue
         ServerSetup auth(final App.AuthCheck value) {
-            this.auth = value;
+            this.authCheck = value;
             return this;
         }
 
+        @CanIgnoreReturnValue
         ServerSetup credentialLifetime(final long seconds) {
             this.lifetime = OptionalLong.of(seconds);
             return this;
         }
 
+        @CanIgnoreReturnValue
         ServerSetup factory(final App.Factory value) {
-            this.factory = value;
+            this.handlerFactory = value;
             return this;
         }
 
+        @CanIgnoreReturnValue
         ServerSetup handler(final App.Handler value) {
-            this.handler = value;
+            this.requestHandler = value;
             return this;
         }
 
+        @CanIgnoreReturnValue
         ServerSetup shutdown(final Duration graceValue, final Duration deadlineValue) {
             this.grace = graceValue;
             this.deadline = deadlineValue;
@@ -54,30 +72,38 @@ abstract class Rig implements AutoCloseable {
     }
 
     static final class ClientSetup {
-        App.Handler handler = request -> {};
+        App.Handler requestHandler = request -> {};
         Duration grace = Duration.ofSeconds(1);
         Duration deadline = Duration.ofSeconds(5);
 
+        @Nullable
         Duration idlePingInterval;
-        Duration ackTimeout;
-        long writeQueueBytes;
 
+        @Nullable
+        Duration ackTimeout;
+
+        long queueLimitBytes;
+
+        @CanIgnoreReturnValue
         ClientSetup liveness(final Duration idle, final Duration ack) {
             this.idlePingInterval = idle;
             this.ackTimeout = ack;
             return this;
         }
 
+        @CanIgnoreReturnValue
         ClientSetup writeQueueBytes(final long value) {
-            this.writeQueueBytes = value;
+            this.queueLimitBytes = value;
             return this;
         }
 
+        @CanIgnoreReturnValue
         ClientSetup handler(final App.Handler value) {
-            this.handler = value;
+            this.requestHandler = value;
             return this;
         }
 
+        @CanIgnoreReturnValue
         ClientSetup shutdown(final Duration graceValue, final Duration deadlineValue) {
             this.grace = graceValue;
             this.deadline = deadlineValue;
@@ -85,13 +111,7 @@ abstract class Rig implements AutoCloseable {
         }
     }
 
-    final boolean tls;
-    final Spec spec;
-    final ExecutorService pool;
-    final ToggleExecutor executor;
-
-    Rig(final boolean tls, final Spec spec) {
-        this.tls = tls;
+    Rig(final Spec spec) {
         this.spec = spec;
         final AtomicInteger count = new AtomicInteger();
         final ThreadFactory factory = task -> {
@@ -107,35 +127,70 @@ abstract class Rig implements AutoCloseable {
 
     abstract App.Server server(ServerSetup setup);
 
-    abstract App.Client client(ClientSetup setup);
-
     final App.Server server() {
         return server(new ServerSetup());
     }
 
+    abstract App.Client client(ClientSetup setup);
+
     final App.Client client() {
         return client(new ClientSetup());
+    }
+
+    final void stallAppExecutor() {
+        executor.stalled(true);
+    }
+
+    final void releaseStalledAppExecutor() {
+        executor.releaseStalled();
+    }
+
+    final void rejectAppExecutor() {
+        executor.rejecting(true);
     }
 
     static InetSocketAddress anyLoopback() {
         return new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
     }
 
-    static <T> T get(final CompletableFuture<T> future) throws Exception {
-        return future.get(WAIT_SECONDS, TimeUnit.SECONDS);
+    static <T> T get(final CompletableFuture<T> future) {
+        return get(future, WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
-    <T> T result(final Result<T> result) throws Exception {
-        return result.toCompletionStage(pool).toCompletableFuture().get(WAIT_SECONDS, TimeUnit.SECONDS);
+    static <T> T get(final Future<T> future, final long timeout, final TimeUnit unit) {
+        try {
+            return future.get(timeout, unit);
+        } catch (final InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("future wait was interrupted", failure);
+        } catch (final ExecutionException | TimeoutException failure) {
+            throw new AssertionError("future did not complete successfully", failure);
+        }
     }
 
-    static void awaitTrue(final BooleanSupplier condition) throws Exception {
+    <T> T result(final Result<T> result) {
+        try {
+            return result.toCompletionStage(pool).toCompletableFuture().get(WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (final InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("result wait was interrupted", failure);
+        } catch (final ExecutionException | TimeoutException failure) {
+            throw new AssertionError("result did not complete successfully", failure);
+        }
+    }
+
+    static void awaitTrue(final BooleanSupplier condition) {
         final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
             }
-            Thread.sleep(5);
+            try {
+                Thread.sleep(5);
+            } catch (final InterruptedException failure) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("condition wait was interrupted", failure);
+            }
         }
     }
 

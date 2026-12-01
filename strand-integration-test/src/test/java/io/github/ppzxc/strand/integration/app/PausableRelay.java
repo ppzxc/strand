@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -9,12 +10,19 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class PausableRelay implements AutoCloseable {
+    private static final Logger LOGGER = Logger.getLogger(PausableRelay.class.getName());
+
     private final ServerSocket server;
     private final InetSocketAddress target;
     private final List<Socket> sockets = new CopyOnWriteArrayList<>();
-    private volatile boolean paused;
+    private final AtomicBoolean paused = new AtomicBoolean();
 
     PausableRelay(final InetSocketAddress target) throws IOException {
         this.target = target;
@@ -31,7 +39,7 @@ final class PausableRelay implements AutoCloseable {
     }
 
     void pauseClientToServer() {
-        paused = true;
+        paused.set(true);
     }
 
     private enum Direction {
@@ -45,6 +53,12 @@ final class PausableRelay implements AutoCloseable {
         }
     }
 
+    @SuppressWarnings("PMD.CloseResource")
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason = "Accepted and upstream sockets transfer to pump threads and stay tracked for relay shutdown.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void acceptLoop() {
         try {
             while (!server.isClosed()) {
@@ -56,33 +70,40 @@ final class PausableRelay implements AutoCloseable {
                 pump(Direction.SERVER_TO_CLIENT, upstream, client);
             }
         } catch (IOException closed) {
-
+            LOGGER.log(Level.FINE, "relay accept loop stopped", closed);
         }
     }
 
-    private void pump(final Direction direction, final Socket from, final Socket to) {
+    @SuppressWarnings("TryWithResourcesVariable")
+    @PolicyException(
+            rule = "TryWithResourcesVariable",
+            reason =
+                    "Java 8 requires declared try-with-resources variables; Error Prone's reference form requires Java 9.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private void pump(final Direction direction, final Socket from, final Socket destinationSocket) {
         final Thread thread = new Thread(
                 () -> {
                     final byte[] buffer = new byte[2048];
-                    try {
-                        final InputStream in = from.getInputStream();
-                        final OutputStream out = to.getOutputStream();
+                    try (Socket source = from;
+                            Socket target = destinationSocket) {
+                        final InputStream input = source.getInputStream();
+                        final OutputStream out = target.getOutputStream();
                         while (true) {
-                            while (direction == Direction.CLIENT_TO_SERVER && paused) {
+                            while (direction == Direction.CLIENT_TO_SERVER && paused.get()) {
                                 Thread.sleep(5);
                             }
-                            final int read = in.read(buffer);
+                            final int read = input.read(buffer);
                             if (read < 0) {
                                 break;
                             }
                             out.write(buffer, 0, read);
                             out.flush();
                         }
-                    } catch (IOException | InterruptedException ended) {
-
-                    } finally {
-                        closeQuietly(from);
-                        closeQuietly(to);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    } catch (IOException ended) {
+                        LOGGER.log(Level.FINE, "relay pump stopped", ended);
                     }
                 },
                 direction.threadName);
@@ -94,10 +115,16 @@ final class PausableRelay implements AutoCloseable {
         try {
             socket.close();
         } catch (IOException ignored) {
-
+            LOGGER.log(Level.FINE, "relay socket was already closed", ignored);
         }
     }
 
+    @SuppressWarnings("PMD.CloseResource")
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason = "This method closes every tracked socket and tolerates sockets already closed by pump threads.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     @Override
     public void close() throws IOException {
         server.close();

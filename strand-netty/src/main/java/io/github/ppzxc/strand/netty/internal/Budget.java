@@ -7,7 +7,7 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class Budget {
-    private final Resource resource;
+    private final Resource resourceValue;
     private final long limit;
     private long current;
     private long highWater;
@@ -20,28 +20,28 @@ final class Budget {
         if (limit < 0 || (limit == 0 && !tls)) {
             throw new IllegalArgumentException(resource + " 한도는 양수여야 한다: " + limit);
         }
-        this.resource = Objects.requireNonNull(resource);
+        this.resourceValue = Objects.requireNonNull(resource);
         this.limit = limit;
     }
 
     Resource resource() {
-        return resource;
+        return resourceValue;
     }
 
     synchronized boolean tryAcquire(final long amount) {
         if (amount < 0) {
             throw new IllegalArgumentException("예약량은 음수일 수 없다: " + amount);
         }
-        if (amount == 0) {
-            return true;
+        final boolean acquired = amount == 0 || amount <= limit - current;
+        if (amount > 0) {
+            if (acquired) {
+                current += amount;
+                highWater = Math.max(highWater, current);
+            } else {
+                rejections++;
+            }
         }
-        if (amount > limit - current) {
-            rejections++;
-            return false;
-        }
-        current += amount;
-        highWater = Math.max(highWater, current);
-        return true;
+        return acquired;
     }
 
     synchronized void release(final long amount) {
@@ -49,12 +49,12 @@ final class Budget {
             throw new IllegalArgumentException("반환량은 음수일 수 없다: " + amount);
         }
         if (amount > current) {
-            throw new IllegalStateException(resource + " 예약보다 많이 반환했다: " + amount + " > " + current);
+            throw new IllegalStateException(resourceValue + " 예약보다 많이 반환했다: " + amount + " > " + current);
         }
         current -= amount;
     }
 
     synchronized ResourceUsage usage() {
-        return ResourceUsage.of(resource, limit, current, highWater, rejections);
+        return ResourceUsage.of(resourceValue, limit, current, highWater, rejections);
     }
 }

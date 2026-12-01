@@ -14,11 +14,11 @@ final class PreparationBytes {
     }
 
     synchronized boolean tryReserve(final long bytes) {
-        if (!budgets.tryReserve(Resource.PREPARATION_BYTES, bytes)) {
-            return false;
+        final boolean reserved = budgets.tryReserve(Resource.PREPARATION_BYTES, bytes);
+        if (reserved) {
+            held += bytes;
         }
-        held += bytes;
-        return true;
+        return reserved;
     }
 
     synchronized void release(final long bytes) {

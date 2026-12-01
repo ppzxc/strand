@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -13,13 +14,15 @@ class OutboundMessageLengthTest {
 
     @Test
     void lengthIsTheNumberOfBytesTheMessageCarries() {
+        final SoftAssertions softly = new SoftAssertions();
         final List<OutboundMessage> messages = Drive.drainMessages(Endpoint.client(EndpointConfig.defaults()));
 
-        assertThat(messages.get(0).length()).isEqualTo(PREFACE_BYTES);
+        softly.assertThat(messages.get(0).length()).isEqualTo(PREFACE_BYTES);
         for (final OutboundMessage message : messages) {
-            assertThat(message.length()).isEqualTo(message.bytes().length);
+            softly.assertThat(message.length()).isEqualTo(message.bytes().length);
         }
-        assertThat(messages.get(1).length()).isGreaterThan(PREFACE_BYTES);
+        softly.assertThat(messages.get(1).length()).isGreaterThan(PREFACE_BYTES);
+        softly.assertAll();
     }
 
     @Test

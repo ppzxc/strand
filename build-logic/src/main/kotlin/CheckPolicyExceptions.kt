@@ -58,7 +58,7 @@ abstract class CheckPolicyExceptions : DefaultTask() {
     val classDirectories = productionClassFiles.files.filter { it.exists() }.map { it.toPath() }
     if (classDirectories.isNotEmpty()) {
       val classes = ClassFileImporter().importPaths(classDirectories)
-      PolicyExceptionArchRule.check(classes, java.time.LocalDate.now(java.time.ZoneOffset.UTC))
+      PolicyExceptionArchRule.rule(java.time.LocalDate.now(java.time.ZoneOffset.UTC)).check(classes)
     }
   }
 }

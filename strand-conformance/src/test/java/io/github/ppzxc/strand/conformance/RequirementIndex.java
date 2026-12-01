@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.conformance;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -13,106 +14,21 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
+@SuppressWarnings("PMD.LawOfDemeter")
+@PolicyException(
+        rule = "PMD.LawOfDemeter",
+        reason =
+                "This test-only parser traverses its private scan records within one implementation; no product boundary is crossed.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class RequirementIndex {
-
-    enum Keyword {
-        MUST("MUST", true),
-        MUST_NOT("MUST NOT", true),
-        SHOULD("SHOULD", false),
-        SHOULD_NOT("SHOULD NOT", false);
-
-        private final String text;
-        private final boolean mandatory;
-
-        Keyword(final String text, final boolean mandatory) {
-            this.text = text;
-            this.mandatory = mandatory;
-        }
-
-        boolean mandatory() {
-            return mandatory;
-        }
-
-        static Keyword of(final String text) {
-            for (final Keyword keyword : values()) {
-                if (keyword.text.equals(text)) {
-                    return keyword;
-                }
-            }
-            throw new IllegalArgumentException(text);
-        }
-    }
-
-    enum ProblemKind {
-        ANCHORLESS_KEYWORD,
-
-        ANCHORLESS_ITEM,
-
-        ORPHAN_ANCHOR,
-
-        KEYWORD_OUTSIDE_PARENTHESIS,
-        DUPLICATE_ANCHOR,
-
-        INVALID_ANCHOR,
-
-        EMPTY_ENUMERATION
-    }
-
-    static final class Requirement {
-        private final String id;
-        private final String section;
-        private final Keyword keyword;
-
-        Requirement(final String id, final String section, final Keyword keyword) {
-            this.id = id;
-            this.section = section;
-            this.keyword = keyword;
-        }
-
-        String id() {
-            return id;
-        }
-
-        String section() {
-            return section;
-        }
-
-        Keyword keyword() {
-            return keyword;
-        }
-    }
-
-    static final class Problem {
-        private final ProblemKind kind;
-        private final int line;
-        private final String detail;
-
-        Problem(final ProblemKind kind, final int line, final String detail) {
-            this.kind = kind;
-            this.line = line;
-            this.detail = detail;
-        }
-
-        ProblemKind kind() {
-            return kind;
-        }
-
-        int line() {
-            return line;
-        }
-
-        String detail() {
-            return detail;
-        }
-
-        @Override
-        public String toString() {
-            return kind + " " + line + "행: " + detail;
-        }
-    }
 
     private static final Pattern HEADING = Pattern.compile("^#{2,4} (\\d+(?:\\.\\d+)*)\\.?(?:\\s|$)");
 
@@ -129,10 +45,137 @@ final class RequirementIndex {
     private static final Pattern LIST_MARKER = Pattern.compile("^(?:[-*]|\\d+\\.)\\s.*");
     private static final Pattern TABLE_SEPARATOR = Pattern.compile("^\\|[\\s:|-]+\\|?$");
 
-    private static final String KEYWORD_DEFINITION = "- MUST, MUST NOT";
+    private static final String KEYWORD_DEF = "- MUST, MUST NOT";
 
-    private final Map<String, Requirement> requirements = new LinkedHashMap<>();
-    private final List<Problem> problems = new ArrayList<>();
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "This parser builds requirements in specification order and is not shared while mutating.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private final Map<String, Requirement> requirementsById = new LinkedHashMap<>();
+
+    private final List<Problem> problemList = new ArrayList<>();
+
+    static final String SPEC_PROP = "strand.conformance.spec.file";
+
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The test parser cache is used by the sequential JUnit test engine.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private static final Map<Path, RequirementIndex> BY_FILE = new HashMap<>();
+
+    private @Nullable String section;
+
+    enum Keyword {
+        MUST("MUST", true),
+        MUST_NOT("MUST NOT", true),
+        SHOULD("SHOULD", false),
+        SHOULD_NOT("SHOULD NOT", false);
+
+        private final String text;
+        private final boolean isMandatory;
+
+        Keyword(final String text, final boolean mandatory) {
+            this.text = text;
+            this.isMandatory = mandatory;
+        }
+
+        boolean mandatory() {
+            return isMandatory;
+        }
+
+        @SuppressWarnings("PMD.ShortMethodName")
+        @PolicyException(
+                rule = "PMD.ShortMethodName",
+                reason = "This static factory follows the established `of` naming convention for value creation.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        static Keyword of(final String text) {
+            for (final Keyword keyword : values()) {
+                if (keyword.text.equals(text)) {
+                    return keyword;
+                }
+            }
+            throw new IllegalArgumentException(text);
+        }
+    }
+
+    enum ProblemKind {
+        KEYWORD_NO_ANCHOR,
+
+        ANCHORLESS_ITEM,
+
+        ORPHAN_ANCHOR,
+
+        KEYWORD_OUTSIDE,
+        DUPLICATE_ANCHOR,
+
+        INVALID_ANCHOR,
+
+        EMPTY_ENUMERATION
+    }
+
+    static final class Requirement {
+        private final String requirementId;
+        private final String sectionName;
+        private final Keyword keyword;
+
+        Requirement(final String requirementId, final String section, final Keyword keyword) {
+            this.requirementId = requirementId;
+            this.sectionName = section;
+            this.keyword = keyword;
+        }
+
+        @SuppressWarnings("PMD.ShortMethodName")
+        @PolicyException(
+                rule = "PMD.ShortMethodName",
+                reason = "The accessor preserves the requirement identifier name used by the specification.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        String id() {
+            return requirementId;
+        }
+
+        String section() {
+            return sectionName;
+        }
+
+        Keyword keyword() {
+            return keyword;
+        }
+    }
+
+    static final class Problem {
+        private final ProblemKind problemKind;
+        private final int lineNumber;
+        private final String detailText;
+
+        Problem(final ProblemKind kind, final int line, final String detail) {
+            this.problemKind = kind;
+            this.lineNumber = line;
+            this.detailText = detail;
+        }
+
+        ProblemKind kind() {
+            return problemKind;
+        }
+
+        int line() {
+            return lineNumber;
+        }
+
+        String detail() {
+            return detailText;
+        }
+
+        @Override
+        public String toString() {
+            return problemKind + " " + lineNumber + "행: " + detailText;
+        }
+    }
 
     private RequirementIndex() {}
 
@@ -142,28 +185,29 @@ final class RequirementIndex {
         return index;
     }
 
-    static final String SPEC_FILE_PROPERTY = "strand.conformance.spec.file";
-
-    private static final Map<Path, RequirementIndex> BY_FILE = new HashMap<>();
-
     static synchronized RequirementIndex ofSpecification() {
         final Path file = specificationFile();
         return BY_FILE.computeIfAbsent(file, RequirementIndex::readSpecification);
     }
 
     static Path specificationFile() {
-        final String property = System.getProperty(SPEC_FILE_PROPERTY);
+        final String property = System.getProperty(SPEC_PROP);
+        @Nullable Path file = null;
         if (property != null) {
-            return Paths.get(property).toAbsolutePath().normalize();
-        }
-        for (Path dir = Paths.get("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
-            final Path candidate =
-                    dir.resolve("docs/specification/STRAND_SPECIFICATION.md").normalize();
-            if (Files.exists(candidate)) {
-                return candidate;
+            file = Paths.get(property).toAbsolutePath().normalize();
+        } else {
+            for (Path dir = Paths.get("").toAbsolutePath(); dir != null && file == null; dir = dir.getParent()) {
+                final Path candidate = dir.resolve("docs/specification/STRAND_SPECIFICATION.md")
+                        .normalize();
+                if (Files.exists(candidate)) {
+                    file = candidate;
+                }
             }
         }
-        throw new IllegalStateException("규격 문서를 찾지 못했다. 시스템 프로퍼티 " + SPEC_FILE_PROPERTY + "를 준다");
+        if (file == null) {
+            throw new IllegalStateException("규격 문서를 찾지 못했다. 시스템 프로퍼티 " + SPEC_PROP + "를 준다");
+        }
+        return file;
     }
 
     static Path repositoryRoot() {
@@ -173,7 +217,7 @@ final class RequirementIndex {
     static Path repositoryRoot(final Path specification) {
         final Path parent = specification.getParent();
         final Path docs = parent == null ? null : parent.getParent();
-        if (docs == null || !"docs".equals(String.valueOf(docs.getFileName()))) {
+        if (docs == null || !Objects.equals(String.valueOf(docs.getFileName()), "docs")) {
             throw new IllegalStateException("규격 문서가 docs/specification/ 아래에 있지 않다: " + specification);
         }
         return docs.getParent();
@@ -188,19 +232,20 @@ final class RequirementIndex {
     }
 
     Collection<Requirement> requirements() {
-        return Collections.unmodifiableCollection(requirements.values());
+        return Collections.unmodifiableCollection(requirementsById.values());
     }
 
-    Requirement requirement(final String id) {
-        return requirements.get(id);
+    @Nullable
+    Requirement requirement(final String requirementId) {
+        return requirementsById.get(requirementId);
     }
 
     List<String> sectionsOf(final String owner, final List<String> ids) {
         final List<String> sections = new ArrayList<>();
-        for (final String id : ids) {
-            final Requirement found = requirements.get(id);
+        for (final String requirementId : ids) {
+            final Requirement found = requirementsById.get(requirementId);
             if (found == null) {
-                throw new AssertionError(owner + "의 요구사항 식별자가 규격에 없다: " + id);
+                throw new AssertionError(owner + "의 요구사항 식별자가 규격에 없다: " + requirementId);
             }
             sections.add(found.section());
         }
@@ -208,7 +253,7 @@ final class RequirementIndex {
     }
 
     List<Problem> problems() {
-        return Collections.unmodifiableList(problems);
+        return Collections.unmodifiableList(problemList);
     }
 
     private static final class Scan {
@@ -231,117 +276,121 @@ final class RequirementIndex {
         }
     }
 
-    private String section;
-
-    private void scan(final String[] lines) {
-        int i = 0;
-        while (i < lines.length) {
-            final String line = lines[i];
+    private void scan(final String... lines) {
+        int lineIndex = 0;
+        while (lineIndex < lines.length) {
+            final String line = lines[lineIndex];
             final Matcher heading = HEADING.matcher(line);
             if (heading.find()) {
                 section = heading.group(1);
-                i++;
+                lineIndex++;
             } else if (TOP_HEADING.matcher(line).find()) {
 
                 section = null;
-                i++;
+                lineIndex++;
             } else if (line.startsWith("```")) {
-                i = skipFence(lines, i);
-            } else if (HEADING_ANY.matcher(line).find() || line.startsWith(KEYWORD_DEFINITION)) {
-                i++;
+                lineIndex = skipFence(lines, lineIndex);
+            } else if (HEADING_ANY.matcher(line).find() || line.startsWith(KEYWORD_DEF)) {
+                lineIndex++;
             } else {
-                i = scanBlock(lines, i);
+                lineIndex = scanBlock(lines, lineIndex);
             }
         }
     }
 
     private static int skipFence(final String[] lines, final int open) {
-        int i = open + 1;
-        while (i < lines.length && !lines[i].startsWith("```")) {
-            i++;
+        int lineIndex = open + 1;
+        while (lineIndex < lines.length && !lines[lineIndex].startsWith("```")) {
+            lineIndex++;
         }
-        return Math.min(i + 1, lines.length);
+        return Math.min(lineIndex + 1, lines.length);
     }
 
     private int scanBlock(final String[] lines, final int index) {
         final Keyword lead = scanPlain(lines[index], index);
+        final int next;
         if (lead == null) {
-            return index + 1;
+            next = index + 1;
+        } else {
+            next = scanEnumeration(lines, index + 1, lead);
         }
-        return scanEnumeration(lines, index + 1, lead);
+        return next;
     }
 
     private int scanEnumeration(final String[] lines, final int start, final Keyword lead) {
-        int i = start;
-        while (i < lines.length && lines[i].trim().isEmpty()) {
-            i++;
+        int lineIndex = start;
+        while (lineIndex < lines.length && Java8Strings.isEmptyAfterTrim(lines[lineIndex])) {
+            lineIndex++;
         }
-        if (i < lines.length && lines[i].trim().startsWith("|")) {
-            return scanTable(lines, i, lead);
+        final int next;
+        if (lineIndex < lines.length && lines[lineIndex].trim().startsWith("|")) {
+            next = scanTable(lines, lineIndex, lead);
+        } else if (lineIndex < lines.length
+                && LIST_MARKER.matcher(lines[lineIndex]).matches()) {
+            next = scanList(lines, lineIndex, lead);
+        } else {
+            problem(ProblemKind.EMPTY_ENUMERATION, start - 1, "열거 줄 뒤에 목록이나 표가 없다");
+            next = start;
         }
-        if (i < lines.length && LIST_MARKER.matcher(lines[i]).matches()) {
-            return scanList(lines, i, lead);
-        }
-        problem(ProblemKind.EMPTY_ENUMERATION, start - 1, "열거 줄 뒤에 목록이나 표가 없다");
-        return start;
+        return next;
     }
 
     private int scanTable(final String[] lines, final int start, final Keyword lead) {
-        int i = start;
+        int lineIndex = start;
         int row = 0;
-        while (i < lines.length && lines[i].trim().startsWith("|")) {
-            final String line = lines[i].trim();
+        while (lineIndex < lines.length && lines[lineIndex].trim().startsWith("|")) {
+            final String line = lines[lineIndex].trim();
             if (row == 1 && TABLE_SEPARATOR.matcher(line).matches()) {
                 row++;
-                i++;
+                lineIndex++;
                 continue;
             }
             if (row == 0) {
-                scanPlain(lines[i], i);
+                scanPlain(lines[lineIndex], lineIndex);
             } else {
-                scanItem(new String[] {lines[i]}, i, lead);
+                scanItem(new String[] {lines[lineIndex]}, lineIndex, lead);
             }
             row++;
-            i++;
+            lineIndex++;
         }
-        return i;
+        return lineIndex;
     }
 
     private int scanList(final String[] lines, final int start, final Keyword lead) {
-        int i = start;
-        while (i < lines.length && LIST_MARKER.matcher(lines[i]).matches()) {
-            int end = i + 1;
+        int lineIndex = start;
+        while (lineIndex < lines.length && LIST_MARKER.matcher(lines[lineIndex]).matches()) {
+            int end = lineIndex + 1;
             while (end < lines.length && continuesItem(lines, end)) {
                 end++;
             }
 
             int last = end;
-            while (last > i + 1 && lines[last - 1].trim().isEmpty()) {
+            while (last > lineIndex + 1 && Java8Strings.isEmptyAfterTrim(lines[last - 1])) {
                 last--;
             }
-            final String[] item = new String[last - i];
-            System.arraycopy(lines, i, item, 0, item.length);
-            scanItem(item, i, lead);
-            i = end;
+            final String[] item = new String[last - lineIndex];
+            System.arraycopy(lines, lineIndex, item, 0, item.length);
+            scanItem(item, lineIndex, lead);
+            lineIndex = end;
         }
-        return i;
+        return lineIndex;
     }
 
     private static boolean continuesItem(final String[] lines, final int index) {
         final String line = lines[index];
-        if (line.trim().isEmpty()) {
+        boolean continues = line.startsWith(" ") || line.startsWith("\t");
+        if (Java8Strings.isEmptyAfterTrim(line)) {
             int next = index + 1;
-            while (next < lines.length && lines[next].trim().isEmpty()) {
+            while (next < lines.length && Java8Strings.isEmptyAfterTrim(lines[next])) {
                 next++;
             }
-            return next < lines.length
-                    && lines[next].startsWith(" ")
-                    && !lines[next].trim().isEmpty();
+            continues =
+                    next < lines.length && lines[next].startsWith(" ") && !Java8Strings.isEmptyAfterTrim(lines[next]);
         }
-        return line.startsWith(" ") || line.startsWith("\t");
+        return continues;
     }
 
-    private Keyword scanPlain(final String line, final int index) {
+    private @Nullable Keyword scanPlain(final String line, final int index) {
         final Scan scan = scanLine(line);
         Keyword lead = null;
         for (final Bracket bracket : scan.brackets) {
@@ -391,7 +440,7 @@ final class RequirementIndex {
 
     private void acceptBracket(final Bracket bracket, final int index) {
         if (bracket.anchors.isEmpty()) {
-            problem(ProblemKind.ANCHORLESS_KEYWORD, index, "키워드 괄호 뒤에 앵커가 없다: " + bracket.keyword);
+            problem(ProblemKind.KEYWORD_NO_ANCHOR, index, "키워드 괄호 뒤에 앵커가 없다: " + bracket.keyword);
         }
         for (final String anchor : bracket.anchors) {
             add(anchor, bracket.keyword, index);
@@ -400,31 +449,29 @@ final class RequirementIndex {
 
     private void record(final Scan scan, final int index) {
         for (int k = 0; k < scan.outsideKeywords; k++) {
-            problem(ProblemKind.KEYWORD_OUTSIDE_PARENTHESIS, index, "키워드가 괄호 밖에 있다");
+            problem(ProblemKind.KEYWORD_OUTSIDE, index, "키워드가 괄호 밖에 있다");
         }
     }
 
-    private void add(final String id, final Keyword keyword, final int index) {
-        if (!Check.REQUIREMENT_ID.matcher(id).matches()) {
-            problem(ProblemKind.INVALID_ANCHOR, index, "식별자 형식이 아니다: " + id);
-            return;
+    private void add(final String anchorId, final Keyword keyword, final int index) {
+        if (Check.REQUIREMENT_ID.matcher(anchorId).matches()) {
+            if (section == null) {
+                problem(ProblemKind.ORPHAN_ANCHOR, index, "절 제목 앞의 앵커다: " + anchorId);
+            } else if (requirementsById.containsKey(anchorId)) {
+                problem(ProblemKind.DUPLICATE_ANCHOR, index, "앵커가 두 번 나온다: " + anchorId);
+            } else {
+                requirementsById.put(anchorId, new Requirement(anchorId, section, keyword));
+            }
+        } else {
+            problem(ProblemKind.INVALID_ANCHOR, index, "식별자 형식이 아니다: " + anchorId);
         }
-        if (section == null) {
-            problem(ProblemKind.ORPHAN_ANCHOR, index, "절 제목 앞의 앵커다: " + id);
-            return;
-        }
-        if (requirements.containsKey(id)) {
-            problem(ProblemKind.DUPLICATE_ANCHOR, index, "앵커가 두 번 나온다: " + id);
-            return;
-        }
-        requirements.put(id, new Requirement(id, section, keyword));
     }
 
     private void problem(final ProblemKind kind, final int index, final String detail) {
-        problems.add(new Problem(kind, index + 1, detail));
+        problemList.add(new Problem(kind, index + 1, detail));
     }
 
-    private Scan scanLine(final String line) {
+    private static Scan scanLine(final String line) {
         final Scan scan = new Scan();
         final StringBuilder rest = new StringBuilder(line);
         final boolean[] claimed = new boolean[line.length()];

@@ -5,7 +5,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
+import java.util.Optional;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLParameters;
@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 public final class TlsEngines {
     public static final String ALPN_IDENTIFIER = "strand";
 
-    private static final List<String> PREFERRED_PROTOCOLS = Arrays.asList("TLSv1.3", "TLSv1.2");
+    private static final List<String> PROTOCOL_ORDER = Arrays.asList("TLSv1.3", "TLSv1.2");
     private static final Alpn SYSTEM = Alpn.detect();
 
     private TlsEngines() {}
@@ -42,15 +42,46 @@ public final class TlsEngines {
         }
 
         private static @Nullable Method method(final Class<?> type, final String name, final Class<?>... parameters) {
+            Optional<Method> method;
             try {
-                return type.getMethod(name, parameters);
+                method = Optional.of(type.getMethod(name, parameters));
             } catch (NoSuchMethodException e) {
-                return null;
+                method = Optional.empty();
             }
+            return method.orElse(null);
         }
 
         boolean supported() {
             return setter != null && getter != null;
+        }
+
+        void configure(final SSLParameters parameters) {
+            final Method protocolSetter = setter;
+            if (protocolSetter == null) {
+                throw new IllegalStateException("이 런타임은 ALPN을 지원하지 않는다");
+            }
+            try {
+                protocolSetter.invoke(parameters, (Object) new String[] {ALPN_IDENTIFIER});
+            } catch (IllegalAccessException | InvocationTargetException e) {
+                throw new IllegalStateException("ALPN 식별자를 설정하지 못했다", e);
+            }
+        }
+
+        @Nullable
+        String negotiatedProtocol(final SSLEngine engine) {
+            final Method protocolGetter = getter;
+            Optional<String> protocol = Optional.empty();
+            if (protocolGetter != null) {
+                try {
+                    final String negotiated = (String) protocolGetter.invoke(engine);
+                    if (negotiated != null && !negotiated.isEmpty()) {
+                        protocol = Optional.of(negotiated);
+                    }
+                } catch (IllegalAccessException | InvocationTargetException e) {
+                    protocol = Optional.empty();
+                }
+            }
+            return protocol.orElse(null);
         }
     }
 
@@ -93,7 +124,7 @@ public final class TlsEngines {
             throw new IllegalStateException("이 런타임은 ALPN을 지원하지 않아 strand over TCP의 TLS를 쓸 수 없다");
         }
         final List<String> supported = Arrays.asList(engine.getSupportedProtocols());
-        final List<String> enabled = new ArrayList<>(PREFERRED_PROTOCOLS);
+        final List<String> enabled = new ArrayList<>(PROTOCOL_ORDER);
         enabled.retainAll(supported);
         if (enabled.isEmpty()) {
             throw new IllegalStateException("TLS 1.2 이상을 지원하는 런타임이 필요하다");
@@ -101,17 +132,16 @@ public final class TlsEngines {
         engine.setEnabledProtocols(enabled.toArray(new String[0]));
         final SSLParameters parameters = engine.getSSLParameters();
         if (verifyHostName) {
-            parameters.setEndpointIdentificationAlgorithm("HTTPS");
+            endpointIdentification(parameters);
         }
         if (alpn != null) {
-            final Method setter = Objects.requireNonNull(alpn.setter);
-            try {
-                setter.invoke(parameters, (Object) new String[] {ALPN_IDENTIFIER});
-            } catch (IllegalAccessException | InvocationTargetException e) {
-                throw new IllegalStateException("ALPN 식별자를 설정하지 못했다", e);
-            }
+            alpn.configure(parameters);
         }
         engine.setSSLParameters(parameters);
+    }
+
+    private static void endpointIdentification(final SSLParameters parameters) {
+        parameters.setEndpointIdentificationAlgorithm("HTTPS");
     }
 
     public static @Nullable String negotiatedProtocol(final SSLEngine engine) {
@@ -119,15 +149,6 @@ public final class TlsEngines {
     }
 
     static @Nullable String negotiatedProtocol(final SSLEngine engine, final Alpn alpn) {
-        final Method getter = alpn.getter;
-        if (getter == null) {
-            return null;
-        }
-        try {
-            final String protocol = (String) getter.invoke(engine);
-            return protocol == null || protocol.isEmpty() ? null : protocol;
-        } catch (IllegalAccessException | InvocationTargetException e) {
-            return null;
-        }
+        return alpn.negotiatedProtocol(engine);
     }
 }

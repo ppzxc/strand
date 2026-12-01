@@ -4,14 +4,30 @@ import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import java.io.IOException;
 import java.nio.channels.SocketChannel;
+import java.nio.channels.spi.SelectorProvider;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 
 /// Adapts a Netty server socket to the Strand listener.
 @NullMarked
 public final class StrandServerChannel extends NioServerSocketChannel {
+    public StrandServerChannel() {
+        super(SelectorProvider.provider());
+    }
+
     @Override
-    @SuppressWarnings("THROWS_METHOD_THROWS_RUNTIMEEXCEPTION")
+    @SuppressWarnings({"THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", "PMD.CloseResource", "PMD.OnlyOneReturn"})
+    @PolicyException(
+            rule = "PMD.OnlyOneReturn",
+            reason =
+                    "Netty's read contract returns the accepted-channel count; the early exits preserve channel ownership and close-on-failure behavior.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason = "The accepted socket transfers to StrandChannel; the catch closes it if ownership transfer fails.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     @PolicyException(
             rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
             reason =

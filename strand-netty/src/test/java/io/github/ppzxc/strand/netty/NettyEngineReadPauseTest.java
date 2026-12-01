@@ -8,13 +8,17 @@ import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.UnaryOperator;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -25,14 +29,14 @@ class NettyEngineReadPauseTest {
     private static final int PING_TYPE = 0x0002;
     private static final int HEADER = 20;
     private static final int MAX_FRAME_SIZE = 16_384;
-    private static final long UNRESPONSIVE_ERROR_CODE = 6;
+    private static final long UNRESPONSIVE_CODE = 6;
     private static final long ACK_TIMEOUT_MS = 1000;
     private static final long IDLE_INTERVAL_MS = 3000;
     private static final long FINISH_MS = 100;
     private static final int PING_FRAME = HEADER + 8;
     private static final int FLOOD_SIZE = 20_000;
     private static final long PLENTY = 100_000_000;
-    private static final int SOCKET_SLACK_FRAMES = 1500;
+    private static final int SOCKET_SLACK = 1500;
 
     private @Nullable NettyEngineRig rig;
 
@@ -43,9 +47,9 @@ class NettyEngineReadPauseTest {
         }
     }
 
-    private static UnaryOperator<EndpointConfig> config(final long maxConcurrentStreams) {
+    private static UnaryOperator<EndpointConfig> config(final long streamLimit) {
         return config -> config.maxFrameSize(MAX_FRAME_SIZE)
-                .maxConcurrentStreams(maxConcurrentStreams)
+                .maxConcurrentStreams(streamLimit)
                 .ackTimeoutMs(ACK_TIMEOUT_MS)
                 .idleIntervalMs(IDLE_INTERVAL_MS);
     }
@@ -81,8 +85,13 @@ class NettyEngineReadPauseTest {
         return out.toByteArray();
     }
 
-    private static byte[] ping(int index) {
-        return frame(PING_TYPE, 0, 0, 0, new byte[8]);
+    private static byte[] ping(final int index) {
+        return frame(
+                PING_TYPE,
+                0,
+                0,
+                0,
+                ByteBuffer.allocate(Long.BYTES).putLong(index).array());
     }
 
     private static byte[] requestToClient(final int index) {
@@ -93,86 +102,109 @@ class NettyEngineReadPauseTest {
         return frame(NettyEngineRig.TYPE, 0, 0, 2L * index + 1, new byte[100]);
     }
 
-    private void awaitReadPaused() throws Exception {
-        NettyRig.awaitTrue(() -> !rig.channel.config().isAutoRead());
+    private void awaitReadPaused() throws InterruptedException, ExecutionException, TimeoutException {
+        NettyRig.awaitTrue(() -> !rig.autoReadEnabled());
         rig.settleLoop();
-        assertThat(rig.channel.config().isAutoRead()).isFalse();
+        assertThat(rig.autoReadEnabled()).isFalse();
     }
 
-    private void assertEndsAsUnresponsive() throws Exception {
+    private CloseNotice unresponsiveNotice() throws InterruptedException, ExecutionException, TimeoutException {
         rig.tick(IDLE_INTERVAL_MS);
         rig.tick(ACK_TIMEOUT_MS);
         assertThat(rig.closed()).isFalse();
         rig.tick(1);
         rig.tick(FINISH_MS);
-        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
+        return rig.closeNotice();
     }
 
     @Test
-    void aPeerThatSendsOnlyPingsWithoutReadingIsReadOnlyUpToTheQueueLimitAndThenTheConnectionEnds() throws Exception {
+    void aPeerThatSendsOnlyPingsWithoutReadingIsReadOnlyUpToTheQueueLimitAndThenTheConnectionEnds()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.client(tuning(2, 2));
-        rig.channel.capacity(0);
+        rig.writeCapacity(0);
 
         final CompletableFuture<@Nullable Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
         awaitReadPaused();
 
         final long limitFrames = (2L * 2 * MAX_FRAME_SIZE + MAX_FRAME_SIZE) / PING_FRAME;
-        assertThat(flood.isDone()).isFalse();
-        assertThat(rig.flooded()).isBetween((int) limitFrames - 100, (int) limitFrames + SOCKET_SLACK_FRAMES);
+        softly.assertThat(flood.isDone()).isFalse();
+        softly.assertThat(rig.flooded()).isBetween((int) limitFrames - 100, (int) limitFrames + SOCKET_SLACK);
 
-        assertEndsAsUnresponsive();
+        softly.assertThat(unresponsiveNotice())
+                .extracting(CloseNotice::kind, CloseNotice::errorCode)
+                .containsExactly(CloseNotice.Kind.ERROR_CLOSE, UNRESPONSIVE_CODE);
+        softly.assertAll();
     }
 
     @Test
-    void aPeerThatSendsOnlyRequestsWithoutReadingEndsTheConnectionOnTheRefusalPath() throws Exception {
+    void aPeerThatSendsOnlyRequestsWithoutReadingEndsTheConnectionOnTheRefusalPath()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.client(tuning(0, 2));
-        rig.channel.capacity(0);
+        rig.writeCapacity(0);
 
         final CompletableFuture<@Nullable Void> flood =
                 rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToClient);
         awaitReadPaused();
 
-        assertThat(flood.isDone()).isFalse();
-        assertThat(rig.flooded()).isBetween(1000, 2300 + SOCKET_SLACK_FRAMES);
+        softly.assertThat(flood.isDone()).isFalse();
+        softly.assertThat(rig.flooded()).isBetween(1000, 2300 + SOCKET_SLACK);
 
-        assertEndsAsUnresponsive();
+        softly.assertThat(unresponsiveNotice())
+                .extracting(CloseNotice::kind, CloseNotice::errorCode)
+                .containsExactly(CloseNotice.Kind.ERROR_CLOSE, UNRESPONSIVE_CODE);
+        softly.assertAll();
     }
 
     @Test
-    void aPeerThatSendsOnlyRequestsWithoutReadingEndsTheConnectionOnTheResponsePath() throws Exception {
+    void aPeerThatSendsOnlyRequestsWithoutReadingEndsTheConnectionOnTheResponsePath()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.server(request -> request.respond(0, new byte[100]), tuning(2, 2));
-        rig.channel.capacity(0);
+        rig.writeCapacity(0);
 
         final CompletableFuture<@Nullable Void> flood =
                 rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::requestToServer);
         awaitReadPaused();
 
-        assertThat(flood.isDone()).isFalse();
-        assertThat(rig.flooded()).isBetween(300, 5000 + SOCKET_SLACK_FRAMES);
+        softly.assertThat(flood.isDone()).isFalse();
+        softly.assertThat(rig.flooded()).isBetween(300, 5000 + SOCKET_SLACK);
 
-        assertEndsAsUnresponsive();
+        softly.assertThat(unresponsiveNotice())
+                .extracting(CloseNotice::kind, CloseNotice::errorCode)
+                .containsExactly(CloseNotice.Kind.ERROR_CLOSE, UNRESPONSIVE_CODE);
+        softly.assertAll();
     }
 
     @Test
-    void readingStartsAgainWhenTheQueueDropsBelowTheLimit() throws Exception {
+    void readingStartsAgainWhenTheQueueDropsBelowTheLimit()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.client(tuning(2, 2));
-        rig.channel.capacity(0);
+        rig.writeCapacity(0);
         final CompletableFuture<@Nullable Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
         awaitReadPaused();
-        assertThat(flood.isDone()).isFalse();
+        softly.assertThat(flood.isDone()).isFalse();
 
-        rig.channel.addCapacity(PLENTY);
+        rig.addWriteCapacity(PLENTY);
 
         flood.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        NettyRig.awaitTrue(() -> rig.channel.written() >= (long) FLOOD_SIZE * PING_FRAME);
-        NettyRig.awaitTrue(() -> rig.channel.config().isAutoRead());
-        assertThat(rig.closed()).isFalse();
+        NettyRig.awaitTrue(() -> rig.writtenBytes() >= (long) FLOOD_SIZE * PING_FRAME);
+        NettyRig.awaitTrue(rig::autoReadEnabled);
+        softly.assertThat(rig.closed()).isFalse();
+        softly.assertAll();
     }
 
     @Test
-    void twoCompliantPeersThatFillTheFlowControlLimitDoNotTripTheReadPauseOrDeadlock() throws Exception {
+    void twoCompliantPeersThatFillTheFlowControlLimitDoNotTripTheReadPauseOrDeadlock()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         final int concurrent = 2;
         final List<IncomingRequest> received = new CopyOnWriteArrayList<>();
         final byte[] body = new byte[MAX_FRAME_SIZE - HEADER];
@@ -182,39 +214,44 @@ class NettyEngineReadPauseTest {
                     request.respond(0, body);
                 },
                 tuning(concurrent, concurrent));
-        rig.channel.capacity(0);
+        rig.writeCapacity(0);
         final List<RequestHandle> mine = new ArrayList<>();
         for (int i = 0; i < concurrent; i++) {
-            mine.add(rig.connection.request(Request.of(NettyEngineRig.TYPE, body)));
-            rig.peer.run(endpoint -> endpoint.request(NettyEngineRig.TYPE, body));
+            mine.add(rig.request(Request.of(NettyEngineRig.TYPE, body)));
+            rig.requestPeer(body);
         }
         NettyRig.awaitTrue(() -> received.size() == concurrent);
         rig.settleLoop();
 
-        assertThat(rig.channel.config().isAutoRead()).isTrue();
+        softly.assertThat(rig.autoReadEnabled()).isTrue();
 
-        rig.channel.addCapacity(PLENTY);
+        rig.addWriteCapacity(PLENTY);
         for (final long stream : rig.awaitPeerRequests(concurrent)) {
             rig.peerRespond(stream, 0, new byte[] {1});
         }
         for (final RequestHandle handle : mine) {
-            assertThat(rig.fixture.result(handle.result()).certainty()).isNotNull();
+            softly.assertThat(rig.result(handle.result()).certainty()).isNotNull();
         }
-        assertThat(rig.closed()).isFalse();
-        assertThat(rig.peerRequestStreams()).hasSize(concurrent);
+        softly.assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.peerRequestStreams()).hasSize(concurrent);
+        softly.assertAll();
     }
 
     @Test
-    void theAbsoluteLimitFromTheSettingReachesTheEngine() throws Exception {
+    void theAbsoluteLimitFromTheSettingReachesTheEngine()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.client(tuning(2, 2).writeQueueBytes(MAX_FRAME_SIZE));
-        rig.channel.capacity(0);
+        rig.writeCapacity(0);
 
         final CompletableFuture<@Nullable Void> flood = rig.flood(FLOOD_SIZE, NettyEngineReadPauseTest::ping);
         awaitReadPaused();
 
         final int capFrames = MAX_FRAME_SIZE / PING_FRAME;
-        assertThat(flood.isDone()).isFalse();
-        assertThat(rig.flooded()).isBetween(capFrames - 100, capFrames + SOCKET_SLACK_FRAMES);
-        assertThat(rig.flooded()).isLessThan(2925 - 100);
+        softly.assertThat(flood.isDone()).isFalse();
+        softly.assertThat(rig.flooded()).isBetween(capFrames - 100, capFrames + SOCKET_SLACK);
+        softly.assertThat(rig.flooded()).isLessThan(2925 - 100);
+        softly.assertAll();
     }
 }

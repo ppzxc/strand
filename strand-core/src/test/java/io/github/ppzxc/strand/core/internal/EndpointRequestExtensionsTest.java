@@ -6,8 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointRequestExtensionsTest {
 
     private static final int TYPE = 0x0100;
@@ -38,21 +41,24 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void requestCarriesExtensionsBeforeTheBodyInTheFrame() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
 
-        client.request(TYPE, EXTENSIONS, new byte[] {1, 2}, 0);
+        client.request(TYPE, new byte[] {1, 2}, 0, EXTENSIONS);
 
         final List<OutboundMessage> sent = Drive.drainMessages(client);
-        assertThat(sent).hasSize(1);
+        softly.assertThat(sent).hasSize(1);
         final byte[] frame = sent.get(0).bytes();
-        assertThat(Frames.extensionsLengthOf(frame, 0)).isEqualTo(EXTENSIONS.length);
+        softly.assertThat(Frames.extensionsLengthOf(frame, 0)).isEqualTo(EXTENSIONS.length);
         final byte[] expectedTail = new byte[EXTENSIONS.length + 2];
         System.arraycopy(EXTENSIONS, 0, expectedTail, 0, EXTENSIONS.length);
         expectedTail[EXTENSIONS.length] = 1;
         expectedTail[EXTENSIONS.length + 1] = 2;
-        assertThat(Arrays.copyOfRange(frame, Frames.HEADER_SIZE, frame.length)).isEqualTo(expectedTail);
+        softly.assertThat(Arrays.copyOfRange(frame, Frames.HEADER_SIZE, frame.length))
+                .isEqualTo(expectedTail);
 
-        assertThat(Frames.readUnsignedInt(frame, 0)).isEqualTo(frame.length - Frames.LENGTH_FIELD_SIZE);
+        softly.assertThat(Frames.readUnsignedInt(frame, 0)).isEqualTo(frame.length - Frames.LENGTH_FIELD_SIZE);
+        softly.assertAll();
     }
 
     @Test
@@ -62,7 +68,7 @@ class EndpointRequestExtensionsTest {
         Drive.receive(client, Frames.control(FrameType.HELLO, Flags.ACK, NO_BYTES));
         Drive.drainMessages(client);
 
-        client.request(TYPE, EXTENSIONS, new byte[] {9}, 0);
+        client.request(TYPE, new byte[] {9}, 0, EXTENSIONS);
         Drive.receive(client, Frames.control(FrameType.AUTH, Flags.ACK, NO_BYTES));
 
         final byte[] frame = lastMessage(client);
@@ -71,26 +77,30 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void requestWithExtensionsStillHonoursItsDeadline() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
 
-        final long ticket = client.request(TYPE, EXTENSIONS, NO_BYTES, 10);
+        final long ticket = client.request(TYPE, NO_BYTES, 10, EXTENSIONS);
         Drive.drainMessages(client);
         Drive.advance(client, 11);
 
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).ticket().getAsLong()).isEqualTo(ticket);
-        assertThat(events.get(0).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
+        softly.assertThat(events).hasSize(1);
+        softly.assertThat(events.get(0).ticket().getAsLong()).isEqualTo(ticket);
+        softly.assertThat(events.get(0).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
+        softly.assertAll();
     }
 
     @Test
     void malformedExtensionsAreRejectedBeforeAnyStateChanges() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
 
-        assertThatThrownBy(() -> client.request(TYPE, new byte[] {0, 2, 0}, NO_BYTES, 0))
+        softly.assertThatThrownBy(() -> client.request(TYPE, NO_BYTES, 0, new byte[] {0, 2, 0}))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        assertThat(client.request(TYPE, NO_BYTES, NO_BYTES, 0)).isZero();
+        softly.assertThat(client.request(TYPE, NO_BYTES, 0, NO_BYTES)).isZero();
+        softly.assertAll();
     }
 
     @Test
@@ -100,7 +110,7 @@ class EndpointRequestExtensionsTest {
         big[2] = (byte) (8189 >> 8);
         big[3] = (byte) 8189;
 
-        assertThatThrownBy(() -> client.request(TYPE, big, NO_BYTES, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> client.request(TYPE, NO_BYTES, 0, big)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -109,21 +119,23 @@ class EndpointRequestExtensionsTest {
 
         final byte[] badTimeout = EndpointTest.bytes("000100020001");
 
-        assertThatThrownBy(() -> client.request(TYPE, badTimeout, NO_BYTES, 0))
+        assertThatThrownBy(() -> client.request(TYPE, NO_BYTES, 0, badTimeout))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void receivedRequestExposesItsExtensionsAndBody() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedServer();
-        final byte[] frame = Frames.request(TYPE, 1, EXTENSIONS, new byte[] {7, 8});
+        final byte[] frame = Frames.request(TYPE, 1, new byte[] {7, 8}, EXTENSIONS);
 
         Drive.receive(server, frame);
 
         final List<Event> events = Drive.drainEvents(server);
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).extensions()).isEqualTo(EXTENSIONS);
-        assertThat(events.get(0).body()).isEqualTo(new byte[] {7, 8});
+        softly.assertThat(events).hasSize(1);
+        softly.assertThat(events.get(0).extensions()).isEqualTo(EXTENSIONS);
+        softly.assertThat(events.get(0).body()).isEqualTo(new byte[] {7, 8});
+        softly.assertAll();
     }
 
     @Test
@@ -137,6 +149,7 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void refusingADeliveredRequestSendsResetRefusedAndFreesTheStream() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedServer();
         Drive.receive(server, Frames.request(TYPE, 1, NO_BYTES));
         Drive.drainEvents(server);
@@ -145,11 +158,12 @@ class EndpointRequestExtensionsTest {
         server.refuseRequest(1);
 
         final List<OutboundMessage> sent = Drive.drainMessages(server);
-        assertThat(sent).hasSize(1);
-        assertThat(sent.get(0).bytes()).isEqualTo(Frames.reset(1, ErrorCode.REFUSED));
+        softly.assertThat(sent).hasSize(1);
+        softly.assertThat(sent.get(0).bytes()).isEqualTo(Frames.reset(1, ErrorCode.REFUSED));
 
         server.respond(1, 0, NO_BYTES);
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
@@ -168,25 +182,29 @@ class EndpointRequestExtensionsTest {
 
     @Test
     void respondReportsWhetherTheResponseWasAccepted() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedServer();
         Drive.receive(server, Frames.request(TYPE, 1, NO_BYTES));
         Drive.drainEvents(server);
         Drive.drainMessages(server);
 
-        assertThat(server.respond(1, 0, NO_BYTES)).isTrue();
-        assertThat(server.respond(1, 0, NO_BYTES)).isFalse();
-        assertThat(server.respond(99, 0, NO_BYTES)).isFalse();
+        softly.assertThat(server.respond(1, 0, NO_BYTES)).isTrue();
+        softly.assertThat(server.respond(1, 0, NO_BYTES)).isFalse();
+        softly.assertThat(server.respond(99, 0, NO_BYTES)).isFalse();
+        softly.assertAll();
     }
 
     @Test
     void respondToARequestThePeerResetIsNotAccepted() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedServer();
         Drive.receive(server, Frames.request(TYPE, 1, NO_BYTES));
         Drive.drainEvents(server);
         Drive.receive(server, Frames.reset(1, ErrorCode.CANCEL));
         Drive.drainMessages(server);
 
-        assertThat(server.respond(1, 0, NO_BYTES)).isFalse();
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(server.respond(1, 0, NO_BYTES)).isFalse();
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertAll();
     }
 }

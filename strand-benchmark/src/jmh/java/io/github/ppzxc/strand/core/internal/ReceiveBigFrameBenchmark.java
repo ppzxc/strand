@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Arrays;
 import org.jspecify.annotations.NullMarked;
@@ -12,13 +13,6 @@ import org.openjdk.jmh.annotations.State;
 /// Benchmarks receiving large request frames.
 @State(Scope.Benchmark)
 @NullMarked
-@SuppressWarnings("PMD.AtLeastOneConstructor")
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "JMH instantiates this public benchmark through its implicit public no-arg constructor; declaring one explicitly adds a rejected empty constructor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public class ReceiveBigFrameBenchmark {
 
     private static final int MAX_FRAME_SIZE = 1_048_576;
@@ -28,20 +22,22 @@ public class ReceiveBigFrameBenchmark {
     public int frameBytes;
 
     private Endpoint endpoint;
+
+    @SuppressFBWarnings(
+            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            justification = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.")
+    @PolicyException(
+            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            reason = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private byte[][] pieces;
 
     /// Prepares a large request frame for each invocation.
     @Setup
-    @SuppressWarnings("InitializeInline")
-    @PolicyException(
-            rule = "InitializeInline",
-            reason = "PMD requires the block-leading final frame declaration before chunked setup fills it.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void setup() {
-        final byte[] big;
         endpoint = BenchSupport.establish(EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE))[1];
-        big = BenchSupport.reservedFrame(frameBytes);
+        final byte[] big = BenchSupport.reservedFrame(frameBytes);
         pieces = new byte[(big.length + PIECE_SIZE - 1) / PIECE_SIZE][];
         for (int i = 0; i < pieces.length; i++) {
             pieces[i] = Arrays.copyOfRange(big, i * PIECE_SIZE, Math.min(big.length, (i + 1) * PIECE_SIZE));

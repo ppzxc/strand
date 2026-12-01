@@ -10,16 +10,20 @@ import io.github.ppzxc.strand.api.Result;
 import java.net.SocketAddress;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/** Represents a live NIO-backed Strand connection. */
+@NullMarked
 public final class NioStrandConnection {
     private final ConnectionEngine engine;
-    private final SocketAddress remoteAddress;
-    private volatile @Nullable AuthenticatedPeer peer;
-    private volatile OptionalLong credentialLifetime = OptionalLong.empty();
+    private final SocketAddress peerAddress;
+    private final AtomicReference<@Nullable AuthenticatedPeer> peer = new AtomicReference<>();
+    private final AtomicReference<OptionalLong> authLifetime = new AtomicReference<>(OptionalLong.empty());
 
     NioStrandConnection(final ConnectionParams params) {
-        this.remoteAddress = params.remoteAddress;
+        this.peerAddress = params.peerAddress();
         this.engine = new ConnectionEngine(this, params);
     }
 
@@ -59,19 +63,23 @@ public final class NioStrandConnection {
         return engine.closed();
     }
 
+    /** Returns the authenticated peer for this connection. */
     public AuthenticatedPeer authenticatedPeer() {
 
-        return Objects.requireNonNull(peer, "인증되지 않은 연결은 앱에 보이지 않는다");
+        return Objects.requireNonNull(peer.get(), "인증되지 않은 연결은 앱에 보이지 않는다");
     }
 
+    /** Returns the remaining credential lifetime when the server supplied one. */
     public OptionalLong credentialLifetime() {
-        return credentialLifetime;
+        return Objects.requireNonNull(authLifetime.get());
     }
 
+    /** Returns the remote socket address for this connection. */
     public SocketAddress remoteAddress() {
-        return remoteAddress;
+        return peerAddress;
     }
 
+    /** Returns current and peak usage for a connection-scoped resource. */
     public ResourceUsage resourceUsage(final Resource resource) {
         return engine.usage(resource);
     }
@@ -85,10 +93,10 @@ public final class NioStrandConnection {
     }
 
     void announcedCredentialLifetime(final OptionalLong value) {
-        this.credentialLifetime = value;
+        this.authLifetime.set(value);
     }
 
     void authenticated(final AuthenticatedPeer value) {
-        this.peer = value;
+        this.peer.set(value);
     }
 }

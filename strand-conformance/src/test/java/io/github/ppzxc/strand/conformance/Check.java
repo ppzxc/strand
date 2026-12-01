@@ -3,26 +3,37 @@ package io.github.ppzxc.strand.conformance;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.math.BigInteger;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
+@SuppressWarnings("PMD.LawOfDemeter")
+@PolicyException(
+        rule = "PMD.LawOfDemeter",
+        reason = "This test-only conformance validator reads nested Gson values as required by the JSON input format.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class Check {
 
     static final String ROOT = "";
 
-    private static final int MAX_DECIMAL_DIGITS = 20;
+    private static final int DECIMAL_LIMIT = 20;
 
-    private static final Pattern ID = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
+    private static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
     private static final Pattern PING_PAYLOAD = Pattern.compile("[0-9a-f]{16}");
 
     static final Pattern REQUIREMENT_ID = Pattern.compile("req-[a-z0-9]+(-[a-z0-9]+)*");
-    private static final Pattern DECIMAL = Pattern.compile("0|[1-9][0-9]*");
+    private static final Pattern DECIMAL_PATTERN = Pattern.compile("0|[1-9][0-9]*");
 
-    private static final Pattern MECHANISM = Pattern.compile("[A-Z0-9_-]{1,20}");
+    private static final Pattern MECHANISM_PATTERN = Pattern.compile("[A-Z0-9_-]{1,20}");
 
     private final String fileName;
     private final String location;
@@ -40,31 +51,37 @@ final class Check {
         return new Check(fileName, locationOf(index, idOrEmpty(element)));
     }
 
-    static Check forVector(final String fileName, final int index, final String id) {
-        return new Check(fileName, locationOf(index, id));
+    static Check forVector(final String fileName, final int index, final String vectorId) {
+        return new Check(fileName, locationOf(index, vectorId));
     }
 
-    private static String locationOf(final int index, final String id) {
-        return id.isEmpty() ? "[" + index + "]" : "[" + index + "](id=" + id + ")";
+    private static String locationOf(final int index, final String vectorId) {
+        return vectorId.isEmpty() ? "[" + index + "]" : "[" + index + "](id=" + vectorId + ")";
     }
 
     private static String idOrEmpty(final JsonElement element) {
+        String id = "";
         if (element.isJsonObject() && isString(element.getAsJsonObject().get("id"))) {
-            return element.getAsJsonObject().get("id").getAsString();
+            id = element.getAsJsonObject().get("id").getAsString();
         }
-        return "";
+        return id;
     }
 
     InvalidVectorException fail(final String message) {
         return new InvalidVectorException(fileName + ": " + (location.isEmpty() ? "" : location + " ") + message);
     }
 
+    InvalidVectorException fail(final String message, final Throwable cause) {
+        return new InvalidVectorException(
+                fileName + ": " + (location.isEmpty() ? "" : location + " ") + message, cause);
+    }
+
     InvalidVectorException failAt(final String path, final String message) {
-        return path.equals(ROOT) ? fail(message) : fail(path + ": " + message);
+        return Objects.equals(path, ROOT) ? fail(message) : fail(path + ": " + message);
     }
 
     static String child(final String path, final String name) {
-        return path.equals(ROOT) ? name : path + "." + name;
+        return Objects.equals(path, ROOT) ? name : path + "." + name;
     }
 
     static String item(final String path, final int index) {
@@ -143,7 +160,7 @@ final class Check {
         }
     }
 
-    static boolean isString(final JsonElement value) {
+    static boolean isString(final @Nullable JsonElement value) {
         return value != null
                 && value.isJsonPrimitive()
                 && value.getAsJsonPrimitive().isString();
@@ -159,10 +176,16 @@ final class Check {
         }
     }
 
+    @SuppressWarnings("PMD.ShortMethodName")
+    @PolicyException(
+            rule = "PMD.ShortMethodName",
+            reason = "The validator name matches the protocol JSON field it checks.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void id(final String path, final JsonElement element) {
-        final String id = string(path, element);
-        if (!ID.matcher(id).matches()) {
-            throw failAt(path, "kebab-case([a-z0-9]+(-[a-z0-9]+)*)가 아니다: '" + id + "'");
+        final String identifier = string(path, element);
+        if (!ID_PATTERN.matcher(identifier).matches()) {
+            throw failAt(path, "kebab-case([a-z0-9]+(-[a-z0-9]+)*)가 아니다: '" + identifier + "'");
         }
     }
 
@@ -179,12 +202,12 @@ final class Check {
         }
         final Set<String> seen = new HashSet<>();
         for (int i = 0; i < array.size(); i++) {
-            final String id = string(item(path, i), array.get(i));
-            if (!REQUIREMENT_ID.matcher(id).matches()) {
-                throw failAt(item(path, i), "요구사항 식별자가 아니다(req-로 시작하는 소문자 kebab-case): '" + id + "'");
+            final String requirementId = string(item(path, i), array.get(i));
+            if (!REQUIREMENT_ID.matcher(requirementId).matches()) {
+                throw failAt(item(path, i), "요구사항 식별자가 아니다(req-로 시작하는 소문자 kebab-case): '" + requirementId + "'");
             }
-            if (!seen.add(id)) {
-                throw failAt(item(path, i), "요구사항 식별자가 두 번 나온다: '" + id + "'");
+            if (!seen.add(requirementId)) {
+                throw failAt(item(path, i), "요구사항 식별자가 두 번 나온다: '" + requirementId + "'");
             }
         }
     }
@@ -198,7 +221,7 @@ final class Check {
 
     void mechanism(final String path, final JsonElement element) {
         final String mechanism = string(path, element);
-        if (!MECHANISM.matcher(mechanism).matches()) {
+        if (!MECHANISM_PATTERN.matcher(mechanism).matches()) {
             throw failAt(path, "대문자·숫자·하이픈·밑줄로 이뤄진 1~20자여야 한다: '" + mechanism + "'");
         }
     }
@@ -210,19 +233,13 @@ final class Check {
         }
     }
 
-    private boolean isInteger(final JsonElement element) {
-        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
-            return false;
-        }
-        try {
-            element.getAsBigDecimal().toBigIntegerExact();
-            return true;
-        } catch (ArithmeticException e) {
-            return false;
-        }
+    private static boolean isInteger(final JsonElement element) {
+        return element.isJsonPrimitive()
+                && element.getAsJsonPrimitive().isNumber()
+                && element.getAsBigDecimal().stripTrailingZeros().scale() <= 0;
     }
 
-    private BigInteger integer(final JsonElement element) {
+    private static BigInteger integer(final JsonElement element) {
         return element.getAsBigDecimal().toBigIntegerExact();
     }
 
@@ -231,7 +248,7 @@ final class Check {
             throw failAt(path, "10진수 문자열이어야 한다(JSON 수가 아니다)");
         }
         final String text = element.getAsString();
-        if (text.length() > MAX_DECIMAL_DIGITS || !DECIMAL.matcher(text).matches()) {
+        if (text.length() > DECIMAL_LIMIT || !DECIMAL_PATTERN.matcher(text).matches()) {
             throw failAt(path, "앞자리 0과 부호 없는 10진수 문자열이어야 한다: '" + text + "'");
         }
         final BigInteger value = new BigInteger(text);
@@ -263,15 +280,16 @@ final class Check {
     void hex(final String path, final JsonElement element) {
         final String text = string(path, element);
         int digits = 0;
-        for (final char c : text.toCharArray()) {
-            if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+        for (int i = 0; i < text.length(); i++) {
+            final char character = text.charAt(i);
+            if (character == ' ' || character == '\t' || character == '\n' || character == '\r') {
                 continue;
             }
-            if (c >= 'A' && c <= 'F') {
-                throw failAt(path, "hex에 대문자가 있다(소문자만 허용): " + c);
+            if (character >= 'A' && character <= 'F') {
+                throw failAt(path, "hex에 대문자가 있다(소문자만 허용): " + character);
             }
-            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
-                throw failAt(path, "hex가 아닌 문자: " + c);
+            if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
+                throw failAt(path, "hex가 아닌 문자: " + character);
             }
             digits++;
         }

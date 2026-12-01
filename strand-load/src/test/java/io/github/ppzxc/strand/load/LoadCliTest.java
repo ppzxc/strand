@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -22,6 +23,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Stream;
+import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.data.Offset;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -30,6 +33,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @NullMarked
+@SuppressWarnings("PMD.AvoidDuplicateLiterals")
+@PolicyException(
+        rule = "PMD.AvoidDuplicateLiterals",
+        reason =
+                "Independent CLI and JSON contract cases repeat exact inputs; shared constants would couple expected values to fixtures.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class LoadCliTest {
     @TempDir
     Path dir;
@@ -38,10 +48,10 @@ class LoadCliTest {
 
     private static Outcome run(final String... args) {
         final List<String> all = new ArrayList<>(Arrays.asList(args));
-        if (!all.contains("--tls-on")) {
-            all.add("--plaintext");
-        } else {
+        if (all.contains("--tls-on")) {
             all.remove("--tls-on");
+        } else {
+            all.add("--plaintext");
         }
         return execute(all.toArray(new String[0]));
     }
@@ -53,8 +63,8 @@ class LoadCliTest {
     }
 
     private static Outcome execute(final String... args) {
-        final var out = new ByteArrayOutputStream();
-        final var err = new ByteArrayOutputStream();
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final ByteArrayOutputStream err = new ByteArrayOutputStream();
         final int exit = LoadCli.execute(
                 Arrays.asList(args),
                 new PrintStream(out, true, StandardCharsets.UTF_8),
@@ -73,26 +83,31 @@ class LoadCliTest {
     @ParameterizedTest
     @ValueSource(strings = {"missing", "empty", "not-a-number", "zero", "too-large"})
     void invalidLoadgenPortIsReportedAsConfigurationError(final String invalidPort) {
-        final String[] args = invalidPort.equals("missing")
+        final SoftAssertions softly = new SoftAssertions();
+        final String[] args = Objects.equals(invalidPort, "missing")
                 ? new String[] {"loadgen"}
-                : invalidPort.equals("empty")
+                : Objects.equals(invalidPort, "empty")
                         ? new String[] {"loadgen", "--port"}
                         : new String[] {
                             "loadgen",
                             "--port",
-                            invalidPort.equals("not-a-number") ? "abc" : invalidPort.equals("zero") ? "0" : "65536"
+                            Objects.equals(invalidPort, "not-a-number")
+                                    ? "abc"
+                                    : Objects.equals(invalidPort, "zero") ? "0" : "65536"
                         };
 
         final Outcome outcome = execute(args);
 
-        assertThat(outcome.exit).isEqualTo(2);
-        assertThat(outcome.err).contains("설정 오류", "--port");
+        softly.assertThat(outcome.exit).isEqualTo(2);
+        softly.assertThat(outcome.err).contains("설정 오류", "--port");
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(final String transport)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run(
@@ -112,80 +127,90 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        assertThat(json.get("schemaVersion").getAsInt()).isEqualTo(1);
-        assertThat(json.get("status").getAsString()).isEqualTo("OK");
+        softly.assertThat(json.get("schemaVersion").getAsInt()).isEqualTo(1);
+        softly.assertThat(json.get("status").getAsString()).isEqualTo("OK");
         final JsonObject metadata = json.getAsJsonObject("metadata");
-        assertThat(metadata.get("jdk").getAsString()).isNotBlank();
-        assertThat(metadata.get("os").getAsString()).isNotBlank();
-        assertThat(metadata.get("cores").getAsInt()).isPositive();
-        assertThat(metadata.has("gitSha")).isTrue();
+        softly.assertThat(metadata.get("jdk").getAsString()).isNotBlank();
+        softly.assertThat(metadata.get("os").getAsString()).isNotBlank();
+        softly.assertThat(metadata.get("cores").getAsInt()).isPositive();
+        softly.assertThat(metadata.has("gitSha")).isTrue();
         final JsonObject config = metadata.getAsJsonObject("config");
-        assertThat(config.get("transport").getAsString()).isEqualTo(transport);
+        softly.assertThat(config.get("transport").getAsString()).isEqualTo(transport);
 
-        assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("nio");
-        assertThat(config.get("connections").getAsInt()).isEqualTo(1);
-        assertThat(config.get("bodyBytes").getAsInt()).isEqualTo(64);
-        assertThat(config.get("loadModel").getAsString()).isEqualTo("closed-loop");
-        assertThat(config.get("tls").getAsBoolean()).isFalse();
+        softly.assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("nio");
+        softly.assertThat(config.get("connections").getAsInt()).isEqualTo(1);
+        softly.assertThat(config.get("bodyBytes").getAsInt()).isEqualTo(64);
+        softly.assertThat(config.get("loadModel").getAsString()).isEqualTo("closed-loop");
+        softly.assertThat(config.get("tls").getAsBoolean()).isFalse();
 
         final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
         final long requests = measurement.get("requests").getAsLong();
-        assertThat(requests).isPositive();
-        assertThat(measurement.get("responses").getAsLong()).isEqualTo(requests);
-        assertThat(measurement.get("errors").getAsLong()).isZero();
-        assertThat(measurement.get("unknown").getAsLong()).isZero();
-        assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
+        softly.assertThat(requests).isPositive();
+        softly.assertThat(measurement.get("responses").getAsLong()).isEqualTo(requests);
+        softly.assertThat(measurement.get("errors").getAsLong()).isZero();
+        softly.assertThat(measurement.get("unknown").getAsLong()).isZero();
+        softly.assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
+        softly.assertAll();
     }
 
     @Test
     void processesAreGoneAfterTheRun()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run(
                 "run", "--warmup", "200ms", "--measure", "500ms", "--repetitions", "1", "--output", result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject processes = firstRun(readResult(result)).getAsJsonObject("processes");
         for (final String role : new String[] {"server", "loadgen"}) {
             final long pid = processes.get(role).getAsLong();
-            assertThat(ProcessHandle.of(pid).filter(ProcessHandle::isAlive))
+            softly.assertThat(ProcessHandle.of(pid).filter(ProcessHandle::isAlive))
                     .as(role + " pid " + pid)
                     .isEmpty();
         }
+        softly.assertAll();
     }
 
     @Test
     void invalidConfigurationFailsBeforeAnyProcessStarts() {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run("run", "--connections", "0", "--output", result.toString());
 
-        assertThat(outcome.exit).isEqualTo(2);
-        assertThat(outcome.err).contains("--connections");
-        assertThat(result).doesNotExist();
+        softly.assertThat(outcome.exit).isEqualTo(2);
+        softly.assertThat(outcome.err).contains("--connections");
+        softly.assertThat(result).doesNotExist();
+        softly.assertAll();
     }
 
     @Test
     void unknownTransportFailsWithAClearMessage() {
+        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run("run", "--transport", "carrier-pigeon");
 
-        assertThat(outcome.exit).isEqualTo(2);
-        assertThat(outcome.err).contains("--transport").contains("carrier-pigeon");
+        softly.assertThat(outcome.exit).isEqualTo(2);
+        softly.assertThat(outcome.err).contains("--transport").contains("carrier-pigeon");
+        softly.assertAll();
     }
 
     @Test
     void unknownOptionFailsWithAClearMessage() {
+        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run("run", "--no-such-option", "1");
 
-        assertThat(outcome.exit).isEqualTo(2);
-        assertThat(outcome.err).contains("--no-such-option");
+        softly.assertThat(outcome.exit).isEqualTo(2);
+        softly.assertThat(outcome.err).contains("--no-such-option");
+        softly.assertAll();
     }
 
     @Test
     void abnormalServerExitFailsTheWholeRunAndLeavesNoPartialResult() {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("result.json");
 
         final Outcome outcome = run(
@@ -199,9 +224,10 @@ class LoadCliTest {
                 "--chaos-kill-server-after",
                 "700ms");
 
-        assertThat(outcome.exit).isEqualTo(1);
-        assertThat(outcome.err).contains("서버");
-        assertThat(result).doesNotExist();
+        softly.assertThat(outcome.exit).isEqualTo(1);
+        softly.assertThat(outcome.err).contains("서버");
+        softly.assertThat(result).doesNotExist();
+        softly.assertAll();
     }
 
     private JsonObject openRun(final String... extra)
@@ -237,41 +263,46 @@ class LoadCliTest {
     @Test
     void openLoopReportsPercentilesAndKeepsTheScheduledRate()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final JsonObject json = openRun();
 
-        assertThat(json.getAsJsonObject("metadata")
+        softly.assertThat(json.getAsJsonObject("metadata")
                         .getAsJsonObject("config")
                         .get("loadModel")
                         .getAsString())
                 .isEqualTo("open-loop");
         final JsonObject run = firstRun(json);
-        assertThat(latencyMicros(run, "p50")).isPositive();
-        assertThat(latencyMicros(run, "p99")).isGreaterThanOrEqualTo(latencyMicros(run, "p50"));
-        assertThat(latencyMicros(run, "p999")).isGreaterThanOrEqualTo(latencyMicros(run, "p99"));
+        softly.assertThat(latencyMicros(run, "p50")).isPositive();
+        softly.assertThat(latencyMicros(run, "p99")).isGreaterThanOrEqualTo(latencyMicros(run, "p50"));
+        softly.assertThat(latencyMicros(run, "p999")).isGreaterThanOrEqualTo(latencyMicros(run, "p99"));
         final JsonObject measurement = run.getAsJsonObject("measurement");
-        assertThat(measurement.get("errors").getAsLong()).isZero();
-        assertThat(measurement.get("responses").getAsLong())
+        softly.assertThat(measurement.get("errors").getAsLong()).isZero();
+        softly.assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
 
-        assertThat(measurement.get("requests").getAsLong()).isBetween(80L, 120L);
+        softly.assertThat(measurement.get("requests").getAsLong()).isBetween(80L, 120L);
+        softly.assertAll();
     }
 
     @Test
     void openLoopP99ReflectsInjectedServerDelay()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final JsonObject delayed = openRun("--server-delay", "100ms");
 
-        assertThat(latencyMicros(firstRun(delayed), "p99")).isGreaterThanOrEqualTo(95_000);
-        assertThat(firstRun(delayed)
+        softly.assertThat(latencyMicros(firstRun(delayed), "p99")).isGreaterThanOrEqualTo(95_000);
+        softly.assertThat(firstRun(delayed)
                         .getAsJsonObject("measurement")
                         .get("errors")
                         .getAsLong())
                 .isZero();
+        softly.assertAll();
     }
 
     @Test
     void repetitionsAreSummarizedAsMedianAndRange()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("reps.json");
 
         final Outcome outcome = run(
@@ -289,30 +320,34 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        assertThat(json.getAsJsonArray("runs")).hasSize(3);
+        softly.assertThat(json.getAsJsonArray("runs")).hasSize(3);
         final JsonObject p99 =
                 json.getAsJsonObject("summary").getAsJsonObject("latencyMicros").getAsJsonObject("p99");
-        assertThat(p99.get("min").getAsDouble())
+        softly.assertThat(p99.get("min").getAsDouble())
                 .isLessThanOrEqualTo(p99.get("median").getAsDouble());
-        assertThat(p99.get("median").getAsDouble())
+        softly.assertThat(p99.get("median").getAsDouble())
                 .isLessThanOrEqualTo(p99.get("max").getAsDouble());
-        assertThat(json.getAsJsonObject("summary")
+        softly.assertThat(json.getAsJsonObject("summary")
                         .getAsJsonObject("throughputPerSecond")
                         .has("median"))
                 .isTrue();
+        softly.assertAll();
     }
 
     @Test
     void rateAsPercentOfSaturationIsResolvedFromAClosedLoopRun()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final JsonObject json = openRun("--rate", "50%");
 
         final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
         final double saturation = config.get("saturationThroughputPerSecond").getAsDouble();
-        assertThat(saturation).isPositive();
-        assertThat(config.get("rateTargetPerSecond").getAsDouble()).isCloseTo(saturation * 0.5, Offset.offset(1.0));
+        softly.assertThat(saturation).isPositive();
+        softly.assertThat(config.get("rateTargetPerSecond").getAsDouble())
+                .isCloseTo(saturation * 0.5, Offset.offset(1.0));
+        softly.assertAll();
     }
 
     @Test
@@ -330,16 +365,19 @@ class LoadCliTest {
 
     @Test
     void openLoopWithoutRateIsAConfigurationError() {
+        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run("run", "--load-model", "open");
 
-        assertThat(outcome.exit).isEqualTo(2);
-        assertThat(outcome.err).contains("--rate");
+        softly.assertThat(outcome.exit).isEqualTo(2);
+        softly.assertThat(outcome.err).contains("--rate");
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(final String transport)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("tls-" + transport + ".json");
 
         final Outcome outcome = runTls(
@@ -355,33 +393,38 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
         final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
-        assertThat(config.get("tls").getAsBoolean()).isTrue();
+        softly.assertThat(config.get("tls").getAsBoolean()).isTrue();
         final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
-        assertThat(measurement.get("errors").getAsLong()).isZero();
-        assertThat(measurement.get("responses").getAsLong())
+        softly.assertThat(measurement.get("errors").getAsLong()).isZero();
+        softly.assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
 
         final JsonObject negotiated = measurement.getAsJsonObject("negotiatedTls");
-        assertThat(negotiated.get("protocol").getAsString()).isEqualTo("TLSv1.3");
-        assertThat(negotiated.get("cipherSuite").getAsString()).isEqualTo("TLS_AES_128_GCM_SHA256");
+        softly.assertThat(negotiated.get("protocol").getAsString()).isEqualTo("TLSv1.3");
+        softly.assertThat(negotiated.get("cipherSuite").getAsString()).isEqualTo("TLS_AES_128_GCM_SHA256");
+        softly.assertAll();
     }
 
     @Test
     void plaintextIsMarkedAsAHarnessOnlyControl() throws IOException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("plain.json");
 
         final Outcome outcome = run(
                 "run", "--warmup", "100ms", "--measure", "500ms", "--repetitions", "1", "--output", result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject config = readResult(result).getAsJsonObject("metadata").getAsJsonObject("config");
-        assertThat(config.get("tls").getAsBoolean()).isFalse();
-        assertThat(config.get("plaintextControl").getAsBoolean()).isTrue();
-        assertThat(firstRun(readResult(result)).getAsJsonObject("measurement").has("negotiatedTls"))
+        softly.assertThat(config.get("tls").getAsBoolean()).isFalse();
+        softly.assertThat(config.get("plaintextControl").getAsBoolean()).isTrue();
+        softly.assertThat(firstRun(readResult(result))
+                        .getAsJsonObject("measurement")
+                        .has("negotiatedTls"))
                 .isFalse();
+        softly.assertAll();
     }
 
     private JsonObject plan(final String... extra)
@@ -397,19 +440,20 @@ class LoadCliTest {
     @Test
     void coreMatrixPlanIsTheEightTlsCells()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final JsonObject json = plan();
 
         final JsonArray cells = json.getAsJsonArray("cells");
-        assertThat(cells).hasSize(8);
+        softly.assertThat(cells).hasSize(8);
         final Set<String> seen = new HashSet<>();
         for (final JsonElement element : cells) {
             final JsonObject cell = element.getAsJsonObject();
-            assertThat(cell.get("tls").getAsBoolean()).isTrue();
+            softly.assertThat(cell.get("tls").getAsBoolean()).isTrue();
             seen.add(cell.get("transport").getAsString() + "/"
                     + cell.get("connections").getAsInt() + "/"
                     + cell.get("bodyBytes").getAsInt());
         }
-        assertThat(seen)
+        softly.assertThat(seen)
                 .containsExactlyInAnyOrder(
                         "nio/1/64",
                         "nio/1/1024",
@@ -419,11 +463,13 @@ class LoadCliTest {
                         "netty/1/1024",
                         "netty/100/64",
                         "netty/100/1024");
+        softly.assertAll();
     }
 
     @Test
     void extendedMatrixAddsThousandConnectionsLargeBodiesAndPlaintext()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final JsonObject json = plan("--extended");
 
         boolean thousand = false;
@@ -432,16 +478,18 @@ class LoadCliTest {
         for (final JsonElement element : json.getAsJsonArray("cells")) {
             final JsonObject cell = element.getAsJsonObject();
             thousand |= cell.get("connections").getAsInt() == 1000;
-            large |= cell.get("bodyBytes").getAsInt() == 65536;
+            large |= cell.get("bodyBytes").getAsInt() == 65_536;
             plaintext |= !cell.get("tls").getAsBoolean();
         }
-        assertThat(json.getAsJsonArray("cells").size()).isGreaterThan(8);
-        assertThat(thousand && large && plaintext).isTrue();
+        softly.assertThat(json.getAsJsonArray("cells").size()).isGreaterThan(8);
+        softly.assertThat(thousand && large && plaintext).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void matrixRunProducesCellsWithMedianRangeErrorsAndATableFromTheJson()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("matrix.json");
 
         final Outcome outcome = execute(
@@ -459,52 +507,57 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        assertThat(json.get("status").getAsString()).isEqualTo("OK");
-        assertThat(json.getAsJsonObject("metadata").get("jdk").getAsString()).isNotBlank();
+        softly.assertThat(json.get("status").getAsString()).isEqualTo("OK");
+        softly.assertThat(json.getAsJsonObject("metadata").get("jdk").getAsString())
+                .isNotBlank();
         final JsonArray cells = json.getAsJsonArray("cells");
-        assertThat(cells).hasSize(2);
+        softly.assertThat(cells).hasSize(2);
         for (final JsonElement element : cells) {
             final JsonObject cell = element.getAsJsonObject();
             final JsonObject closed = cell.getAsJsonObject("closedLoop");
-            assertThat(closed.getAsJsonObject("summary")
+            softly.assertThat(closed.getAsJsonObject("summary")
                             .getAsJsonObject("throughputPerSecond")
                             .has("median"))
                     .isTrue();
-            assertThat(closed.getAsJsonObject("summary")
+            softly.assertThat(closed.getAsJsonObject("summary")
                             .getAsJsonObject("throughputPerSecond")
                             .has("min"))
                     .isTrue();
             final JsonObject open = cell.getAsJsonObject("openLoop");
-            assertThat(open.has("50") && open.has("80")).isTrue();
-            assertThat(open.getAsJsonObject("50")
+            softly.assertThat(open.has("50") && open.has("80")).isTrue();
+            softly.assertThat(open.getAsJsonObject("50")
                             .getAsJsonObject("config")
                             .get("rateFractionOfSaturation")
                             .getAsDouble())
                     .isEqualTo(0.5);
-            assertThat(cell.get("errors").getAsLong()).isZero();
-            assertThat(cell.has("unknown")).isTrue();
+            softly.assertThat(cell.get("errors").getAsLong()).isZero();
+            softly.assertThat(cell.has("unknown")).isTrue();
         }
 
         final Outcome table = execute("table", "--input", result.toString());
-        assertThat(table.exit).as(table.err).isZero();
-        assertThat(table.out).contains("| transport").contains("nio").contains("netty");
+        softly.assertThat(table.exit).as(table.err).isZero();
+        softly.assertThat(table.out).contains("| transport").contains("nio").contains("netty");
+        softly.assertAll();
     }
 
     @Test
     void tableOfAMissingFileFailsWithAClearMessage() {
+        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome =
                 execute("table", "--input", dir.resolve("absent.json").toString());
 
-        assertThat(outcome.exit).isEqualTo(2);
-        assertThat(outcome.err).contains("absent.json");
+        softly.assertThat(outcome.exit).isEqualTo(2);
+        softly.assertThat(outcome.err).contains("absent.json");
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     void resultCarriesResourceUsageNextToThroughput(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("resources.json");
 
         final Outcome outcome = run(
@@ -520,25 +573,33 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject measurement = firstRun(readResult(result)).getAsJsonObject("measurement");
-        assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
+        softly.assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
         final JsonObject resources = measurement.getAsJsonObject("resources");
         for (final String role : new String[] {"server", "loadgen"}) {
-            final JsonObject r = resources.getAsJsonObject(role);
-            assertThat(r.get("cpuSeconds").getAsDouble()).as(role + " cpu").isPositive();
-            assertThat(r.get("cpuCores").getAsDouble()).isPositive();
-            assertThat(r.get("rssBytes").getAsLong()).as(role + " rss").isPositive();
-            assertThat(r.get("threads").getAsInt()).isPositive();
-            assertThat(r.get("heapUsedBytes").getAsLong()).isPositive();
-            assertThat(r.get("gcCount").getAsLong()).isGreaterThanOrEqualTo(0);
-            assertThat(r.get("gcTimeMillis").getAsLong()).isGreaterThanOrEqualTo(0);
-            assertThat(r.get("allocatedBytes").getAsLong()).as(role + " alloc").isPositive();
+            final JsonObject roleResources = resources.getAsJsonObject(role);
+            softly.assertThat(roleResources.get("cpuSeconds").getAsDouble())
+                    .as(role + " cpu")
+                    .isPositive();
+            softly.assertThat(roleResources.get("cpuCores").getAsDouble()).isPositive();
+            softly.assertThat(roleResources.get("rssBytes").getAsLong())
+                    .as(role + " rss")
+                    .isPositive();
+            softly.assertThat(roleResources.get("threads").getAsInt()).isPositive();
+            softly.assertThat(roleResources.get("heapUsedBytes").getAsLong()).isPositive();
+            softly.assertThat(roleResources.get("gcCount").getAsLong()).isGreaterThanOrEqualTo(0);
+            softly.assertThat(roleResources.get("gcTimeMillis").getAsLong()).isGreaterThanOrEqualTo(0);
+            softly.assertThat(roleResources.get("allocatedBytes").getAsLong())
+                    .as(role + " alloc")
+                    .isPositive();
         }
+        softly.assertAll();
     }
 
     @Test
     void jfrOptionRecordsBothProcesses() throws IOException, InterruptedException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("jfr.json");
         final Path profiles = dir.resolve("profiles");
 
@@ -556,29 +617,33 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
-        try (var files = Files.list(profiles)) {
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
+        try (Stream<Path> files = Files.list(profiles)) {
             final List<String> names = files.map(
                             p -> Objects.requireNonNull(p.getFileName()).toString())
                     .toList();
-            assertThat(names).anyMatch(n -> n.startsWith("server-") && n.endsWith(".jfr"));
-            assertThat(names).anyMatch(n -> n.startsWith("loadgen-") && n.endsWith(".jfr"));
+            softly.assertThat(names).anyMatch(n -> n.startsWith("server-") && n.endsWith(".jfr"));
+            softly.assertThat(names).anyMatch(n -> n.startsWith("loadgen-") && n.endsWith(".jfr"));
         }
+        softly.assertAll();
     }
 
     @Test
     void missingAsyncProfilerLibraryFailsWithAClearMessage() {
+        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run(
                 "run", "--async-profiler", dir.resolve("libasyncProfiler.so").toString());
 
-        assertThat(outcome.exit).isEqualTo(2);
-        assertThat(outcome.err).contains("--async-profiler").contains("libasyncProfiler.so");
+        softly.assertThat(outcome.exit).isEqualTo(2);
+        softly.assertThat(outcome.err).contains("--async-profiler").contains("libasyncProfiler.so");
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("stall-" + transport + ".json");
 
         final Outcome outcome = run(
@@ -594,59 +659,65 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        assertThat(json.get("kind").getAsString()).isEqualTo("write-stall");
+        softly.assertThat(json.get("kind").getAsString()).isEqualTo("write-stall");
         final JsonObject stall = json.getAsJsonObject("stall");
-        assertThat(stall.get("detected").getAsBoolean()).isTrue();
+        softly.assertThat(stall.get("detected").getAsBoolean()).isTrue();
 
-        assertThat(stall.get("detectionMillis").getAsLong()).isBetween(1L, 30_000L);
+        softly.assertThat(stall.get("detectionMillis").getAsLong()).isBetween(1L, 30_000L);
         final JsonObject close = stall.getAsJsonObject("close");
-        assertThat(close.get("kind").getAsString()).isNotBlank();
-        assertThat(close.has("cause")).isTrue();
+        softly.assertThat(close.get("kind").getAsString()).isNotBlank();
+        softly.assertThat(close.has("cause")).isTrue();
         final JsonObject memory = stall.getAsJsonObject("memory");
-        assertThat(memory.get("baselineRssBytes").getAsLong()).isPositive();
-        assertThat(memory.get("peakRssBytes").getAsLong())
+        softly.assertThat(memory.get("baselineRssBytes").getAsLong()).isPositive();
+        softly.assertThat(memory.get("peakRssBytes").getAsLong())
                 .isGreaterThanOrEqualTo(memory.get("baselineRssBytes").getAsLong());
-        assertThat(memory.has("peakGrowthBytes")).isTrue();
+        softly.assertThat(memory.has("peakGrowthBytes")).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void stallScenarioFailsWhenTheStalledPeerIsNeverDetected() {
+        final SoftAssertions softly = new SoftAssertions();
 
         final Outcome outcome = run("stall", "--idle-ping", "0s", "--ack-timeout", "1s", "--max-wait", "4s");
 
-        assertThat(outcome.exit).isEqualTo(1);
-        assertThat(outcome.err).contains("감지");
+        softly.assertThat(outcome.exit).isEqualTo(1);
+        softly.assertThat(outcome.err).contains("감지");
+        softly.assertAll();
     }
 
     @Test
     void soakDefaultsToOneHourAndLongSelectsEightHours()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path normal = dir.resolve("soak-plan.json");
         final Path longer = dir.resolve("soak-plan-long.json");
 
-        assertThat(execute("soak", "--plan", "--output", normal.toString()).exit)
+        softly.assertThat(execute("soak", "--plan", "--output", normal.toString()).exit)
                 .isZero();
-        assertThat(execute("soak", "--plan", "--long", "--output", longer.toString()).exit)
+        softly.assertThat(execute("soak", "--plan", "--long", "--output", longer.toString()).exit)
                 .isZero();
 
-        assertThat(readResult(normal)
+        softly.assertThat(readResult(normal)
                         .getAsJsonObject("config")
                         .get("durationMillis")
                         .getAsLong())
                 .isEqualTo(3_600_000L);
-        assertThat(readResult(longer)
+        softly.assertThat(readResult(longer)
                         .getAsJsonObject("config")
                         .get("durationMillis")
                         .getAsLong())
                 .isEqualTo(28_800_000L);
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     void soakRecordsResourceTrendsAndLeakCount(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("soak-" + transport + ".json");
 
         final Outcome outcome = run(
@@ -664,28 +735,33 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
-        assertThat(json.get("kind").getAsString()).isEqualTo("soak");
+        softly.assertThat(json.get("kind").getAsString()).isEqualTo("soak");
         for (final String role : new String[] {"server", "loadgen"}) {
             final JsonArray series = json.getAsJsonObject("series").getAsJsonArray(role);
-            assertThat(series.size()).as(role + " samples").isGreaterThanOrEqualTo(4);
+            softly.assertThat(series.size()).as(role + " samples").isGreaterThanOrEqualTo(4);
             final JsonObject last = series.get(series.size() - 1).getAsJsonObject();
-            assertThat(last.get("rssBytes").getAsLong()).isPositive();
-            assertThat(last.get("threads").getAsInt()).isPositive();
-            assertThat(last.get("tSeconds").getAsDouble()).isGreaterThan(3.0);
-            assertThat(last.has("gcCount")).isTrue();
+            softly.assertThat(last.get("rssBytes").getAsLong()).isPositive();
+            softly.assertThat(last.get("threads").getAsInt()).isPositive();
+            softly.assertThat(last.get("tSeconds").getAsDouble()).isGreaterThan(3.0);
+            softly.assertThat(last.has("gcCount")).isTrue();
         }
-        assertThat(json.getAsJsonObject("leaks").get("count").getAsLong()).isZero();
-        assertThat(json.getAsJsonObject("trend").getAsJsonObject("server").has("rssGrowthBytesPerHour"))
+        softly.assertThat(json.getAsJsonObject("leaks").get("count").getAsLong())
+                .isZero();
+        softly.assertThat(
+                        json.getAsJsonObject("trend").getAsJsonObject("server").has("rssGrowthBytesPerHour"))
                 .isTrue();
-        assertThat(json.getAsJsonObject("load").get("errors").getAsLong()).isZero();
+        softly.assertThat(json.getAsJsonObject("load").get("errors").getAsLong())
+                .isZero();
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"tcp", "websocket"})
     void nettyBindingsRunWithANettyClientAndRecordTheBinding(final String binding)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("binding-" + binding + ".json");
 
         final Outcome outcome = run(
@@ -705,24 +781,27 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
         final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
-        assertThat(config.get("binding").getAsString()).isEqualTo(binding);
-        assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("netty");
+        softly.assertThat(config.get("binding").getAsString()).isEqualTo(binding);
+        softly.assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("netty");
         final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
-        assertThat(measurement.get("errors").getAsLong()).isZero();
-        assertThat(measurement.get("responses").getAsLong())
+        softly.assertThat(measurement.get("errors").getAsLong()).isZero();
+        softly.assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
-        assertThat(measurement.get("requests").getAsLong()).isPositive();
+        softly.assertThat(measurement.get("requests").getAsLong()).isPositive();
+        softly.assertAll();
     }
 
     @Test
     void websocketBindingNeedsNettyOnBothSides() {
+        final SoftAssertions softly = new SoftAssertions();
         final Outcome outcome = run("run", "--transport", "nio", "--binding", "websocket");
 
-        assertThat(outcome.exit).isEqualTo(2);
-        assertThat(outcome.err).contains("--binding");
+        softly.assertThat(outcome.exit).isEqualTo(2);
+        softly.assertThat(outcome.err).contains("--binding");
+        softly.assertAll();
     }
 
     @Test
@@ -759,6 +838,7 @@ class LoadCliTest {
     @Test
     void tcpAndWebSocketBindingsComeOutInTheSameSchema()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path result = dir.resolve("bindings.json");
 
         final Outcome outcome = execute(
@@ -778,30 +858,36 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
+        softly.assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonArray cells = readResult(result).getAsJsonArray("cells");
-        assertThat(cells).hasSize(2);
+        softly.assertThat(cells).hasSize(2);
         final JsonObject tcp = cells.get(0).getAsJsonObject();
-        final JsonObject ws = cells.get(1).getAsJsonObject();
-        assertThat(tcp.get("transport").getAsString()).isEqualTo("netty-tcp");
-        assertThat(ws.get("transport").getAsString()).isEqualTo("netty-ws");
-        assertThat(ws.keySet()).isEqualTo(tcp.keySet());
-        assertThat(ws.getAsJsonObject("closedLoop").getAsJsonObject("summary").keySet())
+        final JsonObject webSocketCell = cells.get(1).getAsJsonObject();
+        softly.assertThat(tcp.get("transport").getAsString()).isEqualTo("netty-tcp");
+        softly.assertThat(webSocketCell.get("transport").getAsString()).isEqualTo("netty-ws");
+        softly.assertThat(webSocketCell.keySet()).isEqualTo(tcp.keySet());
+        softly.assertThat(webSocketCell
+                        .getAsJsonObject("closedLoop")
+                        .getAsJsonObject("summary")
+                        .keySet())
                 .isEqualTo(tcp.getAsJsonObject("closedLoop")
                         .getAsJsonObject("summary")
                         .keySet());
-        assertThat(ws.get("errors").getAsLong()).isZero();
+        softly.assertThat(webSocketCell.get("errors").getAsLong()).isZero();
+        softly.assertAll();
     }
 
     @Test
     void tableOfAPlanFileIsAConfigurationError() throws IOException, InterruptedException {
+        final SoftAssertions softly = new SoftAssertions();
         final Path plan = dir.resolve("plan-for-table.json");
-        assertThat(execute("matrix", "--plan", "--output", plan.toString()).exit)
+        softly.assertThat(execute("matrix", "--plan", "--output", plan.toString()).exit)
                 .isZero();
 
         final Outcome outcome = execute("table", "--input", plan.toString());
 
-        assertThat(outcome.exit).isEqualTo(2);
-        assertThat(outcome.err).contains("status");
+        softly.assertThat(outcome.exit).isEqualTo(2);
+        softly.assertThat(outcome.err).contains("status");
+        softly.assertAll();
     }
 }

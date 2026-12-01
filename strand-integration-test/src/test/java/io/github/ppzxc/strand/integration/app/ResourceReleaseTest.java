@@ -5,31 +5,42 @@ import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Request;
+import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
+import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
+import io.github.ppzxc.strand.api.ShutdownKind;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.testing.TrackedResources;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.LockSupport;
+import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@NullMarked
 class ResourceReleaseTest {
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    private final TrackedResources closeables = new TrackedResources();
 
     @AfterEach
-    void cleanUp() throws Exception {
-        for (int i = closeables.size() - 1; i >= 0; i--) {
-            closeables.get(i).close();
-        }
+    void cleanUp() throws IOException {
+        closeables.close();
     }
 
-    static java.util.stream.Stream<RigKind> kinds() {
+    static Stream<RigKind> kinds() {
         return RigKind.all();
     }
 
@@ -39,16 +50,15 @@ class ResourceReleaseTest {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("완료하지 않았다");
             }
-            Thread.yield();
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
         }
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void socketsAreAlreadyReleasedWhenConnectionClosedIsObservedOnBothSides(final RigKind kind) throws Exception {
+    void socketsAreAlreadyReleasedWhenConnectionClosedIsObservedOnBothSides(final RigKind kind) throws IOException {
         assumeTrue(ResourceProbe.socketsVisible(), "/proc/self/fd가 없는 플랫폼");
-        final Rig rig = kind.open();
-        closeables.add(rig);
+        final Rig rig = closeables.track(kind.open());
         final List<App.In> served = new CopyOnWriteArrayList<>();
         final App.Server server = rig.server(new Rig.ServerSetup().handler(request -> {
             served.add(request);
@@ -56,7 +66,7 @@ class ResourceReleaseTest {
         }));
         final App.Client client = rig.client();
         final App.Lsn listener = Rig.get(server.listen());
-        closeables.add(listener::close);
+        closeables.track(listener::close);
 
         final Set<String> baseline = ResourceProbe.sockets();
 
@@ -84,14 +94,14 @@ class ResourceReleaseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void nothingTheTestStartedRemainsAfterTheOwnersReportTheirResourcesTerminated(final RigKind kind) throws Exception {
+    void nothingTheTestStartedRemainsAfterTheOwnersReportTheirResourcesTerminated(final RigKind kind)
+            throws IOException {
         final Set<Thread> threadsBefore = ResourceProbe.strandThreads();
         final Set<String> socketsBefore = ResourceProbe.socketsVisible() ? ResourceProbe.sockets() : null;
-        final Rig rig = kind.open();
-        closeables.add(rig);
+        final Rig rig = closeables.track(kind.open());
         final List<App.In> held = new CopyOnWriteArrayList<>();
         final App.Server server = rig.server(new Rig.ServerSetup()
-                .shutdown(java.time.Duration.ofMillis(100), java.time.Duration.ofSeconds(5))
+                .shutdown(Duration.ofMillis(100), Duration.ofSeconds(5))
                 .handler(held::add));
         final App.Client client = rig.client();
         final App.Lsn listener = Rig.get(server.listen());
@@ -100,7 +110,7 @@ class ResourceReleaseTest {
         awaitTrue(() -> closedEarly.closed().isDone());
 
         final App.Conn busy = Rig.get(client.connect(listener.address()));
-        final io.github.ppzxc.strand.api.RequestHandle pending =
+        final RequestHandle pending =
                 busy.request(Request.of(TYPE, "hold".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 1);
 
@@ -112,12 +122,9 @@ class ResourceReleaseTest {
         Rig.get(server.resourcesTerminated());
 
         assertThat(pending.result().isDone()).isTrue();
-        assertThat(pending.result().resultNow().certainty())
-                .isNotEqualTo(io.github.ppzxc.strand.api.Certainty.RESPONSE);
-        assertThat(client.shutdownResult().resultNow().kind())
-                .isEqualTo(io.github.ppzxc.strand.api.ShutdownKind.COMPLETED);
-        assertThat(server.shutdownResult().resultNow().kind())
-                .isEqualTo(io.github.ppzxc.strand.api.ShutdownKind.COMPLETED);
+        assertThat(pending.result().resultNow().certainty()).isNotEqualTo(Certainty.RESPONSE);
+        assertThat(client.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
+        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
         if (socketsBefore != null) {
             assertThat(ResourceProbe.socketsSince(socketsBefore)).as("남은 소켓").isEmpty();
         }
@@ -131,8 +138,11 @@ class ResourceReleaseTest {
             awaitTrue(() -> {
                 try {
                     return !ResourceProbe.hasScheduledTasks(((NettyRig) rig).group);
-                } catch (Exception e) {
-                    throw new AssertionError(e);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError("scheduled task check was interrupted", interrupted);
+                } catch (ReflectiveOperationException | ExecutionException | TimeoutException failure) {
+                    throw new AssertionError("scheduled task check failed", failure);
                 }
             });
         }
@@ -140,29 +150,25 @@ class ResourceReleaseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void tlsPlaintextAndCiphertextSpacesAreCountedSeparatelyAndReturnedAfterTheRealCleanup(final RigKind kind)
-            throws Exception {
-        final Rig rig = kind.open();
-        closeables.add(rig);
+    void tlsPlaintextAndCiphertextSpacesAreCountedSeparatelyAndReturnedAfterTheRealCleanup(final RigKind kind) {
+        final Rig rig = closeables.track(kind.open());
         final List<App.In> served = new CopyOnWriteArrayList<>();
         final App.Server server = rig.server(new Rig.ServerSetup().handler(served::add));
         final App.Client client = rig.client();
         final App.Lsn listener = Rig.get(server.listen());
-        closeables.add(listener::close);
+        closeables.track(listener::close);
         final App.Conn connection = Rig.get(client.connect(listener.address()));
         connection.request(Request.of(TYPE, new byte[1]), RequestOptions.noDeadline());
         awaitTrue(() -> served.size() == 1);
 
-        final long plaintext = client.usage(io.github.ppzxc.strand.api.Resource.TLS_PLAINTEXT_BYTES)
-                .current();
-        final long ciphertext = client.usage(io.github.ppzxc.strand.api.Resource.TLS_CIPHERTEXT_BYTES)
-                .current();
-        final long control = client.usage(io.github.ppzxc.strand.api.Resource.TLS_CONTROL_BYTES)
-                .current();
+        final long plaintext = client.usage(Resource.TLS_PLAINTEXT_BYTES).current();
+        final long ciphertext = client.usage(Resource.TLS_CIPHERTEXT_BYTES).current();
+        final long control = client.usage(Resource.TLS_CONTROL_BYTES).current();
         if (kind.isTls()) {
 
             assertThat(plaintext).isPositive();
-            assertThat(ciphertext).isPositive().isNotEqualTo(plaintext);
+            assertThat(ciphertext > 0).isTrue();
+            assertThat(ciphertext).isNotEqualTo(plaintext);
             assertThat(control).isPositive();
         } else {
             assertThat(plaintext + ciphertext + control).isZero();
@@ -172,11 +178,9 @@ class ResourceReleaseTest {
         awaitTrue(() -> connection.closed().isDone());
         awaitTrue(() -> served.get(0).connection().closed().isDone());
 
-        for (final io.github.ppzxc.strand.api.Resource resource : new io.github.ppzxc.strand.api.Resource[] {
-            io.github.ppzxc.strand.api.Resource.TLS_PLAINTEXT_BYTES,
-            io.github.ppzxc.strand.api.Resource.TLS_CIPHERTEXT_BYTES,
-            io.github.ppzxc.strand.api.Resource.TLS_CONTROL_BYTES
-        }) {
+        for (final Resource resource :
+                new Resource[] {Resource.TLS_PLAINTEXT_BYTES, Resource.TLS_CIPHERTEXT_BYTES, Resource.TLS_CONTROL_BYTES
+                }) {
             awaitTrue(() -> client.usage(resource).current() == 0);
             awaitTrue(() -> server.usage(resource).current() == 0);
         }

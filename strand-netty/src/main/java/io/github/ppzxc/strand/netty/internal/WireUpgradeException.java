@@ -8,19 +8,19 @@ import org.jspecify.annotations.NullMarked;
 public final class WireUpgradeException extends IOException {
     private static final long serialVersionUID = 1L;
 
-    private final int httpStatus;
+    private final int httpStatusCode;
 
     WireUpgradeException(final String message, final int httpStatus, final Throwable cause) {
         super(message, cause);
-        this.httpStatus = httpStatus;
+        this.httpStatusCode = httpStatus;
     }
 
     WireUpgradeException(final String message, final int httpStatus) {
         super(message);
-        this.httpStatus = httpStatus;
+        this.httpStatusCode = httpStatus;
     }
 
     public int httpStatus() {
-        return httpStatus;
+        return httpStatusCode;
     }
 }

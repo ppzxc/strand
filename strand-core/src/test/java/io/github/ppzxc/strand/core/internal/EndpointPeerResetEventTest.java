@@ -6,8 +6,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.OptionalLong;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointPeerResetEventTest {
 
     private static final int REQUEST_TYPE = 0x0100;
@@ -36,6 +39,7 @@ class EndpointPeerResetEventTest {
 
     @Test
     void resetOfADeliveredRequestIsReportedWithItsStreamAndErrorCode() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedServer();
         receiveRequest(server, 1);
         Drive.drainEvents(server);
@@ -43,12 +47,13 @@ class EndpointPeerResetEventTest {
         Drive.receive(server, Frames.reset(1, 4));
 
         final List<Event> events = Drive.drainEvents(server);
-        assertThat(events).singleElement().satisfies(event -> {
-            assertThat(event.kind()).isEqualTo(Event.Kind.REQUEST_RESET);
-            assertThat(event.streamId()).isEqualTo(1);
-            assertThat(event.resetErrorCode()).isEqualTo(OptionalLong.of(4));
+        softly.assertThat(events).singleElement().satisfies(event -> {
+            softly.assertThat(event.kind()).isEqualTo(Event.Kind.REQUEST_RESET);
+            softly.assertThat(event.streamId()).isEqualTo(1);
+            softly.assertThat(event.resetErrorCode()).isEqualTo(OptionalLong.of(4));
         });
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
@@ -104,6 +109,7 @@ class EndpointPeerResetEventTest {
 
     @Test
     void theBoundedDrainKeepsTheOrderOfARequestAndItsReset() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedServer();
         receiveRequest(server, 1);
         Drive.receive(server, Frames.reset(1, 4));
@@ -111,7 +117,8 @@ class EndpointPeerResetEventTest {
         final List<Event> first = server.drainEvents(1);
         final List<Event> second = server.drainEvents(1);
 
-        assertThat(kinds(first)).containsExactly(Event.Kind.REQUEST_RECEIVED);
-        assertThat(kinds(second)).containsExactly(Event.Kind.REQUEST_RESET);
+        softly.assertThat(kinds(first)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertThat(kinds(second)).containsExactly(Event.Kind.REQUEST_RESET);
+        softly.assertAll();
     }
 }

@@ -1,10 +1,12 @@
 package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class OutboxRemoveTest {
 
     private static final byte[] CONTROL_FRAME = Frames.control(FrameType.PING, 0, new byte[8]);
@@ -22,12 +24,14 @@ class OutboxRemoveTest {
 
     @Test
     void aNodeCarryingAWaitCannotBeRemoved() {
+        final SoftAssertions softly = new SoftAssertions();
         final Outbox.Node node = outbox.addControl(OutboundMessage.of(CONTROL_FRAME));
         node.waitId = 1;
 
-        assertThatThrownBy(() -> outbox.remove(node)).isInstanceOf(IllegalStateException.class);
+        softly.assertThatThrownBy(() -> outbox.remove(node)).isInstanceOf(IllegalStateException.class);
 
-        assertThat(outbox.first()).isSameAs(node);
-        assertThat(outbox.size()).isEqualTo(1);
+        softly.assertThat(outbox.first()).isSameAs(node);
+        softly.assertThat(outbox.size()).isEqualTo(1);
+        softly.assertAll();
     }
 }

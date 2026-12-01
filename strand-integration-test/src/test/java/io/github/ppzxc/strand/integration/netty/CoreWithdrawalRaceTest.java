@@ -4,69 +4,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.core.internal.Certainty;
 import io.github.ppzxc.strand.core.internal.Event;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class CoreWithdrawalRaceTest {
     private static final int ITERATIONS = 60;
     private static final int FRAME_PAYLOAD = 256 * 1024;
 
-    private static void awaitIdle(final java.util.function.BooleanSupplier pending) throws InterruptedException {
-        for (int i = 0; i < 5000 && pending.getAsBoolean(); i++) Thread.sleep(2);
-        assertThat(pending.getAsBoolean()).as("출력이 모두 처리됨").isFalse();
-    }
-
-    private static void spin(final long nanos) {
-        final long end = System.nanoTime() + nanos;
-        while (System.nanoTime() < end) {}
-    }
-
-    private static void issueAndCancel(
-            final int iteration,
-            final java.util.function.Consumer<Runnable> command,
-            final java.util.function.Consumer<Runnable> enqueue,
-            final Runnable enqueuePump,
-            final java.util.function.BooleanSupplier pending,
-            final io.github.ppzxc.strand.core.internal.Endpoint endpoint,
-            final byte[] payload)
-            throws InterruptedException {
-        final AtomicLong ticket = new AtomicLong();
-        switch (iteration % 4) {
-            case 0:
-                command.accept(() -> ticket.set(endpoint.request(OpenEndpoint.REQUEST_TYPE, payload)));
-                spin(ThreadLocalRandom.current().nextLong(0, TimeUnit.MICROSECONDS.toNanos(300)));
-                command.accept(() -> endpoint.cancelRequest(ticket.get()));
-                break;
-            case 1:
-                enqueue.accept(() -> ticket.set(endpoint.request(OpenEndpoint.REQUEST_TYPE, payload)));
-                enqueue.accept(() -> endpoint.cancelRequest(ticket.get()));
-                enqueuePump.run();
-                break;
-            case 3:
-                command.accept(() -> ticket.set(endpoint.request(OpenEndpoint.REQUEST_TYPE, payload)));
-                awaitIdle(pending);
-                command.accept(() -> endpoint.cancelRequest(ticket.get()));
-                break;
-            default:
-                command.accept(() -> {
-                    ticket.set(endpoint.request(OpenEndpoint.REQUEST_TYPE, payload));
-                    endpoint.cancelRequest(ticket.get());
-                });
-                break;
-        }
-    }
-
     private static int[] verify(final byte[] wire, final List<Event> events) {
-        final List<Event> results = events.stream()
-                .filter(e -> e.kind() == Event.Kind.RESULT)
-                .collect(java.util.stream.Collectors.toList());
+        final List<Event> results =
+                events.stream().filter(e -> e.kind() == Event.Kind.RESULT).collect(Collectors.toList());
         assertThat(results).hasSize(1);
         final Certainty certainty = results.get(0).certainty().get();
         final List<byte[]> frames = OpenEndpoint.frames(wire);
@@ -85,7 +43,8 @@ class CoreWithdrawalRaceTest {
     }
 
     @Test
-    void tcpCancellationRacingTheSocketWriteNeverLeavesAPartialFrameOrOutOfOrderReset() throws Exception {
+    void tcpCancellationRacingTheSocketWriteNeverLeavesAPartialFrameOrOutOfOrderReset()
+            throws IOException, InterruptedException {
         final ExecutorService reader = Executors.newCachedThreadPool();
         int withdrawn = 0;
         int delivered = 0;
@@ -96,33 +55,27 @@ class CoreWithdrawalRaceTest {
                             () -> {
                                 try {
                                     return fixture.readToEnd();
-                                } catch (java.io.IOException e) {
-                                    throw new java.io.UncheckedIOException(e);
+                                } catch (IOException e) {
+                                    throw new UncheckedIOException(e);
                                 }
                             },
                             reader);
                     final byte[] payload = new byte[FRAME_PAYLOAD];
                     Arrays.fill(payload, (byte) 3);
-                    final java.util.function.BooleanSupplier pending = () -> {
+                    final BooleanSupplier pending = () -> {
                         try {
-                            return fixture.onLoop(fixture.driver::hasPendingOutput);
-                        } catch (Exception e) {
-                            throw new IllegalStateException(e);
+                            return fixture.hasPendingOutput();
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(interrupted);
                         }
                     };
-                    issueAndCancel(
-                            i,
-                            fixture.driver::command,
-                            fixture.driver::enqueue,
-                            fixture.driver::enqueuePump,
-                            pending,
-                            fixture.endpoint,
-                            payload);
-                    awaitIdle(pending);
-                    final List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
+                    fixture.issueAndCancel(i, payload, pending);
+                    OutputRace.awaitIdle(pending);
+                    final List<Event> events = fixture.drainEvents();
                     fixture.closeAndSettle();
-                    final int[] outcome = verify(wire.get(10, TimeUnit.SECONDS), events);
-                    assertThat(fixture.onLoop(fixture.driver::allReleased)).isTrue();
+                    final int[] outcome = verify(wire.join(), events);
+                    assertThat(fixture.allReleased()).isTrue();
                     withdrawn += outcome[0];
                     delivered += outcome[1];
                 }
@@ -130,13 +83,13 @@ class CoreWithdrawalRaceTest {
         } finally {
             reader.shutdownNow();
         }
-        System.out.println("tcp race outcomes: withdrawn=" + withdrawn + " deliveredThenReset=" + delivered);
         assertThat(withdrawn).as("쓰기 전에 취소가 처리된 순서").isPositive();
         assertThat(delivered).as("프레임이 먼저 전달된 순서").isPositive();
     }
 
     @Test
-    void tlsCancellationRacingPlaintextConsumptionNeverLeavesAPartialFrameOrOutOfOrderReset() throws Exception {
+    void tlsCancellationRacingPlaintextConsumptionNeverLeavesAPartialFrameOrOutOfOrderReset()
+            throws IOException, InterruptedException, GeneralSecurityException {
         final ExecutorService reader = Executors.newCachedThreadPool();
         int withdrawn = 0;
         int delivered = 0;
@@ -147,36 +100,28 @@ class CoreWithdrawalRaceTest {
                             () -> {
                                 try {
                                     return fixture.readToEnd();
-                                } catch (java.io.IOException e) {
-                                    throw new java.io.UncheckedIOException(e);
+                                } catch (IOException e) {
+                                    throw new UncheckedIOException(e);
                                 }
                             },
                             reader);
                     final byte[] payload = new byte[FRAME_PAYLOAD];
                     Arrays.fill(payload, (byte) 3);
-                    final java.util.function.BooleanSupplier pending = () -> {
+                    final BooleanSupplier pending = () -> {
                         try {
-                            return fixture.onLoop(fixture.driver::hasPendingOutput)
-                                    || fixture.onLoop(fixture.driver::queuedCiphertextBytes) > 0;
-                        } catch (Exception e) {
-                            throw new IllegalStateException(e);
+                            return fixture.hasPendingOutputOrCiphertext();
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(interrupted);
                         }
                     };
-                    issueAndCancel(
-                            i,
-                            fixture.driver::command,
-                            fixture.driver::enqueue,
-                            fixture.driver::enqueuePump,
-                            pending,
-                            fixture.endpoint,
-                            payload);
-                    awaitIdle(pending);
-                    final List<Event> events = fixture.onLoop(() -> fixture.endpoint.drainEvents(Integer.MAX_VALUE));
-                    fixture.driver.closeGracefully();
-                    final int[] outcome = verify(wire.get(10, TimeUnit.SECONDS), events);
-                    fixture.channel.closeFuture().sync();
-                    fixture.onLoop(() -> null);
-                    assertThat(fixture.onLoop(fixture.driver::allReleased)).isTrue();
+                    fixture.issueAndCancel(i, payload, pending);
+                    OutputRace.awaitIdle(pending);
+                    final List<Event> events = fixture.drainEvents();
+                    fixture.closeGracefully();
+                    final int[] outcome = verify(wire.join(), events);
+                    fixture.awaitChannelCloseAndSettle();
+                    assertThat(fixture.allReleased()).isTrue();
                     withdrawn += outcome[0];
                     delivered += outcome[1];
                 }
@@ -184,7 +129,6 @@ class CoreWithdrawalRaceTest {
         } finally {
             reader.shutdownNow();
         }
-        System.out.println("tls race outcomes: withdrawn=" + withdrawn + " deliveredThenReset=" + delivered);
         assertThat(withdrawn).as("평문 소비 전에 취소가 처리된 순서").isPositive();
         assertThat(delivered).as("프레임이 먼저 전달된 순서").isPositive();
     }

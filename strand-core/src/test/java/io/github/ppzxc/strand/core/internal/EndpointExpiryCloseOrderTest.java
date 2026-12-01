@@ -1,12 +1,13 @@
 package io.github.ppzxc.strand.core.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointExpiryCloseOrderTest {
 
     private static final int REQUEST_TYPE = 0x0100;
@@ -32,6 +33,7 @@ class EndpointExpiryCloseOrderTest {
 
     @Test
     void expiryResetPrecedesCloseAnchoredBehindAnUnwrittenRequest() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         server.request(REQUEST_TYPE, new byte[0], 10);
         Drive.drainMessages(server);
@@ -40,11 +42,12 @@ class EndpointExpiryCloseOrderTest {
 
         Drive.advance(server, 11);
 
-        assertThat(types(server)).containsExactly(FrameType.RESET, FrameType.CLOSE);
+        softly.assertThat(types(server)).containsExactly(FrameType.RESET, FrameType.CLOSE);
         final List<Event> events = Drive.drainEvents(server);
-        assertThat(events)
+        softly.assertThat(events)
                 .filteredOn(event -> event.kind() == Event.Kind.RESULT)
                 .extracting(Event::certainty)
                 .containsExactly(Optional.of(Certainty.UNKNOWN), Optional.of(Certainty.NOT_PROCESSED));
+        softly.assertAll();
     }
 }

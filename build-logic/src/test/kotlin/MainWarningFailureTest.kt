@@ -10,24 +10,31 @@ class MainWarningFailureTest {
   lateinit var dir: File
 
   private fun fixture() =
-    BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false).also { it.buildScript("0.0.1") }
+    BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true)
+      .also { it.buildScript("0.0.1") }
 
   @Test
-  fun `main 소스의 경고는 compileJava를 실패시킨다`() {
+  fun `main 소스의 Error Prone finding은 compileJava를 실패시킨다`() {
     val f = fixture()
     f.source("p/package-info.java", NULL_MARKED)
-    f.source("p/Raw.java", "package p;\npublic class Raw { java.util.List raw() { return new java.util.ArrayList(); } }\n")
+    f.source(
+      "p/Raw.java",
+      "package p;\nimport org.jspecify.annotations.NullMarked;\n/** Finding fixture. */\n@NullMarked\npublic class Raw { public static int value; }\n",
+    )
 
     val result = f.fail("compileJava")
 
-    assertThat(result.output).contains("main 컴파일 경고").contains("Raw.java")
+    assertThat(result.output).contains("error: [NonFinalStaticField]").contains("Raw.java")
   }
 
   @Test
   fun `경고 없는 main 소스는 compileJava가 성공한다`() {
     val f = fixture()
     f.source("p/package-info.java", NULL_MARKED)
-    f.source("p/Clean.java", "package p;\npublic class Clean { }\n")
+    f.source(
+      "p/Clean.java",
+      "package p;\nimport org.jspecify.annotations.NullMarked;\n/** Clean fixture. */\n@NullMarked\npublic class Clean { }\n",
+    )
 
     val result = f.run("compileJava")
 
@@ -35,18 +42,33 @@ class MainWarningFailureTest {
   }
 
   @Test
-  fun `기본 비활성 검사는 경고를 보고하고 main 컴파일은 성공한다`() {
+  fun `수집한 제안 검사는 오류로 main 컴파일을 실패시킨다`() {
     val f = fixture()
     f.source("p/package-info.java", NULL_MARKED)
     f.source(
       "p/OptionalWarning.java",
-      "package p;\npublic class OptionalWarning { public void test(boolean ok) { if (ok) System.out.println(\"warning: message\"); } }\n",
+      "package p;\nimport org.jspecify.annotations.NullMarked;\n/** Finding fixture. */\n@NullMarked\npublic class OptionalWarning { private int value; public void test(boolean ok) { if (ok) value++; } }\n",
     )
 
-    val result = f.run("compileJava")
+    val result = f.fail("compileJava")
 
-    assertThat(result.output).contains("OptionalWarning.java:2: warning: [MissingBraces]")
-    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.output).contains("error: [MissingBraces]")
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
+  fun `InitializeInline remains active when a local is assigned after declaration`() {
+    val f = fixture()
+    f.source("p/package-info.java", NULL_MARKED)
+    f.source(
+      "p/SeparateAssignment.java",
+      "package p;\nimport org.jspecify.annotations.NullMarked;\n/** Finding fixture. */\n@NullMarked\npublic class SeparateAssignment { int value() { int result; result = 42; return result + hashCode(); } }\n",
+    )
+
+    val result = f.fail("compileJava")
+
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(result.output).contains("error: [InitializeInline]")
   }
 
   @Test
@@ -55,7 +77,7 @@ class MainWarningFailureTest {
     f.source("p/package-info.java", NULL_MARKED)
     f.source(
       "p/FinalValue.java",
-      "package p;\npublic class FinalValue { String value() { final String value = \"ok\"; return value; } }\n",
+      "package p;\nimport org.jspecify.annotations.NullMarked;\n/** Final fixture. */\n@NullMarked\npublic class FinalValue { String value() { final String value = \"ok\"; return value + hashCode(); } }\n",
     )
 
     val result = f.run("compileJava")

@@ -10,6 +10,7 @@ import io.github.ppzxc.strand.api.ShutdownKind;
 import io.github.ppzxc.strand.api.ShutdownResult;
 import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
 import io.netty.channel.EventLoop;
+import io.netty.util.concurrent.DefaultPromise;
 import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -41,26 +43,33 @@ final class OwnerShutdown {
     private long startedAt;
     private long changeVersion;
 
-    private final ResultCompletion<ShutdownResult> result;
+    private final ResultCompletion<ShutdownResult> shutdownResult;
     private final Promise<@Nullable Void> stopped;
-    private final Promise<@Nullable Void> terminated;
+    private final Promise<@Nullable Void> terminatedPromise;
 
-    OwnerShutdown(final CommonSettings.Common common, final @Nullable UnreleasedHandlers unreleased) {
-        this.owner = common.owner;
+    OwnerShutdown(
+            final Executor executor,
+            final OwnerBudgets owner,
+            final @Nullable UnreleasedHandlers unreleased,
+            final long graceNanos,
+            final long deadlineNanos,
+            final LongSupplier clock,
+            final ObservationBudget shutdownBudget,
+            final ObservationBudget ownerBudget,
+            final EventLoop loop) {
+        this.owner = owner;
         this.unreleased = unreleased;
-        this.graceNanos = common.shutdownGrace.toNanos();
-        this.deadlineNanos = common.shutdownDeadline.toNanos();
-        this.clock = common.nanoClock;
-        this.result = new ResultCompletion<>(
-                common.executor,
-                new ObservationBudget(common.owner.usage(Resource.OBSERVATIONS).limit()),
-                common.owner.observationBudget());
-        final EventLoop loop = common.group.next();
-        this.stopped = loop.newPromise();
-        this.terminated = loop.newPromise();
-        stopped.setUncancellable();
-        terminated.setUncancellable();
-        common.owner.onRelease(this::poke);
+        this.graceNanos = graceNanos;
+        this.deadlineNanos = deadlineNanos;
+        this.clock = clock;
+        this.shutdownResult = new ResultCompletion<>(executor, shutdownBudget, ownerBudget);
+        final Promise<@Nullable Void> stoppedPromise = new DefaultPromise<>(loop);
+        stoppedPromise.setUncancellable();
+        this.stopped = stoppedPromise;
+        final Promise<@Nullable Void> terminatedPromise = new DefaultPromise<>(loop);
+        terminatedPromise.setUncancellable();
+        this.terminatedPromise = terminatedPromise;
+        owner.onRelease(this::poke);
         if (unreleased != null) {
             unreleased.onRemove(this::poke);
         }
@@ -73,13 +82,14 @@ final class OwnerShutdown {
     }
 
     boolean register(final NettyStrandConnection connection) {
+        boolean registered = false;
         synchronized (lock) {
-            if (shuttingDown) {
-                return false;
+            if (!shuttingDown) {
+                connections.add(connection);
+                registered = true;
             }
-            connections.add(connection);
-            return true;
         }
+        return registered;
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
@@ -90,15 +100,18 @@ final class OwnerShutdown {
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     boolean register(final Listener listener) {
+        boolean registered = false;
         synchronized (lock) {
-            if (shuttingDown) {
-                return false;
+            if (!shuttingDown) {
+                listeners.removeIf(known -> known.terminated().isDone());
+                listeners.add(listener);
+                registered = true;
             }
-            listeners.removeIf(known -> known.terminated().isDone());
-            listeners.add(listener);
         }
-        listener.terminated().thenRun(this::poke);
-        return true;
+        if (registered) {
+            listener.terminated().thenRun(this::poke);
+        }
+        return registered;
     }
 
     void unregister(final NettyStrandConnection connection) {
@@ -144,11 +157,11 @@ final class OwnerShutdown {
     }
 
     Result<ShutdownResult> result() {
-        return result;
+        return shutdownResult;
     }
 
     Future<@Nullable Void> terminated() {
-        return terminated;
+        return terminatedPromise;
     }
 
     private void supervise() {
@@ -187,11 +200,11 @@ final class OwnerShutdown {
             }
             if (fix != null) {
                 resultFixed = true;
-                result.complete(fix);
+                shutdownResult.complete(fix);
                 completeStopped();
             }
             if (done) {
-                terminated.trySuccess(null);
+                terminatedPromise.trySuccess(null);
                 break;
             }
         }
@@ -222,7 +235,7 @@ final class OwnerShutdown {
     }
 
     private void completeStopped() {
-        final ShutdownResult fixed = result.resultNow();
+        final ShutdownResult fixed = shutdownResult.resultNow();
         if (fixed.kind() == ShutdownKind.COMPLETED) {
             stopped.trySuccess(null);
         } else {
@@ -231,22 +244,28 @@ final class OwnerShutdown {
     }
 
     private boolean isTerminated() {
-        if (!connections.isEmpty()) {
-            return false;
-        }
+        boolean terminated = connections.isEmpty();
         for (final Listener listener : listeners) {
-            if (!listener.terminated().isDone()) {
-                return false;
+            if (!terminated) {
+                break;
             }
+            terminated = listener.terminated().isDone();
         }
         for (final Resource task : TASKS) {
-            if (owner.current(task) > 0) {
-                return false;
+            if (!terminated) {
+                break;
             }
+            terminated = owner.current(task) == 0;
         }
-        return unreleased == null || unreleased.size() == 0;
+        return terminated && (unreleased == null || unreleased.size() == 0);
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The resource summary map is local to this single shutdown-state check.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private Map<Resource, Long> remaining() {
         final Map<Resource, Long> remaining = new EnumMap<>(Resource.class);
         put(remaining, Resource.TRANSPORTS, connections.size());

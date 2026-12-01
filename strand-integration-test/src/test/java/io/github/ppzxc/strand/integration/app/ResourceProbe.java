@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.channel.EventLoopGroup;
 import io.netty.util.concurrent.AbstractScheduledEventExecutor;
 import io.netty.util.concurrent.EventExecutor;
@@ -9,22 +10,31 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class ResourceProbe {
-    private static final Path FD = Paths.get("/proc/self/fd");
+    private static final Path FILE_DESC_DIR = Paths.get("/proc/self/fd");
 
     private ResourceProbe() {}
 
     static boolean socketsVisible() {
-        return Files.isDirectory(FD);
+        return Files.isDirectory(FILE_DESC_DIR);
     }
 
     static Set<String> sockets() throws IOException {
         final Set<String> found = new HashSet<>();
-        try (DirectoryStream<Path> fds = Files.newDirectoryStream(FD)) {
+        try (DirectoryStream<Path> fds = Files.newDirectoryStream(FILE_DESC_DIR)) {
             for (final Path fd : fds) {
                 String target;
                 try {
@@ -49,27 +59,40 @@ final class ResourceProbe {
     static Set<Thread> strandThreads() {
         final Set<Thread> found = new HashSet<>();
         for (final Thread thread : Thread.getAllStackTraces().keySet()) {
-            // These JVM-wide executors outlive individual test rigs.
             if (thread.isAlive()
                     && thread.getName().startsWith("strand-")
-                    && !thread.getName().equals("strand-nio-stage-supervisor")
-                    && !thread.getName().equals("strand-nio-stage-completion")) {
+                    && !Objects.equals(thread.getName(), "strand-nio-stage-supervisor")
+                    && !Objects.equals(thread.getName(), "strand-nio-stage-completion")) {
                 found.add(thread);
             }
         }
         return found;
     }
 
-    static boolean hasScheduledTasks(final EventLoopGroup group) throws Exception {
+    @SuppressWarnings("ForEachIterable")
+    @PolicyException(
+            rule = "ForEachIterable",
+            reason = "The loop preserves checked failures and avoids PMD.CloseResource on EventExecutor owners.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    static boolean hasScheduledTasks(final EventLoopGroup group)
+            throws ReflectiveOperationException, InterruptedException, ExecutionException, TimeoutException {
         final Method method = AbstractScheduledEventExecutor.class.getDeclaredMethod("hasScheduledTasks");
-        method.setAccessible(true);
-        for (final EventExecutor executor : group) {
-            final Boolean scheduled =
-                    executor.submit(() -> (Boolean) method.invoke(executor)).get(Rig.WAIT_SECONDS, TimeUnit.SECONDS);
-            if (scheduled) {
+        AccessController.doPrivileged((PrivilegedAction<@Nullable Void>) () -> {
+            method.setAccessible(true);
+            return null;
+        });
+        final Iterator<EventExecutor> executors = group.iterator();
+        while (executors.hasNext()) {
+            if (hasScheduledTasks(executors.next(), method)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean hasScheduledTasks(final EventExecutor executor, final Method method)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        return executor.submit(() -> (Boolean) method.invoke(executor)).get(Rig.WAIT_SECONDS, TimeUnit.SECONDS);
     }
 }

@@ -21,7 +21,7 @@ final class EndpointFeed {
     private static EndpointDriver driver(final Endpoint endpoint) {
         return DRIVERS.computeIfAbsent(
                 endpoint,
-                e -> EndpointDriver.of(e)
+                e -> EndpointDriver.create(e)
                         .anonymousOnly(OptionalLong.empty())
                         .space(SPACE)
                         .eventBatch(1024)

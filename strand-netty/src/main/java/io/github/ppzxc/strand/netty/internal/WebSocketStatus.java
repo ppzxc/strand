@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.CloseReason;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import org.jspecify.annotations.NullMarked;
@@ -16,24 +17,23 @@ public final class WebSocketStatus {
 
     private WebSocketStatus() {}
 
+    @SuppressWarnings("PMD.ShortMethodName")
+    @PolicyException(
+            rule = "PMD.ShortMethodName",
+            reason = "This static factory follows the established `of` naming convention for value creation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public static int of(final CloseReason reason) {
-        switch (reason.kind()) {
-            case CLOSE:
-                return NORMAL;
-            case ERROR_CLOSE:
-                return ofError(reason.errorCode());
-            default:
-                return NONE;
-        }
+        return reason.kind() == CloseReason.Kind.CLOSE
+                ? NORMAL
+                : reason.kind() == CloseReason.Kind.ERROR_CLOSE ? ofError(reason.errorCode()) : NONE;
     }
 
     private static int ofError(final long errorCode) {
-        if (errorCode == ErrorCode.EXCESSIVE_USE || errorCode == ErrorCode.UNAUTHENTICATED) {
-            return POLICY_VIOLATION;
-        }
-        if (errorCode == ErrorCode.INTERNAL_ERROR || errorCode == ErrorCode.UNRESPONSIVE) {
-            return INTERNAL_ERROR;
-        }
-        return PROTOCOL_ERROR;
+        return errorCode == ErrorCode.EXCESSIVE_USE || errorCode == ErrorCode.UNAUTHENTICATED
+                ? POLICY_VIOLATION
+                : errorCode == ErrorCode.INTERNAL_ERROR || errorCode == ErrorCode.UNRESPONSIVE
+                        ? INTERNAL_ERROR
+                        : PROTOCOL_ERROR;
     }
 }

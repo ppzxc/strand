@@ -7,13 +7,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.CloseNotice.Kind;
 import io.github.ppzxc.strand.api.CloseNotice.Sender;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.netty.internal.TestTls;
+import io.github.ppzxc.strand.core.testing.TrackedResources;
+import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
+import java.io.IOException;
 import java.net.BindException;
 import java.net.ConnectException;
 import java.net.InetAddress;
@@ -22,20 +23,21 @@ import java.net.SocketAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import javax.net.ssl.SSLException;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
@@ -43,32 +45,34 @@ class NettyStrandPreparationFailureTest {
 
     private static final String SECRET = "TOP-SECRET-TOKEN";
 
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    private final TrackedResources closeables = new TrackedResources();
 
-    @AfterEach
-    void cleanUp() throws Exception {
-        for (final AutoCloseable closeable : closeables) {
-            closeable.close();
-        }
+    private static final class NonTcpSocketAddress extends SocketAddress {
+        private static final long serialVersionUID = 1L;
     }
 
-    private AppFixture fixture(final boolean tls) throws Exception {
-        final AppFixture fixture = tls ? AppFixture.tls() : AppFixture.plain();
-        closeables.add(fixture);
-        return fixture;
+    @AfterEach
+    void cleanUp() throws IOException {
+        closeables.close();
+    }
+
+    private static AppFixture fixture(final boolean tls) {
+        return tls ? AppFixture.tls() : AppFixture.plain();
     }
 
     private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    private Listener listen(final NettyStrandServer server) throws Exception {
+    private Listener listen(final NettyStrandServer server)
+            throws InterruptedException, ExecutionException, TimeoutException {
         final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        closeables.add(listener::close);
+        closeables.track(listener::close);
         return listener;
     }
 
-    private static PreparationFailure failureOf(final CompletableFuture<?> stage) throws Exception {
+    private static PreparationFailure failureOf(final CompletableFuture<?> stage)
+            throws InterruptedException, ExecutionException, TimeoutException {
         try {
             stage.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
@@ -77,12 +81,14 @@ class NettyStrandPreparationFailureTest {
                 cause = cause.getCause();
             }
             assertThat(cause).isInstanceOf(PreparationFailedException.class);
-            return ((PreparationFailedException) cause).failure();
+            return Assertions.assertInstanceOf(PreparationFailedException.class, cause)
+                    .failure();
         }
         throw new AssertionError("연결이 성공했다");
     }
 
-    private static void awaitTrue(final BooleanSupplier condition) throws Exception {
+    private static void awaitTrue(final BooleanSupplier condition)
+            throws InterruptedException, ExecutionException, TimeoutException {
         final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
@@ -92,16 +98,19 @@ class NettyStrandPreparationFailureTest {
         }
     }
 
-    private static void assertNoSecret(final Throwable failure) {
+    private static boolean containsSecret(final Throwable failure) {
         for (Throwable t = failure; t != null; t = t.getCause()) {
-            assertThat(String.valueOf(t.getMessage())).doesNotContain(SECRET);
-            assertThat(t.toString()).doesNotContain(SECRET);
+            if (String.valueOf(t.getMessage()).contains(SECRET) || t.toString().contains(SECRET)) {
+                return true;
+            }
         }
+        return false;
     }
 
     @Test
-    void listenFailureIsAnAsynchronousFailureOfTheStage() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void listenFailureIsAnAsynchronousFailureOfTheStage()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(fixture(false));
         final NettyStrandServer first = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
@@ -112,7 +121,7 @@ class NettyStrandPreparationFailureTest {
                 .handler(r -> {})
                 .build();
 
-        final CompletableFuture<Listener> stage = AppFixture.cf(second.listen(listener.localAddress()));
+        final CompletableFuture<Listener> stage = AppFixture.completionOf(second.listen(listener.localAddress()));
 
         assertThatThrownBy(() -> stage.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isInstanceOf(ExecutionException.class)
@@ -120,8 +129,9 @@ class NettyStrandPreparationFailureTest {
     }
 
     @Test
-    void listenSucceedsAtBindingWithoutAnyConnectionAndReportsTheBoundAddress() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void listenSucceedsAtBindingWithoutAnyConnectionAndReportsTheBoundAddress()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(fixture(false));
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
@@ -135,8 +145,10 @@ class NettyStrandPreparationFailureTest {
     }
 
     @Test
-    void rejectedCredentialsFailBothSidesAtTheAuthenticationStageWithoutLeakingTheSecret() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void rejectedCredentialsFailBothSidesAtTheAuthenticationStageWithoutLeakingTheSecret()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.rejected())
@@ -149,29 +161,32 @@ class NettyStrandPreparationFailureTest {
                 .build();
 
         final PreparationFailure clientFailure =
-                failureOf(AppFixture.cf(client.connect(AppFixture.loopback(listener))));
+                failureOf(AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
-        assertThat(serverFailure).isNotNull();
-        assertThat(serverFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
-        assertThat(serverFailure.cause()).isInstanceOf(AuthenticationRejectedException.class);
-        assertThat(serverFailure.remoteAddress()).isInstanceOf(InetSocketAddress.class);
-        assertNoSecret(clientFailure.cause());
-        assertNoSecret(serverFailure.cause());
-        assertThat(clientFailure.toString()).doesNotContain(SECRET);
-        assertThat(Credentials.of("BEARER", bytes(SECRET)).toString()).doesNotContain(SECRET);
+        softly.assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
+        softly.assertThat(serverFailure).isNotNull();
+        softly.assertThat(serverFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
+        softly.assertThat(serverFailure.cause()).isInstanceOf(AuthenticationRejectedException.class);
+        softly.assertThat(serverFailure.remoteAddress()).isInstanceOf(InetSocketAddress.class);
+        softly.assertThat(containsSecret(clientFailure.cause())).isFalse();
+        softly.assertThat(containsSecret(serverFailure.cause())).isFalse();
+        softly.assertThat(clientFailure.toString()).doesNotContain(SECRET);
+        softly.assertThat(Credentials.of("BEARER", bytes(SECRET)).toString()).doesNotContain(SECRET);
         awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
         awaitTrue(() -> server.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
-        assertThat(client.resourceUsage(Resource.PREPARING_CONNECTIONS).current())
+        softly.assertThat(client.resourceUsage(Resource.PREPARING_CONNECTIONS).current())
                 .isZero();
-        assertThat(server.resourceUsage(Resource.AUTHENTICATION_TASKS).current())
+        softly.assertThat(server.resourceUsage(Resource.AUTHENTICATION_TASKS).current())
                 .isZero();
+        softly.assertAll();
     }
 
     @Test
-    void aVerifierThatThrowsIsAPreparationFailureWithThatCause() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void aVerifierThatThrowsIsAPreparationFailureWithThatCause()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final IllegalStateException boom = new IllegalStateException("인증 저장소 오류");
         final NettyStrandServer server = fixture.serverBuilder()
@@ -183,19 +198,22 @@ class NettyStrandPreparationFailureTest {
                 .build();
         final Listener listener = listen(server);
 
-        final PreparationFailure clientFailure =
-                failureOf(AppFixture.cf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+        final PreparationFailure clientFailure = failureOf(
+                AppFixture.completionOf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
-        assertThat(serverFailure).isNotNull();
-        assertThat(serverFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
-        assertThat(serverFailure.cause()).isSameAs(boom);
+        softly.assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
+        softly.assertThat(serverFailure).isNotNull();
+        softly.assertThat(serverFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
+        softly.assertThat(serverFailure.cause()).isSameAs(boom);
+        softly.assertAll();
     }
 
     @Test
-    void anUnavailableAuthenticationServiceFailsThePreparation() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void anUnavailableAuthenticationServiceFailsThePreparation()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.unavailable())
@@ -204,16 +222,19 @@ class NettyStrandPreparationFailureTest {
                 .build();
         final Listener listener = listen(server);
 
-        final PreparationFailure clientFailure =
-                failureOf(AppFixture.cf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+        final PreparationFailure clientFailure = failureOf(
+                AppFixture.completionOf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
 
-        assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
-        assertThat(serverFailures.poll(15, TimeUnit.SECONDS)).isNotNull();
+        softly.assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
+        softly.assertThat(serverFailures.poll(15, TimeUnit.SECONDS)).isNotNull();
+        softly.assertAll();
     }
 
     @Test
-    void aFactoryFailureIsReportedAtTheFactoryStage() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void aFactoryFailureIsReportedAtTheFactoryStage()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final IllegalStateException boom = new IllegalStateException("상태 생성 실패");
         final NettyStrandServer server = fixture.serverBuilder()
@@ -229,16 +250,19 @@ class NettyStrandPreparationFailureTest {
         final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(serverFailure).isNotNull();
-        assertThat(serverFailure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
-        assertThat(serverFailure.cause()).isSameAs(boom);
-        assertThat(fixture.result(connection.closed()).kind()).isEqualTo(Kind.ERROR_CLOSE);
+        softly.assertThat(serverFailure).isNotNull();
+        softly.assertThat(serverFailure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
+        softly.assertThat(serverFailure.cause()).isSameAs(boom);
+        softly.assertThat(fixture.result(connection.closed()).kind()).isEqualTo(Kind.ERROR_CLOSE);
         awaitTrue(() -> server.resourceUsage(Resource.FACTORY_TASKS).current() == 0);
+        softly.assertAll();
     }
 
     @Test
-    void aFactoryResultThatCouldNotBeActivatedIsDisposedAndNeverHandlesRequests() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void aFactoryResultThatCouldNotBeActivatedIsDisposedAndNeverHandlesRequests()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final CountDownLatch factoryEntered = new CountDownLatch(1);
         final CountDownLatch releaseFactory = new CountDownLatch(1);
         final AtomicBoolean disposed = new AtomicBoolean();
@@ -254,7 +278,7 @@ class NettyStrandPreparationFailureTest {
         final Listener listener = listen(server);
         final NettyStrandConnection connection =
                 AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        assertThat(factoryEntered.await(15, TimeUnit.SECONDS)).isTrue();
+        softly.assertThat(factoryEntered.await(15, TimeUnit.SECONDS)).isTrue();
 
         connection.abort();
         fixture.result(connection.closed());
@@ -262,13 +286,16 @@ class NettyStrandPreparationFailureTest {
         releaseFactory.countDown();
 
         awaitTrue(disposed::get);
-        assertThat(handled).isFalse();
+        softly.assertThat(handled).isFalse();
         awaitTrue(() -> server.resourceUsage(Resource.FACTORY_TASKS).current() == 0);
+        softly.assertAll();
     }
 
     @Test
-    void tlsHandshakeFailureForAnUntrustedServerIsReportedAtTheSecurityStage() throws Exception {
-        final AppFixture fixture = fixture(true);
+    void tlsHandshakeFailureForAnUntrustedServerIsReportedAtTheSecurityStage()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(true));
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -277,23 +304,26 @@ class NettyStrandPreparationFailureTest {
                 .build();
         final Listener listener = listen(server);
         final NettyStrandClient client = fixture.clientBuilder()
-                .security(NettySecurity.tls(TestTls.stranger()))
+                .security(NettySecurity.tls(TlsTestSupport.stranger()))
                 .build();
 
         final PreparationFailure clientFailure =
-                failureOf(AppFixture.cf(client.connect(AppFixture.loopback(listener))));
+                failureOf(AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(clientFailure.stage()).isEqualTo(PreparationStage.SECURITY);
-        assertThat(clientFailure.cause()).isInstanceOf(SSLException.class);
-        assertThat(serverFailure).isNotNull();
-        assertThat(serverFailure.stage()).isEqualTo(PreparationStage.SECURITY);
+        softly.assertThat(clientFailure.stage()).isEqualTo(PreparationStage.SECURITY);
+        softly.assertThat(clientFailure.cause()).isInstanceOf(SSLException.class);
+        softly.assertThat(serverFailure).isNotNull();
+        softly.assertThat(serverFailure.stage()).isEqualTo(PreparationStage.SECURITY);
         awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
+        softly.assertAll();
     }
 
     @Test
-    void tlsHostNameVerificationFailureIsReportedAtTheSecurityStage() throws Exception {
-        final AppFixture fixture = fixture(true);
+    void tlsHostNameVerificationFailureIsReportedAtTheSecurityStage()
+            throws InterruptedException, ExecutionException, TimeoutException, UnknownHostException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(true));
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
@@ -303,17 +333,20 @@ class NettyStrandPreparationFailureTest {
                 InetAddress.getByAddress("wrong.example.invalid", new byte[] {127, 0, 0, 1}),
                 ((InetSocketAddress) listener.localAddress()).getPort());
 
-        final PreparationFailure failure =
-                failureOf(AppFixture.cf(fixture.clientBuilder().build().connect(wrongName)));
+        final PreparationFailure failure = failureOf(
+                AppFixture.completionOf(fixture.clientBuilder().build().connect(wrongName)));
 
-        assertThat(failure.stage()).isEqualTo(PreparationStage.SECURITY);
-        assertThat(failure.cause()).isInstanceOf(SSLException.class);
+        softly.assertThat(failure.stage()).isEqualTo(PreparationStage.SECURITY);
+        softly.assertThat(failure.cause()).isInstanceOf(SSLException.class);
+        softly.assertAll();
     }
 
     @Test
-    void aPlaintextClientNeverTalksToATlsServerAndFailsWithoutFallingBackToPlaintext() throws Exception {
-        final AppFixture tlsFixture = fixture(true);
-        final AppFixture plainFixture = fixture(false);
+    void aPlaintextClientNeverTalksToATlsServerAndFailsWithoutFallingBackToPlaintext()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture tlsFixture = closeables.track(fixture(true));
+        final AppFixture plainFixture = closeables.track(fixture(false));
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final NettyStrandServer server = tlsFixture
                 .serverBuilder()
@@ -323,19 +356,21 @@ class NettyStrandPreparationFailureTest {
                 .build();
         final Listener listener = listen(server);
 
-        final PreparationFailure clientFailure =
-                failureOf(AppFixture.cf(plainFixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+        final PreparationFailure clientFailure = failureOf(
+                AppFixture.completionOf(plainFixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(clientFailure.stage()).isIn(PreparationStage.HELLO, PreparationStage.AUTHENTICATION);
-        assertThat(serverFailure).isNotNull();
-        assertThat(serverFailure.stage()).isEqualTo(PreparationStage.SECURITY);
+        softly.assertThat(clientFailure.stage()).isIn(PreparationStage.HELLO, PreparationStage.AUTHENTICATION);
+        softly.assertThat(serverFailure).isNotNull();
+        softly.assertThat(serverFailure.stage()).isEqualTo(PreparationStage.SECURITY);
+        softly.assertAll();
     }
 
     @Test
-    void aTlsClientNeverFallsBackToPlaintextAgainstAPlaintextServer() throws Exception {
-        final AppFixture tlsFixture = fixture(true);
-        final AppFixture plainFixture = fixture(false);
+    void aTlsClientNeverFallsBackToPlaintextAgainstAPlaintextServer()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture tlsFixture = closeables.track(fixture(true));
+        final AppFixture plainFixture = closeables.track(fixture(false));
         final NettyStrandServer server = plainFixture
                 .serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -343,15 +378,16 @@ class NettyStrandPreparationFailureTest {
                 .build();
         final Listener listener = listen(server);
 
-        final PreparationFailure clientFailure =
-                failureOf(AppFixture.cf(tlsFixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+        final PreparationFailure clientFailure = failureOf(
+                AppFixture.completionOf(tlsFixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
 
         assertThat(clientFailure.stage()).isEqualTo(PreparationStage.SECURITY);
     }
 
     @Test
-    void theClientPreparationDeadlineCountsFromTheConnectCallAndEndsAStuckAuthentication() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void theClientPreparationDeadlineCountsFromTheConnectCallAndEndsAStuckAuthentication()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(fixture(false));
         final CountDownLatch never = new CountDownLatch(1);
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> {
@@ -366,7 +402,7 @@ class NettyStrandPreparationFailureTest {
                 .build();
 
         final PreparationFailure clientFailure =
-                failureOf(AppFixture.cf(client.connect(AppFixture.loopback(listener))));
+                failureOf(AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
 
         assertThat(clientFailure.cause()).isInstanceOf(PreparationDeadlineExceededException.class);
         awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
@@ -374,8 +410,10 @@ class NettyStrandPreparationFailureTest {
     }
 
     @Test
-    void theServerPreparationDeadlineCountsFromTheTcpAcceptAndEndsAStuckAuthentication() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void theServerPreparationDeadlineCountsFromTheTcpAcceptAndEndsAStuckAuthentication()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final CountDownLatch never = new CountDownLatch(1);
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final NettyStrandServer server = fixture.serverBuilder()
@@ -391,21 +429,24 @@ class NettyStrandPreparationFailureTest {
         final NettyStrandClient client = fixture.clientBuilder().build();
 
         final CompletableFuture<NettyStrandConnection> attempt =
-                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(serverFailure).isNotNull();
-        assertThat(serverFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
-        assertThat(serverFailure.cause()).isInstanceOf(PreparationDeadlineExceededException.class);
+        softly.assertThat(serverFailure).isNotNull();
+        softly.assertThat(serverFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
+        softly.assertThat(serverFailure.cause()).isInstanceOf(PreparationDeadlineExceededException.class);
         awaitTrue(() -> server.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
         never.countDown();
         awaitTrue(() -> server.resourceUsage(Resource.AUTHENTICATION_TASKS).current() == 0);
-        assertThat(failureOf(attempt).cause()).isNotNull();
+        softly.assertThat(failureOf(attempt).cause()).isNotNull();
+        softly.assertAll();
     }
 
     @Test
-    void connectToAClosedPortFailsAtTheConnectionStageAndReturnsTheSlots() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void connectToAClosedPortFailsAtTheConnectionStageAndReturnsTheSlots()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
@@ -416,41 +457,48 @@ class NettyStrandPreparationFailureTest {
         AppFixture.get(listener.closed());
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        final PreparationFailure failure = failureOf(AppFixture.cf(client.connect(closedPort)));
+        final PreparationFailure failure = failureOf(AppFixture.completionOf(client.connect(closedPort)));
 
-        assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
-        assertThat(failure.cause()).isInstanceOf(ConnectException.class);
+        softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
+        softly.assertThat(failure.cause()).isInstanceOf(ConnectException.class);
         awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
-        assertThat(client.resourceUsage(Resource.PREPARING_CONNECTIONS).current())
+        softly.assertThat(client.resourceUsage(Resource.PREPARING_CONNECTIONS).current())
                 .isZero();
-        assertThat(client.resourceUsage(Resource.FRAME_ASSEMBLY_BYTES).current())
+        softly.assertThat(client.resourceUsage(Resource.FRAME_ASSEMBLY_BYTES).current())
                 .isZero();
+        softly.assertAll();
     }
 
     @Test
-    void anUnresolvableHostFailsAtTheConnectionStageAndReturnsTheResolveSlot() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void anUnresolvableHostFailsAtTheConnectionStageAndReturnsTheResolveSlot()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        final PreparationFailure failure =
-                failureOf(AppFixture.cf(client.connect(InetSocketAddress.createUnresolved("no-such-host.invalid", 9))));
+        final PreparationFailure failure = failureOf(
+                AppFixture.completionOf(client.connect(InetSocketAddress.createUnresolved("no-such-host.invalid", 9))));
 
-        assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
-        assertThat(failure.cause()).isInstanceOf(UnknownHostException.class);
-        assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).current()).isZero();
-        assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).highWater()).isEqualTo(1);
+        softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
+        softly.assertThat(failure.cause()).isInstanceOf(UnknownHostException.class);
+        softly.assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).current())
+                .isZero();
+        softly.assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).highWater())
+                .isEqualTo(1);
+        softly.assertAll();
     }
 
     @Test
-    void whenConnectionSlotsRunOutTheServerClosesTheSocketAtOnceAndReportsTheLimit() throws Exception {
-        final AppFixture serverFixture = AppFixture.plain(8, 8, 1);
-        closeables.add(serverFixture);
-        final AppFixture clientFixture = fixture(false);
+    void whenConnectionSlotsRunOutTheServerClosesTheSocketAtOnceAndReportsTheLimit()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain(8, 8, 1));
+        final AppFixture clientFixture = closeables.track(fixture(false));
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final NettyStrandServer server = serverFixture
                 .serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
-                .handler(r -> request(r))
+                .handler(NettyStrandPreparationFailureTest::request)
                 .onConnectionFailure(serverFailures::add)
                 .build();
         final Listener listener = listen(server);
@@ -458,16 +506,17 @@ class NettyStrandPreparationFailureTest {
         final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
 
         final PreparationFailure clientFailure =
-                failureOf(AppFixture.cf(client.connect(AppFixture.loopback(listener))));
+                failureOf(AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(clientFailure.stage()).isIn(PreparationStage.HELLO, PreparationStage.CONNECTION);
-        assertThat(serverFailure).isNotNull();
-        assertThat(serverFailure.stage()).isEqualTo(PreparationStage.CONNECTION);
-        assertThat(serverFailure.cause()).isInstanceOf(ResourceExhaustedException.class);
-        assertThat(((ResourceExhaustedException) serverFailure.cause()).resource())
+        softly.assertThat(clientFailure.stage()).isIn(PreparationStage.HELLO, PreparationStage.CONNECTION);
+        softly.assertThat(serverFailure).isNotNull();
+        softly.assertThat(serverFailure.stage()).isEqualTo(PreparationStage.CONNECTION);
+        softly.assertThat(serverFailure.cause())
+                .isInstanceOf(ResourceExhaustedException.class)
+                .extracting(cause -> ((ResourceExhaustedException) cause).resource())
                 .isIn(Resource.TOTAL_CONNECTIONS, Resource.PREPARING_CONNECTIONS);
-        assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).rejections()
+        softly.assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).rejections()
                         + server.resourceUsage(Resource.PREPARING_CONNECTIONS).rejections())
                 .isGreaterThanOrEqualTo(1);
         first.close();
@@ -475,6 +524,7 @@ class NettyStrandPreparationFailureTest {
         awaitTrue(() -> server.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
         final NettyStrandConnection again = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         again.abort();
+        softly.assertAll();
     }
 
     private static void request(final IncomingRequest request) {
@@ -482,8 +532,10 @@ class NettyStrandPreparationFailureTest {
     }
 
     @Test
-    void cancellingTheReturnedStageDoesNotCancelTheConnectionAttempt() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void cancellingTheReturnedStageDoesNotCancelTheConnectionAttempt()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final CountDownLatch established = new CountDownLatch(1);
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -496,36 +548,29 @@ class NettyStrandPreparationFailureTest {
         final NettyStrandClient client = fixture.clientBuilder().build();
 
         final CompletableFuture<NettyStrandConnection> stage =
-                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
         stage.cancel(true);
 
-        assertThat(established.await(15, TimeUnit.SECONDS)).isTrue();
+        softly.assertThat(established.await(15, TimeUnit.SECONDS)).isTrue();
         awaitTrue(() -> client.resourceUsage(Resource.PREPARING_CONNECTIONS).current() == 0);
-        assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isEqualTo(1);
+        softly.assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
+                .isEqualTo(1);
+        softly.assertAll();
     }
 
     @Test
-    void anAddressThatIsNotTcpIsRejectedAtOnce() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void anAddressThatIsNotTcpIsRejectedAtOnce() throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(fixture(false));
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        assertThatThrownBy(() -> client.connect(new SocketAddress() {
-                    private static final long serialVersionUID = 1L;
-                }))
+        assertThatThrownBy(() -> client.connect(new NonTcpSocketAddress()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    @SuppressWarnings("InitializeInline")
-    @PolicyException(
-            rule = "InitializeInline",
-            reason =
-                    "PMD requires the declaration at method entry; the result depends on the connection established below.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    void aServerThatCannotBeReachedReportsAnUnusedRequestResultOnlyThroughRetainedResults() throws Exception {
-        final AppFixture fixture = fixture(false);
-        final RequestResult rejected;
+    void aServerThatCannotBeReachedReportsAnUnusedRequestResultOnlyThroughRetainedResults()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(fixture(false));
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
@@ -536,15 +581,17 @@ class NettyStrandPreparationFailureTest {
         connection.abort();
         fixture.result(connection.closed());
 
-        rejected =
+        final RequestResult rejected =
                 fixture.result(connection.request(Request.of(TYPE, bytes("x"))).result());
 
         assertThat(rejected.status()).isEqualTo(Status.UNAVAILABLE);
     }
 
     @Test
-    void aPreparationDeadlineThatHasAlreadyPassedFailsAtTheConnectionStage() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void aPreparationDeadlineThatHasAlreadyPassedFailsAtTheConnectionStage()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(r -> {})
@@ -553,16 +600,20 @@ class NettyStrandPreparationFailureTest {
         final NettyStrandClient client =
                 fixture.clientBuilder().preparationDeadline(Duration.ofNanos(1)).build();
 
-        final PreparationFailure failure = failureOf(AppFixture.cf(client.connect(AppFixture.loopback(listener))));
+        final PreparationFailure failure =
+                failureOf(AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
 
-        assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
-        assertThat(failure.cause()).isInstanceOf(PreparationDeadlineExceededException.class);
+        softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
+        softly.assertThat(failure.cause()).isInstanceOf(PreparationDeadlineExceededException.class);
         awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
+        softly.assertAll();
     }
 
     @Test
-    void aFactoryThatReturnsNothingIsAFactoryStageFailure() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void aFactoryThatReturnsNothingIsAFactoryStageFailure()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -574,27 +625,32 @@ class NettyStrandPreparationFailureTest {
         AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
         final PreparationFailure failure = serverFailures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(failure).isNotNull();
-        assertThat(failure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
-        assertThat(failure.cause()).isInstanceOf(IllegalStateException.class);
+        softly.assertThat(failure).isNotNull();
+        softly.assertThat(failure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
+        softly.assertThat(failure.cause()).isInstanceOf(IllegalStateException.class);
+        softly.assertAll();
     }
 
     @Test
-    void thePeerEndedDuringPreparationIsKeptAsTheCloseNotice() throws Exception {
-        final AppFixture fixture = fixture(false);
+    void thePeerEndedDuringPreparationIsKeptAsTheCloseNotice()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(fixture(false));
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.rejected())
                 .handler(r -> {})
                 .build();
         final Listener listener = listen(server);
 
-        final PreparationFailure failure =
-                failureOf(AppFixture.cf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+        final PreparationFailure failure = failureOf(
+                AppFixture.completionOf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
 
-        assertThat(failure.cause()).isInstanceOf(ConnectionEndedException.class);
-        final CloseNotice notice = ((ConnectionEndedException) failure.cause()).notice();
-        assertThat(notice.kind()).isEqualTo(Kind.ERROR_CLOSE);
-        assertThat(notice.errorCode()).isEqualTo(7);
-        assertThat(notice.sender()).hasValue(Sender.PEER);
+        softly.assertThat(failure.cause()).isInstanceOfSatisfying(ConnectionEndedException.class, cause -> {
+            final CloseNotice notice = cause.notice();
+            softly.assertThat(notice.kind()).isEqualTo(Kind.ERROR_CLOSE);
+            softly.assertThat(notice.errorCode()).isEqualTo(7);
+            softly.assertThat(notice.sender()).hasValue(Sender.PEER);
+        });
+        softly.assertAll();
     }
 }

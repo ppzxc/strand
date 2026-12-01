@@ -2,290 +2,205 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
-import io.github.ppzxc.strand.core.internal.EndpointConfig;
-import java.io.ByteArrayOutputStream;
-import java.time.Duration;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
-import java.util.function.UnaryOperator;
-import org.junit.jupiter.api.AfterEach;
+import java.util.concurrent.TimeoutException;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-class EngineReadPauseTest {
-    private static final int PING_TYPE = 0x0002;
-    private static final int HEADER = 20;
-    private static final int MAX_FRAME_SIZE = 16_384;
-    private static final long UNRESPONSIVE_ERROR_CODE = 6;
-    private static final long ACK_TIMEOUT_MS = 1000;
-    private static final long IDLE_INTERVAL_MS = 3000;
-    private static final long FINISH_MS = 100;
-    private static final int PING_FRAME = HEADER + 8;
-    private static final int FLOOD_SIZE = 20_000;
-    private static final long PLENTY = 100_000_000;
-
-    private static final long STALLING_PER_CONNECTION = 8;
-
-    private static final long STALL_SETTLE_MS = 200;
-    private static final long STALL_OBSERVATION_MS = 1000;
-    private static final long MAX_AWAIT_CALLS_WHILE_STALLED = 100;
-
-    private final FloodPassage flood = new FloodPassage();
-
-    @SuppressFBWarnings(
-            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
-            justification =
-                    "Each test assigns this rig before helper use; SpotBugs does not model JUnit's per-test lifecycle.")
-    @PolicyException(
-            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
-            reason =
-                    "Each test assigns this rig before helper use; JUnit-created test instances are not initialized through constructors.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private EngineRig rig;
-
-    @AfterEach
-    void tearDown() {
-        if (rig != null) {
-            rig.close();
-        }
-    }
-
-    private static UnaryOperator<EndpointConfig> config(final long maxConcurrentStreams) {
-        return config -> config.maxFrameSize(MAX_FRAME_SIZE)
-                .maxConcurrentStreams(maxConcurrentStreams)
-                .ackTimeoutMs(ACK_TIMEOUT_MS)
-                .idleIntervalMs(IDLE_INTERVAL_MS);
-    }
-
-    private EngineRig.Tuning tuning(final long ownStreams, final long peerStreams) {
-        return new EngineRig.Tuning()
-                .config(config(ownStreams))
-                .peerConfig(config(peerStreams))
-                .passage(flood::around)
-                .perConnection(10_000)
-                .closeFinish(Duration.ofMillis(FINISH_MS));
-    }
-
-    private void tick(final long ms) {
-        rig.advance(Duration.ofMillis(ms));
-        rig.settle();
-    }
-
-    private static byte[] frame(
-            final int type, final int flags, final int status, final long streamId, final byte[] payload) {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        final int length = HEADER - 4 + payload.length;
-        out.write(length >>> 24);
-        out.write(length >>> 16);
-        out.write(length >>> 8);
-        out.write(length);
-        out.write(type >>> 8);
-        out.write(type);
-        out.write(flags);
-        out.write(status);
-        for (int shift = 56; shift >= 0; shift -= 8) {
-            out.write((int) (streamId >>> shift));
-        }
-        out.write(0);
-        out.write(0);
-        out.write(0);
-        out.write(0);
-        out.write(payload, 0, payload.length);
-        return out.toByteArray();
-    }
-
-    private static byte[] ping(int index) {
-        return frame(PING_TYPE, 0, 0, 0, new byte[8]);
-    }
-
-    private static byte[] requestToClient(final int index) {
-        return frame(EngineRig.TYPE, 0, 0, 2L * (index + 1), new byte[100]);
-    }
-
-    private static byte[] requestToServer(final int index) {
-        return frame(EngineRig.TYPE, 0, 0, 2L * index + 1, new byte[100]);
-    }
-
-    private void assertEndsAsUnresponsive() throws Exception {
-        tick(IDLE_INTERVAL_MS);
-        tick(ACK_TIMEOUT_MS);
-        assertThat(rig.connection.closed().isDone()).isFalse();
-        tick(1);
-        tick(FINISH_MS);
-        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
-    }
-
+@NullMarked
+class EngineReadPauseTest extends EngineReadPauseFixture {
     @Test
-    void aPeerThatSendsOnlyPingsWithoutReadingIsReadOnlyUpToTheQueueLimitAndThenTheConnectionEnds() throws Exception {
-        rig = EngineRig.client(tuning(2, 2));
-        rig.client.writeCapacity(0);
+    void aPeerThatSendsOnlyPingsWithoutReadingIsReadOnlyUpToTheQueueLimitAndThenTheConnectionEnds()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        rig = EngineRigFactory.client(tuning(2, 2));
+        rig.controls().passageControl().writes().writeCapacity(0);
 
-        flood.flood(FLOOD_SIZE, EngineReadPauseTest::ping);
-        rig.settle();
+        flood.flood(FLOOD_SIZE, EngineReadPauseFixture::ping);
+        rig.controls().driver().settle();
 
         final long limitFrames = (2L * 2 * MAX_FRAME_SIZE + MAX_FRAME_SIZE) / PING_FRAME;
-        assertThat(flood.delivered()).isBetween((int) limitFrames - 10, (int) limitFrames + 64 + 10);
-        assertThat(flood.remaining()).isPositive();
+        softly.assertThat(flood.delivered()).isBetween((int) limitFrames - 10, (int) limitFrames + 64 + 10);
+        softly.assertThat(flood.remaining()).isPositive();
 
-        assertEndsAsUnresponsive();
+        expectUnresponsiveClose();
+        softly.assertAll();
     }
 
     @Test
-    void aPeerThatSendsOnlyRequestsWithoutReadingEndsTheConnectionOnTheRefusalPath() throws Exception {
+    void aPeerThatSendsOnlyRequestsWithoutReadingEndsTheConnectionOnTheRefusalPath()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
 
-        rig = EngineRig.client(tuning(0, 2));
-        rig.client.writeCapacity(0);
+        rig = EngineRigFactory.client(tuning(0, 2));
+        rig.controls().passageControl().writes().writeCapacity(0);
 
-        flood.flood(FLOOD_SIZE, EngineReadPauseTest::requestToClient);
-        rig.settle();
+        flood.flood(FLOOD_SIZE, EngineReadPauseFixture::requestToClient);
+        rig.controls().driver().settle();
 
-        assertThat(flood.delivered()).isBetween(1000, 2300);
-        assertThat(flood.remaining()).isPositive();
+        softly.assertThat(flood.delivered()).isBetween(1000, 2300);
+        softly.assertThat(flood.remaining()).isPositive();
 
-        assertEndsAsUnresponsive();
+        expectUnresponsiveClose();
+        softly.assertAll();
     }
 
     @Test
-    void aPeerThatSendsOnlyRequestsWithoutReadingEndsTheConnectionOnTheResponsePath() throws Exception {
+    void aPeerThatSendsOnlyRequestsWithoutReadingEndsTheConnectionOnTheResponsePath()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
 
-        rig = EngineRig.server(
+        rig = EngineRigFactory.server(
                 request -> {
                     request.respond(0, new byte[100]);
                 },
                 tuning(2, 2));
-        rig.client.writeCapacity(0);
+        rig.controls().passageControl().writes().writeCapacity(0);
 
-        flood.flood(FLOOD_SIZE, EngineReadPauseTest::requestToServer);
-        rig.settle();
+        flood.flood(FLOOD_SIZE, EngineReadPauseFixture::requestToServer);
+        rig.controls().driver().settle();
 
-        assertThat(flood.delivered()).isBetween(300, 5000);
-        assertThat(flood.remaining()).isPositive();
+        softly.assertThat(flood.delivered()).isBetween(300, 5000);
+        softly.assertThat(flood.remaining()).isPositive();
 
-        assertEndsAsUnresponsive();
+        expectUnresponsiveClose();
+        softly.assertAll();
     }
 
     @Test
-    void readingStartsAgainWhenTheQueueDropsBelowTheLimit() throws Exception {
-        rig = EngineRig.client(tuning(2, 2));
-        rig.client.writeCapacity(0);
-        flood.flood(FLOOD_SIZE, EngineReadPauseTest::ping);
-        rig.settle();
-        assertThat(flood.remaining()).isPositive();
+    void readingStartsAgainWhenTheQueueDropsBelowTheLimit()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        rig = EngineRigFactory.client(tuning(2, 2));
+        rig.controls().passageControl().writes().writeCapacity(0);
+        flood.flood(FLOOD_SIZE, EngineReadPauseFixture::ping);
+        rig.controls().driver().settle();
+        softly.assertThat(flood.remaining()).isPositive();
 
-        rig.client.addWriteCapacity(PLENTY);
-        rig.settle();
+        rig.controls().passageControl().writes().addWriteCapacity(PLENTY);
+        rig.controls().driver().settle();
 
-        assertThat(flood.remaining()).isZero();
-        assertThat(flood.delivered()).isEqualTo(FLOOD_SIZE);
-        assertThat(rig.connection.closed().isDone()).isFalse();
+        softly.assertThat(flood.remaining()).isZero();
+        softly.assertThat(flood.delivered()).isEqualTo(FLOOD_SIZE);
+        softly.assertThat(rig.controls().connectionControl().isClosed()).isFalse();
+        softly.assertAll();
     }
 
     @Test
-    void twoCompliantPeersThatFillTheFlowControlLimitDoNotTripTheReadPauseOrDeadlock() throws Exception {
+    void twoCompliantPeersThatFillTheFlowControlLimitDoNotTripTheReadPauseOrDeadlock()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         final long concurrent = 2;
         final List<IncomingRequest> received = new CopyOnWriteArrayList<>();
         final byte[] body = new byte[MAX_FRAME_SIZE - HEADER];
-        rig = EngineRig.server(
+        rig = EngineRigFactory.server(
                 request -> {
                     received.add(request);
                     request.respond(0, body);
                 },
                 tuning(concurrent, concurrent));
 
-        rig.client.writeCapacity(0);
+        rig.controls().passageControl().writes().writeCapacity(0);
         final List<RequestHandle> mine = new ArrayList<>();
         for (int i = 0; i < concurrent; i++) {
-            mine.add(rig.connection.request(Request.of(EngineRig.TYPE, body)));
-            rig.peer.request(EngineRig.TYPE, body);
+            mine.add(rig.controls().connectionControl().request(Request.of(EngineRig.TYPE, body)));
+            rig.controls().peerControl().request(EngineRig.TYPE, body);
         }
-        rig.settle();
+        rig.controls().driver().settle();
         waitFor(() -> received.size() == concurrent);
-        rig.settle();
+        rig.controls().driver().settle();
 
-        flood.flood(1, EngineReadPauseTest::ping);
-        rig.settle();
-        assertThat(flood.remaining()).isZero();
-        assertThat(flood.delivered()).isEqualTo(1);
+        flood.flood(1, EngineReadPauseFixture::ping);
+        rig.controls().driver().settle();
+        softly.assertThat(flood.remaining()).isZero();
+        softly.assertThat(flood.delivered()).isEqualTo(1);
 
-        rig.client.addWriteCapacity(PLENTY);
-        rig.settle();
-        for (final long stream : rig.peerRequestStreams()) {
-            rig.peerRespond(stream, 0, new byte[] {1});
+        rig.controls().passageControl().writes().addWriteCapacity(PLENTY);
+        rig.controls().driver().settle();
+        final byte[] responseBody = {1};
+        for (final long stream : rig.controls().peerWire().requestStreams()) {
+            rig.controls().driver().peerRespond(stream, 0, responseBody);
         }
-        assertThat(rig.connection.closed().isDone()).isFalse();
-        assertThat(mine)
-                .allSatisfy(handle -> assertThat(handle.result().isDone()).isTrue());
-        assertThat(rig.peerRequestStreams()).hasSize((int) concurrent);
+        softly.assertThat(rig.controls().connectionControl().isClosed()).isFalse();
+        for (final RequestHandle handle : mine) {
+            final boolean complete = handle.result().isDone();
+            softly.assertThat(complete).isTrue();
+        }
+        softly.assertThat(rig.controls().peerWire().requestStreams()).hasSize((int) concurrent);
+        softly.assertAll();
     }
 
     @Test
-    void theAbsoluteLimitFromTheSettingReachesTheEngine() throws Exception {
-        rig = EngineRig.client(tuning(2, 2).writeQueueBytes(MAX_FRAME_SIZE));
-        rig.client.writeCapacity(0);
+    void theAbsoluteLimitFromTheSettingReachesTheEngine()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        rig = EngineRigFactory.client(tuning(2, 2).writeQueueBytes(MAX_FRAME_SIZE));
+        rig.controls().passageControl().writes().writeCapacity(0);
 
-        flood.flood(FLOOD_SIZE, EngineReadPauseTest::ping);
-        rig.settle();
+        flood.flood(FLOOD_SIZE, EngineReadPauseFixture::ping);
+        rig.controls().driver().settle();
 
         final int capFrames = MAX_FRAME_SIZE / PING_FRAME;
         assertThat(flood.delivered()).isBetween(capFrames - 10, capFrames + 64 + 10);
     }
 
     @Test
-    void theTransportThreadDoesNotWakeUpEmptyWhileReadingIsPaused() throws Exception {
-        rig = EngineRig.client(tuning(2, 2));
-        rig.client.writeCapacity(0);
-        flood.flood(FLOOD_SIZE, EngineReadPauseTest::ping);
-        rig.settle();
-        assertThat(flood.remaining()).isPositive();
+    void theTransportThreadDoesNotWakeUpEmptyWhileReadingIsPaused()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        rig = EngineRigFactory.client(tuning(2, 2));
+        rig.controls().passageControl().writes().writeCapacity(0);
+        flood.flood(FLOOD_SIZE, EngineReadPauseFixture::ping);
+        rig.controls().driver().settle();
+        softly.assertThat(flood.remaining()).isPositive();
 
-        final long calls = rig.client.awaitCalls();
+        final long calls = rig.controls().passageControl().state().awaitCalls();
 
-        rig.settle();
-        assertThat(rig.client.awaitCalls()).isEqualTo(calls);
+        rig.controls().driver().settle();
+        softly.assertThat(rig.controls().passageControl().state().awaitCalls()).isEqualTo(calls);
+        softly.assertAll();
     }
 
     @Test
-    void theTransportThreadDoesNotSpinWhileInputIsStalledOnBlockedOutput() throws Exception {
-        rig = EngineRig.client(tuning(2, 2).perConnection(STALLING_PER_CONNECTION));
-        rig.client.writeCapacity(0);
-        flood.flood(FLOOD_SIZE, EngineReadPauseTest::ping);
+    void theTransportThreadDoesNotSpinWhileInputIsStalledOnBlockedOutput()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        rig = EngineRigFactory.client(tuning(2, 2).perConnection(STALLING_PER_CONN));
+        rig.controls().passageControl().writes().writeCapacity(0);
+        flood.flood(FLOOD_SIZE, EngineReadPauseFixture::ping);
 
-        Thread.sleep(STALL_SETTLE_MS);
-        assertThat(flood.remaining()).isPositive();
+        TimeUnit.MILLISECONDS.sleep(STALL_SETTLE_MS);
+        softly.assertThat(flood.remaining()).isPositive();
 
-        final long calls = rig.client.awaitCalls();
-        Thread.sleep(STALL_OBSERVATION_MS);
+        final long calls = rig.controls().passageControl().state().awaitCalls();
+        TimeUnit.MILLISECONDS.sleep(STALL_OBSERVE_MS);
 
-        assertThat(rig.client.awaitCalls() - calls).isLessThanOrEqualTo(MAX_AWAIT_CALLS_WHILE_STALLED);
+        softly.assertThat(rig.controls().passageControl().state().awaitCalls() - calls)
+                .isLessThanOrEqualTo(STALL_AWAITS);
+        softly.assertAll();
     }
 
     @Test
-    void inputStalledOnBlockedOutputResumesWhenWritesAreAllowed() throws Exception {
-        rig = EngineRig.client(tuning(2, 2).perConnection(STALLING_PER_CONNECTION));
-        rig.client.writeCapacity(0);
-        flood.flood(FLOOD_SIZE, EngineReadPauseTest::ping);
-        Thread.sleep(STALL_SETTLE_MS);
+    void inputStalledOnBlockedOutputResumesWhenWritesAreAllowed()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        rig = EngineRigFactory.client(tuning(2, 2).perConnection(STALLING_PER_CONN));
+        rig.controls().passageControl().writes().writeCapacity(0);
+        flood.flood(FLOOD_SIZE, EngineReadPauseFixture::ping);
+        TimeUnit.MILLISECONDS.sleep(STALL_SETTLE_MS);
         final int deliveredBefore = flood.delivered();
 
-        rig.client.writeCapacity(PLENTY);
+        rig.controls().passageControl().writes().writeCapacity(PLENTY);
         waitFor(() -> flood.delivered() > deliveredBefore);
-    }
-
-    private static void waitFor(final BooleanSupplier condition) throws InterruptedException {
-        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
-        while (!condition.getAsBoolean() && System.nanoTime() < limit) {
-            Thread.sleep(5);
-        }
-        assertThat(condition.getAsBoolean()).isTrue();
+        softly.assertThat(flood.delivered()).isGreaterThan(deliveredBefore);
+        softly.assertThat(rig.controls().connectionControl().isClosed()).isFalse();
+        softly.assertAll();
     }
 }

@@ -1,20 +1,26 @@
 package io.github.ppzxc.strand.api;
 
-import java.util.Collections;
-import java.util.Map;
-import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 
+/** Resource limits shared by requests on one connection. */
+@NullMarked
 public final class ConnectionLimits {
-    private final Map<Resource, Long> values;
+    private final long[] values;
 
-    private ConnectionLimits(final Map<Resource, Long> values) {
-        this.values = Collections.unmodifiableMap(values);
+    private ConnectionLimits(final long... values) {
+        this.values = values;
     }
 
+    /** Returns the configured limit for a connection-scoped resource. */
     public long get(final Resource resource) {
-        return Objects.requireNonNull(values.get(resource), "resource is not connection-scoped");
+        final long value = values[resource.slot()];
+        if (value == LimitBuilder.UNCONFIGURED) {
+            throw new IllegalArgumentException("resource is not connection-scoped");
+        }
+        return value;
     }
 
+    /** Verifies that configured limits reserve enough space for protocol progress. */
     public void requireProgress(
             final long frame,
             final long control,

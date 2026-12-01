@@ -5,28 +5,32 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.ChannelOption;
 import io.netty.channel.nio.NioEventLoopGroup;
+import java.io.DataInputStream;
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyOutboundBoundaryTest {
     @Test
-    void channelReportsSocketProgressBeforeReleasingOutboundBuffer() throws Exception {
+    void channelReportsSocketProgressBeforeReleasingOutboundBuffer() throws IOException, InterruptedException {
         final NioEventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             final ProgressChannel channel = (ProgressChannel) new Bootstrap()
                     .group(group)
                     .channel(ProgressChannel.class)
-                    .handler(new ChannelInitializer<Channel>() {
-                        @Override
-                        protected void initChannel(Channel ch) {}
-                    })
+                    .handler(new EmptyChannelInitializer())
                     .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort()))
                     .sync()
                     .channel();
@@ -34,7 +38,7 @@ class NettyOutboundBoundaryTest {
                 final ByteBuf frame = Unpooled.directBuffer(3).writeBytes(new byte[] {1, 2, 3});
                 channel.send(frame).sync();
                 final byte[] received = new byte[3];
-                new java.io.DataInputStream(peer.getInputStream()).readFully(received);
+                new DataInputStream(peer.getInputStream()).readFully(received);
                 assertThat(received).containsExactly(1, 2, 3);
                 assertThat(channel.progress()).isEqualTo(Arrays.asList(3));
                 assertThat(channel.bufferReferenceCountsAtReport()).isEqualTo(Arrays.asList(1));
@@ -54,34 +58,32 @@ class NettyOutboundBoundaryTest {
     }
 
     @Test
-    void withdrawsFrameBeforeFirstWriteAfterSocketBackpressure() throws Exception {
+    void withdrawsFrameBeforeFirstWriteAfterSocketBackpressure() throws IOException, InterruptedException {
         final NioEventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             listener.setReceiveBufferSize(4096);
             final ProgressChannel channel = (ProgressChannel) new Bootstrap()
                     .group(group)
                     .channel(ProgressChannel.class)
-                    .option(io.netty.channel.ChannelOption.SO_SNDBUF, 4096)
-                    .handler(new ChannelInitializer<Channel>() {
-                        @Override
-                        protected void initChannel(Channel ch) {}
-                    })
+                    .option(ChannelOption.SO_SNDBUF, 4096)
+                    .handler(new EmptyChannelInitializer())
                     .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort()))
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
-                peer.setSoTimeout(10000);
+                peer.setSoTimeout(10_000);
                 final ByteBuf withdrawn = Unpooled.directBuffer(1).writeByte(42);
                 final ByteBuf sentinel = Unpooled.directBuffer(1).writeByte(99);
                 final int fillerSize = channel.eventLoop()
                         .submit(() -> {
-                            final java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocate(65536);
+                            final ByteBuffer bytes = ByteBuffer.allocate(65_536);
                             int total = 0;
                             for (int i = 0; i < 1024; i++) {
                                 bytes.clear();
-                                final int n = channel.writeAttempt(bytes);
-                                if (n == 0) {
-                                    channel.send(withdrawn);
+                                final int bytesWritten = channel.writeAttempt(bytes);
+                                if (bytesWritten == 0) {
+                                    channel.send(withdrawn)
+                                            .addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
                                     if (channel.zeroWrites() == 0
                                             || !channel.progress().isEmpty()) {
                                         throw new IllegalStateException("target frame did not encounter a zero write");
@@ -89,18 +91,19 @@ class NettyOutboundBoundaryTest {
                                     channel.withdraw(withdrawn);
                                     return total;
                                 }
-                                total += n;
+                                total += bytesWritten;
                             }
                             throw new IllegalStateException("socket did not saturate");
                         })
                         .sync()
                         .getNow();
                 assertThat(fillerSize).isPositive();
-                channel.send(sentinel);
+                final ChannelFuture sentinelWrite = channel.send(sentinel);
                 final byte[] actual = new byte[fillerSize];
-                new java.io.DataInputStream(peer.getInputStream()).readFully(actual);
+                new DataInputStream(peer.getInputStream()).readFully(actual);
                 assertThat(actual).containsOnly((byte) 0);
                 assertThat(peer.getInputStream().read()).isEqualTo(99);
+                sentinelWrite.sync();
                 assertThat(withdrawn.refCnt()).isZero();
             } finally {
                 channel.close().sync();
@@ -111,33 +114,30 @@ class NettyOutboundBoundaryTest {
     }
 
     @Test
-    void partiallyWrittenRequestFinishesBeforeFollowingReset() throws Exception {
+    void partiallyWrittenRequestFinishesBeforeFollowingReset() throws IOException, InterruptedException {
         final NioEventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             listener.setReceiveBufferSize(4096);
             final ProgressChannel channel = (ProgressChannel) new Bootstrap()
                     .group(group)
                     .channel(ProgressChannel.class)
-                    .option(io.netty.channel.ChannelOption.SO_SNDBUF, 4096)
-                    .handler(new ChannelInitializer<Channel>() {
-                        @Override
-                        protected void initChannel(Channel ch) {}
-                    })
+                    .option(ChannelOption.SO_SNDBUF, 4096)
+                    .handler(new EmptyChannelInitializer())
                     .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort()))
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
-                peer.setSoTimeout(10000);
+                peer.setSoTimeout(10_000);
                 final byte[] payload = new byte[1024 * 1024];
                 Arrays.fill(payload, 20, payload.length, (byte) 7);
-                java.nio.ByteBuffer.wrap(payload)
+                ByteBuffer.wrap(payload)
                         .putInt(payload.length - 4)
                         .putShort((short) 0x0101)
                         .put((byte) 0)
                         .put((byte) 0)
                         .putLong(1)
                         .putInt(0);
-                final byte[] reset = java.nio.ByteBuffer.allocate(24)
+                final byte[] reset = ByteBuffer.allocate(24)
                         .putInt(20)
                         .putShort((short) 4)
                         .put((byte) 0)
@@ -147,7 +147,7 @@ class NettyOutboundBoundaryTest {
                         .putInt(4)
                         .array();
                 final ByteBuf frame = Unpooled.directBuffer(payload.length).writeBytes(payload);
-                channel.send(frame);
+                final ChannelFuture frameWrite = channel.send(frame);
                 assertThat(channel.eventLoop()
                                 .submit(channel::zeroWrites)
                                 .sync()
@@ -156,13 +156,16 @@ class NettyOutboundBoundaryTest {
                 assertThat(channel.eventLoop().submit(channel::progress).sync().getNow())
                         .isNotEmpty();
                 channel.eventLoop().submit(() -> channel.withdraw(frame)).sync();
-                channel.send(Unpooled.directBuffer(reset.length).writeBytes(reset));
+                final ChannelFuture resetWrite =
+                        channel.send(Unpooled.directBuffer(reset.length).writeBytes(reset));
                 final byte[] actual = new byte[payload.length];
-                new java.io.DataInputStream(peer.getInputStream()).readFully(actual);
+                new DataInputStream(peer.getInputStream()).readFully(actual);
                 assertThat(actual).containsExactly(payload);
                 final byte[] actualReset = new byte[reset.length];
-                new java.io.DataInputStream(peer.getInputStream()).readFully(actualReset);
+                new DataInputStream(peer.getInputStream()).readFully(actualReset);
                 assertThat(actualReset).containsExactly(reset);
+                frameWrite.sync();
+                resetWrite.sync();
                 assertThat(frame.refCnt()).isZero();
             } finally {
                 channel.close().sync();
@@ -173,31 +176,30 @@ class NettyOutboundBoundaryTest {
     }
 
     @Test
-    void closingBackpressuredChannelReleasesPendingBuffers() throws Exception {
+    void closingBackpressuredChannelReleasesPendingBuffers() throws IOException, InterruptedException {
         final NioEventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             listener.setReceiveBufferSize(4096);
             final ProgressChannel channel = (ProgressChannel) new Bootstrap()
                     .group(group)
                     .channel(ProgressChannel.class)
-                    .option(io.netty.channel.ChannelOption.SO_SNDBUF, 4096)
-                    .handler(new ChannelInitializer<Channel>() {
-                        @Override
-                        protected void initChannel(Channel ch) {}
-                    })
+                    .option(ChannelOption.SO_SNDBUF, 4096)
+                    .handler(new EmptyChannelInitializer())
                     .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort()))
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
                 assertThat(peer.isConnected()).isTrue();
                 final ByteBuf pending = Unpooled.directBuffer(1024 * 1024).writeZero(1024 * 1024);
-                channel.send(pending);
+                final ChannelFuture pendingWrite = channel.send(pending);
                 assertThat(channel.eventLoop()
                                 .submit(channel::zeroWrites)
                                 .sync()
                                 .getNow())
                         .isPositive();
                 channel.close().sync();
+                assertThat(pendingWrite.awaitUninterruptibly().isSuccess()).isFalse();
+                assertThat(pendingWrite.cause()).isNotNull();
                 channel.eventLoop().submit(() -> {}).sync();
                 assertThat(pending.refCnt()).isZero();
                 assertThat(channel.eventLoop()
@@ -214,32 +216,27 @@ class NettyOutboundBoundaryTest {
     }
 
     @Test
-    void rejectedEventLoopSubmissionReleasesFrame() throws Exception {
+    void rejectedEventLoopSubmissionReleasesFrame() throws IOException, InterruptedException {
         final NioEventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             final ProgressChannel channel = (ProgressChannel) new Bootstrap()
                     .group(group)
                     .channel(ProgressChannel.class)
-                    .handler(new ChannelInitializer<Channel>() {
-                        @Override
-                        protected void initChannel(Channel ch) {}
-                    })
+                    .handler(new EmptyChannelInitializer())
                     .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort()))
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
                 assertThat(peer.isConnected()).isTrue();
                 channel.close().sync();
-                group.shutdownGracefully(0, 0, java.util.concurrent.TimeUnit.SECONDS)
-                        .sync();
+                group.shutdownGracefully(0, 0, TimeUnit.SECONDS).sync();
                 final ByteBuf frame = Unpooled.directBuffer(1).writeByte(1);
-                final io.netty.channel.ChannelFuture result = channel.send(frame);
+                final ChannelFuture result = channel.send(frame);
                 assertThat(result.awaitUninterruptibly().isSuccess()).isFalse();
                 assertThat(frame.refCnt()).isZero();
             }
         } finally {
-            group.shutdownGracefully(0, 0, java.util.concurrent.TimeUnit.SECONDS)
-                    .sync();
+            group.shutdownGracefully(0, 0, TimeUnit.SECONDS).sync();
         }
     }
 }

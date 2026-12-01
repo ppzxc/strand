@@ -11,7 +11,9 @@ import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
@@ -35,6 +37,13 @@ public final class LoadCli {
     }
 
     /// Runs a load command with injectable input and output streams.
+    @SuppressWarnings("PMD.OnlyOneReturn")
+    @PolicyException(
+            rule = "PMD.OnlyOneReturn",
+            reason =
+                    "The CLI maps distinct command failures to distinct exit codes while preserving interruption status.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public static int execute(final List<String> args, final PrintStream out, final PrintStream err) {
         if (args.isEmpty()) {
             err.println("사용법: run|server|loadgen [옵션]. 자세한 옵션은 strand-load/README.md");
@@ -93,13 +102,14 @@ public final class LoadCli {
         boolean longRun = false;
         String duration = null;
         String rate = "1000";
-        for (int i = 0; i < args.size(); i++) {
-            final String arg = args.get(i);
+        final Iterator<String> arguments = args.iterator();
+        while (arguments.hasNext()) {
+            final String arg = arguments.next();
             switch (arg) {
                 case "--plan" -> plan = true;
                 case "--long" -> longRun = true;
-                case "--duration" -> duration = valueOf(args, ++i, arg);
-                case "--rate" -> rate = valueOf(args, ++i, arg);
+                case "--duration" -> duration = valueOf(arguments, arg);
+                case "--rate" -> rate = valueOf(arguments, arg);
                 default -> translated.add(arg);
             }
         }
@@ -114,34 +124,40 @@ public final class LoadCli {
                 List.of("--load-model", "open", "--rate", rate, "--repetitions", "1", "--measure", duration, "--soak"));
         final RunConfig config = RunConfig.parse(translated);
         if (plan) {
-            final var json = new JsonObject();
-            final var c = new JsonObject();
-            c.addProperty("durationMillis", config.measure.toMillis());
-            c.addProperty("sampleIntervalMillis", config.sampleInterval.toMillis());
-            c.addProperty("rateTargetPerSecond", config.rate);
-            c.addProperty("transport", config.transport);
-            json.add("config", c);
+            final JsonObject json = new JsonObject();
+            final JsonObject configurationJson = new JsonObject();
+            configurationJson.addProperty("durationMillis", config.measureMillis());
+            configurationJson.addProperty("sampleIntervalMillis", config.sampleIntervalMillis());
+            configurationJson.addProperty("rateTargetPerSecond", config.rate);
+            configurationJson.addProperty("transport", config.transport);
+            json.add("config", configurationJson);
             if (config.output == null) {
                 out.println(json);
             } else {
                 Files.writeString(Paths.get(config.output), json + System.lineSeparator());
             }
-            return 0;
+        } else {
+            new Orchestrator(config, out).runSoak();
         }
-        new Orchestrator(config, out).runSoak();
         return 0;
     }
 
-    private static String valueOf(final List<String> args, final int index, final String name)
-            throws RunConfig.Invalid {
-        if (index >= args.size()) {
+    private static String valueOf(final Iterator<String> arguments, final String name) throws RunConfig.Invalid {
+        if (!arguments.hasNext()) {
             throw new RunConfig.Invalid(name + " 값이 없다");
         }
-        return args.get(index);
+        return arguments.next();
     }
 
+    @SuppressWarnings("PMD.OnlyOneReturn")
+    @PolicyException(
+            rule = "PMD.OnlyOneReturn",
+            reason =
+                    "The table CLI keeps argument, file, and result validation as clear early exits with one error code.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static int table(final List<String> args, final PrintStream out, final PrintStream err) throws IOException {
-        if (args.size() != 2 || !args.get(0).equals("--input")) {
+        if (args.size() != 2 || !Objects.equals(args.get(0), "--input")) {
             err.println("사용법: table --input <matrix.json>");
             return 2;
         }
@@ -151,7 +167,7 @@ public final class LoadCli {
             return 2;
         }
         final JsonObject json = JsonParser.parseString(Files.readString(input)).getAsJsonObject();
-        if (!json.has("status") || !json.get("status").getAsString().equals("OK")) {
+        if (!json.has("status") || !Objects.equals(json.get("status").getAsString(), "OK")) {
             err.println("설정 오류: 측정 결과가 아닌 파일이다(--plan 출력 등). status=" + json.get("status"));
             return 2;
         }
@@ -183,7 +199,7 @@ public final class LoadCli {
         } catch (NumberFormatException e) {
             throw new RunConfig.Invalid("--port는 정수여야 한다: " + args.get(index + 1), e);
         }
-        if (port < 1 || port > 65535) {
+        if (port < 1 || port > 65_535) {
             throw new RunConfig.Invalid("--port는 1~65535 범위여야 한다: " + port);
         }
         return port;

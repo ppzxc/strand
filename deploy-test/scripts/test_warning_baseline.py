@@ -27,7 +27,7 @@ class WarningBaselineTest(unittest.TestCase):
         self.assertEqual(parse_warnings(gradle, root), expected)
         self.assertEqual(parse_warnings(maven, root), expected)
 
-    def test_only_new_error_prone_warnings_are_report_only_in_harness(self):
+    def test_error_prone_warnings_must_match_the_exact_baseline(self):
         script = Path(__file__).resolve().with_name("check_warning_baseline.py")
         source = script.parents[2] / "deploy-test/shared/src/main/java/strand/deploytest/Main.java"
         with tempfile.TemporaryDirectory() as directory:
@@ -40,14 +40,15 @@ class WarningBaselineTest(unittest.TestCase):
                     log.write_text(f"{warning} [MissingBraces] new assessment warning\n")
                     command = [sys.executable, str(script), consumer, str(log)]
                     result = subprocess.run(command, capture_output=True, text=True)
-                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("|MissingBraces|", result.stderr)
 
                     with log.open("a") as output:
                         output.write(f"{warning} [DefaultCharset] existing warning\n")
                     result = subprocess.run(command, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertIn("|DefaultCharset|", result.stderr)
-                    self.assertNotIn("|MissingBraces|", result.stderr)
+                    self.assertIn("|MissingBraces|", result.stderr)
 
     def test_truncated_warning_output_fails_harness(self):
         script = Path(__file__).resolve().with_name("check_warning_baseline.py")

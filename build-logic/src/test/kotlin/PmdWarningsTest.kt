@@ -18,6 +18,99 @@ class PmdWarningsTest {
   }
 
   @Test
+  fun `OnlyOneReturn allows leading guard exits and rejects later exits`() {
+    val fixture = fixture()
+    fixture.source(
+      "Sample.java",
+      """class Sample {
+        |  int guardExit(int value) {
+        |    if (value < 0) { return -1; }
+        |    return value;
+        |  }
+        |  int laterExit(int value) {
+        |    value++;
+        |    if (value == 0) { return 0; }
+        |    return value;
+        |  }
+        |}
+        |""".trimMargin(),
+    )
+
+    fixture.run("pmdMain")
+
+    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    assertThat(report)
+      .doesNotContain("method=\"guardExit\"")
+      .contains("rule=\"OnlyOneReturn\"", "method=\"laterExit\"")
+  }
+
+  @Test
+  fun `AtLeastOneConstructor is excluded only from test source sets`() {
+    val fixture = fixture("plugins.apply(\"java-test-fixtures\")")
+    fixture.source(
+      "MainSample.java",
+      "class MainSample { void unused() { int value = 42; } } class ExplicitEmptyConstructor { ExplicitEmptyConstructor() {} }\n",
+    )
+    fixture.write(
+      "src/test/java/TestSample.java",
+      "class TestSample { void unused() { int value = 42; } } class ExplicitEmptyTestConstructor { ExplicitEmptyTestConstructor() {} }\n",
+    )
+    fixture.write(
+      "src/testFixtures/java/FixtureSample.java",
+      "class FixtureSample { void unused() { int value = 42; } } class ExplicitEmptyFixtureConstructor { ExplicitEmptyFixtureConstructor() {} }\n",
+    )
+
+    val result = fixture.run("pmdMain", "pmdTest", "pmdTestFixtures")
+
+    val mainReport = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    val testReport = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    val fixtureReport = File(fixture.dir, "build/reports/pmd/testFixtures.xml").readText()
+    assertThat(mainReport)
+      .contains("rule=\"UnnecessaryConstructor\"")
+      .contains("rule=\"AtLeastOneConstructor\"")
+    assertThat(testReport)
+      .contains("rule=\"UnusedLocalVariable\"", "rule=\"UnnecessaryConstructor\"")
+      .doesNotContain("rule=\"AtLeastOneConstructor\"")
+    assertThat(fixtureReport)
+      .contains("rule=\"UnusedLocalVariable\"", "rule=\"UnnecessaryConstructor\"")
+      .doesNotContain("rule=\"AtLeastOneConstructor\"")
+    assertThat(result.output).doesNotContain("did not match any rule in ruleset")
+  }
+
+  @Test
+  fun `AtLeastOneConstructor is excluded only from JMH source sets`() {
+    val fixture = fixture("sourceSets { create(\"jmh\") }")
+    fixture.write(
+      "src/jmh/java/p/Benchmark.java",
+      "package p; class Benchmark { private int unused; }\n",
+    )
+
+    fixture.run("pmdJmh")
+
+    val report = File(fixture.dir, "build/reports/pmd/jmh.xml").readText()
+    assertThat(report)
+      .contains("rule=\"UnusedPrivateField\"")
+      .doesNotContain("rule=\"AtLeastOneConstructor\"")
+  }
+
+  @Test
+  fun `AtLeastOneConstructor stays active outside exact framework exceptions`() {
+    val fixture = fixture()
+    fixture.source(
+      "io/github/ppzxc/strand/quality/AllowedJavaCommentsRule.java",
+      "package io.github.ppzxc.strand.quality; class AllowedJavaCommentsRule {}\n",
+    )
+    fixture.source("sample/Sample.java", "package sample; class Sample {}\n")
+
+    fixture.run("pmdMain")
+
+    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    assertThat(report)
+      .contains("class=\"Sample\"")
+      .doesNotContain("class=\"AllowedJavaCommentsRule\"")
+  }
+
+  @Test
   fun `PMD keeps final checks and delegates API documentation to the custom comment gate`() {
     val fixture = fixture()
     fixture.source(
@@ -37,6 +130,136 @@ class PmdWarningsTest {
     assertThat(report)
       .contains("rule=\"LocalVariableCouldBeFinal\"", "rule=\"MethodArgumentCouldBeFinal\"")
       .doesNotContain("rule=\"CommentDefaultAccessModifier\"", "rule=\"CommentRequired\"")
+  }
+
+  @Test
+  fun `PMD ignores J2EE thread prohibition and keeps other multithreading checks`() {
+    val fixture = fixture()
+    fixture.source(
+      "p/Sample.java",
+      "package p; class Sample { private volatile boolean running; void start() { new Thread(() -> running = true).start(); } }\n",
+    )
+    fixture.write(
+      "src/test/java/p/TestSample.java",
+      "package p; class TestSample { private volatile boolean running; void start() { new Thread(() -> running = true).start(); } }\n",
+    )
+
+    fixture.run("pmdMain", "pmdTest")
+
+    val reports = listOf("main", "test").map { sourceSet ->
+      File(fixture.dir, "build/reports/pmd/$sourceSet.xml").readText()
+    }
+    reports.forEach { report ->
+      assertThat(report)
+        .contains("rule=\"AvoidUsingVolatile\"")
+        .doesNotContain("rule=\"DoNotUseThreads\"")
+    }
+  }
+
+  @Test
+  fun `PMD accepts resources transferred to the shared test registry`() {
+    val fixture = fixture()
+    fixture.write(
+      "src/test/java/io/github/ppzxc/strand/core/testing/OwnedResource.java",
+      "package io.github.ppzxc.strand.core.testing; final class OwnedResource implements AutoCloseable { private boolean closed; @Override public void close() { closed = true; } int value() { return closed ? 1 : 0; } }\n",
+    )
+    fixture.write(
+      "src/test/java/io/github/ppzxc/strand/core/testing/TrackedResources.java",
+      "package io.github.ppzxc.strand.core.testing; final class TrackedResources implements AutoCloseable { private final java.util.List<OwnedResource> owned = new java.util.ArrayList<>(); OwnedResource track(final OwnedResource value) { owned.add(value); return value; } @Override public void close() { owned.forEach(OwnedResource::close); } }\n",
+    )
+    fixture.write(
+      "src/test/java/io/github/ppzxc/strand/core/testing/Sample.java",
+      "package io.github.ppzxc.strand.core.testing; class Sample { void use() { try (TrackedResources resources = new TrackedResources()) { final OwnedResource resource = resources.track(new OwnedResource()); if (resource.value() < 0) { throw new IllegalStateException(); } } } }\n",
+    )
+
+    fixture.run("pmdTest")
+
+    val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    assertThat(report).doesNotContain("rule=\"CloseResource\"")
+  }
+
+  @Test
+  fun `PMD accepts resources owned by their parent fixture`() {
+    val fixture = fixture()
+    fixture.write(
+      "src/test/java/io/github/ppzxc/strand/integration/ResourceOwner.java",
+      """package io.github.ppzxc.strand.integration;
+        |final class Peer implements AutoCloseable { void use() {} public void close() {} }
+        |final class TcpServer implements AutoCloseable { Peer awaitPeer() { return new Peer(); } public void close() {} }
+        |class ResourceOwner { void use() throws Exception { try (final TcpServer server = new TcpServer()) { final Peer peer = server.awaitPeer(); peer.use(); } } }
+        |""".trimMargin(),
+    )
+
+    fixture.run("pmdTest")
+
+    val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    assertThat(report).doesNotContain("rule=\"CloseResource\"")
+  }
+
+  @Test
+  fun `PMD accepts socket streams owned by their socket`() {
+    val fixture = fixture()
+    fixture.write(
+      "src/test/java/p/SocketSample.java",
+      """package p;
+        |import java.io.InputStream;
+        |import java.io.OutputStream;
+        |import java.net.Socket;
+        |class SocketSample {
+        |  void use() throws Exception {
+        |    try (final Socket socket = new Socket()) {
+        |      final InputStream input = socket.getInputStream();
+        |      final OutputStream output = socket.getOutputStream();
+        |      input.read();
+        |      output.write(1);
+        |    }
+        |  }
+        |}
+        |""".trimMargin(),
+    )
+
+    fixture.run("pmdTest")
+
+    val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    assertThat(report).doesNotContain("rule=\"CloseResource\"")
+  }
+
+  @Test
+  fun `PMD accepts ExecutorService shutdown on Java 8 targets`() {
+    val fixture = fixture()
+    fixture.write(
+      "src/test/java/p/ExecutorSample.java",
+      """package p;
+        |import java.util.concurrent.ExecutorService;
+        |import java.util.concurrent.Executors;
+        |class ExecutorSample {
+        |  void use() {
+        |    final ExecutorService executor = Executors.newSingleThreadExecutor();
+        |    try {
+        |      executor.execute(() -> {});
+        |    } finally {
+        |      executor.shutdownNow();
+        |    }
+        |  }
+        |}
+        |""".trimMargin(),
+    )
+
+    fixture.run("pmdTest")
+
+    val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    assertThat(report).doesNotContain("rule=\"CloseResource\"")
+  }
+
+  @Test
+  fun `PMD does not require block-leading locals without initialization`() {
+    val fixture = fixture()
+    fixture.source("Sample.java", "class Sample { int value() { int result = 42; return result; } }\n")
+
+    fixture.run("check")
+
+    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    assertThat(report).doesNotContain("rule=\"LocalVariableDeclarationShouldBeAtStartOfBlock\"")
   }
 
   @Test
@@ -110,7 +333,7 @@ class PmdWarningsTest {
       usesCompatExtension = false,
       gitRepository = false,
     )
-    val pmd = File("../gradle/pmd.gradle").absoluteFile.invariantSeparatorsPath
+    val pmd = File("../config/pmd/pmd.gradle").absoluteFile.invariantSeparatorsPath
     fixture.buildScript("1", "apply(from = \"$pmd\")\n$extra")
     return fixture
   }

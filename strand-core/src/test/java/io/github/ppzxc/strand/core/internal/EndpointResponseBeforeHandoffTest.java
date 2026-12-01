@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import java.util.List;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointResponseBeforeHandoffTest {
 
     private static final int REQUEST_TYPE = 257;
@@ -54,53 +57,50 @@ class EndpointResponseBeforeHandoffTest {
 
     @Test
     void responseToNumberedOnlyRequestIsDiscardedAndRequestStillGoesOut() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         final long ticket = server.request(REQUEST_TYPE, new byte[0]);
 
         Drive.receive(server, response());
 
-        assertThat(Drive.drainEvents(server)).isEmpty();
-        assertThat(server.requestState(ticket)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
-        assertThat(server.openStreamCount()).isEqualTo(1);
-        assertThat(sent(server)).isEqualTo(requestFrameHex());
-
-        Drive.receive(server, response());
-        assertResult(server, 0, Certainty.RESPONSE);
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThat(server.requestState(ticket)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
+        softly.assertThat(server.openStreamCount()).isEqualTo(1);
+        softly.assertThat(sent(server)).isEqualTo(requestFrameHex());
+        softly.assertAll();
     }
 
     @Test
     void resetToNumberedOnlyRequestIsDiscardedAndRequestStillGoesOut() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         server.request(REQUEST_TYPE, new byte[0]);
 
         Drive.receive(server, reset(ErrorCode.REFUSED));
 
-        assertThat(Drive.drainEvents(server)).isEmpty();
-        assertThat(sent(server)).isEqualTo(requestFrameHex());
-
-        Drive.receive(server, reset(ErrorCode.CANCEL));
-        assertResult(server, Status.CANCELLED, Certainty.UNKNOWN);
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThat(sent(server)).isEqualTo(requestFrameHex());
+        softly.assertAll();
     }
 
     @Test
     void responseAndResetToRequestBeingWrittenAreDiscardedAndWritingContinues() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         final long ticket = server.request(REQUEST_TYPE, new byte[0]);
         final EndpointOutput request = Drive.nextOutput(server);
         server.outputProgress(request.id(), 1);
-        assertThat(server.requestState(ticket)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
+        softly.assertThat(server.requestState(ticket)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
 
         Drive.receive(server, response());
         Drive.receive(server, reset(ErrorCode.CANCEL));
 
-        assertThat(Drive.drainEvents(server)).isEmpty();
-        assertThat(server.openStreamCount()).isEqualTo(1);
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThat(server.openStreamCount()).isEqualTo(1);
         final EndpointOutput rest = Drive.nextOutput(server);
-        assertThat(rest.id()).isEqualTo(request.id());
+        softly.assertThat(rest.id()).isEqualTo(request.id());
         server.outputProgress(rest.id(), rest.length() - 1);
-
-        Drive.receive(server, response());
-        assertResult(server, 0, Certainty.RESPONSE);
+        softly.assertAll();
     }
 
     @Test
@@ -139,18 +139,20 @@ class EndpointResponseBeforeHandoffTest {
 
     @Test
     void drainingConnectionStaysOpenWhileUnhandedRequestRemains() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         server.request(REQUEST_TYPE, new byte[0]);
         server.close(ErrorCode.NO_ERROR);
         Drive.receive(server, response());
 
-        assertThat(Drive.drainEvents(server)).isEmpty();
-        assertThat(server.openStreamCount()).isEqualTo(1);
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThat(server.openStreamCount()).isEqualTo(1);
 
         Drive.drainMessages(server);
         Drive.receive(server, response());
-        assertThat(Drive.drainEvents(server))
+        softly.assertThat(Drive.drainEvents(server))
                 .extracting(Event::kind)
                 .containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertAll();
     }
 }

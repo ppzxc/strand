@@ -2,28 +2,35 @@ package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class AckWaits {
 
     private static final int AUTH_REQUEST = 0x10005;
 
     private AckWaits() {}
 
-    static boolean reachesLimitExactly(final JsonObject vector) {
+    static boolean isAtLimit(final JsonObject vector) {
+        boolean isAtLimit = false;
         for (final Sample sample : samples(vector)) {
             if (sample.elapsed == sample.limit) {
-                return true;
+                isAtLimit = true;
+                break;
             }
         }
-        return false;
+        return isAtLimit;
     }
 
     static boolean startsAnyWait(final JsonObject vector) {
@@ -48,18 +55,20 @@ final class AckWaits {
     }
 
     private static boolean anyStep(final JsonObject vector, final Predicate<JsonObject> matches) {
+        boolean matchesAnyStep = false;
         for (final JsonElement step : vector.getAsJsonArray("steps")) {
             if (matches.test(step.getAsJsonObject())) {
-                return true;
+                matchesAnyStep = true;
+                break;
             }
         }
-        return false;
+        return matchesAnyStep;
     }
 
     private static boolean isServerSide(final JsonObject vector) {
         final JsonObject setup = vector.getAsJsonObject("setup");
         final boolean client =
-                setup.has("role") && setup.get("role").getAsString().equals("client");
+                setup.has("role") && Objects.equals(setup.get("role").getAsString(), "client");
         final boolean established =
                 setup.has("established") && setup.get("established").getAsBoolean();
         return !client && !established;
@@ -73,11 +82,17 @@ final class AckWaits {
         return result;
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "This map groups one vector's timer samples by step in a single-threaded check.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static int maxLimitsCrossedInOneAdvance(final JsonObject vector) {
         final Map<Integer, Set<String>> crossed = new HashMap<>();
         int max = 0;
         for (final Sample sample : samples(vector)) {
-            if (sample.elapsed - sample.ms < sample.limit && sample.elapsed > sample.limit) {
+            if (sample.elapsed - sample.stepMillis < sample.limit && sample.elapsed > sample.limit) {
                 final Set<String> reasons = crossed.computeIfAbsent(sample.step, k -> new HashSet<>());
                 reasons.add(sample.reason);
                 max = Math.max(max, reasons.size());
@@ -104,14 +119,14 @@ final class AckWaits {
             }
             running.addAll(startedBy(step, server));
             if (StepKind.of(step).advancesTime()) {
-                final long ms = step.get("ms").getAsLong();
+                final long stepMillis = step.get("ms").getAsLong();
                 for (final Wait wait : running) {
-                    wait.elapsed += ms;
+                    wait.elapsed += stepMillis;
                     final boolean authWait = wait.type == AUTH_REQUEST;
                     result.add(new Sample(
                             index,
                             wait.elapsed,
-                            ms,
+                            stepMillis,
                             authWait ? authLimit : ackLimit,
                             authWait ? "UNAUTHENTICATED" : "UNRESPONSIVE"));
                 }
@@ -153,22 +168,22 @@ final class AckWaits {
     private static List<Wait> startedBy(final JsonObject step, final boolean server) {
         final List<Wait> waits = new ArrayList<>();
         for (final JsonElement frame : step.getAsJsonArray("send")) {
-            final JsonObject f = frame.getAsJsonObject();
-            final String type = VectorSchema.frameType(f);
+            final JsonObject sendFrame = frame.getAsJsonObject();
+            final String type = VectorSchema.frameType(sendFrame);
             if (type == null) {
                 continue;
             }
-            if (VectorSchema.hasFlag(f, "ACK")) {
-                if (server && type.equals("HELLO")) {
+            if (VectorSchema.hasFlag(sendFrame, "ACK")) {
+                if (server && Objects.equals(type, "HELLO")) {
                     waits.add(new Wait(AUTH_REQUEST, null));
                 }
                 continue;
             }
-            if (type.equals("HELLO")) {
+            if (Objects.equals(type, "HELLO")) {
                 waits.add(new Wait(Protocol.TYPE_HELLO, null));
-            } else if (type.equals("PING")) {
-                waits.add(new Wait(Protocol.TYPE_PING, pingPayload(step, f)));
-            } else if (type.equals("AUTH")) {
+            } else if (Objects.equals(type, "PING")) {
+                waits.add(new Wait(Protocol.TYPE_PING, pingPayload(step, sendFrame)));
+            } else if (Objects.equals(type, "AUTH")) {
                 waits.add(new Wait(Protocol.TYPE_AUTH, null));
             }
         }
@@ -187,14 +202,14 @@ final class AckWaits {
     private static final class Sample {
         final int step;
         final long elapsed;
-        final long ms;
+        final long stepMillis;
         final long limit;
         final String reason;
 
-        Sample(final int step, final long elapsed, final long ms, final long limit, final String reason) {
+        Sample(final int step, final long elapsed, final long stepMillis, final long limit, final String reason) {
             this.step = step;
             this.elapsed = elapsed;
-            this.ms = ms;
+            this.stepMillis = stepMillis;
             this.limit = limit;
             this.reason = reason;
         }
@@ -202,10 +217,10 @@ final class AckWaits {
 
     private static final class Wait {
         final int type;
-        final String payload;
+        final @Nullable String payload;
         long elapsed;
 
-        Wait(final int type, final String payload) {
+        Wait(final int type, final @Nullable String payload) {
             this.type = type;
             this.payload = payload;
         }
@@ -213,20 +228,18 @@ final class AckWaits {
 
     private static final class Ack {
         final int type;
-        final String payload;
+        final @Nullable String payload;
 
-        Ack(final int type, final String payload) {
+        Ack(final int type, final @Nullable String payload) {
             this.type = type;
             this.payload = payload;
         }
 
         boolean endsWait(final Wait wait) {
-            if (wait.type != type) {
-                return false;
-            }
-            return type != Protocol.TYPE_PING
-                    || wait.payload == null
-                    || (payload != null && payload.equals(wait.payload));
+            return wait.type == type
+                    && (type != Protocol.TYPE_PING
+                            || wait.payload == null
+                            || (payload != null && payload.equals(wait.payload)));
         }
     }
 }

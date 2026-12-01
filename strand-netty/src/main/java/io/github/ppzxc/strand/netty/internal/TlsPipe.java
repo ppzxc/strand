@@ -8,21 +8,18 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import java.util.Objects;
+import java.util.Optional;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLEngineResult.HandshakeStatus;
 import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLSession;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /// Moves application data through a TLS engine and channel.
 @NullMarked
 public final class TlsPipe {
-    /// Writes encrypted bytes to the transport.
-    public interface Sink {
-        int write(ByteBuffer bytes) throws IOException;
-    }
-
     private static final ByteBuffer NOTHING = ByteBuffer.allocate(0);
 
     private final SSLEngine engine;
@@ -38,8 +35,14 @@ public final class TlsPipe {
     private final ArrayDeque<byte[]> readyPlain = new ArrayDeque<>();
     private final boolean requireAlpn;
     private boolean handshakeDone;
-    private boolean peerEnded;
+    private boolean peerEndedState;
     private boolean closeNotified;
+
+    /// Writes encrypted bytes to the transport.
+    @FunctionalInterface
+    public interface Sink {
+        int write(ByteBuffer bytes) throws IOException;
+    }
 
     public TlsPipe(final SSLEngine engine, final TlsSizes sizes, final ByteBufAllocator allocator, final Sink sink)
             throws SSLException {
@@ -74,6 +77,26 @@ public final class TlsPipe {
         engine.beginHandshake();
     }
 
+    private SSLSession session() {
+        return engine.getSession();
+    }
+
+    private HandshakeStatus engineHandshakeStatus() {
+        return engine.getHandshakeStatus();
+    }
+
+    private Runnable delegatedTask() {
+        return engine.getDelegatedTask();
+    }
+
+    private static HandshakeStatus resultHandshakeStatus(final SSLEngineResult result) {
+        return result.getHandshakeStatus();
+    }
+
+    private static SSLEngineResult.Status resultStatus(final SSLEngineResult result) {
+        return result.getStatus();
+    }
+
     public boolean handshakeComplete() {
         return handshakeDone;
     }
@@ -83,7 +106,7 @@ public final class TlsPipe {
     }
 
     public boolean peerEnded() {
-        return peerEnded;
+        return peerEndedState;
     }
 
     public void feed(final byte[] cipher) throws IOException {
@@ -103,31 +126,34 @@ public final class TlsPipe {
 
     public int writePlain(final byte[] bytes, final int offset, final int length) throws IOException {
         pump();
-        if (!handshakeDone || dataOut != null || length <= 0) {
-            return 0;
+        int consumed = 0;
+        if (handshakeDone && dataOut == null && length > 0) {
+            final ByteBuf slot = allocator.directBuffer(packetSize, packetSize);
+            final SSLEngineResult result;
+            try {
+                result = engine.wrap(ByteBuffer.wrap(bytes, offset, length), slot.nioBuffer(0, packetSize));
+            } catch (SSLException | RuntimeException e) {
+                slot.release();
+                throw e;
+            }
+            slot.writerIndex(result.bytesProduced());
+            dataOut = slot;
+            outQueue.add(slot);
+            afterResult(result);
+            flush();
+            consumed = result.bytesConsumed();
         }
-        final ByteBuf slot = allocator.directBuffer(packetSize, packetSize);
-        final SSLEngineResult result;
-        try {
-            result = engine.wrap(ByteBuffer.wrap(bytes, offset, length), slot.nioBuffer(0, packetSize));
-        } catch (SSLException | RuntimeException e) {
-            slot.release();
-            throw e;
-        }
-        slot.writerIndex(result.bytesProduced());
-        dataOut = slot;
-        outQueue.add(slot);
-        afterResult(result);
-        flush();
-        return result.bytesConsumed();
+        return consumed;
     }
 
     public Object peerPrincipalOr(final Object fallback) {
+        Optional<Object> principal;
         try {
-            return engine.getSession().getPeerPrincipal();
+            principal = Optional.of(session().getPeerPrincipal());
         } catch (SSLException e) {
-            return fallback;
+            principal = Optional.empty();
         }
+        return principal.orElse(fallback);
     }
 
     public boolean pendingOutput() {
@@ -139,7 +165,7 @@ public final class TlsPipe {
         do {
             flush();
             progress = false;
-            switch (engine.getHandshakeStatus()) {
+            switch (engineHandshakeStatus()) {
                 case NEED_TASK:
                     runTasks();
                     progress = true;
@@ -157,42 +183,46 @@ public final class TlsPipe {
     }
 
     private void runTasks() {
-        Runnable task = engine.getDelegatedTask();
+        Runnable task = delegatedTask();
         while (task != null) {
             task.run();
-            task = engine.getDelegatedTask();
+            task = delegatedTask();
         }
     }
 
     private boolean wrapControl() throws SSLException {
-        if (controlOut != null) {
-            return false;
+        boolean progress = false;
+        if (controlOut == null) {
+            final ByteBuf slot = allocator.directBuffer(packetSize, packetSize);
+            final SSLEngineResult result;
+            try {
+                result = engine.wrap(NOTHING, slot.nioBuffer(0, packetSize));
+            } catch (SSLException | RuntimeException e) {
+                slot.release();
+                throw e;
+            }
+            slot.writerIndex(result.bytesProduced());
+            controlOut = slot;
+            outQueue.add(slot);
+            afterResult(result);
+            progress = result.bytesProduced() > 0 || resultHandshakeStatus(result) != HandshakeStatus.NEED_WRAP;
         }
-        final ByteBuf slot = allocator.directBuffer(packetSize, packetSize);
-        final SSLEngineResult result;
-        try {
-            result = engine.wrap(NOTHING, slot.nioBuffer(0, packetSize));
-        } catch (SSLException | RuntimeException e) {
-            slot.release();
-            throw e;
-        }
-        slot.writerIndex(result.bytesProduced());
-        controlOut = slot;
-        outQueue.add(slot);
-        afterResult(result);
-        return result.bytesProduced() > 0 || result.getHandshakeStatus() != HandshakeStatus.NEED_WRAP;
+        return progress;
     }
 
     private boolean unwrapBuffered() throws SSLException {
         boolean progress = false;
-        while (netIn.hasRemaining()) {
-            if (peerEnded) {
+        boolean finished = false;
+        while (netIn.hasRemaining() && !finished) {
+            if (peerEndedState) {
                 netIn.position(netIn.limit());
-                break;
+                finished = true;
+                continue;
             }
-            final HandshakeStatus status = engine.getHandshakeStatus();
+            final HandshakeStatus status = engineHandshakeStatus();
             if (status == HandshakeStatus.NEED_WRAP || status == HandshakeStatus.NEED_TASK) {
-                break;
+                finished = true;
+                continue;
             }
             appBuffer.clear();
             final SSLEngineResult result;
@@ -207,20 +237,24 @@ public final class TlsPipe {
                 readyPlain.add(plain);
             }
             afterResult(result);
-            switch (result.getStatus()) {
+            switch (resultStatus(result)) {
                 case BUFFER_UNDERFLOW:
-                    return progress;
+                    finished = true;
+                    break;
                 case BUFFER_OVERFLOW:
-                    appBuffer = ByteBuffer.allocate(engine.getSession().getApplicationBufferSize());
+                    appBuffer = ByteBuffer.allocate(session().getApplicationBufferSize());
                     break;
                 case CLOSED:
-                    peerEnded = true;
-                    return true;
+                    peerEndedState = true;
+                    progress = true;
+                    finished = true;
+                    break;
                 default:
                     if (result.bytesConsumed() == 0) {
-                        return progress;
+                        finished = true;
+                    } else {
+                        progress = true;
                     }
-                    progress = true;
                     break;
             }
         }
@@ -228,7 +262,7 @@ public final class TlsPipe {
     }
 
     private void afterResult(final SSLEngineResult result) throws SSLException {
-        if (!handshakeDone && result.getHandshakeStatus() == HandshakeStatus.FINISHED) {
+        if (!handshakeDone && resultHandshakeStatus(result) == HandshakeStatus.FINISHED) {
             handshakeDone = true;
             final String protocol = TlsEngines.negotiatedProtocol(engine);
             if (requireAlpn && !Objects.equals(protocol, TlsEngines.ALPN_IDENTIFIER)) {
@@ -239,19 +273,24 @@ public final class TlsPipe {
 
     private void requireNoRenegotiation() throws SSLException {
         if (handshakeDone
-                && engine.getHandshakeStatus() != HandshakeStatus.NOT_HANDSHAKING
-                && !Objects.equals(engine.getSession().getProtocol(), "TLSv1.3")
+                && engineHandshakeStatus() != HandshakeStatus.NOT_HANDSHAKING
+                && !Objects.equals(session().getProtocol(), "TLSv1.3")
                 && !closeNotified
-                && !peerEnded) {
+                && !peerEndedState) {
             throw new SSLException("TLS 재협상은 허용하지 않는다");
         }
     }
 
-    @SuppressWarnings("ReferenceEquality")
+    @SuppressWarnings({"ReferenceEquality", "PMD.CompareObjectsWithEquals"})
     @PolicyException(
             rule = "ReferenceEquality",
             reason =
                     "ByteBuf identity distinguishes the data and control output slots so the matching slot is released exactly once.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.CompareObjectsWithEquals",
+            reason = "ByteBuf identity distinguishes data and control slots so the correct buffer is released.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     private void flush() throws IOException {

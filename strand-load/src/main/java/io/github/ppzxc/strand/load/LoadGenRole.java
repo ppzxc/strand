@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.Observation;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -24,6 +25,7 @@ import io.github.ppzxc.strand.nio.NioStrandConnection;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -43,6 +45,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 import javax.net.ssl.SSLContext;
@@ -58,12 +61,14 @@ import org.jspecify.annotations.Nullable;
 final class LoadGenRole {
     private static final int WARMUP = 0;
     private static final int MEASURE = 1;
-    private static final int DRAIN = 2;
+    private static final int DRAIN_PHASE = 2;
+    private static final long PARK_LIMIT_NS = 200_000L;
+    private static final long PARK_MARGIN_NANOS = 100_000L;
 
     private final RunConfig config;
     private final ExecutorService executor = LoadSupport.newExecutor("strand-load-client");
     private final ScheduledExecutorService retry = Executors.newSingleThreadScheduledExecutor(runnable -> {
-        final var thread = new Thread(runnable, "strand-load-client-retry");
+        final Thread thread = new Thread(runnable, "strand-load-client-retry");
         thread.setDaemon(true);
         return thread;
     });
@@ -76,17 +81,17 @@ final class LoadGenRole {
     private final AtomicLong responded = new AtomicLong();
 
     private final AtomicLong respondedInWindow = new AtomicLong();
-    private volatile long windowStart;
-    private volatile long windowEnd = Long.MAX_VALUE;
+    private final AtomicLong windowStart = new AtomicLong();
+    private final AtomicLong windowEnd = new AtomicLong(Long.MAX_VALUE);
 
     private final AtomicLong errors = new AtomicLong();
     private final AtomicLong unknown = new AtomicLong();
-    private final AtomicLong observationFailures = new AtomicLong();
+    private final AtomicLong observationFails = new AtomicLong();
     private final AtomicLong outstanding = new AtomicLong();
     private final Histogram latency = new ConcurrentHistogram(3_600_000_000L, 3);
     private final Histogram sendLag = new ConcurrentHistogram(3_600_000_000L, 3);
 
-    private static final long BOTTLENECK_LAG_MICROS = 5_000;
+    private static final long BOTTLENECK_US = 5_000;
 
     private static final long GIVE_UP_LAG_NANOS = 1_000_000_000L;
 
@@ -94,8 +99,8 @@ final class LoadGenRole {
     private @Nullable JsonObject resourceStart;
     private @Nullable JsonObject resourceEnd;
     private final List<JsonObject> soakSamples = Collections.synchronizedList(new ArrayList<>());
-    private volatile boolean sampling;
-    private volatile int phase = WARMUP;
+    private final AtomicBoolean sampling = new AtomicBoolean();
+    private final AtomicInteger phase = new AtomicInteger(WARMUP);
 
     private LoadGenRole(final RunConfig config) {
         this.config = config;
@@ -105,7 +110,7 @@ final class LoadGenRole {
 
     static int run(final RunConfig config, final int port, final PrintStream out)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
-        final var role = new LoadGenRole(config);
+        final LoadGenRole role = new LoadGenRole(config);
         role.control = out;
         return role.execute(port, out);
     }
@@ -114,9 +119,9 @@ final class LoadGenRole {
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final SSLContext tlsContext =
                 config.tls ? LoadTls.clientContext(Paths.get(Objects.requireNonNull(config.keystore))) : null;
-        final var address = new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
+        final InetSocketAddress address = new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
         final JsonObject negotiated = config.tls ? probeTls(Objects.requireNonNull(tlsContext), address) : null;
-        final ClientSide clientSide = config.loadgenTransport.equals("netty")
+        final ClientSide clientSide = Objects.equals(config.loadgenTransport, "netty")
                 ? new NettyClientSide(config, executor, tlsContext)
                 : new NioClientSide(config, executor, tlsContext);
         final List<LoadConnection> connections = new ArrayList<>();
@@ -134,58 +139,71 @@ final class LoadGenRole {
         }
         latency.reset();
         sendLag.reset();
+        int exitCode = 0;
         if (config.stall) {
-            return runStalledPeer(connections.get(0), out);
-        }
-        final Measurement measurement = config.openLoop
-                ? runOpen(connections)
-                : new Measurement(runClosed(connections), MeasurementCompletion.COMPLETED);
-        final JsonObject resources =
-                ResourceSampler.delta(Objects.requireNonNull(resourceStart), Objects.requireNonNull(resourceEnd));
+            exitCode = runStalledPeer(connections.get(0), out);
+        } else {
+            final Measurement measurement = config.openLoop
+                    ? runOpen(connections)
+                    : new Measurement(runClosed(connections), MeasurementCompletion.COMPLETED);
+            final JsonObject resources =
+                    ResourceSampler.delta(Objects.requireNonNull(resourceStart), Objects.requireNonNull(resourceEnd));
 
-        final var result = new JsonObject();
-        result.addProperty("requests", sent.get());
-        result.addProperty("responses", responded.get());
-        result.addProperty("windowResponses", respondedInWindow.get());
-        result.addProperty("errors", errors.get());
-        result.addProperty("unknown", unknown.get());
-        result.addProperty("observationFailures", observationFailures.get());
-        result.addProperty("measureNanos", measurement.measureNanos());
-        result.add("resources", resources);
-        if (config.soak) {
-            final var samples = new JsonArray();
-            synchronized (soakSamples) {
-                soakSamples.forEach(samples::add);
+            final JsonObject result = new JsonObject();
+            result.addProperty("requests", sent.get());
+            result.addProperty("responses", responded.get());
+            result.addProperty("windowResponses", respondedInWindow.get());
+            result.addProperty("errors", errors.get());
+            result.addProperty("unknown", unknown.get());
+            result.addProperty("observationFailures", observationFails.get());
+            result.addProperty("measureNanos", measurement.measureNanos());
+            result.add("resources", resources);
+            if (config.soak) {
+                final JsonArray samples = new JsonArray();
+                synchronized (soakSamples) {
+                    soakSamples.forEach(samples::add);
+                }
+                result.add("samples", samples);
             }
-            result.add("samples", samples);
-        }
-        if (negotiated != null) {
-            result.add("tls", negotiated);
-        }
-        final var latencyMicros = new JsonObject();
-        latencyMicros.addProperty("p50", latency.getValueAtPercentile(50.0));
-        latencyMicros.addProperty("p99", latency.getValueAtPercentile(99.0));
-        latencyMicros.addProperty("p999", latency.getValueAtPercentile(99.9));
-        latencyMicros.addProperty("max", latency.getMaxValue());
-        latencyMicros.addProperty("mean", latency.getMean());
-        result.add("latencyMicros", latencyMicros);
+            if (negotiated != null) {
+                result.add("tls", negotiated);
+            }
+            final JsonObject latencyMicros = new JsonObject();
+            latencyMicros.addProperty("p50", latency.getValueAtPercentile(50.0));
+            latencyMicros.addProperty("p99", latency.getValueAtPercentile(99.0));
+            latencyMicros.addProperty("p999", latency.getValueAtPercentile(99.9));
+            latencyMicros.addProperty("max", latency.getMaxValue());
+            latencyMicros.addProperty("mean", latency.getMean());
+            result.add("latencyMicros", latencyMicros);
 
-        result.addProperty("latencyBasis", config.openLoop ? "scheduled" : "send");
-        final long lagP99 = sendLag.getValueAtPercentile(99.0);
-        result.addProperty("sendLagP99Micros", lagP99);
-        result.addProperty(
-                "loadgenBottleneck", config.openLoop && (measurement.gaveUp() || lagP99 > BOTTLENECK_LAG_MICROS));
-        out.println(result);
-        out.flush();
+            result.addProperty("latencyBasis", config.openLoop ? "scheduled" : "send");
+            final long lagP99 = sendLag.getValueAtPercentile(99.0);
+            result.addProperty("sendLagP99Micros", lagP99);
+            result.addProperty(
+                    "loadgenBottleneck", config.openLoop && (measurement.gaveUp() || lagP99 > BOTTLENECK_US));
+            out.println(result);
+            out.flush();
 
-        for (final LoadConnection connection : connections) {
-            connection.close();
+            for (final LoadConnection connection : connections) {
+                connection.close();
+            }
+            clientSide.shutdown();
+            executor.shutdownNow();
         }
-        clientSide.shutdown();
-        executor.shutdownNow();
-        return 0;
+        return exitCode;
     }
 
+    @SuppressWarnings({"PMD.LawOfDemeter", "PMD.CloseResource"})
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason = "The SSLSocket local aliases the Socket held by the same try-with-resources statement.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.LawOfDemeter",
+            reason = "TLS probing requires the socket factory exposed by the JDK SSLContext API.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static JsonObject probeTls(final SSLContext context, final InetSocketAddress address) throws IOException {
         try (Socket connected = context.getSocketFactory().createSocket(address.getAddress(), address.getPort())) {
             if (!(connected instanceof SSLSocket socket)) {
@@ -197,7 +215,7 @@ final class LoadGenRole {
             socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(LoadSupport.WAIT_SECONDS));
             socket.startHandshake();
             final SSLSession session = socket.getSession();
-            final var tls = new JsonObject();
+            final JsonObject tls = new JsonObject();
             tls.addProperty("protocol", session.getProtocol());
             tls.addProperty("cipherSuite", session.getCipherSuite());
             tls.addProperty("alpn", socket.getApplicationProtocol());
@@ -205,6 +223,12 @@ final class LoadGenRole {
         }
     }
 
+    @SuppressWarnings("PMD.CloseResource")
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason = "The injected control stream belongs to the caller and must remain open for later phase messages.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void markMeasureStart() throws IOException {
         resourceStart = ResourceSampler.sample();
         if (config.soak) {
@@ -215,9 +239,15 @@ final class LoadGenRole {
         commandOutput.flush();
     }
 
+    @SuppressWarnings("PMD.CloseResource")
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason = "The injected control stream belongs to the caller and must remain open for later phase messages.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void markMeasureEnd() throws IOException {
         resourceEnd = ResourceSampler.sample();
-        sampling = false;
+        sampling.set(false);
         final PrintStream commandOutput = Objects.requireNonNull(control);
         commandOutput.println("PHASE MEASURE_END");
         commandOutput.flush();
@@ -233,16 +263,15 @@ final class LoadGenRole {
                 .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
         out.println("PEER_READY");
         out.flush();
-        final byte[] buffer = new byte[64];
-        while (System.in.read(buffer) >= 0) {}
+        System.in.transferTo(OutputStream.nullOutputStream());
 
         return 0;
     }
 
     private void startSoakSampler() {
-        sampling = true;
-        final var thread = new Thread(() -> {
-            while (sampling) {
+        sampling.set(true);
+        final Thread thread = new Thread(() -> {
+            while (sampling.get()) {
                 try {
                     soakSamples.add(ResourceSampler.sample());
                     Thread.sleep(config.sampleInterval);
@@ -263,15 +292,15 @@ final class LoadGenRole {
         }
         sleep(config.warmup);
         final long measureStart = System.nanoTime();
-        windowStart = measureStart;
+        windowStart.set(measureStart);
         markMeasureStart();
-        phase = MEASURE;
+        phase.set(MEASURE);
         sleep(config.measure);
         final long measureEnd = System.nanoTime();
-        windowEnd = measureEnd;
+        windowEnd.set(measureEnd);
         final long measureNanos = measureEnd - measureStart;
         markMeasureEnd();
-        phase = DRAIN;
+        phase.set(DRAIN_PHASE);
         stopped.set(true);
         drain();
         return measureNanos;
@@ -280,12 +309,12 @@ final class LoadGenRole {
     private Measurement runOpen(final List<LoadConnection> connections) throws IOException, InterruptedException {
         final double intervalNanos = 1e9 / config.rate;
         final long start = System.nanoTime();
-        final long warmupEnd = start + config.warmup.toNanos();
-        long measureEnd = warmupEnd + config.measure.toNanos();
+        final long warmupEnd = start + config.warmupNanos();
+        long measureEnd = warmupEnd + config.measureNanos();
         final long measureBegin = warmupEnd;
         boolean gaveUp = false;
-        windowStart = measureBegin;
-        windowEnd = measureEnd;
+        windowStart.set(measureBegin);
+        windowEnd.set(measureEnd);
         for (long i = 0; ; i++) {
             final long intended = start + (long) (i * intervalNanos);
             if (intended >= measureEnd) {
@@ -295,29 +324,29 @@ final class LoadGenRole {
             if (now - intended > GIVE_UP_LAG_NANOS) {
                 gaveUp = true;
                 measureEnd = now;
-                windowEnd = measureEnd;
+                windowEnd.set(measureEnd);
                 break;
             }
-            while ((now = System.nanoTime()) < intended) {
+            for (now = System.nanoTime(); now < intended; now = System.nanoTime()) {
                 final long remaining = intended - now;
-                if (remaining > 200_000) {
-                    LockSupport.parkNanos(remaining - 100_000);
+                if (remaining > PARK_LIMIT_NS) {
+                    LockSupport.parkNanos(remaining - PARK_MARGIN_NANOS);
                 } else {
                     Thread.onSpinWait();
                 }
             }
             final int next = intended < warmupEnd ? WARMUP : MEASURE;
-            if (next == MEASURE && phase != MEASURE) {
+            if (next == MEASURE && phase.get() != MEASURE) {
                 markMeasureStart();
             }
-            phase = next;
+            phase.set(next);
             send(connections.get((int) (i % connections.size())), intended);
         }
         if (resourceStart == null) {
             markMeasureStart();
         }
         markMeasureEnd();
-        phase = DRAIN;
+        phase.set(DRAIN_PHASE);
         stopped.set(true);
         drain();
 
@@ -346,7 +375,7 @@ final class LoadGenRole {
             final RequestResult result = connection
                     .request(
                             Request.of(LoadSupport.ECHO_TYPE, body),
-                            RequestOptions.deadlineAfter(LoadSupport.PREPARATION_DEADLINE))
+                            RequestOptions.deadlineAfter(LoadSupport.PREPARE_DEADLINE))
                     .result()
                     .toCompletionStage(executor)
                     .toCompletableFuture()
@@ -368,7 +397,7 @@ final class LoadGenRole {
         if (stopped.get()) {
             return;
         }
-        final int tag = phase;
+        final int tag = phase.get();
         outstanding.incrementAndGet();
         if (tag == MEASURE) {
             sent.incrementAndGet();
@@ -376,14 +405,14 @@ final class LoadGenRole {
                 sendLag.recordValue(Math.max(0, (System.nanoTime() - intended) / 1_000));
             }
         }
-        final var completed = new AtomicBoolean();
+        final AtomicBoolean completed = new AtomicBoolean();
         final Observation observation = connection.request(echo).result().observe(result -> {
             if (!completed.compareAndSet(false, true)) {
                 return;
             }
             final long done = System.nanoTime();
             if (tag == MEASURE && classify(result)) {
-                if (inMeasurementWindow(done, windowStart, windowEnd)) {
+                if (inMeasurementWindow(done, windowStart.get(), windowEnd.get())) {
                     respondedInWindow.incrementAndGet();
                 }
                 latency.recordValue(Math.max(0, (done - intended) / 1_000));
@@ -401,7 +430,7 @@ final class LoadGenRole {
             }
         });
         ObservationMonitor.watch(observation, retry, completed, () -> {
-            observationFailures.incrementAndGet();
+            observationFails.incrementAndGet();
             outstanding.decrementAndGet();
             if (!config.openLoop && !stopped.get()) {
                 CompletableFuture.delayedExecutor(10, TimeUnit.MILLISECONDS, retry)
@@ -415,18 +444,17 @@ final class LoadGenRole {
     }
 
     private boolean classify(final RequestResult result) {
+        final boolean success = result.certainty() == Certainty.RESPONSE
+                && result.status() == Status.OK
+                && result.payload().length == body.length;
         if (result.certainty() == Certainty.UNKNOWN) {
             unknown.incrementAndGet();
-            return false;
-        }
-        if (result.certainty() == Certainty.RESPONSE
-                && result.status() == Status.OK
-                && result.payload().length == body.length) {
+        } else if (success) {
             responded.incrementAndGet();
-            return true;
+        } else {
+            errors.incrementAndGet();
         }
-        errors.incrementAndGet();
-        return false;
+        return success;
     }
 
     private void drain() throws InterruptedException {
@@ -473,11 +501,11 @@ final class LoadGenRole {
             this.client = NioStrandClient.builder()
                     .executor(executor)
                     .resourceLimits(clientLimits(config, space))
-                    .preparationDeadline(LoadSupport.PREPARATION_DEADLINE)
+                    .preparationDeadline(LoadSupport.PREPARE_DEADLINE)
                     .shutdownGrace(LoadSupport.SHUTDOWN_GRACE)
                     .shutdownDeadline(LoadSupport.SHUTDOWN_DEADLINE)
                     .writeQueueBytes(LoadSupport.WRITE_QUEUE_BYTES)
-                    .closeFinishDeadline(LoadSupport.CLOSE_FINISH_DEADLINE)
+                    .closeFinishDeadline(LoadSupport.FINISH_DEADLINE)
                     .maxFrameSize(LoadSupport.maxFrameSize(config.bodyBytes))
                     .security(security)
                     .credentials(Credentials.of(LoadSupport.AUTH_MECHANISM, LoadSupport.AUTH_SECRET))
@@ -528,17 +556,18 @@ final class LoadGenRole {
                     : NettySecurity.externallySecured();
             final MinimumProgressSpace space = NettyMinimumProgress.of(
                     security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
-            this.transport =
-                    config.binding.equals("websocket") ? Transport.webSocket(LoadSupport.WS_PATH) : Transport.tcp();
+            this.transport = Objects.equals(config.binding, "websocket")
+                    ? Transport.webSocket(LoadSupport.WS_PATH)
+                    : Transport.tcp();
             this.client = NettyStrandClient.builder()
                     .eventLoopGroup(eventLoops)
                     .executor(executor)
                     .resourceLimits(clientLimits(config, space))
-                    .preparationDeadline(LoadSupport.PREPARATION_DEADLINE)
+                    .preparationDeadline(LoadSupport.PREPARE_DEADLINE)
                     .shutdownGrace(LoadSupport.SHUTDOWN_GRACE)
                     .shutdownDeadline(LoadSupport.SHUTDOWN_DEADLINE)
                     .writeQueueBytes(LoadSupport.WRITE_QUEUE_BYTES)
-                    .closeFinishDeadline(LoadSupport.CLOSE_FINISH_DEADLINE)
+                    .closeFinishDeadline(LoadSupport.FINISH_DEADLINE)
                     .maxFrameSize(LoadSupport.maxFrameSize(config.bodyBytes))
                     .security(security)
                     .credentials(io.github.ppzxc.strand.netty.Credentials.of(

@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -11,6 +13,7 @@ import io.github.ppzxc.strand.netty.internal.SerialExecutor;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.WireFactory;
 import io.netty.channel.EventLoop;
+import io.netty.util.concurrent.DefaultPromise;
 import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
 import java.net.InetSocketAddress;
@@ -42,27 +45,32 @@ public final class NettyStrandClient {
         this.configSource = configSource;
         this.handler = handler;
         this.resolver = resolver;
-        this.lifecycle = new OwnerShutdown(common, null);
+        this.lifecycle = common.newOwnerShutdown(null);
     }
 
+    @FunctionalInterface
     private interface EndpointConfigSource {
         EndpointConfig create();
     }
 
+    /// Creates a builder for a NettyStrandClient.
     public static Builder builder() {
         return new Builder();
     }
 
     /// Builds a configured NettyStrandClient.
     public static final class Builder extends CommonSettings<Builder> {
-        private @Nullable Credentials credentials;
-        private @Nullable RequestHandler handler;
-        private HostResolver resolver = HostResolver.SYSTEM;
+        private @Nullable Credentials credentialsValue;
+        private @Nullable RequestHandler requestHandler;
+        private HostResolver hostResolver = HostResolver.SYSTEM;
 
-        private Builder() {}
+        private Builder() {
+            super();
+        }
 
+        @CanIgnoreReturnValue
         Builder resolver(final HostResolver value) {
-            this.resolver = Objects.requireNonNull(value, "resolver");
+            this.hostResolver = Objects.requireNonNull(value, "resolver");
             return this;
         }
 
@@ -74,27 +82,29 @@ public final class NettyStrandClient {
         @Override
         void collectMissing(List<String> missing) {}
 
+        @CanIgnoreReturnValue
         public Builder credentials(final Credentials value) {
-            this.credentials = Objects.requireNonNull(value, "credentials");
+            this.credentialsValue = Objects.requireNonNull(value, "credentials");
             return this;
         }
 
+        @CanIgnoreReturnValue
         public Builder handler(final RequestHandler value) {
-            this.handler = Objects.requireNonNull(value, "handler");
+            this.requestHandler = Objects.requireNonNull(value, "handler");
             return this;
         }
 
         public NettyStrandClient build() {
             final Common common = validate();
-            final Credentials auth = credentials;
+            final Credentials auth = credentialsValue;
             return new NettyStrandClient(
                     common,
                     () -> {
                         final EndpointConfig config = common.endpointConfig();
                         return auth == null ? config : config.auth(auth.mechanism(), auth.secret());
                     },
-                    handler,
-                    resolver,
+                    requestHandler,
+                    hostResolver,
                     auth == null ? 0 : auth.mechanism().length() + auth.secret().length);
         }
     }
@@ -115,6 +125,12 @@ public final class NettyStrandClient {
     }
 
     /// Starts a cancellable attempt with the selected transport.
+    @SuppressWarnings("PMD.CloseResource")
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason = "The EventLoop belongs to the caller-supplied group and is borrowed for this promise and attempt.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public NettyConnectAttempt connectAttempt(final SocketAddress address, final Transport transport) {
         Objects.requireNonNull(transport, "transport");
         if (transport.isWebSocket()) {
@@ -125,77 +141,75 @@ public final class NettyStrandClient {
             throw new IllegalArgumentException("TCP 주소(InetSocketAddress)여야 한다");
         }
         final InetSocketAddress target = (InetSocketAddress) address;
-        final EventLoop loop = common.group.next();
-        final Promise<NettyStrandConnection> promise = loop.newPromise();
+        final EventLoop loop = common.nextEventLoop();
+        final Promise<NettyStrandConnection> promise = new DefaultPromise<>(loop);
         promise.setUncancellable();
-        final Promise<@Nullable Void> released = loop.newPromise();
+        final Promise<@Nullable Void> released = new DefaultPromise<>(loop);
         released.setUncancellable();
         final ConnectAttemptState state = new ConnectAttemptState();
         final NettyConnectAttempt attempt = new NettyConnectAttempt(promise, released, state);
-        if (!lifecycle.accepting()) {
+        if (lifecycle.accepting()) {
+            final long now = common.nanoTime();
+            final ConnectionBudgets budgets = common.newConnectionBudgets();
+            final Resource denied = ConnectionEngine.admit(budgets, common.space);
+            if (denied == null) {
+                final PreparationBytes preparationBytes = new PreparationBytes(budgets);
+                if (preparationBytes.tryReserve(retainedInputBytes(target))) {
+                    final ConnectionParams params = new ConnectionParams(
+                            ConnectionParams.Role.CLIENT,
+                            configSource.create(),
+                            target,
+                            loop,
+                            new SerialExecutor(common.executor),
+                            common.executor,
+                            budgets,
+                            common.space,
+                            common.maxFrameSize,
+                            common.deadlineAt(now),
+                            common.closeFinishNanos,
+                            common.writeQueueBytes,
+                            common.nanoClock,
+                            preparationObserver(promise),
+                            handler,
+                            null,
+                            null,
+                            common.tls(target.getHostString(), target.getPort()),
+                            common.allocator);
+                    params.configureClientAttempt(state, released, preparationBytes, resolver, transport);
+                    final StrandChannel channel = new StrandChannel();
+                    final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
+                    params.onTerminated(() -> lifecycle.unregister(connection));
+                    if (lifecycle.register(connection)) {
+                        try {
+                            channel.config().setTcpNoDelay(true);
+                            connection.startClient(target);
+                        } catch (RuntimeException | Error e) {
+                            lifecycle.unregister(connection);
+                            preparationBytes.releaseAll();
+                            ConnectionEngine.cancelAdmission(budgets, common.space);
+                            promise.tryFailure(e);
+                            released.trySuccess(null);
+                        }
+                    } else {
+                        preparationBytes.releaseAll();
+                        ConnectionEngine.cancelAdmission(budgets, common.space);
+                        failShutdown(promise, released, target);
+                    }
+                } else {
+                    ConnectionEngine.cancelAdmission(budgets, common.space);
+                    promise.tryFailure(new PreparationFailedException(new PreparationFailure(
+                            target,
+                            PreparationStage.CONNECTION,
+                            new ResourceExhaustedException(Resource.PREPARATION_BYTES))));
+                    released.trySuccess(null);
+                }
+            } else {
+                promise.tryFailure(new PreparationFailedException(new PreparationFailure(
+                        target, PreparationStage.CONNECTION, new ResourceExhaustedException(denied))));
+                released.trySuccess(null);
+            }
+        } else {
             failShutdown(promise, released, target);
-            return attempt;
-        }
-        final long now = common.nanoClock.getAsLong();
-        final ConnectionBudgets budgets = common.owner.newConnection(common.limits);
-        final Resource denied = ConnectionEngine.admit(budgets, common.space);
-        if (denied != null) {
-            promise.tryFailure(new PreparationFailedException(new PreparationFailure(
-                    target, PreparationStage.CONNECTION, new ResourceExhaustedException(denied))));
-            released.trySuccess(null);
-            return attempt;
-        }
-        final PreparationBytes preparationBytes = new PreparationBytes(budgets);
-        if (!preparationBytes.tryReserve(retainedInputBytes(target))) {
-            ConnectionEngine.cancelAdmission(budgets, common.space);
-            promise.tryFailure(new PreparationFailedException(new PreparationFailure(
-                    target, PreparationStage.CONNECTION, new ResourceExhaustedException(Resource.PREPARATION_BYTES))));
-            released.trySuccess(null);
-            return attempt;
-        }
-        final ConnectionParams params = new ConnectionParams(
-                ConnectionParams.Role.CLIENT,
-                configSource.create(),
-                target,
-                loop,
-                new SerialExecutor(common.executor),
-                common.executor,
-                budgets,
-                common.space,
-                common.maxFrameSize,
-                common.deadlineAt(now),
-                common.closeFinishNanos,
-                common.writeQueueBytes,
-                common.nanoClock,
-                preparationObserver(promise),
-                handler,
-                null,
-                null,
-                common.tls(target.getHostString(), target.getPort()),
-                common.allocator);
-        params.attempt = state;
-        params.released = released;
-        params.preparationBytes = preparationBytes;
-        params.resolver = resolver;
-        params.transport = transport;
-        final StrandChannel channel = new StrandChannel();
-        final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
-        params.terminated = () -> lifecycle.unregister(connection);
-        if (!lifecycle.register(connection)) {
-            preparationBytes.releaseAll();
-            ConnectionEngine.cancelAdmission(budgets, common.space);
-            failShutdown(promise, released, target);
-            return attempt;
-        }
-        try {
-            channel.config().setTcpNoDelay(true);
-            connection.startClient(target);
-        } catch (RuntimeException | Error e) {
-            lifecycle.unregister(connection);
-            preparationBytes.releaseAll();
-            ConnectionEngine.cancelAdmission(budgets, common.space);
-            promise.tryFailure(e);
-            released.trySuccess(null);
         }
         return attempt;
     }
@@ -231,7 +245,7 @@ public final class NettyStrandClient {
 
     /// Returns the current and peak usage of an owner-scoped resource.
     public ResourceUsage resourceUsage(final Resource resource) {
-        return common.owner.usage(resource);
+        return common.resourceUsage(resource);
     }
 
     /// Stops this client and closes its connections.

@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.nio.internal;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -9,7 +11,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public final class ControlledPassage implements Passage {
 
     private static final int PREFACE_BYTES = 8;
@@ -20,27 +26,42 @@ public final class ControlledPassage implements Passage {
 
     private static final long SETTLE_MS = 100;
 
+    private final Passage delegate;
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition changed = lock.newCondition();
+    private final FrameLog written = new FrameLog();
+    private final FrameLog read = new FrameLog();
+    private final List<byte[]> deferred = new ArrayList<>();
+    private boolean writesDeferred;
+    private boolean wakeupsHeld;
+    private boolean waiting;
+    private long waitEntries;
+    private long writeLimitBytes = UNLIMITED;
+    private long blockedWriteCount;
+    private int readChunkLimit = Integer.MAX_VALUE;
+    private byte[] unreadChunk = new byte[0];
+
     public static final class Frame {
-        private final byte[] bytes;
+        private final byte[] frameBytes;
 
         private Frame(final byte[] bytes) {
-            this.bytes = bytes;
+            this.frameBytes = bytes;
         }
 
         public byte[] bytes() {
-            return bytes.clone();
+            return frameBytes.clone();
         }
 
         public int type() {
-            return ((bytes[4] & 0xff) << 8) | (bytes[5] & 0xff);
+            return ((frameBytes[4] & 0xff) << 8) | (frameBytes[5] & 0xff);
         }
 
         public long streamId() {
-            return ByteBuffer.wrap(bytes, 8, 8).getLong();
+            return ByteBuffer.wrap(frameBytes, 8, 8).getLong();
         }
 
         public byte[] payload() {
-            return Arrays.copyOfRange(bytes, HEADER_BYTES, bytes.length);
+            return Arrays.copyOfRange(frameBytes, HEADER_BYTES, frameBytes.length);
         }
     }
 
@@ -55,7 +76,6 @@ public final class ControlledPassage implements Passage {
             totalBytes += length;
             pending.write(bytes, offset, length);
             final byte[] buffered = pending.toByteArray();
-            int position = 0;
             if (!prefaceChecked && buffered.length >= 2) {
                 prefaceChecked = true;
                 prefaceLeft = (buffered[0] & 0xff) == 0xc0 && (buffered[1] & 0xff) == 0xde ? PREFACE_BYTES : 0;
@@ -63,6 +83,7 @@ public final class ControlledPassage implements Passage {
             if (!prefaceChecked) {
                 return;
             }
+            int position = 0;
             final int skipped = Math.min(prefaceLeft, buffered.length);
             prefaceLeft -= skipped;
             position += skipped;
@@ -82,20 +103,6 @@ public final class ControlledPassage implements Passage {
         }
     }
 
-    private final Passage delegate;
-    private final Object lock = new Object();
-    private final FrameLog written = new FrameLog();
-    private final FrameLog read = new FrameLog();
-    private final List<byte[]> deferred = new ArrayList<>();
-    private boolean deferWrites;
-    private boolean holdWakeups;
-    private boolean waiting;
-    private long waitEntries;
-    private long writeCapacity = UNLIMITED;
-    private long blockedWrites;
-    private int readChunkBytes = Integer.MAX_VALUE;
-    private byte[] unreadChunk = new byte[0];
-
     @SuppressWarnings("EI_EXPOSE_REP2")
     @PolicyException(
             rule = "EI_EXPOSE_REP2",
@@ -112,83 +119,108 @@ public final class ControlledPassage implements Passage {
         if (timeoutMs == 0) {
             return recordRead(poll(waitForRead, waitForWrite));
         }
-        synchronized (lock) {
+        lock.lock();
+        try {
             waitEntries++;
             waiting = true;
-            lock.notifyAll();
+            changed.signalAll();
+
+        } finally {
+            lock.unlock();
         }
         try {
-            return recordRead(poll(timeoutMs, waitForRead, waitForWrite));
+            return recordRead(poll(waitForRead, waitForWrite, timeoutMs));
         } finally {
-            synchronized (lock) {
+            lock.lock();
+            try {
                 waiting = false;
+
+            } finally {
+                lock.unlock();
             }
         }
     }
 
     private Inbound poll(final boolean waitForRead, final boolean waitForWrite) throws IOException {
-        return poll(0, waitForRead, waitForWrite);
+        return poll(waitForRead, waitForWrite, 0);
     }
 
-    private Inbound poll(final long timeoutMs, final boolean waitForRead, boolean waitForWrite) throws IOException {
-        synchronized (lock) {
+    private Inbound poll(final boolean waitForRead, final boolean waitForWrite, final long timeoutMs)
+            throws IOException {
+        final boolean awaitWrite;
+        lock.lock();
+        try {
             if (waitForRead && unreadChunk.length > 0) {
                 return nextChunk();
             }
 
-            if (writeCapacity == 0) {
-                waitForWrite = false;
-            }
+            awaitWrite = waitForWrite && writeLimitBytes != 0;
+
+        } finally {
+            lock.unlock();
         }
-        final Inbound inbound = delegate.await(timeoutMs, waitForRead, waitForWrite);
-        synchronized (lock) {
-            if (inbound.kind() == Inbound.Kind.BYTES && inbound.data().length > readChunkBytes) {
+        final Inbound inbound = delegate.await(timeoutMs, waitForRead, awaitWrite);
+        lock.lock();
+        try {
+            if (inbound.kind() == Inbound.Kind.BYTES && inbound.data().length > readChunkLimit) {
                 unreadChunk = inbound.data();
                 return nextChunk();
             }
+
+        } finally {
+            lock.unlock();
         }
         return inbound;
     }
 
     private Inbound nextChunk() {
-        final int size = Math.min(readChunkBytes, unreadChunk.length);
+        final int size = Math.min(readChunkLimit, unreadChunk.length);
         final byte[] chunk = Arrays.copyOfRange(unreadChunk, 0, size);
         unreadChunk = Arrays.copyOfRange(unreadChunk, size, unreadChunk.length);
         return Inbound.bytes(chunk);
     }
 
+    @CanIgnoreReturnValue
     private Inbound recordRead(final Inbound inbound) {
-        if (inbound.kind() == Inbound.Kind.BYTES || inbound.kind() == Inbound.Kind.UNIT) {
-            synchronized (lock) {
+        lock.lock();
+        try {
+            if (inbound.kind() == Inbound.Kind.BYTES || inbound.kind() == Inbound.Kind.UNIT) {
                 read.append(inbound.data(), 0, inbound.data().length);
             }
+
+        } finally {
+            lock.unlock();
         }
         return inbound;
     }
 
     @Override
     public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
-        synchronized (lock) {
-            if (deferWrites) {
+        lock.lock();
+        try {
+            if (writesDeferred) {
 
                 deferred.add(Arrays.copyOfRange(bytes, offset, offset + length));
                 written.append(bytes, offset, length);
                 return length;
             }
-            final int allowed = (int) Math.min(length, writeCapacity);
+            final int allowed = (int) Math.min(length, writeLimitBytes);
             if (allowed < length) {
-                blockedWrites++;
-                lock.notifyAll();
+                blockedWriteCount++;
+                changed.signalAll();
             }
             if (allowed == 0) {
                 return 0;
             }
             final int count = delegate.writeBytes(bytes, offset, allowed);
-            if (writeCapacity != UNLIMITED) {
-                writeCapacity -= count;
+            if (writeLimitBytes != UNLIMITED) {
+                writeLimitBytes -= count;
             }
             written.append(bytes, offset, count);
             return count;
+
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -199,10 +231,14 @@ public final class ControlledPassage implements Passage {
 
     @Override
     public void wakeup() {
-        synchronized (lock) {
-            if (holdWakeups) {
+        lock.lock();
+        try {
+            if (wakeupsHeld) {
                 return;
             }
+
+        } finally {
+            lock.unlock();
         }
         delegate.wakeup();
     }
@@ -218,14 +254,22 @@ public final class ControlledPassage implements Passage {
     }
 
     public List<Frame> writtenFrames() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             return new ArrayList<>(written.frames);
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public List<Frame> readFrames() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             return new ArrayList<>(read.frames);
+
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -238,64 +282,102 @@ public final class ControlledPassage implements Passage {
     }
 
     public long writtenBytes() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             return written.totalBytes;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public long readBytes() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             return read.totalBytes;
+
+        } finally {
+            lock.unlock();
         }
     }
 
+    @SuppressFBWarnings(
+            value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+            justification =
+                    "The wait return is a polling hint; this loop rechecks its state predicate and monotonic deadline.")
+    @PolicyException(
+            rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+            reason =
+                    "The wait return is a polling hint; this loop rechecks its state predicate and monotonic deadline.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public void holdWakeups() throws InterruptedException {
         final long enteredBefore;
-        synchronized (lock) {
-            holdWakeups = true;
+        lock.lock();
+        try {
+            wakeupsHeld = true;
             enteredBefore = waitEntries;
+
+        } finally {
+            lock.unlock();
         }
 
         delegate.wakeup();
         final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
-        synchronized (lock) {
+        lock.lock();
+        try {
             long stableUntil = 0;
             long stableEntries = -1;
             while (true) {
                 final long now = System.nanoTime();
                 if (waitEntries > enteredBefore && waiting) {
-                    if (stableEntries != waitEntries) {
+                    if (stableEntries == waitEntries) {
+                        if (now >= stableUntil) {
+                            return;
+                        }
+                    } else {
                         stableEntries = waitEntries;
                         stableUntil = now + TimeUnit.MILLISECONDS.toNanos(SETTLE_MS);
-                    } else if (now >= stableUntil) {
-                        return;
                     }
                 }
                 if (now > limit) {
                     throw new AssertionError("전송 스레드가 " + WAIT_MS + "ms 안에 기다리는 상태가 되지 않았다");
                 }
-                lock.wait(
-                        Math.max(1, TimeUnit.NANOSECONDS.toMillis(Math.min(limit - now, SETTLE_MS * 1_000_000L / 4))));
+                changed.await(
+                        Math.max(1, TimeUnit.NANOSECONDS.toMillis(Math.min(limit - now, SETTLE_MS * 1_000_000L / 4))),
+                        TimeUnit.MILLISECONDS);
             }
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void release() {
-        synchronized (lock) {
-            holdWakeups = false;
+        lock.lock();
+        try {
+            wakeupsHeld = false;
+
+        } finally {
+            lock.unlock();
         }
         delegate.wakeup();
     }
 
     public void deferWrites() {
-        synchronized (lock) {
-            deferWrites = true;
+        lock.lock();
+        try {
+            writesDeferred = true;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void releaseWrites() {
-        synchronized (lock) {
-            deferWrites = false;
+        lock.lock();
+        try {
+            writesDeferred = false;
             try {
                 for (final byte[] bytes : deferred) {
                     int done = 0;
@@ -311,55 +393,84 @@ public final class ControlledPassage implements Passage {
                 throw new UncheckedIOException(e);
             }
             deferred.clear();
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void writeCapacity(final long bytes) {
-        synchronized (lock) {
-            writeCapacity = bytes;
+        lock.lock();
+        try {
+            writeLimitBytes = bytes;
+
+        } finally {
+            lock.unlock();
         }
         delegate.wakeup();
     }
 
     public void addWriteCapacity(final long bytes) {
-        synchronized (lock) {
-            if (writeCapacity != UNLIMITED) {
-                writeCapacity = Math.min(UNLIMITED - 1, writeCapacity + bytes);
+        lock.lock();
+        try {
+            if (writeLimitBytes != UNLIMITED) {
+                writeLimitBytes = Math.min(UNLIMITED - 1, writeLimitBytes + bytes);
             }
+
+        } finally {
+            lock.unlock();
         }
         delegate.wakeup();
     }
 
     public void unlimitWrites() {
-        synchronized (lock) {
-            writeCapacity = UNLIMITED;
+        lock.lock();
+        try {
+            writeLimitBytes = UNLIMITED;
+
+        } finally {
+            lock.unlock();
         }
         delegate.wakeup();
     }
 
     public boolean awaitBlockedWrites(final long atLeast) throws InterruptedException {
         final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
-        synchronized (lock) {
-            while (blockedWrites < atLeast) {
+        lock.lock();
+        try {
+            while (blockedWriteCount < atLeast) {
                 final long remainingMs = TimeUnit.NANOSECONDS.toMillis(limit - System.nanoTime());
                 if (remainingMs <= 0) {
                     return false;
                 }
-                lock.wait(remainingMs);
+                if (!changed.await(remainingMs, TimeUnit.MILLISECONDS)) {
+                    return false;
+                }
             }
             return true;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public long blockedWrites() {
-        synchronized (lock) {
-            return blockedWrites;
+        lock.lock();
+        try {
+            return blockedWriteCount;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void readChunkBytes(final int bytes) {
-        synchronized (lock) {
-            readChunkBytes = bytes;
+        lock.lock();
+        try {
+            readChunkLimit = bytes;
+
+        } finally {
+            lock.unlock();
         }
     }
 }

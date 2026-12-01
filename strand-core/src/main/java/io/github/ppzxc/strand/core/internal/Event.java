@@ -2,12 +2,16 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.Optional;
 import java.util.OptionalLong;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/** Protocol event emitted by an endpoint. */
+@NullMarked
 public final class Event {
 
-    static final int RESPONSE_TYPE_MISMATCH = Status.INTERNAL;
+    static final int RESPONSE_MISMATCH = Status.INTERNAL;
 
+    /** Kind of protocol event. */
     public enum Kind {
         RESULT,
 
@@ -17,43 +21,49 @@ public final class Event {
 
         AUTHENTICATED,
 
+        @SuppressWarnings("PMD.LongVariable")
+        @PolicyException(
+                rule = "PMD.LongVariable",
+                reason = "Keep the event kind exact to the authentication requirement emitted to callers.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         AUTHENTICATION_REQUIRED,
 
         REQUEST_RESET
     }
 
-    private static final long NO_CREDENTIAL_LIFETIME = -1;
+    private static final long NO_CREDENTIAL_TTL = -1;
 
     private static final long NO_TICKET = -1;
 
-    private static final long NO_RESET_ERROR_CODE = -1;
+    private static final long NO_RESET_CODE = -1;
 
     private static final byte[] NO_BODY = new byte[0];
 
-    private final Kind kind;
-    private final long streamId;
-    private final int status;
-    private final int type;
-    private final long credentialLifetime;
-    private final @Nullable Certainty certainty;
-    private final @Nullable CloseReason closeReason;
-    private final long ticket;
-    private final byte[] body;
-    private final byte[] extensions;
-    private final @Nullable String authenticationMechanism;
-    private final long resetErrorCode;
+    private final Kind eventKind;
+    private final long streamIdentifier;
+    private final int responseStatus;
+    private final int messageType;
+    private final long credentialTtl;
+    private final @Nullable Certainty resultCertainty;
+    private final @Nullable CloseReason closeDetails;
+    private final long requestTicket;
+    private final byte[] payload;
+    private final byte[] extensionBytes;
+    private final @Nullable String mechanismName;
+    private final long resetCode;
 
     private Event(
             final Kind kind,
             final long streamId,
             final int status,
             final int type,
-            final long credentialLifetime,
+            final long credentialTtl,
             final @Nullable Certainty certainty,
             final @Nullable CloseReason closeReason,
             final long ticket,
             final byte[] body) {
-        this(kind, streamId, status, type, credentialLifetime, certainty, closeReason, ticket, body, null);
+        this(kind, streamId, status, type, credentialTtl, certainty, closeReason, ticket, body, null);
     }
 
     private Event(
@@ -61,24 +71,13 @@ public final class Event {
             final long streamId,
             final int status,
             final int type,
-            final long credentialLifetime,
+            final long credentialTtl,
             final @Nullable Certainty certainty,
             final @Nullable CloseReason closeReason,
             final long ticket,
             final byte[] body,
-            final @Nullable String authenticationMechanism) {
-        this(
-                kind,
-                streamId,
-                status,
-                type,
-                credentialLifetime,
-                certainty,
-                closeReason,
-                ticket,
-                body,
-                NO_BODY,
-                authenticationMechanism);
+            final @Nullable String authMechanism) {
+        this(kind, streamId, status, type, credentialTtl, certainty, closeReason, ticket, body, authMechanism, NO_BODY);
     }
 
     private Event(
@@ -86,26 +85,26 @@ public final class Event {
             final long streamId,
             final int status,
             final int type,
-            final long credentialLifetime,
+            final long credentialTtl,
             final @Nullable Certainty certainty,
             final @Nullable CloseReason closeReason,
             final long ticket,
             final byte[] body,
-            final byte[] extensions,
-            final @Nullable String authenticationMechanism) {
+            final @Nullable String authMechanism,
+            final byte[] extensions) {
         this(
                 kind,
                 streamId,
                 status,
                 type,
-                credentialLifetime,
+                credentialTtl,
                 certainty,
                 closeReason,
                 ticket,
                 body,
+                authMechanism,
                 extensions,
-                authenticationMechanism,
-                NO_RESET_ERROR_CODE);
+                NO_RESET_CODE);
     }
 
     private Event(
@@ -113,35 +112,35 @@ public final class Event {
             final long streamId,
             final int status,
             final int type,
-            final long credentialLifetime,
+            final long credentialTtl,
             final @Nullable Certainty certainty,
             final @Nullable CloseReason closeReason,
             final long ticket,
             final byte[] body,
+            final @Nullable String authMechanism,
             final byte[] extensions,
-            final @Nullable String authenticationMechanism,
             final long resetErrorCode) {
-        this.resetErrorCode = resetErrorCode;
-        this.closeReason = closeReason;
-        this.certainty = certainty;
-        this.kind = kind;
-        this.streamId = streamId;
-        this.status = status;
-        this.type = type;
-        this.credentialLifetime = credentialLifetime;
-        this.ticket = ticket;
-        this.body = body;
-        this.extensions = extensions;
-        this.authenticationMechanism = authenticationMechanism;
+        this.resetCode = resetErrorCode;
+        this.closeDetails = closeReason;
+        this.resultCertainty = certainty;
+        this.eventKind = kind;
+        this.streamIdentifier = streamId;
+        this.responseStatus = status;
+        this.messageType = type;
+        this.credentialTtl = credentialTtl;
+        this.requestTicket = ticket;
+        this.payload = body;
+        this.extensionBytes = extensions;
+        this.mechanismName = authMechanism;
     }
 
-    static Event authenticated(final OptionalLong credentialLifetime) {
+    static Event authenticated(final OptionalLong credentialTtl) {
         return new Event(
                 Kind.AUTHENTICATED,
                 0,
                 0,
                 0,
-                credentialLifetime.isPresent() ? credentialLifetime.getAsLong() : NO_CREDENTIAL_LIFETIME,
+                credentialTtl.isPresent() ? credentialTtl.getAsLong() : NO_CREDENTIAL_TTL,
                 null,
                 null,
                 NO_TICKET,
@@ -154,7 +153,7 @@ public final class Event {
                 0,
                 0,
                 0,
-                NO_CREDENTIAL_LIFETIME,
+                NO_CREDENTIAL_TTL,
                 null,
                 null,
                 NO_TICKET,
@@ -163,11 +162,11 @@ public final class Event {
     }
 
     public Optional<String> authenticationMechanism() {
-        return Optional.ofNullable(authenticationMechanism);
+        return Optional.ofNullable(mechanismName);
     }
 
     public long authenticationId() {
-        if (kind != Kind.AUTHENTICATION_REQUIRED) {
+        if (eventKind != Kind.AUTHENTICATION_REQUIRED) {
             throw new IllegalStateException("인증 판단 사건이 아니다");
         }
         return Endpoint.AUTHENTICATION_ID;
@@ -179,23 +178,23 @@ public final class Event {
                 streamId,
                 0,
                 0,
-                NO_CREDENTIAL_LIFETIME,
+                NO_CREDENTIAL_TTL,
                 null,
                 null,
                 NO_TICKET,
                 NO_BODY,
-                NO_BODY,
                 null,
+                NO_BODY,
                 errorCode);
     }
 
     static Event closed(final CloseReason closeReason) {
-        return new Event(Kind.CLOSED, 0, 0, 0, NO_CREDENTIAL_LIFETIME, null, closeReason, NO_TICKET, NO_BODY);
+        return new Event(Kind.CLOSED, 0, 0, 0, NO_CREDENTIAL_TTL, null, closeReason, NO_TICKET, NO_BODY);
     }
 
     static Event result(
             final long ticket, final long streamId, final int status, final Certainty certainty, final byte[] body) {
-        return new Event(Kind.RESULT, streamId, status, 0, NO_CREDENTIAL_LIFETIME, certainty, null, ticket, body);
+        return new Event(Kind.RESULT, streamId, status, 0, NO_CREDENTIAL_TTL, certainty, null, ticket, body);
     }
 
     static Event localUnavailable(final long ticket) {
@@ -204,7 +203,7 @@ public final class Event {
                 0,
                 Status.UNAVAILABLE,
                 0,
-                NO_CREDENTIAL_LIFETIME,
+                NO_CREDENTIAL_TTL,
                 Certainty.NOT_PROCESSED,
                 null,
                 ticket,
@@ -212,67 +211,65 @@ public final class Event {
     }
 
     static Event requestReceived(final long streamId, final int type, final byte[] body) {
-        return requestReceived(streamId, type, NO_BODY, body);
+        return requestReceived(streamId, type, body, NO_BODY);
     }
 
-    static Event requestReceived(final long streamId, final int type, final byte[] extensions, final byte[] body) {
+    static Event requestReceived(final long streamId, final int type, final byte[] body, final byte[] extensions) {
         return new Event(
                 Kind.REQUEST_RECEIVED,
                 streamId,
                 0,
                 type,
-                NO_CREDENTIAL_LIFETIME,
+                NO_CREDENTIAL_TTL,
                 null,
                 null,
                 NO_TICKET,
                 body,
-                extensions,
-                null);
+                null,
+                extensions);
     }
 
     public Kind kind() {
-        return kind;
+        return eventKind;
     }
 
     public OptionalLong resetErrorCode() {
-        return resetErrorCode == NO_RESET_ERROR_CODE ? OptionalLong.empty() : OptionalLong.of(resetErrorCode);
+        return resetCode == NO_RESET_CODE ? OptionalLong.empty() : OptionalLong.of(resetCode);
     }
 
     public long streamId() {
-        return streamId;
+        return streamIdentifier;
     }
 
     public int status() {
-        return status;
+        return responseStatus;
     }
 
     public Optional<Certainty> certainty() {
-        return Optional.ofNullable(certainty);
+        return Optional.ofNullable(resultCertainty);
     }
 
     public Optional<CloseReason> closeReason() {
-        return Optional.ofNullable(closeReason);
+        return Optional.ofNullable(closeDetails);
     }
 
     public int type() {
-        return type;
+        return messageType;
     }
 
     public OptionalLong credentialLifetime() {
-        return credentialLifetime == NO_CREDENTIAL_LIFETIME
-                ? OptionalLong.empty()
-                : OptionalLong.of(credentialLifetime);
+        return credentialTtl == NO_CREDENTIAL_TTL ? OptionalLong.empty() : OptionalLong.of(credentialTtl);
     }
 
     public OptionalLong ticket() {
-        return ticket == NO_TICKET ? OptionalLong.empty() : OptionalLong.of(ticket);
+        return requestTicket == NO_TICKET ? OptionalLong.empty() : OptionalLong.of(requestTicket);
     }
 
     public byte[] body() {
-        return body.clone();
+        return payload.clone();
     }
 
     public byte[] extensions() {
-        return extensions.clone();
+        return extensionBytes.clone();
     }
 }

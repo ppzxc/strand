@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -13,13 +14,6 @@ import org.openjdk.jmh.annotations.TearDown;
 /// Benchmarks responding to queued requests.
 @State(Scope.Benchmark)
 @NullMarked
-@SuppressWarnings("PMD.AtLeastOneConstructor")
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "JMH instantiates this public benchmark through its implicit public no-arg constructor; declaring one explicitly adds a rejected empty constructor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public class RespondBenchmark {
 
     private static final byte[] BODY = new byte[16];
@@ -30,7 +24,24 @@ public class RespondBenchmark {
     @Param({"OLDEST_FIRST", "NEWEST_FIRST"})
     public ResponseOrder order;
 
+    @SuppressFBWarnings(
+            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            justification = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.")
+    @PolicyException(
+            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            reason = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private Endpoint server;
+
+    @SuppressFBWarnings(
+            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            justification = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.")
+    @PolicyException(
+            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            reason = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private long[] streamIds;
 
     /// Prepares queued requests for response benchmarks.

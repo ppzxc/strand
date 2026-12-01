@@ -8,15 +8,15 @@ import org.jspecify.annotations.NullMarked;
 public final class ConnectionEndedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
-    private final transient CloseNotice notice;
+    private final transient CloseNotice closeNotice;
 
     ConnectionEndedException(final CloseNotice notice) {
         super("준비 중 연결이 끝났다: " + notice.kind());
-        this.notice = notice;
+        this.closeNotice = notice;
     }
 
     /// Returns the close notice for the ended connection.
     public CloseNotice notice() {
-        return notice;
+        return closeNotice;
     }
 }

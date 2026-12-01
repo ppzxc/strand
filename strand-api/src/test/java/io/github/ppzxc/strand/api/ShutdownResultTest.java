@@ -1,22 +1,26 @@
 package io.github.ppzxc.strand.api;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
-import java.util.EnumMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ShutdownResultTest {
     @Test
     void retainsDeadlineOutcomeAndRemainingResourceSnapshot() {
-        final Map<Resource, Long> remaining = new EnumMap<>(Resource.class);
+        final Map<Resource, Long> remaining = new ConcurrentHashMap<>();
         remaining.put(Resource.HANDLER_TASKS, 2L);
         final ShutdownResult result = ShutdownResult.deadlineExceeded(remaining);
         remaining.clear();
-        assertEquals(ShutdownKind.DEADLINE_EXCEEDED, result.kind());
-        assertEquals(2L, result.remainingResources().get(Resource.HANDLER_TASKS));
-        assertThrows(
-                UnsupportedOperationException.class,
-                () -> result.remainingResources().clear());
+        assertThat(new Object[] {
+                    result.kind(),
+                    result.remainingResources().get(Resource.HANDLER_TASKS),
+                    catchThrowable(() -> result.remainingResources().clear()) instanceof UnsupportedOperationException
+                })
+                .containsExactly(ShutdownKind.DEADLINE_EXCEEDED, 2L, true);
     }
 }

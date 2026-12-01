@@ -10,7 +10,7 @@ val verifyPmdReports = tasks.register("verifyPmdReports") {
   group = "verification"
   dependsOn(gradle.includedBuild("build-logic").task(":verifyPmdReports"))
 }
-val pmdConventions = file("gradle/pmd.gradle")
+val pmdConventions = file("config/pmd/pmd.gradle")
 subprojects {
   pluginManager.withPlugin("java") {
     apply(from = pmdConventions)

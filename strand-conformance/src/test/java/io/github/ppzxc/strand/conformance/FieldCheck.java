@@ -3,13 +3,15 @@ package io.github.ppzxc.strand.conformance;
 import com.google.gson.JsonElement;
 import java.math.BigInteger;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 @FunctionalInterface
 interface FieldCheck {
 
     FieldCheck DEFERRED = (c, path, element) -> {};
 
-    void check(Check c, String path, JsonElement element);
+    void check(Check check, String path, JsonElement element);
 
     static FieldCheck range(final long min, final long max) {
         return (c, path, element) -> c.range(path, element, min, max);

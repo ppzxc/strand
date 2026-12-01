@@ -1,40 +1,45 @@
 package io.github.ppzxc.strand.conformance;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class CloseOnlyCodesTest {
 
     @Test
     void everyCloseSentWhenTheClockAdvancesIsUnresponsiveOrTheAuthWaitTimeout() {
-        int seen = 0;
-        for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-            for (final JsonElement step : entry.getValue().getAsJsonArray("steps")) {
-                final JsonObject s = step.getAsJsonObject();
-                if (!"advance".equals(s.get("kind").getAsString())) {
-                    continue;
-                }
-                for (final JsonElement f : s.getAsJsonArray("send")) {
-                    final JsonObject frame = f.getAsJsonObject();
-                    if ("CLOSE".equals(frame.get("type").getAsString())) {
-                        seen++;
-                        final String expected = declaresAuthTimeout(entry.getValue())
-                                ? "UNAUTHENTICATED"
-                                : declaresCredentialExpiry(entry.getValue()) ? "NO_ERROR" : "UNRESPONSIVE";
-                        assertThat(frame.get("error_code").getAsString())
-                                .as(entry.getKey())
-                                .isEqualTo(expected);
+        assertSoftly(softly -> {
+            int seen = 0;
+            for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
+                for (final JsonElement step : entry.getValue().getAsJsonArray("steps")) {
+                    final JsonObject stepObject = step.getAsJsonObject();
+                    if (!Objects.equals(stepObject.get("kind").getAsString(), "advance")) {
+                        continue;
+                    }
+                    for (final JsonElement f : stepObject.getAsJsonArray("send")) {
+                        final JsonObject frame = f.getAsJsonObject();
+                        if (Objects.equals(frame.get("type").getAsString(), "CLOSE")) {
+                            seen++;
+                            final String expected = declaresAuthTimeout(entry.getValue())
+                                    ? "UNAUTHENTICATED"
+                                    : declaresCredentialExpiry(entry.getValue()) ? "NO_ERROR" : "UNRESPONSIVE";
+                            softly.assertThat(frame.get("error_code").getAsString())
+                                    .as(entry.getKey())
+                                    .isEqualTo(expected);
+                        }
                     }
                 }
             }
-        }
-        assertThat(seen).isGreaterThanOrEqualTo(6);
+            softly.assertThat(seen).isGreaterThanOrEqualTo(6);
+        });
     }
 
     private static boolean declaresAuthTimeout(final JsonObject vector) {
@@ -49,31 +54,35 @@ class CloseOnlyCodesTest {
 
     @Test
     void aVectorReceivesResetWithEachCloseOnlyCodeAndGivesInternal() {
-        final JsonObject v =
+        final JsonObject vector =
                 RawVectors.byKey().get("streams/reset-received-with-close-only-error-codes-gives-internal");
-        assertThat(v).isNotNull();
-        final List<String> hexes = new ArrayList<>();
-        int internal = 0;
-        for (final JsonElement step : v.getAsJsonArray("steps")) {
-            final JsonObject s = step.getAsJsonObject();
-            if ("recv".equals(s.get("kind").getAsString())) {
-                final String hex = s.get("hex").getAsString();
-                hexes.add(hex.substring(hex.length() - 8));
+        assertSoftly(softly -> {
+            softly.assertThat(vector).isNotNull();
+            if (vector == null) {
+                return;
             }
-            for (final JsonElement e : s.getAsJsonArray("events")) {
-                final JsonObject event = e.getAsJsonObject();
-                if ("result".equals(event.get("event").getAsString())) {
-                    assertThat(event.get("status").getAsString()).isEqualTo("INTERNAL");
-                    assertThat(event.get("certainty").getAsString()).isEqualTo("unknown");
-                    internal++;
+            final List<String> hexes = new ArrayList<>();
+            int internal = 0;
+            for (final JsonElement step : vector.getAsJsonArray("steps")) {
+                final JsonObject stepObject = step.getAsJsonObject();
+                if (Objects.equals(stepObject.get("kind").getAsString(), "recv")) {
+                    final String hex = stepObject.get("hex").getAsString();
+                    hexes.add(hex.substring(hex.length() - 8));
+                }
+                for (final JsonElement eventElement : stepObject.getAsJsonArray("events")) {
+                    final JsonObject event = eventElement.getAsJsonObject();
+                    if (Objects.equals(event.get("event").getAsString(), "result")) {
+                        softly.assertThat(event.get("status").getAsString()).isEqualTo("INTERNAL");
+                        softly.assertThat(event.get("certainty").getAsString()).isEqualTo("unknown");
+                        internal++;
+                    }
                 }
             }
-        }
-        assertThat(hexes).containsExactly("00000005", "00000006", "00000007");
-        assertThat(internal).isEqualTo(3);
-
-        assertThat(sectionsOf("streams/reset-received-with-close-only-error-codes-gives-internal", v))
-                .contains("4.4");
+            softly.assertThat(hexes).containsExactly("00000005", "00000006", "00000007");
+            softly.assertThat(internal).isEqualTo(3);
+            softly.assertThat(sectionsOf("streams/reset-received-with-close-only-error-codes-gives-internal", vector))
+                    .contains("4.4");
+        });
     }
 
     private static List<String> sectionsOf(final String key, final JsonObject vector) {
@@ -82,12 +91,18 @@ class CloseOnlyCodesTest {
 
     @Test
     void reservedErrorCodeVectorUsesTheFirstReservedValue() {
-        final JsonObject v = RawVectors.byKey().get("streams/reset-received-with-reserved-error-code-gives-internal");
-        final String hex =
-                v.getAsJsonArray("steps").get(1).getAsJsonObject().get("hex").getAsString();
-        assertThat(hex).endsWith("00000008");
-
-        assertThat(sectionsOf("streams/reset-received-with-reserved-error-code-gives-internal", v))
-                .contains("2.5.2");
+        final JsonObject vector =
+                RawVectors.byKey().get("streams/reset-received-with-reserved-error-code-gives-internal");
+        final String hex = vector.getAsJsonArray("steps")
+                .get(1)
+                .getAsJsonObject()
+                .get("hex")
+                .getAsString();
+        final List<String> sections =
+                sectionsOf("streams/reset-received-with-reserved-error-code-gives-internal", vector);
+        assertSoftly(softly -> {
+            softly.assertThat(hex).endsWith("00000008");
+            softly.assertThat(sections).contains("2.5.2");
+        });
     }
 }

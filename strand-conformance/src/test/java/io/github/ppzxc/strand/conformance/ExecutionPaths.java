@@ -3,7 +3,9 @@ package io.github.ppzxc.strand.conformance;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class ExecutionPaths {
 
     static final ExecutionPath CORE = new MediumPath(ConformanceReport.CORE_PATH, VectorRunner.DIRECT);
@@ -12,16 +14,16 @@ final class ExecutionPaths {
 
     static final ExecutionPath NETTY = new MediumPath(ConformanceReport.NETTY_PATH, NettyMessageWireHarness.MEDIUM);
 
-    private static final List<ExecutionPath> ALL = Collections.unmodifiableList(Arrays.asList(CORE, NIO, NETTY));
+    private static final List<ExecutionPath> ALL_PATHS = Collections.unmodifiableList(Arrays.asList(CORE, NIO, NETTY));
 
     private ExecutionPaths() {}
 
     static List<ExecutionPath> all() {
-        return ALL;
+        return ALL_PATHS;
     }
 
     static ExecutionPath named(final String name) {
-        for (final ExecutionPath path : ALL) {
+        for (final ExecutionPath path : ALL_PATHS) {
             if (path.name().equals(name)) {
                 return path;
             }
@@ -30,17 +32,17 @@ final class ExecutionPaths {
     }
 
     private static final class MediumPath implements ExecutionPath {
-        private final String name;
+        private final String pathName;
         private final VectorRunner.Medium medium;
 
         private MediumPath(final String name, final VectorRunner.Medium medium) {
-            this.name = name;
+            this.pathName = name;
             this.medium = medium;
         }
 
         @Override
         public String name() {
-            return name;
+            return pathName;
         }
 
         @Override

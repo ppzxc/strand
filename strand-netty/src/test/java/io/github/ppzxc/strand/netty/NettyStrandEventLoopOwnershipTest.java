@@ -1,14 +1,16 @@
 package io.github.ppzxc.strand.netty;
 
 import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Status;
 import io.netty.util.concurrent.Future;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -32,7 +34,10 @@ class NettyStrandEventLoopOwnershipTest {
     }
 
     @Test
-    void listenAndConnectFuturesCompleteOnAnEventLoopOfTheAppGroup() throws Exception {
+    void listenAndConnectFuturesCompleteOnAnEventLoopOfTheAppGroup()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         fixture = AppFixture.plain();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -46,14 +51,18 @@ class NettyStrandEventLoopOwnershipTest {
         final CompletableFuture<String> connectThread = completionThread(connecting);
         final NettyStrandConnection connection = AppFixture.get(connecting);
 
-        assertThat(listenThread.get(15, TimeUnit.SECONDS)).startsWith("nioEventLoopGroup");
-        assertThat(connectThread.get(15, TimeUnit.SECONDS)).startsWith("nioEventLoopGroup");
+        softly.assertThat(listenThread.get(15, TimeUnit.SECONDS)).startsWith("nioEventLoopGroup");
+        softly.assertThat(connectThread.get(15, TimeUnit.SECONDS)).startsWith("nioEventLoopGroup");
         connection.abort();
         listener.close();
+        softly.assertAll();
     }
 
     @Test
-    void closingEverythingLeavesTheAppEventLoopGroupAndExecutorRunning() throws Exception {
+    void closingEverythingLeavesTheAppEventLoopGroupAndExecutorRunning()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         fixture = AppFixture.plain();
         final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
         final NettyStrandServer server = fixture.serverBuilder()
@@ -73,15 +82,18 @@ class NettyStrandEventLoopOwnershipTest {
         fixture.result(AppFixture.get(accepted).closed());
         listener.close();
 
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        assertThat(fixture.group.isShuttingDown()).isFalse();
-        assertThat(fixture.pool.isShutdown()).isFalse();
-        assertThat(fixture.group.submit(() -> "alive").get(15, TimeUnit.SECONDS))
-                .isEqualTo("alive");
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertThat(fixture.groupIsShuttingDown()).isFalse();
+        softly.assertThat(fixture.poolIsShutdown()).isFalse();
+        softly.assertThat(fixture.eventLoopProbe()).isEqualTo("alive");
+        softly.assertAll();
     }
 
     @Test
-    void anAbortedConnectionAlsoLeavesTheAppResourcesAlone() throws Exception {
+    void anAbortedConnectionAlsoLeavesTheAppResourcesAlone()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         fixture = AppFixture.plain();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -93,9 +105,10 @@ class NettyStrandEventLoopOwnershipTest {
 
         connection.abort();
 
-        assertThat(fixture.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        assertThat(fixture.group.isShuttingDown()).isFalse();
-        assertThat(fixture.pool.isShutdown()).isFalse();
+        softly.assertThat(fixture.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        softly.assertThat(fixture.groupIsShuttingDown()).isFalse();
+        softly.assertThat(fixture.poolIsShutdown()).isFalse();
         listener.close();
+        softly.assertAll();
     }
 }

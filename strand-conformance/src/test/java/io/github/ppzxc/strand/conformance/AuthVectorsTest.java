@@ -1,17 +1,25 @@
 package io.github.ppzxc.strand.conformance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class AuthVectorsTest {
+
+    private static final String SETUP_FIELD = "setup";
+    private static final String STEPS_FIELD = "steps";
 
     private static final List<String> REQUIRED = Arrays.asList(
             "auth/server-auth-anonymous-passes-and-gate-opens",
@@ -52,6 +60,14 @@ class AuthVectorsTest {
             "auth/server-auth-expired-before-revoked-first-notification-wins",
             "auth/server-auth-revoked-before-expired-first-notification-wins");
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The test section map is populated once in static setup and read afterward.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private static final Map<String, String> FRAME_SECTIONS = new HashMap<>();
+
     private static JsonObject vector(final String key) {
         final JsonObject vector = RawVectors.byKey().get(key);
         assertThat(vector).as(key).isNotNull();
@@ -60,6 +76,7 @@ class AuthVectorsTest {
 
     @Test
     void everyRequiredAuthVectorExists() {
+        assertThat(REQUIRED).isNotEmpty();
         for (final String key : REQUIRED) {
             vector(key);
         }
@@ -76,77 +93,90 @@ class AuthVectorsTest {
         assertThat(inFile).containsExactlyInAnyOrderElementsOf(REQUIRED);
     }
 
-    private static final Map<String, String> FRAME_CHECK_SECTIONS = new HashMap<>();
-
     static {
-        FRAME_CHECK_SECTIONS.put("auth/client-receives-unauthenticated-close", "3.5");
-        FRAME_CHECK_SECTIONS.put("auth/server-auth-stream-id-nonzero-closes", "2.2.5");
+        FRAME_SECTIONS.put("auth/client-receives-unauthenticated-close", "3.5");
+        FRAME_SECTIONS.put("auth/server-auth-stream-id-nonzero-closes", "2.2.5");
     }
 
     @Test
     void everyAuthVectorPointsToTheAuthSectionsOrTheFramesItChecks() {
         final RequirementIndex index = RequirementIndex.ofSpecification();
-        for (final String key : REQUIRED) {
-            final List<String> sections = index.sectionsOf(key, RawVectors.requirementsOf(vector(key)));
-            if (FRAME_CHECK_SECTIONS.containsKey(key)) {
-                assertThat(sections).as(key).contains(FRAME_CHECK_SECTIONS.get(key));
-            } else {
-                assertThat(sections).as(key).anyMatch(section -> section.startsWith("3.3"));
+        assertSoftly(softly -> {
+            for (final String key : REQUIRED) {
+                final List<String> sections = index.sectionsOf(key, RawVectors.requirementsOf(vector(key)));
+                if (FRAME_SECTIONS.containsKey(key)) {
+                    softly.assertThat(sections).as(key).contains(FRAME_SECTIONS.get(key));
+                } else {
+                    softly.assertThat(sections).as(key).anyMatch(section -> section.startsWith("3.3"));
+                }
             }
-        }
+        });
     }
 
     @Test
     void theWebSocketAuthVectorUsesBinaryMessages() {
-        final JsonObject v = vector("auth/websocket-auth-passes");
-        assertThat(v.getAsJsonObject("setup").get("transport").getAsString()).isEqualTo("websocket");
-        for (final JsonElement step : v.getAsJsonArray("steps")) {
-            assertThat(step.getAsJsonObject().get("kind").getAsString()).isEqualTo("recv_message");
-        }
+        final JsonObject vector = vector("auth/websocket-auth-passes");
+        assertSoftly(softly -> {
+            softly.assertThat(
+                            vector.getAsJsonObject(SETUP_FIELD).get("transport").getAsString())
+                    .isEqualTo("websocket");
+            for (final JsonElement step : vector.getAsJsonArray(STEPS_FIELD)) {
+                softly.assertThat(step.getAsJsonObject().get("kind").getAsString())
+                        .isEqualTo("recv_message");
+            }
+        });
     }
 
     @Test
     void theAuthWaitTimeoutVectorUsesAuthTimeoutMsAndTheClockOnly() {
-        final JsonObject v = vector("auth/server-auth-wait-times-out-closes-unauthenticated");
-        assertThat(v.getAsJsonObject("setup").getAsJsonObject("config").has("auth_timeout_ms"))
-                .isTrue();
-        final JsonObject last = v.getAsJsonArray("steps")
-                .get(v.getAsJsonArray("steps").size() - 1)
+        final JsonObject vector = vector("auth/server-auth-wait-times-out-closes-unauthenticated");
+        final JsonObject last = vector.getAsJsonArray(STEPS_FIELD)
+                .get(vector.getAsJsonArray(STEPS_FIELD).size() - 1)
                 .getAsJsonObject();
-        assertThat(last.get("kind").getAsString()).isEqualTo("advance");
-        assertThat(last.getAsJsonArray("send")
-                        .get(0)
-                        .getAsJsonObject()
-                        .get("error_code")
-                        .getAsString())
-                .isEqualTo("UNAUTHENTICATED");
+        assertSoftly(softly -> {
+            softly.assertThat(vector.getAsJsonObject(SETUP_FIELD)
+                            .getAsJsonObject("config")
+                            .has("auth_timeout_ms"))
+                    .isTrue();
+            softly.assertThat(last.get("kind").getAsString()).isEqualTo("advance");
+            softly.assertThat(last.getAsJsonArray("send")
+                            .get(0)
+                            .getAsJsonObject()
+                            .get("error_code")
+                            .getAsString())
+                    .isEqualTo("UNAUTHENTICATED");
+        });
     }
 
     @Test
     void rejectionVectorsSetTheAcceptedCredentialsInSetupAuth() {
         final JsonObject setup = vector("auth/server-wrong-credentials-closes-unauthenticated")
-                .getAsJsonObject("setup")
+                .getAsJsonObject(SETUP_FIELD)
                 .getAsJsonObject("auth");
-        assertThat(setup.get("mechanism").getAsString()).isEqualTo("PLAIN");
-        assertThat(setup.get("credentials").getAsString()).isNotEmpty();
+        assertSoftly(softly -> {
+            softly.assertThat(setup.get("mechanism").getAsString()).isEqualTo("PLAIN");
+            softly.assertThat(setup.get("credentials").getAsString()).isNotEmpty();
+        });
     }
 
     @Test
     void noVectorTreatsType0005AsAReservedControlType() {
         final Map<String, JsonObject> all = RawVectors.byKey();
-        assertThat(all).doesNotContainKey("control-frames/reserved-type-0005-is-ignored");
-        assertThat(all).containsKey("control-frames/reserved-type-0006-is-ignored");
-
-        assertThat(typeAt("control-frames/reserved-type-0006-is-ignored", 0)).isEqualTo("0006");
-        assertThat(typeAt("hello-establishment/ack-gate-allows-reserved-control-type", 2))
-                .isEqualTo("0006");
-        assertThat(typeAt("hello-establishment/server-first-frame-reserved-control-type-closes-silently", 1))
-                .isEqualTo("0006");
+        assertSoftly(softly -> {
+            softly.assertThat(all).doesNotContainKey("control-frames/reserved-type-0005-is-ignored");
+            softly.assertThat(all).containsKey("control-frames/reserved-type-0006-is-ignored");
+            softly.assertThat(typeAt("control-frames/reserved-type-0006-is-ignored", 0))
+                    .isEqualTo("0006");
+            softly.assertThat(typeAt("hello-establishment/ack-gate-allows-reserved-control-type", 2))
+                    .isEqualTo("0006");
+            softly.assertThat(typeAt("hello-establishment/server-first-frame-reserved-control-type-closes-silently", 1))
+                    .isEqualTo("0006");
+        });
     }
 
     private static String typeAt(final String key, final int step) {
         final String hex = vector(key)
-                .getAsJsonArray("steps")
+                .getAsJsonArray(STEPS_FIELD)
                 .get(step)
                 .getAsJsonObject()
                 .get("hex")
@@ -168,60 +198,64 @@ class AuthVectorsTest {
 
     @Test
     void everyClientStepThatSendsHelloAckSendsAuthRightAfter() {
-        int seen = 0;
-        for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-            final JsonObject setup = entry.getValue().getAsJsonObject("setup");
-            if (!"client".equals(setup.get("role").getAsString())) {
-                continue;
-            }
-            for (final JsonElement step : entry.getValue().getAsJsonArray("steps")) {
-                final List<String> sent = new ArrayList<>();
-                for (final JsonElement f : step.getAsJsonObject().getAsJsonArray("send")) {
-                    final JsonObject frame = f.getAsJsonObject();
-                    final String type = frame.get("type").getAsString();
-                    final boolean ack = VectorSchema.hasFlag(frame, "ACK");
-                    sent.add(type + (ack ? "(ACK)" : ""));
+        assertSoftly(softly -> {
+            int seen = 0;
+            for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
+                final JsonObject setup = entry.getValue().getAsJsonObject(SETUP_FIELD);
+                if (!Objects.equals(setup.get("role").getAsString(), "client")) {
+                    continue;
                 }
-                final int at = sent.indexOf("HELLO(ACK)");
-                if (at >= 0) {
-                    seen++;
-                    assertThat(sent.subList(at + 1, sent.size()))
-                            .as(entry.getKey())
-                            .startsWith("AUTH");
+                for (final JsonElement step : entry.getValue().getAsJsonArray(STEPS_FIELD)) {
+                    final List<String> sent = new ArrayList<>();
+                    for (final JsonElement f : step.getAsJsonObject().getAsJsonArray("send")) {
+                        final JsonObject frame = f.getAsJsonObject();
+                        final String type = frame.get("type").getAsString();
+                        final boolean ack = VectorSchema.hasFlag(frame, "ACK");
+                        sent.add(type + (ack ? "(ACK)" : ""));
+                    }
+                    final int helloAckIndex = sent.indexOf("HELLO(ACK)");
+                    if (helloAckIndex >= 0) {
+                        seen++;
+                        softly.assertThat(sent.subList(helloAckIndex + 1, sent.size()))
+                                .as(entry.getKey())
+                                .startsWith("AUTH");
+                    }
                 }
             }
-        }
-        assertThat(seen).isGreaterThanOrEqualTo(10);
+            softly.assertThat(seen).isGreaterThanOrEqualTo(10);
+        });
     }
 
     @Test
     void aServerNeverSendsAnythingButAuthAckBeforeTheGateOpens() {
-        int seen = 0;
-        for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-            final JsonObject setup = entry.getValue().getAsJsonObject("setup");
-            if (!"server".equals(setup.get("role").getAsString())
-                    || setup.get("established").getAsBoolean()) {
-                continue;
-            }
-            boolean gateOpen = false;
-            for (final JsonElement step : entry.getValue().getAsJsonArray("steps")) {
-                for (final JsonElement f : step.getAsJsonObject().getAsJsonArray("send")) {
-                    final JsonObject frame = f.getAsJsonObject();
-                    final String type = frame.get("type").getAsString();
-                    final boolean ack = VectorSchema.hasFlag(frame, "ACK");
-                    if (type.equals("AUTH") && ack) {
-                        gateOpen = true;
-                        seen++;
-                        continue;
-                    }
-                    if (!gateOpen) {
-                        assertThat(type)
-                                .as("%s: AUTH 관문 통과 전에 서버가 보낸 프레임", entry.getKey())
-                                .isIn("PREFACE", "HELLO", "CLOSE", "WEBSOCKET_CLOSE");
+        assertSoftly(softly -> {
+            int seen = 0;
+            for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
+                final JsonObject setup = entry.getValue().getAsJsonObject(SETUP_FIELD);
+                if (!Objects.equals(setup.get("role").getAsString(), "server")
+                        || setup.get("established").getAsBoolean()) {
+                    continue;
+                }
+                boolean gateOpen = false;
+                for (final JsonElement step : entry.getValue().getAsJsonArray(STEPS_FIELD)) {
+                    for (final JsonElement f : step.getAsJsonObject().getAsJsonArray("send")) {
+                        final JsonObject frame = f.getAsJsonObject();
+                        final String type = frame.get("type").getAsString();
+                        final boolean ack = VectorSchema.hasFlag(frame, "ACK");
+                        if (Objects.equals(type, "AUTH") && ack) {
+                            gateOpen = true;
+                            seen++;
+                            continue;
+                        }
+                        if (!gateOpen) {
+                            softly.assertThat(type)
+                                    .as("%s: AUTH 관문 통과 전에 서버가 보낸 프레임", entry.getKey())
+                                    .isIn("PREFACE", "HELLO", "CLOSE", "WEBSOCKET_CLOSE");
+                        }
                     }
                 }
             }
-        }
-        assertThat(seen).isGreaterThanOrEqualTo(3);
+            softly.assertThat(seen).isGreaterThanOrEqualTo(3);
+        });
     }
 }

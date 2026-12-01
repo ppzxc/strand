@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.quality;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
@@ -11,41 +11,45 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 class HandlerFailureLoggingRuleTest {
+    private static final String LOG_FORMAT_RULE = "LOG-001";
+
+    private static final String THROWABLE_RULE = "LOG-002";
+
     @Test
     void approvedSanitizedHandlerLogPasses() {
         final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \")\", sanitizedFailure(failure));");
-        assertEquals(0, violations(source, "LOG-001"));
-        assertEquals(0, violations(source, "LOG-002"));
+        assertThat(new long[] {violations(source, LOG_FORMAT_RULE), violations(source, THROWABLE_RULE)})
+                .containsExactly(0, 0);
     }
 
     @Test
     void addressAndOriginalThrowableInHandlerLogFail() {
         final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \", remote=\" + p.remoteAddress + \")\", failure);");
-        assertEquals(1, violations(source, "LOG-001"));
-        assertEquals(1, violations(source, "LOG-002"));
+        assertThat(new long[] {violations(source, LOG_FORMAT_RULE), violations(source, THROWABLE_RULE)})
+                .containsExactly(1, 1);
     }
 
     @Test
     void requestPayloadInHandlerLogFails() {
         final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \", payload=\" + request.payload() + \")\", sanitizedFailure(failure));");
-        assertEquals(1, violations(source, "LOG-001"));
+        assertThat(violations(source, LOG_FORMAT_RULE)).isEqualTo(1);
     }
 
     @Test
     void exceptionMessageAppendedToOtherwiseApprovedLogFails() {
         final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \")\" + \" \" + failure.getMessage(), sanitizedFailure(failure));");
-        assertEquals(1, violations(source, "LOG-001"));
+        assertThat(violations(source, LOG_FORMAT_RULE)).isEqualTo(1);
     }
 
     @Test
     void requestSerializationAppendedToOtherwiseApprovedLogFails() {
         final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \")\" + \" \" + request.toString(), sanitizedFailure(failure));");
-        assertEquals(1, violations(source, "LOG-001"));
+        assertThat(violations(source, LOG_FORMAT_RULE)).isEqualTo(1);
     }
 
     @Test
@@ -55,9 +59,12 @@ class HandlerFailureLoggingRuleTest {
 
         final Report report = report(source);
 
-        assertEquals(0, report.getProcessingErrors().size());
-        assertEquals(0, report.getConfigurationErrors().size());
-        assertEquals(0, report.getViolations().size());
+        assertThat(new int[] {
+                    report.getProcessingErrors().size(),
+                    report.getConfigurationErrors().size(),
+                    report.getViolations().size()
+                })
+                .containsExactly(0, 0, 0);
     }
 
     private static String handler(final String loggingCall) {

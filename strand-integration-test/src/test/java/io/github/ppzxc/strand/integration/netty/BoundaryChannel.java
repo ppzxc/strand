@@ -3,7 +3,9 @@ package io.github.ppzxc.strand.integration.netty;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public class BoundaryChannel extends NioSocketChannel {
     public int readAttempt(final ByteBuffer bytes) throws IOException {
         if (!eventLoop().inEventLoop()) {

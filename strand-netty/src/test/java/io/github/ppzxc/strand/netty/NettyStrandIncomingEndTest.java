@@ -9,6 +9,7 @@ import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
+import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
@@ -18,14 +19,18 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
+import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -41,6 +46,16 @@ class NettyStrandIncomingEndTest {
     private @Nullable PeerLink peer;
     private final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
 
+    @Test
+    void endedDoesNotExposeItsMutableCompletion()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        startServerWithRawClient(received::add);
+        peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
+        final IncomingRequest request = takeReceived();
+
+        assertThat(request.ended()).isNotInstanceOf(ResultCompletion.class);
+    }
+
     @AfterEach
     void cleanUp() {
         if (peer != null) {
@@ -51,16 +66,17 @@ class NettyStrandIncomingEndTest {
         }
     }
 
-    private void startServerWithRawClient(final RequestHandler handler) throws Exception {
+    private void startServerWithRawClient(final RequestHandler handler)
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
         fixture = AppFixture.plain();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(handler)
                 .build();
         final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        final Socket socket =
-                new Socket(InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort());
-        peer = new PeerLink(Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(8)), socket);
+        peer = new PeerLink(
+                Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(8)),
+                new Socket(InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort()));
         peer.run(endpoint -> {});
         NettyRig.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
     }
@@ -71,7 +87,8 @@ class NettyStrandIncomingEndTest {
         return request;
     }
 
-    private static AcceptanceKind kindOf(final Result<ResponseAcceptance> result) throws Exception {
+    private static AcceptanceKind kindOf(final Result<ResponseAcceptance> result)
+            throws InterruptedException, ExecutionException, TimeoutException {
         NettyRig.awaitTrue(result::isDone);
         return result.resultNow().kind();
     }
@@ -90,8 +107,10 @@ class NettyStrandIncomingEndTest {
     @ParameterizedTest
     @MethodSource("transports")
     void aPeerCancelEndsTheReceivedRequestAsPeerResetAndReturnsItsReservations(final String transport)
-            throws Exception {
-        fixture = transport.equals("tls") ? AppFixture.tls() : AppFixture.plain();
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        fixture = Objects.equals(transport, "tls") ? AppFixture.tls() : AppFixture.plain();
         final CompletableFuture<IncomingRequest> received = new CompletableFuture<>();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -106,18 +125,22 @@ class NettyStrandIncomingEndTest {
         handle.cancel();
         final RequestEnd end = fixture.result(request.ended());
 
-        assertThat(end.isPeerReset()).isTrue();
-        assertThat(end.errorCode()).isEqualTo(OptionalLong.of(4));
-        assertThat(request.connection()
+        softly.assertThat(end.isPeerReset()).isTrue();
+        softly.assertThat(end.errorCode()).isEqualTo(OptionalLong.of(4));
+        softly.assertThat(request.connection()
                         .resourceUsage(Resource.INCOMING_REQUESTS)
                         .current())
                 .isZero();
         connection.abort();
         listener.close();
+        softly.assertAll();
     }
 
     @Test
-    void aPeerResetEndsTheReceivedRequestAsPeerResetWithItsErrorCode() throws Exception {
+    void aPeerResetEndsTheReceivedRequestAsPeerResetWithItsErrorCode()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
         final IncomingRequest request = takeReceived();
@@ -125,49 +148,63 @@ class NettyStrandIncomingEndTest {
         sendReset(1, 0x1234);
         final RequestEnd end = fixture.result(request.ended());
 
-        assertThat(end.isPeerReset()).isTrue();
-        assertThat(end.isResponseAccepted()).isFalse();
-        assertThat(end.isConnectionEnd()).isFalse();
-        assertThat(end.errorCode()).isEqualTo(OptionalLong.of(0x1234));
+        softly.assertThat(end.isPeerReset()).isTrue();
+        softly.assertThat(end.isResponseAccepted()).isFalse();
+        softly.assertThat(end.isConnectionEnd()).isFalse();
+        softly.assertThat(end.errorCode()).isEqualTo(OptionalLong.of(0x1234));
         NettyRig.awaitTrue(() -> request.connection()
                                 .resourceUsage(Resource.INCOMING_REQUESTS)
                                 .current()
                         == 0
                 && request.connection().resourceUsage(Resource.INCOMING_BYTES).current() == 0);
-        assertThat(request.connection().resourceUsage(Resource.INCOMING_BYTES).current())
+        softly.assertThat(request.connection()
+                        .resourceUsage(Resource.INCOMING_BYTES)
+                        .current())
                 .isZero();
+        softly.assertAll();
     }
 
     @Test
-    void respondingToARequestThePeerResetReportsRequestEndedAndLeavesTheEndAsPeerReset() throws Exception {
+    void respondingToARequestThePeerResetReportsRequestEndedAndLeavesTheEndAsPeerReset()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
         final IncomingRequest request = takeReceived();
         sendReset(1, 4);
         fixture.result(request.ended());
 
-        assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.REQUEST_ENDED);
-        assertThat(request.ended().resultNow().isPeerReset()).isTrue();
+        softly.assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.REQUEST_ENDED);
+        softly.assertThat(request.ended().resultNow().isPeerReset()).isTrue();
+        softly.assertAll();
     }
 
     @Test
-    void anAcceptedResponseEndsTheRequestAsResponseAcceptedAndALaterResetChangesNothing() throws Exception {
+    void anAcceptedResponseEndsTheRequestAsResponseAcceptedAndALaterResetChangesNothing()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
         final IncomingRequest request = takeReceived();
 
-        assertThat(kindOf(request.respond(Status.OK, new byte[] {2}))).isEqualTo(AcceptanceKind.ACCEPTED);
+        softly.assertThat(kindOf(request.respond(Status.OK, new byte[] {2}))).isEqualTo(AcceptanceKind.ACCEPTED);
         final RequestEnd end = fixture.result(request.ended());
         sendReset(1, 4);
-        assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.ALREADY_RESPONDED);
+        softly.assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.ALREADY_RESPONDED);
 
-        assertThat(end.isResponseAccepted()).isTrue();
-        assertThat(end.errorCode()).isEmpty();
-        assertThat(request.ended().resultNow().isResponseAccepted()).isTrue();
+        softly.assertThat(end.isResponseAccepted()).isTrue();
+        softly.assertThat(end.errorCode()).isEmpty();
+        softly.assertThat(request.ended().resultNow().isResponseAccepted()).isTrue();
+        softly.assertAll();
     }
 
     @Test
-    void aConnectionEndEndsTheRequestAsConnectionEndAndIsPreservedBeforeTheClosedResult() throws Exception {
+    void aConnectionEndEndsTheRequestAsConnectionEndAndIsPreservedBeforeTheClosedResult()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         startServerWithRawClient(received::add);
         peer.run(endpoint -> endpoint.request(AppFixture.TYPE, new byte[] {1}));
         final IncomingRequest request = takeReceived();
@@ -175,14 +212,18 @@ class NettyStrandIncomingEndTest {
         peer.disconnect();
         fixture.result(request.connection().closed());
 
-        assertThat(request.ended().isDone()).isTrue();
-        assertThat(request.ended().resultNow().isConnectionEnd()).isTrue();
-        assertThat(request.ended().resultNow().errorCode()).isEmpty();
-        assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.REQUEST_ENDED);
+        softly.assertThat(request.ended().isDone()).isTrue();
+        softly.assertThat(request.ended().resultNow().isConnectionEnd()).isTrue();
+        softly.assertThat(request.ended().resultNow().errorCode()).isEmpty();
+        softly.assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.REQUEST_ENDED);
+        softly.assertAll();
     }
 
     @Test
-    void aRequestThatEndedWhileWaitingForTheHandlerExecutorNeverStartsItsHandler() throws Exception {
+    void aRequestThatEndedWhileWaitingForTheHandlerExecutorNeverStartsItsHandler()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         final CountDownLatch firstStarted = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         final AtomicInteger started = new AtomicInteger();
@@ -201,7 +242,7 @@ class NettyStrandIncomingEndTest {
             endpoint.request(AppFixture.TYPE, new byte[] {1});
             second[0] = endpoint.request(AppFixture.TYPE, new byte[] {2});
         });
-        assertThat(firstStarted.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
+        softly.assertThat(firstStarted.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isTrue();
         final IncomingRequest first = takeReceived();
         NettyRig.awaitTrue(
@@ -214,8 +255,11 @@ class NettyStrandIncomingEndTest {
 
         NettyRig.awaitTrue(
                 () -> first.connection().resourceUsage(Resource.HANDLER_TASKS).current() == 0);
-        assertThat(started.get()).isEqualTo(1);
-        assertThat(first.connection().resourceUsage(Resource.INCOMING_REQUESTS).current())
+        softly.assertThat(started.get()).isEqualTo(1);
+        softly.assertThat(first.connection()
+                        .resourceUsage(Resource.INCOMING_REQUESTS)
+                        .current())
                 .isEqualTo(1);
+        softly.assertAll();
     }
 }

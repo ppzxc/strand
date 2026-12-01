@@ -14,11 +14,13 @@ import java.time.Duration;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 interface Wire {
 
-    Server startServer(Function<Conn, Handler> handlers) throws Exception;
+    Server startServer(Function<Conn, Handler> handlers);
 
     Client newClient(Handler handler, @Nullable Duration idlePingInterval);
 
@@ -33,8 +35,9 @@ interface Wire {
         Result<ResponseAcceptance> respond(int status, byte[] body);
     }
 
+    @FunctionalInterface
     interface Handler {
-        void handle(Incoming request) throws Exception;
+        void handle(Incoming request);
     }
 
     interface Conn {
@@ -58,12 +61,12 @@ interface Wire {
 
         void closeListener();
 
-        CompletableFuture<Void> shutdown();
+        CompletableFuture<@Nullable Void> shutdown();
     }
 
     interface Client {
         CompletableFuture<Conn> connect(InetSocketAddress address);
 
-        CompletableFuture<Void> shutdown();
+        CompletableFuture<@Nullable Void> shutdown();
     }
 }

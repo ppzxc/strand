@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -8,18 +7,20 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntUnaryOperator;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class TcpServer implements AutoCloseable {
 
     private static final ConcurrentHashMap<Integer, TcpServer> BY_PORT = new ConcurrentHashMap<>();
 
     private final Wire.Server server;
-    private final int port;
+    private final int boundPort;
     private final List<Peer> peers = new CopyOnWriteArrayList<>();
     private final BlockingQueue<Peer> accepted = new LinkedBlockingQueue<>();
 
-    private TcpServer(final Transport transport, final @Nullable IntUnaryOperator statusForType) throws Exception {
+    private TcpServer(final Transport transport, final @Nullable IntUnaryOperator statusForType) {
         final Wire wire = transport.wire();
         this.server = wire.startServer(connection -> {
             final Peer.Inbox inbox = new Peer.Inbox();
@@ -28,15 +29,15 @@ final class TcpServer implements AutoCloseable {
             accepted.add(peer);
             return inbox.handler(statusForType);
         });
-        this.port = server.port();
-        BY_PORT.put(port, this);
+        this.boundPort = server.port();
+        BY_PORT.put(boundPort, this);
     }
 
-    static TcpServer start(final Transport transport) throws Exception {
+    static TcpServer start(final Transport transport) {
         return start(transport, null);
     }
 
-    static TcpServer start(final Transport transport, final @Nullable IntUnaryOperator statusForType) throws Exception {
+    static TcpServer start(final Transport transport, final @Nullable IntUnaryOperator statusForType) {
         return new TcpServer(transport, statusForType);
     }
 
@@ -44,8 +45,8 @@ final class TcpServer implements AutoCloseable {
         return BY_PORT.get(port);
     }
 
-    int port() throws IOException {
-        return port;
+    int port() {
+        return boundPort;
     }
 
     Peer awaitPeer() throws InterruptedException {
@@ -62,12 +63,10 @@ final class TcpServer implements AutoCloseable {
     }
 
     @Override
-    public void close() throws IOException {
-        BY_PORT.remove(port);
+    public void close() {
+        BY_PORT.remove(boundPort);
         server.closeListener();
-        for (final Peer peer : peers) {
-            peer.close();
-        }
+        peers.forEach(Peer::close);
         try {
             server.shutdown().get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {

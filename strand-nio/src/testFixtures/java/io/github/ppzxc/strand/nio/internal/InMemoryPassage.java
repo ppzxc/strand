@@ -1,25 +1,55 @@
 package io.github.ppzxc.strand.nio.internal;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.LockSupport;
+import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public final class InMemoryPassage implements Passage {
 
     private static final long UNLIMITED = Long.MAX_VALUE;
 
+    private final boolean messageMode;
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition changed = lock.newCondition();
+    private final ArrayDeque<Inbound> inbox = new ArrayDeque<>();
+    private final List<byte[]> writtenMessages = new ArrayList<>();
+    private boolean woken;
+    private boolean closed;
+    private boolean outputShutdown;
+    private boolean manualClock;
+    private boolean muted;
+    private boolean held;
+    private long writeLimitBytes = UNLIMITED;
+    private boolean failingWrites;
+    private final ByteArrayOutputStream writtenBuffer = new ByteArrayOutputStream();
+    private byte[] partial = new byte[0];
+    private boolean parkedForRead;
+    private boolean parkedForWrite;
+    private boolean parkedWaiting;
+    private long lastTimeoutMs = Long.MIN_VALUE;
+    private long activityCount;
+    private long awaitCallCount;
+    private InMemoryPassage peer;
+
     public static final class Pair {
-        private final InMemoryPassage first;
-        private final InMemoryPassage second;
+        private final InMemoryPassage firstPassage;
+        private final InMemoryPassage secondPassage;
 
         private Pair(final InMemoryPassage first, final InMemoryPassage second) {
-            this.first = first;
-            this.second = second;
+            this.firstPassage = first;
+            this.secondPassage = second;
         }
 
         @SuppressWarnings("EI_EXPOSE_REP")
@@ -29,7 +59,7 @@ public final class InMemoryPassage implements Passage {
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         public InMemoryPassage first() {
-            return first;
+            return firstPassage;
         }
 
         @SuppressWarnings("EI_EXPOSE_REP")
@@ -39,34 +69,12 @@ public final class InMemoryPassage implements Passage {
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         public InMemoryPassage second() {
-            return second;
+            return secondPassage;
         }
     }
 
-    private final boolean messages;
-    private final Object lock = new Object();
-    private final ArrayDeque<Inbound> inbox = new ArrayDeque<>();
-    private final List<byte[]> written = new ArrayList<>();
-    private boolean woken;
-    private boolean closed;
-    private boolean outputShutdown;
-    private boolean manualTime;
-    private boolean muted;
-    private boolean held;
-    private long writeCapacity = UNLIMITED;
-    private boolean failingWrites;
-    private final java.io.ByteArrayOutputStream writtenBytes = new java.io.ByteArrayOutputStream();
-    private byte[] partial = new byte[0];
-    private boolean parkedForRead;
-    private boolean parkedForWrite;
-    private boolean parked;
-    private long lastAwaitTimeoutMs = Long.MIN_VALUE;
-    private long activity;
-    private long awaitCalls;
-    private InMemoryPassage peer;
-
     private InMemoryPassage(final boolean messages) {
-        this.messages = messages;
+        this.messageMode = messages;
     }
 
     private static Pair connected(final boolean messages) {
@@ -85,51 +93,72 @@ public final class InMemoryPassage implements Passage {
         return connected(true);
     }
 
+    @SuppressWarnings("PMD.UnusedAssignment")
+    @SuppressFBWarnings(
+            value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+            justification =
+                    "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.")
+    @PolicyException(
+            rule = "PMD.UnusedAssignment",
+            reason =
+                    "The parked state is read by quiescence polling while this condition wait releases the same lock; PMD does not follow that cross-method use.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+            reason =
+                    "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     @Override
     public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
             throws IOException {
-        synchronized (lock) {
-            awaitCalls++;
+        lock.lock();
+        try {
+            awaitCallCount++;
             if (timeoutMs != 0) {
-                lastAwaitTimeoutMs = timeoutMs;
+                lastTimeoutMs = timeoutMs;
             }
-            activity++;
+            activityCount++;
             final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(Math.max(timeoutMs, 0));
-            while (!(waitForRead && readable()) && !(waitForWrite && writeCapacity > 0) && !woken) {
+            while (!(waitForRead && readable()) && !(waitForWrite && writeLimitBytes > 0) && !woken) {
                 if (closed) {
                     throw new IOException("닫힌 통로");
                 }
                 try {
-                    if (manualTime && timeoutMs == 0) {
+                    if (manualClock && timeoutMs == 0) {
                         return Inbound.none();
-                    } else if (manualTime) {
+                    } else if (manualClock) {
 
-                        parked = true;
+                        parkedWaiting = true;
                         parkedForRead = waitForRead;
                         parkedForWrite = waitForWrite;
-                        lock.wait();
-                        parked = false;
+                        changed.await();
+                        parkedWaiting = false;
                     } else if (timeoutMs < 0) {
-                        lock.wait();
+                        changed.await();
                     } else {
                         final long remainingNanos = deadline - System.nanoTime();
                         if (remainingNanos <= 0) {
                             return Inbound.none();
                         }
-                        TimeUnit.NANOSECONDS.timedWait(lock, remainingNanos);
+                        changed.awaitNanos(remainingNanos);
                     }
                 } catch (InterruptedException e) {
-                    parked = false;
+                    parkedWaiting = false;
                     Thread.currentThread().interrupt();
                     throw new IOException("기다리다 중단됨", e);
                 }
             }
-            activity++;
+            activityCount++;
             if (waitForRead && readable()) {
                 return inbox.poll();
             }
             woken = false;
             return Inbound.none();
+
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -141,7 +170,8 @@ public final class InMemoryPassage implements Passage {
     public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
         final byte[] slice;
         byte[] whole = null;
-        synchronized (lock) {
+        lock.lock();
+        try {
             if (closed || outputShutdown) {
                 throw new IOException("닫힌 통로");
             }
@@ -151,41 +181,54 @@ public final class InMemoryPassage implements Passage {
             if (muted) {
                 return length;
             }
-            final int accepted = (int) Math.min(length, writeCapacity);
+            final int accepted = (int) Math.min(length, writeLimitBytes);
             if (accepted == 0) {
                 return 0;
             }
-            if (writeCapacity != UNLIMITED) {
-                writeCapacity -= accepted;
+            if (writeLimitBytes != UNLIMITED) {
+                writeLimitBytes -= accepted;
             }
             slice = Arrays.copyOfRange(bytes, offset, offset + accepted);
-            writtenBytes.write(slice, 0, slice.length);
+            writtenBuffer.write(slice, 0, slice.length);
             partial = concat(partial, slice);
             if (accepted == length) {
                 whole = partial;
                 partial = new byte[0];
-                written.add(whole.clone());
+                writtenMessages.add(whole.clone());
             }
+
+        } finally {
+            lock.unlock();
         }
-        if (!messages) {
+        if (messageMode) {
+            if (whole != null) {
+                peer.deliver(Inbound.unit(whole));
+            }
+        } else {
             peer.deliver(Inbound.bytes(slice));
-        } else if (whole != null) {
-            peer.deliver(Inbound.unit(whole));
         }
         return slice.length;
     }
 
     public byte[] writtenBytes() {
-        synchronized (lock) {
-            return writtenBytes.toByteArray();
+        lock.lock();
+        try {
+            return writtenBuffer.toByteArray();
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void failWrites() {
-        synchronized (lock) {
-            activity++;
+        lock.lock();
+        try {
+            activityCount++;
             failingWrites = true;
-            lock.notifyAll();
+            changed.signalAll();
+
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -201,128 +244,196 @@ public final class InMemoryPassage implements Passage {
 
     @Override
     public void wakeup() {
-        synchronized (lock) {
-            activity++;
+        lock.lock();
+        try {
+            activityCount++;
             woken = true;
-            lock.notifyAll();
+            changed.signalAll();
+
+        } finally {
+            lock.unlock();
         }
     }
 
     @Override
     public void shutdownOutput() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             if (closed || outputShutdown) {
                 return;
             }
             outputShutdown = true;
+
+        } finally {
+            lock.unlock();
         }
         peer.deliver(Inbound.end());
     }
 
     @Override
     public void close() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             if (closed) {
                 return;
             }
             closed = true;
-            lock.notifyAll();
+            changed.signalAll();
+
+        } finally {
+            lock.unlock();
         }
         peer.deliver(Inbound.end());
     }
 
     private void deliver(final Inbound inbound) {
-        synchronized (lock) {
-            activity++;
+        lock.lock();
+        try {
+            activityCount++;
             inbox.add(inbound);
-            lock.notifyAll();
+            changed.signalAll();
+
+        } finally {
+            lock.unlock();
         }
     }
 
+    @CanIgnoreReturnValue
     public InMemoryPassage manualTime() {
-        synchronized (lock) {
-            manualTime = true;
+        lock.lock();
+        try {
+            manualClock = true;
+
+        } finally {
+            lock.unlock();
         }
         return this;
     }
 
     public long awaitCalls() {
-        synchronized (lock) {
-            return awaitCalls;
+        lock.lock();
+        try {
+            return awaitCallCount;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void holdDeliveries() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             held = true;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void releaseDeliveries() {
-        synchronized (lock) {
-            activity++;
+        lock.lock();
+        try {
+            activityCount++;
             held = false;
-            lock.notifyAll();
+            changed.signalAll();
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void writeCapacity(final long bytes) {
-        synchronized (lock) {
-            activity++;
-            writeCapacity = bytes;
-            lock.notifyAll();
+        lock.lock();
+        try {
+            activityCount++;
+            writeLimitBytes = bytes;
+            changed.signalAll();
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void addWriteCapacity(final long bytes) {
-        synchronized (lock) {
-            activity++;
-            writeCapacity = writeCapacity > UNLIMITED - bytes ? UNLIMITED : writeCapacity + bytes;
-            lock.notifyAll();
+        lock.lock();
+        try {
+            activityCount++;
+            writeLimitBytes = writeLimitBytes > UNLIMITED - bytes ? UNLIMITED : writeLimitBytes + bytes;
+            changed.signalAll();
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public void mute() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             muted = true;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public long lastAwaitTimeoutMs() {
-        synchronized (lock) {
-            return lastAwaitTimeoutMs;
+        lock.lock();
+        try {
+            return lastTimeoutMs;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public List<byte[]> written() {
-        synchronized (lock) {
-            return new ArrayList<>(written);
+        lock.lock();
+        try {
+            return new ArrayList<>(writtenMessages);
+
+        } finally {
+            lock.unlock();
         }
     }
 
     private boolean parked() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             return closed
-                    || (parked && !(parkedForRead && readable()) && !(parkedForWrite && writeCapacity > 0) && !woken);
+                    || (parkedWaiting
+                            && !(parkedForRead && readable())
+                            && !(parkedForWrite && writeLimitBytes > 0)
+                            && !woken);
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public boolean isClosed() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             return closed;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     private long activity() {
-        synchronized (lock) {
-            return activity;
+        lock.lock();
+        try {
+            return activityCount;
+
+        } finally {
+            lock.unlock();
         }
     }
 
     public static void awaitQuiescence(final InMemoryPassage... passages) {
         final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        final long[] before = new long[passages.length];
         while (System.nanoTime() < limit) {
-            final long[] before = new long[passages.length];
             boolean allParked = true;
             for (int i = 0; i < passages.length; i++) {
                 before[i] = passages[i].activity();

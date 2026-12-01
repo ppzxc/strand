@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -9,6 +10,13 @@ final class ConnectAttemptState {
     private boolean confirmed;
     private @Nullable ConnectionEngine engine;
 
+    @SuppressWarnings("PMD.OnlyOneReturn")
+    @PolicyException(
+            rule = "PMD.OnlyOneReturn",
+            reason =
+                    "The synchronized exits distinguish confirmed from repeated cancellation without invoking the engine under the lock.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     boolean cancel() {
         final ConnectionEngine target;
         synchronized (this) {

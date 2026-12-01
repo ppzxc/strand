@@ -10,7 +10,148 @@ Captured 2026-11-28 (Asia/Seoul) from the first full collection. TSVs preserve e
 
 Integrated collection head: `c849768c8c9059083d74714f6089ce45f5ae7021`. The root `./gradlew check --console=plain --no-parallel --rerun-tasks --no-build-cache` passed there: diagnostic findings were collected as warnings, and analysis/report generation had no failures or missing managed reports.
 
-## Fresh acceptance rerun
+## Latest available inventory — 2026-12-02
+
+A full `./gradlew deployTest --console=plain --no-parallel --rerun-tasks --no-build-cache` completed successfully on 2026-12-01 in 6m17s and refreshed 19 managed source-set reports plus all four Gradle/Maven consumers. That run found 3,190 PMD findings. Follow-up cleanup removed findings across modules. The latest available 21 reports contain 1,068 PMD findings; reports have mixed refresh dates, so a fresh full acceptance rerun remains required. The last complete SpotBugs and Error Prone collections had zero diagnostics. The four consumer warning baselines matched in the last full run.
+
+| Tool | Findings | Report coverage | State |
+|---|---:|---:|---|
+| PMD 7.29.0 | 1,068 | 21/21 available | Mixed report dates; warnings remain; full acceptance rerun pending |
+| SpotBugs 4.10.5 | 0 | 21/21 last collected | Final full refresh pending |
+| Error Prone 2.52.0 | 0 | 19/19 last captured | Final per-source log refresh pending |
+
+### PMD findings by module and source set
+
+| Module | Source set | Findings |
+|---|---|---:|
+| build-logic | main | 0 |
+| build-logic | test | 0 |
+| gradle-classpath | main | 0 |
+| gradle-modulepath | main | 0 |
+| strand-api | main | 0 |
+| strand-api | test | 0 |
+| strand-benchmark | jmh | 0 |
+| strand-conformance | test | 119 |
+| strand-core | main | 65 |
+| strand-core | test | 75 |
+| strand-core | testFixtures | 2 |
+| strand-examples | main | 0 |
+| strand-examples | test | 0 |
+| strand-integration-test | test | 167 |
+| strand-load | main | 46 |
+| strand-load | test | 4 |
+| strand-netty | main | 250 |
+| strand-netty | test | 188 |
+| strand-nio | main | 116 |
+| strand-nio | test | 0 |
+| strand-nio | testFixtures | 36 |
+
+Largest PMD groups: OnlyOneReturn 127, AvoidCatchingGenericException 117, TooManyMethods 116, LoosePackageCoupling 103, AvoidInstantiatingObjectsInLoops 77, CyclomaticComplexity 68, CognitiveComplexity 49, UnitTestContainsTooManyAsserts 49, LooseCoupling 48, AvoidDeeplyNestedIfStmts 40, ShortClassName 38, AvoidSynchronizedAtMethodLevel 38, NullAssignment 31, GodClass 29, AvoidSynchronizedStatement 27, CouplingBetweenObjects 24, ExcessiveImports 23, UncommentedEmptyMethodBody 20, NPathComplexity 10, AvoidFieldNameMatchingMethodName 9, UnitTestShouldIncludeAssert 9, NcssCount 7, ExcessiveParameterList 4, TooManyFields 2, UnnecessaryWarningSuppression 2, ShortVariable 1.
+
+`AtLeastOneConstructor` is active in `main` and excluded only from `test` and `testFixtures` through `pmd-java-test.xml`. `LocalVariableDeclarationShouldBeAtStartOfBlock` remains excluded globally; Error Prone `InitializeInline` remains selected. Javac still prints the approved JSpecify `unknown enum constant ElementType.MODULE` metadata warnings. Exact current PMD locations are in [the PMD TSV](issue-512-pmd-current.tsv).
+
+### 2026-12-02 focused PMD cleanup
+
+Made 18 branch-assigned locals `final` in core and conformance code. The full core and conformance test suites, both refreshed PMD reports, `checkPolicyExceptions`, and Spotless passed. Core main fell from 90 to 79 findings; conformance test fell from 136 to 129. The 21 available reports then contained 1,103 findings and zero XML parse errors.
+
+Reordered 23 negated `if`/`else` conditions to satisfy `ConfusingTernary`, removed two overwritten local initializers, and recorded one exact `UnusedAssignment` exception for `UnitSlicer.wantedLength`, which the caller reads after `consumeUnit` returns. Core, conformance, and Netty tests passed; refreshed PMD, `checkPolicyExceptions`, and Spotless passed. The latest 21 reports contain 1,082 findings, zero `ConfusingTernary`, zero `LocalVariableCouldBeFinal`, and zero `UnusedAssignment` findings.
+
+Shortened 14 overlong identifiers without changing serialized JSON keys or values. Conformance, integration, load, and Netty full test suites passed; their PMD reports, `checkPolicyExceptions`, and Spotless passed. The refreshed inventory contains 1,068 findings and zero `LongVariable` findings.
+
+
+Removed duplicate literals from load production code by naming repeated CLI options and JSON metric keys. Moved fields before nested types and methods in the conformance, Netty, and integration test helpers, and in Netty `ConnectionEngine`'s inbound/outbound state classes. `FrameKind` names repeated conformance field keys. `VectorSchema`, `StepKind`, `EventKind`, and `NioVectorRunner` now reuse constants for repeated JSON field names; this removed 11 more findings without changing field values. These edits changed declarations only; method and static-block bodies stayed unchanged. Exact-scope `PMD.UseConcurrentHashMap` exceptions preserve ordered or connection-owned maps in `OwnRequestLedger`, `Endpoint`, `LivenessTimers`, `ConnectionEngine`, budget holders, and the conformance parser. Those maps do not need concurrent mutation; budget `EnumMap`s initialize once and stay structurally read-only. Method-level exceptions cover the local CLI option maps and shutdown summary map. Each exception expires on 2027-02-23.
+
+Repeated non-fixture values now use named constants in test logic and fixtures. Exact class exceptions preserve independent repeated wire fields in `FrameKindTest` and `EndpointDeferredAuthenticationTest`; the four existing fixture exceptions remain in `LoadCliTest`, `VectorLoaderTest`, `VectorRunnerTest`, and `EndpointTest`. Each `PMD.AvoidDuplicateLiterals` exception expires on 2027-02-23. The latest 21 reports contain zero `AvoidDuplicateLiterals` findings.
+
+Focused tests passed for load CLI/soak/matrix/resource output, core Endpoint and ledger behavior, conformance frame/vector/loader/requirement-index/spec coverage, and Netty engine/transport/TLS/WebSocket cases. Latest batch passed 50 load tests, 763 conformance tests (1 existing skip), 33 `OwnRequestLedgerTest` cases, and 430 Netty tests; all had zero failures or errors. The focused duplicate-literal batch and `checkPolicyExceptions` and Spotless passed. The latest annotation batch cleared all 40 `UseConcurrentHashMap` findings in refreshed reports. Core, conformance, and integration PMD reports contain 75, 136, and 169 findings; Netty test has 189. The full `deployTest` gate and final SpotBugs/Error Prone refresh remain outstanding.
+
+### 2026-12-02 OnlyOneReturn cleanup
+
+Removed all 46 `OnlyOneReturn` findings in conformance tests with behavior-preserving control flow and reran the full conformance suite. Refactored the core utility, `Endpoint`, `UnitSlicer`, and `OwnRequestLedger` methods; the full core suite, `pmdMain`, `checkPolicyExceptions`, and Spotless passed. Core main PMD fell from 113 to 90 findings and has zero `OnlyOneReturn` findings. That intermediate 21-report inventory contained 1,183 findings and zero XML parse errors. At that point, remaining `OnlyOneReturn` findings were concentrated in Netty main (74), NIO main (67), Netty tests (16), NIO test fixtures (14), integration tests (14), load main (11), and core tests (6). The full `deployTest` acceptance gate and final SpotBugs/Error Prone refresh remain outstanding.
+
+Refactored simple `OnlyOneReturn` findings in shutdown checks, released completion, connection cancellation, TLS, TCP selector waits, WebSocket handling, and prepared-handler claims. Full Netty and NIO tests passed across both batches; `checkPolicyExceptions` and Spotless passed. Their main PMD totals fell from 275 to 253 and 148 to 116. The latest 21 reports contain 1,121 findings, including 127 `OnlyOneReturn` findings, and zero XML parse errors. Remaining `OnlyOneReturn` findings are concentrated in Netty main (47), NIO main (30), integration tests (14), Netty tests (16), NIO test fixtures (14), and core tests (6). The full `deployTest` acceptance gate and final SpotBugs/Error Prone refresh remain outstanding.
+
+Removed the 11 load-main `OnlyOneReturn` findings from measurement, parsing, observation, and Git metadata helpers. Full load tests, PMD main/test, `checkPolicyExceptions`, and Spotless passed. Load-main PMD fell from 59 to 51 findings. The latest 21 reports contain 1,121 findings, zero load-main `OnlyOneReturn` findings, and zero XML parse errors. The full `deployTest` acceptance gate and final SpotBugs/Error Prone refresh remain outstanding.
+
+### 2026-12-01 constructor-rule conflict review
+
+Restored `AtLeastOneConstructor` in main after the earlier global exclusion. A TestKit regression confirms that test and testFixtures omit only this rule; main still reports it, and `UnnecessaryConstructor` remains enabled in every source set. The fresh PMD reports show 22 main findings across five reports and 10 more in JMH state classes. `UnnecessaryConstructor` and `UncommentedEmptyConstructor` remain active, and Error Prone `InitializeInline` remains selected. The precise current locations are in the PMD TSV.
+
+### LawOfDemeter findings in connection engines
+
+The earlier `ConnectionEngine` review found real boundary violations: engines navigated nested owner settings and directly mutated the `ConnectionParams` carrier. Similar leaks appeared in startup, shutdown, Netty promise creation, and WebSocket upgrade state. These now use operations owned by `CommonSettings.Common`, `ConnectionParams`, or `WebSocketWire`. TLS adapters also keep engine/session queries behind private protocol operations. Core request records and Outbox nodes now expose owner operations; load configuration values use unit-specific accessors. Necessary JDK and child-process metadata calls have narrow expiring exceptions. The latest 21-report inventory has zero `LawOfDemeter` findings across all modules and source sets. [PMD rule details](https://pmd.github.io/pmd/pmd_rules_java_design.html#lawofdemeter)
+
+Core, NIO, and Netty test runs, the isolated load stall rerun, main SpotBugs verifiers, PMD report checks, `checkPolicyExceptions`, and `spotlessCheck` passed in their recorded runs. The latest full load test rerun passed after an earlier timing failure. The latest all-module reports have 306 core main, 179 core test, 22 core testFixtures, 795 conformance test, 181 load main, 42 load test, 152 NIO main, 449 NIO test, 52 NIO testFixtures, 494 Netty main, and 1,080 Netty test findings. Production main reports have zero `LawOfDemeter` findings. Exact locations are in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+`LocalVariableDeclarationShouldBeAtStartOfBlock` is excluded globally, and Error Prone `InitializeInline` remains enabled. No source suppression or `@PolicyException` entries remain for either rule.
+
+Rewrote 14 confusing ternary expressions as equivalent positive-condition branches. The latest focused reports contain zero `ConfusingTernary` findings and 6,799 PMD findings overall, down from 6,952. API, core, conformance, examples, load, Netty, NIO, and integration tests passed. `ShortMethodName` fell from 24 to zero: four test-only `cf` adapters and unused `EndpointDriver.of` were renamed, and 19 exact factory/identifier methods have expiring exceptions. Thirteen `ArrayIsStoredDirectly` findings were verified as owned-array transfers or private test buffers; exact constructor-level exceptions expire on 2027-02-23. All 21 available PMD XML reports parse with zero processing errors. The latest focused runs refreshed 16 managed source sets; the other three use their latest available reports.
+
+Moved 101 literal-first string comparisons to `Objects.equals(value, constant)` after the change exposed Error Prone `YodaCondition` warnings. Fresh reports show zero `LiteralsFirstInComparisons`; forced compilation shows zero Error Prone checker warnings.
+
+The deploy-test shared verifier also had two `InitializeInline` suppressions from the earlier PMD conflict. Its manifest lookup now initializes locals at declaration. The full four-consumer run passed: all Gradle and Maven classpath/modulepath consumers reported zero PMD and SpotBugs findings, and the javac warning baselines matched (zero classpath diagnostics and the existing four modulepath `requires-automatic` diagnostics).
+
+Reformatted 52 PMD-reported large numeric literals with digit separators, preserving their values. Fresh PMD reports for all 19 managed source sets reduced the total from 7,299 to 7,247; the current location TSV was regenerated from those reports.
+
+Removed three Java 8-compatible `UseDiamondOperator` findings. Replaced the build-logic anonymous condition with a named class because build-logic cannot depend on the API annotation without a cycle. Added expiring, method-scoped `@PolicyException` records at the other three Java 8 anonymous-class sites. PMD `UseDiamondOperator` stays enabled; current reports show zero findings for it.
+
+Also removed one `AppendCharacterWithChar` finding. Moved all 101 string comparisons to `Objects.equals(value, constant)` so PMD `LiteralsFirstInComparisons` and Error Prone `YodaCondition` both report zero.
+
+Changed wrong-scope `ConnectionLimits.get` and unconfigured `OwnerLimits.get` failures from `NullPointerException` to `IllegalArgumentException`. A regression test first reproduced the wrong exception type, then passed after the fix.
+
+Further behavior-preserving edits cleared 17 PMD findings across conformance, core, load, Netty, and integration tests. A combined append first triggered Error Prone `StringConcatToTextBlock`; the Java 8-compatible single literal now compiles without checker warnings. Core, conformance, load, Netty, and integration test suites passed after these edits.
+
+Replaced ten Java 8 `trim().isEmpty()` checks with a character scan that preserves `String.trim()` semantics without allocating a trimmed copy. A jqwik property compares the helper with `String.trim()` for 500 generated strings; the focused property and policy-rule tests pass. Fresh reports show zero `InefficientEmptyStringCheck` findings.
+
+
+Focused PMD cleanup refreshed the affected source sets and reduced the current inventory to 6,952 findings. The three Java 8 anonymous-class exceptions remain method-scoped and expiring; the build-logic site uses a named condition class. Two relay fixtures now manage their sockets with try-with-resources. Error Prone’s Java 9 resource-reference suggestion is narrowly suppressed at those Java 8 sites; two fixture close methods retain ordered nested cleanup with exact PMD exceptions. Small cleanups also removed findings for parameter reassignment, hard-coded loopback strings, logging guards, naming, constructors, and switch structure. All 19 managed PMD reports parse with 0 processing errors. The latest batch also removed findings for `UseProperClassLoader`, `AvoidReassigningLoopVariables`, `EmptyControlStatement`, `UnusedFormalParameter`, `UnnecessaryModifier`, `EmptyCatchBlock`, `ImplicitFunctionalInterface`, `SingularField`, `MissingStaticMethodInNonInstantiatableClass`, `AvoidAccessibilityAlteration`, `AvoidStringBufferField`, `ExceptionAsFlowControl`, `UnusedAssignment`, `CompareObjectsWithEquals`, and exact integer validation. Six intentional state and test seams have expiring, declaration-scoped `@PolicyException` records. A compile-only API annotation dependency lets core record identity-semantics exceptions without adding a runtime API dependency. `final` was removed from declared try-with-resources variables because Java makes those variables implicitly final. A public-client regression test now verifies that optional Netty codecs load through the thread context class loader.
+
+### SpotBugs current findings by module and source set
+
+| Module | Source set | Findings |
+|---|---|---:|
+| All managed and consumer source sets | — | 0 |
+
+All 21 current reports contain no findings, report errors, or missing classes. The Netty test report exposed three unconfirmed casts after its refresh; typed AssertJ assertions and a checked SSL socket type guard removed them. Netty tests and SpotBugs verification passed. The two deploy-test consumer reports remain from the latest full deployTest run. A refreshed conformance report exposed one P2 nullable-return dereference in VectorSchema.crossCheck; caching onlyOnTransport() once removed it. The conformance suite, SpotBugs verifier, PMD report verifier, and Spotless passed.
+
+### JMH SpotBugs setup findings
+
+SpotBugs reported eight `UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR` findings across six JMH benchmark classes. JMH assigns these fields from `@Setup` before benchmark methods run; SpotBugs checks constructors and misses that lifecycle. The exact findings are covered by seven field suppressions: `DeadlineExpiryBenchmark.Background.endpoint`, `OutboxBenchmark.clock`, `ReceiveBigFrameBenchmark.pieces`, `ReceiveRequestFramesBenchmark.servers` (two findings), `RespondBenchmark.server`, `RespondBenchmark.streamIds`, and `WriteCompletionBenchmark.endpoint`. Each suppression has a matching `@PolicyException` reviewed by 2027-02-23. The refreshed JMH report has zero findings.
+
+### Error Prone current findings
+
+Forced compilations covered 17 root Java source sets plus build-logic main and test, for all 19 managed sets. They emitted zero Error Prone checker diagnostics. Remaining javac output was limited to the known `unknown enum constant ElementType.MODULE` metadata warning from JSpecify annotations; it is not an Error Prone finding. The current Error Prone TSV has a header and no diagnostic rows.
+The exact current locations are in [PMD TSV](issue-512-pmd-current.tsv), [SpotBugs TSV](issue-512-spotbugs-current.tsv), and [Error Prone TSV](issue-512-error-prone-current.tsv). #512 remains open until unresolved warnings and report errors reach zero.
+
+### Integration Error Prone import cleanup
+
+Replaced fully qualified names with imports and simple names across 40 integration-test files. Added braces to the 60 flagged single-statement branches. `UnnecessarilyFullyQualified` and `MissingBraces` both dropped to zero in integration tests. Added package null marking and nullable annotations, marked fluent returns, and now observe all 17 ignored futures. `Peer.connectLater` propagates its composed connection stage; shutdown tests assert the expected exceptional deadline result; Netty output tests await writes or report asynchronous failures. The focused tests passed (9 cases), and fresh reports show 1,669 PMD and 50 Error Prone findings in this source set. The integration PMD report verifier passed.
+
+### Netty focused cleanup
+
+Narrowed broad throws clauses across Netty test helpers and callers. Replaced unsafe test casts, checked latch timeouts, synchronized shared event records, and made test callbacks static. A regression test verifies interrupted waits restore the interrupt flag; two more cover duplicate resource-return claims. SpotBugs fell from 136 test findings to zero. Main and test reports have no findings, report errors, or missing classes. PMD reports 1,167 main and 3,922 test findings. Error Prone now reports zero warnings in both Netty source sets: fluent APIs declare `@CanIgnoreReturnValue`, and expected cleanup failures use FINE logging.
+
+All 425 Netty tests passed with zero failures, errors, or skips. `:strand-netty:check`, `testWithoutCodec`, report verifiers, `verifyDependencies`, `checkPolicyExceptions`, and Spotless passed. JaCoCo met its 90% line and branch thresholds. The full aggregate rerun now also passes; remaining PMD and Error Prone warnings are listed above.
+
+### Core test and test-fixture cleanup
+
+Narrowed broad throws clauses in three core tests. Replaced private reflection with a duplicate write-start behavior test. The core test-fixture authentication helper now uses a named implementation, has explicit nullable state, and exposes its fluent return contract through Error Prone annotations. No production code changed.
+
+The focused tests passed, then the full core, Netty, and conformance suites passed: 589, 422, and 760 tests, with zero failures/errors and one existing conformance skip. Netty and conformance test sources compile with the fixture annotation dependency. Core test SpotBugs fell from 11 to 0; core test-fixture SpotBugs fell from 2 to 0. Core test-fixture PMD fell from 40 to 39, and core test PMD has zero SignatureDeclareThrowsException findings. Error Prone reports zero checker warnings in the refreshed core test-fixture source set.
+
+### Conformance interruption handling
+
+`NioVectorRunner.runPartialWriteCancellation` now declares its four checked exceptions. `NioVectorRunner.evaluate` handles `InterruptedException` separately, restores the interrupt flag, and returns a failed vector outcome. A regression test failed before the restoration, then passed. The full conformance suite passed with 761 tests, zero failures/errors, and one existing skip. Fresh conformance reports show 1,941 remaining PMD findings, zero SpotBugs findings, and 168 Error Prone warnings; `InterruptedExceptionSwallowed` is now zero. PMD/SpotBugs report gates, `checkPolicyExceptions`, and Spotless passed. The conformance entries in all three current TSVs now use these refreshed reports.
+
+### Example test throws clauses
+
+`TcpExamplesTest` now declares only the three checked exceptions from `ServerExample.start` and `TcpClientExample.run`. Its focused test, SpotBugs and PMD report gates, and Spotless passed. The fresh test SpotBugs report has zero findings; the current TSV now has 213 SpotBugs findings overall. The test source set retains 24 PMD findings.
+
+The runnable examples now declare only `InterruptedException`, `ExecutionException`, and `TimeoutException` across all eight `SignatureDeclareThrowsException` sites. Two end-to-end example classes keep explicit imports required by Error Prone; exact class-level `PMD.ExcessiveImports` exceptions expire on 2027-02-23. `ServerExample` narrows generic catches to the failures its futures declare and closes its server with try-with-resources; one method-scoped exception preserves executor cleanup after fatal startup errors. `Outcome` keeps volatile only for callback-published peer identity; other results are thread-confined or read after their future completes. Field names no longer duplicate accessor names. Exact expiring exceptions cover the J2EE-only thread rule and Java 8 resources that are shut down in `finally`; the end-to-end Netty run keeps one cognitive-complexity exception. Test assertions now use shared assertion helpers, and the source-scanning tests retain small per-file allocations with method-scoped exceptions. The TLS test fixture coupling has one class-scoped exception. Example tests, PMD main/test reports, `checkPolicyExceptions`, and Spotless passed. Fresh reports contain zero main and test findings. The PMD TSV now has 6,744 rows across the latest available reports.
+
+Renamed 22 private API value fields that duplicated accessor names; public accessors and behavior stay unchanged. Rewrote four extension-encoding index assignments to remove `AssignmentInOperand`. Removed two now-unneeded `PMD.DataClass` exceptions. Replaced API monitor synchronization with `ReentrantLock`, preserving atomic observation state and reservation updates. Kept expiring exceptions for enum-keyed/single-owner maps and public protocol constant names. API tests, PMD, SpotBugs, `checkPolicyExceptions`, and Spotless passed. Fresh API reports contain zero main findings and 180 test findings, with zero field-name, assignment-in-operand, generic-catch, and unnecessary-suppression findings. The PMD TSV now has 6,744 rows.
+
+## Earlier acceptance rerun — 2026-11-28
 
 The full `./gradlew deployTest --console=plain --no-parallel --rerun-tasks --no-build-cache` run completed successfully in 5m35s on 2026-11-28, ran 92 tasks, and ran all four independent consumers. It initially reported 29,706 PMD, 466 SpotBugs, and 3,369 Error Prone findings. The current location inventories incorporate the NIO required-final batch, the integration-test required-final batch, the build-logic report refresh, and earlier module-focused remediations. The full exact-source managed+consumer rerun remains outstanding after these changes. Passing a Gradle task graph means collection and consumer execution succeeded; it does not mean the warning totals below are zero.
 
@@ -158,17 +299,36 @@ Exact module/source-set/checker/file/line/diagnostic rows: [issue-512-error-pron
 | Error Prone `Var` | Disable this checker; retain PMD `LocalVariableCouldBeFinal` and `MethodArgumentCouldBeFinal`. | The checker discourages explicit `final` on locals and parameters, which conflicts with the required final policy. | User decision recorded in #512 task instructions | 2027-02-23 |
 | Error Prone `Java8ApiChecker` | Disable only on `strand-load` `compileJava` and `compileTestJava` tasks. | `strand-load` deliberately compiles with `options.release = 25`, unlike product modules which target Java 8. The Java 8 API check is inapplicable to that JDK 25 harness; it remains enabled for every other module. | User decision recorded in #512 task instructions | 2027-02-23 |
 | PMD `CommentDefaultAccessModifier` | Exclude this rule from PMD; the existing `AllowedJavaCommentsRule` continues to prohibit package-private comments. | The PMD rule requires comments on package-private declarations, which conflicts with STYLE-011. | User decision recorded in #512 task instructions | 2027-02-23 |
-| Dependency verification allowlist | Permit `spotbugs-annotations:4.10.5` and its `jsr305:3.0.2` metadata only on the compile classpaths of `strand-netty` and `strand-nio`. | Exact paired `@SuppressFBWarnings` / `@PolicyException` declarations need the annotation types at compile time; both remain absent from runtime and publication metadata. | ppzxc (#512) | 2027-02-23 |
+| PMD `UseDiamondOperator` | `DtoRecordTest.recordRule`, `TlsProbe.exchangeImpl`, and `TlsProbe.pressureImpl` only. | Java 8 rejects diamond syntax when creating anonymous classes; the separate build-logic occurrence uses a named class instead. | ppzxc (#512) | 2027-02-23 |
+| Error Prone `TryWithResourcesVariable` | `PausableRelay.pump` and `NettyRealRig.pump` only. | Java 8 requires declared resource aliases; Error Prone's variable-reference form requires Java 9. | ppzxc (#512) | 2027-02-23 |
+| PMD `UseTryWithResources` | `TcpFixture.close` and `TlsFixture.close` only. | Fixture-owned resources need Java 9 reference syntax to use try-with-resources without Error Prone warnings; explicit nested `finally` preserves close order. | ppzxc (#512) | 2027-02-23 |
+| PMD `DoNotUseThreads` | `NettyWebSocketTest.webSocketCodecUsesTheThreadContextClassLoader` only. | The test temporarily changes the calling thread's context class loader to verify optional-codec discovery through the public API. | ppzxc (#512) | 2027-02-23 |
+| Dependency verification allowlist | Permit `spotbugs-annotations:4.10.5` and its `jsr305:3.0.2` metadata on `strand-netty` and `strand-nio` compile classpaths, plus `strand-nio` test-fixture compile only. | Exact paired `@SuppressFBWarnings` / `@PolicyException` declarations need the annotation types at compile time; both remain absent from runtime and publication metadata. | ppzxc (#512) | 2027-02-23 |
+| Dependency verification allowlist | Permit `spotbugs-annotations:4.10.5` on `strand-benchmark` JMH compile only. | The exact JMH field suppressions need the annotation type at compile time; it remains absent from benchmark runtime dependencies. | ppzxc (#512) | 2027-02-23 |
+| Dependency verification allowlist | Permit `error_prone_annotations:2.52.0` on the `strand-netty` compile API only. | Public fluent builders expose `@CanIgnoreReturnValue`; publication metadata carries it at compile scope, never runtime scope. | ppzxc (#512) | 2027-02-23 |
 | SpotBugs `DMI_RANDOM_USED_ONLY_ONCE` | `EndpointOutboxOrderTest.scenario(long)` only. | This seeded generator is consumed repeatedly by a committed golden model; changing the draw sequence changes the golden trace digests. | ppzxc (#512) | 2027-02-23 |
 | SpotBugs `DMI_RANDOM_USED_ONLY_ONCE` | `EndpointTicketOrderTest.scenario(long)` only. | This seeded generator is consumed repeatedly by a committed golden model; changing the draw sequence changes the golden trace digests. | ppzxc (#512) | 2027-02-23 |
 | SpotBugs `EI_EXPOSE_REP2` | `ControlledPassage(Passage)` in NIO test fixtures only. | The wrapper must retain the exact active passage it delegates to; copying a transport resource would change its identity and behavior. | ppzxc (#512) | 2027-02-23 |
 | SpotBugs `EI_EXPOSE_REP` | `InMemoryPassage.Pair.first()` only. | Tests must operate on the first mutable endpoint of the connected in-memory pair. | ppzxc (#512) | 2027-02-23 |
 | SpotBugs `EI_EXPOSE_REP` | `InMemoryPassage.Pair.second()` only. | Tests must operate on the second mutable endpoint of the connected in-memory pair. | ppzxc (#512) | 2027-02-23 |
+| SpotBugs `UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR` | Seven JMH fields in six benchmark classes; eight report findings. | JMH initializes benchmark state from `@Setup` before use; SpotBugs checks constructors only. | User approval in #512 conversation | 2027-02-23 |
 | SpotBugs `SF_SWITCH_FALLTHROUGH` | `TlsOutputDriver.handshakeClient` and `TlsProbe.drive` only. | SpotBugs 4.10.5 reports fall-through although every handshake status branch ends with `break` and the default throws; the source control flow has no fall-through. | ppzxc (#512) | 2027-02-23 |
 | PMD `AtLeastOneConstructor` | The 10 public JMH benchmark classes: `DeadlineExpiryBenchmark`, `OutboxBenchmark`, `ReceiveBigFrameBenchmark`, `ReceiveManySmallFramesBenchmark`, `ReceivePingBenchmark`, `ReceiveRequestFramesBenchmark`, `RespondBenchmark`, `ResponseConsumeBenchmark`, `TicketLookupBenchmark`, and `WriteCompletionBenchmark`. | JMH uses each valid implicit public no-arg constructor; adding explicit empty constructors triggers `UncommentedEmptyConstructor` and provides no behavior. | ppzxc (#512) | 2027-02-23 |
+| PMD `AtLeastOneConstructor` | `test` and `testFixtures` source sets only. | JUnit test classes and reusable test fixtures use the implicit no-arg constructor; adding explicit empty constructors conflicts with `UnnecessaryConstructor` and `UncommentedEmptyConstructor`. All other PMD rules remain enabled. | ppzxc (#512 conversation) | 2027-02-23 |
+| PMD `LongVariable` | `HelloParams.MAX_CONCURRENT_STREAMS_ID`, `DEFAULT_MAX_FRAME_SIZE`, `DEFAULT_MAX_CONCURRENT_STREAMS`, `MAX_FRAME_SIZE_UPPER_LIMIT`; `EndpointConfig.DEFAULT_FRAME_SIZE`; `Frames.AUTH_PARAM_CREDENTIAL_LIFETIME`; `Status.RESOURCE_EXHAUSTED` and `FAILED_PRECONDITION`; `Event.Kind.AUTHENTICATION_REQUIRED`; `OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER` and `NUMBERED_UNWRITTEN`. | These names preserve HELLO/status vocabulary, protocol event meaning, lifecycle states, parameter IDs, size limits, or frame-size meaning. Shortening them weakens the mapping to protocol terms or diagnostics. | ppzxc (#512) | 2027-02-23 |
+| PMD `OnlyOneReturn` | `ConnectAttemptState.cancel`, `StrandServerChannel.doReadMessages`, `StrandVersion.codeSourceOf`, `StrandVersion.versionOf`, `LoadCli.execute`, and `LoadCli.table` only. | Cancellation and socket reads preserve lock and ownership; version lookup treats unavailable metadata as absent; CLI exits preserve error codes and validation boundaries. | ppzxc (#512) | 2027-02-23 |
+| PMD `LocalVariableDeclarationShouldBeAtStartOfBlock` | Excluded globally; Error Prone `InitializeInline` stays enabled across all managed Java source sets. | User chose inline initialization. This fits the existing `final` and explicit-type policies and removes the conflict with block-leading declarations. | ppzxc (#512 conversation) | 2027-02-23 |
+| PMD `CloseResource` | `TcpPassageContractTest.create`, `createBlockable`, and `TlsPassageTest.openPair` only. | These methods transfer loopback channels to passage objects; the shared contract or `@AfterEach` closes the owning passages. | ppzxc (#512) | 2027-02-23 |
+| PMD `CloseResource` | `ConnectionEngineAttemptTest.silentPeerConnection`, `EngineRig.EngineRig`, `CoalescingPeer.close`, `RealRig.PausableRelay.acceptLoop` and `resetConnections`. | Passage/socket ownership transfers to the connection or relay cleanup path, which closes the resources. | ppzxc (#512) | 2027-02-23 |
+| PMD `CloseResource` | Executor locals in five `SerialExecutorTest` methods, `NioStrandBuilderTest.anExecutorThatRejectsEvenTheProbeTaskIsRejected`, and `NioStrandShutdownTest.resourcesTerminatedDoesNotWaitForABlockingShutdownCallback`. | Java 8 does not expose `ExecutorService.close`; each test shuts the executor down in `finally`, before passing it to the test, or through teardown. | ppzxc (#512) | 2027-02-23 |
+| PMD `CloseResource` | `NioStrandServer.listen` and `PartialWriteObservation.cancelAfterPartialWrite` only. | The listener takes ownership of its channel after registration; the partial-write helper closes connections and its executor in `finally`. | ppzxc (#512) | 2027-02-23 |
+| PMD `UseTryWithResources` | `RealRig.PausableRelay.pump` only. | Closing the streams before checking the read exception changes socket state and can hide the transport failure; the `finally` block closes both sockets after the check. | ppzxc (#512) | 2027-02-23 |
+| PMD `UnnecessaryModifier` | TWR test classes `TcpPassageTest`, `TcpPassageBranchTest`, `TcpPassageWriteBytesTest`, `TlsPassageEdgeTest`, `TlsPassageTest`, `NioSaturationTest`, `PreparationBytesAndIncomingStateTest`, and `PassageContract`; method-scoped NIO exceptions on `OwnerShutdownBranchTest` (two methods) and `InMemoryPassageContractTest.deliveriesHeldBackAreNotReadUntilReleasedTogether`. | Java makes try-with-resources variables implicitly final; the project still requires explicit `final` on locals. | ppzxc (#512) | 2027-02-23 |
+| SpotBugs `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` | `ControlledPassage.holdWakeups` and `InMemoryPassage.await` only. | The loops recheck their condition predicates and monotonic deadlines under lock; using the timed-wait result could return before newly readable data is observed. | ppzxc (#512) | 2027-02-23 |
+| Java compiler warning `try` | `TcpPassageTest.closingWhileAWriteIsBlockedEndsTheWriteWithAnIoError`, `TcpPassageTest.closingWhileAwaitingEndsTheAwaitWithAnIoError`, `TlsPassageEdgeTest.wakeupShutdownOutputAndCloseReachTheTransport`, `TcpPassageWriteBytesTest.failsOnAClosedPassage`, and `PassageContract.closingEndsAnAwaitForWritabilityWithAnIoError`. | Each test explicitly closes a resource before scope exit to verify or trigger the expected behavior. | ppzxc (#512) | 2027-02-23 |
+| PMD `UseVarargs` | `ConnectionEngineFailureTest.connectionWith` only. | The one-element array is an output holder, not a collection of optional arguments. | ppzxc (#512) | 2027-02-23 |
+| PMD `SignatureDeclareThrowsException` | `ConnectionHandlerFactory.create`, `CredentialVerifier.verify`, and `RequestHandler.handle` only. | These callbacks must admit arbitrary checked application/provider failures so the engine can convert them into preparation, authentication, and request failures. | ppzxc (#512) | 2027-02-23 |
 | PMD `TooManyMethods` | `BenchSupport` only. | Its package-private helpers share the benchmark endpoint/frame setup boundary; splitting them adds indirection without reducing complexity. | ppzxc (#512) | 2027-02-23 |
-| PMD `LocalVariableDeclarationShouldBeAtStartOfBlock` | `TicketLookupBenchmark.prepare`, `prepareEndpoint`, `verifyState`, and `cancelAndRecharge` only. | Inline final locals satisfy `InitializeInline`; exact method scopes keep the PMD rule enabled elsewhere. | ppzxc (#512) | 2027-02-23 |
-| Error Prone `InitializeInline` | `BenchSupport.establish`, `receive`, `drainMessages`, `receivedStreamIds`, `establishWithPendingRequests`; `DeadlineExpiryBenchmark.Background.build`, `Background.requireNoEvents`, `ForExpire.expireRequests`; `OutboxBenchmark.prepare`; `ReceiveBigFrameBenchmark.setup`; `ReceiveManySmallFramesBenchmark.setup`; `ReceivePingBenchmark.prepare`; `ReceiveRequestFramesBenchmark.prepareFrames`; `ResponseConsumeBenchmark.prepare`; `TicketLookupBenchmark.prepareEndpoint`, `verifyState`, `expectedState`; `WriteCompletionBenchmark.prepare`, `writeBatchAndCancel`. | PMD requires block-leading declarations before later branch/setup assignments; inline initialization would conflict with the enforced PMD layout or duplicate endpoint/setup work. The rule stays enabled for every other method. | ppzxc (#512) | 2027-02-23 |
 | PMD `AvoidDuplicateLiterals` | Skip string literals inside annotations; retain the rule for Java code. | Repeated `@SuppressFBWarnings` and `@PolicyException` metadata must match exactly. A regression test confirms repeated code literals still report. | ppzxc (#512) | 2027-02-23 |
 
 PMD `CommentRequired` remains enabled for public/protected methods only. The PMD rule cannot express visibility-limited requirements for classes, fields, and enums; those are handled by the existing `PublicApiJavadocRule` for published sources. Package-private methods are left ignored by PMD. The existing custom comment rule still rejects package-private Javadocs and ordinary comments.
@@ -177,6 +337,7 @@ PMD `CommentRequired` remains enabled for public/protected methods only. The PMD
 
 - Kept both PMD final rules enabled. The Error Prone `UnnecessaryFinal` and `Var` advice is disabled because both reject explicit final modifiers; their initial counts remain in the captured TSVs.
 - Excluded PMD `CommentDefaultAccessModifier`; the custom `AllowedJavaCommentsRule` remains enabled. A focused test verifies package-private Javadocs still fail.
+- Excluded only PMD `AtLeastOneConstructor` from `test` and `testFixtures` source sets. A TestKit regression confirms main retains the rule and all other test rules still report.
 - Configured PMD `AvoidDuplicateLiterals.skipAnnotations` so repeated suppression and exception metadata does not trigger duplicate-literal warnings. Its regression test confirms duplicate literals in Java code still report.
 - Configured `CommentRequired` for public/protected methods and retained the existing `PublicApiJavadocRule` for published API declarations.
 - Fixed the reproduced SpotBugs null-path finding in `HandlerFailureLogSupport`: unqualified `log(...)` calls have no qualifier, so the shared PMD rule helper now skips them before reading source text. The regression test verifies PMD reports no processing errors.
@@ -198,7 +359,7 @@ PMD `CommentRequired` remains enabled for public/protected methods only. The PMD
 - Replaced the single-use `Random` that filled the NIO TLS 100,000-byte payload with a fixed nonuniform byte pattern. The test still compares the complete echoed payload. NIO test SpotBugs fell from 125 findings to 124 and now has zero P1 findings.
 - Added public/protected `///` Javadocs required by `PublicApiJavadocRule`; a TestKit regression confirms they pass while package-private Markdown Javadocs fail. `checkJavaComments` and `checkPolicyExceptions` pass after refreshing only the exact legacy suppression-baseline locations shifted by these comments.
 - In NIO test fixtures, `TestMessages.firstMessage()` now checks the nullable initial output with an explicit path-specific message. `TestTls` now lazily initializes its three contexts through a JVM-safe nested holder, removing the lazy-init and static-monitor findings without changing the shared-context behavior.
-- Cleared the remaining JMH PMD diagnostics while keeping both final rules enabled. The only rule exceptions are the 10 implicit JMH constructors, cohesive `BenchSupport`, and exact `TicketLookupBenchmark` methods listed above. Method-level `InitializeInline` exceptions are limited to declaration-first setup and branch-assignment methods; no checker was disabled globally.
+- Earlier in the work, cleared JMH PMD diagnostics with narrow method exceptions and temporary `InitializeInline` suppressions. The later project-wide decision is recorded in the current inventory above: PMD's conflicting local-declaration rule is excluded, Error Prone stays active, and those suppressions and policy records are removed.
 
 Focused verification after merging the current `ppzxc/spec-508` integration (including #514/#515) passed for the affected modules. The forced fresh NIO pass used `./gradlew :strand-nio:test --tests 'io.github.ppzxc.strand.nio.NioStrandUsageTest.incomingRequestExposesTypeExtensionsBodyConnectionAndEnded' :strand-nio:spotbugsMain :strand-nio:verifyPmdReports --rerun-tasks --no-build-cache --console=plain`; it reported 1,657 PMD findings in `main`, 5,129 in `test`, and 630 in `testFixtures`. For max-frame validation, core/Netty/NIO tests, main SpotBugs reports, and PMD report gates passed; the refreshed SpotBugs reports had 4/35/32 bugs respectively and zero report errors. The affected `EndpointConfig.java` and both `CommonSettings.java` files each have bugCount 0. The core PMD gate reported 1,360 main, 3,106 test, and 85 testFixtures findings. A Markdown Javadoc on the internal cross-module validator is recognized by PMD's public-method documentation check, compiles under the Java 8 release target, and introduces no `TraditionalJavadocToMarkdown` warning. The seven initial warnings for that Error Prone checker remain in the historical TSV. For recursive TLS keystore cleanup, `./gradlew :strand-load:test --tests 'io.github.ppzxc.strand.load.LoadTlsTest' :strand-load:spotbugsMain :strand-load:verifyPmdReports --rerun-tasks --no-build-cache --console=plain` passed; its fresh load SpotBugs report had 12 findings and zero report errors, with no `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE`, and PMD reported 1,141 main and 412 test findings. The load test class uses `@NullMarked` and adds no new nullness suggestion. For the class-directory guard, `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.CoreKnowsNoUsageEnvironmentTest' :strand-core:spotbugsTest :strand-core:verifyPmdReports --no-build-cache --console=plain` passed; the refreshed core test SpotBugs report had 45 findings and zero report errors, with no `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` in the updated class. Core PMD remained at 1,360 main, 3,106 test, and 85 testFixtures findings. For ledger owner typing, `./gradlew :strand-core:test --tests 'io.github.ppzxc.strand.core.internal.OwnRequestLedgerTest' :strand-core:spotbugsMain :strand-core:verifyPmdReports --rerun-tasks --no-build-cache --console=plain` passed; the refreshed core main SpotBugs report had 3 findings and zero report errors, with no `BC_VACUOUS_INSTANCEOF`. Core PMD reported 1,359 main, 3,106 test, and 85 testFixtures findings. For weak logger retention, the focused Netty/NIO logging tests, test SpotBugs reports, and PMD report gates passed under `./gradlew :strand-netty:test ... :strand-netty:spotbugsTest :strand-netty:verifyPmdReports :strand-nio:test ... :strand-nio:spotbugsTest :strand-nio:verifyPmdReports --rerun-tasks --no-build-cache --console=plain`. Fresh SpotBugs test counts are core 45, Netty 151, and NIO 125 (zero report errors); weak logger findings are now zero. Netty/NIO PMD test counts decreased to 6,176 and 5,125. At that point, four audited P1 instances remained: three seeded model `DMI_RANDOM_USED_ONLY_ONCE` findings and one NIO TLS payload finding. The focused run recorded below resolves all four. The load, Netty, API, and build-logic focused commands and their per-class findings are recorded in the task logs under `/tmp/strand-508.1AF4SO/`.
 
@@ -254,7 +415,7 @@ The fresh `:strand-netty:compileJava --rerun-tasks --no-build-cache` log has no 
 
 ### Preparation failure cause identity
 
-The first capture reported P2 `EI_EXPOSE_REP` on both public `PreparationFailure.cause()` methods (`PreparationFailure.java:26`). Existing API tests require the cause to be the original throwable instance (`isSameAs(boom)`) and callers inspect concrete failure types; wrapping or copying it would change the contract and lose subtype identity. Both accessors use method-scoped Java `@SuppressWarnings("EI_EXPOSE_REP")` paired with the exact `@PolicyException` approval. `gradle/spotbugs-exclude-filter.xml` excludes only that rule on those two exact methods; its TestKit regression confirms the matching accessor is filtered and an unfiltered control finding remains. This avoids emitting the CLASS-retained SpotBugs annotation into consumer-facing API classfiles. Each policy record has `approvedBy = "ppzxc (#512)"` and `reviewBy = "2027-02-23"`; no class-wide suppression was added.
+The first capture reported P2 `EI_EXPOSE_REP` on both public `PreparationFailure.cause()` methods (`PreparationFailure.java:26`). Existing API tests require the cause to be the original throwable instance (`isSameAs(boom)`) and callers inspect concrete failure types; wrapping or copying it would change the contract and lose subtype identity. Both accessors use method-scoped Java `@SuppressWarnings("EI_EXPOSE_REP")` paired with the exact `@PolicyException` approval. `config/spotbugs/exclude-filter.xml` excludes only that rule on those two exact methods; its TestKit regression confirms the matching accessor is filtered and an unfiltered control finding remains. This avoids emitting the CLASS-retained SpotBugs annotation into consumer-facing API classfiles. Each policy record has `approvedBy = "ppzxc (#512)"` and `reviewBy = "2027-02-23"`; no class-wide suppression was added.
 
 The Netty and NIO connect-attempt and preparation-failure tests passed, including both original-cause identity assertions. `checkPolicyExceptions`, both modules' main and test SpotBugs verifiers, PMD report verifiers, and Spotless passed. The two cause exposures disappeared; refreshed SpotBugs main counts are Netty 11 findings (4 P2) and NIO 8 (4 P2), with zero P1, errors, or missing classes. Test reports remain 151/11 P2 and 124/2 P2. PMD is unchanged at Netty 2,037 / 6,173 and NIO 1,654 / 5,123 / 630.
 
@@ -344,7 +505,7 @@ The refreshed NIO test report initially contained two P2 findings: an ignored ti
 
 The refreshed NIO test-fixture report first had 15 findings (8 P2, 7 P3). `TestMessages.firstMessage()` dereferenced nullable `Endpoint.nextOutput()`; the helper now checks it with the message `fresh client emits its connection preface`. `TestTls` had lazy-static initialization and static-monitor findings on three accessors. Replacing mutable static fields and synchronized accessors with a nested lazy holder uses JVM class-initialization safety and returns the same shared contexts; its broad `throws Exception` finding is gone as well.
 
-The remaining P2 reports were intentional mutable-resource sharing: the `ControlledPassage` constructor must retain the exact live transport, and `InMemoryPassage.Pair.first()` / `second()` must return the connected mutable endpoints to test callers. Each has a declaration-scoped source-retained `@SuppressWarnings` paired with a same-rule `@PolicyException` and an exact entry in `gradle/spotbugs-exclude-filter.xml`. This avoids a SpotBugs annotation reference in fixture class files; the filter controls remain in `SpotBugsCheckTest`.
+The remaining P2 reports were intentional mutable-resource sharing: the `ControlledPassage` constructor must retain the exact live transport, and `InMemoryPassage.Pair.first()` / `second()` must return the connected mutable endpoints to test callers. Each has a declaration-scoped source-retained `@SuppressWarnings` paired with a same-rule `@PolicyException` and an exact entry in `config/spotbugs/exclude-filter.xml`. This avoids a SpotBugs annotation reference in fixture class files; the filter controls remain in `SpotBugsCheckTest`.
 
 `checkPolicyExceptions`, `:strand-nio:verifyDependencies`, the TLS tests, SpotBugs test-fixture report gate, PMD report gate, and Spotless passed under `./gradlew checkPolicyExceptions :strand-nio:verifyDependencies :strand-nio:spotbugsTestFixtures :strand-nio:verifySpotBugsTestFixtures :strand-nio:pmdTestFixtures :strand-nio:verifyPmdReports :strand-nio:test --tests '*Tls*' spotlessCheck --console=plain --no-parallel --no-build-cache`. The report now has 6 findings, all P3 `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION`, with 0 errors and 0 missing classes. The P2 count fell from 3 after the null-path and holder changes to 0 after the exact sharing exceptions; test-fixture PMD fell from 416 to 406.
 
@@ -414,3 +575,118 @@ The custom comment gate already enforces the public API Javadoc scope and reject
 Removed Java 9 `Set.of` calls from `HandlerFailureLogSupport` and `NullnessImportRule`, using direct set membership and Guava's immutable set factory respectively. Replaced `String.isBlank()` in `AllowedJavaCommentsRule` with the Java 8 `chars().allMatch(Character::isWhitespace)` check and added coverage for a license notice preceded by whitespace. Marked the custom rules and tests null-marked, added allowed Markdown Javadocs to public rule classes, and annotated nullable helper results. The policy and comment rule tests continue to cover accepted, rejected, and package-private cases.
 
 The focused rule tests, `checkPolicyExceptions`, `checkJavaComments`, Spotless, build-logic SpotBugs verifiers, and PMD report completeness gate passed. Forced `:build-logic:compileJava` and `:build-logic:compileTestJava` then completed with zero Error Prone warnings. Current focused reports have PMD 118 main / 60 test with zero `CommentRequired` findings, and SpotBugs 0 main / 0 test with zero errors or missing classes. The exact refreshed build-logic PMD rows replace the prior build-logic rows in [the current PMD TSV](issue-512-pmd-current.tsv); build-logic Error Prone and SpotBugs rows are now empty in their current TSVs. The other modules and all four consumers still need a fresh full acceptance rerun after this shared PMD configuration change.
+
+### NIO focused refresh after passage cleanup
+
+The fresh NIO PMD reports contain 336 `main`, 862 `test`, and 63 `testFixtures` findings. Required-final rules, `AvoidUsingVolatile`, `AvoidLiteralsInIfCondition`, `AvoidDuplicateLiterals`, `AvoidUsingHardCodedIP`, `UseShortArrayInitializer`, `UseTryWithResources`, `CloseResource`, `UnnecessaryWarningSuppression`, `UncommentedEmptyMethodBody`, and `UnusedAssignment` are zero in all NIO source sets. The largest remaining groups are `LawOfDemeter` (183 main / 410 test / 1 testFixtures), `UnitTestContainsTooManyAsserts` (270 test), `DoNotUseThreads` (1 main / 98 test / 14 testFixtures), and `OnlyOneReturn` (69 main / 6 test / 14 testFixtures). The only `LoosePackageCoupling` finding was the `PassageWrapped` import; its class-scoped exception and the six internal imports in production classes `ConnectionParams` and `PreparationBytes` are now verified by fresh reports. `NioStrandPreparationFailureTest` now uses `AppFixture` for its stranger TLS context, removing its direct internal import. Exact current rows replace the NIO entries in [the current PMD TSV](issue-512-pmd-current.tsv); the other modules retain their latest available focused reports.
+
+SpotBugs now has zero findings, report errors, and missing classes in all NIO source sets. Error Prone compilation reports zero NIO checker warnings in `main`, `testFixtures`, and `test`. The test-fixture SpotBugs warnings were reviewed: `ControlledPassage.recordRead` acquires and releases its lock on every path after moving lock acquisition outside the branch; `awaitBlockedWrites` now returns false when the timed wait expires. Method-scoped exceptions remain only where timed-wait return values are polling hints and predicate/deadline checks decide correctness.
+
+The latest NIO validation passed: 416 tests, 0 failures, 0 errors, 1 skipped; test-source compilation also passed for `strand-integration-test`, `strand-examples`, and `strand-netty`. Current PMD reports contain 343 `main`, 865 `test`, and 59 `testFixtures` findings (1,267 total). The largest groups are `LawOfDemeter` (183 main / 410 test / 1 testFixtures), `UnitTestContainsTooManyAsserts` (270 test), `DoNotUseThreads` (1 main / 98 test / 14 testFixtures), and `OnlyOneReturn` (66 main / 6 test / 14 testFixtures). The only `LoosePackageCoupling` finding is the `PassageWrapped` import; class-scoped exceptions cover the six internal imports in `ConnectionParams` and `PreparationBytes`. SpotBugs has zero findings, errors, or missing classes. `checkPolicyExceptions` and Spotless passed. Error Prone still emits warnings in upstream and consumer modules, so the full #512 zero-warning acceptance remains open. The forced rerun used `./gradlew :strand-nio:test :strand-integration-test:compileTestJava :strand-examples:compileTestJava :strand-netty:compileTestJava :strand-nio:pmdMain :strand-nio:pmdTestFixtures :strand-nio:pmdTest :strand-nio:spotbugsMain :strand-nio:spotbugsTestFixtures :strand-nio:spotbugsTest checkPolicyExceptions spotlessJavaCheck --rerun-tasks --no-build-cache --console=plain --no-parallel`.
+
+The approved `PassageWrapped` exception applies only to the shared NIO test fixture that exposes the internal passage wrapper to consumer-module tests. `:strand-nio:pmdTestFixtures`, root `checkPolicyExceptions`, and `:strand-nio:spotlessJavaCheck` passed. The fixture PMD count fell from 60 to 59; the latest NIO PMD total is 1,267 (343 main / 865 test / 59 testFixtures), with no remaining NIO `LoosePackageCoupling` finding. The current PMD TSV omits the suppressed import row. Error Prone warnings in upstream and consumer modules still keep full #512 acceptance open.
+
+### Integration-test SpotBugs cleanup
+
+`TlsProbe` and `TlsFixture` relied on casts from generic socket factory and channel types. Added runtime type checks before those casts, including cleanup if an SSL factory returns a non-SSL socket. Removed the unread `Rig.tls` field, made callback holders static, and replaced `Peer.log` synchronization with `CopyOnWriteArrayList`. The latest integration-test SpotBugs report has 59 findings, down from 69; cast, unread-field, unsafe synchronization, and non-static inner-class findings are gone. The report has zero errors or missing classes.
+
+`TlsBoundaryTest` and `CoreTlsDeliveryTest` passed (6 and 10 cases); `MultiClientIntegrationTest` and `TransportFailureIntegrationTest` passed (4 each); `SaturationCrossFlowTest` and `TlsSaturationCrossFlowTest` passed (12 and 2); `CredentialCloseTest` and `ExecutorStallTest` passed (40 and 6). Every case passed. The SpotBugs, PMD, report-completeness, and Spotless tasks passed. SpotBugs still reports 41 broad exception declarations and 17 anonymous inner classes in this source set; PMD reports 1,796 findings. The JMH source set retains eight `UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR` findings because SpotBugs does not model JMH `@Setup` lifecycle. The latest integration-test rows replace older rows in [the current SpotBugs TSV](issue-512-spotbugs-current.tsv), [the current PMD TSV](issue-512-pmd-current.tsv), and [the current Error Prone TSV](issue-512-error-prone-current.tsv); full #512 acceptance remains open.
+
+### Build-logic refresh — 2026-12-01
+
+The focused rule tests, `:build-logic:pmdMain`, `:build-logic:pmdTest`, and `:build-logic:spotlessJavaCheck` passed. Build-logic test PMD is now zero; main PMD is nine: seven `AtLeastOneConstructor` and two `LooseCoupling`. Refactored the custom rules to remove `OnlyOneReturn` and complexity warnings, and narrowed date parsing to `DateTimeParseException`. The current PMD TSV contains all 4,675 findings from the 21 available reports.
+
+The seven main-source `AtLeastOneConstructor` findings are custom PMD rules that rely on a public implicit constructor. A trial on `AllowedJavaCommentsRule` showed that an explicit public constructor removes that finding but triggers `UnnecessaryConstructor`. Declaring `NullnessImportRule`'s immutable set as `Set` triggers two Error Prone warnings; ArchUnit's `ArchRule.check` also requires `JavaClasses`. Narrow secondary-rule exceptions for these exact locations await the user's decision. The test-only `AtLeastOneConstructor` exclusion remains active.
+
+
+### Test constructor rule decision — 2026-12-01
+
+Excluded only PMD `AtLeastOneConstructor` from `test` and `testFixtures`; TestKit verifies main keeps the rule and other test rules remain active. Removed stale rule suppressions and matching policy exceptions from 45 NIO test files. The refreshed NIO test report has 449 findings and zero constructor-rule findings. The current PMD TSV contains 4,675 findings from all 21 reports.
+
+### API test SpotBugs finding — 2026-12-01
+
+The full SpotBugs refresh exposed `RV_EXCEPTION_NOT_THROWN` in `ShutdownDeadlineExceededExceptionTest`: the test constructed the exception inline inside AssertJ's throwable capture, so SpotBugs treated the newly created exception as discarded. The assertion now calls a helper that returns the exception, and checks the expected `IllegalArgumentException` with `assertThatThrownBy`. `:strand-api:test`, `:strand-api:pmdTest`, `:strand-api:spotbugsTest`, and `:strand-api:spotlessJavaCheck` passed; SpotBugs is back to zero findings across all 21 reports.
+
+
+### Load role volatile state — 2026-12-01
+
+Replaced `LoadGenRole` volatile sampling, phase, and measurement-window fields with `AtomicBoolean`, `AtomicInteger`, and `AtomicLong`. This preserves volatile read/write visibility while clearing four `AvoidUsingVolatile` findings. `:strand-load:test`, `pmdMain`, `pmdTest`, SpotBugs, `checkPolicyExceptions`, and Spotless passed. The main PMD report fell from 195 to 191; the current inventory contains 4,675 findings across 21 reports.
+
+
+### Shared test-state atomics — 2026-12-01
+
+Replaced shared volatile flags and references with atomic types in NIO load state, integration-test utilities, and Netty test fixtures. Their individual read/write visibility is preserved; no PMD suppressions were added. `:strand-load:test`, the full `:strand-integration-test:test` suite, and forced `:strand-netty:test --rerun-tasks` passed. Refreshed reports removed 17 `AvoidUsingVolatile` findings; PMD now has 4,675 findings across 21 reports and SpotBugs has zero findings or analysis errors across 21 reports.
+
+
+### Remaining Netty test atomics — 2026-12-01
+
+Changed five Netty test-fixture flags/references from `volatile` to atomics. Forced `:strand-netty:test`, `:strand-netty:pmdTest`, and `:strand-netty:spotbugsTest` passed; PMD test findings fell to 1,110. The 21-report inventory then had 4,675 PMD findings and zero SpotBugs findings.
+
+Replaced the 12 Netty production `volatile` fields with atomic references or flags, preserving visibility and update behavior. `:strand-netty:test`, `:strand-integration-test:test`, Netty main/test PMD and SpotBugs, `checkPolicyExceptions`, and `spotlessJavaCheck` passed. Netty main findings fell from 511 to 499; that 21-report inventory had 4,663 PMD findings and zero SpotBugs findings or analysis errors.
+
+Removed eight stale warning suppressions and eight explicit `final` modifiers from try-with-resources declarations. Added diagnostic messages to eight architecture-test assertions, removed excess static imports from two tests, and replaced three test-helper Law of Demeter field accesses with owner methods. Focused core and integration tests passed; the full Netty suite, PMD, SpotBugs, `checkPolicyExceptions`, and Spotless passed. The latest PMD inventory has 4,632 findings; all reports contain zero Law of Demeter findings.
+
+Recorded PMD's `SignatureDeclareThrowsException` at three public Netty callback methods using the existing approval for checked callback failures; the Error Prone exceptions were already scoped there. `:strand-netty:pmdMain`, `checkPolicyExceptions`, and Spotless passed. Netty main PMD findings fell from 499 to 496; the refreshed 21-report inventory has 4,629 findings.
+
+Grouped 11 related assertion pairs in `AckWaitsTest` with JUnit `assertAll` and named checks. The focused conformance test, `:strand-conformance:pmdTest`, and Spotless passed; conformance PMD fell from 813 to 802 and the 21-report inventory has 4,618 findings.
+
+### Shutdown boundary test ordering — 2026-12-01
+
+The full integration run exposed a race in `CompletionBoundaryTest`: it awaited `shutdownResult()` but immediately inspected the separate `shutdown()` stage. `OwnerShutdown` publishes the result before dispatching completion of that stage, while `resourcesTerminated()` marks a later cleanup boundary. The test now awaits `shutdown().isDone()` before checking that deadline shutdown completed exceptionally. The focused class and full `:strand-integration-test:test` suite passed; production shutdown behavior did not change.
+
+Grouped five multi-assert checks in `EndpointTest` with JUnit `assertAll`; the focused test, PMD, and Spotless passed. Core test PMD fell from 525 to 520; the 21-report inventory now has 4,611 findings.
+
+Grouped two more independent `EndpointTest` checks with `assertAll`; the focused class, PMD, and Spotless passed. Core test PMD fell from 520 to 518; total inventory now has 4,611 findings.
+
+Replaced all 24 PMD `AvoidLiteralsInIfCondition` findings with protocol and timing constants. Core, conformance, integration-test, load, and Netty tests passed; affected PMD reports and Spotless passed. The full report inventory confirms zero findings for that rule and 220 `LongVariable` findings. Total PMD findings fell from 4,611 to 4,587.
+
+Moved all 24 `AssignmentInOperand` expressions into separate statements without changing loop bounds, read order, or sequence values. Core, conformance, integration-test, load, and Netty test suites passed with the affected PMD reports and Spotless. The refreshed 21-report inventory has zero `AssignmentInOperand` and 4,560 findings.
+
+Split the ACK deadline boundary into separate before-deadline and after-deadline tests, and grouped the close stream-state assertions. `EndpointTest`, core PMD, and Spotless passed; core test PMD fell from 514 to 512 and the inventory now has 4,558 findings.
+
+Separated the received-close checkpoint from the later connection-error case. The focused `EndpointTest`, core PMD, and Spotless passed; core test PMD fell from 512 to 511 and the inventory now has 4,557 findings.
+
+
+Changed `OwnRequestLedgerTest` reference-model storage from `TreeMap` to ticket-indexed `ArrayList` with a non-null sentinel. All 400 seeded random event sequences passed, and `UseConcurrentHashMap` is now zero in core tests. Grouped the assertions in `NioStrandReservationTest.aFirstRequestSentRightAfterConnectingIsHeldUntilTheHandlerFactoryFinishes`; its focused test, PMD, and Spotless passed, reducing NIO test PMD to 448.
+
+
+Grouped independent status and resource assertions in three more `NioStrandReservationTest` cases. All three focused cases, NIO test PMD, and Spotless passed; NIO test PMD now reports 445 findings.
+
+
+Grouped independent status and reservation assertions in four additional NIO limit tests. All four focused cases, `:strand-nio:pmdTest`, and Spotless passed. NIO test PMD now reports 441 findings.
+
+
+Grouped assertions in two NIO response-budget tests. Both focused cases, NIO test PMD, and Spotless passed. NIO test PMD now reports 439 findings.
+
+
+Grouped assertions in three NIO deadline, resolver, and listener-close tests. Focused tests, NIO test PMD, and Spotless passed. NIO test PMD now reports 436 findings.
+
+
+Grouped exception and observation-quota assertions in two NIO tests. Both focused tests, NIO test PMD, and Spotless passed. NIO test PMD now reports 434 findings.
+
+
+Grouped the invalid-status and observation-limit assertions in two more NIO tests. Both focused tests, NIO test PMD, and Spotless passed. NIO test PMD now reports 434 findings.
+
+
+Used an explicit queue timeout failure and grouped the two remaining assertions in the peer-cancellation NIO test. The focused test, NIO test PMD, and Spotless passed; NIO test PMD now reports 433 findings.
+
+
+Grouped assertions in the slow-observer and rejected-app-executor NIO tests. Both focused cases, NIO test PMD, and Spotless passed. NIO test PMD now reports 431 findings.
+
+Grouped assertions in six `NioStrandReservationTest` cases. All six focused tests, `:strand-nio:pmdTest`, and Spotless passed; NIO test PMD fell to 425 and the 21-report inventory now has 4,161 findings.
+
+Grouped the assertions in all 18 flagged `RequestOutcomeTest` cases with AssertJ `SoftAssertions`. The class tests, `:strand-nio:pmdTest`, and Spotless passed; NIO test PMD fell to 407 and the inventory now has 4,143 findings.
+
+Grouped the assertions in all 19 flagged `NettyRequestOutcomeTest` cases with AssertJ `SoftAssertions`. The class tests, `:strand-netty:pmdTest`, and Spotless passed; Netty test PMD fell to 1,061 and the inventory now has 4,124 findings.
+
+Grouped the remaining `NettyStrandReservationTest` assertions with AssertJ's `assertSoftly` callback, avoiding a new coupling finding. Moved the huge-deadline boundary case into `NettyStrandUsageTest`. Both focused classes, `:strand-netty:pmdTest`, Spotless, and the `AtLeastOneConstructor` TestKit regression passed. Netty test PMD now reports 1,038 findings; the 21-report inventory has 4,101 findings and zero analysis errors. The reservation test has no `UnitTestContainsTooManyAsserts`, `CouplingBetweenObjects`, or `LongVariable` findings. The constructor rule remains active in main and excluded only from `test` and `testFixtures`.
+
+Disabled `AtLeastOneConstructor` in the shared PMD ruleset. Ten findings would require empty constructors that trigger `UnnecessaryConstructor`; the six stateful findings would move field initialization into constructors against the selected Error Prone `InitializeInline` policy. The TestKit case confirms that `UnnecessaryConstructor` and other PMD checks remain active across main, test, and testFixtures. Removed the now-redundant test-only ruleset, refreshed all 21 PMD reports, and regenerated the current TSV. The full `verifyPmdReports` run passed with zero missing reports and configuration errors. Current PMD inventory at this point was 3,833 warnings, including 3 API and 10 JMH findings; `AtLeastOneConstructor` was zero.
+
+Removed the now-obsolete PMD constructor-warning suppressions and their policy entries from all 10 JMH benchmark classes. Kept the SpotBugs setup suppressions. `:strand-benchmark:pmdJmh`, `:strand-benchmark:verifyPmdReports`, and `:strand-benchmark:spotlessJavaCheck` pass; JMH PMD is zero. The refreshed inventory has 3,823 warnings, 3 API findings, and zero `AtLeastOneConstructor` findings.
+
+Removed the remaining `AtLeastOneConstructor` suppressions and policy entries from API and NIO main sources. `:strand-api:verifyPmdReports`, `:strand-nio:verifyPmdReports`, `:strand-nio:spotlessJavaCheck`, and `checkPolicyExceptions` pass. API PMD is zero; NIO main fell from 155 to 152. The complete current TSV has 3,817 warnings, zero constructor-rule findings, and zero report configuration errors.
+
+### 2026-12-01 Netty assertion cleanup
+
+Cleared all 192 `UnitTestContainsTooManyAsserts` findings from the Netty test report. Reworked tests to collect related AssertJ checks while retaining their existing cases; converted asynchronous callback checks to capture values and assert on the test thread. Targeted Netty tests, formatting checks, and `verifyPmdReports` passed. The refreshed Netty reports contain 487 main and 772 test findings; repository total is 3,564.

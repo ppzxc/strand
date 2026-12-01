@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.conformance;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
@@ -15,16 +16,33 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
+@SuppressWarnings("PMD.LawOfDemeter")
+@PolicyException(
+        rule = "PMD.LawOfDemeter",
+        reason =
+                "This test-only vector loader reads its private snapshot and Gson values; no Strand module boundary is crossed.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class RawVectors {
 
-    private static Snapshot snapshot;
+    private static final SnapshotHolder SNAPSHOT = new SnapshotHolder();
 
     private RawVectors() {}
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The vector index is assembled in file order inside a synchronized cache accessor.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static synchronized Map<String, JsonObject> byKey() {
         final Snapshot current = current();
         if (current.byKey == null) {
@@ -60,7 +78,7 @@ final class RawVectors {
     }
 
     static Map<String, List<String>> requirementsByKey() {
-        final Map<String, List<String>> result = new TreeMap<>();
+        final SortedMap<String, List<String>> result = new TreeMap<>();
         for (final Map.Entry<String, JsonObject> vector : byKey().entrySet()) {
             result.put(vector.getKey(), requirementsOf(vector.getValue()));
         }
@@ -89,16 +107,30 @@ final class RawVectors {
 
     private static synchronized Snapshot current() {
         final Path directory = VectorSuite.defaultDirectory();
-        if (snapshot == null || !snapshot.directory.equals(directory)) {
-            snapshot = new Snapshot(directory);
+        if (SNAPSHOT.snapshot == null || !SNAPSHOT.snapshot.directory.equals(directory)) {
+            SNAPSHOT.snapshot = new Snapshot(directory);
         }
-        return snapshot;
+        return SNAPSHOT.snapshot;
+    }
+
+    private static final class SnapshotHolder {
+        @Nullable
+        Snapshot snapshot;
     }
 
     private static final class Snapshot {
         final Path directory;
         final List<Path> files;
+
+        @SuppressWarnings("PMD.UseConcurrentHashMap")
+        @PolicyException(
+                rule = "PMD.UseConcurrentHashMap",
+                reason = "Vector cache access is serialized by RawVectors' synchronized entry points.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         final Map<Path, List<JsonObject>> vectorsByFile = new HashMap<>();
+
+        @Nullable
         Map<String, JsonObject> byKey;
 
         Snapshot(final Path directory) {

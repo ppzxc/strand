@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
@@ -14,13 +15,6 @@ import org.openjdk.jmh.annotations.TearDown;
 /// Measures request frame receive throughput across varied body sizes.
 @State(Scope.Benchmark)
 @NullMarked
-@SuppressWarnings("PMD.AtLeastOneConstructor")
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "JMH instantiates this public benchmark through its implicit public no-arg constructor; declaring one explicitly adds a rejected empty constructor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public class ReceiveRequestFramesBenchmark {
 
     private static final int REQUESTS = 1024;
@@ -32,8 +26,17 @@ public class ReceiveRequestFramesBenchmark {
     public int bodyBytes;
 
     private EndpointConfig config;
+
     private List<OutboundMessage> frames;
 
+    @SuppressFBWarnings(
+            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            justification = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.")
+    @PolicyException(
+            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            reason = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private Endpoint[] servers;
 
     int serverCount() {
@@ -42,18 +45,10 @@ public class ReceiveRequestFramesBenchmark {
 
     /// Builds request frames for the receive benchmark.
     @Setup(Level.Trial)
-    @SuppressWarnings("InitializeInline")
-    @PolicyException(
-            rule = "InitializeInline",
-            reason = "PMD requires block-leading uninitialized locals before frame setup allocates the request body.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void prepareFrames() {
-        final Endpoint client;
-        final byte[] body;
         config = EndpointConfig.defaults().maxConcurrentStreams(REQUESTS).maxFrameSize(1_048_576);
-        client = BenchSupport.establish(config)[0];
-        body = new byte[bodyBytes];
+        final Endpoint client = BenchSupport.establish(config)[0];
+        final byte[] body = new byte[bodyBytes];
         for (int i = 0; i < REQUESTS; i++) {
             client.request(BenchSupport.REQUEST_TYPE, body);
         }

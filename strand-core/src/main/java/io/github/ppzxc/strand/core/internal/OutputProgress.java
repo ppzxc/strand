@@ -1,8 +1,10 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class OutputProgress {
 
     private final Outbox outbox;
@@ -22,22 +24,32 @@ final class OutputProgress {
         this.ledger = ledger;
     }
 
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
+    @PolicyException(
+            rule = "PMD.CompareObjectsWithEquals",
+            reason = "The selected output must be the same queue node, not a value-equal node.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     @Nullable
     EndpointOutput next() {
-        if (disconnected) {
-            return null;
-        }
-        final Outbox.Node head = outbox.first();
-        if (written == 0 && selected != head) {
-            selected = head;
-            current = head == null ? null : new EndpointOutput(++nextOutputId, head.message);
+        if (!disconnected) {
+            final Outbox.Node head = outbox.first();
+            if (written == 0 && selected != head) {
+                selected = head;
+                if (head == null) {
+                    current = null;
+                } else {
+                    nextOutputId++;
+                    current = new EndpointOutput(nextOutputId, head.message);
+                }
+            }
         }
         return current;
     }
 
-    void progress(final long id, final int count, final long now) {
+    void progress(final long outputId, final int count, final long now) {
         final EndpointOutput output = next();
-        if (output == null || output.id() != id || count < 0 || count > output.length() - written) {
+        if (output == null || output.id() != outputId || count < 0 || count > output.length() - written) {
             throw new IllegalArgumentException("유효하지 않은 출력 진행");
         }
         if (count == 0) {

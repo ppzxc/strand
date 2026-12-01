@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="Strand Java JMH"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+  <description>Strand Java rules for JMH; omit only AtLeastOneConstructor because JMH instantiates benchmark classes through their implicit public no-argument constructor.</description>
+  <rule ref="pmd-java.xml">
+    <exclude name="AtLeastOneConstructor"/>
+  </rule>
+</ruleset>

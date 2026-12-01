@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestResult;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,7 +18,7 @@ class TcpExamplesTest {
     private ServerExample.Server server;
 
     @BeforeEach
-    void startServer() throws Exception {
+    void startServer() throws InterruptedException, ExecutionException, TimeoutException {
         server = ServerExample.start(0);
     }
 
@@ -32,7 +34,8 @@ class TcpExamplesTest {
     }
 
     @Test
-    void theTcpClientAndTheServerExchangeOneRequest() throws Exception {
+    void theTcpClientAndTheServerExchangeOneRequest()
+            throws InterruptedException, ExecutionException, TimeoutException {
         assertEchoed(TcpClientExample.run("localhost", server.port()));
     }
 }

@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.internal.ProgressSpace;
 import io.github.ppzxc.strand.netty.internal.TlsSizes;
 import java.util.Objects;
@@ -13,6 +14,12 @@ public final class NettyMinimumProgress {
     private NettyMinimumProgress() {}
 
     /// Derives the minimum progress space for the supplied settings.
+    @SuppressWarnings("PMD.ShortMethodName")
+    @PolicyException(
+            rule = "PMD.ShortMethodName",
+            reason = "This static factory follows the established `of` naming convention for value creation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public static MinimumProgressSpace of(
             final NettySecurity security,
             final long maxFrameSize,

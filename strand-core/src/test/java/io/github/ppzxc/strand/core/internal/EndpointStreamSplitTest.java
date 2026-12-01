@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -11,8 +12,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Supplier;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
+@SuppressWarnings("PMD.LawOfDemeter")
+@PolicyException(
+        rule = "PMD.LawOfDemeter",
+        reason = "This unit test inspects its package-private endpoint and stream fixture to verify frame splitting.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class EndpointStreamSplitTest {
 
     private static final String GOLDEN_RESOURCE = "stream-split-golden.txt";
@@ -24,8 +34,15 @@ class EndpointStreamSplitTest {
 
     private static final class Case {
         final Supplier<Endpoint> endpoint;
+
         final byte[] stream;
 
+        @SuppressWarnings("PMD.ArrayIsStoredDirectly")
+        @PolicyException(
+                rule = "PMD.ArrayIsStoredDirectly",
+                reason = "Each private fixture case owns its assembled stream, which the test only reads.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         Case(final Supplier<Endpoint> endpoint, final byte[] stream) {
             this.endpoint = endpoint;
             this.stream = stream;
@@ -44,6 +61,12 @@ class EndpointStreamSplitTest {
                 Frames.auth("ANONYMOUS", new byte[0]));
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The ordered cases map preserves stable split-test names in one test fixture.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static Map<String, Case> cases() {
         final EndpointConfig defaults = EndpointConfig.defaults();
         final EndpointConfig big = EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE);
@@ -137,7 +160,7 @@ class EndpointStreamSplitTest {
     }
 
     private static String observe(final Endpoint endpoint) {
-        final StringBuilder out = new StringBuilder();
+        final StringBuilder out = new StringBuilder(19);
         for (final Event event : Drive.drainEvents(endpoint)) {
             out.append("event ")
                     .append(event.kind())
@@ -155,22 +178,22 @@ class EndpointStreamSplitTest {
         return out.toString();
     }
 
-    private static String receivedAs(final Case c, final List<Integer> sizes, final boolean overwriteAfterEach) {
-        final Endpoint endpoint = c.endpoint.get();
-        int at = 0;
+    private static String receivedAs(final Case testCase, final List<Integer> sizes, final boolean overwriteEach) {
+        final Endpoint endpoint = testCase.endpoint.get();
+        int offset = 0;
         for (final int size : sizes) {
-            final byte[] chunk = Arrays.copyOfRange(c.stream, at, at + size);
+            final byte[] chunk = Arrays.copyOfRange(testCase.stream, offset, offset + size);
             Drive.receive(endpoint, chunk);
-            if (overwriteAfterEach) {
+            if (overwriteEach) {
                 Arrays.fill(chunk, (byte) 0xFF);
             }
-            at += size;
+            offset += size;
         }
         return observe(endpoint);
     }
 
-    private static String receivedWhole(final Case c) {
-        return receivedAs(c, Collections.singletonList(c.stream.length), false);
+    private static String receivedWhole(final Case testCase) {
+        return receivedAs(testCase, Collections.singletonList(testCase.stream.length), false);
     }
 
     private static List<Integer> oneByteEach(final int length) {
@@ -215,22 +238,26 @@ class EndpointStreamSplitTest {
         return points;
     }
 
-    private static void assertSplitInvariant(final Case c) {
-        final String whole = receivedWhole(c);
-        final int length = c.stream.length;
+    private static void assertSplitInvariant(final Case testCase) {
+        final String whole = receivedWhole(testCase);
+        final int length = testCase.stream.length;
         for (final int point : splitPoints(length)) {
-            assertThat(receivedAs(c, Arrays.asList(point, length - point), false))
+            assertThat(receivedAs(testCase, Arrays.asList(point, length - point), false))
                     .as("둘로 나눈 지점 %d", point)
                     .isEqualTo(whole);
         }
         if (length <= EXHAUSTIVE_LIMIT) {
-            assertThat(receivedAs(c, oneByteEach(length), false)).as("1바이트씩").isEqualTo(whole);
+            assertThat(receivedAs(testCase, oneByteEach(length), false))
+                    .as("1바이트씩")
+                    .isEqualTo(whole);
         }
         final int maxPiece = length <= EXHAUSTIVE_LIMIT ? 700 : 5000;
         for (long seed = 1; seed <= 20; seed++) {
             final List<Integer> sizes = randomSizes(length, seed, maxPiece);
-            assertThat(receivedAs(c, sizes, false)).as("무작위 조각 시드 %d", seed).isEqualTo(whole);
-            assertThat(receivedAs(c, sizes, true))
+            assertThat(receivedAs(testCase, sizes, false))
+                    .as("무작위 조각 시드 %d", seed)
+                    .isEqualTo(whole);
+            assertThat(receivedAs(testCase, sizes, true))
                     .as("조각마다 호출자 배열을 덮어써도, 시드 %d", seed)
                     .isEqualTo(whole);
         }
@@ -249,8 +276,9 @@ class EndpointStreamSplitTest {
 
     @Test
     void casesReachTheirBranches() {
+        final SoftAssertions softly = new SoftAssertions();
         final Map<String, Case> cases = cases();
-        assertThat(receivedWhole(cases.get("valid-server")))
+        softly.assertThat(receivedWhole(cases.get("valid-server")))
                 .contains("event REQUEST_RECEIVED 1 ")
                 .contains("event REQUEST_RECEIVED 5 ");
         for (final String closing : new String[] {
@@ -262,13 +290,14 @@ class EndpointStreamSplitTest {
             "first-frame-not-hello",
             "first-frame-tiny-length"
         }) {
-            assertThat(receivedWhole(cases.get(closing))).as(closing).contains("event CLOSED");
+            softly.assertThat(receivedWhole(cases.get(closing))).as(closing).contains("event CLOSED");
         }
-        assertThat(receivedWhole(cases.get("client-role"))).contains("event REQUEST_RECEIVED 2 ");
-        assertThat(receivedWhole(cases.get("big-frame-then-small")))
+        softly.assertThat(receivedWhole(cases.get("client-role"))).contains("event REQUEST_RECEIVED 2 ");
+        softly.assertThat(receivedWhole(cases.get("big-frame-then-small")))
                 .contains("event REQUEST_RECEIVED 1 ")
                 .contains("event REQUEST_RECEIVED 3 ")
                 .contains("event REQUEST_RECEIVED 5 ");
+        softly.assertAll();
     }
 
     @Test

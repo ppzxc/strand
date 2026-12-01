@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -15,13 +14,6 @@ import org.openjdk.jmh.infra.Blackhole;
 /// Benchmarks request state lookup and cancellation.
 @State(Scope.Benchmark)
 @NullMarked
-@SuppressWarnings("PMD.AtLeastOneConstructor")
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "JMH instantiates this public benchmark through its implicit public no-arg constructor; declaring one explicitly adds a rejected empty constructor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public class TicketLookupBenchmark {
 
     static final int LOOKUPS = 1000;
@@ -58,12 +50,6 @@ public class TicketLookupBenchmark {
 
     /// Prepares the selected request state and ticket pattern.
     @Setup(Level.Trial)
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Inline final setup values satisfy Error Prone InitializeInline and remain at method entry.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void prepare() {
         final EndpointConfig config = EndpointConfig.defaults().maxConcurrentStreams(pending);
         final @Nullable Endpoint peer = prepareEndpoint(config);
@@ -83,19 +69,6 @@ public class TicketLookupBenchmark {
         }
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "InitializeInline"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Java 8 conditional setup needs branch assignment; the alternative inline forms duplicate endpoint establishment or lose nullness.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "InitializeInline",
-            reason =
-                    "Java 8 conditional setup assigns the final peer on mutually exclusive branches; an inline value would duplicate endpoint establishment or lose nullness.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private @Nullable Endpoint prepareEndpoint(final EndpointConfig config) {
         final @Nullable Endpoint peer;
         if (kind == Kind.UNNUMBERED) {
@@ -109,13 +82,6 @@ public class TicketLookupBenchmark {
         return peer;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Inline final request-state values avoid Error Prone InitializeInline and are the first statements in this method.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void verifyState(final long ticket) {
         final OwnRequestLedger.RequestState expected = expectedState(kind);
         final OwnRequestLedger.RequestState actual = endpoint.requestState(ticket);
@@ -124,13 +90,6 @@ public class TicketLookupBenchmark {
         }
     }
 
-    @SuppressWarnings("InitializeInline")
-    @PolicyException(
-            rule = "InitializeInline",
-            reason =
-                    "Java 8 enum switch keeps state selection exhaustive; PMD requires the final result declaration before its branches.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static OwnRequestLedger.RequestState expectedState(final Kind kind) {
         final OwnRequestLedger.RequestState expected;
         switch (kind) {
@@ -170,13 +129,6 @@ public class TicketLookupBenchmark {
 
     /// Measures cancelling and replacing pending requests.
     @Benchmark
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Inline final loop and branch values avoid Error Prone InitializeInline and start their local blocks.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void cancelAndRecharge() {
         for (int lookupIndex = 0; lookupIndex < LOOKUPS; lookupIndex++) {
             final int position = position(lookupIndex);

@@ -10,10 +10,15 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.internal.ProgressSpace;
-import io.github.ppzxc.strand.netty.internal.TestTls;
+import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
 import java.time.Duration;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeoutException;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -22,6 +27,16 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 class NettyStrandBuilderTest {
+
+    private static final String ACK_TIMEOUT_KEY = "ackTimeout";
+    private static final Resource[] PROGRESS = {
+        Resource.FRAME_ASSEMBLY_BYTES,
+        Resource.CONTROL_OUTPUT_BYTES,
+        Resource.RESULT_EVENT_BYTES,
+        Resource.TLS_PLAINTEXT_BYTES,
+        Resource.TLS_CIPHERTEXT_BYTES,
+        Resource.TLS_CONTROL_BYTES
+    };
 
     private ExecutorService executor;
     private AppFixture fixture;
@@ -42,7 +57,7 @@ class NettyStrandBuilderTest {
         return NettyStrandClient.builder()
                 .eventLoopGroup(fixture.group)
                 .executor(executor)
-                .resourceLimits(fixture.limits)
+                .resourceLimits(fixture.resourceLimits)
                 .preparationDeadline(Duration.ofSeconds(1))
                 .shutdownGrace(Duration.ofMillis(500))
                 .shutdownDeadline(Duration.ofSeconds(2))
@@ -51,16 +66,22 @@ class NettyStrandBuilderTest {
 
     @Test
     void aClientWithEveryRequiredSettingBuildsAndWritesTheDocumentedDefaults() {
+        final SoftAssertions softly = new SoftAssertions();
+
         final NettyStrandClient client = complete().build();
 
-        assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).limit()).isEqualTo(4);
-        assertThat(CommonSettings.DEFAULT_WRITE_QUEUE_BYTES).isEqualTo(64L * 1024 * 1024);
-        assertThat(CommonSettings.DEFAULT_CLOSE_FINISH_DEADLINE).isEqualTo(Duration.ofSeconds(5));
+        softly.assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).limit())
+                .isEqualTo(4);
+        softly.assertThat(CommonSettings.QUEUE_DEFAULT).isEqualTo(64L * 1024 * 1024);
+        softly.assertThat(CommonSettings.FINISH_DEFAULT).isEqualTo(Duration.ofSeconds(5));
+        softly.assertAll();
     }
 
     @Test
     void everyMissingRequiredSettingIsListedTogether() {
-        assertThatThrownBy(() -> NettyStrandClient.builder().build())
+        final SoftAssertions softly = new SoftAssertions();
+
+        softly.assertThatThrownBy(() -> NettyStrandClient.builder().build())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("eventLoopGroup")
                 .hasMessageContaining("executor")
@@ -69,83 +90,108 @@ class NettyStrandBuilderTest {
                 .hasMessageContaining("shutdownGrace")
                 .hasMessageContaining("shutdownDeadline")
                 .hasMessageContaining("security");
-        assertThatThrownBy(() -> NettyStrandServer.builder().build())
+        softly.assertThatThrownBy(() -> NettyStrandServer.builder().build())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("authenticate")
                 .hasMessageContaining("handler 또는 handlerFactory");
+        softly.assertAll();
     }
 
     @Test
     void preparationDeadlineMustBePositiveAndFinite() {
-        assertThatThrownBy(() -> complete().preparationDeadline(Duration.ZERO).build())
+        final SoftAssertions softly = new SoftAssertions();
+
+        softly.assertThatThrownBy(
+                        () -> complete().preparationDeadline(Duration.ZERO).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("preparationDeadline");
-        assertThatThrownBy(() ->
+        softly.assertThatThrownBy(() ->
                         complete().preparationDeadline(Duration.ofMillis(-1)).build())
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> complete()
+        softly.assertThatThrownBy(() -> complete()
                         .preparationDeadline(Duration.ofSeconds(Long.MAX_VALUE / 2))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("너무 크다");
+        softly.assertAll();
     }
 
     @Test
     void shutdownGraceIsNonNegativeAndTheShutdownDeadlineIsPositiveAndLargerThanGrace() {
+        final SoftAssertions softly = new SoftAssertions();
+
         complete().shutdownGrace(Duration.ZERO).build();
-        assertThatThrownBy(() -> complete().shutdownGrace(Duration.ofMillis(-1)).build())
+        softly.assertThatThrownBy(
+                        () -> complete().shutdownGrace(Duration.ofMillis(-1)).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("shutdownGrace");
-        assertThatThrownBy(() -> complete().shutdownDeadline(Duration.ZERO).build())
+        softly.assertThatThrownBy(
+                        () -> complete().shutdownDeadline(Duration.ZERO).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("shutdownDeadline");
-        assertThatThrownBy(() -> complete()
+        softly.assertThatThrownBy(() -> complete()
                         .shutdownGrace(Duration.ofSeconds(2))
                         .shutdownDeadline(Duration.ofSeconds(2))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("보다 커야");
+        softly.assertAll();
     }
 
     @Test
     void writeQueueBytesAndCloseFinishDeadlineAreValidated() {
-        assertThatThrownBy(() -> complete().writeQueueBytes(1).build()).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> complete().closeFinishDeadline(Duration.ZERO).build())
+        final SoftAssertions softly = new SoftAssertions();
+
+        softly.assertThatThrownBy(() -> complete().writeQueueBytes(1).build())
+                .isInstanceOf(IllegalArgumentException.class);
+        softly.assertThatThrownBy(
+                        () -> complete().closeFinishDeadline(Duration.ZERO).build())
                 .isInstanceOf(IllegalArgumentException.class);
         complete()
-                .writeQueueBytes(EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT)
+                .writeQueueBytes(EndpointConfig.MIN_FRAME_SIZE)
                 .closeFinishDeadline(Duration.ofMillis(1))
                 .build();
+        softly.assertAll();
     }
 
     @Test
     void idlePingIsOnEvery30SecondsAndAckTimeoutIs5SecondsByDefault() {
+        final SoftAssertions softly = new SoftAssertions();
+
         final CommonSettings.Common common = complete().validate();
 
-        assertThat(common.idleIntervalMs).isEqualTo(30_000L);
-        assertThat(common.ackTimeoutMs).isEqualTo(5_000L);
+        softly.assertThat(common.idleIntervalMs).isEqualTo(30_000L);
+        softly.assertThat(common.ackTimeoutMs).isEqualTo(5_000L);
+        softly.assertAll();
     }
 
     @Test
     void subMillisecondDurationsAreRejectedInsteadOfTruncated() {
-        assertThatThrownBy(() ->
+        final SoftAssertions softly = new SoftAssertions();
+
+        softly.assertThatThrownBy(() ->
                         complete().idlePingInterval(Duration.ofNanos(500_000)).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("idlePingInterval");
-        assertThatThrownBy(() -> complete().ackTimeout(Duration.ofNanos(1)).build())
+        softly.assertThatThrownBy(
+                        () -> complete().ackTimeout(Duration.ofNanos(1)).build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("ackTimeout");
+                .hasMessageContaining(ACK_TIMEOUT_KEY);
+        softly.assertAll();
     }
 
     @Test
     void idlePingIntervalAndAckTimeoutAreCarriedToTheCoreConfig() {
+        final SoftAssertions softly = new SoftAssertions();
+
         final CommonSettings.Common common = complete()
                 .idlePingInterval(Duration.ofSeconds(7))
                 .ackTimeout(Duration.ofMillis(1500))
                 .validate();
 
-        assertThat(common.idleIntervalMs).isEqualTo(7_000L);
-        assertThat(common.ackTimeoutMs).isEqualTo(1_500L);
+        softly.assertThat(common.idleIntervalMs).isEqualTo(7_000L);
+        softly.assertThat(common.ackTimeoutMs).isEqualTo(1_500L);
+        softly.assertAll();
     }
 
     @Test
@@ -158,26 +204,30 @@ class NettyStrandBuilderTest {
 
     @Test
     void outOfRangeIdlePingIntervalAndAckTimeoutAreRejectedAtBuild() {
-        assertThatThrownBy(() ->
+        final SoftAssertions softly = new SoftAssertions();
+
+        softly.assertThatThrownBy(() ->
                         complete().idlePingInterval(Duration.ofSeconds(-1)).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("idlePingInterval");
-        assertThatThrownBy(() -> complete()
+        softly.assertThatThrownBy(() -> complete()
                         .idlePingInterval(Duration.ofSeconds(Long.MAX_VALUE))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("idlePingInterval");
-        assertThatThrownBy(() -> complete().ackTimeout(Duration.ZERO).build())
+        softly.assertThatThrownBy(() -> complete().ackTimeout(Duration.ZERO).build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("ackTimeout");
-        assertThatThrownBy(() -> complete().ackTimeout(Duration.ofSeconds(-1)).build())
+                .hasMessageContaining(ACK_TIMEOUT_KEY);
+        softly.assertThatThrownBy(
+                        () -> complete().ackTimeout(Duration.ofSeconds(-1)).build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("ackTimeout");
-        assertThatThrownBy(() -> complete()
+                .hasMessageContaining(ACK_TIMEOUT_KEY);
+        softly.assertThatThrownBy(() -> complete()
                         .ackTimeout(Duration.ofSeconds(Long.MAX_VALUE))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("ackTimeout");
+                .hasMessageContaining(ACK_TIMEOUT_KEY);
+        softly.assertAll();
     }
 
     @Test
@@ -194,17 +244,18 @@ class NettyStrandBuilderTest {
 
     @Test
     void anExecutorThatRejectsEvenTheProbeTaskIsRejected() {
-        final ExecutorService shut = Executors.newSingleThreadExecutor();
-        shut.shutdown();
+        final Executor rejecting = task -> {
+            throw new RejectedExecutionException();
+        };
 
-        assertThatThrownBy(() -> complete().executor(shut).build()).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> complete().executor(rejecting).build()).isInstanceOf(IllegalArgumentException.class);
     }
 
     private NettyStrandServer.Builder serverBase() {
         return NettyStrandServer.builder()
                 .eventLoopGroup(fixture.group)
                 .executor(executor)
-                .resourceLimits(fixture.limits)
+                .resourceLimits(fixture.resourceLimits)
                 .preparationDeadline(Duration.ofSeconds(1))
                 .shutdownGrace(Duration.ZERO)
                 .shutdownDeadline(Duration.ofSeconds(1))
@@ -225,21 +276,24 @@ class NettyStrandBuilderTest {
 
     @Test
     void minimumProgressSpaceIsDerivedAndRefusedPerScopeAtBuildTime() {
-        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
+        final SoftAssertions softly = new SoftAssertions();
+
+        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
         final long[] min = space.minimums();
 
-        assertThatThrownBy(() ->
+        softly.assertThatThrownBy(() ->
                         complete().resourceLimits(limitsWith(min, 0, -1, 0)).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("RESULT_EVENT_BYTES");
-        assertThatThrownBy(() ->
+        softly.assertThatThrownBy(() ->
                         complete().resourceLimits(limitsWith(min, 1, 0, -1)).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("CONTROL_OUTPUT_BYTES");
+        softly.assertAll();
     }
 
     private static ResourceLimits limitsWith(
-            final long[] min, long unused, final long connectionResultDelta, final long ownerControlDelta) {
+            final long[] min, long unused, final long resultDelta, final long ownerControlDelta) {
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(8, 1 << 20)
@@ -248,7 +302,7 @@ class NettyStrandBuilderTest {
                         .handlerTasks(8)
                         .observations(8)
                         .preparationBytes(1 << 16)
-                        .progressBytes(min[0], min[1], min[2] + connectionResultDelta, min[3], min[4], min[5])
+                        .progressBytes(min[0], min[1], min[2] + resultDelta, min[3], min[4], min[5])
                         .build())
                 .perOwner(OwnerLimits.builder()
                         .preparingConnections(4)
@@ -266,48 +320,47 @@ class NettyStrandBuilderTest {
     }
 
     @Test
-    void tlsRaisesTheMinimumToTheEngineBufferSizesSoPlainLimitsAreRefused() throws Exception {
-        assertThatThrownBy(() ->
-                        complete().security(NettySecurity.tls(TestTls.client())).build())
+    void tlsRaisesTheMinimumToTheEngineBufferSizesSoPlainLimitsAreRefused()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        assertThatThrownBy(() -> complete()
+                        .security(NettySecurity.tls(TlsTestSupport.client()))
+                        .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("TLS_");
         complete()
-                .security(NettySecurity.tls(TestTls.client()))
-                .resourceLimits(AppFixture.limits(8, 8, 4, NettySecurity.tls(TestTls.client())))
+                .security(NettySecurity.tls(TlsTestSupport.client()))
+                .resourceLimits(AppFixture.limits(8, 8, 4, NettySecurity.tls(TlsTestSupport.client())))
                 .build();
     }
 
     @Test
     void connectionCredentialsMustFollowTheMechanismGrammar() {
-        assertThatThrownBy(() -> Credentials.of("lower", new byte[0])).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> Credentials.of("", new byte[0])).isInstanceOf(IllegalArgumentException.class);
+        final SoftAssertions softly = new SoftAssertions();
+
+        softly.assertThatThrownBy(() -> Credentials.of("lower", new byte[0]))
+                .isInstanceOf(IllegalArgumentException.class);
+        softly.assertThatThrownBy(() -> Credentials.of("", new byte[0])).isInstanceOf(IllegalArgumentException.class);
         final Credentials credentials = Credentials.of("BEARER", new byte[] {1});
         final byte[] copy = credentials.secret();
         copy[0] = 9;
-        assertThat(credentials.secret()).containsExactly(1);
-        assertThat(credentials.mechanism()).isEqualTo("BEARER");
+        softly.assertThat(credentials.secret()).containsExactly(1);
+        softly.assertThat(credentials.mechanism()).isEqualTo("BEARER");
+        softly.assertAll();
     }
-
-    private static final Resource[] PROGRESS = {
-        Resource.FRAME_ASSEMBLY_BYTES,
-        Resource.CONTROL_OUTPUT_BYTES,
-        Resource.RESULT_EVENT_BYTES,
-        Resource.TLS_PLAINTEXT_BYTES,
-        Resource.TLS_CIPHERTEXT_BYTES,
-        Resource.TLS_CONTROL_BYTES
-    };
 
     private static ResourceLimits limitsFrom(
             final MinimumProgressSpace space, final @Nullable Resource shortKind, final boolean shortOwner) {
-        final long[] c = new long[6];
-        final long[] o = new long[6];
+        final long[] perConnection = new long[6];
+        final long[] perOwner = new long[6];
         for (int i = 0; i < 6; i++) {
-            c[i] = o[i] = space.get(PROGRESS[i]);
+            final long value = space.get(PROGRESS[i]);
+            perConnection[i] = value;
+            perOwner[i] = value;
             if (PROGRESS[i] == shortKind) {
                 if (shortOwner) {
-                    o[i]--;
+                    perOwner[i]--;
                 } else {
-                    c[i]--;
+                    perConnection[i]--;
                 }
             }
         }
@@ -319,7 +372,13 @@ class NettyStrandBuilderTest {
                         .handlerTasks(8)
                         .observations(8)
                         .preparationBytes(1 << 16)
-                        .progressBytes(c[0], c[1], c[2], c[3], c[4], c[5])
+                        .progressBytes(
+                                perConnection[0],
+                                perConnection[1],
+                                perConnection[2],
+                                perConnection[3],
+                                perConnection[4],
+                                perConnection[5])
                         .build())
                 .perOwner(OwnerLimits.builder()
                         .preparingConnections(4)
@@ -331,17 +390,18 @@ class NettyStrandBuilderTest {
                         .handlerTasks(32)
                         .observations(32)
                         .preparationBytes(1 << 20)
-                        .progressBytes(o[0], o[1], o[2], o[3], o[4], o[5])
+                        .progressBytes(perOwner[0], perOwner[1], perOwner[2], perOwner[3], perOwner[4], perOwner[5])
                         .build())
                 .build();
     }
 
     @Test
-    void queriedMinimumProgressSpaceBuildsForPlainAndTlsAndOneByteLessIsNamed() throws Exception {
+    void queriedMinimumProgressSpaceBuildsForPlainAndTlsAndOneByteLessIsNamed()
+            throws InterruptedException, ExecutionException, TimeoutException {
         for (final NettySecurity security :
-                new NettySecurity[] {NettySecurity.externallySecured(), NettySecurity.tls(TestTls.client())}) {
+                new NettySecurity[] {NettySecurity.externallySecured(), NettySecurity.tls(TlsTestSupport.client())}) {
             final MinimumProgressSpace space =
-                    NettyMinimumProgress.of(security, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, 8, 8);
+                    NettyMinimumProgress.of(security, EndpointConfig.DEFAULT_FRAME_SIZE, 8, 8);
             complete()
                     .security(security)
                     .resourceLimits(limitsFrom(space, null, false))
@@ -367,14 +427,18 @@ class NettyStrandBuilderTest {
     }
 
     @Test
-    void tlsMinimumProgressSpaceIsPositiveAndPlainIsZero() throws Exception {
+    void tlsMinimumProgressSpaceIsPositiveAndPlainIsZero()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         final MinimumProgressSpace plain =
-                NettyMinimumProgress.of(NettySecurity.externallySecured(), EndpointConfig.DEFAULT_MAX_FRAME_SIZE, 8, 8);
+                NettyMinimumProgress.of(NettySecurity.externallySecured(), EndpointConfig.DEFAULT_FRAME_SIZE, 8, 8);
         final MinimumProgressSpace tls = NettyMinimumProgress.of(
-                NettySecurity.tls(TestTls.client()), EndpointConfig.DEFAULT_MAX_FRAME_SIZE, 8, 8);
-        assertThat(plain.get(Resource.TLS_CIPHERTEXT_BYTES)).isZero();
-        assertThat(tls.get(Resource.TLS_CIPHERTEXT_BYTES)).isPositive();
-        assertThat(tls.get(Resource.TLS_PLAINTEXT_BYTES)).isPositive();
-        assertThat(tls.get(Resource.TLS_CONTROL_BYTES)).isPositive();
+                NettySecurity.tls(TlsTestSupport.client()), EndpointConfig.DEFAULT_FRAME_SIZE, 8, 8);
+        softly.assertThat(plain.get(Resource.TLS_CIPHERTEXT_BYTES)).isZero();
+        softly.assertThat(tls.get(Resource.TLS_CIPHERTEXT_BYTES)).isPositive();
+        softly.assertThat(tls.get(Resource.TLS_PLAINTEXT_BYTES)).isPositive();
+        softly.assertThat(tls.get(Resource.TLS_CONTROL_BYTES)).isPositive();
+        softly.assertAll();
     }
 }

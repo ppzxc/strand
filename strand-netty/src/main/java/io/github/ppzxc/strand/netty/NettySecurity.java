@@ -8,10 +8,10 @@ import org.jspecify.annotations.Nullable;
 /// Holds TLS settings for a Netty transport.
 @NullMarked
 public final class NettySecurity {
-    private final @Nullable SSLContext tlsContext;
+    private final @Nullable SSLContext context;
 
     private NettySecurity(final @Nullable SSLContext tlsContext) {
-        this.tlsContext = tlsContext;
+        this.context = tlsContext;
     }
 
     /// Creates TLS settings from an SSL context.
@@ -26,6 +26,6 @@ public final class NettySecurity {
 
     @Nullable
     SSLContext tlsContext() {
-        return tlsContext;
+        return context;
     }
 }

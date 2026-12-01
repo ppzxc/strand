@@ -24,11 +24,11 @@ final class LoadSupport {
     static final String PRINCIPAL = "load-client";
     static final byte[] AUTH_SECRET = "load-token".getBytes(StandardCharsets.UTF_8);
 
-    static final Duration PREPARATION_DEADLINE = Duration.ofSeconds(10);
+    static final Duration PREPARE_DEADLINE = Duration.ofSeconds(10);
     static final Duration SHUTDOWN_GRACE = Duration.ofSeconds(1);
     static final Duration SHUTDOWN_DEADLINE = Duration.ofSeconds(5);
     static final long WRITE_QUEUE_BYTES = 64L << 20;
-    static final Duration CLOSE_FINISH_DEADLINE = Duration.ofSeconds(5);
+    static final Duration FINISH_DEADLINE = Duration.ofSeconds(5);
     static final long WAIT_SECONDS = 30;
 
     private LoadSupport() {}
@@ -86,7 +86,7 @@ final class LoadSupport {
 
     static ExecutorService newExecutor(final String name) {
         return Executors.newCachedThreadPool(runnable -> {
-            final var thread = new Thread(runnable, name);
+            final Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;
         });

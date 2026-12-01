@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.quality;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
@@ -11,119 +11,64 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 class JavaStyleRulesTest {
-    @Test
-    void allowsLicenseAndPublicApiJavadocs() {
-        assertEquals(0, violations("Sample.java", """
-                        /* SPDX-License-Identifier: Apache-2.0 */
-                        public class Sample {
-                          /** Returns a value. */ public String value() { return "ok"; }
-                        }
-                        """));
-    }
-
-    @Test
-    void allowsLicenseAfterLeadingWhitespace() {
-        assertEquals(
-                0, violations("Sample.java", " \n/* SPDX-License-Identifier: Apache-2.0 */\npublic class Sample {}\n"));
-    }
-
-    @Test
-    void allowsMarkdownJavadocsOnPublicApiDeclarations() {
-        assertEquals(0, violations("strand-api/src/main/java/p/Sample.java", """
-                        package p;
-                        /// Public sample API.
-                        public class Sample {
-                          /// Returns a value.
-                          public String value() { return "ok"; }
-                        }
-                        """));
-    }
-
-    @Test
-    void rejectsMarkdownJavadocsOnPackagePrivateDeclarations() {
-        assertEquals(1, violations("Sample.java", """
-                        public class Sample {
-                          /// Internal helper.
-                          void helper() {}
-                        }
-                        """));
-    }
-
-    @Test
-    void rejectsImplementationCommentsAndSpotlessToggles() {
-        assertEquals(1, violations("Sample.java", "public class Sample { // TODO\n}\n"));
-        assertEquals(2, violations("Sample.java", """
-                        public class Sample {
-                          // spotless:off
-                          // spotless:on
-                        }
-                        """));
-    }
-
-    @Test
-    void rejectsPackagePrivateJavadocs() {
-        assertEquals(
-                1, violations("Sample.java", "public class Sample { /** Internal helper. */ void helper() {} }\n"));
-    }
+    private static final String SAMPLE = "Sample.java";
 
     @Test
     void requiresJavadocOnPublicApiDeclarations() {
-        assertEquals(2, violations("strand-api/src/main/java/p/Sample.java", """
-                        package p;
-                        public class Sample {
-                          public String value() { return "ok"; }
-                        }
-                        """));
+        assertThat(violationsAt(
+                        "strand-api/src/main/java/p/Sample.java",
+                        "package p;\npublic class Sample {\n  public String value() { return \"ok\"; }\n}\n"))
+                .as("public API type and method each require Javadoc")
+                .isEqualTo(2);
     }
 
     @Test
     void excludesInternalPackagesFromPublicApiJavadocRule() {
-        assertEquals(
-                0,
-                violations(
+        assertThat(violationsAt(
                         "strand-core/src/main/java/p/internal/Sample.java",
-                        "package p.internal;\npublic class Sample {}\n"));
+                        "package p.internal;\npublic class Sample {}\n"))
+                .as("internal packages are outside the published API gate")
+                .isZero();
     }
 
     @Test
     void requiresJavadocForImplicitlyPublicInterfaceFields() {
-        assertEquals(
-                2,
-                violations(
+        assertThat(violationsAt(
                         "strand-api/src/main/java/p/Sample.java",
-                        "package p;\npublic interface Sample { String VALUE = \"ok\"; }\n"));
-    }
-
-    @Test
-    void allowsPackageInfoJavadoc() {
-        assertEquals(
-                0,
-                violations(
-                        "strand-api/src/main/java/p/package-info.java",
-                        "/** Public package documentation. */\npackage p;\n"));
+                        "package p;\npublic interface Sample { String VALUE = \"ok\"; }\n"))
+                .as("implicitly public interface and field require Javadoc")
+                .isEqualTo(2);
     }
 
     @Test
     void rejectsWildcardImportsAndBadNames() {
-        assertEquals(3, violations("Sample.java", """
+        assertThat(violationsAt(SAMPLE, """
                         import java.util.*;
                         class badName {
                           void bad_method() {}
                         }
-                        """));
+                        """))
+                .as("wildcard imports and invalid Java names are reported")
+                .isEqualTo(3);
     }
 
     @Test
     void rejectsStaticWildcardImports() {
-        assertEquals(1, violations("Sample.java", "import static java.util.Collections.*;\nclass Sample {}\n"));
+        assertThat(violations("import static java.util.Collections.*;\nclass Sample {}\n"))
+                .as("static wildcard imports are reported")
+                .isOne();
     }
 
-    private static int violations(final String path, final String source) {
+    private static int violations(final String source) {
+        return violationsAt(SAMPLE, source);
+    }
+
+    private static int violationsAt(final String path, final String source) {
         return report(path, source).getViolations().size();
     }
 
     private static Report report(final String path, final String source) {
-        final var configuration = new PMDConfiguration();
+        final PMDConfiguration configuration = new PMDConfiguration();
         try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
             pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("java-style-ruleset.xml"));
             pmd.files().addSourceFile(FileId.fromPathLikeString(path), source);

@@ -1,14 +1,16 @@
 package io.github.ppzxc.strand.integration.app;
 
 import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class RigKind {
-    private final boolean netty;
-    private final boolean tls;
+    private final boolean usesNetty;
+    private final boolean tlsEnabled;
 
     private RigKind(final boolean netty, final boolean tls) {
-        this.netty = netty;
-        this.tls = tls;
+        this.usesNetty = netty;
+        this.tlsEnabled = tls;
     }
 
     static Stream<RigKind> all() {
@@ -17,31 +19,31 @@ final class RigKind {
     }
 
     static Stream<RigKind> tls() {
-        return all().filter(kind -> kind.tls);
+        return all().filter(kind -> kind.tlsEnabled);
     }
 
     static Stream<RigKind> netty() {
-        return all().filter(kind -> kind.netty);
+        return all().filter(kind -> kind.usesNetty);
     }
 
     boolean isNetty() {
-        return netty;
+        return usesNetty;
     }
 
     boolean isTls() {
-        return tls;
+        return tlsEnabled;
     }
 
-    Rig open(final Spec spec) throws Exception {
-        return netty ? new NettyRig(tls, spec) : new NioRig(tls, spec);
+    Rig open(final Spec spec) {
+        return usesNetty ? new NettyRig(tlsEnabled, spec) : new NioRig(tlsEnabled, spec);
     }
 
-    Rig open() throws Exception {
+    Rig open() {
         return open(new Spec());
     }
 
     @Override
     public String toString() {
-        return (netty ? "netty" : "nio") + (tls ? "/tls" : "/tcp");
+        return (usesNetty ? "netty" : "nio") + (tlsEnabled ? "/tls" : "/tcp");
     }
 }

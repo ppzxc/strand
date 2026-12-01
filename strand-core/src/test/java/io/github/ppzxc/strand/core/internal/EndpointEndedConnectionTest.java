@@ -2,14 +2,19 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointEndedConnectionTest {
 
     private static final String HELLO = "0000001000010000000000000000000000000000";
@@ -17,7 +22,7 @@ class EndpointEndedConnectionTest {
     private static final String AUTH_ACK = "0000001000050100000000000000000000000000";
     private static final String AUTH_ANONYMOUS = "0000001a0005000000000000000000000000000009414e4f4e594d4f5553";
     private static final String PREFACE = "c0de535452300000";
-    private static final byte[] PING_PAYLOAD = new byte[] {1, 2, 3, 4, 5, 6, 7, 8};
+    private static final byte[] PING_PAYLOAD = {1, 2, 3, 4, 5, 6, 7, 8};
 
     private static byte[] bytes(final String hex) {
         return EndpointTest.bytes(hex);
@@ -61,12 +66,19 @@ class EndpointEndedConnectionTest {
         return client;
     }
 
+    @CanIgnoreReturnValue
     private static Endpoint settle(final Endpoint endpoint) {
         Drive.drainMessages(endpoint);
         Drive.drainEvents(endpoint);
         return endpoint;
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The ordered endpoint map is a local fixture for one lifecycle assertion.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static Map<String, Endpoint> endedClients() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>();
         final Endpoint beforeHello = Endpoint.client(EndpointConfig.defaults());
@@ -92,6 +104,12 @@ class EndpointEndedConnectionTest {
         return ended;
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The ordered endpoint map is a local fixture for one lifecycle assertion.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static Map<String, Endpoint> endedServers() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>();
         final EndpointConfig timed =
@@ -107,10 +125,10 @@ class EndpointEndedConnectionTest {
         Drive.advance(pingOutstanding, 600);
         pingOutstanding.disconnect();
         ended.put("서버 PING 확인 대기 중 끊김", pingOutstanding);
-        final Endpoint pingOutstandingClosed = openServer(idle);
-        Drive.advance(pingOutstandingClosed, 600);
-        pingOutstandingClosed.close(ErrorCode.NO_ERROR);
-        ended.put("서버 PING 확인 대기 중 NO_ERROR CLOSE로 닫음", pingOutstandingClosed);
+        final Endpoint closedWithPing = openServer(idle);
+        Drive.advance(closedWithPing, 600);
+        closedWithPing.close(ErrorCode.NO_ERROR);
+        ended.put("서버 PING 확인 대기 중 NO_ERROR CLOSE로 닫음", closedWithPing);
         final Endpoint pendingResponse = openServer();
         Drive.receive(pendingResponse, Frames.request(257, 1, new byte[0]));
         pendingResponse.disconnect();
@@ -118,6 +136,12 @@ class EndpointEndedConnectionTest {
         return ended;
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The ordered endpoint map is a local fixture for one lifecycle assertion.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static Map<String, Endpoint> endedEndpoints() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>(endedClients());
         ended.putAll(endedServers());
@@ -197,14 +221,16 @@ class EndpointEndedConnectionTest {
 
     @Test
     void requestTooLargeForThePeerStillFailsLocallyOnAnEndedConnection() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint ended = settle(openClient());
         ended.disconnect();
         settle(ended);
 
         ended.request(257, new byte[20_000]);
 
-        assertThat(Drive.drainMessages(ended)).isEmpty();
-        assertThat(Drive.drainEvents(ended)).hasSize(1);
+        softly.assertThat(Drive.drainMessages(ended)).isEmpty();
+        softly.assertThat(Drive.drainEvents(ended)).hasSize(1);
+        softly.assertAll();
     }
 
     @Test
@@ -317,30 +343,35 @@ class EndpointEndedConnectionTest {
 
     @Test
     void authDecisionAfterTheConnectionEndedInsideTheCallbackQueuesNoFrames() {
+        final SoftAssertions softly = new SoftAssertions();
         for (final AuthDecision decision : AuthDecision.values()) {
             final Endpoint server = serverEndedInsideAuthCallback(() -> decision);
 
-            assertThat(Drive.drainMessages(server)).as(decision.name()).isEmpty();
-            assertThat(Drive.drainEvents(server))
+            softly.assertThat(Drive.drainMessages(server)).as(decision.name()).isEmpty();
+            softly.assertThat(Drive.drainEvents(server))
                     .as(decision.name())
                     .extracting(Event::kind)
                     .containsExactly(Event.Kind.CLOSED);
         }
+        softly.assertAll();
     }
 
     @Test
     void authenticatorThrowingAfterTheConnectionEndedQueuesNoFramesAndNoSecondClosed() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = serverEndedInsideAuthCallback(() -> {
             throw new IllegalStateException("late");
         });
 
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
         final List<Event> events = Drive.drainEvents(server);
-        assertThat(events).extracting(Event::kind).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(events).extracting(Event::kind).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void closingInsideTheAuthCallbackEndsTheConnectionSoNoAuthAckFollowsTheClose() {
+        final SoftAssertions softly = new SoftAssertions();
 
         for (final int code : new int[] {ErrorCode.NO_ERROR, ErrorCode.PROTOCOL_ERROR}) {
             final AtomicReference<Endpoint> self = new AtomicReference<>();
@@ -357,46 +388,54 @@ class EndpointEndedConnectionTest {
 
             Drive.receive(server, bytes(AUTH_ANONYMOUS));
 
-            assertThat(Drive.drainMessages(server)).as("code " + code).hasSize(1);
-            assertThat(Drive.drainEvents(server)).extracting(Event::kind).containsExactly(Event.Kind.CLOSED);
+            softly.assertThat(Drive.drainMessages(server)).as("code " + code).hasSize(1);
+            softly.assertThat(Drive.drainEvents(server)).extracting(Event::kind).containsExactly(Event.Kind.CLOSED);
         }
+        softly.assertAll();
     }
 
     @Test
     void endingClearsAWrittenRequestFromTheLedger() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = settle(openClient());
         final long written = client.request(257, new byte[0]);
         Drive.drainMessages(client);
-        assertThat(client.openStreamCount()).isEqualTo(1);
-        assertThat(client.requestState(written)).isNotNull();
+        softly.assertThat(client.openStreamCount()).isEqualTo(1);
+        softly.assertThat(client.requestState(written)).isNotNull();
         client.disconnect();
         settle(client);
 
-        assertThat(client.openStreamCount()).isZero();
-        assertThat(client.requestState(written)).isNull();
+        softly.assertThat(client.openStreamCount()).isZero();
+        softly.assertThat(client.requestState(written)).isNull();
 
         client.cancel(1);
         client.cancelRequest(written);
-        assertSilent(client);
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void endingClearsAnUnwrittenRequestFromTheLedger() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = settle(openClient());
         final long numbered = client.request(257, new byte[0]);
-        assertThat(client.openStreamCount()).isEqualTo(1);
-        assertThat(client.requestState(numbered)).isNotNull();
+        softly.assertThat(client.openStreamCount()).isEqualTo(1);
+        softly.assertThat(client.requestState(numbered)).isNotNull();
         client.disconnect();
         settle(client);
 
-        assertThat(client.openStreamCount()).isZero();
-        assertThat(client.requestState(numbered)).isNull();
+        softly.assertThat(client.openStreamCount()).isZero();
+        softly.assertThat(client.requestState(numbered)).isNull();
         client.cancelRequest(numbered);
-        assertSilent(client);
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void endingClearsThePeerPendingStreamsWithoutRefusingThem() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = settle(openServer());
         Drive.receive(server, Frames.request(257, 1, new byte[0]));
         Drive.receive(server, Frames.request(257, 3, new byte[0]));
@@ -404,16 +443,18 @@ class EndpointEndedConnectionTest {
         Drive.receive(server, Frames.request(257, 5, new byte[0]));
 
         server.respond(1, 0, new byte[] {1});
-        assertThat(Drive.drainMessages(server)).hasSize(1);
+        softly.assertThat(Drive.drainMessages(server)).hasSize(1);
         server.disconnect();
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
 
-        assertThat(Drive.drainEvents(server))
+        softly.assertThat(Drive.drainEvents(server))
                 .extracting(Event::kind)
                 .containsExactly(Event.Kind.REQUEST_RECEIVED, Event.Kind.CLOSED);
 
         server.respond(3, 0, new byte[0]);
         server.respond(5, 0, new byte[0]);
-        assertSilent(server);
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertAll();
     }
 }

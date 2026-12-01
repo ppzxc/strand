@@ -170,7 +170,7 @@ class SpotBugsCheckTest {
     val fixture = fixture()
     fixture.buildScript("1")
     fixture.write(
-      "gradle/spotbugs-exclude-filter.xml",
+      "config/spotbugs/exclude-filter.xml",
       """
       <?xml version="1.0" encoding="UTF-8"?>
       <FindBugsFilter>

@@ -1,12 +1,14 @@
 package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 import java.util.List;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointCloseReasonTest {
 
     private static final String HELLO = "0000001000010000000000000000000000000000";
@@ -64,37 +66,47 @@ class EndpointCloseReasonTest {
 
     @Test
     void closeRejectsANullReasonBeforeChangingConnectionState() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
 
-        assertThatThrownBy(() -> server.close(ErrorCode.NO_ERROR, null)).isInstanceOf(NullPointerException.class);
-        assertThat(Drive.drainMessages(server)).isEmpty();
-        assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThatThrownBy(() -> server.close(ErrorCode.NO_ERROR, null))
+                .isInstanceOf(NullPointerException.class);
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void closeRejectsANullReasonEvenAfterClosingStarted() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         server.close(ErrorCode.NO_ERROR, "first");
         Drive.drainMessages(server);
         Drive.drainEvents(server);
 
-        assertThatThrownBy(() -> server.close(ErrorCode.NO_ERROR, null)).isInstanceOf(NullPointerException.class);
-        assertThat(Drive.drainMessages(server)).isEmpty();
-        assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThatThrownBy(() -> server.close(ErrorCode.NO_ERROR, null))
+                .isInstanceOf(NullPointerException.class);
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void closeReasonIsTruncatedAtTheFrameLimitOnAValidUtf8Boundary() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
         final StringBuilder reason = new StringBuilder();
-        for (int i = 0; i < 21_836; i++) reason.append("가");
+        for (int i = 0; i < 21_836; i++) {
+            reason.append('가');
+        }
 
         server.close(ErrorCode.NO_ERROR, reason.toString());
 
         final byte[] frame = Drive.drainMessages(server).get(0).bytes();
-        assertThat(frame).hasSize(65_534);
-        assertThat(EndpointTest.hex(Arrays.copyOfRange(frame, frame.length - 3, frame.length)))
+        softly.assertThat(frame).hasSize(65_534);
+        softly.assertThat(EndpointTest.hex(Arrays.copyOfRange(frame, frame.length - 3, frame.length)))
                 .isEqualTo("eab080");
+        softly.assertAll();
     }
 
     @Test
@@ -102,7 +114,9 @@ class EndpointCloseReasonTest {
         for (final int reasonBytes : new int[] {65_503, 65_504}) {
             final Endpoint server = openServer();
             final StringBuilder reason = new StringBuilder();
-            for (int i = 0; i < reasonBytes; i++) reason.append('a');
+            for (int i = 0; i < reasonBytes; i++) {
+                reason.append('a');
+            }
 
             server.close(ErrorCode.NO_ERROR, reason.toString());
 
@@ -116,7 +130,9 @@ class EndpointCloseReasonTest {
         Drive.receive(server, bytes(PREFACE));
         Drive.drainMessages(server);
         final StringBuilder reason = new StringBuilder();
-        for (int i = 0; i < 20_000; i++) reason.append('x');
+        for (int i = 0; i < 20_000; i++) {
+            reason.append('x');
+        }
 
         server.close(ErrorCode.NO_ERROR, reason.toString());
 
@@ -132,29 +148,34 @@ class EndpointCloseReasonTest {
 
     @Test
     void localNoErrorCloseEndsAsCloseSentByMe() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
 
         server.close(ErrorCode.NO_ERROR);
 
         final CloseReason reason = closedReason(server);
-        assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
-        assertThat(reason.errorCode()).isEqualTo(ErrorCode.NO_ERROR);
-        assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
+        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
+        softly.assertThat(reason.errorCode()).isEqualTo(ErrorCode.NO_ERROR);
+        softly.assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
+        softly.assertAll();
     }
 
     @Test
     void peerNoErrorCloseEndsAsCloseSentByThePeer() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
 
         Drive.receive(server, Frames.close(ErrorCode.NO_ERROR, 0));
 
         final CloseReason reason = closedReason(server);
-        assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
-        assertThat(reason.sender()).contains(CloseReason.Sender.PEER);
+        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
+        softly.assertThat(reason.sender()).contains(CloseReason.Sender.PEER);
+        softly.assertAll();
     }
 
     @Test
     void closeAfterStreamsDrainKeepsTheSenderOfTheFirstClose() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = openClient();
         client.request(257, new byte[0]);
         client.close(ErrorCode.NO_ERROR);
@@ -162,8 +183,9 @@ class EndpointCloseReasonTest {
 
         final CloseReason reason = closedReason(client);
 
-        assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
-        assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
+        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
+        softly.assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
+        softly.assertAll();
     }
 
     @Test
@@ -207,13 +229,15 @@ class EndpointCloseReasonTest {
 
     @Test
     void connectionErrorWithoutAnySentCloseStillReportsAnErrorClose() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Drive.server(EndpointConfig.defaults());
 
         Drive.receive(server, bytes("0000000000000000"));
 
         final CloseReason reason = closedReason(server);
-        assertThat(reason.kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
-        assertThat(reason.errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
+        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
+        softly.assertThat(reason.errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
+        softly.assertAll();
     }
 
     @Test
@@ -231,13 +255,15 @@ class EndpointCloseReasonTest {
 
     @Test
     void disconnectWithoutCloseEndsAsDisconnected() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
 
         server.disconnect();
 
         final CloseReason reason = closedReason(server);
-        assertThat(reason.kind()).isEqualTo(CloseReason.Kind.DISCONNECTED);
-        assertThat(reason.sender()).isEmpty();
+        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.DISCONNECTED);
+        softly.assertThat(reason.sender()).isEmpty();
+        softly.assertAll();
     }
 
     @Test

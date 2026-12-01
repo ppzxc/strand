@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="Strand Java Tests"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+  <description>Strand Java rules for tests; omit only AtLeastOneConstructor.</description>
+  <rule ref="pmd-java.xml">
+    <exclude name="AtLeastOneConstructor"/>
+  </rule>
+  <rule ref="category/java/errorprone.xml/CloseResource">
+    <properties>
+      <property name="closeTargets" value="shutdownNow,shutdownGracefully"/>
+      <property name="allowedResourceMethodPatterns" value="javax.servlet.ServletRequest#getReader(),javax.servlet.ServletResponse#getWriter(),javax.servlet.ServletResponse#getOutputStream(),javax.servlet.http.HttpServletRequest#getReader(),javax.servlet.http.HttpServletResponse#getWriter(),javax.servlet.http.HttpServletResponse#getOutputStream(),jakarta.servlet.ServletRequest#getReader(),jakarta.servlet.ServletResponse#getWriter(),jakarta.servlet.ServletResponse#getOutputStream(),jakarta.servlet.http.HttpServletRequest#getReader(),jakarta.servlet.http.HttpServletResponse#getWriter(),jakarta.servlet.http.HttpServletResponse#getOutputStream(),org.mockito.Mockito#mock(_*),io.github.ppzxc.strand.core.testing.TrackedResources#track(_),io.github.ppzxc.strand.integration.TcpServer#awaitPeer(),io.github.ppzxc.strand.integration.Peer#passage(),java.net.Socket#getInputStream(),java.net.Socket#getOutputStream()"/>
+    </properties>
+  </rule>
+</ruleset>

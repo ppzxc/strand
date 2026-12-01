@@ -4,10 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.core.internal.LivenessTimers.Expiry;
 import io.github.ppzxc.strand.core.internal.LivenessTimers.Kind;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+@NullMarked
 class LivenessTimersTest {
 
     private static final long ACK_TIMEOUT = 1000;
@@ -28,11 +31,13 @@ class LivenessTimersTest {
     @ParameterizedTest
     @EnumSource(Kind.class)
     void waitExpiresOnlyAfterTheDeadline(final Kind kind) {
+        final SoftAssertions softly = new SoftAssertions();
         timers.started(await(kind), 100);
 
-        assertThat(timers.expiry(100 + ACK_TIMEOUT - 1)).isEqualTo(Expiry.NONE);
-        assertThat(timers.expiry(100 + ACK_TIMEOUT)).isEqualTo(Expiry.NONE);
-        assertThat(timers.expiry(100 + ACK_TIMEOUT + 1)).isEqualTo(Expiry.UNRESPONSIVE);
+        softly.assertThat(timers.expiry(100 + ACK_TIMEOUT - 1)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.expiry(100 + ACK_TIMEOUT)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.expiry(100 + ACK_TIMEOUT + 1)).isEqualTo(Expiry.UNRESPONSIVE);
+        softly.assertAll();
     }
 
     @ParameterizedTest
@@ -45,16 +50,19 @@ class LivenessTimersTest {
 
     @Test
     void waitStartedLaterCountsFromItsOwnStart() {
+        final SoftAssertions softly = new SoftAssertions();
         timers.started(await(Kind.HELLO), 0);
         timers.ackReceived(Kind.HELLO, null);
         timers.started(await(Kind.AUTH), 500);
 
-        assertThat(timers.expiry(500 + ACK_TIMEOUT)).isEqualTo(Expiry.NONE);
-        assertThat(timers.expiry(500 + ACK_TIMEOUT + 1)).isEqualTo(Expiry.UNRESPONSIVE);
+        softly.assertThat(timers.expiry(500 + ACK_TIMEOUT)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.expiry(500 + ACK_TIMEOUT + 1)).isEqualTo(Expiry.UNRESPONSIVE);
+        softly.assertAll();
     }
 
     @Test
     void ackEndsTheOldestWaitOfTheSameKind() {
+        final SoftAssertions softly = new SoftAssertions();
         final long first = timers.await(Kind.PING, ping(1));
         final long second = timers.await(Kind.PING, ping(1));
         timers.started(first, 0);
@@ -62,37 +70,42 @@ class LivenessTimersTest {
 
         timers.ackReceived(Kind.PING, ping(1));
 
-        assertThat(timers.expiry(1001)).isEqualTo(Expiry.NONE);
-        assertThat(timers.expiry(1601)).isEqualTo(Expiry.UNRESPONSIVE);
+        softly.assertThat(timers.expiry(1001)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.expiry(1601)).isEqualTo(Expiry.UNRESPONSIVE);
+        softly.assertAll();
     }
 
     @Test
     void pingAckMustMatchThePayload() {
+        final SoftAssertions softly = new SoftAssertions();
         timers.started(timers.await(Kind.PING, ping(1)), 0);
 
         timers.ackReceived(Kind.PING, ping(2));
 
-        assertThat(timers.hasPing()).isTrue();
-        assertThat(timers.expiry(1001)).isEqualTo(Expiry.UNRESPONSIVE);
+        softly.assertThat(timers.hasPing()).isTrue();
+        softly.assertThat(timers.expiry(1001)).isEqualTo(Expiry.UNRESPONSIVE);
 
         timers.ackReceived(Kind.PING, ping(1));
 
-        assertThat(timers.hasPing()).isFalse();
+        softly.assertThat(timers.hasPing()).isFalse();
+        softly.assertAll();
     }
 
     @Test
     void helloAndPingWaitsAreIndependent() {
+        final SoftAssertions softly = new SoftAssertions();
         timers.started(await(Kind.HELLO), 0);
         timers.started(await(Kind.PING), 0);
 
         timers.ackReceived(Kind.PING, ping(1));
 
-        assertThat(timers.hasPing()).isFalse();
-        assertThat(timers.expiry(1001)).isEqualTo(Expiry.UNRESPONSIVE);
+        softly.assertThat(timers.hasPing()).isFalse();
+        softly.assertThat(timers.expiry(1001)).isEqualTo(Expiry.UNRESPONSIVE);
 
         timers.ackReceived(Kind.HELLO, null);
 
-        assertThat(timers.expiry(1001)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.expiry(1001)).isEqualTo(Expiry.NONE);
+        softly.assertAll();
     }
 
     @Test
@@ -107,79 +120,86 @@ class LivenessTimersTest {
 
     @Test
     void ackArrivingBeforeTheFrameIsHandedOverEndsTheWait() {
-        final long id = await(Kind.HELLO);
+        final long waitId = await(Kind.HELLO);
 
         timers.ackReceived(Kind.HELLO, null);
-        timers.started(id, 0);
+        timers.started(waitId, 0);
 
         assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
     }
 
     @Test
     void startingAWaitTwiceKeepsTheFirstDeadline() {
-        final long id = await(Kind.HELLO);
-        timers.started(id, 0);
-        timers.started(id, 900);
+        final long waitId = await(Kind.HELLO);
+        timers.started(waitId, 0);
+        timers.started(waitId, 900);
 
         assertThat(timers.expiry(1001)).isEqualTo(Expiry.UNRESPONSIVE);
     }
 
     @Test
     void hasPingIgnoresOtherKinds() {
+        final SoftAssertions softly = new SoftAssertions();
         await(Kind.HELLO);
         await(Kind.AUTH);
 
-        assertThat(timers.hasPing()).isFalse();
+        softly.assertThat(timers.hasPing()).isFalse();
 
         await(Kind.PING);
 
-        assertThat(timers.hasPing()).isTrue();
+        softly.assertThat(timers.hasPing()).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void hasPingStaysTrueUntilEveryAwaitedPingIsAcked() {
+        final SoftAssertions softly = new SoftAssertions();
         timers.await(Kind.PING, ping(1));
         timers.await(Kind.PING, ping(2));
         timers.await(Kind.PING, ping(1));
 
         timers.ackReceived(Kind.PING, ping(1));
         timers.ackReceived(Kind.PING, ping(2));
-        assertThat(timers.hasPing()).isTrue();
+        softly.assertThat(timers.hasPing()).isTrue();
 
         timers.ackReceived(Kind.PING, ping(2));
-        assertThat(timers.hasPing()).isTrue();
+        softly.assertThat(timers.hasPing()).isTrue();
 
         timers.ackReceived(Kind.PING, ping(1));
-        assertThat(timers.hasPing()).isFalse();
+        softly.assertThat(timers.hasPing()).isFalse();
+        softly.assertAll();
     }
 
     @Test
     void startingAnUnknownWaitChangesNothing() {
-        final long id = await(Kind.HELLO);
+        final long waitId = await(Kind.HELLO);
         timers.ackReceived(Kind.HELLO, null);
 
-        timers.started(id, 0);
-        timers.started(id + 100, 0);
+        timers.started(waitId, 0);
+        timers.started(waitId + 100, 0);
 
         assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
     }
 
     @Test
     void clearDropsEveryWait() {
-        final long id = await(Kind.PING);
-        timers.started(id, 0);
+        final SoftAssertions softly = new SoftAssertions();
+        final long waitId = await(Kind.PING);
+        timers.started(waitId, 0);
         timers.started(await(Kind.HELLO), 0);
 
         timers.clear();
 
-        assertThat(timers.hasPing()).isFalse();
-        assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
-        timers.started(id, 0);
-        assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.hasPing()).isFalse();
+        softly.assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
+        timers.started(waitId, 0);
+        softly.assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
+        softly.assertAll();
     }
 
     @Test
     void everyWaitStartsAfterOthersWereEndedInAnyOrder() {
+        final SoftAssertions softly = new SoftAssertions();
         final long[] ids = new long[9];
         for (int i = 0; i < ids.length; i++) {
             ids[i] = timers.await(Kind.PING, ping(i));
@@ -191,21 +211,24 @@ class LivenessTimersTest {
             timers.started(ids[i], 10L * i);
         }
 
-        assertThat(timers.expiry(1010)).isEqualTo(Expiry.NONE);
-        assertThat(timers.expiry(1011)).isEqualTo(Expiry.UNRESPONSIVE);
+        softly.assertThat(timers.expiry(1010)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.expiry(1011)).isEqualTo(Expiry.UNRESPONSIVE);
         for (final int i : new int[] {1, 2, 3, 5, 6, 7}) {
             timers.ackReceived(Kind.PING, ping(i));
         }
-        assertThat(timers.hasPing()).isFalse();
+        softly.assertThat(timers.hasPing()).isFalse();
+        softly.assertAll();
     }
 
     @Test
     void authWaitExpiresOnlyAfterTheDeadline() {
+        final SoftAssertions softly = new SoftAssertions();
         timers.authWaitStarted(200);
 
-        assertThat(timers.expiry(200 + AUTH_TIMEOUT - 1)).isEqualTo(Expiry.NONE);
-        assertThat(timers.expiry(200 + AUTH_TIMEOUT)).isEqualTo(Expiry.NONE);
-        assertThat(timers.expiry(200 + AUTH_TIMEOUT + 1)).isEqualTo(Expiry.UNAUTHENTICATED);
+        softly.assertThat(timers.expiry(200 + AUTH_TIMEOUT - 1)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.expiry(200 + AUTH_TIMEOUT)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.expiry(200 + AUTH_TIMEOUT + 1)).isEqualTo(Expiry.UNAUTHENTICATED);
+        softly.assertAll();
     }
 
     @Test
@@ -226,10 +249,12 @@ class LivenessTimersTest {
 
     @Test
     void idlePingIsDueOnlyAfterTheIdleInterval() {
+        final SoftAssertions softly = new SoftAssertions();
         timers.frameReceived(100);
 
-        assertThat(timers.idlePing(100 + IDLE_INTERVAL - 1)).isEmpty();
-        assertThat(timers.idlePing(100 + IDLE_INTERVAL)).isNotEmpty();
+        softly.assertThat(timers.idlePing(100 + IDLE_INTERVAL - 1)).isEmpty();
+        softly.assertThat(timers.idlePing(100 + IDLE_INTERVAL)).isNotEmpty();
+        softly.assertAll();
     }
 
     @Test
@@ -241,39 +266,47 @@ class LivenessTimersTest {
 
     @Test
     void idlePingIsSuppressedWhileAPingIsAwaited() {
+        final SoftAssertions softly = new SoftAssertions();
         await(Kind.PING);
 
-        assertThat(timers.idlePing(IDLE_INTERVAL)).isEmpty();
+        softly.assertThat(timers.idlePing(IDLE_INTERVAL)).isEmpty();
 
         timers.ackReceived(Kind.PING, ping(1));
 
-        assertThat(timers.idlePing(IDLE_INTERVAL)).isNotEmpty();
+        softly.assertThat(timers.idlePing(IDLE_INTERVAL)).isNotEmpty();
+        softly.assertAll();
     }
 
     @Test
     void consecutiveIdlePingsCarryAnIncreasingCounter() {
-        assertThat(timers.idlePing(IDLE_INTERVAL)).isEqualTo(new byte[] {0, 0, 0, 0, 0, 0, 0, 0});
-        assertThat(timers.idlePing(IDLE_INTERVAL)).isEqualTo(new byte[] {0, 0, 0, 0, 0, 0, 0, 1});
-        assertThat(timers.idlePing(IDLE_INTERVAL)).isEqualTo(new byte[] {0, 0, 0, 0, 0, 0, 0, 2});
+        final SoftAssertions softly = new SoftAssertions();
+        softly.assertThat(timers.idlePing(IDLE_INTERVAL)).isEqualTo(new byte[] {0, 0, 0, 0, 0, 0, 0, 0});
+        softly.assertThat(timers.idlePing(IDLE_INTERVAL)).isEqualTo(new byte[] {0, 0, 0, 0, 0, 0, 0, 1});
+        softly.assertThat(timers.idlePing(IDLE_INTERVAL)).isEqualTo(new byte[] {0, 0, 0, 0, 0, 0, 0, 2});
+        softly.assertAll();
     }
 
     @Test
     void receivingAFrameDelaysTheNextIdlePing() {
+        final SoftAssertions softly = new SoftAssertions();
         timers.frameReceived(IDLE_INTERVAL - 1);
 
-        assertThat(timers.idlePing(IDLE_INTERVAL)).isEmpty();
-        assertThat(timers.idlePing(2 * IDLE_INTERVAL - 1)).isNotEmpty();
+        softly.assertThat(timers.idlePing(IDLE_INTERVAL)).isEmpty();
+        softly.assertThat(timers.idlePing(2 * IDLE_INTERVAL - 1)).isNotEmpty();
+        softly.assertAll();
     }
 
     @Test
     void noExpiryIsJudgedAfterTheConnectionEnded() {
+        final SoftAssertions softly = new SoftAssertions();
         timers.authWaitStarted(0);
         timers.started(await(Kind.HELLO), 0);
 
         timers.clear();
 
-        assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
-        assertThat(timers.hasPing()).isFalse();
+        softly.assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.hasPing()).isFalse();
+        softly.assertAll();
     }
 
     @Test

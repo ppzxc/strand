@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ConnectAttemptStateTest {
-
     private final CompletableFuture<@Nullable Void> released = new CompletableFuture<>();
     private final NioConnectAttempt attempt =
             new NioConnectAttempt(new CompletableFuture<>(), released, new ConnectAttemptState());
@@ -25,40 +27,46 @@ class ConnectAttemptStateTest {
 
     @Test
     void aCancelBeforeConfirmationIsAcceptedRepeatedlyAndAbortsTheInProgressWorkOnce() {
+        final SoftAssertions softly = new SoftAssertions();
         final ConnectAttemptState state = new ConnectAttemptState();
         final AtomicInteger aborts = new AtomicInteger();
         state.registerAbort(aborts::incrementAndGet);
 
-        assertThat(state.cancel()).isTrue();
-        assertThat(state.cancel()).isTrue();
+        softly.assertThat(state.cancel()).isTrue();
+        softly.assertThat(state.cancel()).isTrue();
 
-        assertThat(state.cancelRequested()).isTrue();
-        assertThat(aborts).hasValue(1);
+        softly.assertThat(state.cancelRequested()).isTrue();
+        softly.assertThat(aborts).hasValue(1);
+        softly.assertAll();
     }
 
     @Test
     void aCancelAfterConfirmationIsNotAcceptedAndAbortsNothing() {
+        final SoftAssertions softly = new SoftAssertions();
         final ConnectAttemptState state = new ConnectAttemptState();
         final AtomicInteger aborts = new AtomicInteger();
         state.registerAbort(aborts::incrementAndGet);
         state.confirm();
 
-        assertThat(state.cancel()).isFalse();
+        softly.assertThat(state.cancel()).isFalse();
 
-        assertThat(state.cancelRequested()).isFalse();
-        assertThat(aborts).hasValue(0);
+        softly.assertThat(state.cancelRequested()).isFalse();
+        softly.assertThat(aborts).hasValue(0);
+        softly.assertAll();
     }
 
     @Test
     void workRegisteredAfterAcceptedCancelIsAbortedAtOnceAndClearingNeverAborts() {
+        final SoftAssertions softly = new SoftAssertions();
         final ConnectAttemptState state = new ConnectAttemptState();
         final AtomicInteger aborts = new AtomicInteger();
         state.registerAbort(null);
-        assertThat(state.cancel()).isTrue();
+        softly.assertThat(state.cancel()).isTrue();
 
         state.registerAbort(aborts::incrementAndGet);
         state.registerAbort(null);
 
-        assertThat(aborts).hasValue(1);
+        softly.assertThat(aborts).hasValue(1);
+        softly.assertAll();
     }
 }

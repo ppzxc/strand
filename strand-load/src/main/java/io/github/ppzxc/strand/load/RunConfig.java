@@ -1,19 +1,60 @@
 package io.github.ppzxc.strand.load;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
 final class RunConfig {
+    private static final String TRANSPORT_NIO = "nio";
+    private static final String TRANSPORT_NETTY = "netty";
+    private static final String OPTION_STALL = "--stall";
+    private static final String OPTION_SOAK = "--soak";
+    private static final String OPTION_DELAY = "--server-delay";
+    private static final String OPTION_PLAINTEXT = "--plaintext";
+    private static final String OPTION_CHILD = "--child";
+
+    static final Set<String> TRANSPORTS = Set.of(TRANSPORT_NIO, TRANSPORT_NETTY);
+
+    final String transport;
+    final int connections;
+    final int bodyBytes;
+    final int inflight;
+    final Duration warmup;
+    final Duration measure;
+    final boolean openLoop;
+    final double rate;
+    final double rateFraction;
+    final int repetitions;
+    final double saturation;
+    final boolean tls;
+    final @Nullable String keystore;
+    final boolean stall;
+    final boolean soak;
+    final String binding;
+    final String loadgenTransport;
+    final Duration sampleInterval;
+    final Duration idlePing;
+    final Duration ackTimeout;
+    final Duration maxWait;
+    final boolean jfr;
+    final @Nullable String asyncProfiler;
+    final String profileDir;
+    final Duration serverDelay;
+    final @Nullable String output;
+    final @Nullable Duration killServerAfter;
+
     enum LoadModelMode {
         CONFIGURED,
         CLOSED_OVERRIDE
@@ -36,69 +77,24 @@ final class RunConfig {
         }
     }
 
-    static final Set<String> TRANSPORTS = Set.of("nio", "netty");
-
-    final String transport;
-    final int connections;
-    final int bodyBytes;
-    final int inflight;
-    final Duration warmup;
-    final Duration measure;
-    final boolean openLoop;
-
-    final double rate;
-
-    final double rateFraction;
-
-    final int repetitions;
-
-    final double saturation;
-
-    final boolean tls;
-
-    final @Nullable String keystore;
-
-    final boolean stall;
-
-    final boolean soak;
-
-    final String binding;
-
-    final String loadgenTransport;
-
-    final Duration sampleInterval;
-
-    final Duration idlePing;
-    final Duration ackTimeout;
-    final Duration maxWait;
-
-    final boolean jfr;
-
-    final @Nullable String asyncProfiler;
-
-    final String profileDir;
-
-    final Duration serverDelay;
-    final @Nullable String output;
-    final @Nullable Duration chaosKillServerAfter;
-
     private RunConfig(final Map<String, String> options) throws Invalid {
-        this.transport = options.getOrDefault("--transport", "nio");
+        this.transport = options.getOrDefault("--transport", TRANSPORT_NIO);
         if (!TRANSPORTS.contains(transport)) {
             throw new Invalid("--transport 값 '" + transport + "'을(를) 지원하지 않는다. 지원: " + new ArrayList<>(TRANSPORTS));
         }
         this.connections = positiveInt(options, "--connections", 1);
-        this.stall = options.containsKey("--stall");
-        this.soak = options.containsKey("--soak");
+        this.stall = options.containsKey(OPTION_STALL);
+        this.soak = options.containsKey(OPTION_SOAK);
         this.binding = options.getOrDefault("--binding", "tcp");
-        if (!binding.equals("tcp") && !binding.equals("websocket")) {
+        if (!Objects.equals(binding, "tcp") && !Objects.equals(binding, "websocket")) {
             throw new Invalid("--binding 값 '" + binding + "'을(를) 지원하지 않는다. 지원: tcp, websocket");
         }
-        this.loadgenTransport = options.getOrDefault("--loadgen-transport", "nio");
-        if (!loadgenTransport.equals("nio") && !loadgenTransport.equals("netty")) {
+        this.loadgenTransport = options.getOrDefault("--loadgen-transport", TRANSPORT_NIO);
+        if (!Objects.equals(loadgenTransport, TRANSPORT_NIO) && !Objects.equals(loadgenTransport, TRANSPORT_NETTY)) {
             throw new Invalid("--loadgen-transport 값 '" + loadgenTransport + "'을(를) 지원하지 않는다. 지원: nio, netty");
         }
-        if (binding.equals("websocket") && !(transport.equals("netty") && loadgenTransport.equals("netty"))) {
+        if (Objects.equals(binding, "websocket")
+                && !(Objects.equals(transport, TRANSPORT_NETTY) && Objects.equals(loadgenTransport, TRANSPORT_NETTY))) {
             throw new Invalid(
                     "--binding websocket은 서버와 부하 생성기 모두 netty여야 한다(--transport netty --loadgen-transport netty, ADR 0007)");
         }
@@ -113,10 +109,10 @@ final class RunConfig {
         this.warmup = duration(options, "--warmup", Duration.ofSeconds(30), ZeroPolicy.ALLOW);
         this.measure = duration(options, "--measure", Duration.ofSeconds(60), ZeroPolicy.REQUIRE_POSITIVE);
         final String model = options.getOrDefault("--load-model", "closed");
-        if (!model.equals("closed") && !model.equals("open")) {
+        if (!Objects.equals(model, "closed") && !Objects.equals(model, "open")) {
             throw new Invalid("--load-model 값 '" + model + "'을(를) 지원하지 않는다. 지원: closed, open");
         }
-        this.openLoop = model.equals("open");
+        this.openLoop = Objects.equals(model, "open");
         final String rawRate = options.get("--rate");
         if (openLoop && rawRate == null) {
             throw new Invalid("--load-model open에는 --rate(요청/초 또는 포화 처리량의 비율 예: 50%)가 필요하다");
@@ -135,7 +131,7 @@ final class RunConfig {
                     }
                 } else {
                     parsedRate = Double.parseDouble(rawRate);
-                    if (!(parsedRate > 0) || Double.isInfinite(parsedRate)) {
+                    if (parsedRate <= 0 || Double.isNaN(parsedRate) || Double.isInfinite(parsedRate)) {
                         throw new Invalid("--rate는 양수여야 한다: " + rawRate);
                     }
                 }
@@ -154,16 +150,16 @@ final class RunConfig {
             } catch (NumberFormatException e) {
                 throw new Invalid("--saturation은 숫자여야 한다: " + sat, e);
             }
-            if (!(parsedSaturation > 0) || Double.isInfinite(parsedSaturation)) {
+            if (parsedSaturation <= 0 || Double.isNaN(parsedSaturation) || Double.isInfinite(parsedSaturation)) {
                 throw new Invalid("--saturation은 양수여야 한다: " + sat);
             }
         }
         this.saturation = parsedSaturation;
-        final String delay = options.get("--server-delay");
-        this.serverDelay = delay == null ? Duration.ZERO : parseDuration("--server-delay", delay, ZeroPolicy.ALLOW);
-        this.tls = !options.containsKey("--plaintext");
+        final String delay = options.get(OPTION_DELAY);
+        this.serverDelay = delay == null ? Duration.ZERO : parseDuration(OPTION_DELAY, delay, ZeroPolicy.ALLOW);
+        this.tls = !options.containsKey(OPTION_PLAINTEXT);
         this.keystore = options.get("--keystore");
-        if (tls && keystore == null && options.containsKey("--child")) {
+        if (tls && keystore == null && options.containsKey(OPTION_CHILD)) {
             throw new Invalid("자식 프로세스에 --keystore가 없다");
         }
         this.jfr = options.containsKey("--jfr");
@@ -182,12 +178,70 @@ final class RunConfig {
         }
         this.output = options.get("--output");
         final String chaos = options.get("--chaos-kill-server-after");
-        this.chaosKillServerAfter =
+        this.killServerAfter =
                 chaos == null ? null : parseDuration("--chaos-kill-server-after", chaos, ZeroPolicy.REQUIRE_POSITIVE);
     }
 
+    long warmupNanos() {
+        return warmup.toNanos();
+    }
+
+    long warmupMillis() {
+        return warmup.toMillis();
+    }
+
+    long measureNanos() {
+        return measure.toNanos();
+    }
+
+    long measureMillis() {
+        return measure.toMillis();
+    }
+
+    long sampleIntervalNanos() {
+        return sampleInterval.toNanos();
+    }
+
+    long sampleIntervalMillis() {
+        return sampleInterval.toMillis();
+    }
+
+    long idlePingMillis() {
+        return idlePing.toMillis();
+    }
+
+    long ackTimeoutMillis() {
+        return ackTimeout.toMillis();
+    }
+
+    long maxWaitNanos() {
+        return maxWait.toNanos();
+    }
+
+    long maxWaitMillis() {
+        return maxWait.toMillis();
+    }
+
+    long serverDelayNanos() {
+        return serverDelay.toNanos();
+    }
+
+    long serverDelayMillis() {
+        return serverDelay.toMillis();
+    }
+
+    long loadgenLimitNanos() {
+        return warmup.plus(measure).plus(Duration.ofMinutes(2)).toNanos();
+    }
+
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The options map is local to single-threaded command-line parsing.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static RunConfig parse(final List<String> args) throws Invalid {
-        final var known = Set.of(
+        final Set<String> known = Set.of(
                 "--transport",
                 "--connections",
                 "--body-bytes",
@@ -199,10 +253,10 @@ final class RunConfig {
                 "--load-model",
                 "--rate",
                 "--repetitions",
-                "--server-delay",
+                OPTION_DELAY,
                 "--saturation",
-                "--stall",
-                "--soak",
+                OPTION_STALL,
+                OPTION_SOAK,
                 "--binding",
                 "--loadgen-transport",
                 "--sample-interval",
@@ -212,13 +266,14 @@ final class RunConfig {
                 "--jfr",
                 "--profile-dir",
                 "--async-profiler",
-                "--plaintext",
+                OPTION_PLAINTEXT,
                 "--keystore",
-                "--child");
+                OPTION_CHILD);
         final Map<String, String> options = new HashMap<>();
-        final var flags = Set.of("--plaintext", "--child", "--jfr", "--stall", "--soak");
-        for (int i = 0; i < args.size(); i++) {
-            final String name = args.get(i);
+        final Set<String> flags = Set.of(OPTION_PLAINTEXT, OPTION_CHILD, "--jfr", OPTION_STALL, OPTION_SOAK);
+        final Iterator<String> arguments = args.iterator();
+        while (arguments.hasNext()) {
+            final String name = arguments.next();
             if (!known.contains(name)) {
                 throw new Invalid(
                         "모르는 옵션 " + name + ". 지원: " + known.stream().sorted().toList());
@@ -227,10 +282,10 @@ final class RunConfig {
                 options.put(name, "true");
                 continue;
             }
-            if (i + 1 >= args.size()) {
+            if (!arguments.hasNext()) {
                 throw new Invalid(name + " 값이 없다");
             }
-            options.put(name, args.get(++i));
+            options.put(name, arguments.next());
         }
         return new RunConfig(options);
     }
@@ -238,18 +293,18 @@ final class RunConfig {
     private static int positiveInt(final Map<String, String> options, final String name, final int fallback)
             throws Invalid {
         final String raw = options.get(name);
-        if (raw == null) {
-            return fallback;
-        }
-        try {
-            final int value = Integer.parseInt(raw);
-            if (value <= 0) {
-                throw new Invalid(name + "은(는) 1 이상이어야 한다: " + raw);
+        int value = fallback;
+        if (raw != null) {
+            try {
+                value = Integer.parseInt(raw);
+                if (value <= 0) {
+                    throw new Invalid(name + "은(는) 1 이상이어야 한다: " + raw);
+                }
+            } catch (NumberFormatException e) {
+                throw new Invalid(name + "은(는) 정수여야 한다: " + raw, e);
             }
-            return value;
-        } catch (NumberFormatException e) {
-            throw new Invalid(name + "은(는) 정수여야 한다: " + raw, e);
         }
+        return value;
     }
 
     private static Duration duration(
@@ -308,24 +363,24 @@ final class RunConfig {
                 warmup.toMillis() + "ms",
                 "--measure",
                 measure.toMillis() + "ms",
-                "--server-delay",
+                OPTION_DELAY,
                 serverDelay.toMillis() + "ms",
                 "--idle-ping",
                 idlePing.toMillis() + "ms",
                 "--ack-timeout",
                 ackTimeout.toMillis() + "ms"));
         if (stall) {
-            args.add("--stall");
+            args.add(OPTION_STALL);
         }
         args.addAll(List.of("--binding", binding, "--loadgen-transport", loadgenTransport));
         if (soak) {
-            args.addAll(List.of("--soak", "--sample-interval", sampleInterval.toMillis() + "ms"));
+            args.addAll(List.of(OPTION_SOAK, "--sample-interval", sampleInterval.toMillis() + "ms"));
         }
-        args.add("--child");
+        args.add(OPTION_CHILD);
         if (tls) {
             args.addAll(List.of("--keystore", keystorePath));
         } else {
-            args.add("--plaintext");
+            args.add(OPTION_PLAINTEXT);
         }
         if (openLoop && loadModelMode == LoadModelMode.CONFIGURED) {
             args.addAll(List.of("--load-model", "open", "--rate", Double.toString(resolvedRate)));

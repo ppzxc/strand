@@ -9,14 +9,14 @@ import org.jspecify.annotations.Nullable;
 /// Derives the memory needed for protocol progress.
 @NullMarked
 public final class ProgressSpace {
-    static final long CONTROL_OUTPUT_UNIT = Endpoint.FRAME_HEADER_SIZE + Integer.BYTES + Long.BYTES;
+    static final long CONTROL_UNIT = Endpoint.FRAME_HEADER_SIZE + Integer.BYTES + Long.BYTES;
 
-    private final long frameAssembly;
-    private final long controlOutput;
-    private final long resultEvent;
-    private final long tlsPlaintext;
-    private final long tlsCiphertext;
-    private final long tlsControl;
+    private final long frameBytes;
+    private final long controlBytes;
+    private final long resultEventBytes;
+    private final long tlsPlainBytes;
+    private final long tlsCipherBytes;
+    private final long tlsControlBytes;
 
     private ProgressSpace(
             final long frameAssembly,
@@ -25,12 +25,12 @@ public final class ProgressSpace {
             final long tlsPlaintext,
             final long tlsCiphertext,
             final long tlsControl) {
-        this.frameAssembly = frameAssembly;
-        this.controlOutput = controlOutput;
-        this.resultEvent = resultEvent;
-        this.tlsPlaintext = tlsPlaintext;
-        this.tlsCiphertext = tlsCiphertext;
-        this.tlsControl = tlsControl;
+        this.frameBytes = frameAssembly;
+        this.controlBytes = controlOutput;
+        this.resultEventBytes = resultEvent;
+        this.tlsPlainBytes = tlsPlaintext;
+        this.tlsCipherBytes = tlsCiphertext;
+        this.tlsControlBytes = tlsControl;
     }
 
     public static ProgressSpace derive(
@@ -39,52 +39,45 @@ public final class ProgressSpace {
             final long maxFrameSize,
             final @Nullable TlsSizes tls) {
         final long control =
-                Math.multiplyExact(Endpoint.outputsNeeded(outgoingRequests, 0, incomingRequests), CONTROL_OUTPUT_UNIT);
+                Math.multiplyExact(Endpoint.outputsNeeded(outgoingRequests, 0, incomingRequests), CONTROL_UNIT);
         final long result = Math.addExact(maxFrameSize, Math.multiplyExact(Math.addExact(outgoingRequests, 1), (long)
                 Endpoint.FRAME_HEADER_SIZE));
-        if (tls == null) {
-            return new ProgressSpace(maxFrameSize, control, result, 0, 0, 0);
-        }
-        return new ProgressSpace(
-                maxFrameSize,
-                control,
-                result,
-                tls.applicationBufferSize(),
-                3L * tls.packetBufferSize(),
-                tls.packetBufferSize());
+        final long tlsApp = tls == null ? 0 : tls.applicationBufferSize();
+        final long tlsPacket = tls == null ? 0 : tls.packetBufferSize();
+        return new ProgressSpace(maxFrameSize, control, result, tlsApp, 3L * tlsPacket, tlsPacket);
     }
 
     public long frameAssembly() {
-        return frameAssembly;
+        return frameBytes;
     }
 
     public long controlOutput() {
-        return controlOutput;
+        return controlBytes;
     }
 
     public long resultEvent() {
-        return resultEvent;
+        return resultEventBytes;
     }
 
     public long tlsPlaintext() {
-        return tlsPlaintext;
+        return tlsPlainBytes;
     }
 
     public long tlsCiphertext() {
-        return tlsCiphertext;
+        return tlsCipherBytes;
     }
 
     public long tlsControl() {
-        return tlsControl;
+        return tlsControlBytes;
     }
 
     public long[] minimums() {
-        return new long[] {frameAssembly, controlOutput, resultEvent, tlsPlaintext, tlsCiphertext, tlsControl};
+        return new long[] {frameBytes, controlBytes, resultEventBytes, tlsPlainBytes, tlsCipherBytes, tlsControlBytes};
     }
 
     public MinimumProgressSpace toApi() {
         return MinimumProgressSpace.of(
-                frameAssembly, controlOutput, resultEvent, tlsPlaintext, tlsCiphertext, tlsControl);
+                frameBytes, controlBytes, resultEventBytes, tlsPlainBytes, tlsCipherBytes, tlsControlBytes);
     }
 
     public void require(final ResourceLimits limits) {
@@ -97,7 +90,7 @@ public final class ProgressSpace {
         return (int) Math.min(Integer.MAX_VALUE, slots);
     }
 
-    public static int outputSlots(final long controlOutputBytes) {
-        return (int) Math.min(Integer.MAX_VALUE, controlOutputBytes / CONTROL_OUTPUT_UNIT);
+    public static int outputSlots(final long controlBytes) {
+        return (int) Math.min(Integer.MAX_VALUE, controlBytes / CONTROL_UNIT);
     }
 }

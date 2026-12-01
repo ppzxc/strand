@@ -10,7 +10,6 @@ import net.sourceforge.pmd.lang.java.ast.ASTMethodDeclaration;
 import net.sourceforge.pmd.lang.java.ast.ASTModifierList;
 import net.sourceforge.pmd.lang.java.ast.ASTTypeDeclaration;
 import net.sourceforge.pmd.lang.java.ast.JModifier;
-import net.sourceforge.pmd.lang.java.ast.JavaNode;
 import net.sourceforge.pmd.lang.java.ast.JavadocCommentOwner;
 import net.sourceforge.pmd.lang.java.ast.ModifierOwner;
 import net.sourceforge.pmd.lang.java.rule.AbstractJavaRule;
@@ -25,23 +24,21 @@ public final class PublicApiJavadocRule extends AbstractJavaRule {
     public Object visit(final ASTCompilationUnit compilationUnit, final Object data) {
         final String path =
                 compilationUnit.getAstInfo().getTextDocument().getFileId().getOriginalPath();
-        if (!isPublishedSource(path) || compilationUnit.getPackageName().contains(".internal")) {
-            return super.visit(compilationUnit, data);
-        }
-
-        final List<JavadocCommentOwner> declarations = new ArrayList<>();
-        declarations.addAll(
-                compilationUnit.descendants(ASTTypeDeclaration.class).toList());
-        declarations.addAll(
-                compilationUnit.descendants(ASTMethodDeclaration.class).toList());
-        declarations.addAll(
-                compilationUnit.descendants(ASTConstructorDeclaration.class).toList());
-        declarations.addAll(
-                compilationUnit.descendants(ASTFieldDeclaration.class).toList());
-        for (final JavadocCommentOwner declaration : declarations) {
-            if (isExposed(declaration) && declaration.getJavadocComment() == null) {
-                ((RuleContext) data)
-                        .addViolationWithMessage((Node) declaration, "Public API declaration requires Javadoc.");
+        if (isPublishedSource(path) && !compilationUnit.getPackageName().contains(".internal")) {
+            final List<JavadocCommentOwner> declarations = new ArrayList<>();
+            declarations.addAll(
+                    compilationUnit.descendants(ASTTypeDeclaration.class).toList());
+            declarations.addAll(
+                    compilationUnit.descendants(ASTMethodDeclaration.class).toList());
+            declarations.addAll(
+                    compilationUnit.descendants(ASTConstructorDeclaration.class).toList());
+            declarations.addAll(
+                    compilationUnit.descendants(ASTFieldDeclaration.class).toList());
+            for (final JavadocCommentOwner declaration : declarations) {
+                if (isExposed(declaration) && declaration.getJavadocComment() == null) {
+                    ((RuleContext) data)
+                            .addViolationWithMessage((Node) declaration, "Public API declaration requires Javadoc.");
+                }
             }
         }
         return super.visit(compilationUnit, data);
@@ -56,24 +53,33 @@ public final class PublicApiJavadocRule extends AbstractJavaRule {
     }
 
     private static boolean isExposed(final JavadocCommentOwner declaration) {
-        if (ASTTypeDeclaration.class.isInstance(declaration)) {
-            final ASTTypeDeclaration type = ASTTypeDeclaration.class.cast(declaration);
-            return visible(type) && allEnclosingTypesVisible(type.getEnclosingType());
-        }
-        if (ModifierOwner.class.isInstance(declaration)) {
-            final ModifierOwner owner = ModifierOwner.class.cast(declaration);
-            return visible(owner) && allEnclosingTypesVisible(((JavaNode) owner).getEnclosingType());
-        }
-        if (ASTFieldDeclaration.class.isInstance(declaration)) {
-            final ASTFieldDeclaration field = ASTFieldDeclaration.class.cast(declaration);
-            final ASTModifierList modifiers = field.firstChild(ASTModifierList.class);
-            return ((modifiers != null && (modifiers.hasAny(JModifier.PUBLIC) || modifiers.hasAny(JModifier.PROTECTED)))
-                            || (field.getEnclosingType() != null
-                                    && (field.getEnclosingType().isInterface()
-                                            || field.getEnclosingType().isAnnotation())))
-                    && allEnclosingTypesVisible(field.getEnclosingType());
-        }
-        return false;
+        return ASTTypeDeclaration.class.isInstance(declaration)
+                ? isExposedType(ASTTypeDeclaration.class.cast(declaration))
+                : ModifierOwner.class.isInstance(declaration)
+                        ? isExposedModifier(ModifierOwner.class.cast(declaration))
+                        : isExposedField(declaration);
+    }
+
+    private static boolean isExposedType(final ASTTypeDeclaration type) {
+        return visible(type) && allEnclosingTypesVisible(type.getEnclosingType());
+    }
+
+    private static boolean isExposedModifier(final ModifierOwner owner) {
+        return visible(owner) && allEnclosingTypesVisible(owner.getEnclosingType());
+    }
+
+    private static boolean isExposedField(final JavadocCommentOwner declaration) {
+        return ASTFieldDeclaration.class.isInstance(declaration)
+                && isVisibleField(ASTFieldDeclaration.class.cast(declaration));
+    }
+
+    private static boolean isVisibleField(final ASTFieldDeclaration field) {
+        final ASTModifierList modifiers = field.firstChild(ASTModifierList.class);
+        return ((modifiers != null && (modifiers.hasAny(JModifier.PUBLIC) || modifiers.hasAny(JModifier.PROTECTED)))
+                        || (field.getEnclosingType() != null
+                                && (field.getEnclosingType().isInterface()
+                                        || field.getEnclosingType().isAnnotation())))
+                && allEnclosingTypesVisible(field.getEnclosingType());
     }
 
     private static boolean visible(final ModifierOwner owner) {
@@ -81,13 +87,13 @@ public final class PublicApiJavadocRule extends AbstractJavaRule {
         return visibility == ModifierOwner.Visibility.V_PUBLIC || visibility == ModifierOwner.Visibility.V_PROTECTED;
     }
 
-    private static boolean allEnclosingTypesVisible(@Nullable ASTTypeDeclaration type) {
-        while (type != null) {
-            if (!visible(type)) {
-                return false;
-            }
-            type = type.getEnclosingType();
+    private static boolean allEnclosingTypesVisible(final @Nullable ASTTypeDeclaration type) {
+        ASTTypeDeclaration enclosingType = type;
+        boolean allVisible = true;
+        while (enclosingType != null && allVisible) {
+            allVisible = visible(enclosingType);
+            enclosingType = enclosingType.getEnclosingType();
         }
-        return true;
+        return allVisible;
     }
 }

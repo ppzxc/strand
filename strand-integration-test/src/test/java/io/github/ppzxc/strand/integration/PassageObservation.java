@@ -3,16 +3,19 @@ package io.github.ppzxc.strand.integration;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
+@NullMarked
 public final class PassageObservation implements BeforeEachCallback, AfterEachCallback {
 
     private static final ConcurrentLinkedQueue<ControlledPassage> CLIENT = new ConcurrentLinkedQueue<>();
     private static final ConcurrentLinkedQueue<ControlledPassage> SERVER = new ConcurrentLinkedQueue<>();
-    private static volatile int readChunkBytes = Integer.MAX_VALUE;
+    private static final AtomicInteger READ_CHUNK_BYTES = new AtomicInteger(Integer.MAX_VALUE);
 
     @Override
     public void beforeEach(ExtensionContext context) {
@@ -27,8 +30,9 @@ public final class PassageObservation implements BeforeEachCallback, AfterEachCa
     static PassageWrapping.Wrapper wrapper() {
         return (side, passage) -> {
             final ControlledPassage controlled = new ControlledPassage(passage);
-            if (readChunkBytes != Integer.MAX_VALUE) {
-                controlled.readChunkBytes(readChunkBytes);
+            final int chunkBytes = READ_CHUNK_BYTES.get();
+            if (chunkBytes != Integer.MAX_VALUE) {
+                controlled.readChunkBytes(chunkBytes);
             }
             queue(side).add(controlled);
             return controlled;
@@ -38,7 +42,7 @@ public final class PassageObservation implements BeforeEachCallback, AfterEachCa
     private static void reset() {
         CLIENT.clear();
         SERVER.clear();
-        readChunkBytes = Integer.MAX_VALUE;
+        READ_CHUNK_BYTES.set(Integer.MAX_VALUE);
     }
 
     private static ConcurrentLinkedQueue<ControlledPassage> queue(final PassageWrapping.Side side) {
@@ -46,7 +50,7 @@ public final class PassageObservation implements BeforeEachCallback, AfterEachCa
     }
 
     static void splitReads(final int bytes) {
-        readChunkBytes = bytes;
+        READ_CHUNK_BYTES.set(bytes);
     }
 
     static @Nullable ControlledPassage claim(final PassageWrapping.Side side) {

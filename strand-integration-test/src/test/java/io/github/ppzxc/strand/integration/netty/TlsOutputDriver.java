@@ -5,6 +5,7 @@ import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.UnpooledByteBufAllocator;
+import io.netty.channel.ChannelFutureListener;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
@@ -12,11 +13,15 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLException;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class TlsOutputDriver {
     private final BoundaryChannel channel;
     private final Endpoint endpoint;
@@ -28,14 +33,20 @@ final class TlsOutputDriver {
     private final List<Integer> ciphertextWrites = new ArrayList<>();
     private final int packetSize;
     private final int reservationLimit;
-    private ByteBuffer plaintext;
+    private @Nullable ByteBuffer plaintext;
     private long plaintextId = -1;
-    private int zeroCiphertextWrites;
-    private int partialCiphertextWrites;
-    private int budgetBlocks;
+    private int zeroWrites;
+    private int partialWrites;
+    private int budgetBlockCount;
     private boolean retryScheduled;
     private boolean closeAfterFlush;
 
+    @SuppressWarnings("PMD.LawOfDemeter")
+    @PolicyException(
+            rule = "PMD.LawOfDemeter",
+            reason = "This test driver reads the JDK SSLEngine packet size needed to reserve TLS output buffers.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     TlsOutputDriver(
             final BoundaryChannel channel, final Endpoint endpoint, final SSLEngine engine, final int reservedPackets) {
         this.channel = channel;
@@ -49,15 +60,20 @@ final class TlsOutputDriver {
         });
     }
 
-    @SuppressWarnings("SF_SWITCH_FALLTHROUGH")
+    @SuppressWarnings({"SF_SWITCH_FALLTHROUGH", "PMD.LawOfDemeter"})
     @PolicyException(
             rule = "SF_SWITCH_FALLTHROUGH",
             reason =
                     "SpotBugs 4.10.5 reports fall-through although NEED_TASK, NEED_WRAP, and NEED_UNWRAP each end with break and default throws; the Java control flow has no case fall-through.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.LawOfDemeter",
+            reason = "This test driver must call JDK SSLEngine and SSLSession methods to perform a TLS handshake.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static SSLEngine handshakeClient(final SSLContext context, final BoundaryChannel channel, final String protocol)
-            throws Exception {
+            throws IOException {
         final SSLEngine engine = context.createSSLEngine("localhost", 0);
         engine.setUseClientMode(true);
         engine.setEnabledProtocols(new String[] {protocol});
@@ -69,27 +85,36 @@ final class TlsOutputDriver {
         final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 
         while (engine.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
-            if (System.nanoTime() > deadline) throw new IllegalStateException("TLS handshake timed out");
+            if (System.nanoTime() > deadline) {
+                throw new IllegalStateException("TLS handshake timed out");
+            }
             switch (engine.getHandshakeStatus()) {
                 case NEED_TASK:
-                    Runnable task;
-                    while ((task = engine.getDelegatedTask()) != null) task.run();
+                    for (Runnable task = engine.getDelegatedTask(); task != null; task = engine.getDelegatedTask()) {
+                        task.run();
+                    }
                     break;
                 case NEED_WRAP:
                     outgoing.clear();
                     engine.wrap(empty, outgoing);
                     outgoing.flip();
                     while (outgoing.hasRemaining()) {
-                        if (channel.writeAttempt(outgoing) == 0) Thread.yield();
+                        if (channel.writeAttempt(outgoing) == 0) {
+                            LockSupport.parkNanos(100_000L);
+                        }
                     }
                     break;
                 case NEED_UNWRAP:
-                    final int n = channel.readAttempt(incoming);
-                    if (n < 0) throw new IllegalStateException("peer closed during handshake");
+                    final int bytesRead = channel.readAttempt(incoming);
+                    if (bytesRead < 0) {
+                        throw new IllegalStateException("peer closed during handshake");
+                    }
                     incoming.flip();
                     engine.unwrap(incoming, application);
                     incoming.compact();
-                    if (n == 0) Thread.yield();
+                    if (bytesRead == 0) {
+                        LockSupport.parkNanos(100_000L);
+                    }
                     break;
                 default:
                     throw new IllegalStateException(engine.getHandshakeStatus().toString());
@@ -113,8 +138,21 @@ final class TlsOutputDriver {
         channel.eventLoop().execute(this::pump);
     }
 
+    @SuppressWarnings({"PMD.ExceptionAsFlowControl", "PMD.LawOfDemeter"})
+    @PolicyException(
+            rule = "PMD.ExceptionAsFlowControl",
+            reason = "An SSLEngine I/O failure makes this test channel unusable, so pump closes it and stops retrying.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.LawOfDemeter",
+            reason = "This test driver inspects the JDK SSLEngineResult returned by wrap to verify TLS progress.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void pump() {
-        if (!channel.isOpen()) return;
+        if (!channel.isOpen()) {
+            return;
+        }
         try {
             while (true) {
                 flushCiphertext();
@@ -127,7 +165,7 @@ final class TlsOutputDriver {
 
                     endpoint.outputProgress(output.id(), 0);
                     plaintextReports.add(0);
-                    budgetBlocks++;
+                    budgetBlockCount++;
                     break;
                 }
                 if (output.id() != plaintextId) {
@@ -152,10 +190,10 @@ final class TlsOutputDriver {
             if (!ciphertext.isEmpty() || endpoint.nextOutput() != null) {
                 scheduleRetry();
             } else if (closeAfterFlush) {
-                channel.close();
+                channel.close().addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
             }
         } catch (IOException failure) {
-            channel.close();
+            channel.close().addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
         }
     }
 
@@ -165,10 +203,12 @@ final class TlsOutputDriver {
             final int count = channel.writeAttempt(head.nioBuffer());
             ciphertextWrites.add(count);
             if (count == 0) {
-                zeroCiphertextWrites++;
+                zeroWrites++;
                 return;
             }
-            if (count < head.readableBytes()) partialCiphertextWrites++;
+            if (count < head.readableBytes()) {
+                partialWrites++;
+            }
             head.skipBytes(count);
             if (!head.isReadable()) {
                 ciphertext.removeFirst();
@@ -182,7 +222,9 @@ final class TlsOutputDriver {
     }
 
     private void scheduleRetry() {
-        if (retryScheduled) return;
+        if (retryScheduled) {
+            return;
+        }
         retryScheduled = true;
         channel.eventLoop()
                 .schedule(
@@ -191,7 +233,12 @@ final class TlsOutputDriver {
                             pump();
                         },
                         1,
-                        TimeUnit.MILLISECONDS);
+                        TimeUnit.MILLISECONDS)
+                .addListener(future -> {
+                    if (!future.isSuccess()) {
+                        channel.pipeline().fireExceptionCaught(future.cause());
+                    }
+                });
     }
 
     void closeGracefully() {
@@ -206,13 +253,15 @@ final class TlsOutputDriver {
                 closeAfterFlush = true;
                 pump();
             } catch (SSLException failure) {
-                channel.close();
+                channel.close().addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
             }
         });
     }
 
     private void releaseAll() {
-        for (final ByteBuf buffer : ciphertext) buffer.release();
+        for (final ByteBuf buffer : ciphertext) {
+            buffer.release();
+        }
         ciphertext.clear();
     }
 
@@ -226,7 +275,9 @@ final class TlsOutputDriver {
 
     int queuedCiphertextBytes() {
         int bytes = 0;
-        for (final ByteBuf buffer : ciphertext) bytes += buffer.readableBytes();
+        for (final ByteBuf buffer : ciphertext) {
+            bytes += buffer.readableBytes();
+        }
         return bytes;
     }
 
@@ -243,20 +294,22 @@ final class TlsOutputDriver {
     }
 
     int zeroCiphertextWrites() {
-        return zeroCiphertextWrites;
+        return zeroWrites;
     }
 
     int partialCiphertextWrites() {
-        return partialCiphertextWrites;
+        return partialWrites;
     }
 
     int budgetBlocks() {
-        return budgetBlocks;
+        return budgetBlockCount;
     }
 
     boolean allReleased() {
         for (final ByteBuf buffer : allocated) {
-            if (buffer.refCnt() != 0) return false;
+            if (buffer.refCnt() != 0) {
+                return false;
+            }
         }
         return allocator.metric().usedDirectMemory() == 0;
     }

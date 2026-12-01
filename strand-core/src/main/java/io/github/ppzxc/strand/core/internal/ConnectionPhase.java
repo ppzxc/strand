@@ -1,7 +1,9 @@
 package io.github.ppzxc.strand.core.internal;
 
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class ConnectionPhase {
 
     enum Phase {
@@ -53,26 +55,15 @@ final class ConnectionPhase {
         }
 
         Ending afterNormalClose() {
-            if (this == NONE) {
-                return CLOSING;
-            }
-            return this == DISCONNECTED ? FAILED : this;
+            return this == NONE ? CLOSING : this == DISCONNECTED ? FAILED : this;
         }
 
-        Ending afterError() {
+        static Ending afterError() {
             return FAILED;
         }
 
         Ending afterDisconnect() {
-            switch (this) {
-                case NONE:
-                    return DISCONNECTED;
-                case CLOSING:
-                case DRAINED:
-                    return FAILED;
-                default:
-                    return this;
-            }
+            return this == NONE ? DISCONNECTED : this == CLOSING || this == DRAINED ? FAILED : this;
         }
 
         Ending afterPendingStreamsZero() {
@@ -84,13 +75,13 @@ final class ConnectionPhase {
         }
     }
 
-    private final boolean server;
+    private final boolean serverSide;
 
     private Phase established;
 
     private Ending ending = Ending.NONE;
 
-    private boolean closeReceived;
+    private boolean peerCloseReceived;
 
     private boolean closed;
 
@@ -103,7 +94,7 @@ final class ConnectionPhase {
     private boolean disconnected;
 
     private ConnectionPhase(final boolean server, final Phase established) {
-        this.server = server;
+        this.serverSide = server;
         this.established = established;
     }
 
@@ -116,10 +107,7 @@ final class ConnectionPhase {
     }
 
     Phase phase() {
-        if (closed) {
-            return Phase.CLOSED;
-        }
-        return ending.exchanged() ? Phase.CLOSING : established;
+        return closed ? Phase.CLOSED : ending.exchanged() ? Phase.CLOSING : established;
     }
 
     boolean hasPeerHello() {
@@ -155,41 +143,31 @@ final class ConnectionPhase {
     }
 
     CloseReason closeReason() {
-        if (errorCloseSender != null) {
-            return CloseReason.errorClose(errorCloseCode, errorCloseSender);
-        }
-        if (disconnected) {
-            return CloseReason.disconnected();
-        }
-        return CloseReason.close(firstCloseSender != null ? firstCloseSender : CloseReason.Sender.LOCAL);
+        return errorCloseSender != null
+                ? CloseReason.errorClose(errorCloseCode, errorCloseSender)
+                : disconnected
+                        ? CloseReason.disconnected()
+                        : CloseReason.close(firstCloseSender != null ? firstCloseSender : CloseReason.Sender.LOCAL);
     }
 
     Admission admit(final int type, final boolean ack) {
         if (closed) {
             throw new IllegalStateException("끝난 연결은 받은 프레임을 묻지 않는다");
         }
-        if (type == FrameType.CLOSE) {
-            return Admission.ALLOW;
-        }
-        if (FrameType.isReserved(type)) {
-            return Admission.RESERVED;
-        }
-        final boolean allowed;
-        if (type == FrameType.HELLO) {
-            allowed = ack ? established == Phase.OWN_HELLO_ACK : established == Phase.PEER_HELLO;
-        } else if (type == FrameType.AUTH) {
-            allowed = established == Phase.AUTH && ack != server;
-        } else {
-            allowed = established == Phase.OPEN;
-        }
-        return allowed ? Admission.ALLOW : Admission.CONNECTION_ERROR;
+        final boolean allowed = type == FrameType.HELLO
+                ? ack ? established == Phase.OWN_HELLO_ACK : established == Phase.PEER_HELLO
+                : type == FrameType.AUTH ? established == Phase.AUTH && ack != serverSide : established == Phase.OPEN;
+        return type == FrameType.CLOSE
+                ? Admission.ALLOW
+                : FrameType.isReserved(type)
+                        ? Admission.RESERVED
+                        : allowed ? Admission.ALLOW : Admission.CONNECTION_ERROR;
     }
 
     ApplicationSend applicationSend() {
-        if (closed) {
-            return ApplicationSend.REFUSE;
-        }
-        return established == Phase.OPEN ? ApplicationSend.NOW : ApplicationSend.DEFER;
+        return closed
+                ? ApplicationSend.REFUSE
+                : established == Phase.OPEN ? ApplicationSend.NOW : ApplicationSend.DEFER;
     }
 
     boolean mayIdlePing() {
@@ -221,12 +199,11 @@ final class ConnectionPhase {
     }
 
     boolean closeReceived(final long errorCode) {
-        if (closed) {
-            return false;
+        final boolean first = !closed && !peerCloseReceived;
+        if (!closed) {
+            peerCloseReceived = true;
+            exchange(errorCode, CloseReason.Sender.PEER);
         }
-        final boolean first = !closeReceived;
-        closeReceived = true;
-        exchange(errorCode, CloseReason.Sender.PEER);
         return first;
     }
 
@@ -235,24 +212,22 @@ final class ConnectionPhase {
     }
 
     void connectionFailed(final long errorCode) {
-        if (closed) {
-            return;
+        if (!closed) {
+            if (errorCloseSender == null) {
+                errorCloseCode = errorCode;
+                errorCloseSender = CloseReason.Sender.LOCAL;
+            }
+            ending = Ending.afterError();
         }
-        if (errorCloseSender == null) {
-            errorCloseCode = errorCode;
-            errorCloseSender = CloseReason.Sender.LOCAL;
-        }
-        ending = ending.afterError();
     }
 
     void transportDisconnected() {
-        if (closed) {
-            return;
+        if (!closed) {
+            if (!ending.due()) {
+                disconnected = true;
+            }
+            ending = ending.afterDisconnect();
         }
-        if (!ending.due()) {
-            disconnected = true;
-        }
-        ending = ending.afterDisconnect();
     }
 
     void pendingStreamsReachedZero() {
@@ -270,27 +245,26 @@ final class ConnectionPhase {
     }
 
     private void exchange(final long errorCode, final CloseReason.Sender sender) {
-        if (closed) {
-            return;
-        }
-        if (firstCloseSender == null) {
-            firstCloseSender = sender;
-        }
-        if (errorCode != ErrorCode.NO_ERROR && errorCloseSender == null) {
-            errorCloseCode = errorCode;
-            errorCloseSender = sender;
-        }
-        if (errorCode != ErrorCode.NO_ERROR) {
-            ending = ending.afterError();
-        } else {
-            ending = ending.afterNormalClose();
+        if (!closed) {
+            if (firstCloseSender == null) {
+                firstCloseSender = sender;
+            }
+            if (errorCode != ErrorCode.NO_ERROR && errorCloseSender == null) {
+                errorCloseCode = errorCode;
+                errorCloseSender = sender;
+            }
+            if (errorCode == ErrorCode.NO_ERROR) {
+                ending = ending.afterNormalClose();
+            } else {
+                ending = Ending.afterError();
+            }
         }
     }
 
-    private void advance(final Phase from, final Phase to) {
+    private void advance(final Phase from, final Phase nextPhase) {
         if (established != from) {
             throw new IllegalStateException(from + " 단계의 사건인데 현재 수립 단계는 " + established);
         }
-        established = to;
+        established = nextPhase;
     }
 }

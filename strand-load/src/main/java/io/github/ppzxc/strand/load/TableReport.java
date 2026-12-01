@@ -7,13 +7,14 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class TableReport {
+    private static final String MEDIAN_KEY = "median";
+
     private TableReport() {}
 
     static String markdown(final JsonObject matrix) {
-        final var table = new StringBuilder();
+        final StringBuilder table = new StringBuilder(175);
         table.append(
-                "| transport | tls | conns | body(B) | throughput/s median [min–max] | @50% p50/p99/p99.9 µs | @80% p50/p99/p99.9 µs | errors | unknown |\n");
-        table.append("|---|---|---|---|---|---|---|---|---|\n");
+                "| transport | tls | conns | body(B) | throughput/s median [min–max] | @50% p50/p99/p99.9 µs | @80% p50/p99/p99.9 µs | errors | unknown |\n|---|---|---|---|---|---|---|---|---|\n");
         for (final JsonElement element : matrix.getAsJsonArray("cells")) {
             final JsonObject cell = element.getAsJsonObject();
             final JsonObject closed = cell.getAsJsonObject("closedLoop");
@@ -39,7 +40,7 @@ final class TableReport {
         return String.format(
                 Locale.ROOT,
                 "%.0f [%.0f–%.0f]",
-                stats.get("median").getAsDouble(),
+                stats.get(MEDIAN_KEY).getAsDouble(),
                 stats.get("min").getAsDouble(),
                 stats.get("max").getAsDouble());
     }
@@ -49,8 +50,8 @@ final class TableReport {
         return String.format(
                 Locale.ROOT,
                 "%.0f / %.0f / %.0f",
-                latency.getAsJsonObject("p50").get("median").getAsDouble(),
-                latency.getAsJsonObject("p99").get("median").getAsDouble(),
-                latency.getAsJsonObject("p999").get("median").getAsDouble());
+                latency.getAsJsonObject("p50").get(MEDIAN_KEY).getAsDouble(),
+                latency.getAsJsonObject("p99").get(MEDIAN_KEY).getAsDouble(),
+                latency.getAsJsonObject("p999").get(MEDIAN_KEY).getAsDouble());
     }
 }

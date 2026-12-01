@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointTicketOrderTest {
 
     private static final String GOLDEN_RESOURCE = "ticket-order-golden.txt";
@@ -78,7 +80,7 @@ class EndpointTicketOrderTest {
 
         final int authAtStep = random.nextInt(OPERATIONS);
 
-        final int expireAndCloseAtStep = random.nextInt(OPERATIONS * 3);
+        final int expireCloseStep = random.nextInt(OPERATIONS * 3);
         final StringBuilder trace = new StringBuilder();
         final List<Long> tickets = new ArrayList<>();
         final List<Long> sentStreams = new ArrayList<>();
@@ -86,7 +88,7 @@ class EndpointTicketOrderTest {
             if (step == authAtStep) {
                 Drive.receive(endpoint, Frames.control(FrameType.AUTH, Flags.ACK, new byte[0]));
             }
-            if (step == expireAndCloseAtStep) {
+            if (step == expireCloseStep) {
                 Drive.advance(endpoint, 70);
                 endpoint.close(random.nextBoolean() ? ErrorCode.NO_ERROR : ErrorCode.PROTOCOL_ERROR);
             }
@@ -125,7 +127,7 @@ class EndpointTicketOrderTest {
                     break;
                 case 10:
                     try {
-                        tickets.add(endpoint.request(REQUEST_TYPE, new byte[70000], 1 + random.nextInt(60)));
+                        tickets.add(endpoint.request(REQUEST_TYPE, new byte[70_000], 1 + random.nextInt(60)));
                     } catch (IllegalArgumentException expected) {
                         trace.append("oversize\n");
                     }

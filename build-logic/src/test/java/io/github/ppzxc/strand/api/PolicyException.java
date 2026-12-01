@@ -13,5 +13,11 @@ import org.jspecify.annotations.NullMarked;
 @Target({ElementType.TYPE, ElementType.METHOD, ElementType.CONSTRUCTOR, ElementType.FIELD})
 @Repeatable(PolicyExceptions.class)
 public @interface PolicyException {
+    String rule();
+
+    String reason();
+
+    String approvedBy();
+
     String reviewBy();
 }

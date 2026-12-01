@@ -1,9 +1,14 @@
 package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.RequestEnd;
+import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class IncomingState {
     final long streamId;
     final long reservedBytes;
@@ -11,11 +16,12 @@ final class IncomingState {
 
     boolean responded;
 
-    final AtomicBoolean responding = new AtomicBoolean();
+    private final AtomicBoolean responding = new AtomicBoolean();
 
     private boolean countReturned;
     private boolean bytesReturned;
-    private boolean handlerSettled;
+    private boolean handlerDone;
+    private final ReentrantLock lock = new ReentrantLock();
 
     IncomingState(final long streamId, final long reservedBytes, final ResultCompletion<RequestEnd> ended) {
         this.streamId = streamId;
@@ -23,23 +29,57 @@ final class IncomingState {
         this.ended = ended;
     }
 
-    synchronized boolean claimCountReturn() {
-        if (countReturned) {
-            return false;
-        }
-        countReturned = true;
-        return true;
+    boolean tryStartResponding() {
+        return responding.compareAndSet(false, true);
     }
 
-    synchronized void handlerSettled() {
-        handlerSettled = true;
+    void stopResponding() {
+        responding.set(false);
     }
 
-    synchronized boolean claimBytesReturn() {
-        if (bytesReturned || !countReturned || !handlerSettled) {
-            return false;
+    @Nullable
+    ResponseAcceptance endedAcceptance() {
+        ResponseAcceptance acceptance = null;
+        if (ended.isDone()) {
+            acceptance = ended.resultNow().isResponseAccepted()
+                    ? ResponseAcceptance.alreadyResponded()
+                    : ResponseAcceptance.requestEnded();
         }
-        bytesReturned = true;
-        return true;
+        return acceptance;
+    }
+
+    void finish(final RequestEnd end) {
+        ended.complete(end);
+    }
+
+    boolean claimCountReturn() {
+        lock.lock();
+        try {
+            final boolean claimed = !countReturned;
+            countReturned = true;
+            return claimed;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    void handlerSettled() {
+        lock.lock();
+        try {
+            handlerDone = true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    boolean claimBytesReturn() {
+        lock.lock();
+        try {
+            final boolean claimed = !bytesReturned && countReturned && handlerDone;
+            bytesReturned |= claimed;
+            return claimed;
+        } finally {
+            lock.unlock();
+        }
     }
 }

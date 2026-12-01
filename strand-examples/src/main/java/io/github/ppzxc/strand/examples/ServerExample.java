@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.examples;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.nio.AuthenticationResult;
 import io.github.ppzxc.strand.nio.Listener;
@@ -10,23 +11,33 @@ import io.github.ppzxc.strand.nio.NioStrandServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
+/** Runs a TCP server that responds to application requests with an echo. */
 @NullMarked
 public final class ServerExample {
 
     private ServerExample() {}
 
     public static void main(final String[] args) throws InterruptedException, ExecutionException, TimeoutException {
-        final Server server = start(Integer.parseInt(ExampleSupport.arg(args, 0, "9000")));
-        System.out.println("대기 중 " + server.port());
-        Thread.currentThread().join();
+        try (Server server = start(Integer.parseInt(ExampleSupport.arg(args, 0, "9000")))) {
+            ExampleSupport.log("대기 중 " + server.port());
+            Thread.currentThread().join();
+        }
     }
 
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason =
+                    "Startup owns the executor until the server exists, so it must shut it down even when construction or listen fails with Error.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static Server start(final int port) throws InterruptedException, ExecutionException, TimeoutException {
 
         final ExecutorService executor = AppExampleSupport.newAppExecutor("strand-server-example");
@@ -34,23 +45,23 @@ public final class ServerExample {
         final MinimumProgressSpace space = NioMinimumProgress.of(
                 security,
                 AppExampleSupport.MAX_FRAME_SIZE,
-                AppExampleSupport.REQUESTS_PER_CONNECTION,
-                AppExampleSupport.REQUESTS_PER_CONNECTION);
+                AppExampleSupport.MAX_CONN_REQUESTS,
+                AppExampleSupport.MAX_CONN_REQUESTS);
         final NioStrandServer server = NioStrandServer.builder()
                 .executor(executor)
                 .resourceLimits(AppExampleSupport.limits(space))
-                .preparationDeadline(AppExampleSupport.PREPARATION_DEADLINE)
+                .preparationDeadline(AppExampleSupport.PREP_DEADLINE)
                 .shutdownGrace(AppExampleSupport.SHUTDOWN_GRACE)
                 .shutdownDeadline(AppExampleSupport.SHUTDOWN_DEADLINE)
                 .maxFrameSize(AppExampleSupport.MAX_FRAME_SIZE)
                 .security(security)
-                .authenticate(credentials -> ExampleSupport.AUTH_MECHANISM.equals(credentials.mechanism())
+                .authenticate(credentials -> Objects.equals(credentials.mechanism(), ExampleSupport.AUTH_MECHANISM)
                                 && Arrays.equals(ExampleSupport.AUTH_CREDENTIALS, credentials.secret())
                         ? AuthenticationResult.accepted(AppExampleSupport.PRINCIPAL)
                         : AuthenticationResult.rejected())
                 .handler(request -> {
                     final String body = new String(request.payload(), StandardCharsets.UTF_8);
-                    System.out.println("[서버] 요청 type=" + request.type() + " body=" + body);
+                    ExampleSupport.log("[서버] 요청 type=" + request.type() + " body=" + body);
                     request.respond(Status.OK, ("echo:" + body).getBytes(StandardCharsets.UTF_8));
                 })
                 .build();
@@ -59,19 +70,19 @@ public final class ServerExample {
                     .toCompletableFuture()
                     .get(ExampleSupport.TIMEOUT_SECONDS, TimeUnit.SECONDS);
             return new Server(server, listener, executor);
-        } catch (Exception | Error e) {
+        } catch (InterruptedException | ExecutionException | TimeoutException | Error e) {
             executor.shutdownNow();
             throw e;
         }
     }
 
     static final class Server implements AutoCloseable {
-        private final NioStrandServer server;
+        private final NioStrandServer strandServer;
         private final Listener listener;
         private final ExecutorService executor;
 
         private Server(final NioStrandServer server, final Listener listener, final ExecutorService executor) {
-            this.server = server;
+            this.strandServer = server;
             this.listener = listener;
             this.executor = executor;
         }
@@ -84,11 +95,11 @@ public final class ServerExample {
         public void close() {
             listener.close();
             try {
-                server.shutdown().toCompletableFuture().get(ExampleSupport.TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                strandServer.shutdown().toCompletableFuture().get(ExampleSupport.TIMEOUT_SECONDS, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-            } catch (Exception e) {
-
+            } catch (ExecutionException | TimeoutException e) {
+                throw new IllegalStateException("server shutdown failed", e);
             } finally {
                 executor.shutdownNow();
             }

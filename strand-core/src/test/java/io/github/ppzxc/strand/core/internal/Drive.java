@@ -6,14 +6,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.WeakHashMap;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class Drive {
     private static final Map<Endpoint, EndpointDriver> DRIVERS = Collections.synchronizedMap(new WeakHashMap<>());
 
     private Drive() {}
 
     private static EndpointDriver newDriver(final Endpoint endpoint) {
-        return EndpointDriver.of(endpoint).unitsPerReceive(1);
+        return EndpointDriver.create(endpoint).unitsPerReceive(1);
     }
 
     static Endpoint server(final EndpointConfig config) {
@@ -63,7 +65,7 @@ final class Drive {
         return Objects.requireNonNull(endpoint.nextOutput(), "test expected an endpoint output");
     }
 
-    static void advance(final Endpoint endpoint, final long ms) {
-        driver(endpoint).advanceMilliseconds(ms);
+    static void advance(final Endpoint endpoint, final long milliseconds) {
+        driver(endpoint).advanceMilliseconds(milliseconds);
     }
 }

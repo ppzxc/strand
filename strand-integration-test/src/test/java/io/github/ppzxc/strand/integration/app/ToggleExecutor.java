@@ -4,11 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class ToggleExecutor implements Executor {
     private final Executor delegate;
     private final List<Runnable> stalledTasks = new ArrayList<>();
-    private volatile boolean rejecting;
+    private final AtomicBoolean rejects = new AtomicBoolean();
     private boolean stalled;
 
     ToggleExecutor(final Executor delegate) {
@@ -16,7 +19,7 @@ final class ToggleExecutor implements Executor {
     }
 
     void rejecting(final boolean value) {
-        this.rejecting = value;
+        this.rejects.set(value);
     }
 
     synchronized void stalled(final boolean value) {
@@ -41,7 +44,7 @@ final class ToggleExecutor implements Executor {
 
     @Override
     public void execute(final Runnable task) {
-        if (rejecting) {
+        if (rejects.get()) {
             throw new RejectedExecutionException("테스트가 거절한다");
         }
         synchronized (this) {

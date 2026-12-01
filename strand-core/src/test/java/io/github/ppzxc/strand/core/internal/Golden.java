@@ -12,7 +12,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class Golden {
 
     private static final Path RESOURCE_DIR = Paths.get("src/test/resources/io/github/ppzxc/strand/core/internal");
@@ -24,7 +28,7 @@ final class Golden {
             final byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
             final StringBuilder hex = new StringBuilder();
             for (final byte b : hash) {
-                hex.append(String.format("%02x", b));
+                hex.append(String.format(Locale.ROOT, "%02x", b));
             }
             return hex.toString();
         } catch (NoSuchAlgorithmException e) {
@@ -33,7 +37,7 @@ final class Golden {
     }
 
     static List<String> lines(final String resource, final List<String> actual) {
-        if ("1".equals(System.getenv("STRAND_GOLDEN_UPDATE"))) {
+        if (Objects.equals(System.getenv("STRAND_GOLDEN_UPDATE"), "1")) {
             if (System.getenv("CI") != null) {
 
                 throw new IllegalStateException("CI에서는 STRAND_GOLDEN_UPDATE를 쓸 수 없다");
@@ -48,13 +52,13 @@ final class Golden {
 
             return actual;
         }
-        try (InputStream in = Golden.class.getResourceAsStream(resource)) {
-            if (in == null) {
+        try (InputStream input = Golden.class.getResourceAsStream(resource)) {
+            if (input == null) {
                 throw new IllegalStateException("골든 파일이 없다: " + resource);
             }
             final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             final byte[] buffer = new byte[4096];
-            for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+            for (int read = input.read(buffer); read >= 0; read = input.read(buffer)) {
                 bytes.write(buffer, 0, read);
             }
             return Arrays.asList(new String(bytes.toByteArray(), StandardCharsets.UTF_8).split("\n"));

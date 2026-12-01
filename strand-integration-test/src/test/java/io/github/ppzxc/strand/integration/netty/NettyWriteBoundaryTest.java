@@ -3,41 +3,41 @@ package io.github.ppzxc.strand.integration.netty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.netty.bootstrap.Bootstrap;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
+import java.io.DataInputStream;
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class NettyWriteBoundaryTest {
     @Test
-    void actualSocketWriteReportsBytesBeforeFrameIsComplete() throws Exception {
+    void actualSocketWriteReportsBytesBeforeFrameIsComplete() throws IOException, InterruptedException {
         final EventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             final BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
                     .group(group)
                     .channel(BoundaryChannel.class)
-                    .handler(new ChannelInitializer<Channel>() {
-                        @Override
-                        protected void initChannel(Channel ch) {}
-                    })
+                    .handler(new EmptyChannelInitializer())
                     .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort()))
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
-                final byte[] payload = new byte[] {1, 2, 3, 4};
+                final byte[] payload = {1, 2, 3, 4};
                 final int written = channel.eventLoop()
                         .submit(() -> channel.writeAttempt(ByteBuffer.wrap(payload)))
                         .sync()
                         .getNow();
                 assertThat(written).isEqualTo(4);
                 final byte[] received = new byte[4];
-                new java.io.DataInputStream(peer.getInputStream()).readFully(received);
+                new DataInputStream(peer.getInputStream()).readFully(received);
                 assertThat(received).containsExactly(payload);
             } finally {
                 channel.close().sync();
@@ -48,18 +48,15 @@ class NettyWriteBoundaryTest {
     }
 
     @Test
-    void nonReadingPeerEventuallyProducesActualZeroAndPartialWrites() throws Exception {
+    void nonReadingPeerEventuallyProducesActualZeroAndPartialWrites() throws IOException, InterruptedException {
         final EventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             listener.setReceiveBufferSize(4096);
             final BoundaryChannel channel = (BoundaryChannel) new Bootstrap()
                     .group(group)
                     .channel(BoundaryChannel.class)
-                    .option(io.netty.channel.ChannelOption.SO_SNDBUF, 4096)
-                    .handler(new ChannelInitializer<Channel>() {
-                        @Override
-                        protected void initChannel(Channel ch) {}
-                    })
+                    .option(ChannelOption.SO_SNDBUF, 4096)
+                    .handler(new EmptyChannelInitializer())
                     .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort()))
                     .sync()
                     .channel();

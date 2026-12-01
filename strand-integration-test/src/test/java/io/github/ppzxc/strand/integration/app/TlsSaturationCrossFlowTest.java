@@ -12,14 +12,19 @@ import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.testing.TrackedResources;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@NullMarked
 class TlsSaturationCrossFlowTest {
     private static final int PAYLOAD = 8 * 1024;
     private static final int SENT = 3000;
@@ -41,16 +46,14 @@ class TlsSaturationCrossFlowTest {
         Resource.TOTAL_CONNECTIONS
     };
 
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    private final TrackedResources closeables = new TrackedResources();
 
     @AfterEach
-    void cleanUp() throws Exception {
-        for (int i = closeables.size() - 1; i >= 0; i--) {
-            closeables.get(i).close();
-        }
+    void cleanUp() throws IOException {
+        closeables.close();
     }
 
-    static java.util.stream.Stream<RigKind> kinds() {
+    static Stream<RigKind> kinds() {
         return RigKind.tls();
     }
 
@@ -60,19 +63,18 @@ class TlsSaturationCrossFlowTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void ciphertextSaturationKeepsCancelResultAndCloseProgressingAndKeepsLimits(final RigKind kind) throws Exception {
-        final Rig rig =
-                kind.open(new Spec().perConnection(SENT + 8).owner(SENT + 8).bodyBytes(1L << 30, 1L << 31));
-        closeables.add(rig);
+    void ciphertextSaturationKeepsCancelResultAndCloseProgressingAndKeepsLimits(final RigKind kind)
+            throws IOException, InterruptedException {
+        final Rig rig = closeables.track(
+                kind.open(new Spec().perConnection(SENT + 8).owner(SENT + 8).bodyBytes(1L << 30, 1L << 31)));
         final List<App.In> held = new CopyOnWriteArrayList<>();
         final App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
         final App.Lsn listener = Rig.get(server.listen());
-        closeables.add(listener::close);
-        final PausableRelay relay = new PausableRelay(listener.address());
-        closeables.add(relay);
+        closeables.track(listener::close);
+        final PausableRelay relay = closeables.track(new PausableRelay(listener.address()));
         final App.Client client = rig.client();
         final App.Conn connection = Rig.get(client.connect(relay.address()));
-        closeables.add(connection::abort);
+        closeables.track(connection::abort);
 
         final RequestHandle answeredHandle =
                 connection.request(request("first".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline());
@@ -129,7 +131,7 @@ class TlsSaturationCrossFlowTest {
         }
     }
 
-    private static void awaitStable(final List<App.In> held) throws Exception {
+    private static void awaitStable(final List<App.In> held) throws InterruptedException {
         int last = -1;
         int stableRounds = 0;
         final long limit = System.nanoTime() + 20_000_000_000L;

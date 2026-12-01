@@ -1,14 +1,15 @@
 package io.github.ppzxc.strand.core.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointUnitInputTest {
 
     private static final int REQUEST_TYPE = 257;
@@ -59,17 +60,20 @@ class EndpointUnitInputTest {
 
     @Test
     void aWholePrefaceUnitIsAnsweredWithHello() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = server();
 
         final ReceiveProgress progress = unit(server, Frames.preface());
 
-        assertThat(progress.consumed()).isEqualTo(Frames.preface().length);
-        assertThat(progress.collectionRequired()).isFalse();
-        assertThat(Drive.drainMessages(server)).hasSize(1);
+        softly.assertThat(progress.consumed()).isEqualTo(Frames.preface().length);
+        softly.assertThat(progress.collectionRequired()).isFalse();
+        softly.assertThat(Drive.drainMessages(server)).hasSize(1);
+        softly.assertAll();
     }
 
     @Test
     void rightSizedUnitsHaveTheSameEventsAndOutputAsTheSameBytesAsAStream() {
+        final SoftAssertions softly = new SoftAssertions();
         final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {1, 2, 3});
         final Endpoint byUnit = established();
         final Endpoint byStream = established();
@@ -79,14 +83,17 @@ class EndpointUnitInputTest {
 
         final List<Event> unitEvents = Drive.drainEvents(byUnit);
         final List<Event> streamEvents = Drive.drainEvents(byStream);
-        assertThat(unitEvents).hasSize(1);
-        assertThat(unitEvents.get(0).kind()).isEqualTo(streamEvents.get(0).kind());
-        assertThat(unitEvents.get(0).body()).containsExactly(1, 2, 3);
-        assertThat(Drive.drainMessages(byUnit)).hasSameSizeAs(Drive.drainMessages(byStream));
+        softly.assertThat(unitEvents).hasSize(1);
+        softly.assertThat(unitEvents.get(0).kind())
+                .isEqualTo(streamEvents.get(0).kind());
+        softly.assertThat(unitEvents.get(0).body()).containsExactly(1, 2, 3);
+        softly.assertThat(Drive.drainMessages(byUnit)).hasSameSizeAs(Drive.drainMessages(byStream));
+        softly.assertAll();
     }
 
     @Test
     void aUnitReadsOnlyItsRangeOfTheArray() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {7});
         final byte[] padded = new byte[request.length + 6];
@@ -94,25 +101,29 @@ class EndpointUnitInputTest {
 
         final ReceiveProgress progress = server.receiveUnit(padded, 3, request.length, SPACE);
 
-        assertThat(progress.consumed()).isEqualTo(request.length);
-        assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertThat(progress.consumed()).isEqualTo(request.length);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertAll();
     }
 
     @Test
     void aPrefaceUnitOfTheWrongSizeClosesSilently() {
+        final SoftAssertions softly = new SoftAssertions();
         final byte[] preface = Frames.preface();
         for (final byte[] bad : new byte[][] {Arrays.copyOf(preface, 7), Arrays.copyOf(preface, 9), new byte[0]}) {
             final Endpoint server = server();
 
             unit(server, bad);
 
-            assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
-            assertThat(Drive.drainMessages(server)).isEmpty();
+            softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+            softly.assertThat(Drive.drainMessages(server)).isEmpty();
         }
+        softly.assertAll();
     }
 
     @Test
     void aFirstFrameUnitTooShortToReadItsHeaderClosesSilently() {
+        final SoftAssertions softly = new SoftAssertions();
         final byte[] hello = Frames.hello(EndpointConfig.defaults());
         final Endpoint server = server();
         unit(server, Frames.preface());
@@ -120,12 +131,14 @@ class EndpointUnitInputTest {
 
         unit(server, Arrays.copyOf(hello, Frames.HEADER_SIZE - 1));
 
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void aHelloUnitOfTheWrongSizeIsAProtocolErrorOnceTheFirstFrameCheckPassed() {
+        final SoftAssertions softly = new SoftAssertions();
         final byte[] hello = Frames.hello(EndpointConfig.defaults());
         for (final byte[] bad : new byte[][] {withLength(hello, 1), Arrays.copyOf(hello, hello.length - 1)}) {
             final Endpoint server = server();
@@ -134,25 +147,29 @@ class EndpointUnitInputTest {
 
             unit(server, bad);
 
-            assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
-            assertThat(sentClose(server)).isTrue();
+            softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+            softly.assertThat(sentClose(server)).isTrue();
         }
+        softly.assertAll();
     }
 
     @Test
     void aFirstFrameThatIsNotHelloClosesSilently() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = server();
         unit(server, Frames.preface());
         Drive.drainMessages(server);
 
         unit(server, Frames.request(REQUEST_TYPE, 1, new byte[0]));
 
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void aLaterUnitOfTheWrongSizeIsAProtocolErrorAndTheFrameIsNotApplied() {
+        final SoftAssertions softly = new SoftAssertions();
         final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {1});
         for (final byte[] bad : new byte[][] {
             withLength(request, 1), Arrays.copyOf(request, request.length - 1), Arrays.copyOf(request, 2)
@@ -161,50 +178,58 @@ class EndpointUnitInputTest {
 
             unit(server, bad);
 
-            assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
-            assertThat(sentClose(server)).isTrue();
+            softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+            softly.assertThat(sentClose(server)).isTrue();
         }
+        softly.assertAll();
     }
 
     @Test
     void aWrongSizedCloseUnitClosesWithoutSendingClose() {
+        final SoftAssertions softly = new SoftAssertions();
         final byte[] close = Frames.control(FrameType.CLOSE, 0, new byte[12]);
         final Endpoint server = established();
 
         unit(server, withLength(close, 3));
 
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
-        assertThat(sentClose(server)).isFalse();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(sentClose(server)).isFalse();
+        softly.assertAll();
     }
 
     @Test
     void unsupportedInputInThePrefaceAndFirstFramePhasesClosesSilently() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint atPreface = server();
         atPreface.receiveUnsupportedInput(SPACE);
-        assertThat(kinds(atPreface)).containsExactly(Event.Kind.CLOSED);
-        assertThat(Drive.drainMessages(atPreface)).isEmpty();
+        softly.assertThat(kinds(atPreface)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(Drive.drainMessages(atPreface)).isEmpty();
 
         final Endpoint atFirstFrame = server();
         unit(atFirstFrame, Frames.preface());
         Drive.drainMessages(atFirstFrame);
         atFirstFrame.receiveUnsupportedInput(SPACE);
-        assertThat(kinds(atFirstFrame)).containsExactly(Event.Kind.CLOSED);
-        assertThat(Drive.drainMessages(atFirstFrame)).isEmpty();
+        softly.assertThat(kinds(atFirstFrame)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(Drive.drainMessages(atFirstFrame)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void unsupportedInputAfterTheFirstFrameIsAProtocolError() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
 
         server.receiveUnsupportedInput(SPACE);
 
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
-        assertThat(sentClose(server)).isTrue();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(sentClose(server)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void aUnitAboveTheMaxFrameSizeIsAProtocolError() {
-        final Endpoint server = Drive.server(EndpointConfig.defaults().maxFrameSize(16384));
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = Drive.server(EndpointConfig.defaults().maxFrameSize(16_384));
         unit(server, Frames.preface());
         unit(server, Frames.hello(EndpointConfig.defaults()));
         unit(server, Frames.control(FrameType.HELLO, Flags.ACK, new byte[0]));
@@ -212,14 +237,16 @@ class EndpointUnitInputTest {
         Drive.drainMessages(server);
         Drive.drainEvents(server);
 
-        unit(server, Frames.request(REQUEST_TYPE, 1, new byte[16384]));
+        unit(server, Frames.request(REQUEST_TYPE, 1, new byte[16_384]));
 
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
-        assertThat(sentClose(server)).isTrue();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(sentClose(server)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void unsupportedInputAsAnAlreadySentOrReceivedCloseSendsNoSecondClose() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint closing = established();
         closing.close(ErrorCode.NO_ERROR);
         Drive.drainMessages(closing);
@@ -227,40 +254,47 @@ class EndpointUnitInputTest {
 
         closing.receiveUnsupportedInput(SPACE);
 
-        assertThat(Drive.drainMessages(closing)).isEmpty();
+        softly.assertThat(Drive.drainMessages(closing)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void aClientAlsoClosesSilentlyOnUnsupportedFirstInput() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.drainMessages(client);
 
         client.receiveUnsupportedInput(SPACE);
 
-        assertThat(kinds(client)).containsExactly(Event.Kind.CLOSED);
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(kinds(client)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void stopsWithoutConsumingWhenCollectionIsNeededAndResumesWithTheSameUnit() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         final CollectionSpace space = CollectionSpace.of(2, 8);
         final byte[] first = Frames.request(REQUEST_TYPE, 1, new byte[] {1});
         final byte[] second = Frames.request(REQUEST_TYPE, 3, new byte[] {2});
-        assertThat(server.receiveUnit(first, 0, first.length, space).consumed()).isEqualTo(first.length);
+        softly.assertThat(server.receiveUnit(first, 0, first.length, space).consumed())
+                .isEqualTo(first.length);
 
         final ReceiveProgress stopped = server.receiveUnit(second, 0, second.length, space);
 
-        assertThat(stopped.collectionRequired()).isTrue();
-        assertThat(stopped.consumed()).isZero();
-        assertThat(Drive.drainEvents(server)).hasSize(1);
+        softly.assertThat(stopped.collectionRequired()).isTrue();
+        softly.assertThat(stopped.consumed()).isZero();
+        softly.assertThat(Drive.drainEvents(server)).hasSize(1);
         final ReceiveProgress resumed = server.receiveUnit(second, 0, second.length, space);
-        assertThat(resumed.consumed()).isEqualTo(second.length);
-        assertThat(Drive.drainEvents(server)).hasSize(1);
+        softly.assertThat(resumed.consumed()).isEqualTo(second.length);
+        softly.assertThat(Drive.drainEvents(server)).hasSize(1);
+        softly.assertAll();
     }
 
     @Test
     void unsupportedInputAlsoStopsWhenCollectionIsNeeded() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         final CollectionSpace space = CollectionSpace.of(2, 8);
         final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[0]);
@@ -268,14 +302,17 @@ class EndpointUnitInputTest {
 
         final ReceiveProgress stopped = server.receiveUnsupportedInput(space);
 
-        assertThat(stopped.collectionRequired()).isTrue();
-        assertThat(Drive.drainEvents(server)).hasSize(1);
-        assertThat(server.receiveUnsupportedInput(space).collectionRequired()).isFalse();
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(stopped.collectionRequired()).isTrue();
+        softly.assertThat(Drive.drainEvents(server)).hasSize(1);
+        softly.assertThat(server.receiveUnsupportedInput(space).collectionRequired())
+                .isFalse();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void anEndedConnectionConsumesNothing() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         server.disconnect();
         Drive.drainEvents(server);
@@ -283,17 +320,20 @@ class EndpointUnitInputTest {
         final ReceiveProgress progress = unit(server, Frames.preface());
         final ReceiveProgress unsupported = server.receiveUnsupportedInput(SPACE);
 
-        assertThat(progress.consumed()).isZero();
-        assertThat(unsupported.collectionRequired()).isFalse();
-        assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThat(progress.consumed()).isZero();
+        softly.assertThat(unsupported.collectionRequired()).isFalse();
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void invalidRangesAreRejected() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
 
-        assertThatIllegalArgumentException().isThrownBy(() -> server.receiveUnit(new byte[2], 1, 2, SPACE));
-        assertThatIllegalArgumentException().isThrownBy(() -> server.receiveUnit(new byte[2], -1, 1, SPACE));
+        softly.assertThatIllegalArgumentException().isThrownBy(() -> server.receiveUnit(new byte[2], 1, 2, SPACE));
+        softly.assertThatIllegalArgumentException().isThrownBy(() -> server.receiveUnit(new byte[2], -1, 1, SPACE));
+        softly.assertAll();
     }
 
     @Test

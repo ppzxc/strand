@@ -11,14 +11,19 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 @NullMarked
 final class CoalescingPeer implements AutoCloseable {
+    private static final Logger LOGGER = Logger.getLogger(CoalescingPeer.class.getName());
 
     private final ServerSocket listener;
     private final Thread thread;
-    private volatile Socket socket;
+    private final AtomicReference<@Nullable Socket> socket = new AtomicReference<>();
 
     CoalescingPeer(final int requestType) throws IOException {
         listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
@@ -33,14 +38,13 @@ final class CoalescingPeer implements AutoCloseable {
 
     private void serve(final int requestType) {
         try (Socket accepted = listener.accept()) {
-            socket = accepted;
+            socket.set(accepted);
             final Endpoint endpoint = Endpoint.server(EndpointConfig.defaults());
             endpoint.request(requestType, new byte[0]);
-            final InputStream in = accepted.getInputStream();
+            final InputStream input = accepted.getInputStream();
             final OutputStream out = accepted.getOutputStream();
             final byte[] buffer = new byte[4096];
-            int count;
-            while ((count = in.read(buffer)) >= 0) {
+            for (int count = input.read(buffer); count >= 0; count = input.read(buffer)) {
                 final byte[] received = new byte[count];
                 System.arraycopy(buffer, 0, received, 0, count);
                 EndpointFeed.receive(endpoint, received);
@@ -55,16 +59,20 @@ final class CoalescingPeer implements AutoCloseable {
                     out.flush();
                 }
             }
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            LOGGER.log(Level.FINE, "coalescing peer socket closed", e);
         }
     }
 
     @Override
     public void close() throws IOException {
         listener.close();
-        final Socket current = socket;
-        if (current != null) {
-            current.close();
+        closeSocket(socket.getAndSet(null));
+    }
+
+    private static void closeSocket(final @Nullable Socket socket) throws IOException {
+        if (socket != null) {
+            socket.close();
         }
     }
 }

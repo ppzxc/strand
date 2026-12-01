@@ -1,17 +1,34 @@
 package io.github.ppzxc.strand.conformance;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
+@SuppressWarnings("PMD.AvoidDuplicateLiterals")
+@PolicyException(
+        rule = "PMD.AvoidDuplicateLiterals",
+        reason =
+                "Repeated zero-valued hex fields stay literal so each frame fixture remains an independent byte oracle.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class FrameKindTest {
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The test sample map is populated once during class initialization and read afterward.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static final Map<String, String[]> SAMPLES = new LinkedHashMap<>();
 
     static {
@@ -54,7 +71,7 @@ class FrameKindTest {
     @Test
     void renderingTheExpectedJsonEqualsRenderingItsEncodedBytes() {
         for (final Map.Entry<String, String[]> kind : SAMPLES.entrySet()) {
-            if (kind.getKey().equals("WEBSOCKET_CLOSE")) {
+            if (Objects.equals(kind.getKey(), "WEBSOCKET_CLOSE")) {
                 continue;
             }
             for (final String sample : kind.getValue()) {
@@ -63,7 +80,7 @@ class FrameKindTest {
                 expectedSend.add(frame);
                 assertThat(FrameKind.comparable(
                                 FrameKind.describe(
-                                        FrameKind.encode(frame), kind.getKey().equals("PREFACE"), true),
+                                        FrameKind.encode(frame), Objects.equals(kind.getKey(), "PREFACE"), true),
                                 expectedSend))
                         .as(sample)
                         .containsExactly(FrameKind.expected(frame));
@@ -90,32 +107,38 @@ class FrameKindTest {
         final JsonObject own = json("{\"type\":256,\"stream_id\":\"2\",\"payload\":\"\"}");
         final JsonObject peers = json("{\"type\":256,\"stream_id\":\"1\",\"status\":\"OK\",\"payload\":\"\"}");
 
-        assertThat(FrameKind.describe(FrameKind.encode(own), false, false)).containsExactly(FrameKind.expected(own));
-        assertThat(FrameKind.describe(FrameKind.encode(peers), false, false))
-                .containsExactly(FrameKind.expected(peers));
+        assertSoftly(softly -> {
+            softly.assertThat(FrameKind.describe(FrameKind.encode(own), false, false))
+                    .containsExactly(FrameKind.expected(own));
+            softly.assertThat(FrameKind.describe(FrameKind.encode(peers), false, false))
+                    .containsExactly(FrameKind.expected(peers));
+        });
     }
 
     @Test
     void renderingKeepsTheDocumentedFormatForFixedFrames() {
-        assertThat(FrameKind.expected(
-                        json("{\"type\":\"AUTH\",\"flags\":[\"ACK\"],\"params\":{\"credential_lifetime\":9}}")))
-                .isEqualTo("AUTH flags=ACK stream_id=0 params=credential_lifetime=9");
-        assertThat(FrameKind.expected(
-                        json("{\"type\":\"CLOSE\",\"error_code\":\"NO_ERROR\",\"last_stream_id\":\"5\"}")))
-                .isEqualTo("CLOSE flags=- stream_id=0 error_code=NO_ERROR last_stream_id=5");
-
         final byte[] withExtensions =
-                Bytes.fromHex("00000012" + "0002" + "02" + "00" + "0000000000000000" + "0002" + "0000" + "abcd" + "");
-        assertThat(FrameKind.describe(withExtensions, false, true))
-                .containsExactly("PING flags=0x02 stream_id=0 extensions=2 payload=");
+                Bytes.fromHex("00000012" + "0002" + "02" + "00" + "0000000000000000" + "0002" + "0000" + "abcd");
+        assertSoftly(softly -> {
+            softly.assertThat(FrameKind.expected(
+                            json("{\"type\":\"AUTH\",\"flags\":[\"ACK\"],\"params\":{\"credential_lifetime\":9}}")))
+                    .isEqualTo("AUTH flags=ACK stream_id=0 params=credential_lifetime=9");
+            softly.assertThat(FrameKind.expected(
+                            json("{\"type\":\"CLOSE\",\"error_code\":\"NO_ERROR\",\"last_stream_id\":\"5\"}")))
+                    .isEqualTo("CLOSE flags=- stream_id=0 error_code=NO_ERROR last_stream_id=5");
+            softly.assertThat(FrameKind.describe(withExtensions, false, true))
+                    .containsExactly("PING flags=0x02 stream_id=0 extensions=2 payload=");
+        });
     }
 
     @Test
     void aWebSocketCloseHasNoBytesAndRendersFromItsCode() {
         final JsonObject close = json(SAMPLES.get("WEBSOCKET_CLOSE")[0]);
 
-        assertThat(FrameKind.webSocketClose(1000)).isEqualTo(FrameKind.expected(close));
-        assertThatThrownBy(() -> FrameKind.encode(close)).isInstanceOf(IllegalArgumentException.class);
+        assertSoftly(softly -> {
+            softly.assertThat(FrameKind.webSocketClose(1000)).isEqualTo(FrameKind.expected(close));
+            softly.assertThatThrownBy(() -> FrameKind.encode(close)).isInstanceOf(IllegalArgumentException.class);
+        });
     }
 
     @Test
@@ -132,12 +155,16 @@ class FrameKindTest {
 
         final byte[] tooLong = Bytes.fromHex("80000000" + "0010" + "00" + "00" + "0000000000000000" + "00000000");
 
-        final byte[] extensionsOutOfFrame =
+        final byte[] badExtensions =
                 Bytes.fromHex("00000010" + "0010" + "00" + "00" + "0000000000000000" + "00ff" + "0000");
 
-        assertThatThrownBy(() -> FrameKind.describe(tooShort, false, true)).isInstanceOf(AssertionError.class);
-        assertThatThrownBy(() -> FrameKind.describe(tooLong, false, true)).isInstanceOf(AssertionError.class);
-        assertThatThrownBy(() -> FrameKind.describe(extensionsOutOfFrame, false, true))
-                .isInstanceOf(AssertionError.class);
+        assertSoftly(softly -> {
+            softly.assertThatThrownBy(() -> FrameKind.describe(tooShort, false, true))
+                    .isInstanceOf(AssertionError.class);
+            softly.assertThatThrownBy(() -> FrameKind.describe(tooLong, false, true))
+                    .isInstanceOf(AssertionError.class);
+            softly.assertThatThrownBy(() -> FrameKind.describe(badExtensions, false, true))
+                    .isInstanceOf(AssertionError.class);
+        });
     }
 }

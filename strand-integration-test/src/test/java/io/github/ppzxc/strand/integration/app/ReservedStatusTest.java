@@ -2,38 +2,40 @@ package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
 import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
+import io.github.ppzxc.strand.core.testing.TrackedResources;
+import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@NullMarked
 class ReservedStatusTest {
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    private final TrackedResources closeables = new TrackedResources();
 
     @AfterEach
-    void cleanUp() throws Exception {
-        for (int i = closeables.size() - 1; i >= 0; i--) {
-            closeables.get(i).close();
-        }
+    void cleanUp() throws IOException {
+        closeables.close();
     }
 
-    static java.util.stream.Stream<RigKind> kinds() {
+    static Stream<RigKind> kinds() {
         return RigKind.all();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void respondRejectsReservedStatusImmediatelyAndKeepsTheRequestAnswerable(final RigKind kind) throws Exception {
-        final Rig rig = kind.open();
-        closeables.add(rig);
+    void respondRejectsReservedStatusImmediatelyAndKeepsTheRequestAnswerable(final RigKind kind) {
+        final Rig rig = closeables.track(kind.open());
         final List<App.In> served = new CopyOnWriteArrayList<>();
         final AtomicReference<App.Conn> accepted = new AtomicReference<>();
         final App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
@@ -41,19 +43,22 @@ class ReservedStatusTest {
             return new App.Prepared(served::add, () -> {});
         }));
         final App.Lsn listener = Rig.get(server.listen());
-        closeables.add(listener::close);
+        closeables.track(listener::close);
         final App.Conn client = Rig.get(rig.client().connect(listener.address()));
-        closeables.add(client::abort);
+        closeables.track(client::abort);
         awaitTrue(() -> accepted.get() != null);
         client.request(Request.of(TYPE, new byte[] {1}), RequestOptions.noDeadline());
         awaitTrue(() -> served.size() == 1);
         final App.In request = served.get(0);
 
-        for (final int status : new int[] {17, 255, 256, -1}) {
-            assertThatThrownBy(() -> request.respond(status, new byte[0])).isInstanceOf(IllegalArgumentException.class);
-        }
+        assertSoftly(softly -> {
+            for (final int status : new int[] {17, 255, 256, -1}) {
+                softly.assertThatThrownBy(() -> request.respond(status, new byte[0]))
+                        .isInstanceOf(IllegalArgumentException.class);
+            }
 
-        final ResponseAcceptance acceptance = rig.result(request.respond(16, new byte[0]));
-        assertThat(acceptance.kind()).isEqualTo(io.github.ppzxc.strand.api.AcceptanceKind.ACCEPTED);
+            final ResponseAcceptance acceptance = rig.result(request.respond(16, new byte[0]));
+            softly.assertThat(acceptance.kind()).isEqualTo(AcceptanceKind.ACCEPTED);
+        });
     }
 }

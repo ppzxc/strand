@@ -1,11 +1,12 @@
 package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointConfigTest {
 
     @Test
@@ -20,27 +21,33 @@ class EndpointConfigTest {
 
     @Test
     void validatorsExposeTheRangesTheSettersEnforce() {
-        assertThat(EndpointConfig.isValidIdleIntervalMs(0)).isTrue();
-        assertThat(EndpointConfig.isValidIdleIntervalMs(-1)).isFalse();
-        assertThat(EndpointConfig.isValidIdleIntervalMs(Long.MAX_VALUE / 2 + 1)).isFalse();
-        assertThat(EndpointConfig.isPositiveTimeoutMs(0)).isFalse();
-        assertThat(EndpointConfig.isPositiveTimeoutMs(1)).isTrue();
-        assertThat(EndpointConfig.isPositiveTimeoutMs(Long.MAX_VALUE / 2)).isTrue();
-        assertThat(EndpointConfig.isUnsigned32(0)).isTrue();
-        assertThat(EndpointConfig.isUnsigned32(0xFFFF_FFFFL)).isTrue();
-        assertThat(EndpointConfig.isUnsigned32(0x1_0000_0000L)).isFalse();
-        assertThat(EndpointConfig.isUnsigned32(-1)).isFalse();
+        final SoftAssertions softly = new SoftAssertions();
+        softly.assertThat(EndpointConfig.isValidIdleIntervalMs(0)).isTrue();
+        softly.assertThat(EndpointConfig.isValidIdleIntervalMs(-1)).isFalse();
+        softly.assertThat(EndpointConfig.isValidIdleIntervalMs(Long.MAX_VALUE / 2 + 1))
+                .isFalse();
+        softly.assertThat(EndpointConfig.isPositiveTimeoutMs(0)).isFalse();
+        softly.assertThat(EndpointConfig.isPositiveTimeoutMs(1)).isTrue();
+        softly.assertThat(EndpointConfig.isPositiveTimeoutMs(Long.MAX_VALUE / 2))
+                .isTrue();
+        softly.assertThat(EndpointConfig.isUnsigned32(0)).isTrue();
+        softly.assertThat(EndpointConfig.isUnsigned32(0xFFFF_FFFFL)).isTrue();
+        softly.assertThat(EndpointConfig.isUnsigned32(0x1_0000_0000L)).isFalse();
+        softly.assertThat(EndpointConfig.isUnsigned32(-1)).isFalse();
+        softly.assertAll();
     }
 
     @Test
     void maxFrameSizeValidationAcceptsTheCoreBoundsAndRejectsValuesOutsideThem() {
-        assertThatCode(() -> EndpointConfig.validateMaxFrameSize(EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT))
+        final SoftAssertions softly = new SoftAssertions();
+        softly.assertThatCode(() -> EndpointConfig.validateMaxFrameSize(EndpointConfig.MIN_FRAME_SIZE))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> EndpointConfig.validateMaxFrameSize(HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT))
+        softly.assertThatCode(() -> EndpointConfig.validateMaxFrameSize(HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT))
                 .doesNotThrowAnyException();
-        assertThatThrownBy(() -> EndpointConfig.validateMaxFrameSize(EndpointConfig.MAX_FRAME_SIZE_LOWER_LIMIT - 1))
+        softly.assertThatThrownBy(() -> EndpointConfig.validateMaxFrameSize(EndpointConfig.MIN_FRAME_SIZE - 1))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> EndpointConfig.validateMaxFrameSize(HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT + 1))
+        softly.assertThatThrownBy(() -> EndpointConfig.validateMaxFrameSize(HelloParams.MAX_FRAME_SIZE_UPPER_LIMIT + 1))
                 .isInstanceOf(IllegalArgumentException.class);
+        softly.assertAll();
     }
 }

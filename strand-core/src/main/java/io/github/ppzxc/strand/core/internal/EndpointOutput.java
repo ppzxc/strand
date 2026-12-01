@@ -1,35 +1,45 @@
 package io.github.ppzxc.strand.core.internal;
 
-public final class EndpointOutput {
-    private final long id;
-    private final OutboundMessage message;
+import org.jspecify.annotations.NullMarked;
 
-    EndpointOutput(final long id, final OutboundMessage message) {
-        this.id = id;
-        this.message = message;
+/** Identifies one queued endpoint output and its encoded bytes. */
+@NullMarked
+public final class EndpointOutput {
+    private final long outputId;
+    private final OutboundMessage outboundMessage;
+
+    EndpointOutput(final long outputId, final OutboundMessage message) {
+        this.outputId = outputId;
+        this.outboundMessage = message;
     }
 
+    @SuppressWarnings("PMD.ShortMethodName")
+    @PolicyException(
+            rule = "PMD.ShortMethodName",
+            reason = "The accessor exposes the output item identifier used by its consumers.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public long id() {
-        return id;
+        return outputId;
     }
 
     public OutboundMessage message() {
-        return message;
+        return outboundMessage;
     }
 
     public long applicationStreamId() {
-        return message.applicationStreamId();
+        return outboundMessage.applicationStreamId();
     }
 
     public byte[] bytes() {
-        return message.bytes();
+        return outboundMessage.bytes();
     }
 
     public byte[] readOnlyBytes() {
-        return message.readOnlyBytes();
+        return outboundMessage.readOnlyBytes();
     }
 
     public int length() {
-        return message.length();
+        return outboundMessage.length();
     }
 }

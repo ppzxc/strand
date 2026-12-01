@@ -13,7 +13,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class VectorLoader {
 
     private VectorLoader() {}
@@ -30,7 +32,7 @@ final class VectorLoader {
 
     static List<ConformanceVector> parse(final String fileName, final String json) {
         final Check fileCheck = Check.forFile(fileName);
-        if (json.trim().isEmpty()) {
+        if (Java8Strings.isEmptyAfterTrim(json)) {
             throw fileCheck.fail("파일이 비어 있다");
         }
         final JsonObject file = fileCheck.object(Check.ROOT, StrictJson.read(fileName, json), VectorSchema.FILE);

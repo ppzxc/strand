@@ -7,14 +7,20 @@ plugins {
   alias(libs.plugins.errorprone)
 }
 
-apply(from = "../gradle/spotbugs.gradle")
+apply(from = "../config/spotbugs/spotbugs.gradle")
 
 tasks.processResources {
-  from("../gradle/spotbugs.gradle") {
+  from("../config/spotbugs/spotbugs.gradle") {
     into("strand")
   }
+  from("../config/pmd") {
+    include("*.xml")
+  }
+  from("../config/errorprone") {
+    into("errorprone")
+  }
 }
-apply(from = "../gradle/pmd.gradle")
+apply(from = "../config/pmd/pmd.gradle")
 
 configurations.configureEach {
   incoming.afterResolve {
@@ -38,10 +44,10 @@ dependencies {
   implementation(libs.plugins.nullaway.asDependency())
   implementation(libs.plugins.spotless.asDependency())
   implementation(libs.plugins.maven.publish.asDependency())
+  implementation(libs.guava)
   implementation(libs.plugins.cyclonedx.asDependency())
   implementation(libs.plugins.japicmp.asDependency())
   implementation(libs.plugins.jmh.asDependency())
-  implementation(libs.guava)
   // 플러그인 0.4.6이 끌어오는 japicmp 코어(0.23.1) 대신 카탈로그에 고정한 코어를 쓴다. 플러그인은 코어를 자기 클래스패스에서 읽는다.
   implementation(libs.japicmp)
   implementation(libs.pmd.java)
@@ -70,5 +76,5 @@ spotless {
 
 tasks.withType<JavaCompile>().configureEach {
   options.compilerArgs.addAll(listOf("-Xmaxwarns", "0"))
-  options.errorprone.argumentFiles.from(layout.projectDirectory.file("src/main/resources/errorprone/collection.cfg"))
+  options.errorprone.argumentFiles.from(layout.projectDirectory.file("../config/errorprone/collection.cfg"))
 }

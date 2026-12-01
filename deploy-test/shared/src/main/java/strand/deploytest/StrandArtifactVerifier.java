@@ -84,13 +84,7 @@ public final class StrandArtifactVerifier {
         return version;
     }
 
-    @SuppressWarnings({"InitializeInline", "PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "InitializeInline",
-            reason =
-                    "PMD LocalVariableDeclarationShouldBeAtStartOfBlock requires declarations before their assignments in this resource flow; Error Prone recommends inlining those assignments.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings("PMD.LawOfDemeter")
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason =
@@ -99,52 +93,31 @@ public final class StrandArtifactVerifier {
             reviewBy = "2027-02-23")
     private static String readJarVersion(final String probeClassName)
             throws ClassNotFoundException, IOException, URISyntaxException {
-        final Class<?> probeClass;
-        final ProtectionDomain protectionDomain;
-        final CodeSource codeSource;
-        final String version;
-        probeClass = Class.forName(probeClassName, false, contextClassLoader());
-        protectionDomain = probeClass.getProtectionDomain();
-        codeSource = protectionDomain.getCodeSource();
-        if (codeSource == null) {
-            version = "(No code source for " + probeClassName + ")";
-        } else {
-            final URI location;
-            final File jar;
-            location = codeSource.getLocation().toURI();
-            jar = new File(location);
-            try (JarFile jarFile = new JarFile(jar)) {
-                final Manifest manifest;
-                manifest = jarFile.getManifest();
-                if (manifest == null) {
-                    version = "(No manifest for " + probeClassName + ")";
-                } else {
-                    version = manifestVersion(manifest, probeClassName);
-                }
-            }
-        }
-        return version;
+        final Class<?> probeClass = Class.forName(probeClassName, false, contextClassLoader());
+        final ProtectionDomain protectionDomain = probeClass.getProtectionDomain();
+        final CodeSource codeSource = protectionDomain.getCodeSource();
+        return codeSource == null
+                ? "(No code source for " + probeClassName + ")"
+                : jarManifestVersion(codeSource.getLocation().toURI(), probeClassName);
     }
 
-    @SuppressWarnings("InitializeInline")
-    @PolicyException(
-            rule = "InitializeInline",
-            reason =
-                    "PMD LocalVariableDeclarationShouldBeAtStartOfBlock requires manifest lookup locals to be declared before assignment, while Error Prone recommends inline initialization.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private static String manifestVersion(final Manifest manifest, final String probeClassName) {
-        final Map<Object, Object> attributes;
-        final Object manifestEntry;
-        final String version;
-        attributes = manifest.getMainAttributes();
-        manifestEntry = attributes.get(new Attributes.Name(VERSION_KEY));
-        if (manifestEntry == null) {
-            version = "(No Implementation-Version for " + probeClassName + ")";
-        } else {
-            version = manifestEntry.toString();
+    private static String jarManifestVersion(final URI location, final String probeClassName)
+            throws IOException {
+        final File jar = new File(location);
+        try (JarFile jarFile = new JarFile(jar)) {
+            final Manifest manifest = jarFile.getManifest();
+            return manifest == null
+                    ? "(No manifest for " + probeClassName + ")"
+                    : manifestVersion(manifest, probeClassName);
         }
-        return version;
+    }
+
+    private static String manifestVersion(final Manifest manifest, final String probeClassName) {
+        final Map<Object, Object> attributes = manifest.getMainAttributes();
+        final Object manifestEntry = attributes.get(new Attributes.Name(VERSION_KEY));
+        return manifestEntry == null
+                ? "(No Implementation-Version for " + probeClassName + ")"
+                : manifestEntry.toString();
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")

@@ -7,15 +7,15 @@ import org.jspecify.annotations.NullMarked;
 public final class PreparationFailedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
-    private final transient PreparationFailure failure;
+    private final transient PreparationFailure failureDetails;
 
     PreparationFailedException(final PreparationFailure failure) {
         super("연결 준비 실패: " + failure.stage(), failure.cause());
-        this.failure = failure;
+        this.failureDetails = failure;
     }
 
     /// Returns the details of the preparation failure.
     public PreparationFailure failure() {
-        return failure;
+        return failureDetails;
     }
 }

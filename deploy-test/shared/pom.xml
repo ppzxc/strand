@@ -42,7 +42,7 @@
         </dependencies>
         <configuration>
           <rulesets>
-            <ruleset>${project.basedir}/../../gradle/pmd-java.xml</ruleset>
+            <ruleset>${project.basedir}/../../config/pmd/pmd-java.xml</ruleset>
           </rulesets>
           <minimumPriority>5</minimumPriority>
           <failOnViolation>false</failOnViolation>

@@ -3,11 +3,84 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.api.PolicyException;
+import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import javax.net.ssl.KeyManager;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLContextSpi;
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLEngineResult;
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLServerSocketFactory;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSessionContext;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManager;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class TlsEnginesTest {
+    private static final class DelegatingSslContextSpi extends SSLContextSpi {
+        private final SSLContext delegate;
+
+        private DelegatingSslContextSpi(final SSLContext delegate) {
+            super();
+            this.delegate = delegate;
+        }
+
+        @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason =
+                        "The delegated SSL context is initialized already; comments on package-private test code are forbidden.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        protected void engineInit(
+                final KeyManager[] keyManagers, final TrustManager[] trustManagers, final SecureRandom random) {}
+
+        @Override
+        protected SSLSocketFactory engineGetSocketFactory() {
+            return delegate.getSocketFactory();
+        }
+
+        @Override
+        protected SSLServerSocketFactory engineGetServerSocketFactory() {
+            return delegate.getServerSocketFactory();
+        }
+
+        @Override
+        protected SSLEngine engineCreateSSLEngine() {
+            return restricted(delegate.createSSLEngine());
+        }
+
+        @Override
+        protected SSLEngine engineCreateSSLEngine(final String host, final int port) {
+            return restricted(delegate.createSSLEngine(host, port));
+        }
+
+        @Override
+        protected SSLSessionContext engineGetServerSessionContext() {
+            return delegate.getServerSessionContext();
+        }
+
+        @Override
+        protected SSLSessionContext engineGetClientSessionContext() {
+            return delegate.getClientSessionContext();
+        }
+    }
+
+    private static final class StubSslContext extends SSLContext {
+        private StubSslContext(
+                final SSLContextSpi contextSpi, final java.security.Provider provider, final String protocol) {
+            super(contextSpi, provider, protocol);
+        }
+    }
 
     @Test
     void thisRuntimeSupportsAlpn() {
@@ -15,92 +88,61 @@ class TlsEnginesTest {
     }
 
     @Test
-    void aRuntimeWithoutAlpnCannotCreateEnginesBecauseTheClientMustOfferTheIdentifier() throws Exception {
-        final SSLContext context = TestTls.client();
+    void aRuntimeWithoutAlpnCannotCreateEnginesBecauseTheClientMustOfferTheIdentifier() {
+        final SoftAssertions softly = new SoftAssertions();
+        final SSLContext context = TlsTestSupport.client();
 
-        assertThatThrownBy(() -> TlsEngines.client(context, "localhost", 1, TlsEngines.Alpn.unsupported()))
+        softly.assertThatThrownBy(() -> TlsEngines.client(context, "localhost", 1, TlsEngines.Alpn.unsupported()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ALPN");
-        assertThatThrownBy(() -> TlsEngines.server(TestTls.server(), TlsEngines.Alpn.unsupported()))
+        softly.assertThatThrownBy(() -> TlsEngines.server(TlsTestSupport.server(), TlsEngines.Alpn.unsupported()))
                 .isInstanceOf(IllegalStateException.class);
-        assertThat(TlsEngines.Alpn.unsupported().supported()).isFalse();
+        softly.assertThat(TlsEngines.Alpn.unsupported().supported()).isFalse();
+        softly.assertAll();
     }
 
     @Test
-    void alpnIsSupportedOnlyWhenBothTheSetterAndTheGetterExist() throws Exception {
-        final java.lang.reflect.Method method = Object.class.getMethod("toString");
+    void alpnIsSupportedOnlyWhenBothTheSetterAndTheGetterExist() throws NoSuchMethodException {
+        final SoftAssertions softly = new SoftAssertions();
+        final Method method = Object.class.getMethod("toString");
 
-        assertThat(new TlsEngines.Alpn(method, method).supported()).isTrue();
-        assertThat(new TlsEngines.Alpn(method, null).supported()).isFalse();
-        assertThat(new TlsEngines.Alpn(null, method).supported()).isFalse();
+        softly.assertThat(new TlsEngines.Alpn(method, method).supported()).isTrue();
+        softly.assertThat(new TlsEngines.Alpn(method, null).supported()).isFalse();
+        softly.assertThat(new TlsEngines.Alpn(null, method).supported()).isFalse();
+        softly.assertAll();
     }
 
     @Test
-    void anEngineThatNeverNegotiatedHasNoProtocol() throws Exception {
-        final SSLEngine engine = TlsEngines.client(TestTls.client(), "localhost", 1);
+    void anEngineThatNeverNegotiatedHasNoProtocol() {
+        final SoftAssertions softly = new SoftAssertions();
+        final SSLEngine engine = TlsEngines.client(TlsTestSupport.client(), "localhost", 1);
 
-        assertThat(TlsEngines.negotiatedProtocol(engine)).isNull();
-        assertThat(TlsEngines.negotiatedProtocol(engine, TlsEngines.Alpn.unsupported()))
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine)).isNull();
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine, TlsEngines.Alpn.unsupported()))
                 .isNull();
+        softly.assertAll();
     }
 
     @Test
-    void theNegotiatedProtocolOfAnEngineWithoutALegibleGetterIsNull() throws Exception {
-        final SSLEngine engine = TlsEngines.client(TestTls.client(), "localhost", 1);
+    void theNegotiatedProtocolOfAnEngineWithoutALegibleGetterIsNull() throws NoSuchMethodException {
+        final SoftAssertions softly = new SoftAssertions();
+        final SSLEngine engine = TlsEngines.client(TlsTestSupport.client(), "localhost", 1);
 
-        final java.lang.reflect.Method notAGetter = Object.class.getMethod("toString");
+        final Method notAGetter = Object.class.getMethod("toString");
 
-        assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, notAGetter)))
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, notAGetter)))
                 .isNotNull();
-        final java.lang.reflect.Method failing = SSLEngine.class.getMethod("getHandshakeSession");
-        assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, failing)))
+        final Method failing = SSLEngine.class.getMethod("getHandshakeSession");
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, failing)))
                 .isNull();
+        softly.assertAll();
     }
 
     @Test
-    void anEngineWhoseSupportedProtocolsLackTls12IsRefused() throws Exception {
+    void anEngineWhoseSupportedProtocolsLackTls12IsRefused() throws GeneralSecurityException {
         final SSLContext legacy = SSLContext.getInstance("TLS");
         legacy.init(null, null, null);
-        final SSLContext only11 = new SSLContext(
-                new javax.net.ssl.SSLContextSpi() {
-                    @Override
-                    protected void engineInit(
-                            javax.net.ssl.KeyManager[] km,
-                            javax.net.ssl.TrustManager[] tm,
-                            java.security.SecureRandom sr) {}
-
-                    @Override
-                    protected javax.net.ssl.SSLSocketFactory engineGetSocketFactory() {
-                        return legacy.getSocketFactory();
-                    }
-
-                    @Override
-                    protected javax.net.ssl.SSLServerSocketFactory engineGetServerSocketFactory() {
-                        return legacy.getServerSocketFactory();
-                    }
-
-                    @Override
-                    protected SSLEngine engineCreateSSLEngine() {
-                        return restricted(legacy.createSSLEngine());
-                    }
-
-                    @Override
-                    protected SSLEngine engineCreateSSLEngine(final String host, final int port) {
-                        return restricted(legacy.createSSLEngine(host, port));
-                    }
-
-                    @Override
-                    protected javax.net.ssl.SSLSessionContext engineGetServerSessionContext() {
-                        return legacy.getServerSessionContext();
-                    }
-
-                    @Override
-                    protected javax.net.ssl.SSLSessionContext engineGetClientSessionContext() {
-                        return legacy.getClientSessionContext();
-                    }
-                },
-                legacy.getProvider(),
-                "TLS") {};
+        final SSLContext only11 = new StubSslContext(new DelegatingSslContextSpi(legacy), legacy.getProvider(), "TLS");
 
         assertThatThrownBy(() -> TlsEngines.server(only11))
                 .isInstanceOf(IllegalStateException.class)
@@ -108,24 +150,24 @@ class TlsEnginesTest {
     }
 
     private static SSLEngine restricted(final SSLEngine real) {
-        return new javax.net.ssl.SSLEngine() {
+        return new SSLEngine() {
             @Override
             public String[] getSupportedProtocols() {
                 return new String[] {"TLSv1.1", "TLSv1"};
             }
 
             @Override
-            public javax.net.ssl.SSLEngineResult wrap(
-                    final java.nio.ByteBuffer[] a, final int o, final int l, final java.nio.ByteBuffer d)
-                    throws javax.net.ssl.SSLException {
-                return real.wrap(a, o, l, d);
+            public SSLEngineResult wrap(
+                    final ByteBuffer[] sources, final int offset, final int length, final ByteBuffer destinations)
+                    throws SSLException {
+                return real.wrap(sources, offset, length, destinations);
             }
 
             @Override
-            public javax.net.ssl.SSLEngineResult unwrap(
-                    final java.nio.ByteBuffer s, final java.nio.ByteBuffer[] d, final int o, final int l)
-                    throws javax.net.ssl.SSLException {
-                return real.unwrap(s, d, o, l);
+            public SSLEngineResult unwrap(
+                    final ByteBuffer source, final ByteBuffer[] destinations, final int offset, final int length)
+                    throws SSLException {
+                return real.unwrap(source, destinations, offset, length);
             }
 
             @Override
@@ -134,7 +176,7 @@ class TlsEnginesTest {
             }
 
             @Override
-            public void closeInbound() throws javax.net.ssl.SSLException {
+            public void closeInbound() throws SSLException {
                 real.closeInbound();
             }
 
@@ -164,8 +206,8 @@ class TlsEnginesTest {
             }
 
             @Override
-            public void setEnabledCipherSuites(final String[] s) {
-                real.setEnabledCipherSuites(s);
+            public void setEnabledCipherSuites(final String[] source) {
+                real.setEnabledCipherSuites(source);
             }
 
             @Override
@@ -174,22 +216,22 @@ class TlsEnginesTest {
             }
 
             @Override
-            public void setEnabledProtocols(final String[] p) {
-                real.setEnabledProtocols(p);
+            public void setEnabledProtocols(final String[] protocols) {
+                real.setEnabledProtocols(protocols);
             }
 
             @Override
-            public javax.net.ssl.SSLSession getSession() {
+            public SSLSession getSession() {
                 return real.getSession();
             }
 
             @Override
-            public void beginHandshake() throws javax.net.ssl.SSLException {
+            public void beginHandshake() throws SSLException {
                 real.beginHandshake();
             }
 
             @Override
-            public javax.net.ssl.SSLEngineResult.HandshakeStatus getHandshakeStatus() {
+            public SSLEngineResult.HandshakeStatus getHandshakeStatus() {
                 return real.getHandshakeStatus();
             }
 

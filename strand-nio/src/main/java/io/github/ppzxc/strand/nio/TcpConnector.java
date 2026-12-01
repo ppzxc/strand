@@ -22,15 +22,17 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.LongSupplier;
 import javax.net.ssl.SSLContext;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "NIO facade code intentionally depends on its private internal implementation package.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@NullMarked
 final class TcpConnector implements ConnectionParams.PassageOpener {
-
-    @FunctionalInterface
-    interface Resolver {
-        InetAddress[] resolve(String host) throws UnknownHostException;
-    }
-
     private final ConnectionBudgets budgets;
     private final InetSocketAddress address;
     private final @Nullable SSLContext tlsContext;
@@ -39,6 +41,11 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
     private final ConnectAttemptState state;
     private final PreparationBytes preparationBytes;
     private final LongSupplier nanoClock;
+
+    @FunctionalInterface
+    interface Resolver {
+        InetAddress[] resolve(String host) throws UnknownHostException;
+    }
 
     TcpConnector(
             final ConnectionBudgets budgets,
@@ -71,12 +78,12 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         }
     }
 
-    private Passage open(final long deadline, final long[] resolvedBytes) throws IOException {
+    private Passage open(final long deadline, final long... resolvedBytes) throws IOException {
         IOException last = null;
         for (final InetSocketAddress target : targets(deadline, resolvedBytes)) {
             final long remaining = deadline - nanoClock.getAsLong();
             if (remaining <= 0) {
-                throw new SocketTimeoutException("준비 기한 안에 연결하지 못했다");
+                throw deadlineExceeded();
             }
             try {
                 return connect(target, remaining);
@@ -105,71 +112,76 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         return PassageFactory.open(channel, tlsContext, target.getHostString(), target.getPort());
     }
 
-    private List<InetSocketAddress> targets(final long deadline, final long[] resolvedBytes) throws IOException {
+    private List<InetSocketAddress> targets(final long deadline, final long... resolvedBytes) throws IOException {
         final List<InetSocketAddress> targets = new ArrayList<>();
-        if (!address.isUnresolved()) {
-            targets.add(address);
-            return targets;
-        }
-        if (!budgets.owner().tryReserve(Resource.RESOLVE_TASKS, 1)) {
-            throw new IOException(new ResourceExhaustedException(Resource.RESOLVE_TASKS));
-        }
-        final CompletableFuture<InetAddress[]> resolved = new CompletableFuture<>();
-        state.registerAbort(() -> resolved.completeExceptionally(new InterruptedIOException("연결 시도가 취소됐다")));
-        try {
-            executor.execute(() -> {
-                InetAddress[] found = null;
-                Throwable failure = null;
-                try {
-                    found = resolver.resolve(address.getHostString());
-                } catch (Throwable t) {
-                    failure = t;
-                }
+        if (address.isUnresolved()) {
+            if (!budgets.owner().tryReserve(Resource.RESOLVE_TASKS, 1)) {
+                throw new IOException(new ResourceExhaustedException(Resource.RESOLVE_TASKS));
+            }
+            final CompletableFuture<InetAddress[]> resolved = new CompletableFuture<>();
+            state.registerAbort(() -> resolved.completeExceptionally(new InterruptedIOException("연결 시도가 취소됐다")));
+            try {
+                executor.execute(() -> {
+                    InetAddress[] found = null;
+                    Throwable failure = null;
+                    try {
+                        found = resolver.resolve(address.getHostString());
+                    } catch (Throwable t) {
+                        failure = t;
+                    }
 
+                    budgets.owner().release(Resource.RESOLVE_TASKS, 1);
+                    if (failure != null) {
+                        resolved.completeExceptionally(failure);
+                    } else {
+                        resolved.complete(found);
+                    }
+                });
+            } catch (RuntimeException | Error e) {
+                state.registerAbort(null);
                 budgets.owner().release(Resource.RESOLVE_TASKS, 1);
-                if (failure != null) {
-                    resolved.completeExceptionally(failure);
-                } else {
-                    resolved.complete(found);
-                }
-            });
-        } catch (RuntimeException | Error e) {
-            state.registerAbort(null);
-            budgets.owner().release(Resource.RESOLVE_TASKS, 1);
-            throw e;
-        }
-        final InetAddress[] addresses = await(resolved, deadline);
-        long bytes = 0;
-        for (final InetAddress each : addresses) {
-            bytes += each.getAddress().length;
-        }
-        if (!preparationBytes.tryReserve(bytes)) {
-            throw new ResourceExhaustedException(Resource.PREPARATION_BYTES);
-        }
-        resolvedBytes[0] = bytes;
-        for (final InetAddress each : addresses) {
-            targets.add(new InetSocketAddress(each, address.getPort()));
+                throw e;
+            }
+            final InetAddress[] addresses = await(resolved, deadline);
+            long bytes = 0;
+            for (final InetAddress each : addresses) {
+                bytes += each.getAddress().length;
+            }
+            if (!preparationBytes.tryReserve(bytes)) {
+                throw new ResourceExhaustedException(Resource.PREPARATION_BYTES);
+            }
+            resolvedBytes[0] = bytes;
+            for (final InetAddress each : addresses) {
+                targets.add(new InetSocketAddress(each, address.getPort()));
+            }
+        } else {
+            targets.add(address);
         }
         return targets;
     }
 
-    @SuppressWarnings("THROWS_METHOD_THROWS_RUNTIMEEXCEPTION")
+    @SuppressWarnings({"THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", "PMD.PreserveStackTrace"})
     @PolicyException(
             rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
             reason =
                     "Resolver failures preserve the original unchecked cause's type and identity, while checked causes become IO failures; wrapping the unchecked cause changes connection failure behavior.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.PreserveStackTrace",
+            reason = "ExecutionException is only a wrapper; this branch preserves its original cause and type.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private InetAddress[] await(final CompletableFuture<InetAddress[]> resolved, final long deadline)
             throws IOException {
+        final long remaining = deadline - nanoClock.getAsLong();
+        if (remaining <= 0) {
+            throw deadlineExceeded();
+        }
         try {
-            final long remaining = deadline - nanoClock.getAsLong();
-            if (remaining <= 0) {
-                throw new TimeoutException();
-            }
             return resolved.get(remaining, TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
-            throw new SocketTimeoutException("준비 기한 안에 연결하지 못했다");
+            throw deadlineExceeded(e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException("연결 시도가 중단됐다");
@@ -188,5 +200,15 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         } finally {
             state.registerAbort(null);
         }
+    }
+
+    private static SocketTimeoutException deadlineExceeded(final TimeoutException cause) {
+        final SocketTimeoutException timeout = new SocketTimeoutException("준비 기한 안에 연결하지 못했다");
+        timeout.initCause(cause);
+        return timeout;
+    }
+
+    private static SocketTimeoutException deadlineExceeded() {
+        return deadlineExceeded(new TimeoutException());
     }
 }

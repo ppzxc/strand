@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -21,18 +22,18 @@ import org.jspecify.annotations.Nullable;
 public final class Listener {
     private final StrandServerChannel channel;
     private final EventLoop loop;
-    private volatile @Nullable SocketAddress localAddress;
+    private final AtomicReference<@Nullable SocketAddress> boundAddress = new AtomicReference<>();
     private final AtomicBoolean settled = new AtomicBoolean();
-    private final Promise<@Nullable Void> closed;
-    private static final long RELEASE_POLL_NANOS = 1_000_000L;
+    private final Promise<@Nullable Void> closeResult;
+    private static final long RELEASE_POLL_NS = 1_000_000L;
 
-    private final CompletableFuture<@Nullable Void> terminated = new CompletableFuture<>();
+    private final CompletableFuture<@Nullable Void> terminationResult = new CompletableFuture<>();
 
     Listener(final StrandServerChannel channel, final EventLoop loop) {
         this.channel = channel;
         this.loop = loop;
-        this.closed = loop.newPromise();
-        closed.setUncancellable();
+        this.closeResult = loop.newPromise();
+        closeResult.setUncancellable();
         channel.pipeline().addLast(new ChannelInboundHandlerAdapter() {
             @Override
             public void channelUnregistered(final ChannelHandlerContext ctx) throws Exception {
@@ -43,12 +44,12 @@ public final class Listener {
     }
 
     void bound() {
-        this.localAddress = channel.localAddress();
+        boundAddress.set(channel.localAddress());
     }
 
     /// Returns the address to which this listener is bound.
     public SocketAddress localAddress() {
-        return Objects.requireNonNull(localAddress, "바인딩하기 전에는 앱에 보이지 않는다");
+        return Objects.requireNonNull(boundAddress.get(), "바인딩하기 전에는 앱에 보이지 않는다");
     }
 
     /// Closes the listening socket.
@@ -68,17 +69,18 @@ public final class Listener {
         }
     }
 
-    /// Returns a future that completes when the listening socket is closed and released.
+    /// Returns a future that completes when the listening socket is closed and
+    /// released.
     public Future<@Nullable Void> closed() {
         return closedView(loop.newPromise());
     }
 
     private Future<@Nullable Void> closedView(final Promise<@Nullable Void> view) {
         view.setUncancellable();
-        if (closed.isDone()) {
-            copyCompletion(view, closed);
+        if (closeResult.isDone()) {
+            copyCompletion(view, closeResult);
         } else {
-            closed.addListener(future -> copyCompletion(view, future));
+            closeResult.addListener(future -> copyCompletion(view, future));
         }
         return view;
     }
@@ -93,12 +95,18 @@ public final class Listener {
     }
 
     CompletableFuture<@Nullable Void> terminated() {
-        return terminated;
+        return terminationResult;
     }
 
-    @SuppressWarnings("EmptyCatch")
+    @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
     @PolicyException(
             rule = "EmptyCatch",
+            reason =
+                    "A rejected release poll means the event loop is shutting down; the listener settles immediately afterward.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.EmptyCatchBlock",
             reason =
                     "A rejected release poll means the event loop is shutting down; the listener settles immediately afterward.",
             approvedBy = "ppzxc (#512)",
@@ -106,7 +114,7 @@ public final class Listener {
     private void settleWhenReleased(final EventLoop loop) {
         if (channel.socketHeld() && !loop.isShuttingDown()) {
             try {
-                loop.schedule(() -> settleWhenReleased(loop), RELEASE_POLL_NANOS, TimeUnit.NANOSECONDS)
+                loop.schedule(() -> settleWhenReleased(loop), RELEASE_POLL_NS, TimeUnit.NANOSECONDS)
                         .addListener(timer -> {
                             if (timer.isCancelled()) {
                                 settle();
@@ -121,8 +129,8 @@ public final class Listener {
 
     private void settle() {
         if (settled.compareAndSet(false, true)) {
-            terminated.complete(null);
-            closed.trySuccess(null);
+            terminationResult.complete(null);
+            closeResult.trySuccess(null);
         }
     }
 }

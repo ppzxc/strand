@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.OwnerLimits;
@@ -46,13 +46,14 @@ class PreparationBytesTest {
         final ConnectionBudgets budgets = owner.newConnection(limits());
         final PreparationBytes bytes = new PreparationBytes(budgets);
 
-        assertThat(bytes.tryReserve(8)).isTrue();
-        assertThat(bytes.tryReserve(8)).isFalse();
-        bytes.release(0);
-        assertThat(owner.usage(Resource.PREPARATION_BYTES).current()).isEqualTo(8);
-        bytes.releaseAll();
-        bytes.releaseAll();
-
-        assertThat(owner.usage(Resource.PREPARATION_BYTES).current()).isZero();
+        assertSoftly(softly -> {
+            softly.assertThat(bytes.tryReserve(8)).isTrue();
+            softly.assertThat(bytes.tryReserve(8)).isFalse();
+            bytes.release(0);
+            softly.assertThat(owner.usage(Resource.PREPARATION_BYTES).current()).isEqualTo(8);
+            bytes.releaseAll();
+            bytes.releaseAll();
+            softly.assertThat(owner.usage(Resource.PREPARATION_BYTES).current()).isZero();
+        });
     }
 }

@@ -3,16 +3,24 @@ package io.github.ppzxc.strand.core.internal;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.OptionalLong;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class Frames {
 
+    @SuppressWarnings("PMD.LongVariable")
+    @PolicyException(
+            rule = "PMD.LongVariable",
+            reason = "Keep the AUTH parameter name aligned with the specification field.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static final int AUTH_PARAM_CREDENTIAL_LIFETIME = 0x0001;
 
     static final int LENGTH_FIELD_SIZE = 4;
 
     static final int HEADER_SIZE = 20;
 
-    static final int CLOSE_FIXED_PAYLOAD_SIZE = Integer.BYTES + Long.BYTES;
+    static final int CLOSE_FIXED_BYTES = Integer.BYTES + Long.BYTES;
 
     static final int MIN_LENGTH = HEADER_SIZE - LENGTH_FIELD_SIZE;
 
@@ -31,11 +39,11 @@ final class Frames {
     }
 
     static byte[] request(final int type, final long streamId, final byte[] payload) {
-        return request(type, streamId, NO_EXTENSIONS, payload);
+        return request(type, streamId, payload, NO_EXTENSIONS);
     }
 
-    static byte[] request(final int type, final long streamId, final byte[] extensions, final byte[] payload) {
-        return frame(type, 0, 0, streamId, extensions, payload);
+    static byte[] request(final int type, final long streamId, final byte[] payload, final byte[] extensions) {
+        return frame(type, 0, 0, streamId, payload, extensions);
     }
 
     static byte[] response(final int type, final long streamId, final int status) {
@@ -54,7 +62,7 @@ final class Frames {
 
     private static byte[] frame(
             final int type, final int flags, final int status, final long streamId, final byte[] payload) {
-        return frame(type, flags, status, streamId, NO_EXTENSIONS, payload);
+        return frame(type, flags, status, streamId, payload, NO_EXTENSIONS);
     }
 
     private static byte[] frame(
@@ -62,8 +70,8 @@ final class Frames {
             final int flags,
             final int status,
             final long streamId,
-            final byte[] extensions,
-            final byte[] payload) {
+            final byte[] payload,
+            final byte[] extensions) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream(HEADER_SIZE + extensions.length + payload.length);
         writeInt(out, MIN_LENGTH + extensions.length + payload.length);
         out.write(type >>> 8);
@@ -97,13 +105,16 @@ final class Frames {
         return control(FrameType.AUTH, 0, payload.toByteArray());
     }
 
-    static byte[] authAck(final OptionalLong credentialLifetimeSeconds) {
-        if (!credentialLifetimeSeconds.isPresent()) {
-            return control(FrameType.AUTH, Flags.ACK, new byte[0]);
+    static byte[] authAck(final OptionalLong ttlSeconds) {
+        final byte[] payload;
+        if (ttlSeconds.isPresent()) {
+            final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            writeParam(bytes, AUTH_PARAM_CREDENTIAL_LIFETIME, ttlSeconds.getAsLong());
+            payload = bytes.toByteArray();
+        } else {
+            payload = new byte[0];
         }
-        final ByteArrayOutputStream payload = new ByteArrayOutputStream();
-        writeParam(payload, AUTH_PARAM_CREDENTIAL_LIFETIME, credentialLifetimeSeconds.getAsLong());
-        return control(FrameType.AUTH, Flags.ACK, payload.toByteArray());
+        return control(FrameType.AUTH, Flags.ACK, payload);
     }
 
     static byte[] preface() {
@@ -140,19 +151,19 @@ final class Frames {
         writeInt(out, value);
     }
 
-    static long readUnsignedInt(final byte[] bytes, final int at) {
-        return ((long) (bytes[at] & 0xFF) << 24)
-                | ((bytes[at + 1] & 0xFF) << 16)
-                | ((bytes[at + 2] & 0xFF) << 8)
-                | (bytes[at + 3] & 0xFF);
+    static long readUnsignedInt(final byte[] bytes, final int offset) {
+        return ((long) (bytes[offset] & 0xFF) << 24)
+                | ((bytes[offset + 1] & 0xFF) << 16)
+                | ((bytes[offset + 2] & 0xFF) << 8)
+                | (bytes[offset + 3] & 0xFF);
     }
 
-    static long readLong(final byte[] bytes, final int at) {
-        return (readUnsignedInt(bytes, at) << 32) | readUnsignedInt(bytes, at + 4);
+    static long readLong(final byte[] bytes, final int offset) {
+        return (readUnsignedInt(bytes, offset) << 32) | readUnsignedInt(bytes, offset + 4);
     }
 
-    static int readUnsignedShort(final byte[] bytes, final int at) {
-        return ((bytes[at] & 0xFF) << 8) | (bytes[at + 1] & 0xFF);
+    static int readUnsignedShort(final byte[] bytes, final int offset) {
+        return ((bytes[offset] & 0xFF) << 8) | (bytes[offset + 1] & 0xFF);
     }
 
     static int typeOf(final byte[] bytes, final int off) {

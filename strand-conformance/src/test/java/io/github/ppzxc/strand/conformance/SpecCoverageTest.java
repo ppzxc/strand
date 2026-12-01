@@ -1,17 +1,25 @@
 package io.github.ppzxc.strand.conformance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.TreeMap;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class SpecCoverageTest {
+
+    private static final String VECTOR_A = "f.json/a";
 
     private static List<String> uncoveredMandatory(
             final RequirementIndex index,
@@ -69,8 +77,8 @@ class SpecCoverageTest {
                 + "둘(MUST NOT)<a id=\"req-excl\"></a>\n"
                 + "셋(MUST)<a id=\"req-miss\"></a>\n"
                 + "넷(SHOULD)<a id=\"req-soft\"></a>\n");
-        final Map<String, List<String>> vectors = new TreeMap<>();
-        vectors.put("f.json/a", Arrays.asList("req-cov"));
+        final SortedMap<String, List<String>> vectors = new TreeMap<>();
+        vectors.put(VECTOR_A, Arrays.asList("req-cov"));
         final UncoveredRequirements exclusions = UncoveredRequirements.parse(Arrays.asList("req-excl 관측불가 사유"));
 
         assertThat(uncoveredMandatory(index, vectors, exclusions)).containsExactly("req-miss");
@@ -82,8 +90,8 @@ class SpecCoverageTest {
                 + "하나(MUST)<a id=\"req-cov\"></a>\n"
                 + "둘(MUST)<a id=\"req-ok\"></a>\n"
                 + "셋(SHOULD)<a id=\"req-soft\"></a>\n");
-        final Map<String, List<String>> vectors = new TreeMap<>();
-        vectors.put("f.json/a", Arrays.asList("req-cov"));
+        final SortedMap<String, List<String>> vectors = new TreeMap<>();
+        vectors.put(VECTOR_A, Arrays.asList("req-cov"));
         final UncoveredRequirements exclusions = UncoveredRequirements.parse(Arrays.asList(
                 "# 주석",
                 "",
@@ -108,10 +116,12 @@ class SpecCoverageTest {
     @Test
     void exclusionsUseOnlyTheTwoCategories() throws IOException {
         final UncoveredRequirements exclusions = UncoveredRequirements.load();
-        for (final String id : exclusions.ids()) {
-            assertThat(exclusions.category(id)).as(id).isIn(UncoveredRequirements.CATEGORIES);
-            assertThat(exclusions.reason(id)).as(id).isNotBlank();
-        }
+        assertSoftly(softly -> {
+            for (final String id : exclusions.ids()) {
+                softly.assertThat(exclusions.category(id)).as(id).isIn(UncoveredRequirements.CATEGORIES);
+                softly.assertThat(exclusions.reason(id)).as(id).isNotBlank();
+            }
+        });
     }
 
     @Test
@@ -124,66 +134,81 @@ class SpecCoverageTest {
     @Test
     void knownRequirementsSitInTheExpectedSections() throws IOException {
         final RequirementIndex index = index();
-        assertRequirement(index, "req-ws-subprotocol-client-offer", "1.2.1", RequirementIndex.Keyword.MUST);
-        assertRequirement(index, "req-status-reserved-unknown-recv", "2.5.1", RequirementIndex.Keyword.MUST);
-        assertRequirement(index, "req-hello-send-independent-frames", "3.2.2", RequirementIndex.Keyword.MUST);
-        assertRequirement(index, "req-close-last-stream-id-equals-highest", "3.5", RequirementIndex.Keyword.MUST);
-        assertRequirement(index, "req-ping-ack-no-reply", "3.4", RequirementIndex.Keyword.MUST_NOT);
-        assertRequirement(index, "req-ping-idle-send", "3.4.1", RequirementIndex.Keyword.SHOULD);
-        assertRequirement(index, "req-check-new-request-order", "5.1", RequirementIndex.Keyword.MUST);
-        assertRequirement(index, "req-security-tls-no-early-data", "6.1", RequirementIndex.Keyword.MUST);
+        assertSoftly(softly -> {
+            assertRequirement(softly, index, "req-ws-subprotocol-client-offer", "1.2.1", RequirementIndex.Keyword.MUST);
+            assertRequirement(
+                    softly, index, "req-status-reserved-unknown-recv", "2.5.1", RequirementIndex.Keyword.MUST);
+            assertRequirement(
+                    softly, index, "req-hello-send-independent-frames", "3.2.2", RequirementIndex.Keyword.MUST);
+            assertRequirement(
+                    softly, index, "req-close-last-stream-id-equals-highest", "3.5", RequirementIndex.Keyword.MUST);
+            assertRequirement(softly, index, "req-ping-ack-no-reply", "3.4", RequirementIndex.Keyword.MUST_NOT);
+            assertRequirement(softly, index, "req-ping-idle-send", "3.4.1", RequirementIndex.Keyword.SHOULD);
+            assertRequirement(softly, index, "req-check-new-request-order", "5.1", RequirementIndex.Keyword.MUST);
+            assertRequirement(softly, index, "req-security-tls-no-early-data", "6.1", RequirementIndex.Keyword.MUST);
+        });
     }
 
     @Test
     void sendAndRecvAnchorsAreSeparateRequirements() throws IOException {
         final RequirementIndex index = index();
-
-        int pairs = 0;
-        for (final RequirementIndex.Requirement send : index.requirements()) {
-            if (!send.id().endsWith("-send")) {
-                continue;
+        assertSoftly(softly -> {
+            int pairs = 0;
+            for (final RequirementIndex.Requirement send : index.requirements()) {
+                if (!send.id().endsWith("-send")) {
+                    continue;
+                }
+                final String stem = send.id().substring(0, send.id().length() - "-send".length());
+                final RequirementIndex.Requirement recv = index.requirement(stem + "-recv");
+                if (recv != null) {
+                    pairs++;
+                    softly.assertThat(recv.section()).as(stem).isEqualTo(send.section());
+                    softly.assertThat(recv.keyword()).as(stem).isEqualTo(send.keyword());
+                }
             }
-            final String stem = send.id().substring(0, send.id().length() - "-send".length());
-            final RequirementIndex.Requirement recv = index.requirement(stem + "-recv");
-            if (recv != null) {
-                pairs++;
-                assertThat(recv.section()).as(stem).isEqualTo(send.section());
-                assertThat(recv.keyword()).as(stem).isEqualTo(send.keyword());
-            }
-        }
-        assertThat(pairs).as("-send/-recv 쌍").isPositive();
-        assertThat(index.requirement("req-frame-reserved-zero-send")).isNotNull();
-        assertThat(index.requirement("req-frame-reserved-ignore-recv")).isNotNull();
-        assertThat(index.requirement("req-frame-reserved-zero-send").section()).isEqualTo("2.2.7");
-        assertThat(index.requirement("req-frame-reserved-ignore-recv").section())
-                .isEqualTo("2.2.7");
+            softly.assertThat(pairs).as("-send/-recv 쌍").isPositive();
+            softly.assertThat(index.requirement("req-frame-reserved-zero-send")).isNotNull();
+            softly.assertThat(index.requirement("req-frame-reserved-ignore-recv"))
+                    .isNotNull();
+            softly.assertThat(index.requirement("req-frame-reserved-zero-send").section())
+                    .isEqualTo("2.2.7");
+            softly.assertThat(
+                            index.requirement("req-frame-reserved-ignore-recv").section())
+                    .isEqualTo("2.2.7");
+        });
     }
 
     @Test
     void section51DefinesOnlyTheCheckOrderAndReactions() throws IOException {
-        int inSection = 0;
-        for (final RequirementIndex.Requirement requirement : index().requirements()) {
-            final boolean inTable = requirement.section().equals("5.1");
-            final boolean checkId = requirement.id().startsWith("req-check-");
-            assertThat(inTable)
-                    .as("%s: 5.1절의 앵커는 req-check-이고, req-check-는 5.1절에만 있다", requirement.id())
-                    .isEqualTo(checkId);
-            if (inTable) {
-                inSection++;
+        final RequirementIndex index = index();
+        assertSoftly(softly -> {
+            int inSection = 0;
+            for (final RequirementIndex.Requirement requirement : index.requirements()) {
+                final boolean inTable = Objects.equals(requirement.section(), "5.1");
+                final boolean checkId = requirement.id().startsWith("req-check-");
+                softly.assertThat(inTable)
+                        .as("%s: 5.1절의 앵커는 req-check-이고, req-check-는 5.1절에만 있다", requirement.id())
+                        .isEqualTo(checkId);
+                if (inTable) {
+                    inSection++;
+                }
             }
-        }
-        assertThat(inSection).as("5.1절 표의 검사 순서·반응 앵커(행 1~6, 행 5는 반응 3개와 순서)").isEqualTo(11);
+            softly.assertThat(inSection)
+                    .as("5.1절 표의 검사 순서·반응 앵커(행 1~6, 행 5는 반응 3개와 순서)")
+                    .isEqualTo(11);
+        });
     }
 
     private static void assertRequirement(
+            final SoftAssertions softly,
             final RequirementIndex index,
-            final String id,
+            final String requirementId,
             final String section,
             final RequirementIndex.Keyword keyword) {
-        final RequirementIndex.Requirement requirement = index.requirement(id);
-        assertThat(requirement).as(id).isNotNull();
-        assertThat(requirement.section()).as(id + " 절").isEqualTo(section);
-        assertThat(requirement.keyword()).as(id + " 키워드").isEqualTo(keyword);
+        final RequirementIndex.Requirement requirement = index.requirement(requirementId);
+        softly.assertThat(requirement).as(requirementId).isNotNull();
+        softly.assertThat(requirement.section()).as(requirementId + " 절").isEqualTo(section);
+        softly.assertThat(requirement.keyword()).as(requirementId + " 키워드").isEqualTo(keyword);
     }
 
     private static RequirementIndex index() {
@@ -207,7 +232,7 @@ class SpecCoverageTest {
         return problems;
     }
 
-    private static List<String> shouldReferences(
+    private static List<String> nonMandatoryReferences(
             final RequirementIndex index, final Map<String, List<String>> byVector) {
         final List<String> problems = new ArrayList<>();
         for (final Map.Entry<String, List<String>> vector : byVector.entrySet()) {
@@ -245,23 +270,32 @@ class SpecCoverageTest {
 
     @Test
     void vectorsPointOnlyToExistingMandatoryRequirements() throws IOException {
-        assertThat(unknownReferences(index(), RawVectors.requirementsByKey())).isEmpty();
-        assertThat(shouldReferences(index(), RawVectors.requirementsByKey())).isEmpty();
+        final RequirementIndex index = index();
+        final Map<String, List<String>> byVector = RawVectors.requirementsByKey();
+        assertSoftly(softly -> {
+            softly.assertThat(unknownReferences(index, byVector)).isEmpty();
+            softly.assertThat(nonMandatoryReferences(index, byVector)).isEmpty();
+        });
     }
 
     @Test
     void deletedRequirementIdsDoNotReturn() throws IOException {
-        assertThat(deletedRequirementIds())
-                .allMatch(id -> Check.REQUIREMENT_ID.matcher(id).matches());
-        assertThat(revivedDeletedIds(
-                        index(), RawVectors.requirementsByKey(), UncoveredRequirements.load(), deletedRequirementIds()))
-                .isEmpty();
+        final List<String> deleted = deletedRequirementIds();
+        final RequirementIndex index = index();
+        final Map<String, List<String>> byVector = RawVectors.requirementsByKey();
+        final UncoveredRequirements exclusions = UncoveredRequirements.load();
+        assertSoftly(softly -> {
+            softly.assertThat(deleted)
+                    .allMatch(id -> Check.REQUIREMENT_ID.matcher(id).matches());
+            softly.assertThat(revivedDeletedIds(index, byVector, exclusions, deleted))
+                    .isEmpty();
+        });
     }
 
     @Test
     void unknownIdentifierIsNamedInTheFailure() {
         final RequirementIndex index = RequirementIndex.parse("## 2. 절\n보낸다(MUST)<a id=\"req-known\"></a>\n");
-        final Map<String, List<String>> vectors = new TreeMap<>();
+        final SortedMap<String, List<String>> vectors = new TreeMap<>();
         vectors.put("f.json/ok", Arrays.asList("req-known"));
         vectors.put("f.json/typo", Arrays.asList("req-knwon"));
 
@@ -277,21 +311,21 @@ class SpecCoverageTest {
                 + "둘(MUST NOT)<a id=\"req-mn\"></a>\n"
                 + "셋(SHOULD)<a id=\"req-s\"></a>\n"
                 + "넷(SHOULD NOT)<a id=\"req-sn\"></a>\n");
-        final Map<String, List<String>> vectors = new TreeMap<>();
-        vectors.put("f.json/a", Arrays.asList("req-m", "req-mn", "req-s"));
+        final SortedMap<String, List<String>> vectors = new TreeMap<>();
+        vectors.put(VECTOR_A, Arrays.asList("req-m", "req-mn", "req-s"));
         vectors.put("f.json/b", Arrays.asList("req-sn"));
 
-        assertThat(shouldReferences(index, vectors))
+        assertThat(nonMandatoryReferences(index, vectors))
                 .hasSize(2)
-                .anyMatch(p -> p.contains("f.json/a") && p.contains("req-s"))
+                .anyMatch(p -> p.contains(VECTOR_A) && p.contains("req-s"))
                 .anyMatch(p -> p.contains("f.json/b") && p.contains("req-sn"));
     }
 
     @Test
     void deletedNameInASpecAnchorVectorOrExclusionFails() {
         final RequirementIndex index = RequirementIndex.parse("## 2. 절\n보낸다(MUST)<a id=\"req-old\"></a>\n");
-        final Map<String, List<String>> vectors = new TreeMap<>();
-        vectors.put("f.json/a", Arrays.asList("req-gone"));
+        final SortedMap<String, List<String>> vectors = new TreeMap<>();
+        vectors.put(VECTOR_A, Arrays.asList("req-gone"));
 
         assertThat(revivedDeletedIds(
                         index,
@@ -301,6 +335,6 @@ class SpecCoverageTest {
                 .hasSize(3)
                 .anyMatch(p -> p.contains("req-listed") && p.contains("제외 목록"))
                 .anyMatch(p -> p.contains("req-old"))
-                .anyMatch(p -> p.contains("req-gone") && p.contains("f.json/a"));
+                .anyMatch(p -> p.contains("req-gone") && p.contains(VECTOR_A));
     }
 }

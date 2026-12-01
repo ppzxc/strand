@@ -100,8 +100,8 @@ final class LoadTls {
 
     private static KeyStore load(final Path store) throws IOException, GeneralSecurityException {
         final KeyStore keyStore = KeyStore.getInstance("PKCS12");
-        try (InputStream in = Files.newInputStream(store)) {
-            keyStore.load(in, PASSWORD);
+        try (InputStream input = Files.newInputStream(store)) {
+            keyStore.load(input, PASSWORD);
         }
         return keyStore;
     }

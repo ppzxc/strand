@@ -1,5 +1,9 @@
 package io.github.ppzxc.strand.api;
 
+import org.jspecify.annotations.NullMarked;
+
+/** Minimum per-resource reservation needed for protocol progress. */
+@NullMarked
 public final class MinimumProgressSpace {
     private final long frame;
     private final long control;
@@ -24,6 +28,12 @@ public final class MinimumProgressSpace {
     }
 
     /// Creates a non-negative per-resource progress reservation.
+    @SuppressWarnings("PMD.ShortMethodName")
+    @PolicyException(
+            rule = "PMD.ShortMethodName",
+            reason = "This static factory follows the established `of` naming convention for value creation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public static MinimumProgressSpace of(
             final long frame,
             final long control,
@@ -39,21 +49,29 @@ public final class MinimumProgressSpace {
 
     /// Returns the required progress reservation for a resource.
     public long get(final Resource resource) {
+        final long minimum;
         switch (resource) {
             case FRAME_ASSEMBLY_BYTES:
-                return frame;
+                minimum = frame;
+                break;
             case CONTROL_OUTPUT_BYTES:
-                return control;
+                minimum = control;
+                break;
             case RESULT_EVENT_BYTES:
-                return result;
+                minimum = result;
+                break;
             case TLS_PLAINTEXT_BYTES:
-                return plaintext;
+                minimum = plaintext;
+                break;
             case TLS_CIPHERTEXT_BYTES:
-                return ciphertext;
+                minimum = ciphertext;
+                break;
             case TLS_CONTROL_BYTES:
-                return tlsControl;
+                minimum = tlsControl;
+                break;
             default:
                 throw new IllegalArgumentException("not a progress resource: " + resource);
         }
+        return minimum;
     }
 }

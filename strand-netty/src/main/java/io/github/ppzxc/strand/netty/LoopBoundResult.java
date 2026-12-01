@@ -7,8 +7,10 @@ import io.github.ppzxc.strand.api.ResultCompletion;
 import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.DefaultPromise;
 import io.netty.util.concurrent.Future;
+import java.util.Objects;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 
@@ -25,7 +27,7 @@ final class LoopBoundResult implements Result<RequestResult> {
     Future<RequestResult> toFuture() {
         final ConversionPromise promise = new ConversionPromise(loop);
         try {
-            promise.listening = delegate.listen(promise::trySuccess);
+            promise.listenTo(delegate.listen(promise::trySuccess));
         } catch (Throwable error) {
             promise.tryFailure(error);
         }
@@ -33,17 +35,21 @@ final class LoopBoundResult implements Result<RequestResult> {
     }
 
     private static final class ConversionPromise extends DefaultPromise<RequestResult> {
-        volatile ResultCompletion.Listening listening = () -> {};
+        private final AtomicReference<ResultCompletion.Listening> listening = new AtomicReference<>(() -> {});
 
         ConversionPromise(final EventLoop loop) {
             super(loop);
         }
 
+        void listenTo(final ResultCompletion.Listening listener) {
+            listening.set(listener);
+        }
+
         @Override
-        public boolean cancel(final boolean mayInterruptIfRunning) {
-            final boolean cancelled = super.cancel(mayInterruptIfRunning);
+        public boolean cancel(final boolean interrupt) {
+            final boolean cancelled = super.cancel(interrupt);
             if (cancelled) {
-                listening.cancel();
+                Objects.requireNonNull(listening.get()).cancel();
             }
             return cancelled;
         }
@@ -65,8 +71,8 @@ final class LoopBoundResult implements Result<RequestResult> {
     }
 
     @Override
-    public Observation observe(final Executor executor, final Consumer<? super RequestResult> observer) {
-        return delegate.observe(executor, observer);
+    public Observation observe(final Consumer<? super RequestResult> observer, final Executor executor) {
+        return delegate.observe(observer, executor);
     }
 
     @Override

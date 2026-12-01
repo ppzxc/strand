@@ -4,6 +4,7 @@ import static io.github.ppzxc.strand.integration.Fixtures.APPLICATION_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -15,9 +16,16 @@ import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 
+@NullMarked
+@SuppressWarnings("PMD.TestClassWithoutTestCases")
+@PolicyException(
+        rule = "PMD.TestClassWithoutTestCases",
+        reason = "@TransportTest is a JUnit @ParameterizedTest composed annotation that PMD does not recognize.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class AuthIntegrationTest {
 
     private static final int HEADER_BYTES = 20;
@@ -32,19 +40,18 @@ class AuthIntegrationTest {
 
     @TransportTest
     @DisplayName("클라이언트의 요청은 AUTH(ACK)를 받은 뒤에야 서버에 도달한다 (규격 3.3)")
-    void clientRequestReachesTheServerOnlyAfterAuthAck(final Transport transport) throws Exception {
+    void clientRequestReachesTheServerOnlyAfterAuthAck(final Transport transport) throws IOException {
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             final CompletableFuture<Peer> connecting = Peer.connectLater(transport, listener.getLocalPort(), null);
-            try (Socket raw = listener.accept()) {
-                final DataInputStream in = new DataInputStream(raw.getInputStream());
-                final OutputStream out = raw.getOutputStream();
-
-                assertThat(readBytes(in, PREFACE_BYTES)).isEqualTo(PREFACE);
-                assertThat(typeOf(readFrame(in))).isEqualTo(HELLO);
+            try (Socket raw = listener.accept();
+                    DataInputStream input = new DataInputStream(raw.getInputStream());
+                    OutputStream out = raw.getOutputStream()) {
+                assertThat(readBytes(input, PREFACE_BYTES)).isEqualTo(PREFACE);
+                assertThat(typeOf(readFrame(input))).isEqualTo(HELLO);
                 out.write(frame(HELLO, 0, new byte[0]));
                 out.write(frame(HELLO, ACK, new byte[0]));
-                final byte[] helloAck = readFrame(in);
-                final byte[] auth = readFrame(in);
+                final byte[] helloAck = readFrame(input);
+                final byte[] auth = readFrame(input);
                 assertThat(typeOf(helloAck)).isEqualTo(HELLO);
                 assertThat(flagsOf(helloAck)).isEqualTo(ACK);
                 assertThat(typeOf(auth)).isEqualTo(AUTH);
@@ -52,14 +59,14 @@ class AuthIntegrationTest {
                         .isEqualTo("ANONYMOUS");
 
                 raw.setSoTimeout(SILENCE_MS);
-                assertThatThrownBy(() -> in.readByte()).isInstanceOf(SocketTimeoutException.class);
+                assertThatThrownBy(input::readByte).isInstanceOf(SocketTimeoutException.class);
                 assertThat(connecting).isNotDone();
 
                 out.write(frame(AUTH, ACK, new byte[0]));
-                try (Peer client = connecting.get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                try (Peer client = Fixtures.await(connecting)) {
                     client.request(APPLICATION_TYPE, Fixtures.payload("hello"));
                     raw.setSoTimeout((int) Fixtures.TIMEOUT_MS);
-                    final byte[] request = readFrame(in);
+                    final byte[] request = readFrame(input);
                     assertThat(typeOf(request)).isEqualTo(APPLICATION_TYPE);
                     assertThat(ByteBuffer.wrap(request, 8, 8).getLong()).isEqualTo(1L);
                     assertThat(client.authenticated()).isEmpty();
@@ -70,31 +77,32 @@ class AuthIntegrationTest {
 
     @TransportTest
     @DisplayName("서버가 먼저 내는 요청은 AUTH를 통과시킨 뒤에야 클라이언트에 도달한다 (규격 3.3)")
-    void serverInitiatedRequestReachesTheClientOnlyAfterAuth(final Transport transport) throws Exception {
+    void serverInitiatedRequestReachesTheClientOnlyAfterAuth(final Transport transport)
+            throws IOException, InterruptedException {
         try (TcpServer server = TcpServer.start(transport);
-                Socket raw = new Socket(InetAddress.getLoopbackAddress(), server.port())) {
-            final DataInputStream in = new DataInputStream(raw.getInputStream());
-            final OutputStream out = raw.getOutputStream();
+                Socket raw = new Socket(InetAddress.getLoopbackAddress(), server.port());
+                DataInputStream input = new DataInputStream(raw.getInputStream());
+                OutputStream out = raw.getOutputStream()) {
             out.write(PREFACE);
             out.write(frame(HELLO, 0, new byte[0]));
 
-            final byte[] serverHello = readFrame(in);
-            final byte[] helloAck = readFrame(in);
+            final byte[] serverHello = readFrame(input);
+            final byte[] helloAck = readFrame(input);
             assertThat(typeOf(serverHello)).isEqualTo(HELLO);
             assertThat(typeOf(helloAck)).isEqualTo(HELLO);
             assertThat(flagsOf(helloAck)).isEqualTo(ACK);
             out.write(frame(HELLO, ACK, new byte[0]));
 
             raw.setSoTimeout(SILENCE_MS);
-            assertThatThrownBy(() -> in.readByte()).isInstanceOf(SocketTimeoutException.class);
+            assertThatThrownBy(input::readByte).isInstanceOf(SocketTimeoutException.class);
             assertThat(server.pollPeer()).isNull();
 
             out.write(frame(AUTH, 0, anonymousAuthPayload()));
             final Peer serverSide = server.awaitPeer();
             serverSide.request(APPLICATION_TYPE, Fixtures.payload("from-server"));
             raw.setSoTimeout((int) Fixtures.TIMEOUT_MS);
-            final byte[] authAck = readFrame(in);
-            final byte[] request = readFrame(in);
+            final byte[] authAck = readFrame(input);
+            final byte[] request = readFrame(input);
             assertThat(typeOf(authAck)).isEqualTo(AUTH);
             assertThat(flagsOf(authAck)).isEqualTo(ACK);
             assertThat(typeOf(request)).isEqualTo(APPLICATION_TYPE);
@@ -105,14 +113,13 @@ class AuthIntegrationTest {
 
     @TransportTest
     @DisplayName("ANONYMOUS로 수립한 연결에서 클라이언트가 AUTH 통과를 알게 되고 요청이 오간다 (규격 3.3.1)")
-    void anonymousEstablishmentCompletesBetweenRealEndpoints(final Transport transport) throws Exception {
+    void anonymousEstablishmentCompletesBetweenRealEndpoints(final Transport transport) {
         try (TcpServer server = TcpServer.start(transport, type -> Fixtures.STATUS_OK);
                 Peer client = Peer.connect(transport, server.port(), null)) {
             assertThat(client.authenticated()).isEmpty();
 
-            final RequestResult result = client.request(APPLICATION_TYPE, Fixtures.payload("hello"))
-                    .result()
-                    .get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            final RequestResult result = Fixtures.await(
+                    client.request(APPLICATION_TYPE, Fixtures.payload("hello")).result());
 
             assertThat(result.status()).isEqualTo(Fixtures.STATUS_OK);
         }
@@ -147,15 +154,15 @@ class AuthIntegrationTest {
         return frame[6] & 0xFF;
     }
 
-    private static byte[] readBytes(final DataInputStream in, final int count) throws IOException {
+    private static byte[] readBytes(final DataInputStream input, final int count) throws IOException {
         final byte[] bytes = new byte[count];
-        in.readFully(bytes);
+        input.readFully(bytes);
         return bytes;
     }
 
-    private static byte[] readFrame(final DataInputStream in) throws IOException {
-        final byte[] length = readBytes(in, 4);
-        final byte[] rest = readBytes(in, ByteBuffer.wrap(length).getInt());
+    private static byte[] readFrame(final DataInputStream input) throws IOException {
+        final byte[] length = readBytes(input, 4);
+        final byte[] rest = readBytes(input, ByteBuffer.wrap(length).getInt());
         final byte[] frame = new byte[4 + rest.length];
         System.arraycopy(length, 0, frame, 0, 4);
         System.arraycopy(rest, 0, frame, 4, rest.length);

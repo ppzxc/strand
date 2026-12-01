@@ -47,7 +47,6 @@ tasks.named<JavaCompile>("compileJava") {
     taskName = "compileJava",
     sourceSet = "main",
     targetRelease = StrandBuild.JAVA_RELEASE,
-    reportOnlyRuleIds = ErrorProneCollection.newWarningRules,
     exceptions = listOf(
       CompilerWarningException(
         "unknown enum constant ElementType.MODULE",
@@ -172,6 +171,16 @@ val verifyDependencies = tasks.register<VerifyDependencyAllowlist>("verifyDepend
     // Transport modules use paired SpotBugs suppression annotations; keep their types compile-only and out of runtime/POM metadata.
     allowedCompile.add("com.github.spotbugs:spotbugs-annotations:4.10.5")
     allowedCompile.add("com.google.code.findbugs:jsr305:3.0.2")
+  }
+  if (project.path == ":strand-nio" || project.path == ":strand-netty") {
+    val annotations = catalog.library("errorprone-annotations").get()
+    // Transport builders expose CanIgnoreReturnValue; annotation types stay compile-only.
+    allowedCompile.add("${annotations.module.group}:${annotations.module.name}:${annotations.versionConstraint.requiredVersion}")
+  }
+  if (project.path == ":strand-api" || project.path == ":strand-core") {
+    val annotations = catalog.library("errorprone-annotations").get()
+    // Public API and core builders expose CanIgnoreReturnValue; the annotation remains compile-only.
+    allowedCompile.add("${annotations.module.group}:${annotations.module.name}:${annotations.versionConstraint.requiredVersion}")
   }
   // Netty 전송 모듈은 앱이 제공하는 Netty를 컴파일에만 쓴다(compileOnlyApi). 런타임 의존성은 여전히 허용하지 않는다.
   if (project.path == ":strand-netty") {

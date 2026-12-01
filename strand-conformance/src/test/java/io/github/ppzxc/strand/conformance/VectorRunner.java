@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.AuthDecision;
 import io.github.ppzxc.strand.core.internal.CollectionSpace;
 import io.github.ppzxc.strand.core.internal.Endpoint;
@@ -21,12 +22,28 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.Set;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
+@SuppressWarnings("PMD.LawOfDemeter")
+@PolicyException(
+        rule = "PMD.LawOfDemeter",
+        reason = "This test interpreter reads its own authentication case values to configure a vector run.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class VectorRunner {
 
-    private static final Set<String> SUPPORTED_SETUP = new HashSet<>(VectorSchema.setupKeys());
+    private final boolean client;
+    private final boolean webSocket;
+    private final Transmission transmission;
+
+    private final Endpoint endpoint;
+    private final EndpointDriver driver;
+    private final VirtualCredentialLifetime credentialExpiry;
 
     private static final class AuthScenario implements EndpointDriver.Authentication {
         private final String mechanism;
@@ -46,17 +63,20 @@ final class VectorRunner {
         }
 
         private static AuthScenario anonymous() {
-            return new AuthScenario(Protocol.DEFAULT_AUTH_MECHANISM, "", OptionalLong.empty(), false);
+            return new AuthScenario(Protocol.ANON_MECH, "", OptionalLong.empty(), false);
         }
 
         @Override
         public AuthDecision decide(final String mechanism, final byte[] credentials) {
+            final AuthDecision decision;
             if (transientFailure) {
-                return AuthDecision.TRANSIENT_FAILURE;
+                decision = AuthDecision.TRANSIENT_FAILURE;
+            } else if (mechanism.equals(this.mechanism) && Arrays.equals(credentials, Bytes.fromHex(credentialsHex))) {
+                decision = AuthDecision.PASS;
+            } else {
+                decision = AuthDecision.REJECT;
             }
-            return mechanism.equals(this.mechanism) && Arrays.equals(credentials, Bytes.fromHex(credentialsHex))
-                    ? AuthDecision.PASS
-                    : AuthDecision.REJECT;
+            return decision;
         }
 
         @Override
@@ -68,7 +88,7 @@ final class VectorRunner {
             final JsonObject auth = setup.has("auth") ? setup.getAsJsonObject("auth") : null;
             final String mechanism = auth != null && auth.has("mechanism")
                     ? auth.get("mechanism").getAsString()
-                    : Protocol.DEFAULT_AUTH_MECHANISM;
+                    : Protocol.ANON_MECH;
             final String credentialsHex = auth != null && auth.has("credentials")
                     ? auth.get("credentials").getAsString()
                     : "";
@@ -77,7 +97,7 @@ final class VectorRunner {
                     : OptionalLong.empty();
             final boolean transientFailure = auth != null
                     && auth.has("decision")
-                    && "transient_failure".equals(auth.get("decision").getAsString());
+                    && Objects.equals(auth.get("decision").getAsString(), "transient_failure");
             return new AuthScenario(mechanism, credentialsHex, lifetimeSeconds, transientFailure);
         }
     }
@@ -99,7 +119,7 @@ final class VectorRunner {
 
         @Override
         public boolean carriesFrame(final JsonObject frame) {
-            return !"WEBSOCKET_CLOSE".equals(VectorSchema.frameType(frame));
+            return !Objects.equals(VectorSchema.frameType(frame), "WEBSOCKET_CLOSE");
         }
 
         @Override
@@ -140,46 +160,29 @@ final class VectorRunner {
         }
     }
 
-    private final boolean client;
-    private final boolean webSocket;
-    private final Transmission transmission;
-
-    private final Endpoint endpoint;
-    private final EndpointDriver driver;
-    private final VirtualCredentialLifetime credentialLifetime;
-
     VectorRunner(
-            final boolean client,
-            final boolean webSocket,
-            final Endpoint endpoint,
-            final OptionalLong credentialLifetimeSeconds) {
-        this(
-                client,
-                webSocket,
-                endpoint,
-                credentialLifetimeSeconds,
-                AuthScenario.anonymous(),
-                new DirectTransmission(webSocket));
+            final boolean client, final boolean webSocket, final Endpoint endpoint, final OptionalLong ttlSeconds) {
+        this(client, webSocket, endpoint, ttlSeconds, AuthScenario.anonymous(), new DirectTransmission(webSocket));
     }
 
     private VectorRunner(
             final boolean client,
             final boolean webSocket,
             final Endpoint endpoint,
-            final OptionalLong credentialLifetimeSeconds,
+            final OptionalLong ttlSeconds,
             final AuthScenario auth,
             final Transmission transmission) {
         this.client = client;
         this.webSocket = webSocket;
         this.transmission = transmission;
         this.endpoint = endpoint;
-        this.driver = EndpointDriver.of(endpoint)
+        this.driver = EndpointDriver.create(endpoint)
                 .authentication(auth)
                 .space(CollectionSpace.of(64, 1 << 16))
                 .eventBatch(8)
                 .eagerEvents(true)
                 .messageChannel(webSocket);
-        this.credentialLifetime = new VirtualCredentialLifetime(credentialLifetimeSeconds);
+        this.credentialExpiry = new VirtualCredentialLifetime(ttlSeconds);
     }
 
     static void run(final ConformanceVector vector) {
@@ -199,24 +202,33 @@ final class VectorRunner {
 
     static VectorOutcome evaluate(final ConformanceVector vector, final String vectorId, final Medium medium) {
         final List<String> unsupported = unsupportedFeatures(vector, medium);
-        if (!unsupported.isEmpty()) {
-            return VectorOutcome.unsupported(vectorId, unsupported);
+        VectorOutcome outcome;
+        if (unsupported.isEmpty()) {
+            try {
+                runSupported(vector, medium);
+                outcome = VectorOutcome.pass(vectorId);
+            } catch (AssertionError | RuntimeException failure) {
+                outcome = VectorOutcome.failed(vectorId, failure.getMessage());
+            }
+        } else {
+            outcome = VectorOutcome.unsupported(vectorId, unsupported);
         }
-        try {
-            runSupported(vector, medium);
-            return VectorOutcome.pass(vectorId);
-        } catch (AssertionError | RuntimeException failure) {
-            return VectorOutcome.fail(vectorId, failure.getMessage());
-        }
+        return outcome;
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "Request tickets are local to one sequential conformance vector run.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static void runSupported(final ConformanceVector vector, final Medium medium) {
         final JsonObject setup = vector.setup();
 
-        final boolean client = setup.get("role").getAsString().equals("client");
+        final boolean client = Objects.equals(setup.get("role").getAsString(), "client");
         final AuthScenario auth = AuthScenario.from(setup);
         final boolean webSocket = isWebSocket(setup);
-        final EndpointConfig config = configOf(setup, webSocket, auth);
+        final EndpointConfig config = configOf(setup, auth);
 
         final Transmission transmission = medium.open(
                 client,
@@ -235,7 +247,7 @@ final class VectorRunner {
         List<OutboundMessage> opening = runner.driver.flush();
         if (setup.get("established").getAsBoolean()) {
             runner.establish(opening, setup.getAsJsonObject("peer_hello"), auth);
-            runner.credentialLifetime.startAtCurrentTime();
+            runner.credentialExpiry.startAtCurrentTime();
             opening = new ArrayList<>();
         }
         int number = 0;
@@ -249,7 +261,7 @@ final class VectorRunner {
 
                 sent.addAll(runner.driver.flush(writeLimit(step)));
             }
-            runner.credentialLifetime.observeSentMessages(sent);
+            runner.credentialExpiry.observeSentMessages(sent);
             final boolean startsWithPreface = !opening.isEmpty();
             opening = new ArrayList<>();
             final List<Event> events = runner.driver.takeEvents();
@@ -273,9 +285,10 @@ final class VectorRunner {
     static List<String> unsupportedFeatures(final ConformanceVector vector, final Medium medium) {
         final JsonObject setup = vector.setup();
         final List<String> unsupported = new ArrayList<>();
+        final Set<String> supportedSetup = new HashSet<>(VectorSchema.setupKeys());
         unsupported.addAll(medium.unsupportedSetup(setup));
         for (final String key : setup.keySet()) {
-            addIfUnsupported(unsupported, SUPPORTED_SETUP.contains(key), "setup." + key);
+            addIfUnsupported(unsupported, supportedSetup.contains(key), "setup." + key);
         }
         if (setup.has("config")) {
             for (final String key : setup.getAsJsonObject("config").keySet()) {
@@ -312,16 +325,16 @@ final class VectorRunner {
     }
 
     private static void addIfUnsupported(final List<String> unsupported, final boolean supported, final String what) {
-        if (!supported && what != null && !unsupported.contains(what)) {
+        if (!supported && !unsupported.contains(what)) {
             unsupported.add(what);
         }
     }
 
     private static boolean isWebSocket(final JsonObject setup) {
-        return setup.has("transport") && setup.get("transport").getAsString().equals(VectorSchema.WEBSOCKET);
+        return setup.has("transport") && Objects.equals(setup.get("transport").getAsString(), VectorSchema.WEBSOCKET);
     }
 
-    private static EndpointConfig configOf(final JsonObject setup, boolean webSocket, final AuthScenario auth) {
+    private static EndpointConfig configOf(final JsonObject setup, final AuthScenario auth) {
         final Map<String, Long> hello = Protocol.helloParams(setup.getAsJsonObject("local_hello"));
         final long ackTimeout = Protocol.configLimit(setup, Protocol.ACK_TIMEOUT_MS);
         final long authTimeout = Protocol.configLimit(setup, Protocol.AUTH_TIMEOUT_MS);
@@ -336,8 +349,8 @@ final class VectorRunner {
             config = config.nextStreamId(streamId(setup.get("next_stream_id")));
         }
         if (setup.has("auth")) {
-            final byte[] expectedCredentials = Bytes.fromHex(auth.credentialsHex);
-            config = config.auth(auth.mechanism, expectedCredentials);
+            final byte[] authBytes = Bytes.fromHex(auth.credentialsHex);
+            config = config.auth(auth.mechanism, authBytes);
         }
         if (setup.has("known_types")) {
             final Set<Integer> known = new HashSet<>();
@@ -349,7 +362,8 @@ final class VectorRunner {
         return config;
     }
 
-    private void establish(final List<OutboundMessage> opening, final JsonObject peerHello, final AuthScenario auth) {
+    private void establish(
+            final List<OutboundMessage> opening, final @Nullable JsonObject peerHello, final AuthScenario auth) {
         final JsonObject peerHelloFrame = control("HELLO", false);
         if (peerHello != null) {
             peerHelloFrame.add("params", peerHello);
@@ -415,11 +429,10 @@ final class VectorRunner {
     }
 
     private void advanceVirtualCredentialClock(final JsonObject step) {
-        if (StepKind.of(step).advancesTime()) {
-            if (credentialLifetime.advanceTime(StepKind.of(step).timeAdvanceMilliseconds(step))
-                    == ExpiryTransition.EXPIRED) {
-                endpoint.credentialExpired();
-            }
+        final StepKind kind = StepKind.of(step);
+        if (kind.advancesTime()
+                && credentialExpiry.advanceTime(kind.timeAdvanceMilliseconds(step)) == ExpiryTransition.EXPIRED) {
+            endpoint.credentialExpired();
         }
     }
 
@@ -437,11 +450,12 @@ final class VectorRunner {
 
         private ExpiryTransition advanceTime(final long milliseconds) {
             nowMs += milliseconds;
+            ExpiryTransition transition = ExpiryTransition.NONE;
             if (running && nowMs > expiresAtMs) {
                 running = false;
-                return ExpiryTransition.EXPIRED;
+                transition = ExpiryTransition.EXPIRED;
             }
-            return ExpiryTransition.NONE;
+            return transition;
         }
 
         private void observeSentMessages(final List<OutboundMessage> messages) {

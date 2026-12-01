@@ -1,102 +1,114 @@
 package io.github.ppzxc.strand.integration.app;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class Spec {
-    long perConnection = 8;
-    long owner = 8;
-    long connections = 4;
-    long preparing = -1;
-    long ownerIncomingCount = -1;
-    long ownerOutgoingCount = -1;
-    long connectionHandlerTasks = -1;
+    long requestLimit = 8;
+    long ownerLimit = 8;
+    long connectionLimit = 4;
+    long preparingLimit = -1;
+    long ownerInRequests = -1;
+    long ownerOutRequests = -1;
+    long connHandlerLimit = -1;
     long ownerHandlerTasks = -1;
-    long perConnectionObservations = 64;
+    long connObservations = 64;
     long ownerObservations = -1;
-    long maxFrameSize = EndpointConfig.DEFAULT_MAX_FRAME_SIZE;
-    long bodyBytes = 1 << 20;
+    long maxFrameSize = EndpointConfig.DEFAULT_FRAME_SIZE;
+    long bodyByteLimit = 1 << 20;
     long ownerBodyBytes = 1 << 24;
 
+    @CanIgnoreReturnValue
     Spec perConnection(final long value) {
-        this.perConnection = value;
+        this.requestLimit = value;
         return this;
     }
 
+    @CanIgnoreReturnValue
     Spec owner(final long value) {
-        this.owner = value;
+        this.ownerLimit = value;
         return this;
     }
 
+    @CanIgnoreReturnValue
     Spec connections(final long value) {
-        this.connections = value;
+        this.connectionLimit = value;
         return this;
     }
 
+    @CanIgnoreReturnValue
     Spec preparing(final long value) {
-        this.preparing = value;
+        this.preparingLimit = value;
         return this;
     }
 
+    @CanIgnoreReturnValue
     Spec ownerOutgoingCount(final long value) {
-        this.ownerOutgoingCount = value;
+        this.ownerOutRequests = value;
         return this;
     }
 
+    @CanIgnoreReturnValue
     Spec ownerIncomingCount(final long value) {
-        this.ownerIncomingCount = value;
+        this.ownerInRequests = value;
         return this;
     }
 
+    @CanIgnoreReturnValue
     Spec observations(final long perConnection, final long owner) {
-        this.perConnectionObservations = perConnection;
+        this.connObservations = perConnection;
         this.ownerObservations = owner;
         return this;
     }
 
+    @CanIgnoreReturnValue
     Spec bodyBytes(final long perConnection, final long owner) {
-        this.bodyBytes = perConnection;
+        this.bodyByteLimit = perConnection;
         this.ownerBodyBytes = owner;
         return this;
     }
 
+    @CanIgnoreReturnValue
     Spec connectionHandlerTasks(final long value) {
-        this.connectionHandlerTasks = value;
+        this.connHandlerLimit = value;
         return this;
     }
 
-    ResourceLimits build(final long[] min) {
+    ResourceLimits build(final long... min) {
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
-                        .outgoingRequests(perConnection, bodyBytes)
-                        .incomingRequests(perConnection, bodyBytes)
-                        .responseBytes(bodyBytes)
-                        .handlerTasks(connectionHandlerTasks < 0 ? perConnection : connectionHandlerTasks)
-                        .observations(perConnectionObservations)
+                        .outgoingRequests(requestLimit, bodyByteLimit)
+                        .incomingRequests(requestLimit, bodyByteLimit)
+                        .responseBytes(bodyByteLimit)
+                        .handlerTasks(connHandlerLimit < 0 ? requestLimit : connHandlerLimit)
+                        .observations(connObservations)
                         .preparationBytes(1 << 16)
                         .progressBytes(min[0], min[1], min[2], min[3], min[4], min[5])
                         .build())
                 .perOwner(OwnerLimits.builder()
-                        .preparingConnections(preparing < 0 ? connections : preparing)
-                        .totalConnections(connections)
-                        .preparationTasks(connections, connections, connections)
+                        .preparingConnections(preparingLimit < 0 ? connectionLimit : preparingLimit)
+                        .totalConnections(connectionLimit)
+                        .preparationTasks(connectionLimit, connectionLimit, connectionLimit)
                         .outgoingRequests(
-                                ownerOutgoingCount < 0 ? owner * connections : ownerOutgoingCount, ownerBodyBytes)
+                                ownerOutRequests < 0 ? ownerLimit * connectionLimit : ownerOutRequests, ownerBodyBytes)
                         .incomingRequests(
-                                ownerIncomingCount < 0 ? owner * connections : ownerIncomingCount, ownerBodyBytes)
+                                ownerInRequests < 0 ? ownerLimit * connectionLimit : ownerInRequests, ownerBodyBytes)
                         .responseBytes(ownerBodyBytes)
-                        .handlerTasks(ownerHandlerTasks < 0 ? owner * connections : ownerHandlerTasks)
-                        .observations(ownerObservations < 0 ? 64 * connections : ownerObservations)
+                        .handlerTasks(ownerHandlerTasks < 0 ? ownerLimit * connectionLimit : ownerHandlerTasks)
+                        .observations(ownerObservations < 0 ? 64 * connectionLimit : ownerObservations)
                         .preparationBytes(1 << 20)
                         .progressBytes(
-                                min[0] * connections,
-                                min[1] * connections,
-                                min[2] * connections,
-                                min[3] * connections,
-                                min[4] * connections,
-                                min[5] * connections)
+                                min[0] * connectionLimit,
+                                min[1] * connectionLimit,
+                                min[2] * connectionLimit,
+                                min[3] * connectionLimit,
+                                min[4] * connectionLimit,
+                                min[5] * connectionLimit)
                         .build())
                 .build();
     }

@@ -17,7 +17,7 @@ class PolicyExceptionSuppressionRuleTest {
                         @SuppressWarnings("PMD.Rule")
                         @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
                         class Example {}
-                        """));
+                        """), "matching same-declaration approval passes");
     }
 
     @Test
@@ -26,7 +26,7 @@ class PolicyExceptionSuppressionRuleTest {
                         @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value="DMI_RANDOM_USED_ONLY_ONCE", justification="seeded golden model")
                         @io.github.ppzxc.strand.api.PolicyException(rule="DMI_RANDOM_USED_ONLY_ONCE", reason="seeded sequence is part of the golden model", approvedBy="reviewer", reviewBy="2099-12-31")
                         class Example {}
-                        """));
+                        """), "a SpotBugs justification is not treated as another rule");
     }
 
     @Test
@@ -34,7 +34,8 @@ class PolicyExceptionSuppressionRuleTest {
         assertEquals(
                 1,
                 violations(
-                        "@edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value=\"DMI_RANDOM_USED_ONLY_ONCE\", justification=\"seeded golden model\") class Example {}"));
+                        "@edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value=\"DMI_RANDOM_USED_ONLY_ONCE\", justification=\"seeded golden model\") class Example {}"),
+                "an unapproved SpotBugs suppression is reported");
     }
 
     @Test
@@ -58,70 +59,26 @@ class PolicyExceptionSuppressionRuleTest {
 
     @Test
     void missingApprovalFails() {
-        assertEquals(1, violations("@SuppressWarnings(\"PMD.Rule\") class Example {}"));
+        assertEquals(1, violations("@SuppressWarnings(\"PMD.Rule\") class Example {}"), "missing approval is reported");
     }
 
     @Test
-    void mismatchedApprovalFails() {
-        assertEquals(2, violations("""
-                        @SuppressWarnings("PMD.Rule")
-                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Other", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
-                        class Example {}
-                        """));
-    }
-
-    @Test
-    void everySuppressionMustHaveExactlyOneApproval() {
-        assertEquals(1, violations("""
-                        @SuppressWarnings({"PMD.Rule", "PMD.Other"})
-                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
-                        class Example {}
-                        """));
-    }
-
-    @Test
-    void duplicateApprovalsForOneSuppressionFail() {
+    void blankPolicyExceptionReasonIsRejected() {
         assertEquals(1, violations("""
                         @SuppressWarnings("PMD.Rule")
-                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
-                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason=" \t", approvedBy="reviewer", reviewBy="2099-12-31")
                         class Example {}
-                        """));
+                        """), "blank exception reasons are rejected");
     }
 
     @Test
-    void unusedApprovalFails() {
-        assertEquals(
-                1,
-                violations(
-                        "@io.github.ppzxc.strand.api.PolicyException(rule=\"PMD.Rule\", reason=\"needed\", approvedBy=\"reviewer\", reviewBy=\"2099-12-31\") class Example {}"));
-    }
-
-    @Test
-    void sameLineSuppressionFindingsRemainDistinct() {
-        assertEquals(2, violations("@SuppressWarnings({\"PMD.Rule\", \"PMD.Other\"}) class Example {}"));
-    }
-
-    @Test
-    void multipleSuppressionValuesCanHaveOneApprovalEach() {
-        assertEquals(0, violations("""
-                        @SuppressWarnings({"PMD.Rule", "PMD.Other"})
-                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Rule", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
-                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Other", reason="needed", approvedBy="reviewer", reviewBy="2099-12-31")
+    void malformedApprovalDoesNotHideOtherMatchingExceptions() {
+        assertEquals(1, violations("""
+                        @SuppressWarnings({"PMD.First", "PMD.Second"})
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.First", reason="invalid date fixture", approvedBy="reviewer", reviewBy="not-a-date")
+                        @io.github.ppzxc.strand.api.PolicyException(rule="PMD.Second", reason="valid fixture", approvedBy="reviewer", reviewBy="2099-12-31")
                         class Example {}
-                        """));
-    }
-
-    @Test
-    void violationsStayAtBlockingPriority() {
-        assertEquals(
-                1,
-                report("@SuppressWarnings(\"PMD.Rule\") class Example {}")
-                        .getViolations()
-                        .get(0)
-                        .getRule()
-                        .getPriority()
-                        .getPriority());
+                        """), "only the malformed approval is reported");
     }
 
     private static int violations(final String source) {

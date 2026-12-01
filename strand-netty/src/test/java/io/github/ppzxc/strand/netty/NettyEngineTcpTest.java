@@ -8,9 +8,14 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Status;
 import java.io.EOFException;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -29,58 +34,71 @@ class NettyEngineTcpTest {
         }
     }
 
-    private RequestHandle sendHeldRequest() throws Exception {
-        final RequestHandle handle = rig.connection.request(Request.of(AppFixture.TYPE, SMALL));
-        final IncomingRequest request = rig.received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+    private RequestHandle sendHeldRequest() throws InterruptedException, ExecutionException, TimeoutException {
+        final RequestHandle handle = Objects.requireNonNull(rig).request(Request.of(AppFixture.TYPE, SMALL));
+        final IncomingRequest request =
+                Objects.requireNonNull(rig).pollReceived(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(request).as("서버 핸들러가 요청을 받았다").isNotNull();
         return handle;
     }
 
     @Test
-    void whenThePeerEndsTheConnectionPendingRequestsEndAndTheNoticeCarriesTheEndOfStream() throws Exception {
+    void whenThePeerEndsTheConnectionPendingRequestsEndAndTheNoticeCarriesTheEndOfStream()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = new NettyRealRig(false);
         final RequestHandle pending = sendHeldRequest();
 
-        rig.relay.killConnections();
+        rig.disconnect();
 
-        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        assertThat(notice.cause()).get().isInstanceOf(EOFException.class);
-        assertThat(rig.fixture.result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(pending.result().resultNow().certainty()).isEqualTo(Certainty.UNKNOWN);
+        final CloseNotice notice = rig.closeNotice();
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        softly.assertThat(notice.cause()).get().isInstanceOf(EOFException.class);
+        softly.assertThat(rig.result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
+        softly.assertThat(rig.result(pending.result()).certainty()).isEqualTo(Certainty.UNKNOWN);
+        softly.assertAll();
     }
 
     @Test
-    void whenThePeerResetsTheConnectionPendingRequestsEndAndTheNoticeCarriesTheIoError() throws Exception {
+    void whenThePeerResetsTheConnectionPendingRequestsEndAndTheNoticeCarriesTheIoError()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = new NettyRealRig(false);
         final RequestHandle pending = sendHeldRequest();
 
-        rig.relay.resetConnections();
+        rig.resetConnections();
 
-        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        assertThat(notice.cause()).get().isNotInstanceOf(EOFException.class);
-        assertThat(rig.fixture.result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(pending.result().resultNow().certainty()).isEqualTo(Certainty.UNKNOWN);
+        final CloseNotice notice = rig.closeNotice();
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        softly.assertThat(notice.cause()).get().isNotInstanceOf(EOFException.class);
+        softly.assertThat(rig.result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
+        softly.assertThat(rig.result(pending.result()).certainty()).isEqualTo(Certainty.UNKNOWN);
+        softly.assertAll();
     }
 
     @Test
-    void immediateCloseEndsEvenWhileAWriteIsBlockedByAPeerThatDoesNotRead() throws Exception {
+    void immediateCloseEndsEvenWhileAWriteIsBlockedByAPeerThatDoesNotRead()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = new NettyRealRig(false);
-        rig.relay.pause();
+        rig.pauseWrites();
         final List<RequestHandle> handles = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
-            handles.add(rig.connection.request(Request.of(AppFixture.TYPE, new byte[60_000])));
+            handles.add(rig.request(Request.of(AppFixture.TYPE, new byte[60_000])));
         }
         rig.awaitStalls(1);
 
-        rig.connection.abort();
+        rig.abortConnection();
 
-        final CloseNotice notice = rig.fixture.result(rig.connection.closed());
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        assertThat(notice.cause()).isEmpty();
+        final CloseNotice notice = rig.closeNotice();
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        softly.assertThat(notice.cause()).isEmpty();
         for (final RequestHandle handle : handles) {
-            assertThat(rig.fixture.result(handle.result()).status()).isEqualTo(Status.UNAVAILABLE);
+            softly.assertThat(rig.result(handle.result()).status()).isEqualTo(Status.UNAVAILABLE);
         }
+        softly.assertAll();
     }
 }

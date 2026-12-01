@@ -12,6 +12,7 @@ import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -19,12 +20,12 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 public final class NettyStrandConnection {
     private final ConnectionEngine engine;
-    private final SocketAddress remoteAddress;
-    private volatile @Nullable AuthenticatedPeer peer;
-    private volatile OptionalLong credentialLifetime = OptionalLong.empty();
+    private final SocketAddress peerAddress;
+    private final AtomicReference<@Nullable AuthenticatedPeer> peer = new AtomicReference<>();
+    private final AtomicReference<OptionalLong> credentialTtl = new AtomicReference<>(OptionalLong.empty());
 
     NettyStrandConnection(final ConnectionParams params, final StrandChannel channel) {
-        this.remoteAddress = params.remoteAddress;
+        this.peerAddress = params.peerAddress();
         this.engine = new ConnectionEngine(this, params, channel);
     }
 
@@ -78,17 +79,17 @@ public final class NettyStrandConnection {
 
     /// Returns the authenticated peer details.
     public AuthenticatedPeer authenticatedPeer() {
-        return Objects.requireNonNull(peer, "인증되지 않은 연결은 앱에 보이지 않는다");
+        return Objects.requireNonNull(peer.get(), "인증되지 않은 연결은 앱에 보이지 않는다");
     }
 
     /// Returns the remaining credential lifetime when known.
     public OptionalLong credentialLifetime() {
-        return credentialLifetime;
+        return Objects.requireNonNull(credentialTtl.get());
     }
 
     /// Returns the remote address of this connection.
     public SocketAddress remoteAddress() {
-        return remoteAddress;
+        return peerAddress;
     }
 
     /// Returns usage for an owner-scoped resource.
@@ -105,10 +106,10 @@ public final class NettyStrandConnection {
     }
 
     void announcedCredentialLifetime(final OptionalLong value) {
-        this.credentialLifetime = value;
+        credentialTtl.set(value);
     }
 
     void authenticated(final AuthenticatedPeer value) {
-        this.peer = value;
+        peer.set(value);
     }
 }

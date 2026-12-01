@@ -18,16 +18,15 @@ final class ObservationMonitor {
             final ScheduledExecutorService scheduler,
             final AtomicBoolean completed,
             final Runnable onFailure) {
-        if (completed.get()) {
-            return;
-        }
-        if (observation.isDone()) {
-            if (observation.failureNow().isPresent() && completed.compareAndSet(false, true)) {
-                onFailure.run();
+        if (!completed.get()) {
+            if (observation.isDone()) {
+                if (observation.failureNow().isPresent() && completed.compareAndSet(false, true)) {
+                    onFailure.run();
+                }
+            } else {
+                CompletableFuture.delayedExecutor(POLL_MILLIS, TimeUnit.MILLISECONDS, scheduler)
+                        .execute(() -> watch(observation, scheduler, completed, onFailure));
             }
-            return;
         }
-        CompletableFuture.delayedExecutor(POLL_MILLIS, TimeUnit.MILLISECONDS, scheduler)
-                .execute(() -> watch(observation, scheduler, completed, onFailure));
     }
 }

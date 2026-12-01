@@ -13,18 +13,20 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DynamicTest;
 
+@NullMarked
 final class VectorSuite {
+
+    static final String VECTORS_DIR_PROP = "strand.conformance.vectors.dir";
 
     private VectorSuite() {}
 
-    static final String VECTORS_DIR_PROPERTY = "strand.conformance.vectors.dir";
-
     static Path defaultDirectory() {
-        final String dir = System.getProperty(VECTORS_DIR_PROPERTY);
+        final String dir = System.getProperty(VECTORS_DIR_PROP);
         if (dir == null) {
-            throw new IllegalStateException("시스템 프로퍼티 " + VECTORS_DIR_PROPERTY + "가 없다");
+            throw new IllegalStateException("시스템 프로퍼티 " + VECTORS_DIR_PROP + "가 없다");
         }
         return Paths.get(dir);
     }
@@ -37,14 +39,14 @@ final class VectorSuite {
 
             final String name = fileKey(file);
             for (final ConformanceVector vector : VectorLoader.load(file)) {
-                final String id = name + "/" + vector.id();
-                tests.add(DynamicTest.dynamicTest(id, () -> {
-                    final VectorOutcome core = ExecutionPaths.CORE.evaluate(vector, id);
-                    final VectorOutcome nio = ExecutionPaths.NIO.evaluate(vector, id);
-                    final VectorOutcome netty = ExecutionPaths.NETTY.evaluate(vector, id);
-                    final VectorOutcome outcome = ConformanceReport.integratedOutcome(id, core, nio, netty);
+                final String vectorId = name + "/" + vector.id();
+                tests.add(DynamicTest.dynamicTest(vectorId, () -> {
+                    final VectorOutcome core = ExecutionPaths.CORE.evaluate(vector, vectorId);
+                    final VectorOutcome nio = ExecutionPaths.NIO.evaluate(vector, vectorId);
+                    final VectorOutcome netty = ExecutionPaths.NETTY.evaluate(vector, vectorId);
+                    final VectorOutcome outcome = ConformanceReport.integratedOutcome(vectorId, core, nio, netty);
                     assertThat(outcome.status())
-                            .as("벡터 %s (%s): %s", id, outcome.status(), outcome.details())
+                            .as("벡터 %s (%s): %s", vectorId, outcome.status(), outcome.details())
                             .isEqualTo(VectorOutcome.Status.PASS);
                 }));
             }

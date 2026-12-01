@@ -1,9 +1,12 @@
 package io.github.ppzxc.strand.nio.internal;
 
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Predicate;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class StackWatch {
 
     private static final long POLL_NANOS = TimeUnit.MICROSECONDS.toNanos(200);
@@ -30,6 +33,6 @@ final class StackWatch {
 
     static boolean inWriteWait(final StackTraceElement element) {
         return element.getClassName().equals(TcpPassage.class.getName())
-                && element.getMethodName().equals("await");
+                && Objects.equals(element.getMethodName(), "await");
     }
 }

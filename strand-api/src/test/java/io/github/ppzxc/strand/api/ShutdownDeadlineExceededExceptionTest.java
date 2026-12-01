@@ -1,19 +1,29 @@
 package io.github.ppzxc.strand.api;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Collections;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ShutdownDeadlineExceededExceptionTest {
     @Test
     void exposesSameSnapshotAsShutdownResult() {
         final ShutdownResult result =
                 ShutdownResult.deadlineExceeded(Collections.singletonMap(Resource.HANDLER_TASKS, 1L));
         final ShutdownDeadlineExceededException failure = new ShutdownDeadlineExceededException(result);
-        assertEquals(result.remainingResources(), failure.remainingResources());
-        assertThrows(IllegalArgumentException.class, () -> {
-            throw new ShutdownDeadlineExceededException(ShutdownResult.completed());
-        });
+        assertThat(failure.remainingResources()).isEqualTo(result.remainingResources());
+    }
+
+    @Test
+    void rejectsShutdownResultsThatDidNotExceedTheDeadline() {
+        assertThatThrownBy(ShutdownDeadlineExceededExceptionTest::exceptionForCompletedShutdown)
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static ShutdownDeadlineExceededException exceptionForCompletedShutdown() {
+        return new ShutdownDeadlineExceededException(ShutdownResult.completed());
     }
 }

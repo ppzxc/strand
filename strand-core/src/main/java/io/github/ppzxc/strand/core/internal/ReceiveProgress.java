@@ -1,19 +1,24 @@
 package io.github.ppzxc.strand.core.internal;
 
-public final class ReceiveProgress {
-    private final int consumed;
-    private final boolean collectionRequired;
+import org.jspecify.annotations.NullMarked;
 
-    ReceiveProgress(final int consumed, final boolean collectionRequired) {
-        this.consumed = consumed;
-        this.collectionRequired = collectionRequired;
+/** Reports how much input an endpoint consumed and whether more collection is
+ * needed. */
+@NullMarked
+public final class ReceiveProgress {
+    private final int bytesConsumed;
+    private final boolean needsCollection;
+
+    ReceiveProgress(final int consumed, final boolean needsCollection) {
+        this.bytesConsumed = consumed;
+        this.needsCollection = needsCollection;
     }
 
     public int consumed() {
-        return consumed;
+        return bytesConsumed;
     }
 
     public boolean collectionRequired() {
-        return collectionRequired;
+        return needsCollection;
     }
 }

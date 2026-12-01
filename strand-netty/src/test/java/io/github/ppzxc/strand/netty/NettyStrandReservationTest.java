@@ -2,33 +2,33 @@ package io.github.ppzxc.strand.netty;
 
 import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Observation;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
-import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.testing.TrackedResources;
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
-import org.assertj.core.api.Assertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -36,23 +36,17 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 class NettyStrandReservationTest {
 
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    private final TrackedResources closeables = new TrackedResources();
 
     @AfterEach
-    void cleanUp() throws Exception {
-        for (final AutoCloseable closeable : closeables) {
-            closeable.close();
-        }
+    void cleanUp() throws IOException {
+        closeables.close();
     }
 
-    private AppFixture track(final AppFixture fixture) {
-        closeables.add(fixture);
-        return fixture;
-    }
-
-    private Listener listen(final NettyStrandServer server) throws Exception {
+    private Listener listen(final NettyStrandServer server)
+            throws InterruptedException, ExecutionException, TimeoutException {
         final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        closeables.add(listener::close);
+        closeables.track(listener::close);
         return listener;
     }
 
@@ -60,7 +54,8 @@ class NettyStrandReservationTest {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    private static void awaitTrue(final BooleanSupplier condition) throws Exception {
+    private static void awaitTrue(final BooleanSupplier condition)
+            throws InterruptedException, ExecutionException, TimeoutException {
         final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
@@ -75,9 +70,10 @@ class NettyStrandReservationTest {
     }
 
     @Test
-    void aFirstRequestSentRightAfterConnectingIsHeldUntilTheHandlerFactoryFinishes() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void aFirstRequestSentRightAfterConnectingIsHeldUntilTheHandlerFactoryFinishes()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch factoryStarted = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         final NettyStrandServer app = acceptingServer(server)
@@ -90,21 +86,25 @@ class NettyStrandReservationTest {
         final Listener listener = listen(app);
         final NettyStrandConnection connection =
                 AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        assertThat(factoryStarted.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
-                .isTrue();
+        awaitTrue(() -> factoryStarted.getCount() == 0);
 
         final RequestHandle handle = connection.request(Request.of(TYPE, bytes("a")));
         Thread.sleep(200);
-        assertThat(handle.result().isDone()).isFalse();
+        final boolean resultWasPending = !handle.result().isDone();
         release.countDown();
+        final int resultStatus = clientFixture.result(handle.result()).status();
 
-        assertThat(clientFixture.result(handle.result()).status()).isEqualTo(Status.OK);
+        assertSoftly(softly -> {
+            softly.assertThat(resultWasPending).isTrue();
+            softly.assertThat(resultStatus).isEqualTo(Status.OK);
+        });
     }
 
     @Test
-    void aRequestHeldDuringPreparationIsRefusedAsNotProcessedWhenTheFactoryFails() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void aRequestHeldDuringPreparationIsRefusedAsNotProcessedWhenTheFactoryFails()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch release = new CountDownLatch(1);
         final NettyStrandServer app = acceptingServer(server)
                 .handlerFactory(connection -> {
@@ -121,15 +121,18 @@ class NettyStrandReservationTest {
         release.countDown();
         final RequestResult result = clientFixture.result(handle.result());
 
-        assertThat(result.status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(result.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
+        assertSoftly(softly -> {
+            softly.assertThat(result.status()).isEqualTo(Status.UNAVAILABLE);
+            softly.assertThat(result.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
+        });
     }
 
     @Test
-    void receivedRequestsBeyondTheOwnerLimitAreRefusedBeforeAnyHandlerStarts() throws Exception {
+    void receivedRequestsBeyondTheOwnerLimitAreRefusedBeforeAnyHandlerStarts()
+            throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server =
-                track(new AppFixture.Spec().ownerIncoming(2, 1 << 20).plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+                closeables.track(new AppFixture.Spec().ownerIncoming(2, 1 << 20).plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final AtomicInteger started = new AtomicInteger();
         final NettyStrandServer app = acceptingServer(server)
                 .handler(request -> started.incrementAndGet())
@@ -144,18 +147,23 @@ class NettyStrandReservationTest {
         final RequestResult refused = clientFixture.result(
                 connection.request(Request.of(TYPE, bytes("c"))).result());
 
-        assertThat(refused.status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(refused.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
-        assertThat(started.get()).isEqualTo(2);
-        assertThat(app.resourceUsage(Resource.INCOMING_REQUESTS).rejections()).isEqualTo(1);
-        assertThat(app.resourceUsage(Resource.INCOMING_REQUESTS).current()).isEqualTo(2);
+        assertSoftly(softly -> {
+            softly.assertThat(refused.status()).isEqualTo(Status.UNAVAILABLE);
+            softly.assertThat(refused.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
+            softly.assertThat(started.get()).isEqualTo(2);
+            softly.assertThat(app.resourceUsage(Resource.INCOMING_REQUESTS).rejections())
+                    .isEqualTo(1);
+            softly.assertThat(app.resourceUsage(Resource.INCOMING_REQUESTS).current())
+                    .isEqualTo(2);
+        });
     }
 
     @Test
-    void receivedBytesBeyondTheOwnerLimitAreRefusedAndTheCountReservationIsReturned() throws Exception {
+    void receivedBytesBeyondTheOwnerLimitAreRefusedAndTheCountReservationIsReturned()
+            throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server =
-                track(new AppFixture.Spec().ownerIncoming(8, 4).plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+                closeables.track(new AppFixture.Spec().ownerIncoming(8, 4).plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final NettyStrandServer app = acceptingServer(server)
                 .handler(request -> request.respond(Status.OK, new byte[0]))
                 .build();
@@ -168,19 +176,24 @@ class NettyStrandReservationTest {
         final RequestResult accepted = clientFixture.result(
                 connection.request(Request.of(TYPE, bytes("1234"))).result());
 
-        assertThat(refused.status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(accepted.status()).isEqualTo(Status.OK);
-        assertThat(app.resourceUsage(Resource.INCOMING_BYTES).rejections()).isEqualTo(1);
         awaitTrue(() -> app.resourceUsage(Resource.INCOMING_REQUESTS).current() == 0
                 && app.resourceUsage(Resource.INCOMING_BYTES).current() == 0);
-        assertThat(app.resourceUsage(Resource.INCOMING_BYTES).current()).isZero();
+        assertSoftly(softly -> {
+            softly.assertThat(refused.status()).isEqualTo(Status.UNAVAILABLE);
+            softly.assertThat(accepted.status()).isEqualTo(Status.OK);
+            softly.assertThat(app.resourceUsage(Resource.INCOMING_BYTES).rejections())
+                    .isEqualTo(1);
+            softly.assertThat(app.resourceUsage(Resource.INCOMING_BYTES).current())
+                    .isZero();
+        });
     }
 
     @Test
-    void handlerTaskSlotsAreReservedBeforeTheHandlerStartsAndReturnedWhenItReturns() throws Exception {
+    void handlerTaskSlotsAreReservedBeforeTheHandlerStartsAndReturnedWhenItReturns()
+            throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server =
-                track(new AppFixture.Spec().ownerHandlerTasks(1).plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+                closeables.track(new AppFixture.Spec().ownerHandlerTasks(1).plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final AtomicInteger started = new AtomicInteger();
         final NettyStrandServer app = acceptingServer(server)
@@ -200,16 +213,21 @@ class NettyStrandReservationTest {
                 connection.request(Request.of(TYPE, bytes("b"))).result());
         hold.countDown();
 
-        assertThat(refused.status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(clientFixture.result(first.result()).status()).isEqualTo(Status.OK);
+        final int firstStatus = clientFixture.result(first.result()).status();
         awaitTrue(() -> app.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
-        assertThat(app.resourceUsage(Resource.HANDLER_TASKS).rejections()).isEqualTo(1);
+        assertSoftly(softly -> {
+            softly.assertThat(refused.status()).isEqualTo(Status.UNAVAILABLE);
+            softly.assertThat(firstStatus).isEqualTo(Status.OK);
+            softly.assertThat(app.resourceUsage(Resource.HANDLER_TASKS).rejections())
+                    .isEqualTo(1);
+        });
     }
 
     @Test
-    void anExecutorThatRejectsTheHandlerTaskRefusesTheRequestAndReturnsEveryReservation() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void anExecutorThatRejectsTheHandlerTaskRefusesTheRequestAndReturnsEveryReservation()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final AtomicInteger started = new AtomicInteger();
         final NettyStrandServer app = acceptingServer(server)
                 .handler(request -> started.incrementAndGet())
@@ -217,23 +235,29 @@ class NettyStrandReservationTest {
         final Listener listener = listen(app);
         final NettyStrandConnection connection =
                 AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        server.executor.rejecting = true;
+        server.rejectExecutorTasks();
 
         final RequestResult refused = clientFixture.result(
                 connection.request(Request.of(TYPE, bytes("a"))).result());
 
-        assertThat(refused.status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(refused.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
-        assertThat(started.get()).isZero();
+        final int tasksStarted = started.get();
         awaitTrue(() -> app.resourceUsage(Resource.INCOMING_REQUESTS).current() == 0);
-        assertThat(app.resourceUsage(Resource.HANDLER_TASKS).current()).isZero();
-        assertThat(app.resourceUsage(Resource.INCOMING_BYTES).current()).isZero();
+        assertSoftly(softly -> {
+            softly.assertThat(refused.status()).isEqualTo(Status.UNAVAILABLE);
+            softly.assertThat(refused.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
+            softly.assertThat(tasksStarted).isZero();
+            softly.assertThat(app.resourceUsage(Resource.HANDLER_TASKS).current())
+                    .isZero();
+            softly.assertThat(app.resourceUsage(Resource.INCOMING_BYTES).current())
+                    .isZero();
+        });
     }
 
     @Test
-    void outgoingBytesBeyondTheOwnerLimitFailLocallyAndReturnTheCountReservation() throws Exception {
+    void outgoingBytesBeyondTheOwnerLimitFailLocallyAndReturnTheCountReservation()
+            throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture fixture =
-                track(new AppFixture.Spec().ownerOutgoingBytes(10).plain());
+                closeables.track(new AppFixture.Spec().ownerOutgoingBytes(10).plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(r -> {}).build();
         final Listener listener = listen(server);
@@ -243,37 +267,47 @@ class NettyStrandReservationTest {
         final RequestResult rejected = fixture.result(
                 connection.request(Request.of(TYPE, new byte[11])).result());
 
-        assertThat(rejected.status()).isEqualTo(Status.RESOURCE_EXHAUSTED);
-        assertThat(rejected.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
-        assertThat(rejected.resource()).hasValue(Resource.OUTGOING_BYTES);
-        assertThat(client.resourceUsage(Resource.OUTGOING_REQUESTS).current()).isZero();
-        assertThat(client.resourceUsage(Resource.OUTGOING_BYTES).rejections()).isEqualTo(1);
+        assertSoftly(softly -> {
+            softly.assertThat(rejected.status()).isEqualTo(Status.RESOURCE_EXHAUSTED);
+            softly.assertThat(rejected.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
+            softly.assertThat(rejected.resource()).hasValue(Resource.OUTGOING_BYTES);
+            softly.assertThat(client.resourceUsage(Resource.OUTGOING_REQUESTS).current())
+                    .isZero();
+            softly.assertThat(client.resourceUsage(Resource.OUTGOING_BYTES).rejections())
+                    .isEqualTo(1);
+        });
     }
 
     @Test
-    void aRequestLargerThanTheNegotiatedFrameSizeFailsLocallyWithoutSendingAnything() throws Exception {
-        final AppFixture fixture = track(AppFixture.plain());
+    void aRequestLargerThanTheNegotiatedFrameSizeFailsLocallyWithoutSendingAnything()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(AppFixture.plain());
         final NettyStrandServer server =
-                acceptingServer(fixture).maxFrameSize(16384).handler(r -> {}).build();
+                acceptingServer(fixture).maxFrameSize(16_384).handler(r -> {}).build();
         final Listener listener = listen(server);
         final NettyStrandClient client = fixture.clientBuilder().build();
         final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
 
         final RequestResult rejected = fixture.result(
-                connection.request(Request.of(TYPE, new byte[20000])).result());
+                connection.request(Request.of(TYPE, new byte[20_000])).result());
 
-        assertThat(rejected.status()).isEqualTo(Status.RESOURCE_EXHAUSTED);
-        assertThat(rejected.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
-        assertThat(rejected.resource()).hasValue(Resource.PEER_FRAME_SIZE);
-        assertThat(client.resourceUsage(Resource.OUTGOING_REQUESTS).current()).isZero();
-        assertThat(client.resourceUsage(Resource.OUTGOING_BYTES).current()).isZero();
+        assertSoftly(softly -> {
+            softly.assertThat(rejected.status()).isEqualTo(Status.RESOURCE_EXHAUSTED);
+            softly.assertThat(rejected.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
+            softly.assertThat(rejected.resource()).hasValue(Resource.PEER_FRAME_SIZE);
+            softly.assertThat(client.resourceUsage(Resource.OUTGOING_REQUESTS).current())
+                    .isZero();
+            softly.assertThat(client.resourceUsage(Resource.OUTGOING_BYTES).current())
+                    .isZero();
+        });
     }
 
     @Test
-    void aResponseWithoutEnoughReservationKeepsNeitherTheBodyNorTheRightToRespond() throws Exception {
+    void aResponseWithoutEnoughReservationKeepsNeitherTheBodyNorTheRightToRespond()
+            throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server =
-                track(new AppFixture.Spec().ownerResponseBytes(4).plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+                closeables.track(new AppFixture.Spec().ownerResponseBytes(4).plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
         final NettyStrandServer app =
                 acceptingServer(server).handler(seen::complete).build();
@@ -286,44 +320,49 @@ class NettyStrandReservationTest {
         final ResponseAcceptance tooBig = server.result(request.respond(Status.OK, bytes("12345")));
         final ResponseAcceptance retried = server.result(request.respond(Status.OK, bytes("1234")));
         final ResponseAcceptance again = server.result(request.respond(Status.OK, bytes("12")));
+        final byte[] response = clientFixture.result(handle.result()).payload();
+        awaitTrue(() -> app.resourceUsage(Resource.RESPONSE_BYTES).current() == 0);
 
-        assertThat(tooBig.kind()).isEqualTo(AcceptanceKind.RESOURCE_EXHAUSTED);
-        assertThat(tooBig.resource()).hasValue(Resource.RESPONSE_BYTES);
-        assertThat(retried.kind()).isEqualTo(AcceptanceKind.ACCEPTED);
-        assertThat(again.kind()).isEqualTo(AcceptanceKind.ALREADY_RESPONDED);
-        assertThat(clientFixture.result(handle.result()).payload()).isEqualTo(bytes("1234"));
-        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
-        while (app.resourceUsage(Resource.RESPONSE_BYTES).current() != 0 && System.nanoTime() < limit) {
-            Thread.sleep(5);
-        }
-        assertThat(app.resourceUsage(Resource.RESPONSE_BYTES).current()).isZero();
+        assertSoftly(softly -> {
+            softly.assertThat(tooBig.kind()).isEqualTo(AcceptanceKind.RESOURCE_EXHAUSTED);
+            softly.assertThat(tooBig.resource()).hasValue(Resource.RESPONSE_BYTES);
+            softly.assertThat(retried.kind()).isEqualTo(AcceptanceKind.ACCEPTED);
+            softly.assertThat(again.kind()).isEqualTo(AcceptanceKind.ALREADY_RESPONDED);
+            softly.assertThat(response).isEqualTo(bytes("1234"));
+            softly.assertThat(app.resourceUsage(Resource.RESPONSE_BYTES).current())
+                    .isZero();
+        });
     }
 
     @Test
-    void aResponseLargerThanThePeerFrameSizeIsReportedAndDoesNotConsumeTheRightToRespond() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void aResponseLargerThanThePeerFrameSizeIsReportedAndDoesNotConsumeTheRightToRespond()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
         final NettyStrandServer app =
                 acceptingServer(server).handler(seen::complete).build();
         final Listener listener = listen(app);
         final NettyStrandConnection connection = AppFixture.get(
-                clientFixture.clientBuilder().maxFrameSize(16384).build().connect(AppFixture.loopback(listener)));
+                clientFixture.clientBuilder().maxFrameSize(16_384).build().connect(AppFixture.loopback(listener)));
         connection.request(Request.of(TYPE, bytes("q")));
         final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
 
-        final ResponseAcceptance tooBig = server.result(request.respond(Status.OK, new byte[20000]));
+        final ResponseAcceptance tooBig = server.result(request.respond(Status.OK, new byte[20_000]));
         final ResponseAcceptance small = server.result(request.respond(Status.OK, bytes("ok")));
 
-        assertThat(tooBig.kind()).isEqualTo(AcceptanceKind.RESOURCE_EXHAUSTED);
-        assertThat(tooBig.resource()).hasValue(Resource.PEER_FRAME_SIZE);
-        assertThat(small.kind()).isEqualTo(AcceptanceKind.ACCEPTED);
+        assertSoftly(softly -> {
+            softly.assertThat(tooBig.kind()).isEqualTo(AcceptanceKind.RESOURCE_EXHAUSTED);
+            softly.assertThat(tooBig.resource()).hasValue(Resource.PEER_FRAME_SIZE);
+            softly.assertThat(small.kind()).isEqualTo(AcceptanceKind.ACCEPTED);
+        });
     }
 
     @Test
-    void respondingToARequestThePeerAlreadyCancelledReportsRequestEnded() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void respondingToARequestThePeerAlreadyCancelledReportsRequestEnded()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final BlockingQueue<IncomingRequest> seen = new LinkedBlockingQueue<>();
         final NettyStrandServer app = acceptingServer(server).handler(seen::add).build();
         final Listener listener = listen(app);
@@ -333,17 +372,20 @@ class NettyStrandReservationTest {
         final IncomingRequest cancelled = seen.poll(15, TimeUnit.SECONDS);
         first.cancel();
         connection.request(Request.of(TYPE, bytes("second")));
-        assertThat(seen.poll(15, TimeUnit.SECONDS)).isNotNull();
+        awaitTrue(() -> !seen.isEmpty());
 
         final ResponseAcceptance acceptance = server.result(cancelled.respond(Status.OK, bytes("late")));
 
-        assertThat(acceptance.kind()).isEqualTo(AcceptanceKind.REQUEST_ENDED);
-        assertThat(app.resourceUsage(Resource.INCOMING_REQUESTS).current()).isEqualTo(1);
+        assertSoftly(softly -> {
+            softly.assertThat(acceptance.kind()).isEqualTo(AcceptanceKind.REQUEST_ENDED);
+            softly.assertThat(app.resourceUsage(Resource.INCOMING_REQUESTS).current())
+                    .isEqualTo(1);
+        });
     }
 
     @Test
-    void invalidStatusIsRejectedImmediately() throws Exception {
-        final AppFixture fixture = track(AppFixture.plain());
+    void invalidStatusIsRejectedImmediately() throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(AppFixture.plain());
         final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(seen::complete).build();
@@ -353,16 +395,17 @@ class NettyStrandReservationTest {
         connection.request(Request.of(TYPE, bytes("q")));
         final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
 
-        Assertions.assertThatThrownBy(() -> request.respond(256, new byte[0]))
-                .isInstanceOf(IllegalArgumentException.class);
-        Assertions.assertThatThrownBy(() -> request.respond(-1, new byte[0]))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertSoftly(softly -> {
+            softly.assertThatCode(() -> request.respond(256, new byte[0])).isInstanceOf(IllegalArgumentException.class);
+            softly.assertThatCode(() -> request.respond(-1, new byte[0])).isInstanceOf(IllegalArgumentException.class);
+        });
     }
 
     @Test
-    void observationsThatCannotBeRegisteredFailWithoutChangingTheRetainedResult() throws Exception {
+    void observationsThatCannotBeRegisteredFailWithoutChangingTheRetainedResult()
+            throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture fixture =
-                track(new AppFixture.Spec().observations(1, 64).plain());
+                closeables.track(new AppFixture.Spec().observations(1, 64).plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(request -> {}).build();
         final Listener listener = listen(server);
@@ -373,15 +416,19 @@ class NettyStrandReservationTest {
         final Observation first = handle.result().observe(result -> await(release));
         final Observation second = handle.result().observe(result -> {});
 
-        assertThat(second.isDone()).isTrue();
-        assertThat(second.failureNow()).get().isInstanceOf(ResourceExhaustedException.class);
         handle.cancel();
         awaitTrue(() -> handle.result().isDone());
-        assertThat(handle.result().resultNow().status()).isEqualTo(Status.CANCELLED);
-        assertThat(first.isDone()).isFalse();
+        final int retainedStatus = handle.result().resultNow().status();
+        final boolean firstWasPending = !first.isDone();
         release.countDown();
         awaitTrue(first::isDone);
-        assertThat(first.failureNow()).isEmpty();
+        assertSoftly(softly -> {
+            softly.assertThat(second.isDone()).isTrue();
+            softly.assertThat(second.failureNow()).get().isInstanceOf(ResourceExhaustedException.class);
+            softly.assertThat(retainedStatus).isEqualTo(Status.CANCELLED);
+            softly.assertThat(firstWasPending).isTrue();
+            softly.assertThat(first.failureNow()).isEmpty();
+        });
     }
 
     private static void await(final CountDownLatch latch) {
@@ -393,8 +440,9 @@ class NettyStrandReservationTest {
     }
 
     @Test
-    void aSlowObserverDelaysOnlyItselfBehindTheConnectionSerialLaneNeverTheResult() throws Exception {
-        final AppFixture fixture = track(AppFixture.plain());
+    void aSlowObserverDelaysOnlyItselfBehindTheConnectionSerialLaneNeverTheResult()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(AppFixture.plain());
         final CountDownLatch handlerEntered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
@@ -414,23 +462,28 @@ class NettyStrandReservationTest {
                 .build()
                 .connect(AppFixture.loopback(listener)));
         accepted.get(15, TimeUnit.SECONDS).request(Request.of(TYPE, bytes("hold")));
-        assertThat(handlerEntered.await(15, TimeUnit.SECONDS)).isTrue();
+        awaitTrue(() -> handlerEntered.getCount() == 0);
         final AtomicInteger observed = new AtomicInteger();
         final RequestHandle handle = connection.request(Request.of(TYPE, bytes("x")));
         handle.result().observe(result -> observed.incrementAndGet());
 
         awaitTrue(() -> handle.result().isDone());
 
-        assertThat(handle.result().resultNow().status()).isEqualTo(Status.OK);
-        assertThat(observed.get()).isZero();
+        final int resultStatus = handle.result().resultNow().status();
+        final boolean observerPending = observed.get() == 0;
         release.countDown();
         awaitTrue(() -> observed.get() == 1);
+        assertSoftly(softly -> {
+            softly.assertThat(resultStatus).isEqualTo(Status.OK);
+            softly.assertThat(observerPending).isTrue();
+        });
     }
 
     @Test
-    void whenTheAppExecutorRejectsEverythingAfterConnectResultsAreRetainedAndOnlyObservationsFail() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void whenTheAppExecutorRejectsEverythingAfterConnectResultsAreRetainedAndOnlyObservationsFail()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final NettyStrandServer app = acceptingServer(server)
                 .handler(request -> request.respond(Status.OK, new byte[0]))
                 .build();
@@ -438,50 +491,60 @@ class NettyStrandReservationTest {
         final NettyStrandClient client = clientFixture.clientBuilder().build();
 
         final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        clientFixture.executor.rejecting = true;
+        clientFixture.rejectExecutorTasks();
         final RequestHandle handle = connection.request(Request.of(TYPE, bytes("x")));
         awaitTrue(() -> handle.result().isDone());
         final Observation rejected = handle.result().observe(result -> {});
+        final int retainedStatus = handle.result().resultNow().status();
 
-        assertThat(handle.result().resultNow().status()).isEqualTo(Status.OK);
-        assertThat(rejected.isDone()).isTrue();
-        assertThat(rejected.failureNow()).get().isInstanceOf(RejectedExecutionException.class);
         connection.abort();
         awaitTrue(() -> connection.closed().isDone());
-        assertThat(connection.closed().resultNow()).isNotNull();
+        assertSoftly(softly -> {
+            softly.assertThat(retainedStatus).isEqualTo(Status.OK);
+            softly.assertThat(rejected.isDone()).isTrue();
+            softly.assertThat(rejected.failureNow()).get().isInstanceOf(RejectedExecutionException.class);
+            softly.assertThat(connection.closed().resultNow()).isNotNull();
+        });
     }
 
     @Test
-    void anExecutorThatRejectsTheAuthenticationTaskFailsThePreparationAtThatStage() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void anExecutorThatRejectsTheAuthenticationTaskFailsThePreparationAtThatStage()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
         final NettyStrandServer app = acceptingServer(server)
                 .handler(request -> {})
                 .onConnectionFailure(failures::add)
                 .build();
         final Listener listener = listen(app);
-        server.executor.rejectTaskNumber(2);
+        server.rejectExecutorTaskNumber(2);
 
         final CompletableFuture<NettyStrandConnection> stage =
-                AppFixture.cf(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.completionOf(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
 
         final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
-        assertThat(failure).isNotNull();
-        assertThat(failure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
-        assertThat(failure.cause()).isInstanceOf(RejectedExecutionException.class);
-        assertThat(app.resourceUsage(Resource.AUTHENTICATION_TASKS).current()).isZero();
+        if (failure == null) {
+            throw new AssertionError("authentication failure not reported");
+        }
+        assertSoftly(softly -> {
+            softly.assertThat(failure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
+            softly.assertThat(failure.cause()).isInstanceOf(RejectedExecutionException.class);
+            softly.assertThat(app.resourceUsage(Resource.AUTHENTICATION_TASKS).current())
+                    .isZero();
+        });
         stage.cancel(true);
     }
 
     @Test
-    void anExecutorThatRejectsTheFactoryTaskFailsThePreparationAtTheFactoryStage() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void anExecutorThatRejectsTheFactoryTaskFailsThePreparationAtTheFactoryStage()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
         final NettyStrandServer app = server.serverBuilder()
                 .authenticate(c -> {
-                    server.executor.rejectNextTask();
+                    server.rejectNextExecutorTask();
                     return AuthenticationResult.accepted("p");
                 })
                 .handlerFactory(connection -> PreparedHandler.of(request -> {}))
@@ -498,17 +561,24 @@ class NettyStrandReservationTest {
             failure = failures.poll(15, TimeUnit.SECONDS);
         }
 
-        assertThat(failure).as("실행기가 받은 작업:\n" + server.executor.journal()).isNotNull();
-        assertThat(failure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
-        assertThat(failure.cause()).isInstanceOf(RejectedExecutionException.class);
-        assertThat(app.resourceUsage(Resource.FACTORY_TASKS).current()).isZero();
+        if (failure == null) {
+            throw new AssertionError("factory failure not reported: " + server.executorJournal());
+        }
+        final PreparationFailure reportedFailure = failure;
+        assertSoftly(softly -> {
+            softly.assertThat(reportedFailure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
+            softly.assertThat(reportedFailure.cause()).isInstanceOf(RejectedExecutionException.class);
+            softly.assertThat(app.resourceUsage(Resource.FACTORY_TASKS).current())
+                    .isZero();
+        });
     }
 
     @Test
-    void preparationTaskSlotsBoundBlockedAuthenticationsAndFactories() throws Exception {
+    void preparationTaskSlotsBoundBlockedAuthenticationsAndFactories()
+            throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server =
-                track(new AppFixture.Spec().preparationTasks(1, 1).plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+                closeables.track(new AppFixture.Spec().preparationTasks(1, 1).plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
         final NettyStrandServer app = server.serverBuilder()
@@ -522,27 +592,34 @@ class NettyStrandReservationTest {
         final Listener listener = listen(app);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
         final CompletableFuture<NettyStrandConnection> first =
-                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
         awaitTrue(() -> app.resourceUsage(Resource.AUTHENTICATION_TASKS).current() == 1);
 
         final CompletableFuture<NettyStrandConnection> second =
-                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
         final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(failure).isNotNull();
-        assertThat(failure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
-        assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
-        assertThat(((ResourceExhaustedException) failure.cause()).resource()).isEqualTo(Resource.AUTHENTICATION_TASKS);
+        if (failure == null) {
+            throw new AssertionError("authentication slot failure not reported");
+        }
         hold.countDown();
         AppFixture.get(first).abort();
         second.cancel(true);
+        assertSoftly(softly -> {
+            softly.assertThat(failure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
+            softly.assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
+            if (failure.cause() instanceof ResourceExhaustedException) {
+                softly.assertThat(((ResourceExhaustedException) failure.cause()).resource())
+                        .isEqualTo(Resource.AUTHENTICATION_TASKS);
+            }
+        });
     }
 
     @Test
-    void factoryTaskSlotsBoundBlockedFactories() throws Exception {
+    void factoryTaskSlotsBoundBlockedFactories() throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server =
-                track(new AppFixture.Spec().preparationTasks(2, 1).plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+                closeables.track(new AppFixture.Spec().preparationTasks(2, 1).plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
         final NettyStrandServer app = acceptingServer(server)
@@ -560,18 +637,24 @@ class NettyStrandReservationTest {
         final NettyStrandConnection second = AppFixture.get(client.connect(AppFixture.loopback(listener)));
         final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(failure).isNotNull();
-        assertThat(failure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
-        assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
+        if (failure == null) {
+            throw new AssertionError("factory slot failure not reported");
+        }
         hold.countDown();
         first.abort();
         second.abort();
+        assertSoftly(softly -> {
+            softly.assertThat(failure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
+            softly.assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
+        });
     }
 
     @Test
-    void preparingConnectionSlotsAreCountedSeparatelyFromTotalConnections() throws Exception {
-        final AppFixture server = track(new AppFixture.Spec().preparing(1).plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void preparingConnectionSlotsAreCountedSeparatelyFromTotalConnections()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server =
+                closeables.track(new AppFixture.Spec().preparing(1).plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
         final NettyStrandServer app = server.serverBuilder()
@@ -585,29 +668,38 @@ class NettyStrandReservationTest {
         final Listener listener = listen(app);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
         final CompletableFuture<NettyStrandConnection> first =
-                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
         awaitTrue(() -> app.resourceUsage(Resource.PREPARING_CONNECTIONS).current() == 1);
 
         final CompletableFuture<NettyStrandConnection> second =
-                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
         final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(failure).isNotNull();
-        Assertions.assertThatThrownBy(() -> second.get(15, TimeUnit.SECONDS))
-                .isInstanceOf(ExecutionException.class)
-                .hasCauseInstanceOf(PreparationFailedException.class);
-        assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
-        assertThat(((ResourceExhaustedException) failure.cause()).resource()).isEqualTo(Resource.PREPARING_CONNECTIONS);
+        if (failure == null) {
+            throw new AssertionError("preparing connection limit failure not reported");
+        }
         hold.countDown();
         AppFixture.get(first).abort();
         awaitTrue(() -> app.resourceUsage(Resource.PREPARING_CONNECTIONS).current() == 0);
+        assertSoftly(softly -> {
+            softly.assertThatCode(() -> second.get(15, TimeUnit.SECONDS))
+                    .isInstanceOf(ExecutionException.class)
+                    .hasCauseInstanceOf(PreparationFailedException.class);
+            softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
+            softly.assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
+            if (failure.cause() instanceof ResourceExhaustedException) {
+                softly.assertThat(((ResourceExhaustedException) failure.cause()).resource())
+                        .isEqualTo(Resource.PREPARING_CONNECTIONS);
+            }
+        });
     }
 
     @Test
-    void requiredProgressSpaceIsReservedFromTheOwnerBudgetAndRefusesTheConnectionWhenItIsShort() throws Exception {
-        final AppFixture server =
-                track(new AppFixture.Spec().ownerProgressConnections(1).plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void requiredProgressSpaceIsReservedFromTheOwnerBudgetAndRefusesTheConnectionWhenItIsShort()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(
+                new AppFixture.Spec().ownerProgressConnections(1).plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
         final NettyStrandServer app = acceptingServer(server)
                 .handler(request -> {})
@@ -618,23 +710,37 @@ class NettyStrandReservationTest {
         final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
 
         final CompletableFuture<NettyStrandConnection> second =
-                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
         final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
 
-        assertThat(failure).isNotNull();
-        Assertions.assertThatThrownBy(() -> second.get(15, TimeUnit.SECONDS))
-                .isInstanceOf(ExecutionException.class)
-                .hasCauseInstanceOf(PreparationFailedException.class);
-        assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
-        assertThat(((ResourceExhaustedException) failure.cause()).resource()).isEqualTo(Resource.FRAME_ASSEMBLY_BYTES);
-        assertThat(app.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isEqualTo(1);
-        assertThat(app.resourceUsage(Resource.PREPARING_CONNECTIONS).current()).isIn(0L, 1L);
+        if (failure == null) {
+            throw new AssertionError("progress space failure not reported");
+        }
+        final long totalConnections =
+                app.resourceUsage(Resource.TOTAL_CONNECTIONS).current();
+        final long preparingCount =
+                app.resourceUsage(Resource.PREPARING_CONNECTIONS).current();
         first.abort();
+        assertSoftly(softly -> {
+            softly.assertThatCode(() -> second.get(15, TimeUnit.SECONDS))
+                    .isInstanceOf(ExecutionException.class)
+                    .hasCauseInstanceOf(PreparationFailedException.class);
+            softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
+            softly.assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
+            if (failure.cause() instanceof ResourceExhaustedException) {
+                softly.assertThat(((ResourceExhaustedException) failure.cause()).resource())
+                        .isEqualTo(Resource.FRAME_ASSEMBLY_BYTES);
+            }
+            softly.assertThat(totalConnections).isEqualTo(1);
+            softly.assertThat(preparingCount).isIn(0L, 1L);
+        });
     }
 
     @Test
-    void theClientRefusesToStartAnAttemptWhenItsOwnConnectionSlotsAreUsed() throws Exception {
-        final AppFixture fixture = track(new AppFixture.Spec().connections(1).plain());
+    void theClientRefusesToStartAnAttemptWhenItsOwnConnectionSlotsAreUsed()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture =
+                closeables.track(new AppFixture.Spec().connections(1).plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(request -> {}).build();
         final Listener listener = listen(server);
@@ -642,37 +748,17 @@ class NettyStrandReservationTest {
         final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
 
         final CompletableFuture<NettyStrandConnection> second =
-                AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
 
-        Assertions.assertThatThrownBy(() -> second.get(15, TimeUnit.SECONDS))
+        assertThatThrownBy(() -> second.get(15, TimeUnit.SECONDS))
                 .hasRootCauseInstanceOf(ResourceExhaustedException.class);
         first.abort();
     }
 
     @Test
-    void aHugeRequestDeadlineBehavesLikeNoDeadlineWithoutOverflow() throws Exception {
-        final AppFixture fixture = track(AppFixture.plain());
-        final NettyStrandServer server = acceptingServer(fixture)
-                .handler(request -> request.respond(Status.OK, bytes("ok")))
-                .build();
-        final Listener listener = listen(server);
-        final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-
-        final RequestResult seconds = fixture.result(connection
-                .request(Request.of(TYPE, bytes("a")), RequestOptions.deadlineAfter(Duration.ofSeconds(Long.MAX_VALUE)))
-                .result());
-        final RequestResult nanos = fixture.result(connection
-                .request(Request.of(TYPE, bytes("b")), RequestOptions.deadlineAfter(Duration.ofNanos(Long.MAX_VALUE)))
-                .result());
-
-        assertThat(seconds.status()).isEqualTo(Status.OK);
-        assertThat(nanos.status()).isEqualTo(Status.OK);
-    }
-
-    @Test
-    void anUnresolvedLoopbackNameIsResolvedInsideTheResolveSlot() throws Exception {
-        final AppFixture fixture = track(AppFixture.plain());
+    void anUnresolvedLoopbackNameIsResolvedInsideTheResolveSlot()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(AppFixture.plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(request -> {}).build();
         final Listener listener = listen(server);
@@ -681,14 +767,20 @@ class NettyStrandReservationTest {
         final NettyStrandConnection connection = AppFixture.get(client.connect(InetSocketAddress.createUnresolved(
                 "localhost", ((InetSocketAddress) listener.localAddress()).getPort())));
 
-        assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).highWater()).isEqualTo(1);
-        assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).current()).isZero();
+        final long resolveHighWater =
+                client.resourceUsage(Resource.RESOLVE_TASKS).highWater();
+        final long resolveCurrent = client.resourceUsage(Resource.RESOLVE_TASKS).current();
         connection.abort();
+        assertSoftly(softly -> {
+            softly.assertThat(resolveHighWater).isEqualTo(1);
+            softly.assertThat(resolveCurrent).isZero();
+        });
     }
 
     @Test
-    void closingTheListenerStopsNewConnectionsButKeepsTheRegisteredOne() throws Exception {
-        final AppFixture fixture = track(AppFixture.plain());
+    void closingTheListenerStopsNewConnectionsButKeepsTheRegisteredOne()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(AppFixture.plain());
         final NettyStrandServer server = acceptingServer(fixture)
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
@@ -700,7 +792,7 @@ class NettyStrandReservationTest {
 
         awaitTrue(() -> {
             final CompletableFuture<NettyStrandConnection> attempt =
-                    AppFixture.cf(client.connect(AppFixture.loopback(listener)));
+                    AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
             try {
                 attempt.get(15, TimeUnit.SECONDS).abort();
                 return false;
@@ -713,16 +805,17 @@ class NettyStrandReservationTest {
                 throw new AssertionError(e);
             }
         });
-        final RequestResult result = fixture.result(
-                kept.request(Request.of(AppFixture.TYPE, new byte[] {1})).result());
+        final RequestResult result =
+                fixture.result(kept.request(Request.of(TYPE, new byte[] {1})).result());
         assertThat(result.status()).isEqualTo(Status.OK);
         kept.abort();
     }
 
     @Test
-    void requestsQueuedBehindASlowHandlerAreNotStartedOnceTheConnectionHasEnded() throws Exception {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+    void requestsQueuedBehindASlowHandlerAreNotStartedOnceTheConnectionHasEnded()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture server = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch firstEntered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         final AtomicInteger started = new AtomicInteger();

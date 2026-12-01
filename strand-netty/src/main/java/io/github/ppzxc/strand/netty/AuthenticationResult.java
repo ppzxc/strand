@@ -15,14 +15,14 @@ public final class AuthenticationResult {
         UNAVAILABLE
     }
 
-    private final Kind kind;
-    private final @Nullable Object principal;
-    private final OptionalLong lifetime;
+    private final Kind kindValue;
+    private final @Nullable Object principalValue;
+    private final OptionalLong lifetimeValue;
 
     private AuthenticationResult(final Kind kind, final @Nullable Object principal, final OptionalLong lifetime) {
-        this.kind = kind;
-        this.principal = principal;
-        this.lifetime = lifetime;
+        this.kindValue = kind;
+        this.principalValue = principal;
+        this.lifetimeValue = lifetime;
     }
 
     /// Accepts the peer with the supplied principal.
@@ -51,15 +51,15 @@ public final class AuthenticationResult {
     }
 
     Kind kind() {
-        return kind;
+        return kindValue;
     }
 
     @Nullable
     Object principal() {
-        return principal;
+        return principalValue;
     }
 
     OptionalLong lifetime() {
-        return lifetime;
+        return lifetimeValue;
     }
 }

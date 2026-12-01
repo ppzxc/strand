@@ -57,9 +57,10 @@ public final class WebSocketWire implements MessageWire {
     private final ArrayDeque<WireMessage> messages = new ArrayDeque<>();
     private @Nullable WebSocketClientHandshaker clientHandshaker;
     private @Nullable WireUpgradeException upgradeFailure;
-    private boolean established;
+    private boolean upgradeComplete;
     private boolean broken;
-    private boolean closeSent;
+    private boolean closeFrameSent;
+    private boolean handshakePending;
     private boolean released;
 
     private WebSocketWire(final boolean client, final int maxMessageBytes, final EmbeddedChannel handshake) {
@@ -95,13 +96,17 @@ public final class WebSocketWire implements MessageWire {
         final EmbeddedChannel channel = new EmbeddedChannel(
                 frameDecoder(client, maxMessageBytes), new WebSocketFrameAggregator(maxMessageBytes));
         final WebSocketWire wire = new WebSocketWire(client, maxMessageBytes, channel);
-        wire.established = true;
+        wire.upgradeComplete = true;
         return wire;
     }
 
     @Override
     public boolean established() {
-        return established;
+        return upgradeComplete;
+    }
+
+    private void failUpgrade(final WireUpgradeException failure) {
+        this.upgradeFailure = failure;
     }
 
     private static WebSocket13FrameDecoder frameDecoder(final boolean client, final int maxMessageBytes) {
@@ -139,13 +144,13 @@ public final class WebSocketWire implements MessageWire {
         if (broken || released) {
             return;
         }
-        final boolean wasEstablished = established;
+        final boolean wasEstablished = upgradeComplete;
         try {
             handshake.writeInbound(Unpooled.wrappedBuffer(bytes));
         } catch (RuntimeException e) {
-            if (!established && upgradeFailure == null) {
+            if (!upgradeComplete && upgradeFailure == null) {
                 upgradeFailure = new WireUpgradeException("업그레이드 중 입력을 해석하지 못했다", 0, e);
-            } else if (established) {
+            } else if (upgradeComplete) {
                 broken = true;
                 messages.add(WireMessage.unsupported());
             }
@@ -154,7 +159,7 @@ public final class WebSocketWire implements MessageWire {
             broken = true;
             throw upgradeFailure;
         }
-        if (established) {
+        if (upgradeComplete) {
             collectFrames();
         } else if (!wasEstablished && !handshake.isOpen()) {
             broken = true;
@@ -174,24 +179,22 @@ public final class WebSocketWire implements MessageWire {
 
     @Override
     public byte[] pollWire() {
-        if (!wirePending()) {
-            return EMPTY;
-        }
-        final ByteBuf out = Unpooled.buffer();
-        try {
-            drain(handshake, out, !established || pendingHandshakeResponse);
-            pendingHandshakeResponse = false;
-            drain(encoder, out, true);
-            if (!out.isReadable()) {
-                return EMPTY;
+        byte[] bytes = EMPTY;
+        if (wirePending()) {
+            final ByteBuf out = Unpooled.buffer();
+            try {
+                drain(handshake, out, !upgradeComplete || handshakePending);
+                handshakePending = false;
+                drain(encoder, out, true);
+                if (out.isReadable()) {
+                    bytes = ByteBufUtil.getBytes(out);
+                }
+            } finally {
+                out.release();
             }
-            return ByteBufUtil.getBytes(out);
-        } finally {
-            out.release();
         }
+        return bytes;
     }
-
-    private boolean pendingHandshakeResponse;
 
     private static void drain(final EmbeddedChannel channel, final ByteBuf into, final boolean keep) {
         Object next = channel.readOutbound();
@@ -212,13 +215,13 @@ public final class WebSocketWire implements MessageWire {
     @Override
     public boolean wirePending() {
         final boolean handshakeBytes =
-                !handshake.outboundMessages().isEmpty() && (!established || pendingHandshakeResponse);
+                !handshake.outboundMessages().isEmpty() && (!upgradeComplete || handshakePending);
         return handshakeBytes || !encoder.outboundMessages().isEmpty();
     }
 
     @Override
     public void sendMessage(final byte[] bytes) throws IOException {
-        if (!established || closeSent || released) {
+        if (!upgradeComplete || closeFrameSent || released) {
             throw new IOException("메시지를 보낼 수 없다");
         }
         encoder.writeOutbound(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(bytes)));
@@ -226,16 +229,16 @@ public final class WebSocketWire implements MessageWire {
 
     @Override
     public void sendClose(final int status) {
-        if (!established || closeSent || released) {
+        if (!upgradeComplete || closeFrameSent || released) {
             return;
         }
-        closeSent = true;
+        closeFrameSent = true;
         encoder.writeOutbound(status < 0 ? new CloseWebSocketFrame() : new CloseWebSocketFrame(status, ""));
     }
 
     @Override
     public boolean closeSent() {
-        return closeSent;
+        return closeFrameSent;
     }
 
     @Override
@@ -257,17 +260,16 @@ public final class WebSocketWire implements MessageWire {
                     messages.add(
                             WireMessage.binaryOwned(ByteBufUtil.getBytes(((BinaryWebSocketFrame) next).content())));
                 } else if (next instanceof PingWebSocketFrame) {
-                    if (!closeSent) {
+                    if (!closeFrameSent) {
                         encoder.writeOutbound(new PongWebSocketFrame(
                                 ((PingWebSocketFrame) next).content().retainedSlice()));
                     }
-                } else if (next instanceof PongWebSocketFrame) {
                 } else if (next instanceof CloseWebSocketFrame) {
                     final CloseWebSocketFrame close = (CloseWebSocketFrame) next;
                     sendClose(close.statusCode());
                     messages.add(WireMessage.peerClosed());
                     broken = true;
-                } else {
+                } else if (!(next instanceof PongWebSocketFrame)) {
                     messages.add(WireMessage.unsupported());
                     broken = true;
                 }
@@ -282,8 +284,8 @@ public final class WebSocketWire implements MessageWire {
     }
 
     private void upgraded() {
-        established = true;
-        pendingHandshakeResponse = true;
+        upgradeComplete = true;
+        handshakePending = true;
     }
 
     private static final class ServerUpgrade extends ChannelInboundHandlerAdapter {
@@ -292,6 +294,7 @@ public final class WebSocketWire implements MessageWire {
         private final int maxMessageBytes;
 
         ServerUpgrade(final Supplier<WebSocketWire> wire, final String path, final int maxMessageBytes) {
+            super();
             this.wire = wire;
             this.path = path;
             this.maxMessageBytes = maxMessageBytes;
@@ -315,14 +318,18 @@ public final class WebSocketWire implements MessageWire {
             final WebSocketWire self = wire.get();
             if (request.decoderResult().isFailure()) {
                 reject(ctx, self, HttpResponseStatus.BAD_REQUEST, "형식이 어긋난 HTTP 요청");
-            } else if (!path.equals(new QueryStringDecoder(request.uri()).rawPath())) {
-                reject(ctx, self, HttpResponseStatus.NOT_FOUND, "경로가 다르다: " + request.uri());
-            } else if (!isUpgrade(request)) {
-                reject(ctx, self, HttpResponseStatus.NOT_FOUND, "WebSocket 업그레이드 요청이 아니다");
-            } else if (!offersStrand(request)) {
-                reject(ctx, self, HttpResponseStatus.BAD_REQUEST, "하위 프로토콜 " + SUBPROTOCOL + "이(가) 제시되지 않았다");
+            } else if (path.equals(new QueryStringDecoder(request.uri()).rawPath())) {
+                if (isUpgrade(request)) {
+                    if (offersStrand(request)) {
+                        upgrade(ctx, self, request);
+                    } else {
+                        reject(ctx, self, HttpResponseStatus.BAD_REQUEST, "하위 프로토콜 " + SUBPROTOCOL + "이(가) 제시되지 않았다");
+                    }
+                } else {
+                    reject(ctx, self, HttpResponseStatus.NOT_FOUND, "WebSocket 업그레이드 요청이 아니다");
+                }
             } else {
-                upgrade(ctx, self, request);
+                reject(ctx, self, HttpResponseStatus.NOT_FOUND, "경로가 다르다: " + request.uri());
             }
         }
 
@@ -333,18 +340,23 @@ public final class WebSocketWire implements MessageWire {
         }
 
         private static boolean offersStrand(final FullHttpRequest request) {
+            boolean offered = false;
             for (final String header : request.headers().getAll(HttpHeaderNames.SEC_WEBSOCKET_PROTOCOL)) {
                 int from = 0;
-                while (from <= header.length()) {
+                while (!offered && from <= header.length()) {
                     final int comma = header.indexOf(',', from);
-                    final int to = comma < 0 ? header.length() : comma;
-                    if (header.substring(from, to).trim().equals(SUBPROTOCOL)) {
-                        return true;
+                    final int tokenEnd = comma < 0 ? header.length() : comma;
+                    if (Objects.equals(header.substring(from, tokenEnd).trim(), SUBPROTOCOL)) {
+                        offered = true;
+                    } else {
+                        from = tokenEnd + 1;
                     }
-                    from = to + 1;
+                }
+                if (offered) {
+                    break;
                 }
             }
-            return false;
+            return offered;
         }
 
         @SuppressWarnings("FutureReturnValueIgnored")
@@ -353,20 +365,23 @@ public final class WebSocketWire implements MessageWire {
             final WebSocketServerHandshaker handshaker = new WebSocketServerHandshakerFactory(
                             "ws://" + host + path, SUBPROTOCOL, false, maxMessageBytes)
                     .newHandshaker(request);
+            boolean upgraded = false;
             if (handshaker == null) {
                 WebSocketServerHandshakerFactory.sendUnsupportedVersionResponse(ctx.channel());
-                self.upgradeFailure = new WireUpgradeException("지원하지 않는 WebSocket 버전", 426);
-                return;
+                self.failUpgrade(new WireUpgradeException("지원하지 않는 WebSocket 버전", 426));
+            } else {
+                try {
+                    handshaker.handshake(ctx.channel(), request);
+                    upgraded = true;
+                } catch (RuntimeException e) {
+                    self.failUpgrade(new WireUpgradeException("업그레이드를 마치지 못했다", 0, e));
+                }
             }
-            try {
-                handshaker.handshake(ctx.channel(), request);
-            } catch (RuntimeException e) {
-                self.upgradeFailure = new WireUpgradeException("업그레이드를 마치지 못했다", 0, e);
-                return;
+            if (upgraded) {
+                ctx.pipeline().addLast(new WebSocketFrameAggregator(maxMessageBytes));
+                ctx.pipeline().remove(this);
+                self.upgraded();
             }
-            ctx.pipeline().addLast(new WebSocketFrameAggregator(maxMessageBytes));
-            ctx.pipeline().remove(this);
-            self.upgraded();
         }
 
         @SuppressWarnings("FutureReturnValueIgnored")
@@ -381,7 +396,7 @@ public final class WebSocketWire implements MessageWire {
                     .set(HttpHeaderNames.CONTENT_LENGTH, 0)
                     .set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
             ctx.writeAndFlush(response);
-            self.upgradeFailure = new WireUpgradeException(reason, status.code());
+            self.failUpgrade(new WireUpgradeException(reason, status.code()));
         }
     }
 
@@ -390,36 +405,37 @@ public final class WebSocketWire implements MessageWire {
         private final WebSocketClientHandshaker handshaker;
 
         ClientUpgrade(final Supplier<WebSocketWire> wire, final WebSocketClientHandshaker handshaker) {
+            super();
             this.wire = wire;
             this.handshaker = handshaker;
         }
 
         @Override
         public void channelRead(final ChannelHandlerContext ctx, final Object message) {
-            if (!(message instanceof FullHttpResponse)) {
-                ReferenceCountUtil.release(message);
-                return;
-            }
-            final FullHttpResponse response = (FullHttpResponse) message;
-            final WebSocketWire self = wire.get();
-            try {
-                handshaker.finishHandshake(ctx.channel(), response);
-                if (!Objects.equals(handshaker.actualSubprotocol(), SUBPROTOCOL)) {
-                    self.upgradeFailure = new WireUpgradeException(
-                            "서버가 하위 프로토콜 " + SUBPROTOCOL + "을(를) 선택하지 않았다",
-                            response.status().code());
-                    return;
+            if (message instanceof FullHttpResponse) {
+                final FullHttpResponse response = (FullHttpResponse) message;
+                final WebSocketWire self = wire.get();
+                try {
+                    handshaker.finishHandshake(ctx.channel(), response);
+                    if (Objects.equals(handshaker.actualSubprotocol(), SUBPROTOCOL)) {
+                        ctx.pipeline().addLast(new WebSocketFrameAggregator(self.maxMessageBytes));
+                        ctx.pipeline().remove(this);
+                        self.upgraded();
+                    } else {
+                        self.failUpgrade(new WireUpgradeException(
+                                "서버가 하위 프로토콜 " + SUBPROTOCOL + "을(를) 선택하지 않았다",
+                                response.status().code()));
+                    }
+                } catch (WebSocketHandshakeException | IllegalStateException e) {
+                    self.failUpgrade(new WireUpgradeException(
+                            "업그레이드 응답이 거절됐다: " + response.status(),
+                            response.status().code(),
+                            e));
+                } finally {
+                    response.release();
                 }
-                ctx.pipeline().addLast(new WebSocketFrameAggregator(self.maxMessageBytes));
-                ctx.pipeline().remove(this);
-                self.upgraded();
-            } catch (WebSocketHandshakeException | IllegalStateException e) {
-                self.upgradeFailure = new WireUpgradeException(
-                        "업그레이드 응답이 거절됐다: " + response.status(),
-                        response.status().code(),
-                        e);
-            } finally {
-                response.release();
+            } else {
+                ReferenceCountUtil.release(message);
             }
         }
     }

@@ -1,11 +1,14 @@
 package io.github.ppzxc.strand.conformance;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class Shape {
 
     static final Shape EMPTY =
@@ -19,12 +22,24 @@ final class Shape {
         this.optional = optional;
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The ordered map is a private copy used to build an immutable shape.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     Shape require(final String name, final FieldCheck check) {
         final Map<String, FieldCheck> next = new LinkedHashMap<>(required);
         next.put(name, check);
         return new Shape(next, optional);
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The ordered map is a private copy used to build an immutable shape.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     Shape allow(final String name, final FieldCheck check) {
         final Map<String, FieldCheck> next = new LinkedHashMap<>(optional);
         next.put(name, check);

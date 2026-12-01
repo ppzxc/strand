@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.load;
 import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.Status;
@@ -44,7 +45,7 @@ final class ServerRole {
     static final int NETTY_EVENT_LOOPS = 2;
 
     private static final ScheduledExecutorService DELAYS = Executors.newSingleThreadScheduledExecutor(runnable -> {
-        final var thread = new Thread(runnable, "strand-load-server-delay");
+        final Thread thread = new Thread(runnable, "strand-load-server-delay");
         thread.setDaemon(true);
         return thread;
     });
@@ -74,7 +75,7 @@ final class ServerRole {
     }
 
     private static void announceClosed(final PrintStream out, final CloseNotice notice) {
-        final var json = new JsonObject();
+        final JsonObject json = new JsonObject();
         json.addProperty("kind", notice.kind().name());
         json.addProperty("errorCode", notice.errorCode());
         json.addProperty("sender", notice.sender().map(Enum::name).orElse("none"));
@@ -88,10 +89,10 @@ final class ServerRole {
     }
 
     private static void respondAfterDelay(final RunConfig config, final Runnable respond) {
-        if (config.serverDelay.isZero()) {
+        if (config.serverDelayNanos() == 0) {
             respond.run();
         } else {
-            CompletableFuture.delayedExecutor(config.serverDelay.toNanos(), TimeUnit.NANOSECONDS, DELAYS)
+            CompletableFuture.delayedExecutor(config.serverDelayNanos(), TimeUnit.NANOSECONDS, DELAYS)
                     .execute(respond);
         }
     }
@@ -103,6 +104,12 @@ final class ServerRole {
         void shutdown() throws ExecutionException, InterruptedException, TimeoutException;
     }
 
+    @SuppressWarnings("PMD.CloseResource")
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason = "Java 8 ExecutorService is not AutoCloseable; this owned executor is shut down in finally.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static int run(final RunConfig config, final PrintStream out, final PrintStream err)
             throws IOException, GeneralSecurityException, ExecutionException, InterruptedException, TimeoutException {
         final ExecutorService executor = LoadSupport.newExecutor("strand-load-server");
@@ -121,11 +128,16 @@ final class ServerRole {
         return 0;
     }
 
+    @SuppressWarnings("PMD.CloseResource")
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason = "Closing this reader would close process-owned System.in while the load server is running.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static void serveControl(final PrintStream out) throws IOException {
-        final var reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
-        String line;
-        while ((line = reader.readLine()) != null) {
-            if (line.equals("SAMPLE")) {
+        final BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        for (String line = reader.readLine(); line != null; line = reader.readLine()) {
+            if (Objects.equals(line, "SAMPLE")) {
                 out.println("SAMPLE " + ResourceSampler.sample());
                 out.flush();
             }
@@ -148,13 +160,13 @@ final class ServerRole {
             this.server = NioStrandServer.builder()
                     .executor(executor)
                     .resourceLimits(limits)
-                    .preparationDeadline(LoadSupport.PREPARATION_DEADLINE)
+                    .preparationDeadline(LoadSupport.PREPARE_DEADLINE)
                     .shutdownGrace(LoadSupport.SHUTDOWN_GRACE)
                     .shutdownDeadline(LoadSupport.SHUTDOWN_DEADLINE)
                     .idlePingInterval(config.idlePing)
                     .ackTimeout(config.ackTimeout)
                     .writeQueueBytes(LoadSupport.WRITE_QUEUE_BYTES)
-                    .closeFinishDeadline(LoadSupport.CLOSE_FINISH_DEADLINE)
+                    .closeFinishDeadline(LoadSupport.FINISH_DEADLINE)
                     .maxFrameSize(LoadSupport.maxFrameSize(config.bodyBytes))
                     .security(security)
                     .authenticate(credentials -> Objects.equals(credentials.mechanism(), LoadSupport.AUTH_MECHANISM)
@@ -220,13 +232,13 @@ final class ServerRole {
                     .eventLoopGroup(eventLoops)
                     .executor(executor)
                     .resourceLimits(limits)
-                    .preparationDeadline(LoadSupport.PREPARATION_DEADLINE)
+                    .preparationDeadline(LoadSupport.PREPARE_DEADLINE)
                     .shutdownGrace(LoadSupport.SHUTDOWN_GRACE)
                     .shutdownDeadline(LoadSupport.SHUTDOWN_DEADLINE)
                     .idlePingInterval(config.idlePing)
                     .ackTimeout(config.ackTimeout)
                     .writeQueueBytes(LoadSupport.WRITE_QUEUE_BYTES)
-                    .closeFinishDeadline(LoadSupport.CLOSE_FINISH_DEADLINE)
+                    .closeFinishDeadline(LoadSupport.FINISH_DEADLINE)
                     .maxFrameSize(LoadSupport.maxFrameSize(config.bodyBytes))
                     .security(security)
                     .authenticate(credentials -> Objects.equals(credentials.mechanism(), LoadSupport.AUTH_MECHANISM)
@@ -258,7 +270,7 @@ final class ServerRole {
         public int listen() throws ExecutionException, InterruptedException, TimeoutException {
             final io.github.ppzxc.strand.netty.Listener opened = server.listen(
                             new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),
-                            config.binding.equals("websocket")
+                            Objects.equals(config.binding, "websocket")
                                     ? Transport.webSocket(LoadSupport.WS_PATH)
                                     : Transport.tcp())
                     .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);

@@ -80,7 +80,7 @@ class CompilerWarningCollectorTest {
   }
 
   @Test
-  fun `경로 없는 신규 Error Prone 경고는 수집 단계에서 실패시키지 않는다`() {
+  fun `Error Prone warnings fail the compile gate`() {
     val c =
       CompilerWarningCollector(
         sourceRoots = listOf(mine),
@@ -88,12 +88,15 @@ class CompilerWarningCollectorTest {
         sourceSet = "main",
         targetRelease = 8,
         exceptions = emptyList(),
-        reportOnlyRuleIds = setOf("MethodCanBeStatic"),
       )
 
-    c.onOutput("warning: [MethodCanBeStatic] This method does not reference the enclosing instance and can be static\n")
+    c.onOutput(
+      "$mine/p/Foo.java:10: warning: [MethodCanBeStatic] This method does not reference the enclosing instance and can be static\n",
+    )
 
-    c.failIfAny()
+    assertThatThrownBy { c.failIfAny() }
+      .isInstanceOf(GradleException::class.java)
+      .hasMessageContaining("MethodCanBeStatic")
   }
 
   @Test

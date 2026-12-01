@@ -21,7 +21,7 @@ import io.github.ppzxc.strand.netty.NettyStrandServer;
 import io.github.ppzxc.strand.netty.PreparedHandler;
 import io.github.ppzxc.strand.netty.RequestHandler;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
-import io.github.ppzxc.strand.nio.internal.TestNio;
+import io.github.ppzxc.strand.nio.internal.NioTestSupport;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.util.concurrent.DefaultThreadFactory;
@@ -31,10 +31,11 @@ import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class NettyWire implements Wire {
 
     private static final EventLoopGroup GROUP =
@@ -46,14 +47,14 @@ final class NettyWire implements Wire {
     }
 
     private static ResourceLimits limits() {
-        return TestNio.limits(NettyMinimumProgress.of(
+        return NioTestSupport.limits(NettyMinimumProgress.of(
                 NettySecurity.externallySecured(),
-                EndpointConfig.DEFAULT_MAX_FRAME_SIZE,
-                TestNio.REQUESTS_PER_CONNECTION,
-                TestNio.REQUESTS_PER_CONNECTION));
+                EndpointConfig.DEFAULT_FRAME_SIZE,
+                NioTestSupport.REQUESTS_PER_CONN,
+                NioTestSupport.REQUESTS_PER_CONN));
     }
 
-    private static <T> CompletableFuture<T> cf(final Future<T> future) {
+    private static <T> CompletableFuture<T> completionOf(final Future<T> future) {
         final CompletableFuture<T> result = new CompletableFuture<>();
         future.addListener(done -> {
             if (done.isSuccess()) {
@@ -131,7 +132,7 @@ final class NettyWire implements Wire {
     }
 
     @Override
-    public Server startServer(final Function<Wire.Conn, Handler> handlers) throws Exception {
+    public Server startServer(final Function<Wire.Conn, Handler> handlers) {
         final NettyStrandServer server = NettyStrandServer.builder()
                 .eventLoopGroup(GROUP)
                 .executor(Peer.HANDLERS)
@@ -143,30 +144,42 @@ final class NettyWire implements Wire {
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handlerFactory(connection -> PreparedHandler.of(handler(handlers.apply(new Conn(connection)))))
                 .build();
-        final Listener listener = cf(server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0)))
-                .get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        final Listener listener =
+                Fixtures.await(completionOf(server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))));
         final int port = ((InetSocketAddress) listener.localAddress()).getPort();
-        return new Server() {
-            @Override
-            public int port() {
-                return port;
-            }
+        return new ServerAdapter(server, listener, port);
+    }
 
-            @Override
-            public ResourceUsage usage(final Resource resource) {
-                return server.resourceUsage(resource);
-            }
+    private static final class ServerAdapter implements Server {
+        private final NettyStrandServer server;
+        private final Listener listener;
+        private final int localPort;
 
-            @Override
-            public void closeListener() {
-                listener.close();
-            }
+        ServerAdapter(final NettyStrandServer server, final Listener listener, final int port) {
+            this.server = server;
+            this.listener = listener;
+            this.localPort = port;
+        }
 
-            @Override
-            public CompletableFuture<Void> shutdown() {
-                return cf(server.shutdown());
-            }
-        };
+        @Override
+        public int port() {
+            return localPort;
+        }
+
+        @Override
+        public ResourceUsage usage(final Resource resource) {
+            return server.resourceUsage(resource);
+        }
+
+        @Override
+        public void closeListener() {
+            listener.close();
+        }
+
+        @Override
+        public CompletableFuture<@Nullable Void> shutdown() {
+            return completionOf(server.shutdown());
+        }
     }
 
     @Override
@@ -184,16 +197,24 @@ final class NettyWire implements Wire {
             builder.idlePingInterval(idlePingInterval);
         }
         final NettyStrandClient client = builder.build();
-        return new Client() {
-            @Override
-            public CompletableFuture<Wire.Conn> connect(final InetSocketAddress address) {
-                return cf(client.connect(address)).thenApply(Conn::new);
-            }
+        return new ClientAdapter(client);
+    }
 
-            @Override
-            public CompletableFuture<Void> shutdown() {
-                return cf(client.shutdown());
-            }
-        };
+    private static final class ClientAdapter implements Client {
+        private final NettyStrandClient client;
+
+        ClientAdapter(final NettyStrandClient client) {
+            this.client = client;
+        }
+
+        @Override
+        public CompletableFuture<Wire.Conn> connect(final InetSocketAddress address) {
+            return completionOf(client.connect(address)).thenApply(Conn::new);
+        }
+
+        @Override
+        public CompletableFuture<@Nullable Void> shutdown() {
+            return completionOf(client.shutdown());
+        }
     }
 }

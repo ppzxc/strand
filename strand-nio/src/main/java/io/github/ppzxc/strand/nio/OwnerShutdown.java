@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.nio;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.ObservationBudget;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
@@ -17,9 +19,19 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "NIO facade code intentionally depends on its private internal implementation package.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@NullMarked
 final class OwnerShutdown {
 
     private static final Resource[] TASKS = {
@@ -33,86 +45,118 @@ final class OwnerShutdown {
     private final long deadlineNanos;
     private final LongSupplier clock;
 
-    private final Object lock = new Object();
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition changed = lock.newCondition();
     private final Set<NioStrandConnection> connections = new LinkedHashSet<>();
     private final Set<Listener> listeners = new LinkedHashSet<>();
     private boolean shuttingDown;
     private long startedAt;
     private long changeVersion;
 
-    private final ResultCompletion<ShutdownResult> result;
-    private final CompletableFuture<Void> stopped = new CompletableFuture<>();
-    private final CompletableFuture<Void> terminated = new CompletableFuture<>();
+    private final ResultCompletion<ShutdownResult> shutdownResult;
+    private final CompletableFuture<@Nullable Void> stopped = new CompletableFuture<>();
+    private final CompletableFuture<@Nullable Void> terminationFuture = new CompletableFuture<>();
 
-    OwnerShutdown(final CommonSettings.Common common, final @Nullable UnreleasedHandlers unreleased) {
-        this.executor = common.executor;
-        this.owner = common.owner;
+    OwnerShutdown(
+            final Executor executor,
+            final OwnerBudgets owner,
+            final @Nullable UnreleasedHandlers unreleased,
+            final long graceNanos,
+            final long deadlineNanos,
+            final LongSupplier clock,
+            final ObservationBudget shutdownBudget,
+            final ObservationBudget ownerBudget) {
+        this.executor = executor;
+        this.owner = owner;
         this.unreleased = unreleased;
-        this.graceNanos = common.shutdownGrace.toNanos();
-        this.deadlineNanos = common.shutdownDeadline.toNanos();
-        this.clock = common.nanoClock;
-        this.result = new ResultCompletion<>(
-                common.executor,
-                new ObservationBudget(common.owner.usage(Resource.OBSERVATIONS).limit()),
-                common.owner.observationBudget());
-        common.owner.onRelease(this::poke);
+        this.graceNanos = graceNanos;
+        this.deadlineNanos = deadlineNanos;
+        this.clock = clock;
+        this.shutdownResult = new ResultCompletion<>(executor, shutdownBudget, ownerBudget);
+        owner.onRelease(this::poke);
         if (unreleased != null) {
             unreleased.onRemove(this::poke);
         }
     }
 
     boolean accepting() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             return !shuttingDown;
+        } finally {
+            lock.unlock();
         }
     }
 
     boolean register(final NioStrandConnection connection) {
-        synchronized (lock) {
-            if (shuttingDown) {
-                return false;
+        boolean registered = false;
+        lock.lock();
+        try {
+            if (!shuttingDown) {
+                connections.add(connection);
+                registered = true;
             }
-            connections.add(connection);
-            return true;
+        } finally {
+            lock.unlock();
         }
-    }
-
-    void unregister(final NioStrandConnection connection) {
-        synchronized (lock) {
-            connections.remove(connection);
-            signalChange();
-        }
+        return registered;
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
+    @PolicyException(
+            rule = "FutureReturnValueIgnored",
+            reason =
+                    "The dependent stage only signals shutdown progress; the original listener stage remains owned by Listener.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     boolean register(final Listener listener) {
-        synchronized (lock) {
-            if (shuttingDown) {
-                return false;
+        boolean registered = false;
+        lock.lock();
+        try {
+            if (!shuttingDown) {
+                listeners.removeIf(known -> known.terminated().isDone());
+                listeners.add(listener);
+                registered = true;
             }
-            listeners.removeIf(known -> known.terminated().isDone());
-            listeners.add(listener);
+        } finally {
+            lock.unlock();
         }
-        listener.terminated().thenRun(this::poke);
-        return true;
+        if (registered) {
+            listener.terminated().thenRun(this::poke);
+        }
+        return registered;
+    }
+
+    void unregister(final NioStrandConnection connection) {
+        lock.lock();
+        try {
+            connections.remove(connection);
+            signalChange();
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void poke() {
-        synchronized (lock) {
+        lock.lock();
+        try {
             signalChange();
+        } finally {
+            lock.unlock();
         }
     }
 
     private void signalChange() {
         changeVersion++;
-        lock.notifyAll();
+        changed.signalAll();
     }
 
-    CompletionStage<Void> shutdown() {
+    CompletionStage<@Nullable Void> shutdown() {
         final List<NioStrandConnection> toClose = new ArrayList<>();
         final List<Listener> toStop = new ArrayList<>();
         final boolean first;
-        synchronized (lock) {
+        lock.lock();
+        try {
             first = !shuttingDown;
             if (first) {
                 shuttingDown = true;
@@ -122,6 +166,8 @@ final class OwnerShutdown {
                 toStop.addAll(listeners);
             }
             signalChange();
+        } finally {
+            lock.unlock();
         }
         if (first) {
             toStop.forEach(Listener::close);
@@ -134,28 +180,36 @@ final class OwnerShutdown {
     }
 
     Result<ShutdownResult> result() {
-        return result;
+        return shutdownResult;
     }
 
-    CompletionStage<Void> terminated() {
-        return terminated.thenApply(done -> null);
+    CompletionStage<@Nullable Void> terminated() {
+        return terminationFuture.thenApply(done -> null);
     }
 
-    private static long add(final long at, final long nanos) {
-        return Saturating.add(at, nanos);
+    private static long add(final long startNanos, final long deltaNanos) {
+        return Saturating.add(startNanos, deltaNanos);
     }
 
+    @SuppressWarnings("PMD.NullAssignment")
+    @PolicyException(
+            rule = "PMD.NullAssignment",
+            reason = "A null result marks that this supervise iteration has nothing to publish.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private void supervise() {
         final long graceAt = add(startedAt, graceNanos);
         final long deadlineAt = add(startedAt, deadlineNanos);
         boolean aborted = false;
         boolean resultFixed = false;
         boolean interrupted = false;
+        final List<NioStrandConnection> toAbort = new ArrayList<>();
         for (; ; ) {
-            List<NioStrandConnection> toAbort = null;
+            toAbort.clear();
             ShutdownResult fix = null;
             boolean done = false;
-            synchronized (lock) {
+            lock.lock();
+            try {
                 final long observedChange = changeVersion;
                 if (isTerminated()) {
                     done = true;
@@ -164,7 +218,7 @@ final class OwnerShutdown {
                     final long now = clock.getAsLong();
                     if (!aborted && now - graceAt >= 0) {
                         aborted = true;
-                        toAbort = new ArrayList<>(connections);
+                        toAbort.addAll(connections);
                     } else if (!resultFixed && now - deadlineAt >= 0) {
                         fix = ShutdownResult.deadlineExceeded(remaining());
                     } else {
@@ -175,8 +229,10 @@ final class OwnerShutdown {
                         continue;
                     }
                 }
+            } finally {
+                lock.unlock();
             }
-            if (toAbort != null) {
+            if (!toAbort.isEmpty()) {
                 toAbort.forEach(NioStrandConnection::shutdownAbort);
             }
             if (fix != null) {
@@ -184,7 +240,7 @@ final class OwnerShutdown {
                 publish(fix);
             }
             if (done) {
-                dispatch(() -> terminated.complete(null));
+                dispatch(() -> terminationFuture.complete(null));
                 break;
             }
         }
@@ -193,6 +249,14 @@ final class OwnerShutdown {
         }
     }
 
+    @SuppressFBWarnings(
+            value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+            justification = "The injected clock and change version decide expiry after each condition wakeup.")
+    @PolicyException(
+            rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+            reason = "System-clock wait remainder must not replace expiry checks against the injected clock.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private boolean await(final long observedChange, final boolean hasDeadline, final long wakeAt) {
         boolean interrupted = false;
         while (changeVersion == observedChange) {
@@ -202,9 +266,9 @@ final class OwnerShutdown {
             }
             try {
                 if (nanos == Long.MAX_VALUE) {
-                    lock.wait();
+                    changed.await();
                 } else {
-                    lock.wait(nanos / 1_000_000L, (int) (nanos % 1_000_000L));
+                    changed.awaitNanos(nanos);
                 }
             } catch (InterruptedException e) {
                 interrupted = true;
@@ -215,12 +279,12 @@ final class OwnerShutdown {
     }
 
     private void publish(final ShutdownResult fixed) {
-        result.complete(fixed);
+        shutdownResult.complete(fixed);
         dispatch(this::completeStopped);
     }
 
     private void completeStopped() {
-        final ShutdownResult fixed = result.resultNow();
+        final ShutdownResult fixed = shutdownResult.resultNow();
         if (fixed.kind() == ShutdownKind.COMPLETED) {
             stopped.complete(null);
         } else {
@@ -233,22 +297,28 @@ final class OwnerShutdown {
     }
 
     private boolean isTerminated() {
-        if (!connections.isEmpty()) {
-            return false;
-        }
+        boolean terminated = connections.isEmpty();
         for (final Listener listener : listeners) {
-            if (!listener.terminated().isDone()) {
-                return false;
+            if (!terminated) {
+                break;
             }
+            terminated = listener.terminated().isDone();
         }
         for (final Resource task : TASKS) {
-            if (owner.current(task) > 0) {
-                return false;
+            if (!terminated) {
+                break;
             }
+            terminated = owner.current(task) == 0;
         }
-        return unreleased == null || unreleased.size() == 0;
+        return terminated && (unreleased == null || unreleased.size() == 0);
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "This map is local to one call and never shared across threads.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private Map<Resource, Long> remaining() {
         final Map<Resource, Long> remaining = new EnumMap<>(Resource.class);
         put(remaining, Resource.TRANSPORTS, connections.size());

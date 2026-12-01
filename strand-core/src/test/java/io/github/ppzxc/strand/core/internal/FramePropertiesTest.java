@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Arrays;
 import java.util.List;
 import net.jqwik.api.Arbitraries;
@@ -12,13 +13,27 @@ import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
 import net.jqwik.api.statistics.Statistics;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
+@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LawOfDemeter"})
+@PolicyException(
+        rule = "PMD.TestClassWithoutTestCases",
+        reason =
+                "jqwik @Property methods run through the jqwik engine, which PMD does not recognize as JUnit test cases.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@PolicyException(
+        rule = "PMD.LawOfDemeter",
+        reason = "This property test inspects package-private frame fields as its subject under test.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class FramePropertiesTest {
 
-    private static final int FIRST_APPLICATION_TYPE = 0x0100;
-    private static final int MAX_APPLICATION_TYPE = 0xFFFF;
-    private static final int MAX_EXTENSIONS_LENGTH = 8_192;
-    private static final int MAX_DEFAULT_PAYLOAD = (int) EndpointConfig.DEFAULT_MAX_FRAME_SIZE - Frames.HEADER_SIZE;
+    private static final int FIRST_APP_TYPE = 0x0100;
+    private static final int MAX_APP_TYPE = 0xFFFF;
+    private static final int MAX_EXT_LEN = 8_192;
+    private static final int MAX_PAYLOAD = (int) EndpointConfig.DEFAULT_FRAME_SIZE - Frames.HEADER_SIZE;
 
     @Property(tries = 200)
     void applicationRequestAndResponseFramesPreserveTheirFieldsAndPayload(@ForAll("roundTrips") final RoundTrip input) {
@@ -146,9 +161,9 @@ class FramePropertiesTest {
             @ForAll("applicationTypes") final int type, @ForAll("payloads") final byte[] payload) {
         final Endpoint server = establishedServer();
         final byte[] frame = Frames.request(type, 1, payload);
-        final int invalidExtensionsLength = payload.length + 1;
-        frame[16] = (byte) (invalidExtensionsLength >>> 8);
-        frame[17] = (byte) invalidExtensionsLength;
+        final int invalidExtLen = payload.length + 1;
+        frame[16] = (byte) (invalidExtLen >>> 8);
+        frame[17] = (byte) invalidExtLen;
 
         Drive.receive(server, frame);
 
@@ -158,9 +173,9 @@ class FramePropertiesTest {
     @Property(tries = 100)
     void applicationFramesRejectExtensionAreasAboveTheProtocolLimit(@ForAll("applicationTypes") final int type) {
         final Endpoint server = establishedServer();
-        final byte[] frame = Frames.request(type, 1, new byte[MAX_EXTENSIONS_LENGTH + 1]);
-        frame[16] = (byte) ((MAX_EXTENSIONS_LENGTH + 1) >>> 8);
-        frame[17] = (byte) (MAX_EXTENSIONS_LENGTH + 1);
+        final byte[] frame = Frames.request(type, 1, new byte[MAX_EXT_LEN + 1]);
+        frame[16] = (byte) ((MAX_EXT_LEN + 1) >>> 8);
+        frame[17] = (byte) (MAX_EXT_LEN + 1);
 
         Drive.receive(server, frame);
 
@@ -192,25 +207,21 @@ class FramePropertiesTest {
 
     @Example
     void emptyPayloadIsAValidApplicationFrame() {
-        assertRequestRoundTrip(
-                Frames.request(FIRST_APPLICATION_TYPE, 1, new byte[0]), FIRST_APPLICATION_TYPE, 1, new byte[0]);
+        assertRequestRoundTrip(Frames.request(FIRST_APP_TYPE, 1, new byte[0]), FIRST_APP_TYPE, 1, new byte[0]);
     }
 
     @Example
     void maximumDefaultFramePayloadIsAValidApplicationFrame() {
-        final byte[] payload = new byte[MAX_DEFAULT_PAYLOAD];
+        final byte[] payload = new byte[MAX_PAYLOAD];
         Arrays.fill(payload, (byte) 0xA5);
         assertRequestRoundTrip(
-                Frames.request(MAX_APPLICATION_TYPE, Long.MAX_VALUE, payload),
-                MAX_APPLICATION_TYPE,
-                Long.MAX_VALUE,
-                payload);
+                Frames.request(MAX_APP_TYPE, Long.MAX_VALUE, payload), MAX_APP_TYPE, Long.MAX_VALUE, payload);
     }
 
     @Provide
     Arbitrary<RoundTrip> roundTrips() {
         return Combinators.combine(
-                        Arbitraries.integers().between(FIRST_APPLICATION_TYPE, MAX_APPLICATION_TYPE),
+                        Arbitraries.integers().between(FIRST_APP_TYPE, MAX_APP_TYPE),
                         payloads(),
                         Arbitraries.integers().between(0, 16),
                         payloads())
@@ -224,7 +235,7 @@ class FramePropertiesTest {
 
     @Provide
     Arbitrary<Integer> applicationTypes() {
-        return Arbitraries.integers().between(FIRST_APPLICATION_TYPE, MAX_APPLICATION_TYPE);
+        return Arbitraries.integers().between(FIRST_APP_TYPE, MAX_APP_TYPE);
     }
 
     @Provide
@@ -239,7 +250,7 @@ class FramePropertiesTest {
 
     @Provide
     Arbitrary<TruncatedStream> truncatedStreams() {
-        final Arbitrary<Integer> types = Arbitraries.integers().between(FIRST_APPLICATION_TYPE, MAX_APPLICATION_TYPE);
+        final Arbitrary<Integer> types = Arbitraries.integers().between(FIRST_APP_TYPE, MAX_APP_TYPE);
         final Arbitrary<Long> streamIds =
                 Arbitraries.longs().between(0, (Long.MAX_VALUE - 1) / 2).map(value -> value * 2 + 1);
         final Arbitrary<byte[]> payloads =
@@ -254,7 +265,7 @@ class FramePropertiesTest {
     @Provide
     Arbitrary<TruncatedUnit> truncatedUnits() {
         return Arbitraries.integers()
-                .between(FIRST_APPLICATION_TYPE, MAX_APPLICATION_TYPE)
+                .between(FIRST_APP_TYPE, MAX_APP_TYPE)
                 .flatMap(type -> payloads().flatMap(payload -> {
                     final byte[] frame = Frames.request(type, 1, payload);
                     return Arbitraries.integers()
@@ -268,7 +279,7 @@ class FramePropertiesTest {
         return Arbitraries.oneOf(
                 Arbitraries.longs().between(0, Frames.MIN_LENGTH - 1),
                 Arbitraries.longs()
-                        .between(EndpointConfig.DEFAULT_MAX_FRAME_SIZE - Frames.LENGTH_FIELD_SIZE + 1, 0xFFFF_FFFFL));
+                        .between(EndpointConfig.DEFAULT_FRAME_SIZE - Frames.LENGTH_FIELD_SIZE + 1, 0xFFFF_FFFFL));
     }
 
     @Provide

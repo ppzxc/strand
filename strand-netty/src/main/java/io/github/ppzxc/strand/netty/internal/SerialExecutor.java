@@ -42,11 +42,16 @@ public final class SerialExecutor implements Executor {
         return queue.size();
     }
 
-    @SuppressWarnings("EmptyCatch")
+    @SuppressWarnings({"EmptyCatch", "PMD.CompareObjectsWithEquals"})
     @PolicyException(
             rule = "EmptyCatch",
             reason =
                     "Each queued task is isolated so an application task failure cannot prevent later submitted tasks from running.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.CompareObjectsWithEquals",
+            reason = "Executor thread validation requires identity with the submitting Thread instance.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     private void drain(final Thread submitter) {
@@ -69,6 +74,12 @@ public final class SerialExecutor implements Executor {
         }
     }
 
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
+    @PolicyException(
+            rule = "PMD.CompareObjectsWithEquals",
+            reason = "Direct execution is detected by comparing the exact caller Thread instance.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public static void requireNotDirect(final Executor executor) {
         final Thread caller = Thread.currentThread();
         final AtomicReference<Thread> ranOn = new AtomicReference<>();

@@ -1,7 +1,8 @@
 package io.github.ppzxc.strand.quality;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Objects;
 import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
 import net.sourceforge.pmd.lang.document.FileId;
@@ -13,27 +14,29 @@ import org.junit.jupiter.api.Test;
 class NullnessImportRuleTest {
     @Test
     void allowsJSpecifyNullnessImportsAndUnrelatedAnnotations() {
-        assertEquals(0, violations("""
+        assertThat(violations("""
                         import org.jspecify.annotations.NullMarked;
                         import org.jspecify.annotations.Nullable;
                         import javax.annotation.processing.Generated;
                         class Sample {}
-                        """));
+                        """))
+                .as("JSpecify and unrelated imports are allowed")
+                .isZero();
     }
 
     @Test
     void rejectsLegacyNullableAndNotNullImports() {
-        assertEquals(3, violations("""
+        assertThat(violations("""
                         import javax.annotation.Nullable;
                         import org.jetbrains.annotations.NotNull;
                         import org.springframework.lang.Nullable;
                         class Sample {}
-                        """));
+                        """)).as("legacy nullness imports are reported").isEqualTo(3);
     }
 
     private static long violations(final String source) {
         return report(source).getViolations().stream()
-                .filter(violation -> violation.getRule().getName().equals("NUL-002"))
+                .filter(violation -> Objects.equals(violation.getRule().getName(), "NUL-002"))
                 .count();
     }
 

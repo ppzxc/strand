@@ -1,8 +1,10 @@
 package io.github.ppzxc.strand.conformance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -10,8 +12,17 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
+@SuppressWarnings("PMD.LawOfDemeter")
+@PolicyException(
+        rule = "PMD.LawOfDemeter",
+        reason =
+                "This test reads specification text and checks it through AssertJ's fluent API; no product object boundary is crossed.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class MaxFrameSizeRangeTest {
 
     private static final Path SPEC = RequirementIndex.specificationFile();
@@ -70,27 +81,31 @@ class MaxFrameSizeRangeTest {
 
     @Test
     void clientHelloBoundaryVectorsUseTheNewRange() {
-        final String p = "hello-establishment/negotiation-";
-        assertThat(helloValueAt(p + "accepts-max-frame-size-at-range-minimum", 1))
-                .isEqualTo(KIB_16);
-        assertThat(helloValueAt(p + "accepts-max-frame-size-at-range-maximum", 1))
-                .isEqualTo(MIB_1);
-        assertThat(helloValueAt(p + "fails-when-client-max-frame-size-below-range", 1))
-                .isEqualTo(KIB_16 - 1);
-        assertThat(helloValueAt(p + "fails-when-client-max-frame-size-above-range", 1))
-                .isEqualTo(MIB_1 + 1);
+        final String vectorPrefix = "hello-establishment/negotiation-";
+        assertSoftly(softly -> {
+            softly.assertThat(helloValueAt(vectorPrefix + "accepts-max-frame-size-at-range-minimum", 1))
+                    .isEqualTo(KIB_16);
+            softly.assertThat(helloValueAt(vectorPrefix + "accepts-max-frame-size-at-range-maximum", 1))
+                    .isEqualTo(MIB_1);
+            softly.assertThat(helloValueAt(vectorPrefix + "fails-when-client-max-frame-size-below-range", 1))
+                    .isEqualTo(KIB_16 - 1);
+            softly.assertThat(helloValueAt(vectorPrefix + "fails-when-client-max-frame-size-above-range", 1))
+                    .isEqualTo(MIB_1 + 1);
+        });
     }
 
     @Test
     void serverHelloBoundaryVectorsUseTheNewRange() {
-        final String p = "hello-establishment/client-";
-        assertThat(helloValueAt(p + "accepts-server-max-frame-size-at-range-minimum", 0))
-                .isEqualTo(KIB_16);
-        assertThat(helloValueAt(p + "accepts-server-max-frame-size-at-range-maximum", 0))
-                .isEqualTo(MIB_1);
-        assertThat(helloValueAt(p + "rejects-server-max-frame-size-below-range", 0))
-                .isEqualTo(KIB_16 - 1);
-        assertThat(helloValueAt(p + "rejects-server-max-frame-size-above-range", 0))
-                .isEqualTo(MIB_1 + 1);
+        final String vectorPrefix = "hello-establishment/client-";
+        assertSoftly(softly -> {
+            softly.assertThat(helloValueAt(vectorPrefix + "accepts-server-max-frame-size-at-range-minimum", 0))
+                    .isEqualTo(KIB_16);
+            softly.assertThat(helloValueAt(vectorPrefix + "accepts-server-max-frame-size-at-range-maximum", 0))
+                    .isEqualTo(MIB_1);
+            softly.assertThat(helloValueAt(vectorPrefix + "rejects-server-max-frame-size-below-range", 0))
+                    .isEqualTo(KIB_16 - 1);
+            softly.assertThat(helloValueAt(vectorPrefix + "rejects-server-max-frame-size-above-range", 0))
+                    .isEqualTo(MIB_1 + 1);
+        });
     }
 }

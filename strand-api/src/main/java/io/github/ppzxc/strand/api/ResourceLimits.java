@@ -1,8 +1,12 @@
 package io.github.ppzxc.strand.api;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+/** Combines per-connection and per-owner resource limits. */
+@NullMarked
 public final class ResourceLimits {
     private final ConnectionLimits connection;
     private final OwnerLimits owner;
@@ -58,18 +62,22 @@ public final class ResourceLimits {
         private @Nullable ConnectionLimits connection;
         private @Nullable OwnerLimits owner;
 
+        @CanIgnoreReturnValue
         public Builder perConnection(final ConnectionLimits value) {
             connection = Objects.requireNonNull(value);
             return this;
         }
 
+        @CanIgnoreReturnValue
         public Builder perOwner(final OwnerLimits value) {
             owner = Objects.requireNonNull(value);
             return this;
         }
 
         public ResourceLimits build() {
-            if (connection == null || owner == null) throw new IllegalStateException("both scopes are required");
+            if (connection == null || owner == null) {
+                throw new IllegalStateException("both scopes are required");
+            }
             return new ResourceLimits(connection, owner);
         }
     }

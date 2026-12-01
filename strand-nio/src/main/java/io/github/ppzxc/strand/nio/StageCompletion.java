@@ -6,10 +6,13 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class StageCompletion {
     private static final class Supervisor {
         static final ScheduledThreadPoolExecutor INSTANCE = create();
+
         static final Executor COMPLETIONS = Executors.newCachedThreadPool(task -> {
             final Thread thread = new Thread(task, "strand-nio-stage-completion");
             thread.setDaemon(true);

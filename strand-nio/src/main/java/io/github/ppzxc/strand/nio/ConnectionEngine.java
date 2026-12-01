@@ -30,35 +30,44 @@ import io.github.ppzxc.strand.core.internal.ReceiveProgress;
 import io.github.ppzxc.strand.core.internal.WriteQueueLimit;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.nio.internal.Inbound;
-import io.github.ppzxc.strand.nio.internal.OwnerBudgets;
 import io.github.ppzxc.strand.nio.internal.Passage;
-import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 import io.github.ppzxc.strand.nio.internal.ProgressSpace;
 import io.github.ppzxc.strand.nio.internal.TlsPassage;
 import java.io.EOFException;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("EmptyCatch")
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "NIO facade code intentionally depends on its private internal implementation package.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@NullMarked
 final class ConnectionEngine {
 
-    static final int MAX_UNITS_PER_STEP = 64;
+    static final int MAX_STEP_UNITS = 64;
 
-    private static final long DEFAULT_CLOSE_NOTICE_SLOTS = 1;
+    private static final long CLOSE_SLOTS = 1;
 
     private static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.nio");
 
@@ -78,83 +87,113 @@ final class ConnectionEngine {
         }
 
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "The not-opened passage has no transport to wake.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         public void wakeup() {}
 
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "The not-opened passage owns no resource to close.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         public void close() {}
     };
 
     private final NioStrandConnection facade;
-    private final ConnectionParams p;
+    private final ConnectionParams params;
     private final CollectionSpace collectionSpace;
     private final Queue<Command> commands = new ConcurrentLinkedQueue<>();
     private final Thread thread;
-    private final ResultCompletion<CloseNotice> closed;
+    private final ResultCompletion<CloseNotice> closedResult;
     private final AtomicBoolean closeSubmitted = new AtomicBoolean();
-    private volatile boolean abortRequested;
-    private volatile boolean stopped;
-    private volatile Passage openedPassage = NOT_OPENED;
-    private volatile @Nullable RequestHandler activeHandler;
+    private final AtomicBoolean abortRequested = new AtomicBoolean();
+    private final AtomicBoolean stopped = new AtomicBoolean();
+    private final AtomicReference<Passage> openedPassage = new AtomicReference<>(NOT_OPENED);
+    private final AtomicReference<@Nullable RequestHandler> activeHandler = new AtomicReference<>();
 
-    private volatile boolean handlerPrepared;
+    private final AtomicBoolean handlerPrepared = new AtomicBoolean();
 
     private PreparationStage stage;
     private final PreparationState preparation = new PreparationState();
-    private static final long EARLY_REQUEST_OVERHEAD = 64;
+    private static final long EARLY_OVERHEAD = 64;
 
-    private final ArrayDeque<Event> earlyRequests = new ArrayDeque<>();
+    private final Deque<Event> earlyRequests = new ArrayDeque<>();
 
     private @Nullable Endpoint loopEndpoint;
 
     private boolean releasedNotified;
+
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "This map is mutated and read only by the connection-owner thread.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private final Map<Long, OutgoingEntry> pending = new HashMap<>();
+
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "This map is mutated and read only by the connection-owner thread.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private final Map<Long, IncomingRequest> incoming = new HashMap<>();
+
     private CloseNotice finalNotice = CloseNotice.disconnected(null);
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "This map is mutated and read only by the connection-owner thread.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private final Map<Long, HeldBytes> heldBytes = new HashMap<>();
 
     ConnectionEngine(final NioStrandConnection facade, final ConnectionParams params) {
         this.facade = facade;
-        this.p = params;
+        this.params = params;
         this.stage =
-                params.role == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
+                params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
         this.collectionSpace = CollectionSpace.of(
                 ProgressSpace.eventSlots(usageLimit(Resource.RESULT_EVENT_BYTES), params.maxFrameSize),
                 ProgressSpace.outputSlots(usageLimit(Resource.CONTROL_OUTPUT_BYTES)));
 
-        this.closed = new ResultCompletion<>(
+        this.closedResult = new ResultCompletion<>(
                 params.executor,
-                params.budgets.observationBudget(),
-                params.budgets.owner().observationBudget(),
-                new ObservationBudget(DEFAULT_CLOSE_NOTICE_SLOTS));
+                params.budgets().observationBudget(),
+                params.budgets().ownerObservationBudget(),
+                new ObservationBudget(CLOSE_SLOTS));
         this.thread = new Thread(this::run, "strand-nio-connection");
         this.thread.setDaemon(true);
     }
 
     private long usageLimit(final Resource resource) {
-        return p.budgets.usage(resource).limit();
+        return params.budgets().usage(resource).limit();
     }
 
     void start() {
-        if (p.attempt != null) {
-            p.attempt.bind(this);
-        }
+        params.bindAttempt(this);
         thread.start();
     }
 
     static @Nullable Resource admit(final ConnectionBudgets budgets, final ProgressSpace space) {
-        final OwnerBudgets owner = budgets.owner();
-        if (!owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)) {
+        if (!budgets.tryReserveOwner(Resource.PREPARING_CONNECTIONS, 1)) {
             return Resource.PREPARING_CONNECTIONS;
         }
-        if (!owner.tryReserve(Resource.TOTAL_CONNECTIONS, 1)) {
-            owner.release(Resource.PREPARING_CONNECTIONS, 1);
+        if (!budgets.tryReserveOwner(Resource.TOTAL_CONNECTIONS, 1)) {
+            budgets.releaseOwner(Resource.PREPARING_CONNECTIONS, 1);
             return Resource.TOTAL_CONNECTIONS;
         }
         final Resource failed = reserveProgress(budgets, space);
         if (failed != null) {
-            owner.release(Resource.TOTAL_CONNECTIONS, 1);
-            owner.release(Resource.PREPARING_CONNECTIONS, 1);
+            budgets.releaseOwner(Resource.TOTAL_CONNECTIONS, 1);
+            budgets.releaseOwner(Resource.PREPARING_CONNECTIONS, 1);
         }
         return failed;
     }
@@ -195,8 +234,8 @@ final class ConnectionEngine {
 
     static void cancelAdmission(final ConnectionBudgets budgets, final ProgressSpace space) {
         releaseProgress(budgets, space, progressKinds().length);
-        budgets.owner().release(Resource.TOTAL_CONNECTIONS, 1);
-        budgets.owner().release(Resource.PREPARING_CONNECTIONS, 1);
+        budgets.releaseOwner(Resource.TOTAL_CONNECTIONS, 1);
+        budgets.releaseOwner(Resource.PREPARING_CONNECTIONS, 1);
     }
 
     private static void releaseProgress(final ConnectionBudgets budgets, final ProgressSpace space, final int count) {
@@ -226,13 +265,13 @@ final class ConnectionEngine {
     private void returnHeldBytes(final long streamId) {
         final HeldBytes held = heldBytes.remove(streamId);
         if (held != null) {
-            p.budgets.release(held.resource, held.amount);
+            params.budgets().release(held.resource, held.amount);
         }
     }
 
     private void returnAllHeldBytes() {
         for (final HeldBytes held : heldBytes.values()) {
-            p.budgets.release(held.resource, held.amount);
+            params.budgets().release(held.resource, held.amount);
         }
         heldBytes.clear();
     }
@@ -240,24 +279,22 @@ final class ConnectionEngine {
     private void releaseSlots() {
         dropEarlyRequests(false);
         returnAllHeldBytes();
-        if (p.preparationBytes != null) {
-            p.preparationBytes.releaseAll();
-        }
-        releaseProgress(p.budgets, p.space, progressKinds().length);
-        p.budgets.owner().release(Resource.TOTAL_CONNECTIONS, 1);
+        params.releasePreparationBytes();
+        releaseProgress(params.budgets(), params.space, progressKinds().length);
+        params.budgets().releaseOwner(Resource.TOTAL_CONNECTIONS, 1);
         releasePreparingSlot();
     }
 
     private void releasePreparingSlot() {
-        preparation.releaseSlot(() -> p.budgets.owner().release(Resource.PREPARING_CONNECTIONS, 1));
+        preparation.releaseSlot(() -> params.budgets().releaseOwner(Resource.PREPARING_CONNECTIONS, 1));
     }
 
     ResourceUsage usage(final Resource resource) {
-        return p.budgets.usage(resource);
+        return params.budgets().usage(resource);
     }
 
     Result<CloseNotice> closed() {
-        return closed;
+        return closedResult;
     }
 
     void close() {
@@ -281,27 +318,23 @@ final class ConnectionEngine {
     }
 
     private void requireServer(final String operation) {
-        if (p.role != ConnectionParams.Role.SERVER) {
+        if (params.role() != ConnectionParams.Role.SERVER) {
             throw new IllegalStateException(operation + "은 서버 연결에서만 부를 수 있다");
         }
     }
 
     void abort() {
-        abortRequested = true;
+        abortRequested.set(true);
         wake();
     }
 
     void shutdownClose() {
-        if (p.attempt != null) {
-            p.attempt.cancel();
-        }
+        params.cancelAttempt();
         close();
     }
 
     void shutdownAbort() {
-        if (p.attempt != null) {
-            p.attempt.cancel();
-        }
+        params.cancelAttempt();
         abort();
     }
 
@@ -316,8 +349,10 @@ final class ConnectionEngine {
                 ? deadlineAfter(options.deadline().get())
                 : NO_DEADLINE;
         final ResultCompletion<RequestResult> result = new ResultCompletion<>(
-                p.executor, p.budgets.observationBudget(), p.budgets.owner().observationBudget());
-        if (stopped) {
+                params.executor,
+                params.budgets().observationBudget(),
+                params.budgets().ownerObservationBudget());
+        if (stopped.get()) {
             final OutgoingEntry rejected = new OutgoingEntry(result, request.type(), EMPTY, EMPTY, bytes, deadlineAt);
             rejected.finishLocally(Status.UNAVAILABLE, Certainty.NOT_PROCESSED, null);
             return new Handle(rejected);
@@ -336,66 +371,59 @@ final class ConnectionEngine {
         return new Handle(entry);
     }
 
-    private long deadlineAfter(final java.time.Duration duration) {
+    private long deadlineAfter(final Duration duration) {
         long nanos;
         try {
             nanos = duration.toNanos();
         } catch (ArithmeticException e) {
             nanos = Long.MAX_VALUE;
         }
-        return Saturating.add(p.nanoClock.getAsLong(), nanos);
+        return Saturating.add(params.nanoTime(), nanos);
     }
 
     private @Nullable Resource reserveOutgoing(final long bytes) {
-        if (!p.budgets.tryReserve(Resource.OUTGOING_REQUESTS, 1)) {
+        if (!params.budgets().tryReserve(Resource.OUTGOING_REQUESTS, 1)) {
             return Resource.OUTGOING_REQUESTS;
         }
-        if (!p.budgets.tryReserve(Resource.OUTGOING_BYTES, bytes)) {
-            p.budgets.release(Resource.OUTGOING_REQUESTS, 1);
+        if (!params.budgets().tryReserve(Resource.OUTGOING_BYTES, bytes)) {
+            params.budgets().release(Resource.OUTGOING_REQUESTS, 1);
             return Resource.OUTGOING_BYTES;
         }
         return null;
     }
 
     private void releaseOutgoing(final long bytes) {
-        p.budgets.release(Resource.OUTGOING_BYTES, bytes);
-        p.budgets.release(Resource.OUTGOING_REQUESTS, 1);
+        params.budgets().release(Resource.OUTGOING_BYTES, bytes);
+        params.budgets().release(Resource.OUTGOING_REQUESTS, 1);
     }
 
     Result<ResponseAcceptance> respond(final IncomingRequest request, final int status, final byte[] body) {
         final IncomingState state = request.state();
         final ResultCompletion<ResponseAcceptance> result = new ResultCompletion<>(
-                p.executor, p.budgets.observationBudget(), p.budgets.owner().observationBudget());
+                params.executor,
+                params.budgets().observationBudget(),
+                params.budgets().ownerObservationBudget());
 
-        final ResponseAcceptance ended = endedAcceptance(state);
+        final ResponseAcceptance ended = state.endedAcceptance();
         if (ended != null) {
             result.complete(ended);
             return result;
         }
 
-        if (!state.responding.compareAndSet(false, true)) {
+        if (!state.tryStartResponding()) {
             result.complete(ResponseAcceptance.resourceExhausted(Resource.RESPONSE_BYTES));
             return result;
         }
-        if (!p.budgets.tryReserve(Resource.RESPONSE_BYTES, body.length)) {
-            state.responding.set(false);
+        if (!params.budgets().tryReserve(Resource.RESPONSE_BYTES, body.length)) {
+            state.stopResponding();
 
-            final ResponseAcceptance nowEnded = endedAcceptance(state);
+            final ResponseAcceptance nowEnded = state.endedAcceptance();
             result.complete(
                     nowEnded != null ? nowEnded : ResponseAcceptance.resourceExhausted(Resource.RESPONSE_BYTES));
             return result;
         }
         submit(new RespondCommand(state, status, body.clone(), result));
         return result;
-    }
-
-    private static @Nullable ResponseAcceptance endedAcceptance(final IncomingState state) {
-        if (!state.ended.isDone()) {
-            return null;
-        }
-        return state.ended.resultNow().isResponseAccepted()
-                ? ResponseAcceptance.alreadyResponded()
-                : ResponseAcceptance.requestEnded();
     }
 
     private final class Handle implements RequestHandle {
@@ -413,7 +441,7 @@ final class ConnectionEngine {
 
         @Override
         public void cancel() {
-            if (!entry.result.isDone() && cancelSubmitted.compareAndSet(false, true)) {
+            if (!entry.isDone() && cancelSubmitted.compareAndSet(false, true)) {
                 submit(new CancelCommand(entry));
             }
         }
@@ -434,10 +462,16 @@ final class ConnectionEngine {
 
         @Override
         public void execute(final Loop loop) {
-            call.accept(loop.endpoint);
+            call.accept(loop.endpoint());
         }
 
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "Abandoning an endpoint call owns no resource and performs no callback.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         public void abandon() {}
     }
 
@@ -453,7 +487,7 @@ final class ConnectionEngine {
             loop.advanceClock();
             long remainingMs = 0;
             if (entry.deadlineAtNanos != NO_DEADLINE) {
-                final long remaining = entry.deadlineAtNanos - p.nanoClock.getAsLong();
+                final long remaining = entry.deadlineAtNanos - params.nanoTime();
                 if (remaining <= 0) {
 
                     entry.finish(Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED, EMPTY);
@@ -463,7 +497,7 @@ final class ConnectionEngine {
                 remainingMs = remaining / NANOS_PER_MILLI + 1;
             }
             try {
-                final long ticket = loop.endpoint.request(entry.type, entry.extensions, entry.payload, remainingMs);
+                final long ticket = loop.endpoint().request(entry.type, entry.payload, remainingMs, entry.extensions);
                 entry.releaseBody();
                 entry.ticket = ticket;
                 pending.put(ticket, entry);
@@ -489,10 +523,16 @@ final class ConnectionEngine {
         @Override
         public void execute(final Loop loop) {
 
-            loop.endpoint.cancelRequest(entry.ticket);
+            loop.endpoint().cancelRequest(entry.ticket);
         }
 
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "Abandoning a queued cancellation owns no resource.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         public void abandon() {}
     }
 
@@ -502,6 +542,12 @@ final class ConnectionEngine {
         private final byte[] body;
         private final ResultCompletion<ResponseAcceptance> result;
 
+        @SuppressWarnings("PMD.ArrayIsStoredDirectly")
+        @PolicyException(
+                rule = "PMD.ArrayIsStoredDirectly",
+                reason = "respond clones the body before queuing; this command exclusively owns that copy.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         RespondCommand(
                 final IncomingState state,
                 final int status,
@@ -521,7 +567,7 @@ final class ConnectionEngine {
                 if (state.responded) {
 
                     acceptance = ResponseAcceptance.alreadyResponded();
-                } else if (loop.endpoint.respond(state.streamId, status, body)) {
+                } else if (loop.endpoint().respond(state.streamId, status, body)) {
                     state.responded = true;
                     accepted = true;
                     acceptance = ResponseAcceptance.accepted();
@@ -540,10 +586,10 @@ final class ConnectionEngine {
 
                 holdBytes(state.streamId, Resource.RESPONSE_BYTES, body.length);
             } else {
-                p.budgets.release(Resource.RESPONSE_BYTES, body.length);
+                params.budgets().release(Resource.RESPONSE_BYTES, body.length);
             }
 
-            state.responding.set(false);
+            state.stopResponding();
             if (accepted) {
                 finishIncoming(state, RequestEnd.responseAccepted());
             }
@@ -552,35 +598,38 @@ final class ConnectionEngine {
 
         @Override
         public void abandon() {
-            p.budgets.release(Resource.RESPONSE_BYTES, body.length);
-            state.responding.set(false);
+            params.budgets().release(Resource.RESPONSE_BYTES, body.length);
+            state.stopResponding();
             result.complete(ResponseAcceptance.requestEnded());
         }
     }
 
-    private final class CancelAttemptCommand implements Command {
+    private static final class CancelAttemptCommand implements Command {
         @Override
         public void execute(final Loop loop) {
-            if (preparation.isPreparing()) {
-                final ConnectionAttemptCancelledException cancelled = new ConnectionAttemptCancelledException();
-                loop.endCause = cancelled;
-                failPreparation(stage, cancelled);
-                loop.endpoint.disconnect();
-            }
+            loop.cancelAttempt();
         }
 
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "Connection teardown already owns cancellation cleanup for an abandoned command.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         public void abandon() {}
     }
 
     private final class AuthenticationCompleteCommand implements Command {
-        private final long id;
+        private final long authenticationId;
         private final AuthenticationResult result;
         private final @Nullable Throwable failure;
 
         AuthenticationCompleteCommand(
-                final long id, final @Nullable AuthenticationResult result, final @Nullable Throwable failure) {
-            this.id = id;
+                final long authenticationId,
+                final @Nullable AuthenticationResult result,
+                final @Nullable Throwable failure) {
+            this.authenticationId = authenticationId;
             this.result = result == null ? AuthenticationResult.unavailable() : result;
             this.failure = failure;
         }
@@ -588,29 +637,35 @@ final class ConnectionEngine {
         @Override
         public void execute(final Loop loop) {
             if (failure != null) {
-                loop.endpoint.completeAuthentication(id, AuthDecision.TRANSIENT_FAILURE);
+                loop.endpoint().completeAuthentication(authenticationId, AuthDecision.TRANSIENT_FAILURE);
                 failPreparation(PreparationStage.AUTHENTICATION, failure);
                 return;
             }
             switch (result.kind()) {
                 case ACCEPTED:
-                    loop.endpoint.completeAuthentication(id, AuthDecision.PASS, result.lifetime());
+                    loop.endpoint().completeAuthentication(authenticationId, AuthDecision.PASS, result.lifetime());
                     facade.authenticated(
-                            new AuthenticatedPeer(Objects.requireNonNull(result.principal()), p.remoteAddress));
+                            new AuthenticatedPeer(Objects.requireNonNull(result.principal()), params.peerAddress()));
                     startFactory(loop);
                     break;
                 case REJECTED:
-                    loop.endpoint.completeAuthentication(id, AuthDecision.REJECT);
+                    loop.endpoint().completeAuthentication(authenticationId, AuthDecision.REJECT);
                     failPreparation(PreparationStage.AUTHENTICATION, new AuthenticationRejectedException());
                     break;
                 default:
-                    loop.endpoint.completeAuthentication(id, AuthDecision.TRANSIENT_FAILURE);
+                    loop.endpoint().completeAuthentication(authenticationId, AuthDecision.TRANSIENT_FAILURE);
                     failPreparation(PreparationStage.AUTHENTICATION, new IllegalStateException("인증 서비스를 쓸 수 없다"));
                     break;
             }
         }
 
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "Authentication work releases its reservation before completion is queued.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         public void abandon() {}
     }
 
@@ -627,10 +682,10 @@ final class ConnectionEngine {
         public void execute(final Loop loop) {
             final PreparedHandler handler = prepared;
             if (handler == null) {
-                p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
+                params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
                 final Throwable cause = failure == null ? new IllegalStateException("팩터리가 핸들러를 돌려주지 않았다") : failure;
                 failPreparation(PreparationStage.HANDLER_FACTORY, cause);
-                loop.endpoint.close(ErrorCode.INTERNAL_ERROR);
+                loop.endpoint().close(ErrorCode.INTERNAL_ERROR);
                 return;
             }
             if (!preparation.isPreparing() || loop.closedSeen) {
@@ -639,7 +694,7 @@ final class ConnectionEngine {
                 return;
             }
             if (preparation.finish()) {
-                p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
+                params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
                 publishReady(loop, handler.handler());
             } else {
                 dispose(handler);
@@ -650,7 +705,7 @@ final class ConnectionEngine {
         public void abandon() {
             final PreparedHandler handler = prepared;
             if (handler == null) {
-                p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
+                params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
             } else {
                 dispose(handler);
             }
@@ -659,29 +714,34 @@ final class ConnectionEngine {
 
     private void dispose(final PreparedHandler handler) {
         try {
-            p.appExecutor.execute(() -> {
+            params.executeApplication(() -> {
                 try {
                     handler.dispose();
                 } finally {
-                    p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
+                    params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
                 }
             });
         } catch (RuntimeException | Error e) {
 
-            final UnreleasedHandlers registry = p.unreleased;
+            final UnreleasedHandlers registry = params.unreleased;
             if (registry == null) {
-                p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
+                params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
             } else {
-                registry.add(new UnreleasedHandler(
-                        handler, registry, () -> p.budgets.owner().release(Resource.FACTORY_TASKS, 1)));
+                registerUnreleasedHandler(
+                        registry, handler, () -> params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1));
             }
         }
+    }
+
+    private static void registerUnreleasedHandler(
+            final UnreleasedHandlers registry, final PreparedHandler handler, final Runnable released) {
+        registry.add(new UnreleasedHandler(handler, registry, released));
     }
 
     private void submit(final Command command) {
         commands.add(command);
         wake();
-        if (stopped) {
+        if (stopped.get()) {
             abandonRemaining();
         }
     }
@@ -695,52 +755,48 @@ final class ConnectionEngine {
     }
 
     private void wake() {
-        openedPassage.wakeup();
+        Objects.requireNonNull(openedPassage.get()).wakeup();
     }
 
-    private void failPreparation(final PreparationStage at, final Throwable cause) {
+    private void failPreparation(final PreparationStage failedStage, final Throwable cause) {
         if (preparation.finish()) {
             dropEarlyRequests(true);
             confirmAttempt();
             releasePreparingSlot();
-            final PreparationFailure failure = new PreparationFailure(p.remoteAddress, at, cause);
+            final PreparationFailure failure = new PreparationFailure(params.peerAddress(), failedStage, cause);
             notifyFailed(failure);
         }
     }
 
     private void confirmAttempt() {
-        if (p.attempt != null) {
-            p.attempt.confirm();
-        }
+        params.confirmAttempt();
     }
 
     private void completeReleased() {
-        final java.util.concurrent.CompletableFuture<Void> released = p.released;
-        if (released == null || releasedNotified) {
+        if (releasedNotified) {
             return;
         }
-        releasedNotified = true;
-        StageCompletion.complete(p.appExecutor, () -> released.complete(null), p.releasedFallbackNanos);
+        releasedNotified = params.completeReleased();
     }
 
     private void notifyReady(final Loop loop) {
         try {
-            p.appExecutor.execute(() -> p.observer.ready(facade));
+            params.executeApplication(() -> params.notifyReady(facade));
         } catch (RuntimeException | Error e) {
-            if (p.role == ConnectionParams.Role.CLIENT) {
+            if (params.role() == ConnectionParams.Role.CLIENT) {
 
                 loop.abandon();
-                p.observer.rejected(new PreparationFailure(p.remoteAddress, stage, e));
+                params.notifyRejected(new PreparationFailure(params.peerAddress(), stage, e));
             }
         }
     }
 
     private void notifyFailed(final PreparationFailure failure) {
         try {
-            p.appExecutor.execute(() -> p.observer.failed(failure));
+            params.executeApplication(() -> params.notifyFailed(failure));
         } catch (RuntimeException | Error e) {
             failure.cause().addSuppressed(e);
-            p.observer.rejected(failure);
+            params.notifyRejected(failure);
         }
     }
 
@@ -751,25 +807,24 @@ final class ConnectionEngine {
     }
 
     private void publishReady(final Loop loop, final @Nullable RequestHandler handler) {
-        activeHandler = handler;
-        handlerPrepared = true;
+        activeHandler.set(handler);
+        handlerPrepared.set(true);
         confirmAttempt();
         releasePreparingSlot();
         completeReleased();
         notifyReady(loop);
-        Event early;
-        while ((early = earlyRequests.poll()) != null) {
-            p.budgets.release(Resource.PREPARATION_BYTES, earlyCost(early));
+        for (Event early = earlyRequests.poll(); early != null; early = earlyRequests.poll()) {
+            params.budgets().release(Resource.PREPARATION_BYTES, earlyCost(early));
             onRequestReceived(loop, early);
         }
     }
 
     private static long earlyCost(final Event event) {
-        return (long) event.body().length + event.extensions().length + EARLY_REQUEST_OVERHEAD;
+        return (long) event.body().length + event.extensions().length + EARLY_OVERHEAD;
     }
 
     private boolean holdEarlyRequest(final Event event) {
-        if (!preparation.isPreparing() || !p.budgets.tryReserve(Resource.PREPARATION_BYTES, earlyCost(event))) {
+        if (!preparation.isPreparing() || !params.budgets().tryReserve(Resource.PREPARATION_BYTES, earlyCost(event))) {
             return false;
         }
         earlyRequests.add(event);
@@ -778,12 +833,11 @@ final class ConnectionEngine {
 
     private void dropEarlyRequests(final boolean refuse) {
         final Endpoint endpoint = loopEndpoint;
-        Event early;
-        while ((early = earlyRequests.poll()) != null) {
+        for (Event early = earlyRequests.poll(); early != null; early = earlyRequests.poll()) {
             if (refuse && endpoint != null) {
                 endpoint.refuseRequest(early.streamId());
             }
-            p.budgets.release(Resource.PREPARATION_BYTES, earlyCost(early));
+            params.budgets().release(Resource.PREPARATION_BYTES, earlyCost(early));
         }
     }
 
@@ -792,23 +846,23 @@ final class ConnectionEngine {
 
             return;
         }
-        final ConnectionHandlerFactory factory = p.factory;
+        final ConnectionHandlerFactory factory = params.factory;
         if (factory == null) {
-            activate(loop, p.handler);
+            activate(loop, params.handler);
             return;
         }
         stage = PreparationStage.HANDLER_FACTORY;
-        if (!p.budgets.owner().tryReserve(Resource.FACTORY_TASKS, 1)) {
+        if (!params.budgets().tryReserveOwner(Resource.FACTORY_TASKS, 1)) {
             failPreparation(PreparationStage.HANDLER_FACTORY, new ResourceExhaustedException(Resource.FACTORY_TASKS));
-            loop.endpoint.close(ErrorCode.INTERNAL_ERROR);
+            loop.endpoint().close(ErrorCode.INTERNAL_ERROR);
             return;
         }
         try {
-            p.executor.execute(() -> runFactory(factory));
+            params.executeConnection(() -> runFactory(factory));
         } catch (RuntimeException | Error e) {
-            p.budgets.owner().release(Resource.FACTORY_TASKS, 1);
+            params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
             failPreparation(PreparationStage.HANDLER_FACTORY, e);
-            loop.endpoint.close(ErrorCode.INTERNAL_ERROR);
+            loop.endpoint().close(ErrorCode.INTERNAL_ERROR);
         }
     }
 
@@ -824,7 +878,10 @@ final class ConnectionEngine {
     }
 
     private void runAuthentication(
-            final long id, final Credentials credentials, final CredentialVerifier verifier, final long retained) {
+            final long authenticationId,
+            final Credentials credentials,
+            final CredentialVerifier verifier,
+            final long retained) {
         AuthenticationResult result = null;
         Throwable failure = null;
         try {
@@ -832,50 +889,52 @@ final class ConnectionEngine {
         } catch (Throwable t) {
             failure = t;
         } finally {
-            p.budgets.owner().release(Resource.AUTHENTICATION_TASKS, 1);
-            p.budgets.release(Resource.PREPARATION_BYTES, retained);
+            params.budgets().releaseOwner(Resource.AUTHENTICATION_TASKS, 1);
+            params.budgets().release(Resource.PREPARATION_BYTES, retained);
         }
-        submit(new AuthenticationCompleteCommand(id, result, failure));
+        submit(new AuthenticationCompleteCommand(authenticationId, result, failure));
     }
 
     private void onRequestReceived(final Loop loop, final Event event) {
         final long streamId = event.streamId();
         final byte[] body = event.body();
         final byte[] wireExtensions = event.extensions();
-        if (!handlerPrepared) {
+        if (!handlerPrepared.get()) {
 
             if (!holdEarlyRequest(event)) {
-                loop.endpoint.refuseRequest(streamId);
+                loop.endpoint().refuseRequest(streamId);
             }
             return;
         }
-        final RequestHandler handler = activeHandler;
+        final RequestHandler handler = activeHandler.get();
         if (handler == null) {
 
-            loop.endpoint.respond(streamId, Status.UNIMPLEMENTED, EMPTY);
+            loop.endpoint().respond(streamId, Status.UNIMPLEMENTED, EMPTY);
             return;
         }
         final long bytes = (long) body.length + wireExtensions.length;
         if (!reserveIncoming(bytes)) {
 
-            loop.endpoint.refuseRequest(streamId);
+            loop.endpoint().refuseRequest(streamId);
             return;
         }
         final ResultCompletion<RequestEnd> ended = new ResultCompletion<>(
-                p.executor, p.budgets.observationBudget(), p.budgets.owner().observationBudget());
+                params.executor,
+                params.budgets().observationBudget(),
+                params.budgets().ownerObservationBudget());
         final IncomingState state = new IncomingState(streamId, bytes, ended);
         final IncomingRequest request = new IncomingRequest(
                 this, facade, state, event.type(), Extensions.fromWire(wireExtensions), body, ended);
         incoming.put(streamId, request);
         try {
-            p.executor.execute(() -> runHandler(request, handler));
+            params.executeConnection(() -> runHandler(request, handler));
         } catch (RuntimeException | Error e) {
 
             incoming.remove(streamId);
             state.handlerSettled();
             returnIncoming(state);
-            p.budgets.release(Resource.HANDLER_TASKS, 1);
-            loop.endpoint.refuseRequest(streamId);
+            params.budgets().release(Resource.HANDLER_TASKS, 1);
+            loop.endpoint().refuseRequest(streamId);
         }
     }
 
@@ -883,7 +942,7 @@ final class ConnectionEngine {
         if (earlyRequests.removeIf(early -> {
             final boolean same = early.streamId() == event.streamId();
             if (same) {
-                p.budgets.release(Resource.PREPARATION_BYTES, earlyCost(early));
+                params.budgets().release(Resource.PREPARATION_BYTES, earlyCost(early));
             }
             return same;
         })) {
@@ -897,16 +956,16 @@ final class ConnectionEngine {
     }
 
     private boolean reserveIncoming(final long bytes) {
-        if (!p.budgets.tryReserve(Resource.INCOMING_REQUESTS, 1)) {
+        if (!params.budgets().tryReserve(Resource.INCOMING_REQUESTS, 1)) {
             return false;
         }
-        if (!p.budgets.tryReserve(Resource.INCOMING_BYTES, bytes)) {
-            p.budgets.release(Resource.INCOMING_REQUESTS, 1);
+        if (!params.budgets().tryReserve(Resource.INCOMING_BYTES, bytes)) {
+            params.budgets().release(Resource.INCOMING_REQUESTS, 1);
             return false;
         }
-        if (!p.budgets.tryReserve(Resource.HANDLER_TASKS, 1)) {
-            p.budgets.release(Resource.INCOMING_BYTES, bytes);
-            p.budgets.release(Resource.INCOMING_REQUESTS, 1);
+        if (!params.budgets().tryReserve(Resource.HANDLER_TASKS, 1)) {
+            params.budgets().release(Resource.INCOMING_BYTES, bytes);
+            params.budgets().release(Resource.INCOMING_REQUESTS, 1);
             return false;
         }
         return true;
@@ -914,26 +973,26 @@ final class ConnectionEngine {
 
     private void returnIncoming(final IncomingState state) {
         if (state.claimCountReturn()) {
-            p.budgets.release(Resource.INCOMING_REQUESTS, 1);
+            params.budgets().release(Resource.INCOMING_REQUESTS, 1);
         }
         returnIncomingBytes(state);
     }
 
     private void returnIncomingBytes(final IncomingState state) {
         if (state.claimBytesReturn()) {
-            p.budgets.release(Resource.INCOMING_BYTES, state.reservedBytes);
+            params.budgets().release(Resource.INCOMING_BYTES, state.reservedBytes);
         }
     }
 
     private void finishIncoming(final IncomingState state, final RequestEnd end) {
         incoming.remove(state.streamId);
         returnIncoming(state);
-        state.ended.complete(end);
+        state.finish(end);
     }
 
     private void runHandler(final IncomingRequest request, final RequestHandler handler) {
         try {
-            if (request.ended().isDone() || stopped) {
+            if (request.ended().isDone() || stopped.get()) {
                 return;
             }
             handler.handle(request);
@@ -944,29 +1003,37 @@ final class ConnectionEngine {
         } finally {
             request.state().handlerSettled();
             returnIncomingBytes(request.state());
-            p.budgets.release(Resource.HANDLER_TASKS, 1);
+            params.budgets().release(Resource.HANDLER_TASKS, 1);
         }
     }
 
-    @SuppressWarnings({"PMD.LOG-001", "PMD.LOG-002"})
+    @SuppressWarnings("EmptyCatch")
     @PolicyException(
-            rule = "PMD.LOG-001",
-            reason = "고정 WARNING 형식으로 요청 유형만 남기고 민감 값을 기록하지 않는다.",
-            approvedBy = "Codex independent review",
+            rule = "EmptyCatch",
+            reason = "Logging is best effort and must not replace the original handler failure.",
+            approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LOG-002",
-            reason = "정제된 Throwable로 스택과 중첩 cause만 보존하고 메시지는 제외한다.",
-            approvedBy = "Codex independent review",
-            reviewBy = "2027-02-23")
-    private void diagnoseHandlerFailure(final IncomingRequest request, final Throwable failure) {
+    private static void diagnoseHandlerFailure(final IncomingRequest request, final Throwable failure) {
         try {
-            LOGGER.log(Level.WARNING, "받은 요청 핸들러가 예외를 던졌다(type=" + request.type() + ")", sanitizedFailure(failure));
+            if (LOGGER.isLoggable(Level.WARNING)) {
+                LOGGER.log(Level.WARNING, "받은 요청 핸들러가 예외를 던졌다(type=" + request.type() + ")", sanitizedFailure(failure));
+            }
         } catch (RuntimeException ignored) {
 
         }
     }
 
+    @SuppressWarnings({"PMD.LooseCoupling", "PMD.AvoidInstantiatingObjectsInLoops"})
+    @PolicyException(
+            rule = "PMD.LooseCoupling",
+            reason = "The cycle detector needs identity-map semantics while traversing Throwable causes.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidInstantiatingObjectsInLoops",
+            reason = "Each Throwable cause needs an independent sanitized copy to preserve the cause chain.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static Throwable sanitizedFailure(final Throwable failure) {
         final Throwable copy = new Throwable(failure.getClass().getName());
         copy.setStackTrace(failure.getStackTrace());
@@ -985,14 +1052,11 @@ final class ConnectionEngine {
         return copy;
     }
 
-    @SuppressFBWarnings(
-            value = "AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD",
-            justification =
-                    "Only the connection-owner thread opens and publishes the passage; external callers use wakeup() to interrupt selection.")
+    @SuppressWarnings("PMD.CloseResource")
     @PolicyException(
-            rule = "AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD",
+            rule = "PMD.CloseResource",
             reason =
-                    "Only the connection-owner thread opens and publishes the passage; external callers use wakeup() to interrupt selection.",
+                    "The passage is stored for cross-thread cancellation and is closed by teardown after the owner loop ends.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     private void run() {
@@ -1000,7 +1064,7 @@ final class ConnectionEngine {
         Loop loop = null;
         try {
             final Passage passage = open();
-            openedPassage = passage;
+            openedPassage.set(passage);
             loop = new Loop(passage);
             loop.drive();
         } catch (IOException e) {
@@ -1019,39 +1083,25 @@ final class ConnectionEngine {
     }
 
     private Passage open() throws IOException {
-        final long remaining = p.preparationDeadlineAtNanos - p.nanoClock.getAsLong();
-        final Passage passage = p.opener.open(remaining);
+        final long remaining = params.prepDeadlineAt - params.nanoTime();
+        final Passage passage = params.openPassage(remaining);
         stage = passage instanceof TlsPassage ? PreparationStage.SECURITY : PreparationStage.HELLO;
 
-        return PassageWrapping.wrap(
-                p.passageWrapper,
-                p.role == ConnectionParams.Role.CLIENT ? PassageWrapping.Side.CLIENT : PassageWrapping.Side.SERVER,
-                passage);
+        return params.wrapPassage(passage);
     }
 
     private void failedToOpen(final Throwable original) {
 
-        final Throwable cause =
-                p.attempt != null && p.attempt.cancelRequested() ? new ConnectionAttemptCancelledException() : original;
+        final Throwable cause = params.attemptWasCancelled() ? new ConnectionAttemptCancelledException() : original;
         failPreparation(stage, cause);
         finalNotice = CloseNotice.disconnected(cause);
     }
 
-    @SuppressFBWarnings(
-            value = "AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD",
-            justification =
-                    "Passage.close runs on the connection-owner thread; cross-thread callers use only the documented selector wakeup operation.")
-    @PolicyException(
-            rule = "AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD",
-            reason =
-                    "Passage.close runs on the connection-owner thread; cross-thread callers use only the documented selector wakeup operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void teardown(final @Nullable Throwable fatal) {
         try {
-            openedPassage.close();
+            Objects.requireNonNull(openedPassage.get()).close();
         } finally {
-            stopped = true;
+            stopped.set(true);
             try {
                 abandonRemaining();
                 failLeftovers();
@@ -1059,8 +1109,8 @@ final class ConnectionEngine {
             } finally {
                 releaseSlots();
                 completeReleased();
-                closed.complete(finalNotice);
-                p.terminated.run();
+                closedResult.complete(finalNotice);
+                params.terminate();
             }
         }
     }
@@ -1073,7 +1123,7 @@ final class ConnectionEngine {
     }
 
     private final class Loop {
-        final Endpoint endpoint;
+        private final Endpoint coreEndpoint;
         final Passage passage;
         final long origin;
         long lastElapsed;
@@ -1191,10 +1241,24 @@ final class ConnectionEngine {
 
         Loop(final Passage passage) {
             this.passage = passage;
-            this.origin = p.nanoClock.getAsLong();
-            this.endpoint =
-                    p.role == ConnectionParams.Role.CLIENT ? Endpoint.client(p.config) : Endpoint.server(p.config);
-            loopEndpoint = this.endpoint;
+            this.origin = params.nanoTime();
+            this.coreEndpoint = params.role() == ConnectionParams.Role.CLIENT
+                    ? Endpoint.client(params.config)
+                    : Endpoint.server(params.config);
+            loopEndpoint = this.coreEndpoint;
+        }
+
+        void cancelAttempt() {
+            if (preparation.isPreparing()) {
+                final ConnectionAttemptCancelledException cancelled = new ConnectionAttemptCancelledException();
+                endCause = cancelled;
+                failPreparation(stage, cancelled);
+                coreEndpoint.disconnect();
+            }
+        }
+
+        Endpoint endpoint() {
+            return coreEndpoint;
         }
 
         void drive() {
@@ -1213,8 +1277,8 @@ final class ConnectionEngine {
             }
             advanceClock();
             runCommands();
-            if (abortRequested) {
-                endpoint.disconnect();
+            if (abortRequested.get()) {
+                coreEndpoint.disconnect();
                 finished = true;
             }
             checkPreparation();
@@ -1229,9 +1293,9 @@ final class ConnectionEngine {
         }
 
         void advanceClock() {
-            final long elapsed = Math.max(lastElapsed, p.nanoClock.getAsLong() - origin);
+            final long elapsed = Math.max(lastElapsed, params.nanoTime() - origin);
             lastElapsed = elapsed;
-            endpoint.advanceTo(elapsed);
+            coreEndpoint.advanceTo(elapsed);
         }
 
         private void runCommands() {
@@ -1245,7 +1309,7 @@ final class ConnectionEngine {
         private void receive() throws IOException {
             final boolean pendingInput = inputPos < input.length;
             final boolean readEnabled = !pendingInput && !backlogged();
-            final boolean wantWrite = writing != null || endpoint.nextOutput() != null || passage.pendingOutput();
+            final boolean wantWrite = writing != null || coreEndpoint.nextOutput() != null || passage.pendingOutput();
 
             final Inbound inbound =
                     passage.await(pendingInput && !inputStalled ? 0 : waitLimitMs(), readEnabled, wantWrite);
@@ -1264,19 +1328,19 @@ final class ConnectionEngine {
         }
 
         private boolean backlogged() {
-            return endpoint.pendingOutputBytes()
+            return coreEndpoint.pendingOutputBytes()
                     > WriteQueueLimit.of(
-                            endpoint.peerMaxFrameSize(),
-                            endpoint.peerMaxConcurrentStreams(),
-                            endpoint.ownMaxConcurrentStreams(),
-                            p.writeQueueBytes);
+                            coreEndpoint.peerMaxFrameSize(),
+                            coreEndpoint.peerMaxConcurrentStreams(),
+                            coreEndpoint.ownMaxConcurrentStreams(),
+                            params.writeQueueBytes);
         }
 
         private void processInput() throws IOException {
             inputStalled = false;
             while (inputPos < input.length && !transportGone && !abandoned) {
-                final ReceiveProgress progress = endpoint.receiveBounded(
-                        input, inputPos, input.length - inputPos, MAX_UNITS_PER_STEP, collectionSpace);
+                final ReceiveProgress progress = coreEndpoint.receiveBounded(
+                        input, inputPos, input.length - inputPos, MAX_STEP_UNITS, collectionSpace);
                 inputPos += progress.consumed();
                 collectEvents();
                 if (closedSeen) {
@@ -1300,15 +1364,15 @@ final class ConnectionEngine {
 
         private long waitLimitMs() {
             long limitNanos = Long.MAX_VALUE;
-            final java.util.OptionalLong next = endpoint.nextDeadlineNanos();
+            final OptionalLong next = coreEndpoint.nextDeadlineNanos();
             if (next.isPresent()) {
-                limitNanos = next.getAsLong() - (p.nanoClock.getAsLong() - origin);
+                limitNanos = next.getAsLong() - (params.nanoTime() - origin);
             }
             if (preparation.isPreparing()) {
-                limitNanos = Math.min(limitNanos, p.preparationDeadlineAtNanos - p.nanoClock.getAsLong());
+                limitNanos = Math.min(limitNanos, params.prepDeadlineAt - params.nanoTime());
             }
             if (closedSeen) {
-                limitNanos = Math.min(limitNanos, finishDeadline - p.nanoClock.getAsLong());
+                limitNanos = Math.min(limitNanos, finishDeadline - params.nanoTime());
             }
             if (limitNanos == Long.MAX_VALUE) {
                 return -1;
@@ -1320,10 +1384,16 @@ final class ConnectionEngine {
             return Math.min(millis, Integer.MAX_VALUE);
         }
 
+        @SuppressWarnings("PMD.NullAssignment")
+        @PolicyException(
+                rule = "PMD.NullAssignment",
+                reason = "Clearing completed output releases its payload buffer from this loop.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private boolean writeOutputs() throws IOException {
             boolean progressed = false;
             for (; ; ) {
-                final EndpointOutput output = endpoint.nextOutput();
+                final EndpointOutput output = coreEndpoint.nextOutput();
                 if (output == null) {
                     writing = null;
 
@@ -1338,7 +1408,7 @@ final class ConnectionEngine {
                 final int remaining = writingBytes.length - writingOffset;
                 final int count = passage.writeBytes(writingBytes, writingOffset, remaining);
                 if (count > 0) {
-                    endpoint.outputProgress(output.id(), count);
+                    coreEndpoint.outputProgress(output.id(), count);
                     writingOffset += count;
                     progressed = true;
                     if (writingOffset == writingBytes.length) {
@@ -1354,7 +1424,7 @@ final class ConnectionEngine {
 
         private void collectEvents() {
             for (; ; ) {
-                final List<Event> batch = endpoint.drainEvents(1024);
+                final List<Event> batch = coreEndpoint.drainEvents(1024);
                 if (batch.isEmpty()) {
                     return;
                 }
@@ -1366,7 +1436,7 @@ final class ConnectionEngine {
 
         void abandon() {
             abandoned = true;
-            endpoint.disconnect();
+            coreEndpoint.disconnect();
             finished = true;
         }
 
@@ -1393,8 +1463,6 @@ final class ConnectionEngine {
                 case CLOSED:
                     onClosed(event);
                     break;
-                default:
-                    throw new IllegalStateException("처리하지 않는 사건 종류: " + event.kind());
             }
         }
 
@@ -1417,44 +1485,44 @@ final class ConnectionEngine {
         private void onClientAuthenticated(final Event event) {
             facade.announcedCredentialLifetime(event.credentialLifetime());
             final Object principal = principalOf();
-            facade.authenticated(new AuthenticatedPeer(principal, p.remoteAddress));
-            activate(this, p.handler);
+            facade.authenticated(new AuthenticatedPeer(principal, params.peerAddress()));
+            activate(this, params.handler);
         }
 
         private Object principalOf() {
             return passage instanceof TlsPassage
-                    ? ((TlsPassage) passage).peerPrincipalOr(p.remoteAddress)
-                    : p.remoteAddress;
+                    ? ((TlsPassage) passage).peerPrincipalOr(params.peerAddress())
+                    : params.peerAddress();
         }
 
         private void onAuthenticationRequired(final Event event) {
             stage = PreparationStage.AUTHENTICATION;
-            final CredentialVerifier verifier = Objects.requireNonNull(p.verifier);
-            final long id = event.authenticationId();
+            final CredentialVerifier verifier = Objects.requireNonNull(params.verifier);
+            final long authenticationId = event.authenticationId();
 
             final long retained = (long) event.authenticationMechanism().get().length() + event.body().length;
-            if (!p.budgets.tryReserve(Resource.PREPARATION_BYTES, retained)) {
-                rejectAuthentication(id, new ResourceExhaustedException(Resource.PREPARATION_BYTES));
+            if (!params.budgets().tryReserve(Resource.PREPARATION_BYTES, retained)) {
+                rejectAuthentication(authenticationId, new ResourceExhaustedException(Resource.PREPARATION_BYTES));
                 return;
             }
             final Credentials credentials =
                     Credentials.of(event.authenticationMechanism().get(), event.body());
-            if (!p.budgets.owner().tryReserve(Resource.AUTHENTICATION_TASKS, 1)) {
-                p.budgets.release(Resource.PREPARATION_BYTES, retained);
-                rejectAuthentication(id, new ResourceExhaustedException(Resource.AUTHENTICATION_TASKS));
+            if (!params.budgets().tryReserveOwner(Resource.AUTHENTICATION_TASKS, 1)) {
+                params.budgets().release(Resource.PREPARATION_BYTES, retained);
+                rejectAuthentication(authenticationId, new ResourceExhaustedException(Resource.AUTHENTICATION_TASKS));
                 return;
             }
             try {
-                p.executor.execute(() -> runAuthentication(id, credentials, verifier, retained));
+                params.executeConnection(() -> runAuthentication(authenticationId, credentials, verifier, retained));
             } catch (RuntimeException | Error e) {
-                p.budgets.owner().release(Resource.AUTHENTICATION_TASKS, 1);
-                p.budgets.release(Resource.PREPARATION_BYTES, retained);
-                rejectAuthentication(id, e);
+                params.budgets().releaseOwner(Resource.AUTHENTICATION_TASKS, 1);
+                params.budgets().release(Resource.PREPARATION_BYTES, retained);
+                rejectAuthentication(authenticationId, e);
             }
         }
 
-        private void rejectAuthentication(final long id, final Throwable cause) {
-            endpoint.completeAuthentication(id, AuthDecision.TRANSIENT_FAILURE);
+        private void rejectAuthentication(final long authenticationId, final Throwable cause) {
+            coreEndpoint.completeAuthentication(authenticationId, AuthDecision.TRANSIENT_FAILURE);
             failPreparation(PreparationStage.AUTHENTICATION, cause);
         }
 
@@ -1463,11 +1531,12 @@ final class ConnectionEngine {
             final Throwable cause = ioFailure != null ? ioFailure : endCause;
             final CloseNotice notice = notice(reason, cause);
             finalNotice = notice;
-            finishDeadline = Saturating.add(p.nanoClock.getAsLong(), p.closeFinishNanos);
+            finishDeadline = Saturating.add(params.nanoTime(), params.closeFinishNanos);
             closedSeen = true;
             if (preparation.isPreparing()) {
-                final PreparationStage at = isAuthenticationEnd(reason) ? PreparationStage.AUTHENTICATION : stage;
-                failPreparation(at, cause != null ? cause : new ConnectionEndedException(notice));
+                final PreparationStage failedStage =
+                        isAuthenticationEnd(reason) ? PreparationStage.AUTHENTICATION : stage;
+                failPreparation(failedStage, cause != null ? cause : new ConnectionEndedException(notice));
             }
             if (transportGone || reason.kind() == CloseReason.Kind.DISCONNECTED) {
                 finished = true;
@@ -1475,12 +1544,10 @@ final class ConnectionEngine {
         }
 
         private boolean isAuthenticationEnd(final CloseReason reason) {
-            if (reason.errorCode() == ErrorCode.UNAUTHENTICATED) {
-                return true;
-            }
-            return p.role == ConnectionParams.Role.CLIENT
-                    && reason.errorCode() == ErrorCode.INTERNAL_ERROR
-                    && peerSent(reason);
+            return reason.errorCode() == ErrorCode.UNAUTHENTICATED
+                    || (params.role() == ConnectionParams.Role.CLIENT
+                            && reason.errorCode() == ErrorCode.INTERNAL_ERROR
+                            && peerSent(reason));
         }
 
         private CloseNotice notice(final CloseReason reason, final @Nullable Throwable cause) {
@@ -1511,7 +1578,7 @@ final class ConnectionEngine {
             if (ioFailure == null) {
                 ioFailure = cause;
             }
-            endpoint.disconnect();
+            coreEndpoint.disconnect();
         }
 
         private void checkPreparation() {
@@ -1523,11 +1590,11 @@ final class ConnectionEngine {
                 stage = PreparationStage.HELLO;
             }
 
-            if (p.nanoClock.getAsLong() - p.preparationDeadlineAtNanos >= 0) {
+            if (params.nanoTime() - params.prepDeadlineAt >= 0) {
                 final PreparationDeadlineExceededException deadline = new PreparationDeadlineExceededException();
                 endCause = deadline;
                 failPreparation(stage, deadline);
-                endpoint.disconnect();
+                coreEndpoint.disconnect();
             }
         }
 
@@ -1535,11 +1602,11 @@ final class ConnectionEngine {
             if (!closedSeen || finished) {
                 return;
             }
-            if (p.nanoClock.getAsLong() - finishDeadline >= 0) {
+            if (params.nanoTime() - finishDeadline >= 0) {
                 finished = true;
                 return;
             }
-            if (!outputShutdown && writing == null && endpoint.nextOutput() == null && !passage.pendingOutput()) {
+            if (!outputShutdown && writing == null && coreEndpoint.nextOutput() == null && !passage.pendingOutput()) {
                 outputShutdown = true;
                 passage.shutdownOutput();
             }
@@ -1548,7 +1615,7 @@ final class ConnectionEngine {
         void abort(final Throwable original) {
             endCause = original;
             try {
-                endpoint.disconnect();
+                coreEndpoint.disconnect();
                 collectEvents();
             } catch (RuntimeException e) {
                 original.addSuppressed(e);
@@ -1594,6 +1661,12 @@ final class ConnectionEngine {
                 reviewBy = "2027-02-23")
         boolean reserved;
 
+        @SuppressWarnings("PMD.ArrayIsStoredDirectly")
+        @PolicyException(
+                rule = "PMD.ArrayIsStoredDirectly",
+                reason = "Request and Extensions produce private copies before this entry takes ownership.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         OutgoingEntry(
                 final ResultCompletion<RequestResult> result,
                 final int type,
@@ -1609,6 +1682,10 @@ final class ConnectionEngine {
             this.deadlineAtNanos = deadlineAtNanos;
         }
 
+        boolean isDone() {
+            return result.isDone();
+        }
+
         void finish(final int status, final Certainty certainty, final byte[] body) {
             finish(status, certainty, body, NO_STREAM);
         }
@@ -1617,7 +1694,7 @@ final class ConnectionEngine {
             releaseBody();
             if (heldStreamId != NO_STREAM && reserved) {
                 reserved = false;
-                p.budgets.release(Resource.OUTGOING_REQUESTS, 1);
+                params.budgets().release(Resource.OUTGOING_REQUESTS, 1);
                 holdBytes(heldStreamId, Resource.OUTGOING_BYTES, bytes);
             } else {
                 returnReservation();

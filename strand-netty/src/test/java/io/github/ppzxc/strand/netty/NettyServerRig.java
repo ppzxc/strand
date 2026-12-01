@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
@@ -15,13 +17,13 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.channels.ServerSocketChannel;
-import java.nio.channels.SocketChannel;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -30,10 +32,20 @@ import org.jspecify.annotations.Nullable;
 final class NettyServerRig implements AutoCloseable {
     private static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);
 
+    private enum IgnoredPreparationObserver implements ConnectionParams.PreparationObserver {
+        INSTANCE;
+
+        @Override
+        public void ready(final NettyStrandConnection value) {}
+
+        @Override
+        public void failed(final PreparationFailure failure) {}
+    }
+
     final AppFixture fixture = AppFixture.plain();
     final AtomicLong clock = new AtomicLong(TimeUnit.SECONDS.toNanos(1_000));
     final NettyRig.LimitedChannel channel;
-    final EventLoop loop = fixture.group.next();
+    final EventLoop loop = fixture.nextEventLoop();
     final PeerLink peer;
     final NettyStrandConnection connection;
     final OwnerBudgets owner;
@@ -42,20 +54,27 @@ final class NettyServerRig implements AutoCloseable {
 
     private @Nullable CountDownLatch gateRelease;
 
-    NettyServerRig(final RequestHandler handler) throws Exception {
+    NettyServerRig(final RequestHandler handler)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         this(handler, null);
     }
 
+    @SuppressWarnings("PMD.LawOfDemeter")
+    @PolicyException(
+            rule = "PMD.LawOfDemeter",
+            reason = "The test rig reads the OS-assigned ephemeral port from its bound ServerSocketChannel.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     NettyServerRig(final RequestHandler handler, final @Nullable UnaryOperator<Executor> wrapExecutor)
-            throws Exception {
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final EndpointConfig config = EndpointConfig.defaults()
                 .knownTypes(Collections.singleton(AppFixture.TYPE))
                 .maxConcurrentStreams(8)
                 .ackTimeoutMs(HOUR_MS)
                 .idleIntervalMs(HOUR_MS * 24);
-        owner = new OwnerBudgets(fixture.limits);
-        final ConnectionBudgets budgets = owner.newConnection(fixture.limits);
-        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_MAX_FRAME_SIZE, null);
+        owner = new OwnerBudgets(fixture.resourceLimits);
+        final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
+        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
         if (ConnectionEngine.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
@@ -63,10 +82,10 @@ final class NettyServerRig implements AutoCloseable {
         listener.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
         final int port = ((InetSocketAddress) listener.getLocalAddress()).getPort();
         socket = new Socket(InetAddress.getLoopbackAddress(), port);
-        final SocketChannel accepted = listener.accept();
-        channel = new NettyRig.LimitedChannel(accepted);
+        channel = new NettyRig.LimitedChannel(listener.accept());
         channel.config().setTcpNoDelay(true);
-        final Executor executor = wrapExecutor == null ? fixture.executor : wrapExecutor.apply(fixture.executor);
+        final Executor appExecutor = fixture.applicationExecutor();
+        final Executor executor = wrapExecutor == null ? appExecutor : wrapExecutor.apply(appExecutor);
         final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.SERVER,
                 config,
@@ -76,18 +95,12 @@ final class NettyServerRig implements AutoCloseable {
                 executor,
                 budgets,
                 space,
-                EndpointConfig.DEFAULT_MAX_FRAME_SIZE,
+                EndpointConfig.DEFAULT_FRAME_SIZE,
                 clock.get() + TimeUnit.HOURS.toNanos(1),
                 TimeUnit.SECONDS.toNanos(5),
                 64L << 20,
                 clock::get,
-                new ConnectionParams.PreparationObserver() {
-                    @Override
-                    public void ready(NettyStrandConnection value) {}
-
-                    @Override
-                    public void failed(PreparationFailure failure) {}
-                },
+                IgnoredPreparationObserver.INSTANCE,
                 handler,
                 null,
                 credentials -> AuthenticationResult.accepted("peer"),
@@ -97,7 +110,7 @@ final class NettyServerRig implements AutoCloseable {
         connection.startServer();
         peer = new PeerLink(Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(8)), socket);
         peer.run(endpoint -> {});
-        awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
+        NettyRig.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
     }
 
     long peerRequest(final byte[] body) {
@@ -111,7 +124,7 @@ final class NettyServerRig implements AutoCloseable {
     }
 
     void writeCapacity(final long bytes) {
-        channel.capacity(bytes);
+        channel.setCapacity(bytes);
     }
 
     long stalls() {
@@ -147,8 +160,13 @@ final class NettyServerRig implements AutoCloseable {
         return connection.resourceUsage(resource).current();
     }
 
-    static void awaitTrue(final BooleanSupplier condition) throws Exception {
-        NettyRig.awaitTrue(condition);
+    long ownerUsed(final Resource resource) {
+        return owner.usage(resource).current();
+    }
+
+    CloseNotice abortAndAwaitClose() throws InterruptedException, ExecutionException, TimeoutException {
+        connection.abort();
+        return fixture.result(connection.closed());
     }
 
     @Override

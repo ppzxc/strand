@@ -1,66 +1,83 @@
 package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.Extensions;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
+import io.github.ppzxc.strand.core.internal.Status;
 import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 
+/** Represents a request delivered to an application handler. */
+@NullMarked
 public final class IncomingRequest {
     private final ConnectionEngine engine;
-    private final NioStrandConnection connection;
-    private final IncomingState state;
-    private final int type;
-    private final byte[] payload;
-    private final Extensions extensions;
-    private final ResultCompletion<RequestEnd> ended;
+    private final NioStrandConnection connectionValue;
+    private final IncomingState incomingState;
+    private final int requestType;
+    private final byte[] payloadBytes;
+    private final Extensions requestExtensions;
+    private final Result<RequestEnd> endedResult;
 
+    @SuppressWarnings("PMD.ArrayIsStoredDirectly")
+    @PolicyException(
+            rule = "PMD.ArrayIsStoredDirectly",
+            reason = "The engine transfers its decoded payload buffer, and payload() returns a defensive copy.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     IncomingRequest(
             final ConnectionEngine engine,
-            final NioStrandConnection connection,
-            final IncomingState state,
-            final int type,
-            final Extensions extensions,
-            final byte[] payload,
-            final ResultCompletion<RequestEnd> ended) {
+            final NioStrandConnection connectionValue,
+            final IncomingState incomingState,
+            final int requestType,
+            final Extensions requestExtensions,
+            final byte[] payloadBytes,
+            final ResultCompletion<RequestEnd> endedResult) {
         this.engine = engine;
-        this.connection = connection;
-        this.state = state;
-        this.type = type;
-        this.extensions = extensions;
-        this.payload = payload;
-        this.ended = ended;
+        this.connectionValue = connectionValue;
+        this.incomingState = incomingState;
+        this.requestType = requestType;
+        this.requestExtensions = requestExtensions;
+        this.payloadBytes = payloadBytes;
+        this.endedResult = endedResult.asResult();
     }
 
+    /** Returns the request type. */
     public int type() {
-        return type;
+        return requestType;
     }
 
+    /** Returns a copy of the request payload. */
     public byte[] payload() {
-        return payload.clone();
+        return payloadBytes.clone();
     }
 
+    /** Returns extensions negotiated for this request. */
     public Extensions extensions() {
-        return extensions;
+        return requestExtensions;
     }
 
+    /** Returns the connection that delivered this request. */
     public NioStrandConnection connection() {
-        return connection;
+        return connectionValue;
     }
 
+    /** Sends a response with the given status and body. */
     public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
-        if (!io.github.ppzxc.strand.core.internal.Status.isValid(status)) {
+        if (!Status.isValid(status)) {
             throw new IllegalArgumentException("status는 0~16이어야 한다: " + status);
         }
         return engine.respond(this, status, Objects.requireNonNull(body, "body"));
     }
 
+    /** Returns the completion of this request's response exchange. */
     public Result<RequestEnd> ended() {
-        return ended;
+        return endedResult;
     }
 
     IncomingState state() {
-        return state;
+        return incomingState;
     }
 }

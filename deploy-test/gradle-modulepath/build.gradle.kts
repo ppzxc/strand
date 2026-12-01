@@ -11,8 +11,8 @@ val strandVersion = providers.gradleProperty("strandVersion").get()
 
 apply(from = "../shared/repositories.gradle.kts")
 apply(from = "../shared/dependency-allowlist.gradle.kts")
-apply(from = "../../gradle/spotbugs.gradle")
-apply(from = "../../gradle/pmd.gradle")
+apply(from = "../../config/spotbugs/spotbugs.gradle")
+apply(from = "../../config/pmd/pmd.gradle")
 
 java {
   toolchain { languageVersion = JavaLanguageVersion.of(25) }
@@ -42,7 +42,7 @@ apply(from = "../shared/errorprone.gradle.kts")
 
 tasks.withType<JavaCompile>().configureEach {
   options.errorprone.argumentFiles.from(
-    layout.projectDirectory.file("../../build-logic/src/main/resources/errorprone/collection.cfg"),
+    layout.projectDirectory.file("../../config/errorprone/collection.cfg"),
   )
 }
 

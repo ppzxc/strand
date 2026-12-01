@@ -3,7 +3,9 @@ package io.github.ppzxc.strand.load;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -11,8 +13,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -24,10 +28,14 @@ final class Matrix {
         PLAINTEXT
     }
 
+    private static final String OPTION_WARMUP = "--warmup";
+    private static final String OPTION_MEASURE = "--measure";
+    private static final String OPTION_REPEATS = "--repetitions";
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<Integer> CORE_CONNECTIONS = List.of(1, 100);
     private static final List<Integer> CORE_BODIES = List.of(64, 1024);
-    private static final List<Integer> EXTENDED_CONNECTIONS = List.of(1, 100, 1000);
+    private static final List<Integer> MORE_CONNECTIONS = List.of(1, 100, 1000);
     private static final List<Integer> EXTENDED_BODIES = List.of(64, 1024, 65_536);
     private static final List<String> TRANSPORTS = List.of("nio", "netty");
 
@@ -45,50 +53,57 @@ final class Matrix {
     private Matrix(final Map<String, String> options, final PrintStream out) throws RunConfig.Invalid {
         this.extended = options.containsKey("--extended");
         this.planOnly = options.containsKey("--plan");
-        this.connections = ints(options, "--connections-list", extended ? EXTENDED_CONNECTIONS : CORE_CONNECTIONS);
+        this.connections = ints(options, "--connections-list", extended ? MORE_CONNECTIONS : CORE_CONNECTIONS);
         this.bodies = ints(options, "--bodies-list", extended ? EXTENDED_BODIES : CORE_BODIES);
-        final String t = options.get("--transports");
-        this.transports = t == null ? TRANSPORTS : List.of(t.split(",", -1));
+        final String transportList = options.get("--transports");
+        this.transports = transportList == null ? TRANSPORTS : List.of(transportList.split(",", -1));
         for (final String transport : transports) {
             if (!RunConfig.TRANSPORTS.contains(transport)
-                    && !transport.equals("netty-tcp")
-                    && !transport.equals("netty-ws")) {
+                    && !Objects.equals(transport, "netty-tcp")
+                    && !Objects.equals(transport, "netty-ws")) {
                 throw new RunConfig.Invalid("--transports 값 '" + transport + "'을(를) 지원하지 않는다");
             }
         }
-        this.warmup = options.getOrDefault("--warmup", "30s");
-        this.measure = options.getOrDefault("--measure", "60s");
-        this.repetitions = options.getOrDefault("--repetitions", "3");
+        this.warmup = options.getOrDefault(OPTION_WARMUP, "30s");
+        this.measure = options.getOrDefault(OPTION_MEASURE, "60s");
+        this.repetitions = options.getOrDefault(OPTION_REPEATS, "3");
         this.output = options.get("--output");
         this.out = out;
 
-        RunConfig.parse(List.of("--warmup", warmup, "--measure", measure, "--repetitions", repetitions));
+        RunConfig.parse(List.of(OPTION_WARMUP, warmup, OPTION_MEASURE, measure, OPTION_REPEATS, repetitions));
     }
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The options map is local to single-threaded command-line parsing.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static Matrix parse(final List<String> args, final PrintStream out) throws RunConfig.Invalid {
-        final var known = Set.of(
+        final Set<String> known = Set.of(
                 "--connections-list",
                 "--bodies-list",
                 "--transports",
                 "--extended",
                 "--plan",
-                "--warmup",
-                "--measure",
-                "--repetitions",
+                OPTION_WARMUP,
+                OPTION_MEASURE,
+                OPTION_REPEATS,
                 "--output");
-        final var flags = Set.of("--extended", "--plan");
+        final Set<String> flags = Set.of("--extended", "--plan");
         final Map<String, String> options = new HashMap<>();
-        for (int i = 0; i < args.size(); i++) {
-            final String name = args.get(i);
+        final Iterator<String> arguments = args.iterator();
+        while (arguments.hasNext()) {
+            final String name = arguments.next();
             if (!known.contains(name)) {
                 throw new RunConfig.Invalid("모르는 옵션 " + name);
             }
             if (flags.contains(name)) {
                 options.put(name, "true");
-            } else if (i + 1 >= args.size()) {
-                throw new RunConfig.Invalid(name + " 값이 없다");
+            } else if (arguments.hasNext()) {
+                options.put(name, arguments.next());
             } else {
-                options.put(name, args.get(++i));
+                throw new RunConfig.Invalid(name + " 값이 없다");
             }
         }
         return new Matrix(options, out);
@@ -98,22 +113,25 @@ final class Matrix {
             final Map<String, String> options, final String name, final List<Integer> fallback)
             throws RunConfig.Invalid {
         final String raw = options.get(name);
+        final List<Integer> values;
         if (raw == null) {
-            return fallback;
-        }
-        final List<Integer> values = new ArrayList<>();
-        for (final String part : raw.split(",", -1)) {
-            try {
-                final int value = Integer.parseInt(part.trim());
-                if (value <= 0) {
-                    throw new RunConfig.Invalid(name + "의 값은 1 이상이어야 한다: " + raw);
+            values = fallback;
+        } else {
+            final List<Integer> parsed = new ArrayList<>();
+            for (final String part : raw.split(",", -1)) {
+                try {
+                    final int value = Integer.parseInt(part.trim());
+                    if (value <= 0) {
+                        throw new RunConfig.Invalid(name + "의 값은 1 이상이어야 한다: " + raw);
+                    }
+                    parsed.add(value);
+                } catch (NumberFormatException e) {
+                    throw new RunConfig.Invalid(name + "은(는) 쉼표로 구분한 정수여야 한다: " + raw, e);
                 }
-                values.add(value);
-            } catch (NumberFormatException e) {
-                throw new RunConfig.Invalid(name + "은(는) 쉼표로 구분한 정수여야 한다: " + raw, e);
             }
+            values = List.copyOf(parsed);
         }
-        return List.copyOf(values);
+        return values;
     }
 
     private record Cell(String transport, Security security, int connections, int bodyBytes) {
@@ -140,7 +158,7 @@ final class Matrix {
 
     void run() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final List<Cell> cells = cells();
-        final var result = new JsonObject();
+        final JsonObject result = new JsonObject();
         result.addProperty("schemaVersion", 1);
         result.addProperty("kind", "matrix");
         final JsonObject metadata = Orchestrator.environmentMetadata();
@@ -150,7 +168,7 @@ final class Matrix {
         metadata.addProperty("repetitions", Integer.parseInt(repetitions));
         result.add("metadata", metadata);
 
-        final var cellArray = new JsonArray();
+        final JsonArray cellArray = new JsonArray();
         if (planOnly) {
             result.addProperty("status", "PLAN");
             for (final Cell cell : cells) {
@@ -189,7 +207,7 @@ final class Matrix {
     }
 
     private static JsonObject cellHeader(final Cell cell) {
-        final var json = new JsonObject();
+        final JsonObject json = new JsonObject();
         json.addProperty("transport", cell.transport());
         json.addProperty("tls", cell.tls());
         json.addProperty("connections", cell.connections());
@@ -206,11 +224,11 @@ final class Matrix {
                 String.valueOf(cell.connections()),
                 "--body-bytes",
                 String.valueOf(cell.bodyBytes()),
-                "--warmup",
+                OPTION_WARMUP,
                 warmup,
-                "--measure",
+                OPTION_MEASURE,
                 measure,
-                "--repetitions",
+                OPTION_REPEATS,
                 repetitions));
         if (cell.transport().startsWith("netty-")) {
 
@@ -218,7 +236,7 @@ final class Matrix {
                     "--loadgen-transport",
                     "netty",
                     "--binding",
-                    cell.transport().equals("netty-ws") ? "websocket" : "tcp"));
+                    Objects.equals(cell.transport(), "netty-ws") ? "websocket" : "tcp"));
         }
         if (!cell.tls()) {
             base.add("--plaintext");
@@ -229,7 +247,7 @@ final class Matrix {
                 .get("median")
                 .getAsDouble();
 
-        final var open = new JsonObject();
+        final JsonObject open = new JsonObject();
         for (final String percent : new String[] {"50", "80"}) {
             final List<String> args = new ArrayList<>(base);
             args.addAll(List.of(
@@ -246,7 +264,7 @@ final class Matrix {
         final List<JsonObject> scenarios = new ArrayList<>(List.of(closedScenario));
         open.entrySet().forEach(e -> scenarios.add(e.getValue().getAsJsonObject()));
         for (final JsonObject scenario : scenarios) {
-            for (final var run : scenario.getAsJsonArray("runs")) {
+            for (final JsonElement run : scenario.getAsJsonArray("runs")) {
                 final JsonObject measurement = run.getAsJsonObject().getAsJsonObject("measurement");
                 errors += measurement.get("errors").getAsLong();
                 unknown += measurement.get("unknown").getAsLong();
@@ -258,7 +276,7 @@ final class Matrix {
     }
 
     private static JsonObject scenario(final JsonObject result) {
-        final var json = new JsonObject();
+        final JsonObject json = new JsonObject();
         json.add("config", result.getAsJsonObject("metadata").getAsJsonObject("config"));
         json.add("runs", result.getAsJsonArray("runs"));
         json.add("summary", result.getAsJsonObject("summary"));

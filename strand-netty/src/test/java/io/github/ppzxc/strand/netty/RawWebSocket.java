@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
@@ -23,6 +24,12 @@ final class RawWebSocket {
     static final int PING = 0x9;
     static final int PONG = 0xA;
 
+    private static final int SHORT_LIMIT = 125;
+    private static final int TWO_BYTE_LENGTH = 126;
+    private static final int EIGHT_BYTE_LENGTH = 127;
+    private static final int MAX_16BIT = 65_535;
+    private static final String CRLF = "\r\n";
+
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -31,8 +38,16 @@ final class RawWebSocket {
     static final class Frame {
         final int opcode;
         final boolean fin;
+
         final byte[] payload;
 
+        @SuppressWarnings("PMD.ArrayIsStoredDirectly")
+        @PolicyException(
+                rule = "PMD.ArrayIsStoredDirectly",
+                reason =
+                        "The frame parser allocates this payload, and the private test helper retains that owned buffer.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         Frame(final int opcode, final boolean fin, final byte[] payload) {
             this.opcode = opcode;
             this.fin = fin;
@@ -50,14 +65,14 @@ final class RawWebSocket {
 
     static String upgradeRequest(
             final String path, final String host, final String key, final @Nullable String subprotocol) {
-        return "GET " + path + " HTTP/1.1\r\n"
-                + "Host: " + host + "\r\n"
-                + "Upgrade: websocket\r\n"
-                + "Connection: Upgrade\r\n"
-                + "Sec-WebSocket-Key: " + key + "\r\n"
-                + "Sec-WebSocket-Version: 13\r\n"
-                + (subprotocol == null ? "" : "Sec-WebSocket-Protocol: " + subprotocol + "\r\n")
-                + "\r\n";
+        return "GET " + path + " HTTP/1.1" + CRLF
+                + "Host: " + host + CRLF
+                + "Upgrade: websocket" + CRLF
+                + "Connection: Upgrade" + CRLF
+                + "Sec-WebSocket-Key: " + key + CRLF
+                + "Sec-WebSocket-Version: 13" + CRLF
+                + (subprotocol == null ? "" : "Sec-WebSocket-Protocol: " + subprotocol + CRLF)
+                + CRLF;
     }
 
     static String newKey() {
@@ -76,10 +91,10 @@ final class RawWebSocket {
         }
     }
 
-    static String readHeaders(final InputStream in) throws IOException {
+    static String readHeaders(final InputStream input) throws IOException {
         final StringBuilder text = new StringBuilder();
         while (!text.toString().endsWith("\r\n\r\n")) {
-            final int next = in.read();
+            final int next = input.read();
             if (next < 0) {
                 throw new EOFException("헤더를 마치기 전에 끊겼다: " + text);
             }
@@ -103,14 +118,14 @@ final class RawWebSocket {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.write((fin ? 0x80 : 0) | opcode);
         final int maskBit = mask ? 0x80 : 0;
-        if (payload.length < 126) {
+        if (payload.length <= SHORT_LIMIT) {
             out.write(maskBit | payload.length);
-        } else if (payload.length <= 0xffff) {
-            out.write(maskBit | 126);
+        } else if (payload.length <= MAX_16BIT) {
+            out.write(maskBit | TWO_BYTE_LENGTH);
             out.write(payload.length >> 8);
             out.write(payload.length);
         } else {
-            out.write(maskBit | 127);
+            out.write(maskBit | EIGHT_BYTE_LENGTH);
             for (int shift = 56; shift >= 0; shift -= 8) {
                 out.write((int) (((long) payload.length >> shift) & 0xff));
             }
@@ -151,31 +166,31 @@ final class RawWebSocket {
         out.flush();
     }
 
-    static Frame read(final InputStream in) throws IOException {
-        final int first = in.read();
+    static Frame read(final InputStream input) throws IOException {
+        final int first = input.read();
         if (first < 0) {
             throw new EOFException();
         }
-        final int second = in.read();
+        final int second = input.read();
         if (second < 0) {
             throw new EOFException();
         }
         final boolean masked = (second & 0x80) != 0;
         long length = second & 0x7f;
-        if (length == 126) {
-            length = ((long) readByte(in) << 8) | readByte(in);
-        } else if (length == 127) {
+        if (length == TWO_BYTE_LENGTH) {
+            length = ((long) readByte(input) << 8) | readByte(input);
+        } else if (length == EIGHT_BYTE_LENGTH) {
             length = 0;
             for (int i = 0; i < 8; i++) {
-                length = (length << 8) | readByte(in);
+                length = (length << 8) | readByte(input);
             }
         }
         final byte[] key = new byte[4];
         if (masked) {
-            readFully(in, key);
+            readFully(input, key);
         }
         final byte[] payload = new byte[(int) length];
-        readFully(in, payload);
+        readFully(input, payload);
         if (masked) {
             for (int i = 0; i < payload.length; i++) {
                 payload[i] ^= key[i % 4];
@@ -184,22 +199,22 @@ final class RawWebSocket {
         return new Frame(first & 0x0f, (first & 0x80) != 0, payload);
     }
 
-    private static int readByte(final InputStream in) throws IOException {
-        final int value = in.read();
+    private static int readByte(final InputStream input) throws IOException {
+        final int value = input.read();
         if (value < 0) {
             throw new EOFException();
         }
         return value;
     }
 
-    private static void readFully(final InputStream in, final byte[] into) throws IOException {
-        int at = 0;
-        while (at < into.length) {
-            final int count = in.read(into, at, into.length - at);
+    private static void readFully(final InputStream input, final byte[] into) throws IOException {
+        int offset = 0;
+        while (offset < into.length) {
+            final int count = input.read(into, offset, into.length - offset);
             if (count < 0) {
                 throw new EOFException();
             }
-            at += count;
+            offset += count;
         }
     }
 }

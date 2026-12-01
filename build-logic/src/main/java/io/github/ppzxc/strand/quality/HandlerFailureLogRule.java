@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.quality;
 
+import java.util.Objects;
 import net.sourceforge.pmd.lang.java.ast.ASTClassDeclaration;
 import net.sourceforge.pmd.lang.java.ast.ASTCompilationUnit;
 import net.sourceforge.pmd.lang.java.ast.ASTMethodDeclaration;
@@ -17,8 +18,8 @@ abstract class HandlerFailureLogRule extends AbstractJavaRule {
             final ASTClassDeclaration owner =
                     method.ancestors(ASTClassDeclaration.class).first();
             if (owner != null
-                    && owner.getSimpleName().equals("ConnectionEngine")
-                    && method.getName().equals("diagnoseHandlerFailure")
+                    && Objects.equals(owner.getSimpleName(), "ConnectionEngine")
+                    && Objects.equals(method.getName(), "diagnoseHandlerFailure")
                     && !isValid(method)) {
                 ((RuleContext) data).addViolation(method);
             }

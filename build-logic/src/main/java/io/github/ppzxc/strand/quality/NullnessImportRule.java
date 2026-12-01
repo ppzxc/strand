@@ -9,7 +9,7 @@ import org.jspecify.annotations.NullMarked;
 /// Requires JSpecify for nullness annotations.
 @NullMarked
 public final class NullnessImportRule extends AbstractJavaRule {
-    private static final ImmutableSet<String> NULLNESS_ANNOTATIONS = ImmutableSet.of(
+    private static final ImmutableSet<String> NULLNESS_TYPES = ImmutableSet.of(
             "CheckForNull",
             "NonNull",
             "Nonnull",
@@ -27,7 +27,7 @@ public final class NullnessImportRule extends AbstractJavaRule {
         final String importedName = declaration.getImportedName();
         final String simpleName = declaration.getImportedSimpleName();
         final boolean jspecify = importedName.startsWith("org.jspecify.annotations.");
-        final boolean knownNullnessType = simpleName != null && NULLNESS_ANNOTATIONS.contains(simpleName);
+        final boolean knownNullnessType = simpleName != null && NULLNESS_TYPES.contains(simpleName);
 
         if (!jspecify && knownNullnessType) {
             ((RuleContext) data).addViolation(declaration);

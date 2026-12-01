@@ -1,9 +1,9 @@
 package io.github.ppzxc.strand.integration.netty;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
+import io.github.ppzxc.strand.core.internal.Event;
 import io.netty.bootstrap.Bootstrap;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.nio.NioEventLoopGroup;
 import java.io.ByteArrayOutputStream;
@@ -11,16 +11,30 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.security.GeneralSecurityException;
+import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
+@SuppressWarnings("PMD.TooManyMethods")
+@PolicyException(
+        rule = "PMD.TooManyMethods",
+        reason =
+                "This test-only fixture keeps transport actions and observations behind its seam; collapsing them would restore direct driver access in tests.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class TlsFixture implements AutoCloseable {
     final NioEventLoopGroup group = new NioEventLoopGroup(1);
     final ExecutorService serverThread = Executors.newSingleThreadExecutor();
@@ -30,10 +44,10 @@ final class TlsFixture implements AutoCloseable {
     final Endpoint endpoint = OpenEndpoint.server();
     final TlsOutputDriver driver;
 
-    TlsFixture(final String protocol, final int reservedPackets) throws Exception {
+    TlsFixture(final String protocol, final int reservedPackets)
+            throws IOException, GeneralSecurityException, InterruptedException {
         final SSLContext context = TlsProbe.context();
-        server = (SSLServerSocket)
-                context.getServerSocketFactory().createServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        server = TlsProbe.createServerSocket(context);
         server.setReceiveBufferSize(4096);
         server.setEnabledProtocols(new String[] {protocol});
         final Future<SSLSocket> accepted = serverThread.submit(() -> {
@@ -46,20 +60,155 @@ final class TlsFixture implements AutoCloseable {
                 .group(group)
                 .channel(BoundaryChannel.class)
                 .option(ChannelOption.SO_SNDBUF, 4096)
-                .handler(new ChannelInitializer<Channel>() {
-                    @Override
-                    protected void initChannel(Channel ch) {}
-                })
+                .handler(new EmptyChannelInitializer())
                 .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()))
                 .sync()
                 .channel();
         final SSLEngine engine = onLoop(() -> TlsOutputDriver.handshakeClient(context, channel, protocol));
-        peer = accepted.get(10, TimeUnit.SECONDS);
+        try {
+            peer = accepted.get(10, TimeUnit.SECONDS);
+        } catch (final ExecutionException | TimeoutException failure) {
+            throw new AssertionError("TLS peer did not complete the handshake", failure);
+        }
         driver = onLoop(() -> new TlsOutputDriver(channel, endpoint, engine, reservedPackets));
     }
 
-    <T> T onLoop(final Callable<T> task) throws Exception {
+    void blockSocket(final byte[] ping) throws InterruptedException {
+        for (int i = 0; i < 100_000; i++) {
+            final int zerosBefore = onLoop(driver::zeroCiphertextWrites);
+            onLoop(() -> {
+                endpoint.ping(ping);
+                driver.pump();
+                return null;
+            });
+            final boolean stuck = onLoop(() -> driver.zeroCiphertextWrites() > zerosBefore
+                    && driver.queuedCiphertextBytes() > 0
+                    && !driver.hasPendingOutput());
+            if (!stuck) {
+                continue;
+            }
+            final int written = sum(onLoop(driver::ciphertextWrites));
+            Thread.sleep(30);
+            if (sum(onLoop(driver::ciphertextWrites)) == written
+                    && onLoop(driver::queuedCiphertextBytes) > 0
+                    && !onLoop(driver::hasPendingOutput)) {
+                return;
+            }
+        }
+        throw new AssertionError("socket never stably blocked");
+    }
+
+    boolean withdrawRequestBeforePlaintext(final byte[] payload) throws InterruptedException {
+        return onLoop(() -> {
+            final long ticket = endpoint.request(OpenEndpoint.REQUEST_TYPE, payload);
+            driver.pump();
+            final List<Integer> reports = driver.plaintextReports();
+            if (reports.get(reports.size() - 1) != 0 || driver.budgetBlocks() == 0) {
+                return false;
+            }
+            endpoint.cancelRequest(ticket);
+            return true;
+        });
+    }
+
+    int[] finalPlaintextState(final byte[] payload) throws InterruptedException {
+        return onLoop(() -> {
+            final int writtenBefore = sum(driver.ciphertextWrites());
+            endpoint.request(OpenEndpoint.REQUEST_TYPE, payload);
+            driver.pump();
+            final List<Integer> reports = driver.plaintextReports();
+            final int written = sum(driver.ciphertextWrites());
+            return new int[] {
+                reports.get(reports.size() - 1),
+                written - writtenBefore,
+                driver.queuedCiphertextBytes(),
+                driver.tlsOutboundOpen() ? 1 : 0,
+                channel.isOpen() ? 1 : 0
+            };
+        });
+    }
+
+    <T> T onLoop(final Callable<T> task) throws InterruptedException {
         return channel.eventLoop().submit(task).sync().getNow();
+    }
+
+    long request(final byte[] payload) throws InterruptedException {
+        return onLoop(() -> {
+            final long ticket = endpoint.request(OpenEndpoint.REQUEST_TYPE, payload);
+            driver.pump();
+            return ticket;
+        });
+    }
+
+    List<Integer> plaintextReports() throws InterruptedException {
+        return onLoop(driver::plaintextReports);
+    }
+
+    List<Integer> ciphertextWrites() throws InterruptedException {
+        return onLoop(driver::ciphertextWrites);
+    }
+
+    void cancel(final long ticket) throws InterruptedException {
+        onLoop(() -> {
+            endpoint.cancelRequest(ticket);
+            driver.pump();
+            return null;
+        });
+    }
+
+    List<Event> drainEvents() throws InterruptedException {
+        return onLoop(() -> endpoint.drainEvents(Integer.MAX_VALUE));
+    }
+
+    int budgetBlocks() throws InterruptedException {
+        return onLoop(driver::budgetBlocks);
+    }
+
+    int zeroCiphertextWrites() throws InterruptedException {
+        return onLoop(driver::zeroCiphertextWrites);
+    }
+
+    int partialCiphertextWrites() throws InterruptedException {
+        return onLoop(driver::partialCiphertextWrites);
+    }
+
+    boolean allReleased() throws InterruptedException {
+        return onLoop(driver::allReleased);
+    }
+
+    void closeGracefully() {
+        driver.closeGracefully();
+    }
+
+    void awaitChannelClose() throws InterruptedException {
+        channel.closeFuture().sync();
+    }
+
+    void settleEventLoop() throws InterruptedException {
+        onLoop(() -> null);
+    }
+
+    boolean tlsOutboundDone() throws InterruptedException {
+        return onLoop(driver::tlsOutboundDone);
+    }
+
+    boolean channelOpen() {
+        return channel.isOpen();
+    }
+
+    boolean hasPendingOutputOrCiphertext() throws InterruptedException {
+        return onLoop(() -> driver.hasPendingOutput() || driver.queuedCiphertextBytes() > 0);
+    }
+
+    void issueAndCancel(final int iteration, final byte[] payload, final BooleanSupplier pending)
+            throws InterruptedException {
+        OutputRace.issueAndCancel(
+                iteration, driver::command, driver::enqueue, driver::enqueuePump, pending, endpoint, payload);
+    }
+
+    void awaitChannelCloseAndSettle() throws InterruptedException {
+        channel.closeFuture().sync();
+        settleEventLoop();
     }
 
     byte[] read(final int count) throws IOException {
@@ -71,28 +220,46 @@ final class TlsFixture implements AutoCloseable {
     byte[] readToEnd() throws IOException {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final byte[] chunk = new byte[8192];
-        int n;
-        while ((n = peer.getInputStream().read(chunk)) >= 0) out.write(chunk, 0, n);
+        for (int n = peer.getInputStream().read(chunk);
+                n >= 0;
+                n = peer.getInputStream().read(chunk)) {
+            out.write(chunk, 0, n);
+        }
         return out.toByteArray();
     }
 
-    void closeAndSettle() throws Exception {
+    void closeAndSettle() throws InterruptedException {
         channel.close().sync();
         channel.closeFuture().sync();
         onLoop(() -> null);
     }
 
+    private static int sum(final List<Integer> values) {
+        int sum = 0;
+        for (final int value : values) {
+            sum += value;
+        }
+        return sum;
+    }
+
     @Override
-    public void close() throws Exception {
+    @SuppressWarnings("PMD.UseTryWithResources")
+    @PolicyException(
+            rule = "PMD.UseTryWithResources",
+            reason =
+                    "Fixture-owned fields need Java 8-incompatible resource aliases; nested finally blocks preserve close order.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    public void close() throws IOException {
         try {
-            channel.close().sync();
+            channel.close().syncUninterruptibly();
         } finally {
             try {
                 peer.close();
                 server.close();
             } finally {
                 serverThread.shutdownNow();
-                group.shutdownGracefully(0, 1, TimeUnit.SECONDS).sync();
+                group.shutdownGracefully(0, 1, TimeUnit.SECONDS).syncUninterruptibly();
             }
         }
     }

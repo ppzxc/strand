@@ -1,19 +1,34 @@
 package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
+@SuppressWarnings("PMD.AvoidDuplicateLiterals")
+@PolicyException(
+        rule = "PMD.AvoidDuplicateLiterals",
+        reason = "Repeated hex fragments are independent wire-protocol fixtures with exact expected bytes.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class EndpointTest {
 
-    private static final int MIN_MAX_FRAME_SIZE = 16384;
+    private static final int MIN_FRAME_SIZE = 16_384;
 
     private static final int EMPTY_FRAME_SIZE = 20;
 
@@ -21,6 +36,12 @@ class EndpointTest {
     private static final String HELLO = "0000001000010000000000000000000000000000";
 
     private static final int MAX_EXTENSIONS = 8192;
+
+    private static final String RESET_REFUSED_1 = "00000014000400000000000000000001" + "0000" + "0000" + "00000003";
+    private static final String RESET_REFUSED_3 = "00000014000400000000000000000003" + "0000" + "0000" + "00000003";
+    private static final String RESET_REFUSED_5 = "00000014000400000000000000000005" + "0000" + "0000" + "00000003";
+    private static final String RESET_REFUSED_7 = "00000014000400000000000000000007" + "0000" + "0000" + "00000003";
+    private static final String RESET_CANCEL_1 = "00000014000400000000000000000001" + "0000" + "0000" + "00000004";
 
     private static final String HELLO_ACK = "0000001000010100000000000000000000000000";
 
@@ -32,16 +53,14 @@ class EndpointTest {
 
     private static final String NO_STREAM = "0000000000000000";
 
-    private static final String CLOSE_PROTOCOL_ERROR =
-            "0000001c00030000000000000000000000000000" + "00000001" + NO_STREAM;
-    private static final String CLOSE_UNRESPONSIVE =
-            "0000001c00030000000000000000000000000000" + "00000006" + NO_STREAM;
+    private static final String PROTOCOL_CLOSE = "0000001c00030000000000000000000000000000" + "00000001" + NO_STREAM;
+    private static final String NO_ACK_CLOSE = "0000001c00030000000000000000000000000000" + "00000006" + NO_STREAM;
     private static final String CLOSE_NO_ERROR = "0000001c00030000000000000000000000000000" + "00000000" + NO_STREAM;
     private static final String PING_PAYLOAD = "0102030405060708";
     private static final EndpointConfig ONE_SECOND = EndpointConfig.defaults().ackTimeoutMs(1000);
     private static final EndpointConfig IDLE_ONE_SECOND =
             EndpointConfig.defaults().ackTimeoutMs(5000).idleIntervalMs(1000);
-    private static final String DEFAULT_HELLO_PARAMS = "0001 00010000 0002 00000064 0003 00000000".replace(" ", "");
+    private static final String HELLO_DEFAULTS = "0001 00010000 0002 00000064 0003 00000000".replace(" ", "");
 
     static byte[] bytes(final String hex) {
         final String clean = hex.replaceAll("\\s", "");
@@ -53,16 +72,16 @@ class EndpointTest {
     }
 
     static String hex(final byte[] bytes) {
-        final StringBuilder sb = new StringBuilder();
+        final StringBuilder hex = new StringBuilder();
         for (final byte b : bytes) {
-            sb.append(String.format("%02x", b));
+            hex.append(String.format(Locale.ROOT, "%02x", b));
         }
-        return sb.toString();
+        return hex.toString();
     }
 
     private static String helloWith(final String payloadHex) {
-        return String.format("%08x", 16 + payloadHex.length() / 2) + "00010000" + "0000000000000000" + "00000000"
-                + payloadHex;
+        return String.format(Locale.ROOT, "%08x", 16 + payloadHex.length() / 2) + "00010000" + "0000000000000000"
+                + "00000000" + payloadHex;
     }
 
     private static String sent(final Endpoint endpoint) {
@@ -86,7 +105,7 @@ class EndpointTest {
     }
 
     private static Endpoint serverAfterPreface(
-            final EndpointConfig config, final EndpointDriver.Authentication authentication) {
+            final EndpointConfig config, final EndpointDriver.@Nullable Authentication authentication) {
         final Endpoint server = authentication == null ? Drive.server(config) : Drive.server(config, authentication);
         Drive.receive(server, bytes(PREFACE));
         Drive.drainMessages(server);
@@ -135,17 +154,27 @@ class EndpointTest {
 
         server.credentialExpired();
 
-        assertThat(sent(server)).isEqualTo(CLOSE_NO_ERROR);
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        assertThat(Arrays.asList(sent(server), kinds(server)))
+                .containsExactly(CLOSE_NO_ERROR, Collections.singletonList(Event.Kind.CLOSED));
     }
 
     @Test
-    void credentialNotificationsRequireServerAuthGate() {
+    void serverCredentialExpiryRequiresAuthGate() {
         final Endpoint server = Drive.server(EndpointConfig.defaults());
+        Assertions.assertThrows(
+                IllegalStateException.class,
+                server::credentialExpired,
+                "server credential expiry requires the auth gate");
+    }
+
+    @Test
+    void clientCredentialRevocationRequiresAuthGate() {
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());
 
-        assertThatThrownBy(server::credentialExpired).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(client::credentialRevoked).isInstanceOf(IllegalStateException.class);
+        Assertions.assertThrows(
+                IllegalStateException.class,
+                client::credentialRevoked,
+                "client credential revocation requires the auth gate");
     }
 
     @Test
@@ -155,8 +184,10 @@ class EndpointTest {
         server.credentialRevoked();
         server.credentialRevoked();
 
-        assertThat(sent(server)).contains("0000001c0003000000000000000000000000000000000007" + NO_STREAM);
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        assertThat(Arrays.asList(
+                        sent(server).contains("0000001c0003000000000000000000000000000000000007" + NO_STREAM),
+                        kinds(server)))
+                .containsExactly(true, Collections.singletonList(Event.Kind.CLOSED));
     }
 
     private static Endpoint client() {
@@ -174,18 +205,23 @@ class EndpointTest {
     }
 
     private static Endpoint establishedClient() {
-        final Endpoint client = client();
-        Drive.receive(client, bytes(HELLO));
-        Drive.receive(client, bytes(HELLO_ACK));
+        final Endpoint client = clientBeforeAuth();
         Drive.receive(client, bytes(AUTH_ACK));
         Drive.drainMessages(client);
         assertThat(kinds(client)).containsExactly(Event.Kind.AUTHENTICATED);
         return client;
     }
 
+    private static Endpoint clientBeforeAuth() {
+        final Endpoint client = client();
+        Drive.receive(client, bytes(HELLO));
+        Drive.receive(client, bytes(HELLO_ACK));
+        return client;
+    }
+
     private static Endpoint establishedClientWithPeerFrameSize(final int maxFrameSize) {
         final Endpoint client = client();
-        Drive.receive(client, bytes(helloWith("0001" + String.format("%08x", maxFrameSize))));
+        Drive.receive(client, bytes(helloWith("0001" + String.format(Locale.ROOT, "%08x", maxFrameSize))));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.receive(client, bytes(AUTH_ACK));
         Drive.drainMessages(client);
@@ -202,19 +238,19 @@ class EndpointTest {
     }
 
     private static void assertClosedWithProtocolError(final Endpoint endpoint) {
-        assertThat(sent(endpoint)).isEqualTo(CLOSE_PROTOCOL_ERROR);
+        assertThat(sent(endpoint)).isEqualTo(PROTOCOL_CLOSE);
         assertThat(kinds(endpoint)).containsExactly(Event.Kind.CLOSED);
+    }
+
+    private static boolean isClosedWithProtocolError(final Endpoint endpoint, final long lastStreamId) {
+        final String expectedClose = PROTOCOL_CLOSE.substring(0, PROTOCOL_CLOSE.length() - NO_STREAM.length())
+                + String.format(Locale.ROOT, "%016x", lastStreamId);
+        return sent(endpoint).equals(expectedClose)
+                && kinds(endpoint).equals(Collections.singletonList(Event.Kind.CLOSED));
     }
 
     private static void assertClosedUnresponsive(final Endpoint endpoint) {
-        assertThat(sent(endpoint)).isEqualTo(CLOSE_UNRESPONSIVE);
-        assertThat(kinds(endpoint)).containsExactly(Event.Kind.CLOSED);
-    }
-
-    private static void assertClosedWithProtocolError(final Endpoint endpoint, final long lastStreamId) {
-        assertThat(sent(endpoint))
-                .isEqualTo(CLOSE_PROTOCOL_ERROR.substring(0, CLOSE_PROTOCOL_ERROR.length() - NO_STREAM.length())
-                        + String.format("%016x", lastStreamId));
+        assertThat(sent(endpoint)).isEqualTo(NO_ACK_CLOSE);
         assertThat(kinds(endpoint)).containsExactly(Event.Kind.CLOSED);
     }
 
@@ -223,14 +259,33 @@ class EndpointTest {
         assertThat(kinds(endpoint)).containsExactly(Event.Kind.CLOSED);
     }
 
+    private static boolean isClosedSilently(final Endpoint endpoint) {
+        return Drive.drainMessages(endpoint).isEmpty()
+                && kinds(endpoint).equals(Collections.singletonList(Event.Kind.CLOSED));
+    }
+
     private static void assertOpenAndSilent(final Endpoint endpoint) {
         assertThat(Drive.drainMessages(endpoint)).isEmpty();
         assertThat(Drive.drainEvents(endpoint)).isEmpty();
     }
 
+    private static boolean isOpenAndSilent(final Endpoint endpoint) {
+        return Drive.drainMessages(endpoint).isEmpty()
+                && Drive.drainEvents(endpoint).isEmpty();
+    }
+
+    private static boolean isClosedUnresponsive(final Endpoint endpoint) {
+        return Objects.equals(sent(endpoint), NO_ACK_CLOSE)
+                && kinds(endpoint).equals(Collections.singletonList(Event.Kind.CLOSED));
+    }
+
     private static void assertFailedLocally(final Endpoint endpoint) {
         assertThat(Drive.drainMessages(endpoint)).isEmpty();
         assertLocalUnavailableEvents(Drive.drainEvents(endpoint));
+    }
+
+    private static boolean isFailedLocally(final Endpoint endpoint) {
+        return Drive.drainMessages(endpoint).isEmpty() && localUnavailableEvents(Drive.drainEvents(endpoint));
     }
 
     private static void assertLocalUnavailableEvents(final List<Event> events) {
@@ -240,15 +295,41 @@ class EndpointTest {
         assertThat(events.get(0).streamId()).isZero();
     }
 
+    private static boolean localUnavailableEvents(final List<Event> events) {
+        return events.size() == 1
+                && events.get(0).kind() == Event.Kind.RESULT
+                && events.get(0).status() == Status.UNAVAILABLE
+                && events.get(0).streamId() == 0;
+    }
+
+    private static boolean throwsIllegalArgumentException(final Runnable action) {
+        try {
+            action.run();
+        } catch (final IllegalArgumentException expected) {
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean throwsIllegalArgumentExceptionWithMessage(final Runnable action, final String message) {
+        try {
+            action.run();
+        } catch (final IllegalArgumentException expected) {
+            return expected.getMessage() != null && expected.getMessage().contains(message);
+        }
+        return false;
+    }
+
     @Test
     void serverSendsItsHelloRightAfterThePreface() {
-        final Endpoint server = Drive.server(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = Drive.server(EndpointConfig.defaults().maxFrameSize(16_384));
 
         Drive.receive(server, bytes(PREFACE));
 
-        assertThat(sent(server))
-                .isEqualTo("0000002200010000000000000000000000000000" + "0001000040000002000000640003" + "00000000");
-        assertThat(Drive.drainEvents(server)).isEmpty();
+        assertThat(Arrays.asList(sent(server), Drive.drainEvents(server)))
+                .containsExactly(
+                        "0000002200010000000000000000000000000000" + "0001000040000002000000640003" + "00000000",
+                        Collections.emptyList());
     }
 
     @Test
@@ -257,7 +338,7 @@ class EndpointTest {
 
         Drive.receive(server, bytes("c0de53545230ffff"));
 
-        assertThat(sent(server)).isEqualTo("0000002200010000000000000000000000000000" + DEFAULT_HELLO_PARAMS);
+        assertThat(sent(server)).isEqualTo("0000002200010000000000000000000000000000" + HELLO_DEFAULTS);
     }
 
     @Test
@@ -327,14 +408,16 @@ class EndpointTest {
 
     @Test
     void bytesMaySplitAtAnyPosition() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = serverAfterPreface();
 
         for (final byte b : bytes(HELLO)) {
-            assertThat(Drive.drainMessages(server)).isEmpty();
+            softly.assertThat(Drive.drainMessages(server)).isEmpty();
             Drive.receive(server, new byte[] {b});
         }
 
-        assertThat(sent(server)).isEqualTo(HELLO_ACK);
+        softly.assertThat(sent(server)).isEqualTo(HELLO_ACK);
+        softly.assertAll();
     }
 
     @Test
@@ -342,8 +425,10 @@ class EndpointTest {
         final Endpoint server = server();
         Drive.receive(server, bytes(PREFACE));
 
-        assertThat(Drive.drainMessages(server)).isNotEmpty();
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        assertThat(Arrays.asList(
+                        Drive.drainMessages(server).isEmpty(),
+                        Drive.drainMessages(server).isEmpty()))
+                .containsExactly(false, true);
     }
 
     @Test
@@ -420,7 +505,7 @@ class EndpointTest {
 
     @Test
     void firstFrameHelloAboveTheOwnLimitClosesWithProtocolError() {
-        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16_384));
 
         Drive.receive(server, bytes("00003ffd 0001 00 00 0000000000000000 0000 0000"));
 
@@ -429,7 +514,7 @@ class EndpointTest {
 
     @Test
     void firstFrameOfTheWrongTypeAboveTheOwnLimitClosesSilently() {
-        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16_384));
 
         Drive.receive(server, bytes("00003ffd 0002 00 00 0000000000000000 0000 0000"));
 
@@ -492,7 +577,7 @@ class EndpointTest {
         final Endpoint server = serverAfterPreface();
         final StringBuilder payload = new StringBuilder();
         for (int id = 0x1000; id < 0x1000 + 63; id++) {
-            payload.append(String.format("%04x00000000", id));
+            payload.append(String.format(Locale.ROOT, "%04x00000000", id));
         }
 
         Drive.receive(server, bytes(helloWith(payload + "000200000002")));
@@ -544,7 +629,7 @@ class EndpointTest {
 
     @Test
     void frameLengthAboveTheAnnouncedLimitClosesWithProtocolError() {
-        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16_384));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.drainMessages(server);
@@ -556,7 +641,7 @@ class EndpointTest {
 
     @Test
     void frameLengthAtTheAnnouncedLimitIsAccepted() {
-        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16_384));
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.drainMessages(server);
@@ -644,21 +729,32 @@ class EndpointTest {
         }
     }
 
-    @Test
-    void reservedControlTypesAreIgnoredBeforeThePeerAck() {
+    private static String sentAfterReservedControlType(final String type) {
         final Endpoint server = serverAfterPreface();
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
 
-        for (final String type : new String[] {"0000", "0006", "00ff"}) {
-            Drive.receive(server, bytes("00000010" + type + "0000" + "0000000000000000" + "00000000"));
-            assertOpenAndSilent(server);
-        }
+        Drive.receive(server, bytes("00000010" + type + "0000" + "0000000000000000" + "00000000"));
         Drive.receive(server, bytes(HELLO_ACK));
         serverPassesAuthGate(server);
         Drive.receive(server, bytes(PING));
 
-        assertThat(sent(server)).isEqualTo(PING_ACK);
+        return sent(server);
+    }
+
+    @Test
+    void reservedControlTypeZeroIsIgnoredBeforeThePeerAck() {
+        assertThat(sentAfterReservedControlType("0000")).isEqualTo(PING_ACK);
+    }
+
+    @Test
+    void reservedControlTypeSixIsIgnoredBeforeThePeerAck() {
+        assertThat(sentAfterReservedControlType("0006")).isEqualTo(PING_ACK);
+    }
+
+    @Test
+    void reservedControlTypeUnknownIsIgnoredBeforeThePeerAck() {
+        assertThat(sentAfterReservedControlType("00ff")).isEqualTo(PING_ACK);
     }
 
     @Test
@@ -682,10 +778,9 @@ class EndpointTest {
         Drive.drainMessages(error);
 
         Drive.receive(noError, bytes(CLOSE_NO_ERROR));
-        Drive.receive(error, bytes(CLOSE_PROTOCOL_ERROR));
+        Drive.receive(error, bytes(PROTOCOL_CLOSE));
 
-        assertClosedSilently(noError);
-        assertClosedSilently(error);
+        assertThat(isClosedSilently(noError) && isClosedSilently(error)).isTrue();
     }
 
     @Test
@@ -703,29 +798,43 @@ class EndpointTest {
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes(CLOSE_PROTOCOL_ERROR));
+        Drive.receive(server, bytes(PROTOCOL_CLOSE));
 
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        final List<OutboundMessage> messages = Drive.drainMessages(server);
         final List<Event> events = Drive.drainEvents(server);
-        assertThat(events).hasSize(2);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
-        assertThat(events.get(0).streamId()).isEqualTo(2);
-        assertThat(events.get(0).status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(events.get(1).kind()).isEqualTo(Event.Kind.CLOSED);
+        assertThat(Arrays.asList(
+                        messages.isEmpty(),
+                        events.size(),
+                        events.get(0).kind(),
+                        events.get(0).streamId(),
+                        events.get(0).status(),
+                        events.get(1).kind()))
+                .containsExactly(true, 2, Event.Kind.RESULT, 2L, Status.UNAVAILABLE, Event.Kind.CLOSED);
+    }
+
+    @Test
+    void receivingCloseLeavesTheConnectionOpenUntilFurtherInput() {
+        assertOpenAndSilent(serverWithPendingRequestAfterClose());
     }
 
     @Test
     void connectionErrorAfterCloseWasReceivedSendsNoClose() {
+        final Endpoint server = serverWithPendingRequestAfterClose();
+        Drive.drainMessages(server);
+        Drive.drainEvents(server);
+
+        Drive.receive(server, bytes("00000010 0002 00 00 0000000000000000 0000 0000"));
+
+        assertThat(Arrays.asList(Drive.drainMessages(server).isEmpty(), kinds(server)))
+                .containsExactly(true, Arrays.asList(Event.Kind.RESULT, Event.Kind.CLOSED));
+    }
+
+    private static Endpoint serverWithPendingRequestAfterClose() {
         final Endpoint server = established();
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
         Drive.receive(server, bytes(closeNoErrorLast(2)));
-        assertOpenAndSilent(server);
-
-        Drive.receive(server, bytes("00000010 0002 00 00 0000000000000000 0000 0000"));
-
-        assertThat(Drive.drainMessages(server)).isEmpty();
-        assertThat(kinds(server)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        return server;
     }
 
     @Test
@@ -738,16 +847,28 @@ class EndpointTest {
     }
 
     @Test
-    void serverClosesWhenTheAckDoesNotComeInTime() {
+    void serverRemainsOpenJustBeforeTheAckDeadline() {
+        final Endpoint server = serverAwaitingAck();
+
+        Drive.advance(server, 999);
+
+        assertOpenAndSilent(server);
+    }
+
+    @Test
+    void serverClosesAfterTheAckDeadline() {
+        final Endpoint server = serverAwaitingAck();
+
+        Drive.advance(server, 1001);
+
+        assertClosedUnresponsive(server);
+    }
+
+    private static Endpoint serverAwaitingAck() {
         final Endpoint server = serverAfterPreface(EndpointConfig.defaults().ackTimeoutMs(1000));
         Drive.receive(server, bytes(HELLO));
         Drive.drainMessages(server);
-
-        Drive.advance(server, 999);
-        assertOpenAndSilent(server);
-        Drive.advance(server, 2);
-
-        assertClosedUnresponsive(server);
+        return server;
     }
 
     @Test
@@ -759,7 +880,7 @@ class EndpointTest {
         Drive.receive(server, bytes(HELLO_ACK));
         Drive.drainMessages(server);
 
-        Drive.advance(server, 10000);
+        Drive.advance(server, 10_000);
 
         assertOpenAndSilent(server);
     }
@@ -788,8 +909,7 @@ class EndpointTest {
         assertOpenAndSilent(server);
     }
 
-    @Test
-    void theWaitIsDroppedWhenCloseWasReceivedEarlier() {
+    private static Endpoint serverAfterCloseDuringWait() {
         final Endpoint server = establishedWith(ONE_SECOND);
         server.ping(bytes(PING_PAYLOAD));
         server.request(257, new byte[0]);
@@ -798,8 +918,20 @@ class EndpointTest {
         Drive.drainEvents(server);
 
         Drive.advance(server, 2000);
+        return server;
+    }
+
+    @Test
+    void closeDropsTheWait() {
+        final Endpoint server = serverAfterCloseDuringWait();
 
         assertThat(Drive.drainMessages(server)).isEmpty();
+    }
+
+    @Test
+    void closeDuringTheWaitEndsThePingAndRequest() {
+        final Endpoint server = serverAfterCloseDuringWait();
+
         assertThat(kinds(server)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
     }
 
@@ -825,25 +957,44 @@ class EndpointTest {
     }
 
     @Test
-    void requestStateTellsTheQueueThroughWritingStarted() {
-        final Endpoint client = client();
-        Drive.receive(client, bytes(HELLO));
-        Drive.receive(client, bytes(HELLO_ACK));
-
+    void requestStateHasNoStreamNumberBeforeAuth() {
+        final Endpoint client = clientBeforeAuth();
         final long first = client.request(257, new byte[0]);
+
         assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
+    }
+
+    @Test
+    void authAssignsStreamNumberBeforeTheRequestIsWritten() {
+        final Endpoint client = clientBeforeAuth();
+        final long first = client.request(257, new byte[0]);
 
         Drive.receive(client, bytes(AUTH_ACK));
-        assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
 
+        assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
+    }
+
+    @Test
+    void outputDrainMarksRequestAsWritingStarted() {
+        final Endpoint client = clientBeforeAuth();
+        final long first = client.request(257, new byte[0]);
+        Drive.receive(client, bytes(AUTH_ACK));
         Drive.drainMessages(client);
-        final long second = client.request(257, new byte[0]);
+
         assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
-        assertThat(client.requestState(second)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
+    }
+
+    @Test
+    void cancelRemovesOnlyTheTargetedRequest() {
+        final Endpoint client = establishedClient();
+        final long targeted = client.request(257, new byte[0]);
+        Drive.drainMessages(client);
+        final long other = client.request(257, new byte[0]);
 
         client.cancel(1);
-        assertThat(client.requestState(first)).isNull();
-        assertThat(client.requestState(second)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
+
+        assertThat(Arrays.asList(client.requestState(targeted) == null, client.requestState(other)))
+                .containsExactly(true, OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
     }
 
     @Test
@@ -857,34 +1008,69 @@ class EndpointTest {
                 client,
                 bytes(CLOSE_NO_ERROR.substring(0, CLOSE_NO_ERROR.length() - NO_STREAM.length()) + "0000000000000001"));
 
-        assertThat(client.requestState(cut)).isNull();
-        assertThat(client.requestState(kept)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
-        assertThat(client.openStreamCount()).isEqualTo(1);
+        assertThat(Arrays.asList(client.requestState(cut) == null, client.requestState(kept), client.openStreamCount()))
+                .containsExactly(true, OwnRequestLedger.RequestState.WRITING_STARTED, 1);
+    }
+
+    private static List<Long> answerManyRequests(final Endpoint client) {
+        final List<Long> tickets = new ArrayList<>();
+        for (int i = 0; i < 500; i++) {
+            final long ticket = client.request(257, new byte[0]);
+            tickets.add(ticket);
+            Drive.drainMessages(client);
+            Drive.receive(
+                    client, bytes("0000001001010000" + String.format(Locale.ROOT, "%016x", 2L * i + 1) + "00000000"));
+        }
+
+        return tickets;
     }
 
     @Test
-    void answeredRequestsDoNotAccumulateOnALongLivedConnection() {
+    void answeredRequestRecordsDoNotAccumulate() {
         final Endpoint client = establishedClient();
-        for (int i = 0; i < 500; i++) {
-            final long ticket = client.request(257, new byte[0]);
-            Drive.drainMessages(client);
-            Drive.receive(client, bytes("0000001001010000" + String.format("%016x", 2L * i + 1) + "00000000"));
+        final List<Long> tickets = answerManyRequests(client);
 
-            assertThat(client.requestState(ticket)).isNull();
-        }
+        assertThat(tickets.stream().noneMatch(ticket -> client.requestState(ticket) != null))
+                .isTrue();
+    }
+
+    @Test
+    void answeredRequestsDoNotAccumulateOpenStreams() {
+        final Endpoint client = establishedClient();
+        answerManyRequests(client);
+
         assertThat(client.openStreamCount()).isZero();
     }
 
-    @Test
-    void requestBeforeTheAuthGateWaitsForIt() {
+    private static Endpoint serverWithDeferredRequest() {
         final Endpoint server = serverAfterPreface();
-
         server.request(257, new byte[0]);
-        assertOpenAndSilent(server);
+        return server;
+    }
+
+    private static Endpoint serverAfterHelloAckWithDeferredRequest() {
+        final Endpoint server = serverWithDeferredRequest();
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
+        return server;
+    }
+
+    @Test
+    void requestWaitsBeforeTheServerReceivesHello() {
+        assertOpenAndSilent(serverWithDeferredRequest());
+    }
+
+    @Test
+    void requestWaitsUntilTheAuthGateOpens() {
+        final Endpoint server = serverAfterHelloAckWithDeferredRequest();
 
         assertThat(sent(server)).isEqualTo(HELLO_ACK);
+    }
+
+    @Test
+    void authGateFlushesTheDeferredRequest() {
+        final Endpoint server = serverAfterHelloAckWithDeferredRequest();
+        Drive.drainMessages(server);
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
 
         assertThat(sent(server)).isEqualTo(AUTH_ACK + "0000001001010000000000000000000200000000");
@@ -940,8 +1126,7 @@ class EndpointTest {
         assertFailedLocally(server);
     }
 
-    @Test
-    void requestDeferredBeforeTheAckIsFailedLocallyWhenCloseArrivesFirst() {
+    private static List<Event> deferredRequestEventsAfterClose() {
         final Endpoint server = serverAfterPreface(EndpointConfig.defaults());
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
@@ -949,38 +1134,55 @@ class EndpointTest {
 
         Drive.receive(server, bytes(CLOSE_NO_ERROR));
 
-        final List<Event> events = Drive.drainEvents(server);
-        assertThat(events).hasSize(2);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
-        assertThat(events.get(0).status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(events.get(1).kind()).isEqualTo(Event.Kind.CLOSED);
+        return Drive.drainEvents(server);
     }
 
     @Test
-    void deferredRequestsAfterNumberExhaustionAreFailedLocallyEachOnce() {
+    void closeFailsDeferredRequestBeforeItEmitsClosed() {
+        assertThat(deferredRequestEventsAfterClose())
+                .extracting(Event::kind)
+                .containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+    }
+
+    @Test
+    void closeFailsDeferredRequestAsUnavailable() {
+        assertThat(deferredRequestEventsAfterClose().get(0).status()).isEqualTo(Status.UNAVAILABLE);
+    }
+
+    private static Endpoint clientWithDeferredRequestsAfterHelloAck() {
         final Endpoint client = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
         client.request(257, new byte[0]);
         client.request(257, new byte[0]);
-        client.ping(bytes("0102030405060708"));
+        client.ping(bytes(PING_PAYLOAD));
 
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        return client;
+    }
+
+    @Test
+    void deferredRequestsWaitForAuthGate() {
+        assertThat(Drive.drainEvents(clientWithDeferredRequestsAfterHelloAck())).isEmpty();
+    }
+
+    @Test
+    void deferredRequestsAfterNumberExhaustionAreFailedLocallyEachOnce() {
+        final Endpoint client = clientWithDeferredRequestsAfterHelloAck();
         Drive.receive(client, bytes(AUTH_ACK));
 
-        List<Event> events = Drive.drainEvents(client);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.AUTHENTICATED);
-        events = events.subList(1, events.size());
-        assertThat(events).hasSize(2);
-        for (final Event event : events) {
-            assertThat(event.kind()).isEqualTo(Event.Kind.RESULT);
-            assertThat(event.status()).isEqualTo(Status.UNAVAILABLE);
-            assertThat(event.streamId()).isZero();
-        }
-        assertThat(sent(client))
-                .isEqualTo(HELLO_ACK + AUTH_ANONYMOUS + requestFrame(257, Long.MAX_VALUE, "") + CLOSE_NO_ERROR);
+        final List<Event> events = Drive.drainEvents(client);
+        assertThat(Arrays.asList(
+                        events.stream().map(Event::kind).collect(Collectors.toList()),
+                        events.stream()
+                                .skip(1)
+                                .allMatch(event -> event.status() == Status.UNAVAILABLE && event.streamId() == 0),
+                        sent(client)))
+                .containsExactly(
+                        Arrays.asList(Event.Kind.AUTHENTICATED, Event.Kind.RESULT, Event.Kind.RESULT),
+                        true,
+                        HELLO_ACK + AUTH_ANONYMOUS + requestFrame(257, Long.MAX_VALUE, "") + CLOSE_NO_ERROR);
     }
 
     @Test
@@ -988,7 +1190,7 @@ class EndpointTest {
         final Endpoint before = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.drainMessages(before);
         before.request(257, new byte[0]);
-        before.ping(bytes("0102030405060708"));
+        before.ping(bytes(PING_PAYLOAD));
         before.request(257, new byte[0]);
         Drive.receive(before, bytes(HELLO));
         Drive.receive(before, bytes(HELLO_ACK));
@@ -998,41 +1200,55 @@ class EndpointTest {
         Drive.drainMessages(after);
         after.request(257, new byte[0]);
         after.request(257, new byte[0]);
-        after.ping(bytes("0102030405060708"));
+        after.ping(bytes(PING_PAYLOAD));
         Drive.receive(after, bytes(HELLO));
         Drive.receive(after, bytes(HELLO_ACK));
         Drive.receive(after, bytes(AUTH_ACK));
 
         final String pingFrame = "0000001800020000000000000000000000000000" + "0102030405060708";
-        assertThat(sent(before))
-                .isEqualTo(HELLO_ACK
-                        + AUTH_ANONYMOUS
-                        + pingFrame
-                        + requestFrame(257, Long.MAX_VALUE, "")
-                        + CLOSE_NO_ERROR);
-        assertThat(sent(after))
-                .isEqualTo(HELLO_ACK + AUTH_ANONYMOUS + requestFrame(257, Long.MAX_VALUE, "") + CLOSE_NO_ERROR);
+        assertThat(Arrays.asList(sent(before), sent(after)))
+                .containsExactly(
+                        HELLO_ACK + AUTH_ANONYMOUS + pingFrame + requestFrame(257, Long.MAX_VALUE, "") + CLOSE_NO_ERROR,
+                        HELLO_ACK + AUTH_ANONYMOUS + requestFrame(257, Long.MAX_VALUE, "") + CLOSE_NO_ERROR);
     }
 
     @Test
     void pingSendsTheEightBytes() {
         final Endpoint server = established();
 
-        server.ping(bytes("0102030405060708"));
+        server.ping(bytes(PING_PAYLOAD));
 
         assertThat(sent(server)).isEqualTo("0000001800020000000000000000000000000000" + "0102030405060708");
     }
 
-    @Test
-    void pingBeforeTheAuthGateWaitsForIt() {
+    private static Endpoint serverWithDeferredPing() {
         final Endpoint server = serverAfterPreface();
+        server.ping(bytes(PING_PAYLOAD));
+        return server;
+    }
 
-        server.ping(bytes("0102030405060708"));
-        assertOpenAndSilent(server);
+    private static Endpoint serverAfterHelloAckWithDeferredPing() {
+        final Endpoint server = serverWithDeferredPing();
         Drive.receive(server, bytes(HELLO));
         Drive.receive(server, bytes(HELLO_ACK));
+        return server;
+    }
 
-        assertThat(sent(server)).isEqualTo(HELLO_ACK);
+    @Test
+    void pingWaitsBeforeTheServerReceivesHello() {
+        assertOpenAndSilent(serverWithDeferredPing());
+    }
+
+    @Test
+    void pingWaitsUntilTheAuthGateOpens() {
+        assertThat(sent(serverAfterHelloAckWithDeferredPing())).isEqualTo(HELLO_ACK);
+    }
+
+    @Test
+    void authGateFlushesTheDeferredPing() {
+        final Endpoint server = serverAfterHelloAckWithDeferredPing();
+        Drive.drainMessages(server);
+
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
 
         assertThat(sent(server)).isEqualTo(AUTH_ACK + "0000001800020000000000000000000000000000" + "0102030405060708");
@@ -1044,8 +1260,8 @@ class EndpointTest {
 
         server.close(ErrorCode.NO_ERROR);
 
-        assertThat(sent(server)).isEqualTo(CLOSE_NO_ERROR);
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        assertThat(Arrays.asList(sent(server), kinds(server)))
+                .containsExactly(CLOSE_NO_ERROR, Collections.singletonList(Event.Kind.CLOSED));
     }
 
     @Test
@@ -1056,8 +1272,8 @@ class EndpointTest {
 
         server.close(ErrorCode.NO_ERROR);
 
-        assertThat(sent(server)).isEqualTo(CLOSE_NO_ERROR);
-        assertThat(Drive.drainEvents(server)).isEmpty();
+        assertThat(Arrays.asList(sent(server), Drive.drainEvents(server)))
+                .containsExactly(CLOSE_NO_ERROR, Collections.emptyList());
     }
 
     @Test
@@ -1067,8 +1283,8 @@ class EndpointTest {
         server.close(ErrorCode.PROTOCOL_ERROR);
         server.close(ErrorCode.NO_ERROR);
 
-        assertThat(sent(server)).isEqualTo(CLOSE_PROTOCOL_ERROR);
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        assertThat(Arrays.asList(sent(server), kinds(server)))
+                .containsExactly(PROTOCOL_CLOSE, Collections.singletonList(Event.Kind.CLOSED));
     }
 
     @Test
@@ -1088,8 +1304,9 @@ class EndpointTest {
     void clientSendsThePrefaceAndItsHelloAtOnce() {
         final Endpoint client = client();
 
-        assertThat(sent(client)).isEqualTo(PREFACE + "0000002200010000000000000000000000000000" + DEFAULT_HELLO_PARAMS);
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        assertThat(Arrays.asList(sent(client), Drive.drainEvents(client)))
+                .containsExactly(
+                        PREFACE + "0000002200010000000000000000000000000000" + HELLO_DEFAULTS, Collections.emptyList());
     }
 
     @Test
@@ -1116,31 +1333,39 @@ class EndpointTest {
 
     @Test
     void clientClosesLocallyWithoutAuthOrCloseWhenItsAuthExceedsThePeerMaxFrameSize() {
-        final Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", new byte[20000]));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", new byte[20_000]));
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
 
-        Drive.receive(client, bytes(helloWith("0001" + String.format("%08x", MIN_MAX_FRAME_SIZE))));
+        Drive.receive(client, bytes(helloWith("0001" + String.format(Locale.ROOT, "%08x", MIN_FRAME_SIZE))));
 
-        assertThat(sent(client)).isEqualTo(HELLO_ACK);
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(2);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
-        assertThat(events.get(0).status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(events.get(0).certainty()).hasValue(Certainty.NOT_PROCESSED);
-        assertThat(events.get(1).kind()).isEqualTo(Event.Kind.CLOSED);
+        assertThat(Arrays.<Object>asList(
+                        sent(client),
+                        events.size(),
+                        events.get(0).kind(),
+                        events.get(0).status(),
+                        events.get(0).certainty().orElse(null),
+                        events.get(1).kind()))
+                .containsExactly(
+                        HELLO_ACK,
+                        2,
+                        Event.Kind.RESULT,
+                        Status.UNAVAILABLE,
+                        Certainty.NOT_PROCESSED,
+                        Event.Kind.CLOSED);
     }
 
     @Test
     void clientSendsAuthExactlyAtThePeerMaxFrameSize() {
-        final int credentials = MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE - 1 - "PLAIN".length();
+        final int credentials = MIN_FRAME_SIZE - EMPTY_FRAME_SIZE - 1 - "PLAIN".length();
         final Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", new byte[credentials]));
         Drive.drainMessages(client);
 
-        Drive.receive(client, bytes(helloWith("0001" + String.format("%08x", MIN_MAX_FRAME_SIZE))));
+        Drive.receive(client, bytes(helloWith("0001" + String.format(Locale.ROOT, "%08x", MIN_FRAME_SIZE))));
 
-        assertThat(kinds(client)).isEmpty();
-        assertThat(Drive.drainMessages(client)).hasSize(2);
+        assertThat(Arrays.asList(kinds(client), Drive.drainMessages(client).size()))
+                .containsExactly(Collections.emptyList(), 2);
     }
 
     @Test
@@ -1148,7 +1373,7 @@ class EndpointTest {
         final int count = 5000;
         for (final boolean peerClose : new boolean[] {true, false}) {
             final Endpoint client = client();
-            Drive.receive(client, bytes(helloWith("0002" + String.format("%08x", count))));
+            Drive.receive(client, bytes(helloWith("0002" + String.format(Locale.ROOT, "%08x", count))));
             Drive.receive(client, bytes(HELLO_ACK));
             Drive.receive(client, bytes(AUTH_ACK));
             Drive.drainMessages(client);
@@ -1163,19 +1388,20 @@ class EndpointTest {
             }
 
             final List<Event> events = Drive.drainEvents(client);
-            assertThat(events).hasSize(count + 1);
-            for (int i = 0; i < count; i++) {
-                assertThat(events.get(i).status()).isEqualTo(Status.UNAVAILABLE);
-                assertThat(events.get(i).certainty()).hasValue(Certainty.NOT_PROCESSED);
-            }
-            assertThat(events.get(count).kind()).isEqualTo(Event.Kind.CLOSED);
-            assertThat(events.stream()
-                            .map(Event::streamId)
-                            .filter(id -> id != 0)
-                            .distinct()
-                            .count())
-                    .isEqualTo(count);
-            assertThat(Drive.drainMessages(client)).noneMatch(OutboundMessage::isApplication);
+            assertThat(Arrays.asList(
+                            events.size(),
+                            events.stream()
+                                    .limit(count)
+                                    .allMatch(event -> event.status() == Status.UNAVAILABLE
+                                            && event.certainty().orElse(null) == Certainty.NOT_PROCESSED),
+                            events.get(count).kind(),
+                            events.stream()
+                                    .map(Event::streamId)
+                                    .filter(id -> id != 0)
+                                    .distinct()
+                                    .count(),
+                            Drive.drainMessages(client).stream().noneMatch(OutboundMessage::isApplication)))
+                    .containsExactly(count + 1, true, Event.Kind.CLOSED, (long) count, true);
         }
     }
 
@@ -1189,10 +1415,13 @@ class EndpointTest {
         Drive.receive(client, bytes("0000001c0005010000000000000000000000000000010000012c00ff00000001"));
 
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.AUTHENTICATED);
-        assertThat(events.get(0).credentialLifetime()).hasValue(300);
-        assertOpenAndSilent(client);
+        assertThat(Arrays.asList(
+                        events.size(),
+                        events.get(0).kind(),
+                        events.get(0).credentialLifetime().orElse(-1L),
+                        Drive.drainMessages(client).isEmpty(),
+                        Drive.drainEvents(client).isEmpty()))
+                .containsExactly(1, Event.Kind.AUTHENTICATED, 300L, true, true);
     }
 
     @Test
@@ -1221,8 +1450,8 @@ class EndpointTest {
                 server,
                 bytes("0000001e00050000" + "0000000000000000" + "00000000" + "05" + "504c41494e" + "0075736572007077"));
 
-        assertThat(seen).containsExactly("PLAIN:0075736572007077");
-        assertThat(sent(server)).isEqualTo(AUTH_ACK);
+        assertThat(Arrays.asList(seen, sent(server)))
+                .containsExactly(Collections.singletonList("PLAIN:0075736572007077"), AUTH_ACK);
     }
 
     private static String closeNoErrorLast(final long lastStreamId) {
@@ -1231,8 +1460,8 @@ class EndpointTest {
 
     private static String closeWithLast(final int errorCode, final long lastStreamId) {
         return "0000001c00030000000000000000000000000000"
-                + String.format("%08x", errorCode)
-                + String.format("%016x", lastStreamId);
+                + String.format(Locale.ROOT, "%08x", errorCode)
+                + String.format(Locale.ROOT, "%016x", lastStreamId);
     }
 
     private static String closeWith(final int errorCode) {
@@ -1253,8 +1482,8 @@ class EndpointTest {
 
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
 
-        assertThat(sent(server)).isEqualTo(closeWith(7));
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        assertThat(Arrays.asList(sent(server), kinds(server)))
+                .containsExactly(closeWith(7), Collections.singletonList(Event.Kind.CLOSED));
     }
 
     @Test
@@ -1263,25 +1492,32 @@ class EndpointTest {
 
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
 
-        assertThat(sent(server)).isEqualTo(closeWith(2));
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        assertThat(Arrays.asList(sent(server), kinds(server)))
+                .containsExactly(closeWith(2), Collections.singletonList(Event.Kind.CLOSED));
+    }
+
+    private static Endpoint closedByCredentialSignal(final int errorCode) {
+        final Endpoint endpoint = established();
+        Drive.drainMessages(endpoint);
+        Drive.drainEvents(endpoint);
+        endpoint.close(errorCode);
+        return endpoint;
     }
 
     @Test
-    void credentialExpiryClosesWithNoErrorAndRevocationWithUnauthenticated() {
-        final Endpoint expiring = established();
-        Drive.drainMessages(expiring);
-        Drive.drainEvents(expiring);
-        expiring.close(0);
-        assertThat(sent(expiring)).isEqualTo(closeWith(0));
-        assertThat(kinds(expiring)).containsExactly(Event.Kind.CLOSED);
+    void credentialExpiryClosesWithNoError() {
+        final Endpoint endpoint = closedByCredentialSignal(0);
 
-        final Endpoint revoked = established();
-        Drive.drainMessages(revoked);
-        Drive.drainEvents(revoked);
-        revoked.close(7);
-        assertThat(sent(revoked)).isEqualTo(closeWith(7));
-        assertThat(kinds(revoked)).containsExactly(Event.Kind.CLOSED);
+        assertThat(Arrays.asList(sent(endpoint), kinds(endpoint)))
+                .containsExactly(closeWith(0), Collections.singletonList(Event.Kind.CLOSED));
+    }
+
+    @Test
+    void credentialRevocationClosesWithUnauthenticated() {
+        final Endpoint endpoint = closedByCredentialSignal(7);
+
+        assertThat(Arrays.asList(sent(endpoint), kinds(endpoint)))
+                .containsExactly(closeWith(7), Collections.singletonList(Event.Kind.CLOSED));
     }
 
     @Test
@@ -1324,7 +1560,7 @@ class EndpointTest {
 
     @Test
     void clientFirstFrameHelloAboveItsOwnLimitClosesWithProtocolError() {
-        final Endpoint client = Endpoint.client(EndpointConfig.defaults().maxFrameSize(16384));
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults().maxFrameSize(16_384));
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes("00003ffd 0001 00 00 0000000000000000 0000 0000"));
@@ -1350,11 +1586,11 @@ class EndpointTest {
         Drive.advance(client, 999);
         Drive.receive(client, bytes(HELLO));
         Drive.drainMessages(client);
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        final boolean quietAfterHello = Drive.drainEvents(client).isEmpty();
 
         Drive.advance(client, 2);
 
-        assertClosedUnresponsive(client);
+        assertThat(Arrays.asList(quietAfterHello, isClosedUnresponsive(client))).containsExactly(true, true);
     }
 
     @Test
@@ -1363,10 +1599,11 @@ class EndpointTest {
         Drive.drainMessages(client);
 
         Drive.advance(client, 999);
-        assertOpenAndSilent(client);
+        final boolean openBeforeTimeout = isOpenAndSilent(client);
         Drive.advance(client, 2);
 
-        assertClosedUnresponsive(client);
+        assertThat(Arrays.asList(openBeforeTimeout, isClosedUnresponsive(client)))
+                .containsExactly(true, true);
     }
 
     @Test
@@ -1386,10 +1623,11 @@ class EndpointTest {
         Drive.drainMessages(server);
 
         Drive.advance(server, 999);
-        assertOpenAndSilent(server);
+        final boolean openBeforeTimeout = isOpenAndSilent(server);
         Drive.advance(server, 2);
 
-        assertClosedUnresponsive(server);
+        assertThat(Arrays.asList(openBeforeTimeout, isClosedUnresponsive(server)))
+                .containsExactly(true, true);
     }
 
     @Test
@@ -1425,10 +1663,11 @@ class EndpointTest {
         Drive.drainMessages(server);
 
         Drive.receive(server, bytes(PING_ACK));
-        assertOpenAndSilent(server);
+        final boolean openAfterOtherAck = isOpenAndSilent(server);
         Drive.advance(server, 1001);
 
-        assertClosedUnresponsive(server);
+        assertThat(Arrays.asList(openAfterOtherAck, isClosedUnresponsive(server)))
+                .containsExactly(true, true);
     }
 
     @Test
@@ -1451,10 +1690,10 @@ class EndpointTest {
         Drive.drainMessages(server);
 
         Drive.advance(server, 500);
-        assertOpenAndSilent(server);
+        final boolean openAfterExpiry = isOpenAndSilent(server);
         Drive.advance(server, 600);
 
-        assertClosedUnresponsive(server);
+        assertThat(Arrays.asList(openAfterExpiry, isClosedUnresponsive(server))).containsExactly(true, true);
     }
 
     @Test
@@ -1467,14 +1706,15 @@ class EndpointTest {
         Drive.drainMessages(server);
 
         Drive.advance(server, 501);
-        assertOpenAndSilent(server);
+        final boolean openAfterExpiry = isOpenAndSilent(server);
         Drive.advance(server, 500);
 
-        assertClosedUnresponsive(server);
+        assertThat(Arrays.asList(openAfterExpiry, isClosedUnresponsive(server))).containsExactly(true, true);
     }
 
     @Test
     void pingWaitExpiringWhileClosingClosesWithoutAClosePendingRequestsFail() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = Endpoint.client(ONE_SECOND);
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
@@ -1483,12 +1723,13 @@ class EndpointTest {
         client.ping(bytes(PING_PAYLOAD));
         Drive.drainMessages(client);
         Drive.receive(client, bytes(closeNoErrorLast(1)));
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
 
         Drive.advance(client, 1001);
 
-        assertThat(Drive.drainMessages(client)).isEmpty();
-        assertThat(kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
@@ -1502,38 +1743,44 @@ class EndpointTest {
 
     @Test
     void idlePingIsSentWhenNothingWasReceivedForTheIdleInterval() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedWith(IDLE_ONE_SECOND);
 
         Drive.advance(server, 999);
-        assertOpenAndSilent(server);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 1);
 
-        assertThat(sent(server)).isEqualTo("0000001800020000000000000000000000000000" + "0000000000000000");
+        softly.assertThat(sent(server)).isEqualTo("0000001800020000000000000000000000000000" + "0000000000000000");
+        softly.assertAll();
     }
 
     @Test
     void aReceivedFrameRestartsTheIdleInterval() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 900);
         Drive.receive(server, bytes(PING));
-        assertThat(sent(server)).isEqualTo(PING_ACK);
+        softly.assertThat(sent(server)).isEqualTo(PING_ACK);
 
         Drive.advance(server, 999);
-        assertOpenAndSilent(server);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 1);
 
-        assertThat(sent(server)).hasSize(40 + 16);
+        softly.assertThat(sent(server)).hasSize(40 + 16);
+        softly.assertAll();
     }
 
     @Test
     void noNewIdlePingIsSentWhileOneIsWaitingForItsAck() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 1000);
-        assertThat(sent(server)).hasSize(40 + 16);
+        softly.assertThat(sent(server)).hasSize(40 + 16);
 
         Drive.advance(server, 3000);
 
-        assertOpenAndSilent(server);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
+        softly.assertAll();
     }
 
     @Test
@@ -1549,19 +1796,22 @@ class EndpointTest {
 
     @Test
     void anUnansweredIdlePingClosesWithUnresponsiveAfterTheAckWait() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 1000);
         Drive.drainMessages(server);
 
         Drive.advance(server, 4999);
-        assertOpenAndSilent(server);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 2);
 
-        assertClosedUnresponsive(server);
+        softly.assertThat(isClosedUnresponsive(server)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void anotherIdlePingIsSentAfterTheFirstOneIsAcked() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 1000);
         Drive.drainMessages(server);
@@ -1569,10 +1819,11 @@ class EndpointTest {
         Drive.drainMessages(server);
 
         Drive.advance(server, 999);
-        assertOpenAndSilent(server);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 1);
 
-        assertThat(sent(server)).isEqualTo("0000001800020000000000000000000000000000" + "0000000000000001");
+        softly.assertThat(sent(server)).isEqualTo("0000001800020000000000000000000000000000" + "0000000000000001");
+        softly.assertAll();
     }
 
     @Test
@@ -1603,46 +1854,53 @@ class EndpointTest {
 
     @Test
     void helloWaitStartsWhenTheFrameIsDrainedNotWhenItIsQueued() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Drive.server(ONE_SECOND);
         Drive.receive(server, bytes(PREFACE));
 
         Drive.advance(server, 5000);
-        assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
         Drive.drainMessages(server);
         Drive.advance(server, 999);
-        assertOpenAndSilent(server);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 2);
 
-        assertClosedUnresponsive(server);
+        softly.assertThat(isClosedUnresponsive(server)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void pingWaitStartsWhenTheFrameIsDrainedNotWhenItIsQueued() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedWith(ONE_SECOND);
         server.ping(bytes(PING_PAYLOAD));
 
         Drive.advance(server, 5000);
-        assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
         Drive.drainMessages(server);
         Drive.advance(server, 999);
-        assertOpenAndSilent(server);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 2);
 
-        assertClosedUnresponsive(server);
+        softly.assertThat(isClosedUnresponsive(server)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void closeWithExcessiveUseSendsThatCodeAndClosesTheTransport() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
 
         server.close(ErrorCode.EXCESSIVE_USE);
 
-        assertThat(sent(server)).isEqualTo("0000001c00030000000000000000000000000000" + "00000005" + NO_STREAM);
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(sent(server)).isEqualTo("0000001c00030000000000000000000000000000" + "00000005" + NO_STREAM);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void resetWithCloseOnlyOrReservedCodesIsTreatedAsAnyOtherReset() {
+        final SoftAssertions softly = new SoftAssertions();
         for (final String code : new String[] {"00000005", "00000006", "00000007", "00000008", "ffffffff"}) {
             final Endpoint client = Endpoint.client(EndpointConfig.defaults());
             Drive.receive(client, bytes(HELLO));
@@ -1653,16 +1911,18 @@ class EndpointTest {
 
             Drive.receive(client, bytes("00000014000400000000000000000001" + "0000" + "0000" + code));
 
-            assertThat(Drive.drainEvents(client)).singleElement().satisfies(event -> {
-                assertThat(event.kind()).isEqualTo(Event.Kind.RESULT);
-                assertThat(event.status()).isEqualTo(Status.INTERNAL);
+            softly.assertThat(Drive.drainEvents(client)).singleElement().satisfies(event -> {
+                softly.assertThat(event.kind()).isEqualTo(Event.Kind.RESULT);
+                softly.assertThat(event.status()).isEqualTo(Status.INTERNAL);
             });
-            assertOpenAndSilent(client);
+            softly.assertThat(isOpenAndSilent(client)).isTrue();
         }
+        softly.assertAll();
     }
 
     @Test
     void helloAndPingWaitsAreIndependent() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = serverAfterPreface(ONE_SECOND);
         Drive.receive(server, bytes(HELLO));
         Drive.advance(server, 500);
@@ -1672,36 +1932,41 @@ class EndpointTest {
         Drive.drainMessages(server);
 
         Drive.advance(server, 999);
-        assertOpenAndSilent(server);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 2);
 
-        assertClosedUnresponsive(server);
+        softly.assertThat(isClosedUnresponsive(server)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void firstFrameOfAPeerStreamIsReportedAsAReceivedRequest() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
 
         Drive.receive(server, bytes("0000001001010000000000000000000100000000"));
 
         final List<Event> events = Drive.drainEvents(server);
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.REQUEST_RECEIVED);
-        assertThat(events.get(0).streamId()).isEqualTo(1);
-        assertThat(events.get(0).type()).isEqualTo(257);
+        softly.assertThat(events).hasSize(1);
+        softly.assertThat(events.get(0).kind()).isEqualTo(Event.Kind.REQUEST_RECEIVED);
+        softly.assertThat(events.get(0).streamId()).isEqualTo(1);
+        softly.assertThat(events.get(0).type()).isEqualTo(257);
+        softly.assertAll();
     }
 
     @Test
     void resetWithAnyFlagsFreesThePeerStreamSoItCanBeOpenedAgain() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         Drive.receive(server, bytes("0000001001010000000000000000000100000000"));
         Drive.drainEvents(server);
 
         Drive.receive(server, bytes("000000140004ff0000000000000000010000000000000004"));
-        assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RESET);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RESET);
         Drive.receive(server, bytes("0000001001010000000000000000000300000000"));
 
-        assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertAll();
     }
 
     @Test
@@ -1717,8 +1982,14 @@ class EndpointTest {
 
     private static String appFrame(final long streamId, final int status, final String extHex) {
         return String.format(
+                Locale.ROOT,
                 "%08x0101%02x%02x%016x%04x0000%s",
-                16 + extHex.length() / 2, 0, status, streamId, extHex.length() / 2, extHex);
+                16 + extHex.length() / 2,
+                0,
+                status,
+                streamId,
+                extHex.length() / 2,
+                extHex);
     }
 
     private static String unknownTlv(final int valueLength) {
@@ -1726,11 +1997,12 @@ class EndpointTest {
         for (int i = 0; i < valueLength; i++) {
             value.append("00");
         }
-        return String.format("7777%04x%s", valueLength, value);
+        return String.format(Locale.ROOT, "7777%04x%s", valueLength, value);
     }
 
     @Test
     void clientDeliversTheResponseStatusAsAResult() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
@@ -1738,10 +2010,11 @@ class EndpointTest {
         Drive.receive(client, bytes(appFrame(1, 14, "")));
 
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
-        assertThat(events.get(0).streamId()).isEqualTo(1);
-        assertThat(events.get(0).status()).isEqualTo(14);
+        softly.assertThat(events).hasSize(1);
+        softly.assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
+        softly.assertThat(events.get(0).streamId()).isEqualTo(1);
+        softly.assertThat(events.get(0).status()).isEqualTo(14);
+        softly.assertAll();
     }
 
     @Test
@@ -1768,27 +2041,31 @@ class EndpointTest {
 
     @Test
     void responseWithMalformedExtensionsClosesAndFailsThePendingRequest() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes(appFrame(1, 0, "00090001610009000162")));
 
-        assertThat(sent(client)).isEqualTo(CLOSE_PROTOCOL_ERROR);
-        assertThat(kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertThat(sent(client)).isEqualTo(PROTOCOL_CLOSE);
+        softly.assertThat(kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void lastResponseWhileClosingCompletesTheClose() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
         Drive.receive(client, bytes(closeNoErrorLast(1)));
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
 
         Drive.receive(client, bytes(appFrame(1, 0, "")));
 
-        assertThat(kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertThat(kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
@@ -1832,13 +2109,14 @@ class EndpointTest {
 
     private static String requestFrame(final int type, final long streamId, final String extHex) {
         return String.format(
-                "%08x%04x0000%016x%04x0000%s", 16 + extHex.length() / 2, type, streamId, extHex.length() / 2, extHex);
+                Locale.ROOT,
+                "%08x%04x0000%016x%04x0000%s",
+                16 + extHex.length() / 2,
+                type,
+                streamId,
+                extHex.length() / 2,
+                extHex);
     }
-
-    private static final String RESET_REFUSED_1 = "00000014000400000000000000000001" + "0000" + "0000" + "00000003";
-    private static final String RESET_REFUSED_3 = "00000014000400000000000000000003" + "0000" + "0000" + "00000003";
-    private static final String RESET_REFUSED_5 = "00000014000400000000000000000005" + "0000" + "0000" + "00000003";
-    private static final String RESET_REFUSED_7 = "00000014000400000000000000000007" + "0000" + "0000" + "00000003";
 
     private static String keyBytes(final int count) {
         final StringBuilder hex = new StringBuilder();
@@ -1858,14 +2136,16 @@ class EndpointTest {
 
     @Test
     void requestOfAnUnknownTypeIsAnsweredUnimplementedWithTheSameType() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedKnowing(257);
 
         Drive.receive(server, bytes(requestFrame(258, 1, "")));
 
-        assertThat(sent(server)).isEqualTo("000000100102000c00000000000000010000" + "0000");
-        assertOpenAndSilent(server);
+        softly.assertThat(sent(server)).isEqualTo("000000100102000c00000000000000010000" + "0000");
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
         Drive.receive(server, bytes(requestFrame(257, 3, "")));
-        assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertAll();
     }
 
     @Test
@@ -1883,15 +2163,17 @@ class EndpointTest {
 
     @Test
     void invalidDefinedExtensionValuesAreAnsweredInvalidArgumentAndNotDelivered() {
+        final SoftAssertions softly = new SoftAssertions();
         final String[] invalid = {"00010003000001", "000100050000000001", "00030000", "00030041" + keyBytes(65)};
         for (final String extensions : invalid) {
             final Endpoint server = established();
 
             Drive.receive(server, bytes(requestFrame(257, 1, extensions)));
 
-            assertThat(sent(server)).isEqualTo("00000010010100030000000000000001" + "0000" + "0000");
-            assertOpenAndSilent(server);
+            softly.assertThat(sent(server)).isEqualTo("00000010010100030000000000000001" + "0000" + "0000");
+            softly.assertThat(isOpenAndSilent(server)).isTrue();
         }
+        softly.assertAll();
     }
 
     @Test
@@ -1918,6 +2200,7 @@ class EndpointTest {
 
     @Test
     void requestOverTheConcurrentStreamLimitIsRefusedBeforeItsTypeOrExtensionValuesAreSeen() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedWith(
                 EndpointConfig.defaults().maxConcurrentStreams(1).knownTypes(Collections.singleton(257)));
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
@@ -1926,18 +2209,21 @@ class EndpointTest {
         Drive.receive(server, bytes(requestFrame(258, 3, "")));
         Drive.receive(server, bytes(requestFrame(257, 5, "00010003000001")));
 
-        assertThat(sent(server)).isEqualTo(RESET_REFUSED_3 + RESET_REFUSED_5);
-        assertOpenAndSilent(server);
+        softly.assertThat(sent(server)).isEqualTo(RESET_REFUSED_3 + RESET_REFUSED_5);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void everyRequestIsRefusedWhenTheLimitIsZero() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedWith(EndpointConfig.defaults().maxConcurrentStreams(0));
 
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
 
-        assertThat(sent(server)).isEqualTo(RESET_REFUSED_1);
-        assertOpenAndSilent(server);
+        softly.assertThat(sent(server)).isEqualTo(RESET_REFUSED_1);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
+        softly.assertAll();
     }
 
     @Test
@@ -1967,26 +2253,28 @@ class EndpointTest {
 
     @Test
     void connectionClosesWhenTheLastPeerStreamEndsWhileClosing() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.drainEvents(server);
         Drive.receive(server, bytes("0000001c00030000000000000000000000000000" + "00000000" + NO_STREAM));
-        assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
 
         Drive.receive(server, bytes("000000100004000000000001000000000000" + "0004"));
 
-        assertThat(sent(server)).isEmpty();
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(sent(server)).isEmpty();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void streamNumberAtOrBelowTheHighestPeerNumberClosesWithProtocolError() {
-
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint pending = established();
         Drive.receive(pending, bytes(requestFrame(257, 1, "")));
         Drive.drainEvents(pending);
         Drive.receive(pending, bytes(requestFrame(257, 1, "")));
-        assertClosedWithProtocolError(pending, 1);
+        softly.assertThat(isClosedWithProtocolError(pending, 1)).isTrue();
 
         final Endpoint ended = established();
         Drive.receive(ended, bytes(requestFrame(257, 1, "")));
@@ -1994,19 +2282,20 @@ class EndpointTest {
         Drive.drainMessages(ended);
         Drive.drainEvents(ended);
         Drive.receive(ended, bytes(requestFrame(257, 1, "")));
-        assertClosedWithProtocolError(ended, 1);
+        softly.assertThat(isClosedWithProtocolError(ended, 1)).isTrue();
 
         final Endpoint skipped = established();
         Drive.receive(skipped, bytes(requestFrame(257, 5, "")));
         Drive.drainEvents(skipped);
         Drive.receive(skipped, bytes(requestFrame(257, 3, "")));
-        assertClosedWithProtocolError(skipped, 5);
+        softly.assertThat(isClosedWithProtocolError(skipped, 5)).isTrue();
 
         final Endpoint refused = establishedWith(EndpointConfig.defaults().maxConcurrentStreams(0));
         Drive.receive(refused, bytes(requestFrame(257, 5, "")));
         Drive.drainMessages(refused);
         Drive.receive(refused, bytes(requestFrame(257, 3, "")));
-        assertClosedWithProtocolError(refused, 5);
+        softly.assertThat(isClosedWithProtocolError(refused, 5)).isTrue();
+        softly.assertAll();
     }
 
     @Test
@@ -2040,7 +2329,9 @@ class EndpointTest {
             final Endpoint server = established();
 
             Drive.receive(
-                    server, bytes(String.format("%08x00040000%016x00000000", 16 + payload.length() / 2, 1) + payload));
+                    server,
+                    bytes(String.format(Locale.ROOT, "%08x00040000%016x00000000", 16 + payload.length() / 2, 1)
+                            + payload));
 
             assertClosedWithProtocolError(server);
         }
@@ -2048,6 +2339,7 @@ class EndpointTest {
 
     @Test
     void respondSendsTheResponseWithTheRequestTypeAndFreesTheSlot() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = establishedWith(EndpointConfig.defaults().maxConcurrentStreams(1));
         Drive.receive(server, bytes(requestFrame(258, 1, "")));
         Drive.drainEvents(server);
@@ -2055,9 +2347,10 @@ class EndpointTest {
         server.respond(1, 0, new byte[0]);
         server.respond(1, 0, new byte[0]);
 
-        assertThat(sent(server)).isEqualTo("00000010010200000000000000000001" + "0000" + "0000");
+        softly.assertThat(sent(server)).isEqualTo("00000010010200000000000000000001" + "0000" + "0000");
         Drive.receive(server, bytes(requestFrame(257, 3, "")));
-        assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertAll();
     }
 
     @Test
@@ -2095,7 +2388,7 @@ class EndpointTest {
 
     private static Endpoint establishedServerWithPeerFrameSize(final int maxFrameSize) {
         final Endpoint server = serverAfterPreface();
-        Drive.receive(server, bytes(helloWith("0001" + String.format("%08x", maxFrameSize))));
+        Drive.receive(server, bytes(helloWith("0001" + String.format(Locale.ROOT, "%08x", maxFrameSize))));
         Drive.receive(server, bytes(HELLO_ACK));
         serverPassesAuthGate(server);
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
@@ -2105,75 +2398,84 @@ class EndpointTest {
 
     @Test
     void respondPayloadUpToThePeerMaxFrameSizeIsSent() {
-        final Endpoint server = establishedServerWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final Endpoint server = establishedServerWithPeerFrameSize(MIN_FRAME_SIZE);
 
-        server.respond(1, 0, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE]);
+        server.respond(1, 0, new byte[MIN_FRAME_SIZE - EMPTY_FRAME_SIZE]);
 
-        assertThat(concat(Drive.drainMessages(server))).hasSize(MIN_MAX_FRAME_SIZE);
+        assertThat(concat(Drive.drainMessages(server))).hasSize(MIN_FRAME_SIZE);
     }
 
     @Test
     void respondPayloadOverThePeerMaxFrameSizeIsRejectedWithoutSendingOrFreeingTheStream() {
-        final Endpoint server = establishedServerWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = establishedServerWithPeerFrameSize(MIN_FRAME_SIZE);
 
-        assertThatThrownBy(() -> server.respond(1, 0, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE + 1]))
-                .isInstanceOf(IllegalArgumentException.class);
+        softly.assertThat(throwsIllegalArgumentException(
+                        () -> server.respond(1, 0, new byte[MIN_FRAME_SIZE - EMPTY_FRAME_SIZE + 1])))
+                .isTrue();
 
-        assertThat(sent(server)).isEmpty();
+        softly.assertThat(sent(server)).isEmpty();
         server.respond(1, 0, new byte[0]);
-        assertThat(sent(server)).isEqualTo("00000010010100000000000000000001" + "0000" + "0000");
+        softly.assertThat(sent(server)).isEqualTo("00000010010100000000000000000001" + "0000" + "0000");
+        softly.assertAll();
     }
 
     @Test
     void requestPayloadUpToThePeerMaxFrameSizeIsSent() {
-        final Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final Endpoint client = establishedClientWithPeerFrameSize(MIN_FRAME_SIZE);
 
-        client.request(257, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE]);
+        client.request(257, new byte[MIN_FRAME_SIZE - EMPTY_FRAME_SIZE]);
 
-        assertThat(concat(Drive.drainMessages(client))).hasSize(MIN_MAX_FRAME_SIZE);
+        assertThat(concat(Drive.drainMessages(client))).hasSize(MIN_FRAME_SIZE);
     }
 
     @Test
     void requestPayloadOverThePeerMaxFrameSizeIsRejectedWithoutSendingOrUsingTheNumber() {
-        final Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint client = establishedClientWithPeerFrameSize(MIN_FRAME_SIZE);
 
-        assertThatThrownBy(() -> client.request(257, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE + 1]))
-                .isInstanceOf(IllegalArgumentException.class);
+        softly.assertThat(throwsIllegalArgumentException(
+                        () -> client.request(257, new byte[MIN_FRAME_SIZE - EMPTY_FRAME_SIZE + 1])))
+                .isTrue();
 
-        assertThat(sent(client)).isEmpty();
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertThat(sent(client)).isEmpty();
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
         client.request(257, new byte[0]);
-        assertThat(sent(client)).isEqualTo("00000010010100000000000000000001" + "0000" + "0000");
+        softly.assertThat(sent(client)).isEqualTo("00000010010100000000000000000001" + "0000" + "0000");
+        softly.assertAll();
     }
 
     @Test
     void requestDeferredBeforeTheAuthGateFailsLocallyWhenItsFrameIsOverThePeerMaxFrameSize() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = client();
         Drive.drainMessages(client);
-        client.request(257, new byte[MIN_MAX_FRAME_SIZE - EMPTY_FRAME_SIZE + 1]);
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        client.request(257, new byte[MIN_FRAME_SIZE - EMPTY_FRAME_SIZE + 1]);
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
 
-        Drive.receive(client, bytes(helloWith("0001" + String.format("%08x", MIN_MAX_FRAME_SIZE))));
+        Drive.receive(client, bytes(helloWith("0001" + String.format(Locale.ROOT, "%08x", MIN_FRAME_SIZE))));
 
-        assertThat(sent(client)).isEqualTo(HELLO_ACK + AUTH_ANONYMOUS);
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertThat(sent(client)).isEqualTo(HELLO_ACK + AUTH_ANONYMOUS);
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.receive(client, bytes(AUTH_ACK));
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.AUTHENTICATED);
-        assertLocalUnavailableEvents(events.subList(1, events.size()));
+        softly.assertThat(events.get(0).kind()).isEqualTo(Event.Kind.AUTHENTICATED);
+        softly.assertThat(localUnavailableEvents(events.subList(1, events.size())))
+                .isTrue();
         client.request(257, new byte[0]);
-        assertThat(sent(client)).isEqualTo("00000010010100000000000000000001" + "0000" + "0000");
+        softly.assertThat(sent(client)).isEqualTo("00000010010100000000000000000001" + "0000" + "0000");
+        softly.assertAll();
     }
 
     @Test
     void oversizeRequestAfterCloseFailsLocallyInsteadOfThrowing() {
-        final Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final Endpoint client = establishedClientWithPeerFrameSize(MIN_FRAME_SIZE);
         client.close(ErrorCode.NO_ERROR);
         Drive.drainMessages(client);
         Drive.drainEvents(client);
 
-        client.request(257, new byte[MIN_MAX_FRAME_SIZE]);
+        client.request(257, new byte[MIN_FRAME_SIZE]);
 
         assertFailedLocally(client);
     }
@@ -2183,7 +2485,7 @@ class EndpointTest {
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.drainMessages(client);
         final byte[] extensions = bytes("0a0b");
-        final byte[] pingPayload = bytes("0102030405060708");
+        final byte[] pingPayload = bytes(PING_PAYLOAD);
         client.request(257, extensions);
         client.ping(pingPayload);
         extensions[0] = 0x7f;
@@ -2202,25 +2504,28 @@ class EndpointTest {
     void deferredPingIsNotARequestForRequestState() {
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         Drive.drainMessages(client);
-        client.ping(bytes("0102030405060708"));
+        client.ping(bytes(PING_PAYLOAD));
 
         assertThat(client.requestState(-1)).isNull();
     }
 
     @Test
     void oversizeRequestDoesNotConsumeATicket() {
-        final Endpoint client = establishedClientWithPeerFrameSize(MIN_MAX_FRAME_SIZE);
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint client = establishedClientWithPeerFrameSize(MIN_FRAME_SIZE);
 
-        assertThatThrownBy(() -> client.request(257, new byte[MIN_MAX_FRAME_SIZE]))
-                .isInstanceOf(IllegalArgumentException.class);
+        softly.assertThat(throwsIllegalArgumentException(() -> client.request(257, new byte[MIN_FRAME_SIZE])))
+                .isTrue();
 
-        assertThat(Drive.drainMessages(client)).isEmpty();
-        assertThat(client.request(257, new byte[0])).isZero();
-        assertThat(sent(client)).isEqualTo("00000010010100000000000000000001" + "0000" + "0000");
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(client.request(257, new byte[0])).isZero();
+        softly.assertThat(sent(client)).isEqualTo("00000010010100000000000000000001" + "0000" + "0000");
+        softly.assertAll();
     }
 
     @Test
     void cancelSendsResetCancelAndReportsCancelledOnce() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
@@ -2228,79 +2533,88 @@ class EndpointTest {
         client.cancel(1);
         client.cancel(1);
 
-        assertThat(sent(client)).isEqualTo("00000014000400000000000000000001" + "0000" + "0000" + "00000004");
+        softly.assertThat(sent(client)).isEqualTo("00000014000400000000000000000001" + "0000" + "0000" + "00000004");
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).status()).isEqualTo(1);
+        softly.assertThat(events).hasSize(1);
+        softly.assertThat(events.get(0).status()).isEqualTo(1);
         Drive.receive(client, bytes(appFrame(1, 0, "")));
-        assertOpenAndSilent(client);
+        softly.assertThat(isOpenAndSilent(client)).isTrue();
+        softly.assertAll();
     }
 
-    private static final String RESET_CANCEL_1 = "00000014000400000000000000000001" + "0000" + "0000" + "00000004";
-
-    private static void assertSingleResult(
+    private static boolean hasSingleResult(
             final Endpoint endpoint, final long streamId, final int status, final Certainty certainty) {
         final List<Event> events = Drive.drainEvents(endpoint);
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
-        assertThat(events.get(0).streamId()).isEqualTo(streamId);
-        assertThat(events.get(0).status()).isEqualTo(status);
-        assertThat(events.get(0).certainty()).contains(certainty);
+        return events.size() == 1
+                && events.get(0).kind() == Event.Kind.RESULT
+                && events.get(0).streamId() == streamId
+                && events.get(0).status() == status
+                && certainty == events.get(0).certainty().orElse(null);
     }
 
     @Test
     void deadlineBeforeAnyByteWrittenDropsTheNumberedFrameWithoutReset() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         final long ticket = client.request(257, new byte[0], 100);
         final long kept = client.request(257, new byte[0]);
 
         Drive.advance(client, 101);
 
-        assertSingleResult(client, 1, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED);
-        assertThat(client.requestState(ticket)).isNull();
+        softly.assertThat(hasSingleResult(client, 1, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED))
+                .isTrue();
+        softly.assertThat(client.requestState(ticket)).isNull();
 
-        assertThat(sent(client)).isEqualTo("0000001001010000000000000000000300000000");
-        assertThat(client.requestState(kept)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
+        softly.assertThat(sent(client)).isEqualTo("0000001001010000000000000000000300000000");
+        softly.assertThat(client.requestState(kept)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
+        softly.assertAll();
     }
 
     @Test
     void deadlineOfAQueuedRequestWithoutNumberEndsItWithoutAStreamId() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
         Drive.drainMessages(client);
         final long ticket = client.request(257, new byte[0], 100);
-        assertThat(client.requestState(ticket)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
+        softly.assertThat(client.requestState(ticket)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
 
         Drive.advance(client, 101);
 
-        assertSingleResult(client, 0, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED);
-        assertThat(client.requestState(ticket)).isNull();
+        softly.assertThat(hasSingleResult(client, 0, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED))
+                .isTrue();
+        softly.assertThat(client.requestState(ticket)).isNull();
         Drive.receive(client, bytes(AUTH_ACK));
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void deadlineAfterWritingStartedSendsResetCancelAndReportsUnknown() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0], 100);
         Drive.drainMessages(client);
 
         Drive.advance(client, 99);
-        assertThat(Drive.drainEvents(client)).isEmpty();
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
         Drive.advance(client, 2);
 
-        assertThat(sent(client)).isEqualTo(RESET_CANCEL_1);
-        assertSingleResult(client, 1, Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN);
+        softly.assertThat(sent(client)).isEqualTo(RESET_CANCEL_1);
+        softly.assertThat(hasSingleResult(client, 1, Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN))
+                .isTrue();
 
         Drive.receive(client, bytes(appFrame(1, 0, "")));
         Drive.advance(client, 1000);
-        assertOpenAndSilent(client);
+        softly.assertThat(isOpenAndSilent(client)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void withoutDeadlineOrAfterResponseNothingExpires() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         client.request(257, new byte[0], 100);
@@ -2310,37 +2624,45 @@ class EndpointTest {
 
         Drive.advance(client, 1_000_000);
 
-        assertThat(Drive.drainMessages(client)).isEmpty();
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void cancelBeforeAnyByteWrittenRemovesTheFrameWithoutReset() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         final long first = client.request(257, new byte[0]);
         client.request(257, new byte[0]);
 
         client.cancelRequest(first);
 
-        assertSingleResult(client, 1, Status.CANCELLED, Certainty.NOT_PROCESSED);
-        assertThat(sent(client)).isEqualTo("0000001001010000000000000000000300000000");
+        softly.assertThat(hasSingleResult(client, 1, Status.CANCELLED, Certainty.NOT_PROCESSED))
+                .isTrue();
+        softly.assertThat(sent(client)).isEqualTo("0000001001010000000000000000000300000000");
         client.cancelRequest(first);
-        assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertThat(Drive.drainEvents(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void cancelByStreamIdBeforeAnyByteWrittenAlsoEndsAsNotProcessed() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
 
         client.cancel(1);
 
-        assertThat(Drive.drainMessages(client)).isEmpty();
-        assertSingleResult(client, 1, Status.CANCELLED, Certainty.NOT_PROCESSED);
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(hasSingleResult(client, 1, Status.CANCELLED, Certainty.NOT_PROCESSED))
+                .isTrue();
+        softly.assertAll();
     }
 
     @Test
     void cancelOfAQueuedRequestWithoutNumberEndsItWithoutAStreamId() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
@@ -2349,33 +2671,42 @@ class EndpointTest {
 
         client.cancelRequest(ticket);
 
-        assertSingleResult(client, 0, Status.CANCELLED, Certainty.NOT_PROCESSED);
+        softly.assertThat(hasSingleResult(client, 0, Status.CANCELLED, Certainty.NOT_PROCESSED))
+                .isTrue();
         Drive.receive(client, bytes(AUTH_ACK));
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void cancelAfterWritingStartedByTicketSendsResetAndReportsUnknown() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         final long ticket = client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
         client.cancelRequest(ticket);
 
-        assertThat(sent(client)).isEqualTo(RESET_CANCEL_1);
-        assertSingleResult(client, 1, Status.CANCELLED, Certainty.UNKNOWN);
+        softly.assertThat(sent(client)).isEqualTo(RESET_CANCEL_1);
+        softly.assertThat(hasSingleResult(client, 1, Status.CANCELLED, Certainty.UNKNOWN))
+                .isTrue();
+        softly.assertAll();
     }
 
     @Test
     void deadlineMustBePositive() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
 
-        assertThatThrownBy(() -> client.request(257, new byte[0], 0)).isInstanceOf(IllegalArgumentException.class);
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(throwsIllegalArgumentException(() -> client.request(257, new byte[0], 0)))
+                .isTrue();
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void expiringOrCancellingAQueuedRequestLeavesOtherQueuedSendsAlone() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = client();
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
@@ -2388,11 +2719,12 @@ class EndpointTest {
         client.cancelRequest(cancelled);
         client.cancelRequest(cancelled);
         Drive.advance(client, 101);
-        assertThat(Drive.drainEvents(client)).hasSize(2);
-        assertThat(client.requestState(kept)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
+        softly.assertThat(Drive.drainEvents(client)).hasSize(2);
+        softly.assertThat(client.requestState(kept)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
         Drive.receive(client, bytes(AUTH_ACK));
 
-        assertThat(sent(client)).contains(PING_PAYLOAD).contains("0000001001010000000000000000000100000000");
+        softly.assertThat(sent(client)).contains(PING_PAYLOAD).contains("0000001001010000000000000000000100000000");
+        softly.assertAll();
     }
 
     @Test
@@ -2435,6 +2767,7 @@ class EndpointTest {
 
     @Test
     void receivedResetEndsTheRequestWithAStatusFromItsErrorCode() {
+        final SoftAssertions softly = new SoftAssertions();
         final int[][] cases = {{4, 1}, {3, 14}, {0, 13}, {1, 13}, {2, 13}, {5, 13}, {6, 13}};
         for (final int[] c : cases) {
             final Endpoint client = establishedClient();
@@ -2442,13 +2775,16 @@ class EndpointTest {
             Drive.drainMessages(client);
 
             Drive.receive(
-                    client, bytes(String.format("00000014000400000000000000000001" + "00000000" + "0000%04x", c[0])));
+                    client,
+                    bytes(String.format(
+                            Locale.ROOT, "00000014000400000000000000000001" + "00000000" + "0000%04x", c[0])));
 
             final List<Event> events = Drive.drainEvents(client);
-            assertThat(events).hasSize(1);
-            assertThat(events.get(0).status()).as("error_code %d", c[0]).isEqualTo(c[1]);
-            assertThat(Drive.drainMessages(client)).isEmpty();
+            softly.assertThat(events).hasSize(1);
+            softly.assertThat(events.get(0).status()).as("error_code %d", c[0]).isEqualTo(c[1]);
+            softly.assertThat(Drive.drainMessages(client)).isEmpty();
         }
+        softly.assertAll();
     }
 
     @Test
@@ -2464,6 +2800,7 @@ class EndpointTest {
 
     @Test
     void responseWithADifferentTypeEndsTheRequestWithInternalAndSendsNothing() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
@@ -2471,13 +2808,15 @@ class EndpointTest {
         Drive.receive(client, bytes(requestFrame(258, 1, "")));
 
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).status()).isEqualTo(13);
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(events).hasSize(1);
+        softly.assertThat(events.get(0).status()).isEqualTo(13);
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
     void streamNumbersAreExhaustedAfterTheLastNumberAndTheConnectionCloses() {
+        final SoftAssertions softly = new SoftAssertions();
         final long[][] roles = {{1, Long.MAX_VALUE}, {0, (Long.MAX_VALUE - 1)}};
         for (final long[] role : roles) {
             final EndpointConfig config = EndpointConfig.defaults().nextStreamId(role[1]);
@@ -2494,13 +2833,16 @@ class EndpointTest {
 
             endpoint.request(257, new byte[0]);
 
-            assertThat(sent(endpoint)).isEqualTo("0000001c00030000000000000000000000000000" + "00000000" + NO_STREAM);
-            assertThat(kinds(endpoint)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+            softly.assertThat(sent(endpoint))
+                    .isEqualTo("0000001c00030000000000000000000000000000" + "00000000" + NO_STREAM);
+            softly.assertThat(kinds(endpoint)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
         }
+        softly.assertAll();
     }
 
     @Test
     void exhaustionWithAPendingRequestWaitsForItAndSendsNoSecondClose() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.receive(client, bytes(HELLO));
         Drive.receive(client, bytes(HELLO_ACK));
@@ -2511,15 +2853,17 @@ class EndpointTest {
 
         client.request(257, new byte[0]);
 
-        assertFailedLocally(client);
+        softly.assertThat(isFailedLocally(client)).isTrue();
         Drive.receive(client, bytes(appFrame(Long.MAX_VALUE, 0, "")));
-        assertThat(kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertThat(kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void exhaustionTakesPrecedenceOverReachingThePeerConcurrentStreamLimit() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
-        Drive.receive(client, bytes(helloWith("0002" + String.format("%08x", 1L))));
+        Drive.receive(client, bytes(helloWith("0002" + String.format(Locale.ROOT, "%08x", 1L))));
         Drive.receive(client, bytes(HELLO_ACK));
         clientPassesAuthGate(client);
         client.request(257, new byte[0]);
@@ -2528,8 +2872,9 @@ class EndpointTest {
 
         client.request(257, new byte[0]);
 
-        assertThat(sent(client)).isEqualTo("0000001c00030000000000000000000000000000" + "00000000" + NO_STREAM);
-        assertThat(kinds(client)).containsExactly(Event.Kind.RESULT);
+        softly.assertThat(sent(client)).isEqualTo("0000001c00030000000000000000000000000000" + "00000000" + NO_STREAM);
+        softly.assertThat(kinds(client)).containsExactly(Event.Kind.RESULT);
+        softly.assertAll();
     }
 
     @Test
@@ -2541,9 +2886,9 @@ class EndpointTest {
         assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
     }
 
-    private static Endpoint establishedClientWithPeerLimit(final long maxConcurrentStreams) {
+    private static Endpoint establishedClientWithPeerLimit(final long peerStreamLimit) {
         final Endpoint client = client();
-        Drive.receive(client, bytes(helloWith("0002" + String.format("%08x", maxConcurrentStreams))));
+        Drive.receive(client, bytes(helloWith("0002" + String.format(Locale.ROOT, "%08x", peerStreamLimit))));
         Drive.receive(client, bytes(HELLO_ACK));
         clientPassesAuthGate(client);
         Drive.drainMessages(client);
@@ -2574,17 +2919,19 @@ class EndpointTest {
 
     @Test
     void finishedStreamFreesRoomUnderThePeerLimitAndTheFailedRequestKeepsNoNumber() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClientWithPeerLimit(1);
         client.request(257, new byte[0]);
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
-        assertLocalUnavailableEvents(Drive.drainEvents(client));
+        softly.assertThat(localUnavailableEvents(Drive.drainEvents(client))).isTrue();
         Drive.receive(client, bytes(appFrame(1, 0, "")));
         Drive.drainEvents(client);
 
         client.request(257, new byte[0]);
 
-        assertThat(sent(client)).isEqualTo(requestFrame(257, 3, ""));
+        softly.assertThat(sent(client)).isEqualTo(requestFrame(257, 3, ""));
+        softly.assertAll();
     }
 
     @Test
@@ -2598,22 +2945,26 @@ class EndpointTest {
 
     @Test
     void closeFrameWithLengthBelowMinimumClosesSilently() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
 
         Drive.receive(server, bytes("0000000f0003" + "00000000000000000000000000"));
 
-        assertThat(sent(server)).isEmpty();
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(sent(server)).isEmpty();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void closeFrameWithLengthAboveMaxFrameSizeClosesSilently() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
 
         Drive.receive(server, bytes("00400001" + "0003000000000000" + "00000000"));
 
-        assertThat(sent(server)).isEmpty();
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(sent(server)).isEmpty();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
@@ -2627,6 +2978,7 @@ class EndpointTest {
 
     @Test
     void disconnectFailsPendingRequestsAndClosesOnce() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
@@ -2634,26 +2986,38 @@ class EndpointTest {
         client.disconnect();
         client.disconnect();
 
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(2);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
-        assertThat(events.get(0).status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(events.get(0).certainty()).contains(Certainty.UNKNOWN);
-        assertThat(events.get(1).kind()).isEqualTo(Event.Kind.CLOSED);
+        softly.assertThat(events)
+                .matches(actual -> actual.size() == 2
+                        && actual.get(0).kind() == Event.Kind.RESULT
+                        && actual.get(0).status() == Status.UNAVAILABLE
+                        && actual.get(0)
+                                .certainty()
+                                .map(Certainty.UNKNOWN::equals)
+                                .orElse(false)
+                        && actual.get(1).kind() == Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void requestFrameNotYetHandedToTransportEndsAsNotProcessedAndIsNeverSent() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
 
         client.disconnect();
 
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events.get(0).streamId()).isEqualTo(1);
-        assertThat(events.get(0).certainty()).contains(Certainty.NOT_PROCESSED);
+        softly.assertThat(events)
+                .matches(actual -> !actual.isEmpty()
+                        && actual.get(0).streamId() == 1
+                        && actual.get(0)
+                                .certainty()
+                                .map(Certainty.NOT_PROCESSED::equals)
+                                .orElse(false));
+        softly.assertAll();
     }
 
     @Test
@@ -2670,27 +3034,31 @@ class EndpointTest {
 
     @Test
     void closeFrameWithBadLengthIsSilentEvenWhenTheTypeArrivesLater() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
 
         Drive.receive(server, bytes("0000000f"));
-        assertOpenAndSilent(server);
+        softly.assertThat(isOpenAndSilent(server)).isTrue();
         Drive.receive(server, bytes("0003"));
 
-        assertThat(sent(server)).isEmpty();
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(sent(server)).isEmpty();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void drainMessagesReturnsEachSentMessageOnceInTheOrderSent() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = client();
 
         final List<OutboundMessage> messages = Drive.drainMessages(client);
 
-        assertThat(messages).hasSize(2);
-        assertThat(hex(messages.get(0).bytes())).isEqualTo(PREFACE);
-        assertThat(hex(messages.get(1).bytes()))
-                .isEqualTo("00000022" + "00010000" + "0000000000000000" + "00000000" + DEFAULT_HELLO_PARAMS);
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(messages).hasSize(2);
+        softly.assertThat(hex(messages.get(0).bytes())).isEqualTo(PREFACE);
+        softly.assertThat(hex(messages.get(1).bytes()))
+                .isEqualTo("00000022" + "00010000" + "0000000000000000" + "00000000" + HELLO_DEFAULTS);
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertAll();
     }
 
     @Test
@@ -2704,17 +3072,20 @@ class EndpointTest {
 
     @Test
     void sentNoErrorCloseSendsOnlyTheCloseFrame() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
 
         server.close(ErrorCode.NO_ERROR);
 
         final List<OutboundMessage> messages = Drive.drainMessages(server);
-        assertThat(messages).hasSize(1);
-        assertThat(hex(messages.get(0).bytes())).isEqualTo(CLOSE_NO_ERROR);
+        softly.assertThat(messages).hasSize(1);
+        softly.assertThat(hex(messages.get(0).bytes())).isEqualTo(CLOSE_NO_ERROR);
+        softly.assertAll();
     }
 
     @Test
     void closeSentEndsDeferredRequestsImmediatelyAsNotProcessed() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = client();
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
@@ -2723,18 +3094,20 @@ class EndpointTest {
         client.close(ErrorCode.NO_ERROR);
 
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(3);
+        softly.assertThat(events).hasSize(3);
         for (final Event event : events.subList(0, 2)) {
-            assertThat(event.kind()).isEqualTo(Event.Kind.RESULT);
-            assertThat(event.status()).isEqualTo(Status.UNAVAILABLE);
-            assertThat(event.streamId()).isZero();
-            assertThat(event.certainty()).contains(Certainty.NOT_PROCESSED);
+            softly.assertThat(event.kind()).isEqualTo(Event.Kind.RESULT);
+            softly.assertThat(event.status()).isEqualTo(Status.UNAVAILABLE);
+            softly.assertThat(event.streamId()).isZero();
+            softly.assertThat(event.certainty()).contains(Certainty.NOT_PROCESSED);
         }
-        assertThat(events.get(2).kind()).isEqualTo(Event.Kind.CLOSED);
+        softly.assertThat(events.get(2).kind()).isEqualTo(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void closeReceivedEndsDeferredRequestsImmediatelyAsNotProcessedBeforeTheAuthGate() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = client();
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
@@ -2742,96 +3115,114 @@ class EndpointTest {
         Drive.receive(client, bytes(CLOSE_NO_ERROR));
 
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(2);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.RESULT);
-        assertThat(events.get(0).streamId()).isZero();
-        assertThat(events.get(0).certainty()).contains(Certainty.NOT_PROCESSED);
-        assertThat(events.get(1).kind()).isEqualTo(Event.Kind.CLOSED);
+        softly.assertThat(events)
+                .matches(actual -> actual.size() == 2
+                        && actual.get(0).kind() == Event.Kind.RESULT
+                        && actual.get(0).streamId() == 0
+                        && actual.get(0)
+                                .certainty()
+                                .map(Certainty.NOT_PROCESSED::equals)
+                                .orElse(false)
+                        && actual.get(1).kind() == Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void connectionErrorReturnsUnhandedRequestsAsRefusedBeforeTheClose() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
 
-        assertThat(sent(server))
+        softly.assertThat(sent(server))
                 .isEqualTo(RESET_REFUSED_1
-                        + CLOSE_PROTOCOL_ERROR.substring(0, CLOSE_PROTOCOL_ERROR.length() - NO_STREAM.length())
+                        + PROTOCOL_CLOSE.substring(0, PROTOCOL_CLOSE.length() - NO_STREAM.length())
                         + "0000000000000001");
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void errorCloseFromTheApplicationReturnsUnhandedRequestsAsRefusedBeforeTheClose() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
 
         server.close(ErrorCode.INTERNAL_ERROR);
 
-        assertThat(sent(server))
+        softly.assertThat(sent(server))
                 .isEqualTo(
                         RESET_REFUSED_1 + "0000001c00030000000000000000000000000000" + "00000002" + "0000000000000001");
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void connectionErrorDoesNotRefuseRequestsTheApplicationAlreadyReceived() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
-        assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
 
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
 
-        assertClosedWithProtocolError(server, 1);
+        softly.assertThat(isClosedWithProtocolError(server, 1)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void onlyUnhandedRequestsAreRefusedAndTheirRequestReceivedEventsAreWithheld() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.receive(server, bytes(requestFrame(257, 3, "")));
         final List<Event> handed = Drive.drainEvents(server);
-        assertThat(handed).hasSize(2);
+        softly.assertThat(handed).hasSize(2);
         Drive.receive(server, bytes(requestFrame(257, 5, "")));
         Drive.receive(server, bytes(requestFrame(257, 7, "")));
 
         server.close(ErrorCode.INTERNAL_ERROR);
 
-        assertThat(sent(server))
+        softly.assertThat(sent(server))
                 .isEqualTo(RESET_REFUSED_5 + RESET_REFUSED_7 + closeWithLast(ErrorCode.INTERNAL_ERROR, 7));
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void abandoningTheWaitWhileClosingReturnsUnhandedRequestsAsRefusedThenCloses() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
         Drive.receive(server, bytes(requestFrame(257, 3, "")));
         Drive.drainEvents(server);
         Drive.receive(server, bytes(requestFrame(257, 5, "")));
         Drive.receive(server, bytes(CLOSE_NO_ERROR));
-        assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
 
         server.abortClosing();
 
-        assertThat(sent(server)).isEqualTo(RESET_REFUSED_5);
-        assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(sent(server)).isEqualTo(RESET_REFUSED_5);
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void abandoningTheWaitDoesNothingUnlessTheConnectionIsClosing() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = established();
         Drive.receive(server, bytes(requestFrame(257, 1, "")));
 
         server.abortClosing();
 
-        assertThat(Drive.drainMessages(server)).isEmpty();
-        assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertThat(Drive.drainMessages(server)).isEmpty();
+        softly.assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertAll();
     }
 
     @Test
     void closeLastStreamIdEndsUndrainedRequestsAndTheirFramesAreNeverSent() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
@@ -2839,25 +3230,37 @@ class EndpointTest {
 
         Drive.receive(client, bytes(closeNoErrorLast(1)));
 
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0).streamId()).isEqualTo(3);
-        assertThat(events.get(0).certainty()).contains(Certainty.NOT_PROCESSED);
+        softly.assertThat(events)
+                .matches(actual -> actual.size() == 1
+                        && actual.get(0).streamId() == 3
+                        && actual.get(0)
+                                .certainty()
+                                .map(Certainty.NOT_PROCESSED::equals)
+                                .orElse(false));
+        softly.assertAll();
     }
 
     @Test
     void closeWithLastStreamIdHighBitSetIsMalformedAndClosesSilently() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
         Drive.receive(client, bytes(closeNoErrorLast(0x8000000000000001L)));
 
-        assertThat(Drive.drainMessages(client)).isEmpty();
+        softly.assertThat(Drive.drainMessages(client)).isEmpty();
         final List<Event> events = Drive.drainEvents(client);
-        assertThat(events.get(0).certainty()).contains(Certainty.UNKNOWN);
-        assertThat(events.get(1).kind()).isEqualTo(Event.Kind.CLOSED);
+        softly.assertThat(events)
+                .matches(actual -> actual.size() == 2
+                        && actual.get(0)
+                                .certainty()
+                                .map(Certainty.UNKNOWN::equals)
+                                .orElse(false)
+                        && actual.get(1).kind() == Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
@@ -2873,72 +3276,89 @@ class EndpointTest {
 
     @Test
     void pingWithWrongLengthPayloadIsRejectedLocally() {
+        final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = establishedClient();
 
-        assertThatThrownBy(() -> client.ping(new byte[3])).isInstanceOf(IllegalArgumentException.class);
-        assertOpenAndSilent(client);
+        softly.assertThat(throwsIllegalArgumentException(() -> client.ping(new byte[3])))
+                .isTrue();
+        softly.assertThat(isOpenAndSilent(client)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void configMaxFrameSizeAcceptsTheLowerBoundAndRejectsBelowIt() {
+        final SoftAssertions softly = new SoftAssertions();
         final EndpointConfig defaults = EndpointConfig.defaults();
 
-        assertThatThrownBy(() -> assertThat(
-                                defaults.maxFrameSize(MIN_MAX_FRAME_SIZE - 1).maxFrameSize())
-                        .isEqualTo(MIN_MAX_FRAME_SIZE - 1))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("16384");
-        assertThat(defaults.maxFrameSize(MIN_MAX_FRAME_SIZE).maxFrameSize()).isEqualTo(MIN_MAX_FRAME_SIZE);
+        softly.assertThat(throwsIllegalArgumentExceptionWithMessage(
+                        () -> assertThat(defaults.maxFrameSize(MIN_FRAME_SIZE - 1)
+                                        .maxFrameSize())
+                                .isEqualTo(defaults.maxFrameSize()),
+                        "16384"))
+                .isTrue();
+        softly.assertThat(defaults.maxFrameSize(MIN_FRAME_SIZE).maxFrameSize()).isEqualTo(MIN_FRAME_SIZE);
+        softly.assertAll();
     }
 
     @Test
     void configRejectsOutOfRangeValues() {
+        final SoftAssertions softly = new SoftAssertions();
         final EndpointConfig defaults = EndpointConfig.defaults();
 
-        assertThatThrownBy(() ->
-                        assertThat(defaults.maxFrameSize(10).maxFrameSize()).isEqualTo(10L))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> assertThat(defaults.maxConcurrentStreams(-1).maxConcurrentStreams())
-                        .isEqualTo(-1L))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() ->
-                        assertThat(defaults.ackTimeoutMs(0).ackTimeoutMs()).isEqualTo(0L))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() ->
-                        assertThat(defaults.authTimeoutMs(0).authTimeoutMs()).isEqualTo(0L))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() ->
-                        assertThat(defaults.idleIntervalMs(-1).idleIntervalMs()).isEqualTo(-1L))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() ->
-                        assertThat(defaults.nextStreamId(0).firstStreamId(1)).isEqualTo(0L))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> assertThat(defaults.maxFrameSize(1_048_577).maxFrameSize())
-                        .isEqualTo(1_048_577L))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> assertThat(
+        softly.assertThat(throwsIllegalArgumentException(() ->
+                        assertThat(defaults.maxFrameSize(10).maxFrameSize()).isEqualTo(defaults.maxFrameSize())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(
+                        () -> assertThat(defaults.maxConcurrentStreams(-1).maxConcurrentStreams())
+                                .isEqualTo(defaults.maxConcurrentStreams())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(() ->
+                        assertThat(defaults.ackTimeoutMs(0).ackTimeoutMs()).isEqualTo(defaults.ackTimeoutMs())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(() ->
+                        assertThat(defaults.authTimeoutMs(0).authTimeoutMs()).isEqualTo(defaults.authTimeoutMs())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(() ->
+                        assertThat(defaults.idleIntervalMs(-1).idleIntervalMs()).isEqualTo(defaults.idleIntervalMs())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(() -> assertThat(defaults.nextStreamId(0)
+                                .knownTypes(Collections.emptySet())
+                                .maxFrameSize())
+                        .isEqualTo(defaults.maxFrameSize())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(
+                        () -> assertThat(defaults.maxFrameSize(1_048_577).maxFrameSize())
+                                .isEqualTo(defaults.maxFrameSize())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(() -> assertThat(
                                 defaults.maxConcurrentStreams(0x1_0000_0000L).maxConcurrentStreams())
-                        .isEqualTo(0x1_0000_0000L))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(
+                        .isEqualTo(defaults.maxConcurrentStreams())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(
                         () -> assertThat(defaults.ackTimeoutMs(Long.MAX_VALUE).ackTimeoutMs())
-                                .isEqualTo(Long.MAX_VALUE))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(
+                                .isEqualTo(defaults.ackTimeoutMs())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(
                         () -> assertThat(defaults.authTimeoutMs(Long.MAX_VALUE).authTimeoutMs())
-                                .isEqualTo(Long.MAX_VALUE))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(
+                                .isEqualTo(defaults.authTimeoutMs())))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(
                         () -> assertThat(defaults.idleIntervalMs(Long.MAX_VALUE).idleIntervalMs())
-                                .isEqualTo(Long.MAX_VALUE))
-                .isInstanceOf(IllegalArgumentException.class);
+                                .isEqualTo(defaults.idleIntervalMs())))
+                .isTrue();
+        softly.assertAll();
     }
 
     @Test
     void nextStreamIdMustBelongToTheRolesNumberSpace() {
-        assertThatThrownBy(() -> Endpoint.client(EndpointConfig.defaults().nextStreamId(2)))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> Drive.server(EndpointConfig.defaults().nextStreamId(1)))
-                .isInstanceOf(IllegalArgumentException.class);
+        final SoftAssertions softly = new SoftAssertions();
+
+        softly.assertThat(throwsIllegalArgumentException(
+                        () -> Endpoint.client(EndpointConfig.defaults().nextStreamId(2))))
+                .isTrue();
+        softly.assertThat(throwsIllegalArgumentException(
+                        () -> Drive.server(EndpointConfig.defaults().nextStreamId(1))))
+                .isTrue();
+        softly.assertAll();
     }
 }

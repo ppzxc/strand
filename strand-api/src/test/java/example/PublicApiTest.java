@@ -1,6 +1,6 @@
 package example;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.OwnerLimits;
@@ -38,7 +38,10 @@ class PublicApiTest {
                 .perConnection(connection)
                 .perOwner(owner)
                 .build();
-        assertEquals(1, limits.perOwner().get(Resource.TOTAL_CONNECTIONS));
-        assertEquals(100, limits.perConnection().get(Resource.FRAME_ASSEMBLY_BYTES));
+        assertThat(new long[] {
+                    limits.perOwner().get(Resource.TOTAL_CONNECTIONS),
+                    limits.perConnection().get(Resource.FRAME_ASSEMBLY_BYTES)
+                })
+                .containsExactly(1, 100);
     }
 }

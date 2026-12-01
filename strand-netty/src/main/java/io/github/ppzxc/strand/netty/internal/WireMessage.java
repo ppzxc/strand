@@ -13,15 +13,15 @@ public final class WireMessage {
     }
 
     private static final byte[] NO_BYTES = new byte[0];
-    private static final WireMessage UNSUPPORTED = new WireMessage(Kind.UNSUPPORTED, NO_BYTES);
+    private static final WireMessage UNSUPPORTED_MSG = new WireMessage(Kind.UNSUPPORTED, NO_BYTES);
     private static final WireMessage PEER_CLOSED = new WireMessage(Kind.PEER_CLOSED, NO_BYTES);
 
-    private final Kind kind;
-    private final byte[] bytes;
+    private final Kind messageKind;
+    private final byte[] messageBytes;
 
     private WireMessage(final Kind kind, final byte[] bytes) {
-        this.kind = kind;
-        this.bytes = bytes;
+        this.messageKind = kind;
+        this.messageBytes = bytes;
     }
 
     public static WireMessage binary(final byte[] bytes) {
@@ -33,7 +33,7 @@ public final class WireMessage {
     }
 
     public static WireMessage unsupported() {
-        return UNSUPPORTED;
+        return UNSUPPORTED_MSG;
     }
 
     public static WireMessage peerClosed() {
@@ -41,20 +41,20 @@ public final class WireMessage {
     }
 
     public Kind kind() {
-        return kind;
+        return messageKind;
     }
 
     public byte[] bytes() {
-        return bytes.clone();
+        return messageBytes.clone();
     }
 
     /// Returns the number of payload bytes.
     public int length() {
-        return bytes.length;
+        return messageBytes.length;
     }
 
     @Override
     public String toString() {
-        return kind + (kind == Kind.BINARY ? "(" + bytes.length + "B)" : "");
+        return messageKind + (messageKind == Kind.BINARY ? "(" + messageBytes.length + "B)" : "");
     }
 }

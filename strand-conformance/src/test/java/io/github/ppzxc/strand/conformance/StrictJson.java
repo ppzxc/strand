@@ -12,7 +12,9 @@ import com.google.gson.stream.JsonToken;
 import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class StrictJson {
 
     private StrictJson() {}
@@ -26,11 +28,12 @@ final class StrictJson {
             }
             return root;
         } catch (IOException | JsonParseException | IllegalStateException | NumberFormatException e) {
-            throw fail(fileName, "JSON 문법 오류: " + e.getMessage());
+            throw fail(fileName, "JSON 문법 오류: " + e.getMessage(), e);
         }
     }
 
     private static JsonElement readValue(final String fileName, final JsonReader reader) throws IOException {
+        final JsonElement value;
         switch (reader.peek()) {
             case BEGIN_OBJECT:
                 final JsonObject object = new JsonObject();
@@ -43,7 +46,8 @@ final class StrictJson {
                     object.add(name, readValue(fileName, reader));
                 }
                 reader.endObject();
-                return object;
+                value = object;
+                break;
             case BEGIN_ARRAY:
                 final JsonArray array = new JsonArray();
                 reader.beginArray();
@@ -51,22 +55,32 @@ final class StrictJson {
                     array.add(readValue(fileName, reader));
                 }
                 reader.endArray();
-                return array;
+                value = array;
+                break;
             case STRING:
-                return new JsonPrimitive(reader.nextString());
+                value = new JsonPrimitive(reader.nextString());
+                break;
             case NUMBER:
-                return new JsonPrimitive(new BigDecimal(reader.nextString()));
+                value = new JsonPrimitive(new BigDecimal(reader.nextString()));
+                break;
             case BOOLEAN:
-                return new JsonPrimitive(reader.nextBoolean());
+                value = new JsonPrimitive(reader.nextBoolean());
+                break;
             case NULL:
                 reader.nextNull();
-                return JsonNull.INSTANCE;
+                value = JsonNull.INSTANCE;
+                break;
             default:
                 throw new IllegalStateException("예상하지 못한 토큰: " + reader.peek());
         }
+        return value;
     }
 
     private static InvalidVectorException fail(final String fileName, final String message) {
         return Check.forFile(fileName).fail(message);
+    }
+
+    private static InvalidVectorException fail(final String fileName, final String message, final Throwable cause) {
+        return Check.forFile(fileName).fail(message, cause);
     }
 }

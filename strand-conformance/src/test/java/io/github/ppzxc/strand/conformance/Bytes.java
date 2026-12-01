@@ -2,7 +2,10 @@ package io.github.ppzxc.strand.conformance;
 
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
+import java.util.Locale;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class Bytes {
 
     private Bytes() {}
@@ -24,31 +27,31 @@ final class Bytes {
     }
 
     static String toHex(final byte[] bytes) {
-        final StringBuilder sb = new StringBuilder();
+        final StringBuilder hex = new StringBuilder();
         for (final byte b : bytes) {
-            sb.append(String.format("%02x", b));
+            hex.append(String.format(Locale.ROOT, "%02x", b));
         }
-        return sb.toString();
+        return hex.toString();
     }
 
-    static int readUnsignedShort(final byte[] bytes, final int at) {
-        return ((bytes[at] & 0xFF) << 8) | (bytes[at + 1] & 0xFF);
+    static int readUnsignedShort(final byte[] bytes, final int offset) {
+        return ((bytes[offset] & 0xFF) << 8) | (bytes[offset + 1] & 0xFF);
     }
 
-    static long readUnsignedInt(final byte[] bytes, final int at) {
-        return ((long) (bytes[at] & 0xFF) << 24)
-                | ((bytes[at + 1] & 0xFF) << 16)
-                | ((bytes[at + 2] & 0xFF) << 8)
-                | (bytes[at + 3] & 0xFF);
+    static long readUnsignedInt(final byte[] bytes, final int offset) {
+        return ((long) (bytes[offset] & 0xFF) << 24)
+                | ((bytes[offset + 1] & 0xFF) << 16)
+                | ((bytes[offset + 2] & 0xFF) << 8)
+                | (bytes[offset + 3] & 0xFF);
     }
 
-    static long readLong(final byte[] bytes, final int at) {
-        return (readUnsignedInt(bytes, at) << 32) | readUnsignedInt(bytes, at + 4);
+    static long readLong(final byte[] bytes, final int offset) {
+        return (readUnsignedInt(bytes, offset) << 32) | readUnsignedInt(bytes, offset + 4);
     }
 
-    static byte[] concat(final byte[] a, final byte[] b) {
-        final byte[] out = Arrays.copyOf(a, a.length + b.length);
-        System.arraycopy(b, 0, out, a.length, b.length);
+    static byte[] concat(final byte[] first, final byte[] second) {
+        final byte[] out = Arrays.copyOf(first, first.length + second.length);
+        System.arraycopy(second, 0, out, first.length, second.length);
         return out;
     }
 

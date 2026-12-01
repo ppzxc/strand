@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
@@ -13,13 +14,6 @@ import org.openjdk.jmh.annotations.TearDown;
 
 /// Benchmarks expiry work for pending requests.
 @NullMarked
-@SuppressWarnings("PMD.AtLeastOneConstructor")
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "JMH instantiates this public benchmark through its implicit public no-arg constructor; declaring one explicitly adds a rejected empty constructor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public class DeadlineExpiryBenchmark {
 
     static final int ADVANCES = 1000;
@@ -37,19 +31,20 @@ public class DeadlineExpiryBenchmark {
         @Param({"2000", "20000", "200000"})
         public int pending;
 
-        Endpoint endpoint;
-        final BenchSupport.Clock clock = new BenchSupport.Clock();
-
-        @SuppressWarnings("InitializeInline")
+        @SuppressFBWarnings(
+                value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+                justification = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.")
         @PolicyException(
-                rule = "InitializeInline",
-                reason =
-                        "PMD requires this block-leading final config declaration before its multi-line initialization.",
+                rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+                reason = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
+        Endpoint endpoint;
+
+        final BenchSupport.Clock clock = new BenchSupport.Clock();
+
         void build(final int extraStreams) {
-            final EndpointConfig config;
-            config = EndpointConfig.defaults()
+            final EndpointConfig config = EndpointConfig.defaults()
                     .maxConcurrentStreams(pending + extraStreams)
                     .idleIntervalMs(0);
             endpoint = unnumbered ? Endpoint.client(config) : BenchSupport.establish(config)[0];
@@ -59,15 +54,8 @@ public class DeadlineExpiryBenchmark {
             requireNoEvents();
         }
 
-        @SuppressWarnings("InitializeInline")
-        @PolicyException(
-                rule = "InitializeInline",
-                reason = "PMD requires this block-leading final events declaration before the result is drained.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void requireNoEvents() {
-            final List<Event> events;
-            events = BenchSupport.drainEvents(endpoint);
+            final List<Event> events = BenchSupport.drainEvents(endpoint);
             if (!events.isEmpty()) {
                 throw new IllegalStateException("이벤트가 없어야 하는데 " + events.size() + "건이다: "
                         + events.get(0).kind());
@@ -107,19 +95,12 @@ public class DeadlineExpiryBenchmark {
             expireRequests();
         }
 
-        @SuppressWarnings("InitializeInline")
-        @PolicyException(
-                rule = "InitializeInline",
-                reason = "PMD requires this block-leading final events declaration before expiry work runs.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void expireRequests() {
-            final List<Event> events;
             for (int i = 0; i < expiring; i++) {
                 endpoint.request(BenchSupport.REQUEST_TYPE, EMPTY, 1);
             }
             clock.advance(endpoint, 2);
-            events = BenchSupport.drainEvents(endpoint);
+            final List<Event> events = BenchSupport.drainEvents(endpoint);
             if (events.size() != expiring) {
                 throw new IllegalStateException("만료 이벤트가 " + expiring + "건이어야 하는데 " + events.size() + "건이다");
             }

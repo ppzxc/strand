@@ -1,12 +1,14 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import io.github.ppzxc.strand.api.ObservationBudget;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NullMarked;
 
 /// Tracks resource budgets shared by a Netty owner.
@@ -20,9 +22,17 @@ public final class OwnerBudgets {
         Resource.FACTORY_TASKS
     };
 
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "This EnumMap is fully initialized in the constructor and never structurally mutated afterward.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private final Map<Resource, Budget> budgets = new EnumMap<>(Resource.class);
+
     private final ObservationBudget observations;
-    private volatile Runnable releaseObserver = () -> {};
+    private final long observationLimit;
+    private final AtomicReference<Runnable> releaseObserver = new AtomicReference<>(() -> {});
 
     public OwnerBudgets(final ResourceLimits limits) {
         for (final Resource resource : ConnectionBudgets.SHARED) {
@@ -31,7 +41,8 @@ public final class OwnerBudgets {
         for (final Resource resource : OWNER_ONLY) {
             budgets.put(resource, new Budget(resource, limits.perOwner().get(resource)));
         }
-        this.observations = new ObservationBudget(limits.perOwner().get(Resource.OBSERVATIONS));
+        this.observationLimit = limits.perOwner().get(Resource.OBSERVATIONS);
+        this.observations = new ObservationBudget(observationLimit);
     }
 
     public ConnectionBudgets newConnection(final ResourceLimits limits) {
@@ -42,17 +53,21 @@ public final class OwnerBudgets {
         return observations;
     }
 
+    public ObservationBudget newObservationBudget() {
+        return new ObservationBudget(observationLimit);
+    }
+
     public boolean tryReserve(final Resource resource, final long amount) {
         return budget(resource).tryAcquire(amount);
     }
 
     public void release(final Resource resource, final long amount) {
         budget(resource).release(amount);
-        releaseObserver.run();
+        Objects.requireNonNull(releaseObserver.get()).run();
     }
 
     public void onRelease(final Runnable observer) {
-        this.releaseObserver = Objects.requireNonNull(observer);
+        releaseObserver.set(Objects.requireNonNull(observer));
     }
 
     public long current(final Resource resource) {
