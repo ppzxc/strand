@@ -42,7 +42,7 @@ class NullnessImportRuleTest {
 
     private static Report report(final String source) {
         try (PmdAnalysis pmd = PmdAnalysis.create(new PMDConfiguration())) {
-            pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("java-style-ruleset.xml"));
+            PmdRuleSetFiles.add(pmd, "java-style-ruleset.xml");
             pmd.files().addSourceFile(FileId.fromPathLikeString("Sample.java"), source);
             return pmd.performAnalysisAndCollectReport();
         }

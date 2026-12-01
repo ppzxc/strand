@@ -87,7 +87,7 @@ class PolicyExceptionSuppressionRuleTest {
 
     private static Report report(final String source) {
         try (PmdAnalysis pmd = PmdAnalysis.create(new PMDConfiguration())) {
-            pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("policy-exception-ruleset.xml"));
+            PmdRuleSetFiles.add(pmd, "policy-exception-ruleset.xml");
             pmd.files().addSourceFile(FileId.fromPathLikeString("Example.java"), source);
             return pmd.performAnalysisAndCollectReport();
         }

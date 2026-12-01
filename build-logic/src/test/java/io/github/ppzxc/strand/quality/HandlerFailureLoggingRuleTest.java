@@ -83,7 +83,7 @@ class HandlerFailureLoggingRuleTest {
 
     private static Report report(final String source) {
         try (PmdAnalysis pmd = PmdAnalysis.create(new PMDConfiguration())) {
-            pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("handler-logging-ruleset.xml"));
+            PmdRuleSetFiles.add(pmd, "handler-logging-ruleset.xml");
             pmd.files().addSourceFile(FileId.fromPathLikeString("ConnectionEngine.java"), source);
             return pmd.performAnalysisAndCollectReport();
         }

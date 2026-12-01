@@ -70,7 +70,7 @@ class JavaStyleRulesTest {
     private static Report report(final String path, final String source) {
         final PMDConfiguration configuration = new PMDConfiguration();
         try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
-            pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("java-style-ruleset.xml"));
+            PmdRuleSetFiles.add(pmd, "java-style-ruleset.xml");
             pmd.files().addSourceFile(FileId.fromPathLikeString(path), source);
             return pmd.performAnalysisAndCollectReport();
         }
