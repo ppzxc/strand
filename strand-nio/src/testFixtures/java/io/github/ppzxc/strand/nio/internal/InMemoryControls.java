@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio.internal;
 import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 
-/** Write limits and failure injection for an in-memory passage. */
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
 @PolicyException(
         rule = "PMD.PublicMemberInNonPublicType",

@@ -8,7 +8,6 @@ import io.github.ppzxc.strand.api.Result;
 import java.net.SocketAddress;
 import org.jspecify.annotations.NullMarked;
 
-/** Close and usage operations shared by a live NIO connection. */
 @SuppressWarnings({"PMD.PublicMemberInNonPublicType", "NullAway.Init"})
 @PolicyException(
         rule = "PMD.PublicMemberInNonPublicType",
@@ -55,12 +54,10 @@ class ConnectionShell {
         return engine.closed();
     }
 
-    /** Returns the remote socket address for this connection. */
     public SocketAddress remoteAddress() {
         return peerAddress;
     }
 
-    /** Returns current and peak usage for a connection-scoped resource. */
     public ResourceUsage resourceUsage(final Resource resource) {
         return engine.usage(resource);
     }

@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Handler and attempt bindings for {@link ConnectionParams}. */
 @NullMarked
 class ConnectionParamsPeers extends ConnectionParamsPrep {
     ConnectionParamsPeers(

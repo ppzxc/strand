@@ -12,7 +12,6 @@ import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLSession;
 import org.jspecify.annotations.NullMarked;
 
-/** Buffers and session accessors shared by a TLS passage. */
 @NullMarked
 class TlsIo {
     final Passage transport;

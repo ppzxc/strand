@@ -14,7 +14,6 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
-/** Read-side cases of the shared passage contract. */
 @SuppressWarnings("PMD.UnnecessaryModifier")
 @PolicyException(
         rule = "PMD.UnnecessaryModifier",

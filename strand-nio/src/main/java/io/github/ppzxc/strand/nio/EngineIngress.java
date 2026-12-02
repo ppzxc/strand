@@ -14,7 +14,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jspecify.annotations.NullMarked;
 
-/** Incoming requests and the handler task that serves them. */
 @NullMarked
 class EngineIngress extends EnginePrep {
     static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.nio");

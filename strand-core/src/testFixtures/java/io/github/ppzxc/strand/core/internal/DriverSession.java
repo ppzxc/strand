@@ -5,7 +5,6 @@ import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Session fields and authentication collection for an endpoint driver. */
 @NullMarked
 abstract class DriverSession {
     final Endpoint endpointUnderTest;

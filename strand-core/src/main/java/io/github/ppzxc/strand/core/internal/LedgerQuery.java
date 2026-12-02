@@ -13,7 +13,6 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Indexes and read-only views of one connection's own requests. */
 @NullMarked
 class LedgerQuery {
 

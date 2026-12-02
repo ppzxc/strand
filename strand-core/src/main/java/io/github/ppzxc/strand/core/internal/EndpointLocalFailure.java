@@ -11,7 +11,6 @@ import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Local failure and size guards. */
 @NullMarked
 class EndpointLocalFailure extends EndpointFrameBytes {
 

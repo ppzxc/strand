@@ -5,7 +5,6 @@ import java.util.Arrays;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Peer frame handlers. */
 @NullMarked
 class EndpointPeerFrames extends EndpointClock {
 

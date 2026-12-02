@@ -10,7 +10,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
-/** Shared passage construction and worker threads for the passage contract. */
 @NullMarked
 abstract class PassageContractCore {
 

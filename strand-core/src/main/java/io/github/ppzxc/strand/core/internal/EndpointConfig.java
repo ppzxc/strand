@@ -100,9 +100,7 @@ public final class EndpointConfig extends EndpointConfigChecks {
 
         OptionalLong credentialTtl = OptionalLong.empty();
 
-        private ConfigDraft() {
-            // Defaults match a fresh endpoint configuration.
-        }
+        private ConfigDraft() {}
 
         private ConfigDraft(final EndpointConfig config) {
             maxFrameSize = config.frameLimit;

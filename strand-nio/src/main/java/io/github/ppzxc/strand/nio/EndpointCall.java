@@ -5,7 +5,6 @@ import io.github.ppzxc.strand.core.internal.Endpoint;
 import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 
-/** Applies one endpoint mutation on the owner thread. */
 @NullMarked
 final class EndpointCall implements EngineCommand {
     private final Consumer<Endpoint> call;

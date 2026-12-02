@@ -7,7 +7,6 @@ import io.github.ppzxc.strand.nio.internal.ProgressSpace;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Reserves and releases the owner and progress budgets for one connection attempt. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
 @PolicyException(
         rule = "PMD.LoosePackageCoupling",

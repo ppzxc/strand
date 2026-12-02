@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 
-/** Asks the owner loop to cancel preparation. */
 @NullMarked
 final class CancelAttemptCommand implements EngineCommand {
     private final boolean live;

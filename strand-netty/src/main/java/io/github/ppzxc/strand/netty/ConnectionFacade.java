@@ -56,12 +56,10 @@ class ConnectionFacade {
         peer.set(value);
     }
 
-    /// Returns the authenticated peer details.
     public AuthenticatedPeer authenticatedPeer() {
         return Objects.requireNonNull(peer.get(), "인증되지 않은 연결은 앱에 보이지 않는다");
     }
 
-    /// Returns the remaining credential lifetime when known.
     public OptionalLong credentialLifetime() {
         return Objects.requireNonNull(credentialTtl.get());
     }

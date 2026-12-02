@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 
-/** Frame queries for a controlled passage. */
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
 @PolicyException(
         rule = "PMD.PublicMemberInNonPublicType",

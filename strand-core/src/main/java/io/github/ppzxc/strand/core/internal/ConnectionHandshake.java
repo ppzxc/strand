@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Preface, hello, and auth advances of a connection phase. */
 @NullMarked
 class ConnectionHandshake extends ConnectionEnding {
 

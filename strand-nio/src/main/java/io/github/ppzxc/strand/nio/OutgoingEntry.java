@@ -9,7 +9,6 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** One outbound request owned by the connection thread after it is queued. */
 @NullMarked
 final class OutgoingEntry {
     static final long NO_TICKET = -1L;

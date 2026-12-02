@@ -5,7 +5,6 @@ import io.github.ppzxc.strand.core.internal.OwnRequestLedger.Record;
 import io.github.ppzxc.strand.core.internal.OwnRequestLedger.RequestState;
 import org.jspecify.annotations.NullMarked;
 
-/** Link, registration, and abort steps for own requests. */
 @NullMarked
 class LedgerLinks extends LedgerQuery {
 

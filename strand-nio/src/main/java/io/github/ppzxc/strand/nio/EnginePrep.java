@@ -16,7 +16,6 @@ import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Preparation, authentication, and handler-factory steps for one connection. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
 @PolicyException(
         rule = "PMD.LoosePackageCoupling",
@@ -195,7 +194,6 @@ abstract class EnginePrep extends EngineState {
 
     abstract void deliverEarly(LoopEvents loop, Event event);
 
-    /** Events that finish preparation or close the connection. */
     class LoopEvents extends LoopIo {
         LoopEvents(final Passage passage) {
             super(passage);

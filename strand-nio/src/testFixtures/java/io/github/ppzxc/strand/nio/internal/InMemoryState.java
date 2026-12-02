@@ -11,7 +11,6 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 
-/** Lock, buffers, and delivery controls shared by an in-memory passage. */
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
 @PolicyException(
         rule = "PMD.PublicMemberInNonPublicType",

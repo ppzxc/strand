@@ -19,7 +19,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Application-facing request, response, and close entry points. */
 @NullMarked
 class EngineSession extends EngineIngress {
     EngineSession(final NioStrandConnection facade, final ConnectionParams params) {

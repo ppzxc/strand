@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.core.internal;
 import java.util.Arrays;
 import org.jspecify.annotations.NullMarked;
 
-/** Pending-byte buffer shared by the unit slicer. */
 @NullMarked
 class UnitBuffer {
 

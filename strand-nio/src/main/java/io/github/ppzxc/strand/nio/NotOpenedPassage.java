@@ -5,7 +5,6 @@ import io.github.ppzxc.strand.nio.internal.Inbound;
 import io.github.ppzxc.strand.nio.internal.Passage;
 import org.jspecify.annotations.NullMarked;
 
-/** Passage used until the owner thread stores the real transport. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
 @PolicyException(
         rule = "PMD.LoosePackageCoupling",
@@ -16,9 +15,7 @@ import org.jspecify.annotations.NullMarked;
 final class NotOpenedPassage implements Passage {
     static final NotOpenedPassage INSTANCE = new NotOpenedPassage();
 
-    private NotOpenedPassage() {
-        // The single instance stands in for a passage that has not been opened.
-    }
+    private NotOpenedPassage() {}
 
     @Override
     public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) {

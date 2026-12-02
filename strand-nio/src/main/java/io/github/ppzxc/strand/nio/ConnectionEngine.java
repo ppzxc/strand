@@ -20,7 +20,6 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Owner thread that opens one passage and drives its endpoint until close. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
 @PolicyException(
         rule = "PMD.LoosePackageCoupling",

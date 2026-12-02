@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Checks that a connection's first stream id belongs to its role. */
 @NullMarked
 final class FirstStream {
     private FirstStream() {}

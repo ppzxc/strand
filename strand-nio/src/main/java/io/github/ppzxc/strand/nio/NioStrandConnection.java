@@ -24,10 +24,12 @@ public final class NioStrandConnection extends ConnectionShell {
         engine.start();
     }
 
+    /** Sends a request with default request options. */
     public RequestHandle request(final Request request) {
         return engine.request(Objects.requireNonNull(request, "request"), RequestOptions.noDeadline());
     }
 
+    /** Sends a request with the supplied options. */
     public RequestHandle request(final Request request, final RequestOptions options) {
         return engine.request(Objects.requireNonNull(request, "request"), Objects.requireNonNull(options, "options"));
     }

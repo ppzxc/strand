@@ -6,7 +6,6 @@ import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Preparation and shutdown signals for {@link ConnectionParams}. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
 @PolicyException(
         rule = "PMD.LoosePackageCoupling",

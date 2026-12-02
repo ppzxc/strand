@@ -4,7 +4,6 @@ import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import org.jspecify.annotations.NullMarked;
 
-/** Static progress-slot queries inherited by {@link ProgressSpace}. */
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
 @PolicyException(
         rule = "PMD.PublicMemberInNonPublicType",

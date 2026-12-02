@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Timing and attempt operations for {@link ConnectionParams}. */
 @NullMarked
 class ConnectionParamsState {
     final ConnectionRuntime runtime;

@@ -6,7 +6,6 @@ import io.github.ppzxc.strand.core.internal.OwnRequestLedger.RequestState;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Numbering and queue admission for own requests. */
 @NullMarked
 class LedgerAdmission extends LedgerLinks {
 

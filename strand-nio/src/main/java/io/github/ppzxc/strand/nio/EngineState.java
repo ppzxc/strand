@@ -27,7 +27,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Connection fields and the owner-thread queue shared by the engine split. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
 @PolicyException(
         rule = "PMD.LoosePackageCoupling",
@@ -177,7 +176,6 @@ class EngineState {
         params.budgets().release(Resource.OUTGOING_REQUESTS, 1);
     }
 
-    /** Owner-thread read, write, and clock state. */
     class LoopIo {
         final Endpoint coreEndpoint;
         final Passage passage;

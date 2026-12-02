@@ -10,7 +10,6 @@ import javax.net.ssl.SSLException;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Handshake pumping and ciphertext unwrap for a TLS passage. */
 @NullMarked
 class TlsPump extends TlsIo {
     private boolean unwrapProgress;

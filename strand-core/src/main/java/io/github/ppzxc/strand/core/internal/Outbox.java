@@ -22,7 +22,7 @@ final class Outbox {
         long queuedBytes;
 
         Links() {
-            // A new queue has no nodes.
+            super();
         }
 
         @Nullable

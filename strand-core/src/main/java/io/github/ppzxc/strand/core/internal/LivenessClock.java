@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Auth and idle deadlines owned by a connection's liveness timers. */
 @NullMarked
 class LivenessClock {
 

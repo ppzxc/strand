@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** One-unit reads over the pending buffer. */
 @NullMarked
 class UnitFrames extends UnitBuffer {
 

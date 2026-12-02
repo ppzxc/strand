@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.core.internal;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Close and disconnect state of a connection phase. */
 @NullMarked
 class ConnectionEnding {
 

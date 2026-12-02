@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 
-/** Cancels one queued outgoing request on the owner thread. */
 @NullMarked
 final class CancelCommand implements EngineCommand {
     private final OutgoingEntry entry;

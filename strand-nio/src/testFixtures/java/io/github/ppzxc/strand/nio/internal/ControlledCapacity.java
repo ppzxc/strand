@@ -14,7 +14,6 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 
-/** Capacity, wakeup, and frame-buffer state for a controlled passage. */
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
 @PolicyException(
         rule = "PMD.PublicMemberInNonPublicType",

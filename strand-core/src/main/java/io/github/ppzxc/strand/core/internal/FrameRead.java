@@ -3,13 +3,10 @@ package io.github.ppzxc.strand.core.internal;
 import java.io.ByteArrayOutputStream;
 import org.jspecify.annotations.NullMarked;
 
-/** Unsigned reads of a Strand frame header. */
 @NullMarked
 class FrameRead {
 
-    private FrameRead() {
-        // Header reads are static.
-    }
+    private FrameRead() {}
 
     static long readUnsignedInt(final byte[] bytes, final int offset) {
         return ((long) (bytes[offset] & 0xFF) << 24)
@@ -46,7 +43,6 @@ class FrameRead {
         return readUnsignedShort(bytes, off + 16);
     }
 
-    /** Byte writers and the raw frame envelope. */
     static class FrameWrite extends FrameRead {
 
         static final byte[] NO_EXTENSIONS = new byte[0];
