@@ -12,11 +12,12 @@ val nettyCompileVersion = providers.gradleProperty("nettyVersion").get()
 val nettyVersion = providers.gradleProperty("nettyVersion")
 
 dependencies {
+  testCompileOnly(libsCatalog.library("errorprone-annotations"))
   api(project(":strand-core"))
   api(project(":strand-api"))
   // 공개 API가 Netty 타입(Future, EventLoopGroup)을 노출한다. 런타임에는 앱의 Netty가 쓰인다.
   compileOnlyApi("io.netty:netty-transport:$nettyCompileVersion")
-  compileOnlyApi(libsCatalog.library("errorprone-annotations"))
+  compileOnly(libsCatalog.library("errorprone-annotations"))
   // WebSocket 전송을 고른 호출만 쓰는 코덱. 공개 API에 타입을 노출하지 않으므로 컴파일에만 쓰고 앱이 제공한다(TCP만 쓰면 없어도 된다).
   compileOnly("io.netty:netty-codec-http:$nettyCompileVersion")
   compileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")

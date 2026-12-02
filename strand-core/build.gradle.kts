@@ -9,7 +9,8 @@ plugins {
 description = "strand: 바이트 인코딩·디코딩 규격의 Java 구현"
 
 dependencies {
-  compileOnlyApi(libsCatalog.library("errorprone-annotations"))
+  testCompileOnly(libsCatalog.library("errorprone-annotations"))
+  compileOnly(libsCatalog.library("errorprone-annotations"))
   testImplementation(libsCatalog.library("archunit"))
   testImplementation(project(":strand-api"))
   testRuntimeOnly(project(":strand-nio"))

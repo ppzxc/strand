@@ -16,7 +16,7 @@ import org.jspecify.annotations.NullMarked;
 
 /// Checks that published Strand artifacts match requested versions.
 ///
-/// A mismatch exits with expected and actual versions for all three artifacts.
+/// A mismatch fails with the expected and actual versions of all three artifacts.
 @NullMarked
 public final class StrandArtifactVerifier {
 
@@ -50,11 +50,15 @@ public final class StrandArtifactVerifier {
         if (!versionMatches(coreExpected, coreActual)
                 || !versionMatches(nioExpected, nioActual)
                 || !versionMatches(nettyExpected, nettyActual)) {
-            throw new IllegalStateException(
-                    "Published versions do not match: core expected " + coreExpected + " but found " + coreActual
-                            + ", NIO expected " + nioExpected + " but found " + nioActual + ", Netty expected "
-                            + nettyExpected + " but found " + nettyActual + ".");
+            throw new IllegalStateException("버전 불일치\n"
+                    + describe("", coreExpected, coreActual)
+                    + describe("strand-nio ", nioExpected, nioActual)
+                    + describe("strand-netty ", nettyExpected, nettyActual));
         }
+    }
+
+    private static String describe(final String label, final String expected, final String actual) {
+        return label + "expected=" + expected + "\n" + label + "actual=" + actual + "\n";
     }
 
     private static boolean versionMatches(final String expected, final String actual) {
