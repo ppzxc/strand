@@ -62,15 +62,13 @@ class WarningBaselineTest(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stderr)
             self.assertIn("truncated", result.stderr)
 
-    def test_only_new_error_prone_warnings_can_omit_a_location(self):
+    def test_warning_without_a_location_is_not_ignored(self):
         output = (
-            "warning: [MethodCanBeStatic] new diagnosis without source position\n"
-            "[WARNING] [MethodCanBeStatic] new diagnosis from Maven without source position\n"
-            "warning: [DefaultCharset] existing diagnosis without source position\n"
+            "warning: [MethodCanBeStatic] diagnosis without source position\n"
         )
         self.assertEqual(
-            parse_warnings(output, Path("/repo"), frozenset({"MethodCanBeStatic"})),
-            {"UNPARSED|warning: [DefaultCharset] existing diagnosis without source position"},
+            parse_warnings(output, Path("/repo")),
+            {"UNPARSED|warning: [MethodCanBeStatic] diagnosis without source position"},
         )
 
     def test_warning_path_can_contain_spaces(self):

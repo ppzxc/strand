@@ -18,14 +18,12 @@ class CompilerWarningCollectorTest {
     sourceSet: String = "main",
     targetRelease: Int = 8,
     reviewBy: LocalDate = LocalDate.parse("2099-12-31"),
-    reportOnlyRuleIds: Set<String> = emptySet(),
   ) =
     CompilerWarningCollector(
       sourceRoots = listOf(mine),
       taskName = taskName,
       sourceSet = sourceSet,
       targetRelease = targetRelease,
-      reportOnlyRuleIds = reportOnlyRuleIds,
       exceptions =
         listOf(
           CompilerWarningException(
@@ -71,12 +69,14 @@ class CompilerWarningCollectorTest {
   }
 
   @Test
-  fun `경로 없는 신규 Error Prone 경고는 수집만 한다`() {
-    val c = collector(reportOnlyRuleIds = setOf("MethodCanBeStatic"))
+  fun `경로 없는 Error Prone 경고도 실패시킨다`() {
+    val c = collector()
 
     c.onOutput("warning: [MethodCanBeStatic] This method can be static\n")
 
-    c.failIfAny()
+    assertThatThrownBy { c.failIfAny() }
+      .isInstanceOf(GradleException::class.java)
+      .hasMessageContaining("MethodCanBeStatic")
   }
 
   @Test

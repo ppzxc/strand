@@ -1,5 +1,6 @@
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.UnexpectedBuildFailure
 import java.io.File
 import java.nio.file.Files
 import java.util.jar.JarEntry
@@ -141,4 +142,12 @@ class BuildFixture(
   fun run(vararg args: String): BuildResult = runner(*args).build()
 
   fun fail(vararg args: String): BuildResult = runner(*args).buildAndFail()
+
+  /** 위반이 있으면 빌드가 실패하는 정책에서도 보고서를 읽어야 하는 시험을 위해 성공과 실패의 결과를 모두 돌려준다. */
+  fun report(vararg args: String): BuildResult =
+    try {
+      run(*args)
+    } catch (failure: UnexpectedBuildFailure) {
+      failure.buildResult
+    }
 }

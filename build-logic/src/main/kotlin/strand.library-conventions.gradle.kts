@@ -32,7 +32,7 @@ nullaway {
   requireExplicitNullMarking { error() }
 }
 
-// main 컴파일은 #508에서 추가한 Error Prone 경고를 수집하고 기존 경고 정책을 유지한다.
+// main 컴파일은 Error Prone 검사를 오류로 처리하고 javac 경고를 아래 수집기로 실패시킨다.
 //
 // `-Werror`를 직접 쓰지 못하는 이유: JSpecify의 @NullMarked는 @Target에 ElementType.MODULE(Java 9)을
 // 가지고 있어서 `--release 8`로 컴파일하면 javac(JDK 21, 25 확인)가 "unknown enum constant
@@ -45,7 +45,6 @@ tasks.named<JavaCompile>("compileJava") {
   val collector = CompilerWarningCollector(
     sourceSets.main.get().java.srcDirs.map { it.absolutePath },
     taskName = "compileJava",
-    reportOnlyRuleIds = ErrorProneCollection.newWarningRules,
     sourceSet = "main",
     targetRelease = StrandBuild.JAVA_RELEASE,
     exceptions = listOf(

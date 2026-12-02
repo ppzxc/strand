@@ -25,7 +25,6 @@ spotbugs {
   toolVersion = project.extensions.getByType(VersionCatalogsExtension).named('libs').findVersion('spotbugs').get().requiredVersion
   effort = Effort.MAX
   reportLevel = Confidence.valueOf('LOW')
-  ignoreFailures = true
   extraArgs = ['-maxRank', '20']
   maxHeapSize = '512m'
   useAuxclasspathFile = true

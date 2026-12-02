@@ -11,7 +11,7 @@ class SpotBugsCheckTest {
   lateinit var dir: File
 
   @Test
-  fun `check records a SpotBugs finding without failing`() {
+  fun `check fails on a SpotBugs finding and records it`() {
     val fixture = fixture()
     fixture.buildScript("1", """sourceSets.main { java.srcDirs("build/generated/java", "vendor/java") }""")
     val sample = """
@@ -33,12 +33,23 @@ class SpotBugsCheckTest {
     fixture.write("build/generated/java/p/Generated.java", sample.replace("Sample", "Generated"))
     fixture.write("vendor/java/p/External.java", sample.replace("Sample", "External"))
 
-    val result = fixture.run("check", "-x", "spotlessCheck")
+    val result = fixture.fail("check", "-x", "spotlessCheck")
 
-    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.FAILED)
     assertThat(File(dir, "build/reports/spotbugs/main.xml").readText())
       .contains("EQ_ALWAYS_TRUE", "sourcepath=\"p/Sample.java\"", "start=\"6\"")
       .doesNotContain("Generated.class", "External.class")
+  }
+
+  @Test
+  fun `check passes when the classes have no SpotBugs finding`() {
+    val fixture = fixture()
+    fixture.buildScript("1")
+    fixture.source("p/Clean.java", "package p;\n\npublic final class Clean {\n    private Clean() {}\n}\n")
+
+    val result = fixture.run("spotbugsMain")
+
+    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
   }
 
   @Test
@@ -88,13 +99,13 @@ class SpotBugsCheckTest {
       """.trimIndent() + "\n",
     )
 
-    val result = fixture.run("spotbugsMain")
+    val result = fixture.report("spotbugsMain")
     val report = File(dir, "build/reports/spotbugs/main.xml").readText()
     val warnings = report.split("<BugInstance ")
       .drop(1)
       .filter { it.contains("type=\"DMI_RANDOM_USED_ONLY_ONCE\"") }
 
-    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.FAILED)
     assertThat(warnings).hasSize(1)
     assertThat(warnings.single()).contains("unapprovedSeed")
   }
@@ -154,13 +165,13 @@ class SpotBugsCheckTest {
       """.trimIndent() + "\n",
     )
 
-    val result = fixture.run("spotbugsMain")
+    val result = fixture.report("spotbugsMain")
     val report = File(dir, "build/reports/spotbugs/main.xml").readText()
     val warnings = report.split("<BugInstance ")
       .drop(1)
       .filter { it.contains("type=\"AT_STALE_THREAD_WRITE_OF_PRIMITIVE\"") }
 
-    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.FAILED)
     assertThat(warnings).hasSize(1)
     assertThat(warnings.single()).contains("name=\"unapproved\"")
   }
@@ -221,13 +232,13 @@ class SpotBugsCheckTest {
       """.trimIndent() + "\n",
     )
 
-    val result = fixture.run("spotbugsMain")
+    val result = fixture.report("spotbugsMain")
     val report = File(dir, "build/reports/spotbugs/main.xml").readText()
     val warnings = report.split("<BugInstance ")
       .drop(1)
       .filter { it.contains("type=\"EI_EXPOSE_REP\"") }
 
-    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":spotbugsMain")?.outcome).isEqualTo(TaskOutcome.FAILED)
     assertThat(warnings).hasSize(1)
     assertThat(warnings.single()).contains("unapproved")
   }

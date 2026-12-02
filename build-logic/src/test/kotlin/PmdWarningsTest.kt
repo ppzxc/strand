@@ -1,4 +1,5 @@
 import org.assertj.core.api.Assertions.assertThat
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Files
@@ -6,16 +7,31 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class PmdWarningsTest {
   @Test
-  fun `check reports built-in PMD violations without failing`() {
+  fun `check fails on a built-in PMD violation and keeps the report`() {
     val fixture = fixture()
     fixture.source("Sample.java", "class Sample { void unused() { int value = 42; } }\n")
 
-    fixture.run("check")
+    val result = fixture.fail("check")
 
+    assertThat(result.task(":pmdMain")!!.outcome).isEqualTo(TaskOutcome.FAILED)
     val report = File(fixture.dir, "build/reports/pmd/main.xml")
     assertThat(report).exists()
     assertThat(report.readText())
       .contains("version=\"7.29.0\"", "Sample.java\"", "beginline=\"1\"", "rule=\"UnusedLocalVariable\"")
+  }
+
+  @Test
+  fun `check passes when the sources have no PMD violation`() {
+    val fixture = fixture()
+    fixture.source(
+      "p/Clean.java",
+      "package p;\n\npublic final class Clean {\n  private final int amount;\n\n  public Clean(final int amount) {\n    this.amount = amount;\n  }\n\n  public int value() {\n    return amount;\n  }\n}\n",
+    )
+
+    val result = fixture.report("pmdMain")
+
+    assertThat(File(fixture.dir, "build/reports/pmd/main.xml").readText()).doesNotContain("<violation")
+    assertThat(result.task(":pmdMain")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
   }
 
   @Test
@@ -37,7 +53,7 @@ class PmdWarningsTest {
         |""".trimMargin(),
     )
 
-    fixture.run("pmdMain")
+    fixture.report("pmdMain")
 
     val report = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
       .newDocumentBuilder()
@@ -67,7 +83,7 @@ class PmdWarningsTest {
       "class FixtureSample { void unused() { int value = 42; } } class ExplicitEmptyFixtureConstructor { ExplicitEmptyFixtureConstructor() {} }\n",
     )
 
-    val result = fixture.run("pmdMain", "pmdTest", "pmdTestFixtures")
+    val result = fixture.report("pmdMain", "pmdTest", "pmdTestFixtures")
 
     val mainReport = File(fixture.dir, "build/reports/pmd/main.xml").readText()
     val testReport = File(fixture.dir, "build/reports/pmd/test.xml").readText()
@@ -92,7 +108,7 @@ class PmdWarningsTest {
       "package p; class Benchmark { private int unused; }\n",
     )
 
-    fixture.run("pmdJmh")
+    fixture.report("pmdJmh")
 
     val report = File(fixture.dir, "build/reports/pmd/jmh.xml").readText()
     assertThat(report)
@@ -109,7 +125,7 @@ class PmdWarningsTest {
     )
     fixture.source("sample/Sample.java", "package sample; class Sample {}\n")
 
-    fixture.run("pmdMain")
+    fixture.report("pmdMain")
 
     val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
     assertThat(report)
@@ -131,7 +147,7 @@ class PmdWarningsTest {
         |""".trimMargin(),
     )
 
-    fixture.run("check")
+    fixture.report("check")
 
     val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
     assertThat(report)
@@ -151,7 +167,7 @@ class PmdWarningsTest {
       "package p; class TestSample { private volatile boolean running; void start() { new Thread(() -> running = true).start(); } }\n",
     )
 
-    fixture.run("pmdMain", "pmdTest")
+    fixture.report("pmdMain", "pmdTest")
 
     val reports = listOf("main", "test").map { sourceSet ->
       File(fixture.dir, "build/reports/pmd/$sourceSet.xml").readText()
@@ -179,7 +195,7 @@ class PmdWarningsTest {
       "package io.github.ppzxc.strand.core.testing; class Sample { void use() { try (TrackedResources resources = new TrackedResources()) { final OwnedResource resource = resources.track(new OwnedResource()); if (resource.value() < 0) { throw new IllegalStateException(); } } } }\n",
     )
 
-    fixture.run("pmdTest")
+    fixture.report("pmdTest")
 
     val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
     assertThat(report).doesNotContain("rule=\"CloseResource\"")
@@ -197,7 +213,7 @@ class PmdWarningsTest {
         |""".trimMargin(),
     )
 
-    fixture.run("pmdTest")
+    fixture.report("pmdTest")
 
     val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
     assertThat(report).doesNotContain("rule=\"CloseResource\"")
@@ -225,7 +241,7 @@ class PmdWarningsTest {
         |""".trimMargin(),
     )
 
-    fixture.run("pmdTest")
+    fixture.report("pmdTest")
 
     val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
     assertThat(report).doesNotContain("rule=\"CloseResource\"")
@@ -252,7 +268,7 @@ class PmdWarningsTest {
         |""".trimMargin(),
     )
 
-    fixture.run("pmdTest")
+    fixture.report("pmdTest")
 
     val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
     assertThat(report).doesNotContain("rule=\"CloseResource\"")
@@ -263,7 +279,7 @@ class PmdWarningsTest {
     val fixture = fixture()
     fixture.source("Sample.java", "class Sample { int value() { int result = 42; return result; } }\n")
 
-    fixture.run("check")
+    fixture.report("check")
 
     val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
     assertThat(report).doesNotContain("rule=\"LocalVariableDeclarationShouldBeAtStartOfBlock\"")
@@ -289,7 +305,7 @@ class PmdWarningsTest {
         |""".trimMargin(),
     )
 
-    fixture.run("check")
+    fixture.report("check")
 
     val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
     val duplicates = report.lineSequence().filter { "rule=\"AvoidDuplicateLiterals\"" in it }.toList()
@@ -327,7 +343,7 @@ class PmdWarningsTest {
     fixture.source("Sample.java", "class Sample { void unused() { int value = 42; } }\n")
     fixture.write("build/generated/Generated.java", "class Generated { void unused() { int value = 42; } }\n")
 
-    fixture.run("check")
+    fixture.report("check")
 
     val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
     assertThat(report).contains("Sample.java").doesNotContain("Generated.java", "External.java")

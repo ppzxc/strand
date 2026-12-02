@@ -21,7 +21,6 @@ pmd {
   rulesMinimumPriority = 5
   ruleSets = []
   ruleSetFiles = files(new File(buildscript.sourceFile.parentFile, 'pmd-java.xml'))
-  ignoreFailures = true
 }
 
 final class UnmanagedJavaSource implements Spec<FileTreeElement>, Serializable {

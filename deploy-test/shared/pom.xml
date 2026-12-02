@@ -45,7 +45,7 @@
             <ruleset>${project.basedir}/../../config/pmd/pmd-java.xml</ruleset>
           </rulesets>
           <minimumPriority>5</minimumPriority>
-          <failOnViolation>false</failOnViolation>
+          <failOnViolation>true</failOnViolation>
           <skipPmdError>false</skipPmdError>
           <excludeRoots>
             <excludeRoot>${project.build.directory}/generated-sources/annotations</excludeRoot>
@@ -80,7 +80,10 @@
           <execution>
             <id>spotbugs-main</id>
             <phase>verify</phase>
-            <goals><goal>spotbugs</goal></goals>
+            <goals>
+              <goal>spotbugs</goal>
+              <goal>check</goal>
+            </goals>
           </execution>
         </executions>
       </plugin>
