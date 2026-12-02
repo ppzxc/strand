@@ -134,8 +134,12 @@ class EngineClockTest extends EngineClockFixture {
         final AtomicLong leftWhenEnded = new AtomicLong(-1);
         handle.result().observe(result -> leftWhenEnded.set(flood.remaining()));
 
-        rig.controls().clockControl().advance(Duration.ofMillis(105));
-        flood.flood(FLOOD_SIZE, index -> pingFrame());
+        flood.flood(FLOOD_SIZE, index -> {
+            if (index == 0) {
+                rig.controls().clockControl().advance(Duration.ofMillis(105));
+            }
+            return pingFrame();
+        });
 
         waitFor(() -> handle.result().isDone());
         softly.assertThat(handle.result().resultNow().status()).isEqualTo(Status.DEADLINE_EXCEEDED);
