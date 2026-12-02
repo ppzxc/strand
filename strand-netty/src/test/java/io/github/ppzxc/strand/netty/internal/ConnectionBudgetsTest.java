@@ -1,16 +1,17 @@
 package io.github.ppzxc.strand.netty.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ConnectionBudgetsTest {
 
-    static ResourceLimits limits(long connectionCount, long ownerCount) {
+    static ResourceLimits limits(final long connectionCount, final long ownerCount) {
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(connectionCount, 100)
@@ -38,74 +39,110 @@ class ConnectionBudgetsTest {
 
     @Test
     void reservesInBothScopesAndReleasesBoth() {
-        OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
-        ConnectionBudgets connection = owner.newConnection(limits(2, 3));
+        final SoftAssertions softly = new SoftAssertions();
 
-        assertThat(connection.tryReserve(Resource.OUTGOING_REQUESTS, 1)).isTrue();
+        final OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
+        final ConnectionBudgets connection = owner.newConnection(limits(2, 3));
 
-        assertThat(connection.usage(Resource.OUTGOING_REQUESTS).current()).isEqualTo(1);
-        assertThat(owner.usage(Resource.OUTGOING_REQUESTS).current()).isEqualTo(1);
+        softly.assertThat(connection.tryReserve(Resource.OUTGOING_REQUESTS, 1)).isTrue();
+
+        softly.assertThat(connection.usage(Resource.OUTGOING_REQUESTS).current())
+                .isEqualTo(1);
+        softly.assertThat(owner.usage(Resource.OUTGOING_REQUESTS).current()).isEqualTo(1);
         connection.release(Resource.OUTGOING_REQUESTS, 1);
-        assertThat(connection.usage(Resource.OUTGOING_REQUESTS).current()).isZero();
-        assertThat(owner.usage(Resource.OUTGOING_REQUESTS).current()).isZero();
+        softly.assertThat(connection.usage(Resource.OUTGOING_REQUESTS).current())
+                .isZero();
+        softly.assertThat(owner.usage(Resource.OUTGOING_REQUESTS).current()).isZero();
+        softly.assertAll();
     }
 
     @Test
     void connectionScopeRejectionLeavesTheOwnerUntouched() {
-        OwnerBudgets owner = new OwnerBudgets(limits(1, 3));
-        ConnectionBudgets connection = owner.newConnection(limits(1, 3));
+        final SoftAssertions softly = new SoftAssertions();
+
+        final OwnerBudgets owner = new OwnerBudgets(limits(1, 3));
+        final ConnectionBudgets connection = owner.newConnection(limits(1, 3));
         connection.tryReserve(Resource.HANDLER_TASKS, 1);
 
-        assertThat(connection.tryReserve(Resource.HANDLER_TASKS, 1)).isFalse();
+        softly.assertThat(connection.tryReserve(Resource.HANDLER_TASKS, 1)).isFalse();
 
-        assertThat(owner.usage(Resource.HANDLER_TASKS).current()).isEqualTo(1);
-        assertThat(connection.usage(Resource.HANDLER_TASKS).rejections()).isEqualTo(1);
+        softly.assertThat(owner.usage(Resource.HANDLER_TASKS).current()).isEqualTo(1);
+        softly.assertThat(connection.usage(Resource.HANDLER_TASKS).rejections()).isEqualTo(1);
+        softly.assertAll();
     }
 
     @Test
     void ownerScopeRejectionReturnsTheConnectionShare() {
-        OwnerBudgets owner = new OwnerBudgets(limits(2, 1));
-        ConnectionBudgets first = owner.newConnection(limits(2, 1));
-        ConnectionBudgets second = owner.newConnection(limits(2, 1));
+        final SoftAssertions softly = new SoftAssertions();
+
+        final OwnerBudgets owner = new OwnerBudgets(limits(2, 1));
+        final ConnectionBudgets first = owner.newConnection(limits(2, 1));
+        final ConnectionBudgets second = owner.newConnection(limits(2, 1));
         first.tryReserve(Resource.HANDLER_TASKS, 1);
 
-        assertThat(second.tryReserve(Resource.HANDLER_TASKS, 1)).isFalse();
+        softly.assertThat(second.tryReserve(Resource.HANDLER_TASKS, 1)).isFalse();
 
-        assertThat(second.usage(Resource.HANDLER_TASKS).current()).isZero();
-        assertThat(owner.usage(Resource.HANDLER_TASKS).rejections()).isEqualTo(1);
+        softly.assertThat(second.usage(Resource.HANDLER_TASKS).current()).isZero();
+        softly.assertThat(owner.usage(Resource.HANDLER_TASKS).rejections()).isEqualTo(1);
+        softly.assertAll();
     }
 
     @Test
     void ownerOnlyResourcesAreReservedOnTheOwner() {
-        OwnerBudgets owner = new OwnerBudgets(limits(1, 1));
+        final SoftAssertions softly = new SoftAssertions();
 
-        assertThat(owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)).isTrue();
-        assertThat(owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)).isFalse();
+        final OwnerBudgets owner = new OwnerBudgets(limits(1, 1));
+
+        softly.assertThat(owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)).isTrue();
+        softly.assertThat(owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)).isFalse();
         owner.release(Resource.PREPARING_CONNECTIONS, 1);
-        assertThat(owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)).isTrue();
+        softly.assertThat(owner.tryReserve(Resource.PREPARING_CONNECTIONS, 1)).isTrue();
+        softly.assertAll();
+    }
+
+    @Test
+    void ownerOnlyReservationsCanBeManagedThroughConnectionBudgets() {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final OwnerBudgets owner = new OwnerBudgets(limits(1, 1));
+        final ConnectionBudgets connection = owner.newConnection(limits(1, 1));
+
+        softly.assertThat(connection.tryReserveOwner(Resource.FACTORY_TASKS, 1)).isTrue();
+        softly.assertThat(owner.usage(Resource.FACTORY_TASKS).current()).isEqualTo(1);
+
+        connection.releaseOwner(Resource.FACTORY_TASKS, 1);
+
+        softly.assertThat(owner.usage(Resource.FACTORY_TASKS).current()).isZero();
+        softly.assertAll();
     }
 
     @Test
     void observationBudgetsAreSharedWithTheResultObservationApi() {
-        OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
-        ConnectionBudgets connection = owner.newConnection(limits(2, 3));
+        final SoftAssertions softly = new SoftAssertions();
 
-        assertThat(connection.observationBudget().usage().limit()).isEqualTo(2);
-        assertThat(owner.observationBudget().usage().limit()).isEqualTo(3);
-        assertThat(connection.usage(Resource.OBSERVATIONS).limit()).isEqualTo(2);
-        assertThat(owner.usage(Resource.OBSERVATIONS).limit()).isEqualTo(3);
+        final OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
+        final ConnectionBudgets connection = owner.newConnection(limits(2, 3));
+
+        softly.assertThat(connection.observationBudget().usage().limit()).isEqualTo(2);
+        softly.assertThat(owner.observationBudget().usage().limit()).isEqualTo(3);
+        softly.assertThat(connection.usage(Resource.OBSERVATIONS).limit()).isEqualTo(2);
+        softly.assertThat(owner.usage(Resource.OBSERVATIONS).limit()).isEqualTo(3);
+        softly.assertAll();
     }
 
     @Test
     void resourcesOutsideTheScopeAreRejectedAsProgrammingErrors() {
-        OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
-        ConnectionBudgets connection = owner.newConnection(limits(2, 3));
+        final SoftAssertions softly = new SoftAssertions();
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> owner.tryReserve(Resource.PEER_FRAME_SIZE, 1))
+        final OwnerBudgets owner = new OwnerBudgets(limits(2, 3));
+        final ConnectionBudgets connection = owner.newConnection(limits(2, 3));
+
+        softly.assertThatThrownBy(() -> owner.tryReserve(Resource.PEER_FRAME_SIZE, 1))
                 .isInstanceOf(IllegalArgumentException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> connection.usage(Resource.PREPARING_CONNECTIONS))
+        softly.assertThatThrownBy(() -> connection.usage(Resource.PREPARING_CONNECTIONS))
                 .isInstanceOf(IllegalArgumentException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> connection.tryReserve(Resource.TOTAL_CONNECTIONS, 1))
+        softly.assertThatThrownBy(() -> connection.tryReserve(Resource.TOTAL_CONNECTIONS, 1))
                 .isInstanceOf(IllegalArgumentException.class);
+        softly.assertAll();
     }
 }

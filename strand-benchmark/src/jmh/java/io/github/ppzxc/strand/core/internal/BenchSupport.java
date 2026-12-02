@@ -1,8 +1,19 @@
 package io.github.ppzxc.strand.core.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
+@SuppressWarnings("PMD.TooManyMethods")
+@PolicyException(
+        rule = "PMD.TooManyMethods",
+        reason =
+                "These small package-private helpers share one benchmark endpoint and frame setup boundary; splitting them would add indirection without reducing complexity.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class BenchSupport {
 
     static final int REQUEST_TYPE = 0x0100;
@@ -11,9 +22,9 @@ final class BenchSupport {
 
     private BenchSupport() {}
 
-    static Endpoint[] establish(EndpointConfig config) {
-        Endpoint client = Endpoint.client(config);
-        Endpoint server = Endpoint.server(config);
+    static Endpoint[] establish(final EndpointConfig config) {
+        final Endpoint client = Endpoint.client(config);
+        final Endpoint server = Endpoint.server(config);
         for (int round = 0; round < 6; round++) {
             pump(client, server);
             answerAuthentication(server);
@@ -26,24 +37,24 @@ final class BenchSupport {
         return new Endpoint[] {client, server};
     }
 
-    static void pump(Endpoint from, Endpoint to) {
-        for (OutboundMessage message : drainMessages(from)) {
-            receive(to, message.bytes());
+    static void pump(final Endpoint from, final Endpoint destination) {
+        for (final OutboundMessage message : drainMessages(from)) {
+            receive(destination, message.bytes());
         }
     }
 
-    static void answerAuthentication(Endpoint server) {
-        for (Event event : drainEvents(server)) {
+    static void answerAuthentication(final Endpoint server) {
+        for (final Event event : drainEvents(server)) {
             if (event.kind() == Event.Kind.AUTHENTICATION_REQUIRED) {
                 server.completeAuthentication(event.authenticationId(), AuthDecision.PASS);
             }
         }
     }
 
-    static void receive(Endpoint endpoint, byte[] bytes) {
+    static void receive(final Endpoint endpoint, final byte[] bytes) {
         int offset = 0;
         while (offset < bytes.length) {
-            ReceiveProgress progress = endpoint.receiveBounded(
+            final ReceiveProgress progress = endpoint.receiveBounded(
                     bytes,
                     offset,
                     bytes.length - offset,
@@ -56,54 +67,58 @@ final class BenchSupport {
         }
     }
 
-    static List<OutboundMessage> drainMessages(Endpoint endpoint) {
-        List<OutboundMessage> drained = new ArrayList<>();
-        EndpointOutput output;
-        while ((output = endpoint.nextOutput()) != null) {
+    static List<OutboundMessage> drainMessages(final Endpoint endpoint) {
+        final List<OutboundMessage> drained = new ArrayList<>();
+        while (true) {
+            final @Nullable EndpointOutput output = endpoint.nextOutput();
+            if (output == null) {
+                break;
+            }
             drained.add(output.message());
             endpoint.outputProgress(output.id(), output.length());
         }
         return drained;
     }
 
-    static List<Event> drainEvents(Endpoint endpoint) {
+    static List<Event> drainEvents(final Endpoint endpoint) {
         return endpoint.drainEvents(Integer.MAX_VALUE);
     }
 
-    static long[] receivedStreamIds(Endpoint server, ResponseOrder order) {
-        List<Long> ids = new ArrayList<>();
-        for (Event event : drainEvents(server)) {
+    static long[] receivedStreamIds(final Endpoint server, final ResponseOrder order) {
+        final List<Long> ids = new ArrayList<>();
+        for (final Event event : drainEvents(server)) {
             if (event.kind() == Event.Kind.REQUEST_RECEIVED) {
                 ids.add(event.streamId());
             }
         }
-        long[] result = new long[ids.size()];
+        final long[] result = new long[ids.size()];
         for (int i = 0; i < result.length; i++) {
             result[i] = ids.get(order == ResponseOrder.OLDEST_FIRST ? i : result.length - 1 - i);
         }
         return result;
     }
 
-    static void receiveAll(Endpoint to, List<OutboundMessage> messages) {
-        for (OutboundMessage message : messages) {
-            receive(to, message.bytes());
+    static void receiveAll(final Endpoint destination, final List<OutboundMessage> messages) {
+        for (final OutboundMessage message : messages) {
+            receive(destination, message.bytes());
         }
     }
 
-    static long countEvents(Endpoint endpoint, Event.Kind kind) {
+    static long countEvents(final Endpoint endpoint, final Event.Kind kind) {
         return drainEvents(endpoint).stream().filter(e -> e.kind() == kind).count();
     }
 
-    static void expectCount(String what, long expected, long actual) {
+    static void expectCount(final String what, final long expected, final long actual) {
         if (expected != actual) {
             throw new IllegalStateException(what + "이(가) " + expected + "개가 아니라 " + actual + "개다");
         }
     }
 
-    static Endpoint[] establishWithPendingRequests(int count) {
-        Endpoint[] pair = establish(EndpointConfig.defaults().maxConcurrentStreams(count));
+    static Endpoint[] establishWithPendingRequests(final int count) {
+        final Endpoint[] pair = establish(EndpointConfig.defaults().maxConcurrentStreams(count));
+        final byte[] emptyBody = new byte[0];
         for (int i = 0; i < count; i++) {
-            pair[0].request(REQUEST_TYPE, new byte[0]);
+            pair[0].request(REQUEST_TYPE, emptyBody);
         }
         pump(pair[0], pair[1]);
         return pair;
@@ -112,13 +127,13 @@ final class BenchSupport {
     static final class Clock {
         private long elapsedNanos;
 
-        void advance(Endpoint endpoint, long ms) {
-            elapsedNanos += ms * Deadlines.NANOS_PER_MILLI;
+        void advance(final Endpoint endpoint, final long milliseconds) {
+            elapsedNanos += milliseconds * Deadlines.NANOS_PER_MILLI;
             endpoint.advanceTo(elapsedNanos);
         }
     }
 
-    static byte[] reservedFrame(int size) {
+    static byte[] reservedFrame(final int size) {
         return Frames.control(RESERVED_TYPE, 0, new byte[size - Frames.HEADER_SIZE]);
     }
 }

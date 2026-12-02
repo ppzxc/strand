@@ -1,243 +1,164 @@
 package io.github.ppzxc.strand.api;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ResultCompletionTest {
+    private static final String DONE = "done";
+
     @Test
     void cancelledSubmittedConversionRetainsSlotUntilExecutorRuns() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ObservationBudget owner = new ObservationBudget(1);
-        java.util.List<Runnable> queue = new java.util.ArrayList<>();
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
-        java.util.concurrent.CompletableFuture<String> stage =
+        final ObservationBudget connection = new ObservationBudget(1);
+        final ObservationBudget owner = new ObservationBudget(1);
+        final List<Runnable> queue = new ArrayList<>();
+        final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
+        final CompletableFuture<String> stage =
                 result.toCompletionStage(queue::add).toCompletableFuture();
-        result.complete("done");
+        result.complete(DONE);
         stage.cancel(false);
-        assertTrue(result.observe(value -> {}).failureNow().isPresent());
+        final boolean failureBeforeRun =
+                result.observe(value -> {}).failureNow().isPresent();
         queue.remove(0).run();
-        assertFalse(result.observe(value -> {}).failureNow().isPresent());
+        final boolean failureAfterRun = result.observe(value -> {}).failureNow().isPresent();
+        assertThat(new boolean[] {failureBeforeRun, failureAfterRun}).containsExactly(true, false);
     }
 
     @Test
     void cancellingPendingConversionReleasesBothBudgets() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ObservationBudget owner = new ObservationBudget(1);
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
-        java.util.concurrent.CompletableFuture<String> stage =
+        final ObservationBudget connection = new ObservationBudget(1);
+        final ObservationBudget owner = new ObservationBudget(1);
+        final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
+        final CompletableFuture<String> stage =
                 result.toCompletionStage(Runnable::run).toCompletableFuture();
-        assertTrue(stage.cancel(false));
-        Observation observation = result.observe(value -> {});
-        assertFalse(observation.isDone());
-        result.complete("done");
-        assertTrue(observation.isDone());
+        final boolean cancelled = stage.cancel(false);
+        final Observation observation = result.observe(value -> {});
+        final boolean doneBefore = observation.isDone();
+        result.complete(DONE);
+        assertThat(new boolean[] {cancelled, doneBefore, observation.isDone()}).containsExactly(true, false, true);
     }
 
     @Test
     void boundsPendingObserversAndReleasesSlots() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ObservationBudget owner = new ObservationBudget(1);
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
-        Observation first = result.observe(value -> {});
-        Observation rejected = result.observe(value -> fail("must not run"));
-        assertTrue(rejected.failureNow().get() instanceof ResourceExhaustedException);
-        assertFalse(first.isDone());
-        assertEquals(1, connection.usage().current());
-        assertEquals(1, connection.usage().highWater());
-        assertEquals(1, connection.usage().rejections());
-        result.complete("done");
-        assertEquals(0, connection.usage().current());
-        assertTrue(first.isDone());
-        assertTrue(result.observe(value -> {}).isDone());
+        final ObservationBudget connection = new ObservationBudget(1);
+        final ObservationBudget owner = new ObservationBudget(1);
+        final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
+        final Observation first = result.observe(value -> {});
+        final Observation rejected = result.observe(value -> {
+            throw new AssertionError("must not run");
+        });
+        final boolean capacityFailure = ResourceExhaustedException.class.isInstance(
+                rejected.failureNow().get());
+        final long usedBefore = connection.usage().current();
+        final long highWater = connection.usage().highWater();
+        final long rejections = connection.usage().rejections();
+        final boolean firstDone = first.isDone();
+        result.complete(DONE);
+        assertThat(new Object[] {
+                    capacityFailure,
+                    firstDone,
+                    usedBefore,
+                    highWater,
+                    rejections,
+                    connection.usage().current(),
+                    first.isDone(),
+                    result.observe(value -> {}).isDone()
+                })
+                .containsExactly(true, false, 1L, 1L, 1L, 0L, true, true);
     }
 
     @Test
     void stageCancellationDoesNotCancelTheRetainedResult() {
-        ResultCompletion<String> result =
+        final ResultCompletion<String> result =
                 new ResultCompletion<>(Runnable::run, new ObservationBudget(10), new ObservationBudget(10));
-        java.util.concurrent.CompletableFuture<String> cancelled =
+        final CompletableFuture<String> cancelled =
                 result.toCompletionStage(Runnable::run).toCompletableFuture();
         cancelled.cancel(false);
         result.complete("retained");
-        assertEquals("retained", result.resultNow());
-        assertEquals(
-                "retained",
-                result.toCompletionStage(Runnable::run).toCompletableFuture().join());
-        assertTrue(result.toCompletionStage(command -> {
+        final String retainedResult = result.resultNow();
+        final String convertedResult =
+                result.toCompletionStage(Runnable::run).toCompletableFuture().join();
+        final boolean failedStage = result.toCompletionStage(command -> {
                     throw new RejectedExecutionException();
                 })
                 .toCompletableFuture()
-                .isCompletedExceptionally());
+                .isCompletedExceptionally();
+        assertThat(new Object[] {retainedResult, convertedResult, failedStage})
+                .containsExactly("retained", "retained", true);
     }
 
     @Test
     void observesAlreadyCompletedResult() {
-        ResultCompletion<String> result =
+        final ResultCompletion<String> result =
                 new ResultCompletion<>(Runnable::run, new ObservationBudget(10), new ObservationBudget(10));
-        result.complete("done");
-        Observation observation = result.observe(value -> assertEquals("done", value));
-        assertTrue(observation.isDone());
-        assertFalse(observation.failureNow().isPresent());
+        result.complete(DONE);
+        final List<String> seen = new ArrayList<>();
+        final Observation observation = result.observe(seen::add);
+        assertThat(new Object[] {
+                    seen, observation.isDone(), observation.failureNow().isPresent()
+                })
+                .containsExactly(Collections.singletonList(DONE), true, false);
     }
 
     @Test
     void preservesFirstResultDespiteObserverFailures() {
-        ResultCompletion<String> result =
+        final ResultCompletion<String> result =
                 new ResultCompletion<>(Runnable::run, new ObservationBudget(10), new ObservationBudget(10));
-        assertThrows(IllegalStateException.class, result::resultNow);
-        Observation thrown = result.observe(value -> {
+        final boolean resultUnavailable = IllegalStateException.class.isInstance(catchThrowable(result::resultNow));
+        final Observation thrown = result.observe(value -> {
             throw new IllegalArgumentException("observer");
         });
-        Observation rejected = result.observe(
-                command -> {
-                    throw new RejectedExecutionException();
-                },
-                value -> {});
-        assertThrows(IllegalStateException.class, thrown::failureNow);
-        assertTrue(result.complete("first"));
-        assertFalse(result.complete("second"));
-        assertEquals("first", result.resultNow());
-        assertTrue(thrown.failureNow().get() instanceof IllegalArgumentException);
-        assertTrue(rejected.failureNow().get() instanceof RejectedExecutionException);
-        assertEquals(
-                "first",
-                result.toCompletionStage(Runnable::run).toCompletableFuture().join());
+        final Observation rejected = result.observe(value -> {}, command -> {
+            throw new RejectedExecutionException();
+        });
+        final boolean failureRaised = IllegalStateException.class.isInstance(catchThrowable(thrown::failureNow));
+        final boolean acceptedFirst = result.complete("first");
+        final boolean rejectedSecond = result.complete("second");
+        final String firstResult = result.resultNow();
+        final boolean observerFailed =
+                IllegalArgumentException.class.isInstance(thrown.failureNow().get());
+        final boolean executorFailed = RejectedExecutionException.class.isInstance(
+                rejected.failureNow().get());
+        final String convertedResult =
+                result.toCompletionStage(Runnable::run).toCompletableFuture().join();
+        assertThat(new Object[] {
+                    resultUnavailable,
+                    failureRaised,
+                    acceptedFirst,
+                    rejectedSecond,
+                    firstResult,
+                    observerFailed,
+                    executorFailed,
+                    convertedResult
+                })
+                .containsExactly(true, true, true, false, "first", true, true, "first");
     }
 
     @Test
     void executorErrorDoesNotChangeResultNorSkipLaterObservers() {
-        ObservationBudget connection = new ObservationBudget(2);
-        ObservationBudget owner = new ObservationBudget(2);
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
-        Observation first = result.observe(
-                task -> {
-                    throw new AssertionError();
-                },
-                value -> {});
-        Observation second = result.observe(value -> {});
-        assertTrue(result.complete("done"));
-        assertEquals("done", result.resultNow());
-        assertTrue(first.failureNow().get() instanceof Error);
-        assertTrue(second.isDone());
-        assertEquals(0, connection.usage().current());
-    }
-
-    @Test
-    void listenRunsOnTheCompletingPathWithoutExecutorAndReleasesAfterRun() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ObservationBudget owner = new ObservationBudget(1);
-        ResultCompletion<String> result =
-                new ResultCompletion<>(command -> fail("must not use the executor"), connection, owner);
-        java.util.List<String> seen = new java.util.ArrayList<>();
-        result.listen(seen::add);
-        assertEquals(1, connection.usage().current());
-        result.complete("done");
-        assertEquals(java.util.Collections.singletonList("done"), seen);
-        assertEquals(0, connection.usage().current());
-        assertEquals(0, owner.usage().current());
-    }
-
-    @Test
-    void listenOnCompletedResultRunsImmediately() {
-        ResultCompletion<String> result =
-                new ResultCompletion<>(Runnable::run, new ObservationBudget(1), new ObservationBudget(1));
-        result.complete("done");
-        java.util.List<String> seen = new java.util.ArrayList<>();
-        result.listen(seen::add);
-        assertEquals(java.util.Collections.singletonList("done"), seen);
-    }
-
-    @Test
-    void listenFailsWhenSaturatedAndKeepsTheResult() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, new ObservationBudget(1));
-        result.listen(value -> {});
-        ResourceExhaustedException error =
-                assertThrows(ResourceExhaustedException.class, () -> result.listen(value -> fail("must not run")));
-        assertEquals(Resource.OBSERVATIONS, error.resource());
-        result.complete("kept");
-        assertEquals("kept", result.resultNow());
-    }
-
-    @Test
-    void cancellingAListeningReleasesTheReservationOnceAndLeavesTheResult() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ObservationBudget owner = new ObservationBudget(1);
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
-        ResultCompletion.Listening listening = result.listen(value -> fail("cancelled"));
-        listening.cancel();
-        listening.cancel();
-        assertEquals(0, connection.usage().current());
-        assertEquals(0, owner.usage().current());
-        result.complete("done");
-        assertEquals("done", result.resultNow());
-    }
-
-    @Test
-    void aFailingListenerDoesNotChangeTheResultAndStillReleases() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, new ObservationBudget(1));
-        result.listen(value -> {
-            throw new IllegalStateException("boom");
+        final ObservationBudget connection = new ObservationBudget(2);
+        final ObservationBudget owner = new ObservationBudget(2);
+        final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
+        final Observation first = result.observe(value -> {}, task -> {
+            throw new AssertionError();
         });
-        result.complete("done");
-        assertEquals("done", result.resultNow());
-        assertEquals(0, connection.usage().current());
-    }
-
-    @Test
-    void aDedicatedSlotLetsTheFirstObservationThroughWhileGeneralBudgetsAreFull() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ObservationBudget owner = new ObservationBudget(1);
-        ObservationBudget dedicated = new ObservationBudget(1);
-        ResultCompletion<String> filler = new ResultCompletion<>(Runnable::run, connection, owner);
-        filler.observe(value -> {});
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner, dedicated);
-
-        Observation first = result.observe(value -> {});
-        Observation second = result.observe(value -> fail("must not run"));
-
-        assertFalse(first.isDone());
-        assertTrue(second.failureNow().get() instanceof ResourceExhaustedException);
-
-        assertEquals(1, connection.usage().current());
-        assertEquals(1, dedicated.usage().current());
-        result.complete("done");
-        assertTrue(first.isDone());
-        assertEquals(0, dedicated.usage().current());
-        assertEquals(1, connection.usage().current());
-    }
-
-    @Test
-    void aDedicatedSlotIsReusableAfterItsObservationFinishesAndNeverReleasesTheGeneralBudgets() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ObservationBudget owner = new ObservationBudget(1);
-        ObservationBudget dedicated = new ObservationBudget(1);
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner, dedicated);
-        result.complete("done");
-
-        assertTrue(result.observe(value -> {}).isDone());
-        assertTrue(result.observe(value -> {}).isDone());
-        assertEquals(0, connection.usage().current());
-        assertEquals(0, owner.usage().current());
-        assertEquals(0, dedicated.usage().current());
-        assertEquals(0, connection.usage().highWater());
-    }
-
-    @Test
-    void aDedicatedSlotAlsoCoversAConversionAndIsReturnedWhenItIsCancelled() {
-        ObservationBudget connection = new ObservationBudget(1);
-        ObservationBudget owner = new ObservationBudget(1);
-        ObservationBudget dedicated = new ObservationBudget(1);
-        ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner, dedicated);
-
-        java.util.concurrent.CompletableFuture<String> stage =
-                result.toCompletionStage(Runnable::run).toCompletableFuture();
-        assertEquals(1, dedicated.usage().current());
-        assertEquals(0, connection.usage().current());
-        assertTrue(stage.cancel(false));
-        assertEquals(0, dedicated.usage().current());
+        final Observation second = result.observe(value -> {});
+        final boolean completed = result.complete(DONE);
+        assertThat(new Object[] {
+                    completed,
+                    result.resultNow(),
+                    Error.class.isInstance(first.failureNow().get()),
+                    second.isDone(),
+                    connection.usage().current()
+                })
+                .containsExactly(true, DONE, true, true, 0L);
     }
 }

@@ -17,6 +17,7 @@ val checkJavaComments = tasks.register<CheckJavaComments>("checkJavaComments") {
   description = "Checks repository Java style, allowed comments and public API Javadoc."
   sourceFiles.from(repositoryJavaSources)
   baseline.set(layout.projectDirectory.file("docs/quality/java-style-baseline.txt"))
+  ruleSetFile.set(layout.projectDirectory.file("config/pmd/java-style-ruleset.xml"))
   projectRoot.set(layout.projectDirectory)
 }
 
@@ -34,6 +35,8 @@ val checkPolicyExceptions = tasks.register<CheckPolicyExceptions>("checkPolicyEx
     }
   }
   baseline.set(layout.projectDirectory.file("docs/quality/pmd-suppression-baseline.txt"))
+  policyRuleSet.set(layout.projectDirectory.file("config/pmd/policy-exception-ruleset.xml"))
+  handlerLoggingRuleSet.set(layout.projectDirectory.file("config/pmd/handler-logging-ruleset.xml"))
   projectRoot.set(layout.projectDirectory)
 }
 

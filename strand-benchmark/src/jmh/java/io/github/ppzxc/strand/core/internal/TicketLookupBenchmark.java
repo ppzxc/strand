@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Level;
 import org.openjdk.jmh.annotations.Param;
@@ -9,19 +11,23 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.infra.Blackhole;
 
+/// Benchmarks request state lookup and cancellation.
 @State(Scope.Benchmark)
+@NullMarked
 public class TicketLookupBenchmark {
 
     static final int LOOKUPS = 1000;
     private static final byte[] EMPTY = new byte[0];
     private static final long DEADLINE_MS = 1_000_000;
 
+    /// Defines request states used by ticket lookup benchmarks.
     public enum Kind {
         UNNUMBERED,
         UNWRITTEN,
         WRITTEN
     }
 
+    /// Defines ticket positions used by lookup benchmarks.
     public enum Pattern {
         SCATTERED,
         ADJACENT
@@ -42,17 +48,11 @@ public class TicketLookupBenchmark {
 
     private int rotation;
 
+    /// Prepares the selected request state and ticket pattern.
     @Setup(Level.Trial)
     public void prepare() {
-        EndpointConfig config = EndpointConfig.defaults().maxConcurrentStreams(pending);
-        Endpoint peer = null;
-        if (kind == Kind.UNNUMBERED) {
-            endpoint = Endpoint.client(config);
-        } else {
-            Endpoint[] pair = BenchSupport.establish(config);
-            endpoint = pair[0];
-            peer = pair[1];
-        }
+        final EndpointConfig config = EndpointConfig.defaults().maxConcurrentStreams(pending);
+        final @Nullable Endpoint peer = prepareEndpoint(config);
         live = new long[pending];
         for (int i = 0; i < pending; i++) {
             live[i] = endpoint.request(BenchSupport.REQUEST_TYPE, EMPTY, DEADLINE_MS);
@@ -69,40 +69,69 @@ public class TicketLookupBenchmark {
         }
     }
 
-    private void verifyState(long ticket) {
-        OwnRequestLedger.RequestState expected;
+    private @Nullable Endpoint prepareEndpoint(final EndpointConfig config) {
+        final @Nullable Endpoint peer;
         if (kind == Kind.UNNUMBERED) {
-            expected = OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER;
-        } else if (kind == Kind.UNWRITTEN) {
-            expected = OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN;
+            endpoint = Endpoint.client(config);
+            peer = null;
         } else {
-            expected = OwnRequestLedger.RequestState.WRITING_STARTED;
+            final Endpoint[] pair = BenchSupport.establish(config);
+            endpoint = pair[0];
+            peer = pair[1];
         }
-        OwnRequestLedger.RequestState actual = endpoint.requestState(ticket);
+        return peer;
+    }
+
+    private void verifyState(final long ticket) {
+        final OwnRequestLedger.RequestState expected = expectedState(kind);
+        final OwnRequestLedger.RequestState actual = endpoint.requestState(ticket);
         if (actual != expected) {
             throw new IllegalStateException("준비한 요청의 상태가 " + expected + "가 아니라 " + actual + "이다");
         }
     }
 
-    private int position(int j) {
-        if (pattern == Pattern.SCATTERED) {
-            return (int) (((long) j * pending / LOOKUPS + rotation) % pending);
+    private static OwnRequestLedger.RequestState expectedState(final Kind kind) {
+        final OwnRequestLedger.RequestState expected;
+        switch (kind) {
+            case UNNUMBERED:
+                expected = OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER;
+                break;
+            case UNWRITTEN:
+                expected = OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN;
+                break;
+            case WRITTEN:
+                expected = OwnRequestLedger.RequestState.WRITING_STARTED;
+                break;
+            default:
+                throw new AssertionError(kind);
         }
-        return (int) (((long) rotation * LOOKUPS + j) % pending);
+        return expected;
     }
 
+    private int position(final int lookupIndex) {
+        final int position;
+        if (pattern == Pattern.SCATTERED) {
+            position = (int) (((long) lookupIndex * pending / LOOKUPS + rotation) % pending);
+        } else {
+            position = (int) (((long) rotation * LOOKUPS + lookupIndex) % pending);
+        }
+        return position;
+    }
+
+    /// Measures request state lookup at sampled positions.
     @Benchmark
-    public void requestStateOfSampled(Blackhole blackhole) {
-        for (int j = 0; j < LOOKUPS; j++) {
-            blackhole.consume(endpoint.requestState(live[position(j)]));
+    public void requestStateOfSampled(final Blackhole blackhole) {
+        for (int lookupIndex = 0; lookupIndex < LOOKUPS; lookupIndex++) {
+            blackhole.consume(endpoint.requestState(live[position(lookupIndex)]));
         }
         rotation++;
     }
 
+    /// Measures cancelling and replacing pending requests.
     @Benchmark
     public void cancelAndRecharge() {
-        for (int j = 0; j < LOOKUPS; j++) {
-            int position = position(j);
+        for (int lookupIndex = 0; lookupIndex < LOOKUPS; lookupIndex++) {
+            final int position = position(lookupIndex);
             endpoint.cancelRequest(live[position]);
             live[position] = endpoint.request(BenchSupport.REQUEST_TYPE, EMPTY, DEADLINE_MS);
         }
@@ -110,7 +139,7 @@ public class TicketLookupBenchmark {
 
         BenchSupport.drainEvents(endpoint);
         if (kind == Kind.WRITTEN) {
-            List<OutboundMessage> sent = BenchSupport.drainMessages(endpoint);
+            final List<OutboundMessage> sent = BenchSupport.drainMessages(endpoint);
             if (sent.isEmpty()) {
                 throw new IllegalStateException("내보낼 요청이 없다");
             }

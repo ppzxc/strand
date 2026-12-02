@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="Strand Java"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+  <description>All eight PMD Java rule categories. DoNotUseThreads applies only to J2EE webapps; Strand is a standalone library, so this exception expires 2027-02-23. Approved LawOfDemeter AST-walker exceptions expire 2027-02-23.</description>
+  <rule ref="category/java/bestpractices.xml"/>
+  <rule ref="category/java/codestyle.xml">
+    <exclude name="CommentDefaultAccessModifier"/>
+    <exclude name="LocalVariableDeclarationShouldBeAtStartOfBlock"/>
+    <exclude name="OnlyOneReturn"/>
+  </rule>
+  <rule ref="category/java/codestyle.xml/OnlyOneReturn">
+    <description>Require one method exit while allowing guard clauses at method start.</description>
+    <properties>
+      <property name="allowGuardIfs" value="true"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/design.xml">
+    <exclude name="LoosePackageCoupling"/>
+    <exclude name="LawOfDemeter"/>
+  </rule>
+  <rule ref="category/java/design.xml/LawOfDemeter">
+    <properties>
+      <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@SimpleName = ('AllowedJavaCommentsRule', 'HandlerFailureLogSupport', 'PublicApiJavadocRule')]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/design.xml/LoosePackageCoupling">
+    <properties>
+      <property name="packages" value="io.github.ppzxc.strand.nio.internal,io.github.ppzxc.strand.netty.internal"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/LooseCoupling">
+    <description>Keep the private immutable PMD rule constant; this exact class exception expires 2027-02-23.</description>
+    <properties>
+      <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@SimpleName = 'NullnessImportRule']"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/codestyle.xml/AtLeastOneConstructor">
+    <description>Keep this rule active except for framework-instantiated PMD rules and private implicit-context helpers. Review these exact scopes by 2027-02-23.</description>
+    <properties>
+      <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@CanonicalName = ('io.github.ppzxc.strand.quality.AllowedJavaCommentsRule', 'io.github.ppzxc.strand.quality.HandlerFailureFormatRule', 'io.github.ppzxc.strand.quality.HandlerFailureLogRule', 'io.github.ppzxc.strand.quality.HandlerFailureThrowableRule', 'io.github.ppzxc.strand.quality.NullnessImportRule', 'io.github.ppzxc.strand.quality.PolicyExceptionSuppressionRule', 'io.github.ppzxc.strand.quality.PublicApiJavadocRule', 'io.github.ppzxc.strand.api.ResultCompletion.ResultView', 'io.github.ppzxc.strand.core.internal.Endpoint.UnitSink', 'io.github.ppzxc.strand.core.internal.Outbox', 'io.github.ppzxc.strand.netty.ConnectionEngine.Handler', 'io.github.ppzxc.strand.netty.ConnectAttemptState')]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/documentation.xml">
+    <exclude name="CommentRequired"/>
+  </rule>
+  <rule ref="category/java/errorprone.xml">
+    <exclude name="AvoidDuplicateLiterals"/>
+  </rule>
+  <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals">
+    <properties>
+      <property name="skipAnnotations" value="true"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/multithreading.xml">
+    <exclude name="DoNotUseThreads"/>
+  </rule>
+  <rule ref="category/java/performance.xml"/>
+  <rule ref="category/java/security.xml"/>
+</ruleset>

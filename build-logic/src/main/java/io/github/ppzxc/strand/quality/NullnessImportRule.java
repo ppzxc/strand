@@ -1,13 +1,15 @@
 package io.github.ppzxc.strand.quality;
 
-import java.util.Set;
+import com.google.common.collect.ImmutableSet;
 import net.sourceforge.pmd.lang.java.ast.ASTImportDeclaration;
 import net.sourceforge.pmd.lang.java.rule.AbstractJavaRule;
 import net.sourceforge.pmd.reporting.RuleContext;
+import org.jspecify.annotations.NullMarked;
 
-/** Requires JSpecify for nullness annotations. */
+/// Requires JSpecify for nullness annotations.
+@NullMarked
 public final class NullnessImportRule extends AbstractJavaRule {
-    private static final Set<String> NULLNESS_ANNOTATIONS = Set.of(
+    private static final ImmutableSet<String> NULLNESS_TYPES = ImmutableSet.of(
             "CheckForNull",
             "NonNull",
             "Nonnull",
@@ -21,11 +23,11 @@ public final class NullnessImportRule extends AbstractJavaRule {
             "UnknownNullability");
 
     @Override
-    public Object visit(ASTImportDeclaration declaration, Object data) {
-        String importedName = declaration.getImportedName();
-        String simpleName = declaration.getImportedSimpleName();
-        boolean jspecify = importedName.startsWith("org.jspecify.annotations.");
-        boolean knownNullnessType = simpleName != null && NULLNESS_ANNOTATIONS.contains(simpleName);
+    public Object visit(final ASTImportDeclaration declaration, final Object data) {
+        final String importedName = declaration.getImportedName();
+        final String simpleName = declaration.getImportedSimpleName();
+        final boolean jspecify = importedName.startsWith("org.jspecify.annotations.");
+        final boolean knownNullnessType = simpleName != null && NULLNESS_TYPES.contains(simpleName);
 
         if (!jspecify && knownNullnessType) {
             ((RuleContext) data).addViolation(declaration);

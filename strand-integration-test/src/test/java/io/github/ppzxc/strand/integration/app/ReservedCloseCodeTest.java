@@ -1,87 +1,94 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
-import io.github.ppzxc.strand.nio.internal.TestMessages;
+import io.github.ppzxc.strand.core.testing.TrackedResources;
+import io.github.ppzxc.strand.nio.internal.NioTestMessages;
 import java.io.IOException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.util.Arrays;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "The reserved-code fixture builds frames with NioTestMessages from nio.internal.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class ReservedCloseCodeTest {
-    private static final int RESERVED_ERROR_CODE = 99;
+    private static final int RESERVED_CODE = 99;
 
     private static final int ERROR_CODE_OFFSET = 20;
 
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    private final TrackedResources closeables = new TrackedResources();
 
     @AfterEach
-    void cleanUp() throws Exception {
-        for (int i = closeables.size() - 1; i >= 0; i--) {
-            closeables.get(i).close();
-        }
+    void cleanUp() throws IOException {
+        closeables.close();
     }
 
     @Test
-    void reservedErrorCodeInReceivedCloseReachesTheNoticeAsInternalError() throws Exception {
-        Rig rig = new NioRig(false, new Spec());
-        closeables.add(rig);
-        AtomicReference<App.Conn> accepted = new AtomicReference<>();
-        App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
+    void reservedErrorCodeInReceivedCloseReachesTheNoticeAsInternalError() throws IOException {
+        final AppRig rig = closeables.track(new NioRig(false, new LimitSpec()));
+        final AtomicReference<AppTypes.Connection> accepted = new AtomicReference<>();
+        final AppTypes.Server server = rig.server(new AppRig.ServerSetup().factory(connection -> {
             accepted.set(connection);
-            return new App.Prepared(request -> {}, () -> {});
+            return new AppTypes.Prepared(request -> {}, () -> {});
         }));
-        App.Lsn listener = Rig.get(server.listen());
-        closeables.add(listener::close);
-        Socket socket =
-                new Socket(listener.address().getAddress(), listener.address().getPort());
-        closeables.add(socket);
+        final AppTypes.Listener listener = AppWait.get(server.listen());
+        closeables.track(listener::close);
+        final Socket socket = closeables.track(
+                new Socket(listener.address().getAddress(), listener.address().getPort()));
         socket.setSoTimeout(200);
-        Endpoint client = Endpoint.client(EndpointConfig.defaults());
+        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         handshake(client, socket);
         awaitTrue(() -> accepted.get() != null);
 
         client.close(ErrorCode.INTERNAL_ERROR);
-        byte[] close = TestMessages.takeOutputs(client).get(0).bytes();
-        close[ERROR_CODE_OFFSET + 3] = RESERVED_ERROR_CODE;
+        final byte[] close = NioTestMessages.takeOutputs(client).get(0).bytes();
+        close[ERROR_CODE_OFFSET + 3] = RESERVED_CODE;
         socket.getOutputStream().write(close);
         socket.getOutputStream().flush();
 
-        CloseNotice notice = rig.result(accepted.get().closed());
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        assertThat(notice.errorCode()).isEqualTo(ErrorCode.INTERNAL_ERROR);
-        assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
+        final CloseNotice notice = rig.result(accepted.get().closed());
+        final SoftAssertions softly = new SoftAssertions();
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
+        softly.assertThat(notice.errorCode()).isEqualTo(ErrorCode.INTERNAL_ERROR);
+        softly.assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
+        softly.assertAll();
     }
 
-    private static void handshake(Endpoint client, Socket socket) throws IOException {
-        byte[] buffer = new byte[8192];
+    private static void handshake(final Endpoint client, final Socket socket) throws IOException {
+        final byte[] buffer = new byte[8192];
         for (int round = 0; round < 100; round++) {
-            for (OutboundMessage message : TestMessages.takeOutputs(client)) {
+            for (final OutboundMessage message : NioTestMessages.takeOutputs(client)) {
                 socket.getOutputStream().write(message.bytes());
             }
             socket.getOutputStream().flush();
             try {
-                int read = socket.getInputStream().read(buffer);
+                final int read = socket.getInputStream().read(buffer);
                 if (read < 0) {
                     throw new AssertionError("핸드셰이크 중 서버가 연결을 끊었다");
                 }
-                TestMessages.deliver(client, Arrays.copyOf(buffer, read));
+                NioTestMessages.deliver(client, Arrays.copyOf(buffer, read));
             } catch (SocketTimeoutException idle) {
-
+                assertThat(idle.bytesTransferred).isZero();
             }
-            for (Event event : TestMessages.drainEvents(client)) {
+            for (final Event event : NioTestMessages.drainEvents(client)) {
                 if (event.kind() == Event.Kind.AUTHENTICATED) {
                     return;
                 }

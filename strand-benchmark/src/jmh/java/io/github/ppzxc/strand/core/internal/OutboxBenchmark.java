@@ -1,6 +1,9 @@
 package io.github.ppzxc.strand.core.internal;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Level;
 import org.openjdk.jmh.annotations.Param;
@@ -9,7 +12,9 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.infra.Blackhole;
 
+/// Benchmarks outbox operations under queued request load.
 @State(Scope.Benchmark)
+@NullMarked
 public class OutboxBenchmark {
 
     private static final byte[] EMPTY = new byte[0];
@@ -19,13 +24,24 @@ public class OutboxBenchmark {
     public int requests;
 
     private Endpoint server;
+
+    @SuppressFBWarnings(
+            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            justification = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.")
+    @PolicyException(
+            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
+            reason = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private BenchSupport.Clock clock;
+
     private long[] tickets;
 
+    /// Prepares the configured number of queued requests.
     @Setup(Level.Invocation)
     public void prepare() {
-        Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(requests));
-        Endpoint client = pair[0];
+        final Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(requests));
+        final Endpoint client = pair[0];
         server = pair[1];
         clock = new BenchSupport.Clock();
         for (int i = 0; i < requests; i++) {
@@ -38,12 +54,14 @@ public class OutboxBenchmark {
         }
     }
 
+    /// Measures closing an outbox with queued requests.
     @Benchmark
     public List<OutboundMessage> closeWithQueuedRequests() {
         server.close(ErrorCode.PROTOCOL_ERROR);
         return BenchSupport.drainMessages(server);
     }
 
+    /// Measures cancelling every request by ticket.
     @Benchmark
     public void cancelAllByTicket() {
         for (int i = 0; i < requests; i++) {
@@ -51,6 +69,7 @@ public class OutboxBenchmark {
         }
     }
 
+    /// Measures cancelling requests in reverse order.
     @Benchmark
     public void cancelAllByTicketNewestFirst() {
         for (int i = requests - 1; i >= 0; i--) {
@@ -58,13 +77,15 @@ public class OutboxBenchmark {
         }
     }
 
+    /// Measures looking up every pending request state.
     @Benchmark
-    public void requestStateOfEveryTicket(Blackhole blackhole) {
+    public void requestStateOfEveryTicket(final Blackhole blackhole) {
         for (int i = 0; i < requests; i++) {
             blackhole.consume(server.requestState(tickets[i]));
         }
     }
 
+    /// Measures advancing time once per pending request.
     @Benchmark
     public void advanceOncePerPendingRequest() {
         for (int i = 0; i < requests; i++) {

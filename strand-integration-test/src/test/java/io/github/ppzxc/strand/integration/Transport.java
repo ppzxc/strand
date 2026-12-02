@@ -1,20 +1,26 @@
 package io.github.ppzxc.strand.integration;
 
 import java.util.Locale;
-import java.util.function.Supplier;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 enum Transport {
-    NIO(NioWire::new),
-    NETTY(NettyWire::new);
+    NIO,
+    NETTY;
 
-    private final Supplier<Wire> factory;
-
-    Transport(Supplier<Wire> factory) {
-        this.factory = factory;
-    }
-
-    Wire wire() {
-        return factory.get();
+    TransportWire wire() {
+        final TransportWire wire;
+        switch (this) {
+            case NIO:
+                wire = new NioWire();
+                break;
+            case NETTY:
+                wire = new NettyWire();
+                break;
+            default:
+                throw new AssertionError(this);
+        }
+        return wire;
     }
 
     boolean observesPassage() {

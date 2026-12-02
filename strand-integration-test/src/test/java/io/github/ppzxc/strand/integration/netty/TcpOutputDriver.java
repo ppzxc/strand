@@ -3,26 +3,29 @@ package io.github.ppzxc.strand.integration.netty;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.UnpooledByteBufAllocator;
+import io.netty.buffer.Unpooled;
+import io.netty.channel.ChannelFutureListener;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class TcpOutputDriver {
     private final BoundaryChannel channel;
     private final Endpoint endpoint;
-    private final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
-    private final List<ByteBuf> allocated = new ArrayList<>();
-    private final List<Integer> reported = new ArrayList<>();
-    private ByteBuf current;
+    private final TcpBufferLedger ledger;
+    private final List<Integer> writeCounts = new ArrayList<>();
+    private ByteBuf current = Unpooled.EMPTY_BUFFER;
     private long currentId = -1;
-    private int zeroWrites;
+    private int zeroWriteCount;
     private boolean retryScheduled;
 
-    TcpOutputDriver(BoundaryChannel channel, Endpoint endpoint) {
+    TcpOutputDriver(final BoundaryChannel channel, final Endpoint endpoint, final TcpBufferLedger ledger) {
         this.channel = channel;
         this.endpoint = endpoint;
+        this.ledger = ledger;
 
         channel.closeFuture().addListener(future -> {
             endpoint.disconnect();
@@ -30,14 +33,14 @@ final class TcpOutputDriver {
         });
     }
 
-    void command(Runnable command) {
+    void command(final Runnable command) {
         channel.eventLoop().execute(() -> {
             command.run();
             pump();
         });
     }
 
-    void enqueue(Runnable command) {
+    void enqueue(final Runnable command) {
         channel.eventLoop().execute(command);
     }
 
@@ -46,28 +49,26 @@ final class TcpOutputDriver {
     }
 
     void pump() {
-        if (!channel.isOpen()) return;
         try {
-            while (true) {
-                EndpointOutput output = endpoint.nextOutput();
+            while (channel.isOpen()) {
+                final EndpointOutput output = endpoint.nextOutput();
                 if (output == null) {
                     releaseCurrent();
-                    return;
+                    break;
                 }
                 if (output.id() != currentId) {
                     releaseCurrent();
-                    current = allocator.directBuffer(output.length());
+                    current = ledger.allocate(output.length());
                     current.writeBytes(output.bytes());
-                    allocated.add(current);
                     currentId = output.id();
                 }
-                int count = channel.writeAttempt(current.nioBuffer());
+                final int count = channel.writeAttempt(current.nioBuffer());
                 endpoint.outputProgress(currentId, count);
-                reported.add(count);
+                writeCounts.add(count);
                 if (count == 0) {
-                    zeroWrites++;
+                    zeroWriteCount++;
                     scheduleRetry();
-                    return;
+                    break;
                 }
                 current.skipBytes(count);
                 if (!current.isReadable()) {
@@ -75,12 +76,14 @@ final class TcpOutputDriver {
                 }
             }
         } catch (IOException failure) {
-            channel.close();
+            channel.close().addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
         }
     }
 
     private void scheduleRetry() {
-        if (retryScheduled) return;
+        if (retryScheduled) {
+            return;
+        }
         retryScheduled = true;
         channel.eventLoop()
                 .schedule(
@@ -89,15 +92,20 @@ final class TcpOutputDriver {
                             pump();
                         },
                         1,
-                        TimeUnit.MILLISECONDS);
+                        TimeUnit.MILLISECONDS)
+                .addListener(future -> {
+                    if (!future.isSuccess()) {
+                        channel.pipeline().fireExceptionCaught(future.cause());
+                    }
+                });
     }
 
     private void releaseCurrent() {
-        if (current != null) {
-            current.release();
-            current = null;
-            currentId = -1;
+        if (currentId < 0) {
+            return;
         }
+        current.release();
+        currentId = -1;
     }
 
     boolean hasPendingOutput() {
@@ -105,21 +113,14 @@ final class TcpOutputDriver {
     }
 
     int zeroWrites() {
-        return zeroWrites;
+        return zeroWriteCount;
     }
 
     List<Integer> reported() {
-        return new ArrayList<>(reported);
-    }
-
-    boolean allReleased() {
-        for (ByteBuf buffer : allocated) {
-            if (buffer.refCnt() != 0) return false;
-        }
-        return allocator.metric().usedDirectMemory() == 0;
+        return new ArrayList<>(writeCounts);
     }
 
     int allocatedCount() {
-        return allocated.size();
+        return ledger.allocatedCount();
     }
 }

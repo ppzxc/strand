@@ -3,7 +3,9 @@ package io.github.ppzxc.strand.conformance;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class VectorOutcome {
 
     enum Status {
@@ -12,37 +14,37 @@ final class VectorOutcome {
         UNSUPPORTED
     }
 
-    private final String vectorId;
-    private final Status status;
-    private final List<String> details;
+    private final String outcomeVectorId;
+    private final Status outcomeStatus;
+    private final List<String> outcomeDetails;
 
-    private VectorOutcome(String vectorId, Status status, List<String> details) {
-        this.vectorId = vectorId;
-        this.status = status;
-        this.details = Collections.unmodifiableList(new ArrayList<>(details));
+    private VectorOutcome(final String vectorId, final Status status, final List<String> details) {
+        this.outcomeVectorId = vectorId;
+        this.outcomeStatus = status;
+        this.outcomeDetails = Collections.unmodifiableList(new ArrayList<>(details));
     }
 
-    static VectorOutcome pass(String vectorId) {
+    static VectorOutcome pass(final String vectorId) {
         return new VectorOutcome(vectorId, Status.PASS, Collections.emptyList());
     }
 
-    static VectorOutcome fail(String vectorId, String reason) {
+    static VectorOutcome failed(final String vectorId, final String reason) {
         return new VectorOutcome(vectorId, Status.FAIL, Collections.singletonList(String.valueOf(reason)));
     }
 
-    static VectorOutcome unsupported(String vectorId, List<String> features) {
+    static VectorOutcome unsupported(final String vectorId, final List<String> features) {
         return new VectorOutcome(vectorId, Status.UNSUPPORTED, features);
     }
 
     String vectorId() {
-        return vectorId;
+        return outcomeVectorId;
     }
 
     Status status() {
-        return status;
+        return outcomeStatus;
     }
 
     List<String> details() {
-        return details;
+        return outcomeDetails;
     }
 }

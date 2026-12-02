@@ -1,49 +1,46 @@
 package io.github.ppzxc.strand.netty;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
-import org.junit.jupiter.api.AfterEach;
+import java.io.IOException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@NullMarked
 class NettyRealOutputReferenceTest {
     private static final byte[] BIG = new byte[900 * 1024];
-
-    private NettyRealRig rig;
-
-    @AfterEach
-    void tearDown() {
-        if (rig != null) {
-            rig.close();
-        }
-    }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void aCancelledRequestKeepsItsBytesReservedWhileItsFrameIsPartiallyWrittenAndReturnsThemOnceTheFrameIsOut(
-            boolean tls) throws Exception {
-        rig = new NettyRealRig(tls);
-        rig.relay.pause();
-        long stallsBefore = rig.recording.stalls.get();
-        RequestHandle big = rig.connection.request(Request.of(AppFixture.TYPE, BIG));
-        rig.awaitStalls(stallsBefore + 1);
+            final boolean tls) throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        try (NettyRealRig realRig = new NettyRealRig(tls)) {
+            realRig.pauseWrites();
+            final long stallsBefore = realRig.stalledWrites();
+            final RequestHandle big = realRig.request(Request.of(AppFixture.TYPE, BIG));
+            realRig.awaitStalls(stallsBefore + 1);
+            final SoftAssertions softly = new SoftAssertions();
 
-        big.cancel();
-        NettyRealRig.awaitTrue(() -> big.result().isDone());
+            big.cancel();
+            NettyRealRig.awaitTrue(() -> realRig.isDone(big));
 
-        assertThat(big.result().resultNow().status()).isEqualTo(Status.CANCELLED);
-        assertThat(rig.used(Resource.OUTGOING_REQUESTS)).isZero();
-        assertThat(rig.used(Resource.OUTGOING_BYTES)).isEqualTo(BIG.length);
+            final int status = realRig.resultOf(big).status();
+            softly.assertThat(status).isEqualTo(Status.CANCELLED);
+            softly.assertThat(realRig.used(Resource.OUTGOING_REQUESTS)).isZero();
+            softly.assertThat(realRig.used(Resource.OUTGOING_BYTES)).isEqualTo(BIG.length);
 
-        rig.relay.resume();
-        NettyRealRig.awaitTrue(() -> rig.used(Resource.OUTGOING_BYTES) == 0);
+            realRig.resumeWrites();
+            NettyRealRig.awaitTrue(() -> realRig.used(Resource.OUTGOING_BYTES) == 0);
 
-        assertThat(rig.used(Resource.OUTGOING_REQUESTS)).isZero();
-        assertThat(rig.connection.resourceUsage(Resource.OUTGOING_BYTES).highWater())
-                .isEqualTo(BIG.length);
+            softly.assertThat(realRig.used(Resource.OUTGOING_REQUESTS)).isZero();
+            softly.assertThat(realRig.highWater(Resource.OUTGOING_BYTES)).isEqualTo(BIG.length);
+            softly.assertAll();
+        }
     }
 }

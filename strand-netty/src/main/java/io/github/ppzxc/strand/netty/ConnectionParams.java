@@ -1,19 +1,40 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.ProgressSpace;
-import io.github.ppzxc.strand.netty.internal.SerialExecutor;
 import io.github.ppzxc.strand.netty.internal.TlsSizes;
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.channel.EventLoop;
 import java.net.SocketAddress;
-import java.util.concurrent.Executor;
-import java.util.function.LongSupplier;
+import java.util.Objects;
 import javax.net.ssl.SSLContext;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-final class ConnectionParams {
+@NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "Connection setup holds netty.internal budgets, progress space, and TLS sizes.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+final class ConnectionParams extends ConnectionAttempt {
+    private final Role connectionRole;
+    final EndpointConfig config;
+    final SocketAddress remoteAddress;
+    final EventLoop loop;
+    private final ConnectionBudgets connectionBudgets;
+    final ProgressSpace space;
+    final long maxFrameSize;
+    final long prepareByNanos;
+    final long closeFinishNanos;
+    final long writeQueueBytes;
+    final @Nullable TlsSettings tls;
+    final ByteBufAllocator allocator;
+
     enum Role {
         CLIENT,
         SERVER
@@ -24,101 +45,83 @@ final class ConnectionParams {
 
         void failed(PreparationFailure failure);
 
-        default void rejected(PreparationFailure failure) {
+        default void rejected(final PreparationFailure failure) {
             failed(failure);
         }
     }
 
-    static final class Tls {
+    static final class TlsSettings {
         final SSLContext context;
         final TlsSizes sizes;
         final @Nullable String clientHost;
         final int clientPort;
 
-        Tls(SSLContext context, TlsSizes sizes, @Nullable String clientHost, int clientPort) {
+        TlsSettings(
+                final SSLContext context,
+                final TlsSizes sizes,
+                final @Nullable String clientHost,
+                final int clientPort) {
             this.context = context;
             this.sizes = sizes;
             this.clientHost = clientHost;
             this.clientPort = clientPort;
         }
+
+        int packetBufferSize() {
+            return sizes.packetBufferSize();
+        }
     }
 
-    final Role role;
-    final EndpointConfig config;
-    final SocketAddress remoteAddress;
-    final EventLoop loop;
+    Role role() {
+        return connectionRole;
+    }
 
-    final SerialExecutor executor;
-    final Executor appExecutor;
+    EventLoop eventLoop() {
+        return loop;
+    }
 
-    final ConnectionBudgets budgets;
-    final ProgressSpace space;
-    final long maxFrameSize;
-    final long preparationDeadlineAtNanos;
+    ConnectionBudgets budgets() {
+        return connectionBudgets;
+    }
 
-    final long closeFinishNanos;
-    final long writeQueueBytes;
-    final LongSupplier nanoClock;
-    final PreparationObserver observer;
-    final @Nullable RequestHandler handler;
-    final @Nullable ConnectionHandlerFactory factory;
-    final @Nullable CredentialVerifier verifier;
-    final @Nullable Tls tls;
-    final ByteBufAllocator allocator;
+    long nanoTime() {
+        return nanoClock.getAsLong();
+    }
 
-    @Nullable
-    ConnectAttemptState attempt;
+    ByteBuf allocateDirectBuffer(final int capacity) {
+        return allocator.directBuffer(capacity);
+    }
+
+    SocketAddress peerAddress() {
+        return remoteAddress;
+    }
 
     @Nullable
-    PreparationBytes preparationBytes;
+    TlsSettings tlsSettings() {
+        return tls;
+    }
 
-    volatile Runnable terminated = () -> {};
-    io.netty.util.concurrent.@Nullable Promise<Void> released;
+    boolean hasTls() {
+        return tls != null;
+    }
 
-    @Nullable
-    UnreleasedHandlers unreleased;
+    int packetBufferSize(final int plainBufferSize) {
+        return tls == null ? plainBufferSize : tls.packetBufferSize();
+    }
 
-    HostResolver resolver = HostResolver.SYSTEM;
-    Transport transport = Transport.tcp();
-
-    ConnectionParams(
-            Role role,
-            EndpointConfig config,
-            SocketAddress remoteAddress,
-            EventLoop loop,
-            SerialExecutor executor,
-            Executor appExecutor,
-            ConnectionBudgets budgets,
-            ProgressSpace space,
-            long maxFrameSize,
-            long preparationDeadlineAtNanos,
-            long closeFinishNanos,
-            long writeQueueBytes,
-            LongSupplier nanoClock,
-            PreparationObserver observer,
-            @Nullable RequestHandler handler,
-            @Nullable ConnectionHandlerFactory factory,
-            @Nullable CredentialVerifier verifier,
-            @Nullable Tls tls,
-            ByteBufAllocator allocator) {
-        this.role = role;
-        this.config = config;
-        this.remoteAddress = remoteAddress;
-        this.loop = loop;
-        this.executor = executor;
-        this.appExecutor = appExecutor;
-        this.budgets = budgets;
-        this.space = space;
-        this.maxFrameSize = maxFrameSize;
-        this.preparationDeadlineAtNanos = preparationDeadlineAtNanos;
-        this.closeFinishNanos = closeFinishNanos;
-        this.writeQueueBytes = writeQueueBytes;
-        this.nanoClock = nanoClock;
-        this.observer = observer;
-        this.handler = handler;
-        this.factory = factory;
-        this.verifier = verifier;
-        this.tls = tls;
-        this.allocator = allocator;
+    ConnectionParams(final Object[] supplied, final long... limits) {
+        super(supplied);
+        this.connectionRole = (Role) Objects.requireNonNull(supplied[ROLE]);
+        this.config = (EndpointConfig) Objects.requireNonNull(supplied[CONFIG]);
+        this.remoteAddress = (SocketAddress) Objects.requireNonNull(supplied[ADDRESS]);
+        this.loop = (EventLoop) Objects.requireNonNull(supplied[LOOP]);
+        this.connectionBudgets = (ConnectionBudgets) Objects.requireNonNull(supplied[BUDGETS]);
+        this.space = (ProgressSpace) Objects.requireNonNull(supplied[SPACE]);
+        this.maxFrameSize = limits[MAX_FRAME];
+        this.prepareByNanos = limits[PREPARE_BY];
+        this.closeFinishNanos = limits[CLOSE_FINISH];
+        this.writeQueueBytes = limits[WRITE_QUEUE];
+        this.tls = (TlsSettings) supplied[TLS];
+        this.allocator = (ByteBufAllocator) Objects.requireNonNull(supplied[ALLOCATOR]);
     }
 }

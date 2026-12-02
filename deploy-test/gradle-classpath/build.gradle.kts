@@ -1,4 +1,3 @@
-import net.ltgt.gradle.errorprone.CheckSeverity
 import net.ltgt.gradle.errorprone.errorprone
 
 // strand 빌드와 분리된 외부 소비자. 입력은 -PstrandVersion(필수, 배포 버전이자 기대 버전)과
@@ -12,6 +11,8 @@ val strandVersion = providers.gradleProperty("strandVersion").get()
 
 apply(from = "../shared/repositories.gradle.kts")
 apply(from = "../shared/dependency-allowlist.gradle.kts")
+apply(from = "../../config/spotbugs/spotbugs.gradle")
+apply(from = "../../config/pmd/pmd.gradle")
 
 java {
   toolchain { languageVersion = JavaLanguageVersion.of(25) }
@@ -34,20 +35,13 @@ dependencies {
 apply(from = "../shared/errorprone.gradle.kts")
 
 tasks.withType<JavaCompile>().configureEach {
-  options.errorprone {
-    check("ArrayEquals", CheckSeverity.ERROR)
-    check("ArrayToString", CheckSeverity.ERROR)
-    check("EqualsIncompatibleType", CheckSeverity.ERROR)
-    check("EqualsHashCode", CheckSeverity.ERROR)
-    check("ModifyCollectionInEnhancedForLoop", CheckSeverity.ERROR)
-    check("ModifySourceCollectionInStream", CheckSeverity.ERROR)
-    check("NarrowCalculation", CheckSeverity.ERROR)
-    check("NarrowingCompoundAssignment", CheckSeverity.ERROR)
-  }
+  options.errorprone.argumentFiles.from(
+    layout.projectDirectory.file("../../config/errorprone/collection.cfg"),
+  )
 }
 
 application {
-  mainClass = "strand.deploytest.Main"
+  mainClass = "strand.deploytest.StrandArtifactVerifier"
 }
 
 // 기대 버전은 기본적으로 받아 온 버전이다. 비교 경로 자체를 시험할 때만 -PexpectedVersion, -PexpectedNioVersion, -PexpectedNettyVersion으로 덮어쓴다.

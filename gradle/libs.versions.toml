@@ -11,6 +11,8 @@ jacoco = "0.8.14"
 errorprone-plugin = "5.2.0"
 nullaway-plugin = "3.3.0"
 spotless = "8.11.0"
+spotbugs = "4.10.5"
+spotbugs-plugin = "6.5.15"
 japicmp = "0.27.0"
 japicmp-plugin = "0.4.6"
 vanniktech-maven-publish = "0.37.0"
@@ -19,7 +21,7 @@ jmh-plugin = "0.7.4"
 jmh = "1.37"
 hdrhistogram = "2.2.2"
 archunit = "1.5.1"
-instancio = "5.5.0"
+jqwik = "1.10.2"
 pmd = "7.29.0"
 
 [libraries]
@@ -32,17 +34,18 @@ hdrhistogram = { module = "org.hdrhistogram:HdrHistogram", version.ref = "hdrhis
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+errorprone-annotations = { module = "com.google.errorprone:error_prone_annotations", version.ref = "errorprone" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 japicmp = { module = "com.github.siom79.japicmp:japicmp", version.ref = "japicmp" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
-instancio-core = { module = "org.instancio:instancio-core", version.ref = "instancio" }
-instancio-junit = { module = "org.instancio:instancio-junit", version.ref = "instancio" }
+jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
 pmd-java = { module = "net.sourceforge.pmd:pmd-java", version.ref = "pmd" }
 
 [plugins]
 errorprone = { id = "net.ltgt.errorprone", version.ref = "errorprone-plugin" }
 nullaway = { id = "net.ltgt.nullaway", version.ref = "nullaway-plugin" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+spotbugs = { id = "com.github.spotbugs", version.ref = "spotbugs-plugin" }
 japicmp = { id = "me.champeau.gradle.japicmp", version.ref = "japicmp-plugin" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech-maven-publish" }
 cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx-plugin" }

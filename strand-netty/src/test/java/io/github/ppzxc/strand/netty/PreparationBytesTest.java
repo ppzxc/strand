@@ -1,15 +1,24 @@
 package io.github.ppzxc.strand.netty;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.OwnerLimits;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class PreparationBytesTest {
 
     private static ResourceLimits limits() {
@@ -40,17 +49,18 @@ class PreparationBytesTest {
 
     @Test
     void reservesOnlyWhatFitsAndReturnsEverythingExactlyOnce() {
-        OwnerBudgets owner = new OwnerBudgets(limits());
-        ConnectionBudgets budgets = owner.newConnection(limits());
-        PreparationBytes bytes = new PreparationBytes(budgets);
+        final OwnerBudgets owner = new OwnerBudgets(limits());
+        final ConnectionBudgets budgets = owner.newConnection(limits());
+        final PreparationBytes bytes = new PreparationBytes(budgets);
 
-        assertThat(bytes.tryReserve(8)).isTrue();
-        assertThat(bytes.tryReserve(8)).isFalse();
-        bytes.release(0);
-        assertThat(owner.usage(Resource.PREPARATION_BYTES).current()).isEqualTo(8);
-        bytes.releaseAll();
-        bytes.releaseAll();
-
-        assertThat(owner.usage(Resource.PREPARATION_BYTES).current()).isZero();
+        assertSoftly(softly -> {
+            softly.assertThat(bytes.tryReserve(8)).isTrue();
+            softly.assertThat(bytes.tryReserve(8)).isFalse();
+            bytes.release(0);
+            softly.assertThat(owner.usage(Resource.PREPARATION_BYTES).current()).isEqualTo(8);
+            bytes.releaseAll();
+            bytes.releaseAll();
+            softly.assertThat(owner.usage(Resource.PREPARATION_BYTES).current()).isZero();
+        });
     }
 }

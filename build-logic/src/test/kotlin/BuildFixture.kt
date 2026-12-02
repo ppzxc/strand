@@ -1,5 +1,6 @@
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.UnexpectedBuildFailure
 import java.io.File
 import java.nio.file.Files
 import java.util.jar.JarEntry
@@ -22,6 +23,7 @@ class BuildFixture(
   /** Gradle 프로젝트 디렉터리. git 저장소 루트([dir])의 하위 디렉터리일 수 있다. */
   val projectDir: File = dir,
   private val configurationCache: Boolean = true,
+  private val strictErrorProne: Boolean = false,
 ) {
 
   private var extraScript = ""
@@ -30,6 +32,8 @@ class BuildFixture(
   init {
     if (gitRepository) git("init", "-q")
     writeAtRepoRoot(".gitignore", "build/\n.gradle/\nbaseline-repo/\n")
+    File("../config/spotbugs").absoluteFile.copyRecursively(File(dir, "config/spotbugs"), overwrite = true)
+    File("../config/pmd").absoluteFile.copyRecursively(File(dir, "config/pmd"), overwrite = true)
     // 실제 저장소의 카탈로그를 그대로 쓴다. build-logic 테스트의 작업 디렉터리는 build-logic이다.
     val catalog = File("../gradle/libs.versions.toml").absoluteFile.invariantSeparatorsPath
     write(
@@ -54,12 +58,22 @@ class BuildFixture(
     write(
       "build.gradle.kts",
       """
+      ${if (strictErrorProne || plugin == "java") "" else "import net.ltgt.gradle.errorprone.errorprone\n"}
+      import org.gradle.api.tasks.compile.JavaCompile
       plugins { id("$plugin") }
       version = "$version"
       // 프로젝트 이름과 산출물 이름을 다르게 둬서(프로젝트 이름과 archivesName이 다른 경우를 흉내 낸다) 기준선이 자기 자신으로 해석되지 않게 한다.
       base.archivesName = "lib"
       repositories { mavenCentral() }
       ${if (usesCompatExtension) "strandCompat { baselineRepository = \"${repo.toURI()}\" }" else ""}
+      ${if (strictErrorProne || plugin == "java") "" else """
+      // TestKit fixtures focus on their named plugin behavior; Error Prone policy has dedicated tests.
+      plugins.withId("net.ltgt.errorprone") {
+        tasks.withType<JavaCompile>().configureEach {
+          options.errorprone.enabled.set(false)
+        }
+      }
+      """.trimIndent()}
       $extraScript
       """.trimIndent() + "\n",
     )
@@ -128,4 +142,12 @@ class BuildFixture(
   fun run(vararg args: String): BuildResult = runner(*args).build()
 
   fun fail(vararg args: String): BuildResult = runner(*args).buildAndFail()
+
+  /** 위반이 있으면 빌드가 실패하는 정책에서도 보고서를 읽어야 하는 시험을 위해 성공과 실패의 결과를 모두 돌려준다. */
+  fun report(vararg args: String): BuildResult =
+    try {
+      run(*args)
+    } catch (failure: UnexpectedBuildFailure) {
+      failure.buildResult
+    }
 }

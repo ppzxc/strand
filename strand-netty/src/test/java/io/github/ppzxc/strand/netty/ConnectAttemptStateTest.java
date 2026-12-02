@@ -1,22 +1,27 @@
 package io.github.ppzxc.strand.netty;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ConnectAttemptStateTest {
 
     @Test
     void aCancelBeforeConfirmationIsAcceptedRepeatedly() {
-        ConnectAttemptState state = new ConnectAttemptState();
+        final ConnectAttemptState state = new ConnectAttemptState();
 
-        assertThat(state.cancel()).isTrue();
-        assertThat(state.cancel()).isTrue();
+        assertSoftly(softly -> {
+            softly.assertThat(state.cancel()).isTrue();
+            softly.assertThat(state.cancel()).isTrue();
+        });
     }
 
     @Test
     void aCancelAfterConfirmationIsNotAccepted() {
-        ConnectAttemptState state = new ConnectAttemptState();
+        final ConnectAttemptState state = new ConnectAttemptState();
 
         state.confirm();
 

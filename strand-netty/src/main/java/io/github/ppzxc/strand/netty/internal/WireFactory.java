@@ -1,7 +1,11 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import java.net.URI;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+/// Creates the wire implementation for a transport.
+@NullMarked
 public final class WireFactory {
     private static final String[] REQUIRED = {
         "io.netty.handler.codec.http.HttpServerCodec",
@@ -12,11 +16,12 @@ public final class WireFactory {
     private WireFactory() {}
 
     public static void requireCodec() {
-        requireCodec(WireFactory.class.getClassLoader());
+        final ClassLoader context = contextClassLoader();
+        requireCodec(context == null ? ClassLoader.getSystemClassLoader() : context);
     }
 
-    static void requireCodec(ClassLoader loader) {
-        for (String name : REQUIRED) {
+    static void requireCodec(final ClassLoader loader) {
+        for (final String name : REQUIRED) {
             try {
                 Class.forName(name, false, loader);
             } catch (ClassNotFoundException | LinkageError e) {
@@ -28,11 +33,15 @@ public final class WireFactory {
         }
     }
 
-    public static MessageWire server(String path, int maxMessageBytes) {
+    private static @Nullable ClassLoader contextClassLoader() {
+        return Thread.currentThread().getContextClassLoader();
+    }
+
+    public static MessageWire server(final String path, final int maxMessageBytes) {
         return WebSocketWire.server(path, maxMessageBytes);
     }
 
-    public static MessageWire client(URI uri, int maxMessageBytes) {
+    public static MessageWire client(final URI uri, final int maxMessageBytes) {
         return WebSocketWire.client(uri, maxMessageBytes);
     }
 }

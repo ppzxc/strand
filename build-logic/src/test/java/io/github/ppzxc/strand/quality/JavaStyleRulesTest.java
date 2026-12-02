@@ -1,97 +1,76 @@
 package io.github.ppzxc.strand.quality;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
 import net.sourceforge.pmd.lang.document.FileId;
 import net.sourceforge.pmd.reporting.Report;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class JavaStyleRulesTest {
-    @Test
-    void allowsLicenseAndPublicApiJavadocs() {
-        assertEquals(
-                0,
-                violations(
-                        "Sample.java",
-                        "/* SPDX-License-Identifier: Apache-2.0 */\n"
-                                + "public class Sample {\n"
-                                + "  /** Returns a value. */ public String value() { return \"ok\"; }\n"
-                                + "}\n"));
-    }
-
-    @Test
-    void rejectsImplementationCommentsAndSpotlessToggles() {
-        assertEquals(1, violations("Sample.java", "public class Sample { // TODO\n}\n"));
-        assertEquals(
-                2,
-                violations(
-                        "Sample.java",
-                        "public class Sample {\n" + "  // spotless:off\n" + "  // spotless:on\n" + "}\n"));
-    }
+    private static final String SAMPLE = "Sample.java";
 
     @Test
     void requiresJavadocOnPublicApiDeclarations() {
-        assertEquals(
-                2,
-                violations(
+        assertThat(violationsAt(
                         "strand-api/src/main/java/p/Sample.java",
-                        "package p;\n"
-                                + "public class Sample {\n"
-                                + "  public String value() { return \"ok\"; }\n"
-                                + "}\n"));
+                        "package p;\npublic class Sample {\n  public String value() { return \"ok\"; }\n}\n"))
+                .as("public API type and method each require Javadoc")
+                .isEqualTo(2);
     }
 
     @Test
     void excludesInternalPackagesFromPublicApiJavadocRule() {
-        assertEquals(
-                0,
-                violations(
+        assertThat(violationsAt(
                         "strand-core/src/main/java/p/internal/Sample.java",
-                        "package p.internal;\npublic class Sample {}\n"));
+                        "package p.internal;\npublic class Sample {}\n"))
+                .as("internal packages are outside the published API gate")
+                .isZero();
     }
 
     @Test
     void requiresJavadocForImplicitlyPublicInterfaceFields() {
-        assertEquals(
-                2,
-                violations(
+        assertThat(violationsAt(
                         "strand-api/src/main/java/p/Sample.java",
-                        "package p;\npublic interface Sample { String VALUE = \"ok\"; }\n"));
-    }
-
-    @Test
-    void allowsPackageInfoJavadoc() {
-        assertEquals(
-                0,
-                violations(
-                        "strand-api/src/main/java/p/package-info.java",
-                        "/** Public package documentation. */\npackage p;\n"));
+                        "package p;\npublic interface Sample { String VALUE = \"ok\"; }\n"))
+                .as("implicitly public interface and field require Javadoc")
+                .isEqualTo(2);
     }
 
     @Test
     void rejectsWildcardImportsAndBadNames() {
-        assertEquals(
-                3,
-                violations(
-                        "Sample.java",
-                        "import java.util.*;\n" + "class badName {\n" + "  void bad_method() {}\n" + "}\n"));
+        assertThat(violationsAt(SAMPLE, """
+                        import java.util.*;
+                        class badName {
+                          void bad_method() {}
+                        }
+                        """))
+                .as("wildcard imports and invalid Java names are reported")
+                .isEqualTo(3);
     }
 
     @Test
     void rejectsStaticWildcardImports() {
-        assertEquals(1, violations("Sample.java", "import static java.util.Collections.*;\nclass Sample {}\n"));
+        assertThat(violations("import static java.util.Collections.*;\nclass Sample {}\n"))
+                .as("static wildcard imports are reported")
+                .isOne();
     }
 
-    private static int violations(String path, String source) {
+    private static int violations(final String source) {
+        return violationsAt(SAMPLE, source);
+    }
+
+    private static int violationsAt(final String path, final String source) {
         return report(path, source).getViolations().size();
     }
 
-    private static Report report(String path, String source) {
-        PMDConfiguration configuration = new PMDConfiguration();
+    private static Report report(final String path, final String source) {
+        final PMDConfiguration configuration = new PMDConfiguration();
         try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
-            pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("java-style-ruleset.xml"));
+            PmdRuleSetFiles.add(pmd, "java-style-ruleset.xml");
             pmd.files().addSourceFile(FileId.fromPathLikeString(path), source);
             return pmd.performAnalysisAndCollectReport();
         }

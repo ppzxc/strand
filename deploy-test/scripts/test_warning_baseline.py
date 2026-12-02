@@ -1,4 +1,6 @@
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -24,6 +26,63 @@ class WarningBaselineTest(unittest.TestCase):
 
         self.assertEqual(parse_warnings(gradle, root), expected)
         self.assertEqual(parse_warnings(maven, root), expected)
+
+    def test_error_prone_warnings_must_match_the_exact_baseline(self):
+        script = Path(__file__).resolve().with_name("check_warning_baseline.py")
+        source = script.parents[2] / "deploy-test/shared/src/main/java/strand/deploytest/Main.java"
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "output.log"
+            for consumer, warning in (
+                ("gradle-classpath", f"{source}:9: warning:"),
+                ("maven-classpath", f"[WARNING] {source}:[9,3]"),
+            ):
+                with self.subTest(consumer=consumer):
+                    log.write_text(f"{warning} [MissingBraces] new assessment warning\n")
+                    command = [sys.executable, str(script), consumer, str(log)]
+                    result = subprocess.run(command, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("|MissingBraces|", result.stderr)
+
+                    with log.open("a") as output:
+                        output.write(f"{warning} [DefaultCharset] existing warning\n")
+                    result = subprocess.run(command, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn("|DefaultCharset|", result.stderr)
+                    self.assertIn("|MissingBraces|", result.stderr)
+
+    def test_truncated_warning_output_fails_harness(self):
+        script = Path(__file__).resolve().with_name("check_warning_baseline.py")
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "output.log"
+            log.write_text("only showing the first 100 warnings, of 101 total; use -Xmaxwarns to see more\n")
+            result = subprocess.run(
+                [sys.executable, str(script), "gradle-classpath", str(log)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("truncated", result.stderr)
+
+    def test_warning_without_a_location_is_not_ignored(self):
+        output = (
+            "warning: [MethodCanBeStatic] diagnosis without source position\n"
+        )
+        self.assertEqual(
+            parse_warnings(output, Path("/repo")),
+            {"UNPARSED|warning: [MethodCanBeStatic] diagnosis without source position"},
+        )
+
+    def test_warning_path_can_contain_spaces(self):
+        output = "/repo copy/foo.java:9: warning: [rawtypes] found raw type"
+        self.assertEqual(
+            parse_warnings(output, Path("/repo copy")),
+            {"compileJava|main|11|foo.java:9|rawtypes|found raw type"},
+        )
+
+    def test_error_prone_source_excerpt_is_not_a_diagnostic(self):
+        self.assertEqual(
+            parse_warnings('    System.out.println("warning: message");', Path("/repo")),
+            set(),
+        )
 
     def test_added_warning_does_not_match_baseline(self):
         self.assertFalse(matches_baseline({"known", "new"}, {"known"}))

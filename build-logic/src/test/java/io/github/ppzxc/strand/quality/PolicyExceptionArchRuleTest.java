@@ -6,54 +6,53 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import io.github.ppzxc.strand.api.PolicyException;
 import java.time.LocalDate;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class PolicyExceptionArchRuleTest {
     @Test
     void productionClassesWithCurrentExceptionsPass() {
-        assertDoesNotThrow(() -> PolicyExceptionArchRule.check(
-                new ClassFileImporter().importClasses(CurrentException.class), LocalDate.parse("2026-11-25")));
+        assertDoesNotThrow(() -> PolicyExceptionArchRule.rule(LocalDate.parse("2026-11-25"))
+                .check(new ClassFileImporter().importClasses(CurrentPolicyType.class)));
     }
 
     @Test
     void expiredProductionTypeFails() {
         assertThrows(
                 AssertionError.class,
-                () -> PolicyExceptionArchRule.check(
-                        new ClassFileImporter().importClasses(ExpiredProductionType.class),
-                        LocalDate.parse("2026-11-26")));
+                () -> PolicyExceptionArchRule.rule(LocalDate.parse("2026-11-26"))
+                        .check(new ClassFileImporter().importClasses(ExpiredProductionType.class)));
     }
 
     @Test
     void expiredMethodExceptionFails() {
         assertThrows(
                 AssertionError.class,
-                () -> PolicyExceptionArchRule.check(
-                        new ClassFileImporter().importClasses(ExpiredProductionMethod.class),
-                        LocalDate.parse("2026-11-26")));
+                () -> PolicyExceptionArchRule.rule(LocalDate.parse("2026-11-26"))
+                        .check(new ClassFileImporter().importClasses(ExpiredProductionMethod.class)));
     }
 
     @Test
     void everyRepeatedExceptionIsChecked() {
         assertThrows(
                 AssertionError.class,
-                () -> PolicyExceptionArchRule.check(
-                        new ClassFileImporter().importClasses(RepeatedProductionExceptions.class),
-                        LocalDate.parse("2026-11-26")));
+                () -> PolicyExceptionArchRule.rule(LocalDate.parse("2026-11-26"))
+                        .check(new ClassFileImporter().importClasses(RepeatedProductionExceptions.class)));
     }
 
-    @PolicyException(reviewBy = "2026-11-25")
-    static class CurrentException {}
+    @PolicyException(rule = "TEST", reason = "current test", approvedBy = "test", reviewBy = "2026-11-25")
+    static class CurrentPolicyType {}
 
-    @PolicyException(reviewBy = "2026-11-25")
+    @PolicyException(rule = "TEST", reason = "expired test", approvedBy = "test", reviewBy = "2026-11-25")
     static class ExpiredProductionType {}
 
-    static class ExpiredProductionMethod {
-        @PolicyException(reviewBy = "2026-11-25")
-        void operation() {}
+    abstract static class ExpiredProductionMethod {
+        @PolicyException(rule = "TEST", reason = "expired test", approvedBy = "test", reviewBy = "2026-11-25")
+        abstract void operation();
     }
 
-    @PolicyException(reviewBy = "2026-12-01")
-    @PolicyException(reviewBy = "2026-11-25")
+    @PolicyException(rule = "TEST", reason = "current test", approvedBy = "test", reviewBy = "2026-12-01")
+    @PolicyException(rule = "TEST", reason = "expired test", approvedBy = "test", reviewBy = "2026-11-25")
     static class RepeatedProductionExceptions {}
 }

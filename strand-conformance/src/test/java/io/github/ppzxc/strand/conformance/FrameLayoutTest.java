@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.conformance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -14,8 +15,11 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class FrameLayoutTest {
 
     private static final int HEADER_SIZE = 20;
@@ -23,7 +27,7 @@ class FrameLayoutTest {
 
     private static final String PREFACE = "c0de535452";
 
-    private static final Set<String> INTENTIONALLY_MALFORMED = new TreeSet<>(Arrays.asList(
+    private static final Set<String> MALFORMED_KEYS = new TreeSet<>(Arrays.asList(
             "close-races/length-error-after-own-no-error-close-closes-without-resend",
             "close-races/close-length-below-minimum-closes-silently",
             "frame-checks/ping-length-fifteen-closes",
@@ -41,45 +45,48 @@ class FrameLayoutTest {
             "websocket/message-shorter-than-frame-closes",
             "websocket/close-message-size-mismatch-closes-silently"));
 
-    private static List<String> hexes(JsonObject vector) {
-        List<String> result = new ArrayList<>();
-        for (JsonElement step : vector.getAsJsonArray("steps")) {
-            JsonObject s = step.getAsJsonObject();
-            if (s.has("hex")) {
-                result.add(Bytes.compactHex(s.get("hex").getAsString()));
+    private static List<String> hexes(final JsonObject vector) {
+        final List<String> result = new ArrayList<>();
+        for (final JsonElement step : vector.getAsJsonArray("steps")) {
+            final JsonObject stepObject = step.getAsJsonObject();
+            if (stepObject.has("hex")) {
+                result.add(Bytes.compactHex(stepObject.get("hex").getAsString()));
             }
         }
         return result;
     }
 
-    private static String decodeProblem(String hex) {
-        byte[] bytes = Bytes.fromHex(hex);
+    private static @Nullable String decodeProblem(final String hex) {
+        final byte[] bytes = Bytes.fromHex(hex);
         int pos = hex.startsWith(PREFACE) ? 8 : 0;
-        while (pos < bytes.length) {
+        @Nullable String problem = null;
+        while (pos < bytes.length && problem == null) {
             if (bytes.length - pos < HEADER_SIZE) {
-                return "헤더(20바이트)보다 짧은 꼬리 " + (bytes.length - pos) + "바이트";
+                problem = "헤더(20바이트)보다 짧은 꼬리 " + (bytes.length - pos) + "바이트";
+            } else {
+                final long length = Bytes.readUnsignedInt(bytes, pos);
+                if (length < MIN_LENGTH) {
+                    problem = "length " + length + " < 16";
+                } else if (pos + 4 + length > bytes.length) {
+                    problem = "length " + length + "가 입력 끝을 넘음";
+                } else {
+                    pos += (int) (4 + length);
+                }
             }
-            long length = Bytes.readUnsignedInt(bytes, pos);
-            if (length < MIN_LENGTH) {
-                return "length " + length + " < 16";
-            }
-            if (pos + 4 + length > bytes.length) {
-                return "length " + length + "가 입력 끝을 넘음";
-            }
-            pos += (int) (4 + length);
         }
-        return null;
+        return problem;
     }
 
     @Test
     void everyFrameInEveryVectorDecodesWithA20ByteHeader() {
-        for (Path file : RawVectors.files()) {
-            for (JsonObject vector : RawVectors.vectors(file)) {
-                String key = VectorSuite.fileKey(file) + "/" + vector.get("id").getAsString();
-                if (INTENTIONALLY_MALFORMED.contains(key)) {
+        for (final Path file : RawVectors.files()) {
+            for (final JsonObject vector : RawVectors.vectors(file)) {
+                final String key =
+                        VectorSuite.fileKey(file) + "/" + vector.get("id").getAsString();
+                if (MALFORMED_KEYS.contains(key)) {
                     continue;
                 }
-                for (String hex : hexes(vector)) {
+                for (final String hex : hexes(vector)) {
                     assertThat(decodeProblem(hex)).as(key).isNull();
                 }
             }
@@ -88,30 +95,36 @@ class FrameLayoutTest {
 
     @Test
     void intentionallyMalformedVectorsExist() {
-        assertThat(RawVectors.byKey().keySet()).containsAll(INTENTIONALLY_MALFORMED);
+        assertThat(RawVectors.byKey().keySet()).containsAll(MALFORMED_KEYS);
     }
 
     @Test
     void streamIdsAreWithin63Bits() {
-        Pattern field = Pattern.compile("\"(?:next_)?stream_id\":\"(\\d+)\"");
-        BigInteger max = BigInteger.ONE.shiftLeft(63).subtract(BigInteger.ONE);
-        int found = 0;
-        for (Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-            Matcher m = field.matcher(entry.getValue().toString());
-            while (m.find()) {
-                found++;
-                assertThat(new BigInteger(m.group(1)))
-                        .as("%s의 %s", entry.getKey(), m.group())
-                        .isLessThanOrEqualTo(max);
+        final Pattern field = Pattern.compile("\"(?:next_)?stream_id\":\"(\\d+)\"");
+        final BigInteger max = BigInteger.ONE.shiftLeft(63).subtract(BigInteger.ONE);
+        assertSoftly(softly -> {
+            int found = 0;
+            for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
+                final Matcher matcher = field.matcher(entry.getValue().toString());
+                while (matcher.find()) {
+                    found++;
+                    softly.assertThat(unsigned(matcher.group(1)))
+                            .as("%s의 %s", entry.getKey(), matcher.group())
+                            .isLessThanOrEqualTo(max);
+                }
             }
-        }
-        assertThat(found).isPositive();
+            softly.assertThat(found).isPositive();
+        });
     }
 
     @Test
     void largestStreamIdIs2Pow63Minus1() {
-        JsonObject largest = RawVectors.byKey().get("streams/request-with-largest-stream-id-is-accepted");
+        final JsonObject largest = RawVectors.byKey().get("streams/request-with-largest-stream-id-is-accepted");
 
         assertThat(hexes(largest).get(0).substring(16, 32)).isEqualTo("7fffffffffffffff");
+    }
+
+    private static BigInteger unsigned(final String digits) {
+        return new BigInteger(digits);
     }
 }

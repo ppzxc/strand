@@ -1,91 +1,156 @@
 package io.github.ppzxc.strand.load;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import java.util.stream.Stream;
+import org.assertj.core.data.Offset;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@SuppressWarnings({"PMD.GodClass", "PMD.TooManyMethods"})
+@NullMarked
+@PolicyException(
+        rule = "PMD.GodClass",
+        reason =
+                "This test class keeps the load CLI integration matrix and shared process fixture together; splitting it would duplicate the harness.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@PolicyException(
+        rule = "PMD.TooManyMethods",
+        reason =
+                "This test class keeps related load CLI scenarios beside one shared process fixture; its method count reflects that contract coverage.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class LoadCliTest {
+    private static final String SERVER_ROLE = "server";
+
     @TempDir
     Path dir;
 
-    private static final class Outcome {
-        int exit;
-        String out;
-        String err;
-    }
+    private record Outcome(int exit, String out, String err) {}
 
-    private Outcome run(String... args) {
-        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(args));
-        if (!all.contains("--tls-on")) {
-            all.add("--plaintext");
-        } else {
+    private static Outcome run(final String... args) {
+        final List<String> all = new ArrayList<>(Arrays.asList(args));
+        if (all.contains("--tls-on")) {
             all.remove("--tls-on");
+        } else {
+            all.add("--plaintext");
         }
         return execute(all.toArray(new String[0]));
     }
 
-    private Outcome runTls(String... args) {
-        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(args));
+    private static Outcome runTls(final String... args) {
+        final List<String> all = new ArrayList<>(Arrays.asList(args));
         all.add("--tls-on");
         return run(all.toArray(new String[0]));
     }
 
-    private Outcome execute(String... args) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ByteArrayOutputStream err = new ByteArrayOutputStream();
-        Outcome outcome = new Outcome();
-        outcome.exit = LoadCli.execute(
-                args,
+    private static Outcome execute(final String... args) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final ByteArrayOutputStream err = new ByteArrayOutputStream();
+        final int exit = LoadCli.execute(
+                Arrays.asList(args),
                 new PrintStream(out, true, StandardCharsets.UTF_8),
                 new PrintStream(err, true, StandardCharsets.UTF_8));
-        outcome.out = out.toString(StandardCharsets.UTF_8);
-        outcome.err = err.toString(StandardCharsets.UTF_8);
-        return outcome;
+        return new Outcome(exit, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
     }
 
-    private JsonObject readResult(Path file) throws Exception {
+    private static JsonObject readResult(final Path file) throws IOException {
         return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
     }
 
-    private static JsonObject firstRun(JsonObject json) {
+    private static JsonObject firstRun(final JsonObject json) {
         return json.getAsJsonArray("runs").get(0).getAsJsonObject();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"missing", "empty", "not-a-number", "zero", "too-large"})
-    void invalidLoadgenPortIsReportedAsConfigurationError(String invalidPort) {
-        String[] args = invalidPort.equals("missing")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void invalidLoadgenPortIsReportedAsConfigurationError(final String invalidPort) {
+        final String[] args = Objects.equals(invalidPort, "missing")
                 ? new String[] {"loadgen"}
-                : invalidPort.equals("empty")
+                : Objects.equals(invalidPort, "empty")
                         ? new String[] {"loadgen", "--port"}
                         : new String[] {
                             "loadgen",
                             "--port",
-                            invalidPort.equals("not-a-number") ? "abc" : invalidPort.equals("zero") ? "0" : "65536"
+                            Objects.equals(invalidPort, "not-a-number")
+                                    ? "abc"
+                                    : Objects.equals(invalidPort, "zero") ? "0" : "65536"
                         };
 
-        Outcome outcome = execute(args);
+        final Outcome outcome = execute(args);
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("설정 오류", "--port");
     }
 
+    @Test
+    void serverPortWithoutValueReturnsConfigurationExitCode() {
+        assertThat(execute("server", "--port").exit).isEqualTo(2);
+    }
+
+    @Test
+    void serverPortWithoutValueReportsConfigurationError() {
+        assertThat(execute(SERVER_ROLE, "--port").err).contains("설정 오류", "--port");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(String transport) throws Exception {
-        Path result = dir.resolve("result.json");
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(final String transport)
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("result.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--transport",
                 transport,
@@ -103,15 +168,15 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.get("schemaVersion").getAsInt()).isEqualTo(1);
         assertThat(json.get("status").getAsString()).isEqualTo("OK");
-        JsonObject metadata = json.getAsJsonObject("metadata");
+        final JsonObject metadata = json.getAsJsonObject("metadata");
         assertThat(metadata.get("jdk").getAsString()).isNotBlank();
         assertThat(metadata.get("os").getAsString()).isNotBlank();
         assertThat(metadata.get("cores").getAsInt()).isPositive();
         assertThat(metadata.has("gitSha")).isTrue();
-        JsonObject config = metadata.getAsJsonObject("config");
+        final JsonObject config = metadata.getAsJsonObject("config");
         assertThat(config.get("transport").getAsString()).isEqualTo(transport);
 
         assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("nio");
@@ -120,8 +185,8 @@ class LoadCliTest {
         assertThat(config.get("loadModel").getAsString()).isEqualTo("closed-loop");
         assertThat(config.get("tls").getAsBoolean()).isFalse();
 
-        JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
-        long requests = measurement.get("requests").getAsLong();
+        final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
+        final long requests = measurement.get("requests").getAsLong();
         assertThat(requests).isPositive();
         assertThat(measurement.get("responses").getAsLong()).isEqualTo(requests);
         assertThat(measurement.get("errors").getAsLong()).isZero();
@@ -130,16 +195,30 @@ class LoadCliTest {
     }
 
     @Test
-    void processesAreGoneAfterTheRun() throws Exception {
-        Path result = dir.resolve("result.json");
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void processesAreGoneAfterTheRun()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("result.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run", "--warmup", "200ms", "--measure", "500ms", "--repetitions", "1", "--output", result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject processes = firstRun(readResult(result)).getAsJsonObject("processes");
-        for (String role : new String[] {"server", "loadgen"}) {
-            long pid = processes.get(role).getAsLong();
+        final JsonObject processes = firstRun(readResult(result)).getAsJsonObject("processes");
+        for (final String role : new String[] {SERVER_ROLE, "loadgen"}) {
+            final long pid = processes.get(role).getAsLong();
             assertThat(ProcessHandle.of(pid).filter(ProcessHandle::isAlive))
                     .as(role + " pid " + pid)
                     .isEmpty();
@@ -147,10 +226,17 @@ class LoadCliTest {
     }
 
     @Test
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void invalidConfigurationFailsBeforeAnyProcessStarts() {
-        Path result = dir.resolve("result.json");
+        final Path result = dir.resolve("result.json");
 
-        Outcome outcome = run("run", "--connections", "0", "--output", result.toString());
+        final Outcome outcome = run("run", "--connections", "0", "--output", result.toString());
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--connections");
@@ -158,26 +244,53 @@ class LoadCliTest {
     }
 
     @Test
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void unknownTransportFailsWithAClearMessage() {
-        Outcome outcome = run("run", "--transport", "carrier-pigeon");
+        final Outcome outcome = run("run", "--transport", "carrier-pigeon");
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--transport").contains("carrier-pigeon");
     }
 
     @Test
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void unknownOptionFailsWithAClearMessage() {
-        Outcome outcome = run("run", "--no-such-option", "1");
+        final Outcome outcome = run("run", "--no-such-option", "1");
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--no-such-option");
     }
 
     @Test
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void abnormalServerExitFailsTheWholeRunAndLeavesNoPartialResult() {
-        Path result = dir.resolve("result.json");
+        final Path result = dir.resolve("result.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--warmup",
                 "300ms",
@@ -193,9 +306,17 @@ class LoadCliTest {
         assertThat(result).doesNotExist();
     }
 
-    private JsonObject openRun(String... extra) throws Exception {
-        Path result = dir.resolve("open.json");
-        java.util.List<String> args = new java.util.ArrayList<>(java.util.List.of(
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private JsonObject openRun(final String... extra)
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("open.json");
+        final List<String> args = new ArrayList<>(List.of(
                 "run",
                 "--load-model",
                 "open",
@@ -209,13 +330,13 @@ class LoadCliTest {
                 "1",
                 "--output",
                 result.toString()));
-        args.addAll(java.util.Arrays.asList(extra));
-        Outcome outcome = run(args.toArray(new String[0]));
+        args.addAll(Arrays.asList(extra));
+        final Outcome outcome = run(args.toArray(new String[0]));
         assertThat(outcome.exit).as(outcome.err).isZero();
         return readResult(result);
     }
 
-    private static double latencyMicros(JsonObject run, String percentile) {
+    private static double latencyMicros(final JsonObject run, final String percentile) {
         return run.getAsJsonObject("measurement")
                 .getAsJsonObject("latencyMicros")
                 .get(percentile)
@@ -223,19 +344,33 @@ class LoadCliTest {
     }
 
     @Test
-    void openLoopReportsPercentilesAndKeepsTheScheduledRate() throws Exception {
-        JsonObject json = openRun();
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void openLoopReportsPercentilesAndKeepsTheScheduledRate()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final JsonObject json = openRun();
 
         assertThat(json.getAsJsonObject("metadata")
                         .getAsJsonObject("config")
                         .get("loadModel")
                         .getAsString())
                 .isEqualTo("open-loop");
-        JsonObject run = firstRun(json);
+        final JsonObject run = firstRun(json);
         assertThat(latencyMicros(run, "p50")).isPositive();
         assertThat(latencyMicros(run, "p99")).isGreaterThanOrEqualTo(latencyMicros(run, "p50"));
         assertThat(latencyMicros(run, "p999")).isGreaterThanOrEqualTo(latencyMicros(run, "p99"));
-        JsonObject measurement = run.getAsJsonObject("measurement");
+        final JsonObject measurement = run.getAsJsonObject("measurement");
         assertThat(measurement.get("errors").getAsLong()).isZero();
         assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
@@ -244,8 +379,16 @@ class LoadCliTest {
     }
 
     @Test
-    void openLoopP99ReflectsInjectedServerDelay() throws Exception {
-        JsonObject delayed = openRun("--server-delay", "100ms");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void openLoopP99ReflectsInjectedServerDelay()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final JsonObject delayed = openRun("--server-delay", "100ms");
 
         assertThat(latencyMicros(firstRun(delayed), "p99")).isGreaterThanOrEqualTo(95_000);
         assertThat(firstRun(delayed)
@@ -256,10 +399,24 @@ class LoadCliTest {
     }
 
     @Test
-    void repetitionsAreSummarizedAsMedianAndRange() throws Exception {
-        Path result = dir.resolve("reps.json");
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void repetitionsAreSummarizedAsMedianAndRange()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("reps.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--load-model",
                 "open",
@@ -275,9 +432,9 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.getAsJsonArray("runs")).hasSize(3);
-        JsonObject p99 =
+        final JsonObject p99 =
                 json.getAsJsonObject("summary").getAsJsonObject("latencyMicros").getAsJsonObject("p99");
         assertThat(p99.get("min").getAsDouble())
                 .isLessThanOrEqualTo(p99.get("median").getAsDouble());
@@ -290,20 +447,28 @@ class LoadCliTest {
     }
 
     @Test
-    void rateAsPercentOfSaturationIsResolvedFromAClosedLoopRun() throws Exception {
-        JsonObject json = openRun("--rate", "50%");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void rateAsPercentOfSaturationIsResolvedFromAClosedLoopRun()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final JsonObject json = openRun("--rate", "50%");
 
-        JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
-        double saturation = config.get("saturationThroughputPerSecond").getAsDouble();
+        final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
+        final double saturation = config.get("saturationThroughputPerSecond").getAsDouble();
         assertThat(saturation).isPositive();
-        assertThat(config.get("rateTargetPerSecond").getAsDouble())
-                .isCloseTo(saturation * 0.5, org.assertj.core.data.Offset.offset(1.0));
+        assertThat(config.get("rateTargetPerSecond").getAsDouble()).isCloseTo(saturation * 0.5, Offset.offset(1.0));
     }
 
     @Test
-    void generatorThatCannotKeepTheScheduleIsFlagged() throws Exception {
+    void generatorThatCannotKeepTheScheduleIsFlagged()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
 
-        JsonObject json = openRun("--rate", "50000000");
+        final JsonObject json = openRun("--rate", "50000000");
 
         assertThat(firstRun(json)
                         .getAsJsonObject("measurement")
@@ -313,8 +478,15 @@ class LoadCliTest {
     }
 
     @Test
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void openLoopWithoutRateIsAConfigurationError() {
-        Outcome outcome = run("run", "--load-model", "open");
+        final Outcome outcome = run("run", "--load-model", "open");
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--rate");
@@ -322,10 +494,24 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(String transport) throws Exception {
-        Path result = dir.resolve("tls-" + transport + ".json");
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(final String transport)
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("tls-" + transport + ".json");
 
-        Outcome outcome = runTls(
+        final Outcome outcome = runTls(
                 "run",
                 "--transport",
                 transport,
@@ -339,53 +525,81 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
-        JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
+        final JsonObject json = readResult(result);
+        final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
         assertThat(config.get("tls").getAsBoolean()).isTrue();
-        JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
+        final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
         assertThat(measurement.get("errors").getAsLong()).isZero();
         assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
 
-        JsonObject negotiated = measurement.getAsJsonObject("negotiatedTls");
+        final JsonObject negotiated = measurement.getAsJsonObject("negotiatedTls");
         assertThat(negotiated.get("protocol").getAsString()).isEqualTo("TLSv1.3");
         assertThat(negotiated.get("cipherSuite").getAsString()).isEqualTo("TLS_AES_128_GCM_SHA256");
     }
 
     @Test
-    void plaintextIsMarkedAsAHarnessOnlyControl() throws Exception {
-        Path result = dir.resolve("plain.json");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void plaintextIsMarkedAsAHarnessOnlyControl() throws IOException {
+        final Path result = dir.resolve("plain.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run", "--warmup", "100ms", "--measure", "500ms", "--repetitions", "1", "--output", result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject config = readResult(result).getAsJsonObject("metadata").getAsJsonObject("config");
+        final JsonObject config = readResult(result).getAsJsonObject("metadata").getAsJsonObject("config");
         assertThat(config.get("tls").getAsBoolean()).isFalse();
         assertThat(config.get("plaintextControl").getAsBoolean()).isTrue();
         assertThat(firstRun(readResult(result)).getAsJsonObject("measurement").has("negotiatedTls"))
                 .isFalse();
     }
 
-    private JsonObject plan(String... extra) throws Exception {
-        Path result = dir.resolve("plan.json");
-        java.util.List<String> args =
-                new java.util.ArrayList<>(java.util.List.of("matrix", "--plan", "--output", result.toString()));
-        args.addAll(java.util.Arrays.asList(extra));
-        Outcome outcome = execute(args.toArray(new String[0]));
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private JsonObject plan(final String... extra)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("plan.json");
+        final List<String> args = new ArrayList<>(List.of("matrix", "--plan", "--output", result.toString()));
+        args.addAll(Arrays.asList(extra));
+        final Outcome outcome = execute(args.toArray(new String[0]));
         assertThat(outcome.exit).as(outcome.err).isZero();
         return readResult(result);
     }
 
     @Test
-    void coreMatrixPlanIsTheEightTlsCells() throws Exception {
-        JsonObject json = plan();
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void coreMatrixPlanIsTheEightTlsCells()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final JsonObject json = plan();
 
-        com.google.gson.JsonArray cells = json.getAsJsonArray("cells");
+        final JsonArray cells = json.getAsJsonArray("cells");
         assertThat(cells).hasSize(8);
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (com.google.gson.JsonElement element : cells) {
-            JsonObject cell = element.getAsJsonObject();
+        final Set<String> seen = new HashSet<>();
+        for (final JsonElement element : cells) {
+            final JsonObject cell = element.getAsJsonObject();
             assertThat(cell.get("tls").getAsBoolean()).isTrue();
             seen.add(cell.get("transport").getAsString() + "/"
                     + cell.get("connections").getAsInt() + "/"
@@ -404,16 +618,24 @@ class LoadCliTest {
     }
 
     @Test
-    void extendedMatrixAddsThousandConnectionsLargeBodiesAndPlaintext() throws Exception {
-        JsonObject json = plan("--extended");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void extendedMatrixAddsThousandConnectionsLargeBodiesAndPlaintext()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final JsonObject json = plan("--extended");
 
         boolean thousand = false;
         boolean large = false;
         boolean plaintext = false;
-        for (com.google.gson.JsonElement element : json.getAsJsonArray("cells")) {
-            JsonObject cell = element.getAsJsonObject();
+        for (final JsonElement element : json.getAsJsonArray("cells")) {
+            final JsonObject cell = element.getAsJsonObject();
             thousand |= cell.get("connections").getAsInt() == 1000;
-            large |= cell.get("bodyBytes").getAsInt() == 65536;
+            large |= cell.get("bodyBytes").getAsInt() == 65_536;
             plaintext |= !cell.get("tls").getAsBoolean();
         }
         assertThat(json.getAsJsonArray("cells").size()).isGreaterThan(8);
@@ -421,10 +643,24 @@ class LoadCliTest {
     }
 
     @Test
-    void matrixRunProducesCellsWithMedianRangeErrorsAndATableFromTheJson() throws Exception {
-        Path result = dir.resolve("matrix.json");
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void matrixRunProducesCellsWithMedianRangeErrorsAndATableFromTheJson()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("matrix.json");
 
-        Outcome outcome = execute(
+        final Outcome outcome = execute(
                 "matrix",
                 "--connections-list",
                 "1",
@@ -440,14 +676,14 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.get("status").getAsString()).isEqualTo("OK");
         assertThat(json.getAsJsonObject("metadata").get("jdk").getAsString()).isNotBlank();
-        com.google.gson.JsonArray cells = json.getAsJsonArray("cells");
+        final JsonArray cells = json.getAsJsonArray("cells");
         assertThat(cells).hasSize(2);
-        for (com.google.gson.JsonElement element : cells) {
-            JsonObject cell = element.getAsJsonObject();
-            JsonObject closed = cell.getAsJsonObject("closedLoop");
+        for (final JsonElement element : cells) {
+            final JsonObject cell = element.getAsJsonObject();
+            final JsonObject closed = cell.getAsJsonObject("closedLoop");
             assertThat(closed.getAsJsonObject("summary")
                             .getAsJsonObject("throughputPerSecond")
                             .has("median"))
@@ -456,7 +692,7 @@ class LoadCliTest {
                             .getAsJsonObject("throughputPerSecond")
                             .has("min"))
                     .isTrue();
-            JsonObject open = cell.getAsJsonObject("openLoop");
+            final JsonObject open = cell.getAsJsonObject("openLoop");
             assertThat(open.has("50") && open.has("80")).isTrue();
             assertThat(open.getAsJsonObject("50")
                             .getAsJsonObject("config")
@@ -467,14 +703,22 @@ class LoadCliTest {
             assertThat(cell.has("unknown")).isTrue();
         }
 
-        Outcome table = execute("table", "--input", result.toString());
+        final Outcome table = execute("table", "--input", result.toString());
         assertThat(table.exit).as(table.err).isZero();
         assertThat(table.out).contains("| transport").contains("nio").contains("netty");
     }
 
     @Test
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void tableOfAMissingFileFailsWithAClearMessage() {
-        Outcome outcome = execute("table", "--input", dir.resolve("absent.json").toString());
+        final Outcome outcome =
+                execute("table", "--input", dir.resolve("absent.json").toString());
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("absent.json");
@@ -482,10 +726,18 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void resultCarriesResourceUsageNextToThroughput(String transport) throws Exception {
-        Path result = dir.resolve("resources.json");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void resultCarriesResourceUsageNextToThroughput(final String transport)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("resources.json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--transport",
                 transport,
@@ -499,28 +751,39 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject measurement = firstRun(readResult(result)).getAsJsonObject("measurement");
+        final JsonObject measurement = firstRun(readResult(result)).getAsJsonObject("measurement");
         assertThat(measurement.get("throughputPerSecond").getAsDouble()).isPositive();
-        JsonObject resources = measurement.getAsJsonObject("resources");
-        for (String role : new String[] {"server", "loadgen"}) {
-            JsonObject r = resources.getAsJsonObject(role);
-            assertThat(r.get("cpuSeconds").getAsDouble()).as(role + " cpu").isPositive();
-            assertThat(r.get("cpuCores").getAsDouble()).isPositive();
-            assertThat(r.get("rssBytes").getAsLong()).as(role + " rss").isPositive();
-            assertThat(r.get("threads").getAsInt()).isPositive();
-            assertThat(r.get("heapUsedBytes").getAsLong()).isPositive();
-            assertThat(r.get("gcCount").getAsLong()).isGreaterThanOrEqualTo(0);
-            assertThat(r.get("gcTimeMillis").getAsLong()).isGreaterThanOrEqualTo(0);
-            assertThat(r.get("allocatedBytes").getAsLong()).as(role + " alloc").isPositive();
+        final JsonObject resources = measurement.getAsJsonObject("resources");
+        for (final String role : new String[] {SERVER_ROLE, "loadgen"}) {
+            final JsonObject resource = resources.getAsJsonObject(role);
+            assertThat(resource.get("cpuSeconds").getAsDouble())
+                    .as(role + " cpu")
+                    .isPositive();
+            assertThat(resource.get("cpuCores").getAsDouble()).isPositive();
+            assertThat(resource.get("rssBytes").getAsLong()).as(role + " rss").isPositive();
+            assertThat(resource.get("threads").getAsInt()).isPositive();
+            assertThat(resource.get("heapUsedBytes").getAsLong()).isPositive();
+            assertThat(resource.get("gcCount").getAsLong()).isGreaterThanOrEqualTo(0);
+            assertThat(resource.get("gcTimeMillis").getAsLong()).isGreaterThanOrEqualTo(0);
+            assertThat(resource.get("allocatedBytes").getAsLong())
+                    .as(role + " alloc")
+                    .isPositive();
         }
     }
 
     @Test
-    void jfrOptionRecordsBothProcesses() throws Exception {
-        Path result = dir.resolve("jfr.json");
-        Path profiles = dir.resolve("profiles");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void jfrOptionRecordsBothProcesses() throws IOException, InterruptedException {
+        final Path result = dir.resolve("jfr.json");
+        final Path profiles = dir.resolve("profiles");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--warmup",
                 "200ms",
@@ -535,17 +798,25 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        try (var files = Files.list(profiles)) {
-            java.util.List<String> names =
-                    files.map(p -> p.getFileName().toString()).toList();
+        try (Stream<Path> files = Files.list(profiles)) {
+            final List<String> names = files.map(
+                            p -> Objects.requireNonNull(p.getFileName()).toString())
+                    .toList();
             assertThat(names).anyMatch(n -> n.startsWith("server-") && n.endsWith(".jfr"));
             assertThat(names).anyMatch(n -> n.startsWith("loadgen-") && n.endsWith(".jfr"));
         }
     }
 
     @Test
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void missingAsyncProfilerLibraryFailsWithAClearMessage() {
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run", "--async-profiler", dir.resolve("libasyncProfiler.so").toString());
 
         assertThat(outcome.exit).isEqualTo(2);
@@ -554,10 +825,18 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(String transport) throws Exception {
-        Path result = dir.resolve("stall-" + transport + ".json");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(final String transport)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("stall-" + transport + ".json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "stall",
                 "--transport",
                 transport,
@@ -571,16 +850,16 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.get("kind").getAsString()).isEqualTo("write-stall");
-        JsonObject stall = json.getAsJsonObject("stall");
+        final JsonObject stall = json.getAsJsonObject("stall");
         assertThat(stall.get("detected").getAsBoolean()).isTrue();
 
         assertThat(stall.get("detectionMillis").getAsLong()).isBetween(1L, 30_000L);
-        JsonObject close = stall.getAsJsonObject("close");
+        final JsonObject close = stall.getAsJsonObject("close");
         assertThat(close.get("kind").getAsString()).isNotBlank();
         assertThat(close.has("cause")).isTrue();
-        JsonObject memory = stall.getAsJsonObject("memory");
+        final JsonObject memory = stall.getAsJsonObject("memory");
         assertThat(memory.get("baselineRssBytes").getAsLong()).isPositive();
         assertThat(memory.get("peakRssBytes").getAsLong())
                 .isGreaterThanOrEqualTo(memory.get("baselineRssBytes").getAsLong());
@@ -588,18 +867,39 @@ class LoadCliTest {
     }
 
     @Test
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void stallScenarioFailsWhenTheStalledPeerIsNeverDetected() {
 
-        Outcome outcome = run("stall", "--idle-ping", "0s", "--ack-timeout", "1s", "--max-wait", "4s");
+        final Outcome outcome = run("stall", "--idle-ping", "0s", "--ack-timeout", "1s", "--max-wait", "4s");
 
         assertThat(outcome.exit).isEqualTo(1);
         assertThat(outcome.err).contains("감지");
     }
 
     @Test
-    void soakDefaultsToOneHourAndLongSelectsEightHours() throws Exception {
-        Path normal = dir.resolve("soak-plan.json");
-        Path longer = dir.resolve("soak-plan-long.json");
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.AvoidDuplicateLiterals",
+            reason =
+                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void soakDefaultsToOneHourAndLongSelectsEightHours()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Path normal = dir.resolve("soak-plan.json");
+        final Path longer = dir.resolve("soak-plan-long.json");
 
         assertThat(execute("soak", "--plan", "--output", normal.toString()).exit)
                 .isZero();
@@ -620,10 +920,18 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    void soakRecordsResourceTrendsAndLeakCount(String transport) throws Exception {
-        Path result = dir.resolve("soak-" + transport + ".json");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void soakRecordsResourceTrendsAndLeakCount(final String transport)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("soak-" + transport + ".json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "soak",
                 "--transport",
                 transport,
@@ -639,29 +947,37 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
+        final JsonObject json = readResult(result);
         assertThat(json.get("kind").getAsString()).isEqualTo("soak");
-        for (String role : new String[] {"server", "loadgen"}) {
-            com.google.gson.JsonArray series = json.getAsJsonObject("series").getAsJsonArray(role);
+        for (final String role : new String[] {SERVER_ROLE, "loadgen"}) {
+            final JsonArray series = json.getAsJsonObject("series").getAsJsonArray(role);
             assertThat(series.size()).as(role + " samples").isGreaterThanOrEqualTo(4);
-            JsonObject last = series.get(series.size() - 1).getAsJsonObject();
+            final JsonObject last = series.get(series.size() - 1).getAsJsonObject();
             assertThat(last.get("rssBytes").getAsLong()).isPositive();
             assertThat(last.get("threads").getAsInt()).isPositive();
             assertThat(last.get("tSeconds").getAsDouble()).isGreaterThan(3.0);
             assertThat(last.has("gcCount")).isTrue();
         }
         assertThat(json.getAsJsonObject("leaks").get("count").getAsLong()).isZero();
-        assertThat(json.getAsJsonObject("trend").getAsJsonObject("server").has("rssGrowthBytesPerHour"))
+        assertThat(json.getAsJsonObject("trend").getAsJsonObject(SERVER_ROLE).has("rssGrowthBytesPerHour"))
                 .isTrue();
         assertThat(json.getAsJsonObject("load").get("errors").getAsLong()).isZero();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"tcp", "websocket"})
-    void nettyBindingsRunWithANettyClientAndRecordTheBinding(String binding) throws Exception {
-        Path result = dir.resolve("binding-" + binding + ".json");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void nettyBindingsRunWithANettyClientAndRecordTheBinding(final String binding)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("binding-" + binding + ".json");
 
-        Outcome outcome = run(
+        final Outcome outcome = run(
                 "run",
                 "--transport",
                 "netty",
@@ -679,11 +995,11 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        JsonObject json = readResult(result);
-        JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
+        final JsonObject json = readResult(result);
+        final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
         assertThat(config.get("binding").getAsString()).isEqualTo(binding);
         assertThat(config.get("loadgenTransport").getAsString()).isEqualTo("netty");
-        JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
+        final JsonObject measurement = firstRun(json).getAsJsonObject("measurement");
         assertThat(measurement.get("errors").getAsLong()).isZero();
         assertThat(measurement.get("responses").getAsLong())
                 .isEqualTo(measurement.get("requests").getAsLong());
@@ -691,18 +1007,64 @@ class LoadCliTest {
     }
 
     @Test
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void websocketBindingNeedsNettyOnBothSides() {
-        Outcome outcome = run("run", "--transport", "nio", "--binding", "websocket");
+        final Outcome outcome = run("run", "--transport", "nio", "--binding", "websocket");
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("--binding");
     }
 
     @Test
-    void tcpAndWebSocketBindingsComeOutInTheSameSchema() throws Exception {
-        Path result = dir.resolve("bindings.json");
+    void invalidRateRetainsItsParsingCause() {
+        assertThatThrownBy(() -> RunConfig.parse(List.of("--load-model", "open", "--rate", "invalid")))
+                .isInstanceOf(RunConfig.Invalid.class)
+                .hasCauseInstanceOf(NumberFormatException.class);
+    }
 
-        Outcome outcome = execute(
+    @Test
+    void matrixRejectsTrailingEmptyTransport() {
+        assertThat(execute(
+                        "matrix",
+                        "--transports",
+                        "netty-tcp,",
+                        "--connections-list",
+                        "1",
+                        "--bodies-list",
+                        "64",
+                        "--plan"))
+                .as("matrix rejects empty transport items")
+                .extracting(outcome -> outcome.exit == 2, outcome -> outcome.err.contains("--transports"))
+                .containsExactly(true, true);
+    }
+
+    @Test
+    void matrixRejectsTrailingEmptyConnection() {
+        assertThat(execute("matrix", "--connections-list", "1,", "--bodies-list", "64", "--plan"))
+                .as("matrix rejects empty connection items")
+                .extracting(outcome -> outcome.exit == 2, outcome -> outcome.err.contains("--connections-list"))
+                .containsExactly(true, true);
+    }
+
+    @Test
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void tcpAndWebSocketBindingsComeOutInTheSameSchema()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Path result = dir.resolve("bindings.json");
+
+        final Outcome outcome = execute(
                 "matrix",
                 "--transports",
                 "netty-tcp,netty-ws",
@@ -720,27 +1082,37 @@ class LoadCliTest {
                 result.toString());
 
         assertThat(outcome.exit).as(outcome.err).isZero();
-        com.google.gson.JsonArray cells = readResult(result).getAsJsonArray("cells");
+        final JsonArray cells = readResult(result).getAsJsonArray("cells");
         assertThat(cells).hasSize(2);
-        JsonObject tcp = cells.get(0).getAsJsonObject();
-        JsonObject ws = cells.get(1).getAsJsonObject();
+        final JsonObject tcp = cells.get(0).getAsJsonObject();
+        final JsonObject websocket = cells.get(1).getAsJsonObject();
         assertThat(tcp.get("transport").getAsString()).isEqualTo("netty-tcp");
-        assertThat(ws.get("transport").getAsString()).isEqualTo("netty-ws");
-        assertThat(ws.keySet()).isEqualTo(tcp.keySet());
-        assertThat(ws.getAsJsonObject("closedLoop").getAsJsonObject("summary").keySet())
+        assertThat(websocket.get("transport").getAsString()).isEqualTo("netty-ws");
+        assertThat(websocket.keySet()).isEqualTo(tcp.keySet());
+        assertThat(websocket
+                        .getAsJsonObject("closedLoop")
+                        .getAsJsonObject("summary")
+                        .keySet())
                 .isEqualTo(tcp.getAsJsonObject("closedLoop")
                         .getAsJsonObject("summary")
                         .keySet());
-        assertThat(ws.get("errors").getAsLong()).isZero();
+        assertThat(websocket.get("errors").getAsLong()).isZero();
     }
 
     @Test
-    void tableOfAPlanFileIsAConfigurationError() throws Exception {
-        Path plan = dir.resolve("plan-for-table.json");
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
+    @PolicyException(
+            rule = "PMD.UnitTestContainsTooManyAsserts",
+            reason =
+                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void tableOfAPlanFileIsAConfigurationError() throws IOException, InterruptedException {
+        final Path plan = dir.resolve("plan-for-table.json");
         assertThat(execute("matrix", "--plan", "--output", plan.toString()).exit)
                 .isZero();
 
-        Outcome outcome = execute("table", "--input", plan.toString());
+        final Outcome outcome = execute("table", "--input", plan.toString());
 
         assertThat(outcome.exit).isEqualTo(2);
         assertThat(outcome.err).contains("status");

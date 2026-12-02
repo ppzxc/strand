@@ -2,49 +2,64 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
+@SuppressWarnings({"PMD.UnnecessaryModifier"})
+@PolicyException(
+        rule = "PMD.UnnecessaryModifier",
+        reason =
+                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class NioUnreleasedHandlerTest {
-
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    private final List<Runnable> closeables = new CopyOnWriteArrayList<>();
 
     @AfterEach
-    void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
-            closeable.close();
+    void cleanUp() throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        for (final Runnable closeable : closeables) {
+            closeable.run();
         }
     }
 
-    private static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+    private static void awaitTrue(final BooleanSupplier condition)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
             }
-            Thread.sleep(10);
+            TimeUnit.MILLISECONDS.sleep(10);
         }
     }
 
     private final class Scenario {
-        final AppFixture server = track(AppFixture.plain());
-        final AppFixture clientFixture = track(AppFixture.plain());
+        final AppFixture server = track(AppFixtureFactory.plain());
+        final AppFixture clientFixture = track(AppFixtureFactory.plain());
         final CountDownLatch factoryEntered = new CountDownLatch(1);
         final CountDownLatch releaseFactory = new CountDownLatch(1);
         final AtomicInteger disposals = new AtomicInteger();
         final NioStrandServer app;
         final NioStrandConnection clientConnection;
 
-        Scenario() throws Exception {
+        Scenario() throws IOException, InterruptedException, ExecutionException, TimeoutException {
             app = server.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handlerFactory(connection -> {
@@ -53,10 +68,10 @@ class NioUnreleasedHandlerTest {
                         return PreparedHandler.of(request -> {}, disposals::incrementAndGet);
                     })
                     .build();
-            Listener listener = AppFixture.get(app.listen(AppFixture.anyLoopback()));
+            final Listener listener = AppFixtureSupport.get(app.listen(AppFixtureSupport.anyLoopback()));
             closeables.add(listener::close);
-            clientConnection =
-                    AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+            clientConnection = AppFixtureSupport.get(
+                    clientFixture.clientBuilder().build().connect(AppFixtureSupport.loopback(listener)));
             assertThat(factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isTrue();
             clientConnection.abort();
@@ -64,67 +79,106 @@ class NioUnreleasedHandlerTest {
         }
 
         void returnFactoryWhileExecutorRejects() {
-            server.executor.rejecting = true;
+            server.execution().rejectAll();
             releaseFactory.countDown();
+        }
+
+        int unreleasedHandlerCount() {
+            return app.unreleasedHandlers().size();
+        }
+
+        UnreleasedHandler unreleasedHandler() {
+            return app.unreleasedHandlers().get(0);
+        }
+
+        long factoryTaskCount() {
+            return app.resourceUsage(Resource.FACTORY_TASKS).current();
         }
     }
 
-    private AppFixture track(AppFixture fixture) {
-        closeables.add(fixture);
+    private static Optional<PreparedHandler> claim(final UnreleasedHandler handler) {
+        return handler.claim();
+    }
+
+    private static void disposeTwice(final Optional<PreparedHandler> claimed) {
+        final PreparedHandler handler = claimed.get();
+        handler.dispose();
+        handler.dispose();
+    }
+
+    @CanIgnoreReturnValue
+    private AppFixture track(final AppFixture fixture) {
+        closeables.add(fixture::close);
         return fixture;
     }
 
     @Test
-    void aRejectedDisposalIsKeptForTheAppWithItsReservationAndNeverRunsOnTheTransportThread() throws Exception {
-        Scenario scenario = new Scenario();
+    void aRejectedDisposalIsKeptForTheAppWithItsReservationAndNeverRunsOnTheTransportThread()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final Scenario scenario = new Scenario();
 
         scenario.returnFactoryWhileExecutorRejects();
 
-        awaitTrue(() -> scenario.app.unreleasedHandlers().size() == 1);
+        awaitTrue(() -> scenario.unreleasedHandlerCount() == 1);
 
-        assertThat(scenario.disposals).hasValue(0);
-        assertThat(scenario.app.resourceUsage(Resource.FACTORY_TASKS).current()).isEqualTo(1);
+        softly.assertThat(scenario.disposals).hasValue(0);
+        softly.assertThat(scenario.factoryTaskCount()).isEqualTo(1);
 
-        assertThat(scenario.app.unreleasedHandlers()).hasSize(1);
-        assertThat(scenario.app.resourceUsage(Resource.FACTORY_TASKS).current()).isEqualTo(1);
+        softly.assertThat(scenario.unreleasedHandlerCount()).isEqualTo(1);
+        softly.assertThat(scenario.factoryTaskCount()).isEqualTo(1);
+        softly.assertAll();
     }
 
     @Test
-    void claimTransfersOwnershipOnceReturnsTheReservationAndTheAppDisposesOnce() throws Exception {
-        Scenario scenario = new Scenario();
+    void claimTransfersOwnershipOnceReturnsTheReservationAndTheAppDisposesOnce()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final Scenario scenario = new Scenario();
         scenario.returnFactoryWhileExecutorRejects();
-        awaitTrue(() -> scenario.app.unreleasedHandlers().size() == 1);
-        UnreleasedHandler unreleased = scenario.app.unreleasedHandlers().get(0);
+        awaitTrue(() -> scenario.unreleasedHandlerCount() == 1);
+        final UnreleasedHandler unreleased = scenario.unreleasedHandler();
 
-        Optional<PreparedHandler> claimed = unreleased.claim();
+        final Optional<PreparedHandler> claimed = claim(unreleased);
 
-        assertThat(claimed).isPresent();
-        assertThat(unreleased.claim()).isEmpty();
-        assertThat(scenario.app.unreleasedHandlers()).isEmpty();
-        assertThat(scenario.app.resourceUsage(Resource.FACTORY_TASKS).current()).isZero();
-        claimed.get().dispose();
-        claimed.get().dispose();
-        assertThat(scenario.disposals).hasValue(1);
+        final boolean hasClaimed = claimed.isPresent();
+        softly.assertThat(hasClaimed).isTrue();
+        softly.assertThat(claim(unreleased)).isEmpty();
+        softly.assertThat(scenario.unreleasedHandlerCount()).isZero();
+        softly.assertThat(scenario.factoryTaskCount()).isZero();
+        if (hasClaimed) {
+            disposeTwice(claimed);
+            softly.assertThat(scenario.disposals).hasValue(1);
+        }
+        softly.assertAll();
     }
 
+    @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
+    @PolicyException(
+            rule = "PMD.AvoidInstantiatingObjectsInLoops",
+            reason = "Each claimant needs its own thread to race for the same unreleased handler.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     @Test
-    void concurrentClaimsTransferTheOwnershipToExactlyOneCaller() throws Exception {
-        Scenario scenario = new Scenario();
+    void concurrentClaimsTransferTheOwnershipToExactlyOneCaller()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final Scenario scenario = new Scenario();
         scenario.returnFactoryWhileExecutorRejects();
-        awaitTrue(() -> scenario.app.unreleasedHandlers().size() == 1);
-        UnreleasedHandler unreleased = scenario.app.unreleasedHandlers().get(0);
-        int callers = 8;
-        CountDownLatch start = new CountDownLatch(1);
-        AtomicInteger winners = new AtomicInteger();
-        List<Thread> threads = new ArrayList<>();
+        awaitTrue(() -> scenario.unreleasedHandlerCount() == 1);
+        final UnreleasedHandler unreleased = scenario.unreleasedHandler();
+        final int callers = 8;
+        final CountDownLatch start = new CountDownLatch(1);
+        final AtomicInteger winners = new AtomicInteger();
+        final List<Thread> threads = new ArrayList<>();
         for (int i = 0; i < callers; i++) {
-            Thread thread = new Thread(() -> {
+            final Thread thread = new Thread(() -> {
                 try {
                     start.await();
                 } catch (InterruptedException e) {
                     return;
                 }
-                if (unreleased.claim().isPresent()) {
+                if (claim(unreleased).isPresent()) {
                     winners.incrementAndGet();
                 }
             });
@@ -132,53 +186,63 @@ class NioUnreleasedHandlerTest {
             threads.add(thread);
         }
         start.countDown();
-        for (Thread thread : threads) {
+        for (final Thread thread : threads) {
             thread.join(TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
         }
 
-        assertThat(winners).hasValue(1);
-        assertThat(scenario.app.resourceUsage(Resource.FACTORY_TASKS).current()).isZero();
+        softly.assertThat(winners).hasValue(1);
+        softly.assertThat(scenario.factoryTaskCount()).isZero();
+        softly.assertAll();
     }
 
     @Test
-    void anAcceptedDisposalThatNeverReturnsKeepsTheSlotAndIsNotListedAsUnreleased() throws Exception {
-        AppFixture server = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch factoryEntered = new CountDownLatch(1);
-        CountDownLatch releaseFactory = new CountDownLatch(1);
-        CountDownLatch disposalEntered = new CountDownLatch(1);
-        CountDownLatch releaseDisposal = new CountDownLatch(1);
-        NioStrandServer app = server.serverBuilder()
-                .authenticate(c -> AuthenticationResult.accepted("p"))
-                .handlerFactory(connection -> {
-                    factoryEntered.countDown();
-                    releaseFactory.await();
-                    return PreparedHandler.of(request -> {}, () -> {
-                        disposalEntered.countDown();
-                        try {
-                            releaseDisposal.await();
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                        }
-                    });
-                })
-                .build();
-        Listener listener = AppFixture.get(app.listen(AppFixture.anyLoopback()));
-        closeables.add(listener::close);
-        NioStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        assertThat(factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
-                .isTrue();
-        connection.abort();
-        awaitTrue(() -> app.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
+    void anAcceptedDisposalThatNeverReturnsKeepsTheSlotAndIsNotListedAsUnreleased()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        try (final AppFixture server = AppFixtureFactory.plain()) {
+            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+                final CountDownLatch factoryEntered = new CountDownLatch(1);
+                final CountDownLatch releaseFactory = new CountDownLatch(1);
+                final CountDownLatch disposalEntered = new CountDownLatch(1);
+                final CountDownLatch releaseDisposal = new CountDownLatch(1);
+                final NioStrandServer app = server.serverBuilder()
+                        .authenticate(c -> AuthenticationResult.accepted("p"))
+                        .handlerFactory(connection -> {
+                            factoryEntered.countDown();
+                            releaseFactory.await();
+                            return PreparedHandler.of(request -> {}, () -> {
+                                disposalEntered.countDown();
+                                try {
+                                    releaseDisposal.await();
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                }
+                            });
+                        })
+                        .build();
+                final Listener listener = AppFixtureSupport.get(app.listen(AppFixtureSupport.anyLoopback()));
+                closeables.add(listener::close);
+                final NioStrandConnection connection = AppFixtureSupport.get(
+                        clientFixture.clientBuilder().build().connect(AppFixtureSupport.loopback(listener)));
+                if (!factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)) {
+                    throw new AssertionError("handler factory did not start");
+                }
+                connection.abort();
+                awaitTrue(() -> app.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
 
-        releaseFactory.countDown();
+                releaseFactory.countDown();
 
-        assertThat(disposalEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
-                .isTrue();
-        assertThat(app.resourceUsage(Resource.FACTORY_TASKS).current()).isEqualTo(1);
-        assertThat(app.unreleasedHandlers()).isEmpty();
-        releaseDisposal.countDown();
-        awaitTrue(() -> app.resourceUsage(Resource.FACTORY_TASKS).current() == 0);
+                final boolean disposalStarted = disposalEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+                softly.assertThat(disposalStarted).isTrue();
+                softly.assertThat(app.resourceUsage(Resource.FACTORY_TASKS).current())
+                        .isEqualTo(1);
+                softly.assertThat(app.unreleasedHandlers()).isEmpty();
+                releaseDisposal.countDown();
+                if (disposalStarted) {
+                    awaitTrue(() -> app.resourceUsage(Resource.FACTORY_TASKS).current() == 0);
+                }
+                softly.assertAll();
+            }
+        }
     }
 }

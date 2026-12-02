@@ -11,10 +11,17 @@ plugins {
 description = "strand: strand-core 규격을 TCP 위에서 주고받는 NIO 전송 구현"
 
 dependencies {
+  testCompileOnly(libsCatalog.library("errorprone-annotations"))
+  testFixturesCompileOnly(libsCatalog.library("errorprone-annotations"))
   api(project(":strand-core"))
   // 앱 공개 API(NioStrandServer 등)가 공통 요청·결과 타입(strand-api)을 그대로 노출한다.
   api(project(":strand-api"))
+  compileOnly(libsCatalog.library("errorprone-annotations"))
   testFixturesApi(project(":strand-core"))
+  testFixturesApi("com.github.spotbugs:spotbugs-annotations:4.10.5")
+  compileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
+  testCompileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
+  testFixturesCompileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
   testFixturesCompileOnly(libsCatalog.library("jspecify"))
   // Passage 계약 테스트(PassageContract)를 다른 통로 구현이 상속해 쓰게 fixtures로 낸다.
   testFixturesApi(platform(libsCatalog.library("junit-bom")))

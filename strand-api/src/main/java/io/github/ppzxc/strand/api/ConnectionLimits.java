@@ -1,23 +1,34 @@
 package io.github.ppzxc.strand.api;
 
-import java.util.Collections;
-import java.util.Map;
-import java.util.Objects;
+import org.jspecify.annotations.NullMarked;
 
+/** Resource limits shared by requests on one connection. */
+@NullMarked
 public final class ConnectionLimits {
-    private final Map<Resource, Long> values;
+    private final long[] values;
 
-    private ConnectionLimits(Map<Resource, Long> values) {
-        this.values = Collections.unmodifiableMap(values);
+    private ConnectionLimits(final long... values) {
+        this.values = values;
     }
 
-    public long get(Resource resource) {
-        return Objects.requireNonNull(values.get(resource), "resource is not connection-scoped");
+    /** Returns the configured limit for a connection-scoped resource. */
+    public long get(final Resource resource) {
+        final long value = values[resource.slot()];
+        if (value == LimitBuilder.UNCONFIGURED) {
+            throw new IllegalArgumentException("resource is not connection-scoped");
+        }
+        return value;
     }
 
+    /** Verifies that configured limits reserve enough space for protocol progress. */
     public void requireProgress(
-            long frame, long control, long result, long plaintext, long ciphertext, long tlsControl) {
-        Resource[] kinds = {
+            final long frame,
+            final long control,
+            final long result,
+            final long plaintext,
+            final long ciphertext,
+            final long tlsControl) {
+        final Resource[] kinds = {
             Resource.FRAME_ASSEMBLY_BYTES,
             Resource.CONTROL_OUTPUT_BYTES,
             Resource.RESULT_EVENT_BYTES,
@@ -25,9 +36,9 @@ public final class ConnectionLimits {
             Resource.TLS_CIPHERTEXT_BYTES,
             Resource.TLS_CONTROL_BYTES
         };
-        long[] minimum = {frame, control, result, plaintext, ciphertext, tlsControl};
+        final long[] minimum = {frame, control, result, plaintext, ciphertext, tlsControl};
         for (int i = 0; i < kinds.length; i++) {
-            boolean mayBeZero = kinds[i].isTlsProgress();
+            final boolean mayBeZero = kinds[i].isTlsProgress();
             if (minimum[i] < 0 || (!mayBeZero && minimum[i] == 0) || get(kinds[i]) < minimum[i]) {
                 throw new IllegalArgumentException("insufficient progress space: " + kinds[i] + " scope=per-connection"
                         + " required=" + minimum[i] + " configured=" + get(kinds[i]));
@@ -35,10 +46,12 @@ public final class ConnectionLimits {
         }
     }
 
+    /// Creates a builder for per-connection resource limits.
     public static Builder builder() {
         return new Builder();
     }
 
+    /// Builds immutable resource limits for one connection.
     public static final class Builder extends LimitBuilder<Builder> {
         @Override
         Builder self() {

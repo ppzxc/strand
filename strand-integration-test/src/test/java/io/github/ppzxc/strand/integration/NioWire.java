@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.integration;
 
 import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -17,28 +18,35 @@ import io.github.ppzxc.strand.nio.PassageWrapped;
 import io.github.ppzxc.strand.nio.PreparedHandler;
 import io.github.ppzxc.strand.nio.RequestHandler;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
+import io.github.ppzxc.strand.nio.internal.NioTestSupport;
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
-import io.github.ppzxc.strand.nio.internal.TestNio;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-final class NioWire implements Wire {
+@NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "NIO wiring uses ControlledPassage, NioTestSupport, and PassageWrapping from nio.internal.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+final class NioWire implements TransportWire {
 
     @Override
-    public @Nullable ControlledPassage claimPassage(boolean server) {
+    public @Nullable ControlledPassage claimPassage(final boolean server) {
         return PassageObservation.claim(server ? PassageWrapping.Side.SERVER : PassageWrapping.Side.CLIENT);
     }
 
-    private static final class In implements Incoming {
+    private static final class IncomingAdapter implements Incoming {
         private final IncomingRequest request;
 
-        In(IncomingRequest request) {
+        IncomingAdapter(final IncomingRequest request) {
             this.request = request;
         }
 
@@ -53,25 +61,25 @@ final class NioWire implements Wire {
         }
 
         @Override
-        public Result<ResponseAcceptance> respond(int status, byte[] body) {
+        public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
             return request.respond(status, body);
         }
     }
 
-    private static final class Conn implements Wire.Conn {
+    private static final class ConnectionAdapter implements TransportWire.Connection {
         private final NioStrandConnection connection;
 
-        Conn(NioStrandConnection connection) {
+        ConnectionAdapter(final NioStrandConnection connection) {
             this.connection = connection;
         }
 
         @Override
-        public RequestHandle request(Request request) {
+        public RequestHandle request(final Request request) {
             return connection.request(request);
         }
 
         @Override
-        public RequestHandle request(Request request, RequestOptions options) {
+        public RequestHandle request(final Request request, final RequestOptions options) {
             return connection.request(request, options);
         }
 
@@ -96,62 +104,83 @@ final class NioWire implements Wire {
         }
     }
 
-    private static RequestHandler handler(Handler handler) {
-        return request -> handler.handle(new In(request));
+    private static RequestHandler handler(final Handler handler) {
+        return request -> handler.handle(new IncomingAdapter(request));
     }
 
     @Override
-    public Server startServer(Function<Wire.Conn, Handler> handlers) throws Exception {
-        NioStrandServer server = PassageWrapped.server(
-                        TestNio.serverBuilder(Peer.HANDLERS), PassageObservation.wrapper())
-                .handlerFactory(connection -> PreparedHandler.of(handler(handlers.apply(new Conn(connection)))))
+    public Server startServer(final Function<TransportWire.Connection, Handler> handlers) {
+        final NioStrandServer server = PassageWrapped.server(
+                        NioTestSupport.serverBuilder(WirePeer.HANDLERS), PassageObservation.wrapper())
+                .handlerFactory(
+                        connection -> PreparedHandler.of(handler(handlers.apply(new ConnectionAdapter(connection)))))
                 .build();
-        Listener listener = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
-                .toCompletableFuture()
-                .get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        int port = ((InetSocketAddress) listener.localAddress()).getPort();
-        return new Server() {
-            @Override
-            public int port() {
-                return port;
-            }
+        final Listener listener =
+                Fixtures.await(server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+                        .toCompletableFuture());
+        final int port = ((InetSocketAddress) listener.localAddress()).getPort();
+        return new ServerAdapter(server, listener, port);
+    }
 
-            @Override
-            public ResourceUsage usage(Resource resource) {
-                return server.resourceUsage(resource);
-            }
+    private static final class ServerAdapter implements Server {
+        private final NioStrandServer server;
+        private final Listener listener;
+        private final int localPort;
 
-            @Override
-            public void closeListener() {
-                listener.close();
-            }
+        ServerAdapter(final NioStrandServer server, final Listener listener, final int port) {
+            this.server = server;
+            this.listener = listener;
+            this.localPort = port;
+        }
 
-            @Override
-            public CompletableFuture<Void> shutdown() {
-                return server.shutdown().toCompletableFuture();
-            }
-        };
+        @Override
+        public int port() {
+            return localPort;
+        }
+
+        @Override
+        public ResourceUsage usage(final Resource resource) {
+            return server.resourceUsage(resource);
+        }
+
+        @Override
+        public void closeListener() {
+            listener.close();
+        }
+
+        @Override
+        public CompletableFuture<@Nullable Void> shutdown() {
+            return server.shutdown().toCompletableFuture();
+        }
     }
 
     @Override
-    public Client newClient(Handler handler, @Nullable Duration idlePingInterval) {
-        NioStrandClient.Builder builder = PassageWrapped.client(
-                        TestNio.clientBuilder(Peer.HANDLERS), PassageObservation.wrapper())
+    public Client newClient(final Handler handler, final @Nullable Duration idlePingInterval) {
+        final NioStrandClient.Builder builder = PassageWrapped.client(
+                        NioTestSupport.clientBuilder(WirePeer.HANDLERS), PassageObservation.wrapper())
                 .handler(handler(handler));
         if (idlePingInterval != null) {
             builder.idlePingInterval(idlePingInterval);
         }
-        NioStrandClient client = builder.build();
-        return new Client() {
-            @Override
-            public CompletableFuture<Wire.Conn> connect(InetSocketAddress address) {
-                return client.connect(address).toCompletableFuture().thenApply(Conn::new);
-            }
+        final NioStrandClient client = builder.build();
+        return new ClientAdapter(client);
+    }
 
-            @Override
-            public CompletableFuture<Void> shutdown() {
-                return client.shutdown().toCompletableFuture();
-            }
-        };
+    private static final class ClientAdapter implements Client {
+        private final NioStrandClient client;
+
+        ClientAdapter(final NioStrandClient client) {
+            this.client = client;
+        }
+
+        @Override
+        public CompletableFuture<TransportWire.Connection> connect(final InetSocketAddress address) {
+            return client.connect(address).toCompletableFuture().thenApply(ConnectionAdapter::new);
+        }
+
+        @Override
+        public CompletableFuture<@Nullable Void> shutdown() {
+            return client.shutdown().toCompletableFuture();
+        }
     }
 }

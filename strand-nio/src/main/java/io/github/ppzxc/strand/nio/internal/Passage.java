@@ -2,10 +2,13 @@ package io.github.ppzxc.strand.nio.internal;
 
 import io.github.ppzxc.strand.core.internal.CloseReason;
 import java.io.IOException;
+import org.jspecify.annotations.NullMarked;
 
-public interface Passage {
+/** Provides non-blocking transport operations to the NIO engine. */
+@NullMarked
+public interface Passage extends AutoCloseable {
 
-    default Inbound await(long timeoutMs) throws IOException {
+    default Inbound await(final long timeoutMs) throws IOException {
         return await(timeoutMs, true, false);
     }
 
@@ -21,11 +24,12 @@ public interface Passage {
         shutdownOutput();
     }
 
-    void wakeup();
-
     default void shutdownOutput() {
         close();
     }
 
+    void wakeup();
+
+    @Override
     void close();
 }

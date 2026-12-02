@@ -69,6 +69,17 @@ class CompilerWarningCollectorTest {
   }
 
   @Test
+  fun `경로 없는 Error Prone 경고도 실패시킨다`() {
+    val c = collector()
+
+    c.onOutput("warning: [MethodCanBeStatic] This method can be static\n")
+
+    assertThatThrownBy { c.failIfAny() }
+      .isInstanceOf(GradleException::class.java)
+      .hasMessageContaining("MethodCanBeStatic")
+  }
+
+  @Test
   fun `경로 없는 승인되지 않은 경고는 실패시킨다`() {
     val c = collector()
 
@@ -77,6 +88,26 @@ class CompilerWarningCollectorTest {
     assertThatThrownBy { c.failIfAny() }
       .isInstanceOf(GradleException::class.java)
       .hasMessageContaining("deprecated API")
+  }
+
+  @Test
+  fun `Error Prone warnings fail the compile gate`() {
+    val c =
+      CompilerWarningCollector(
+        sourceRoots = listOf(mine),
+        taskName = "compileJava",
+        sourceSet = "main",
+        targetRelease = 8,
+        exceptions = emptyList(),
+      )
+
+    c.onOutput(
+      "$mine/p/Foo.java:10: warning: [MethodCanBeStatic] This method does not reference the enclosing instance and can be static\n",
+    )
+
+    assertThatThrownBy { c.failIfAny() }
+      .isInstanceOf(GradleException::class.java)
+      .hasMessageContaining("MethodCanBeStatic")
   }
 
   @Test

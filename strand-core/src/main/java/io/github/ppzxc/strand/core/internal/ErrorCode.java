@@ -1,5 +1,9 @@
 package io.github.ppzxc.strand.core.internal;
 
+import org.jspecify.annotations.NullMarked;
+
+/** Protocol error codes used in connection-close frames. */
+@NullMarked
 public final class ErrorCode {
 
     public static final int NO_ERROR = 0;
@@ -15,7 +19,8 @@ public final class ErrorCode {
 
     private ErrorCode() {}
 
-    public static boolean isCloseCode(int errorCode) {
+    public static boolean isCloseCode(final int errorCode) {
+        final boolean closeCode;
         switch (errorCode) {
             case NO_ERROR:
             case PROTOCOL_ERROR:
@@ -23,13 +28,16 @@ public final class ErrorCode {
             case EXCESSIVE_USE:
             case UNRESPONSIVE:
             case UNAUTHENTICATED:
-                return true;
+                closeCode = true;
+                break;
             default:
-                return false;
+                closeCode = false;
+                break;
         }
+        return closeCode;
     }
 
-    static long normalizeReceived(long errorCode) {
+    static long normalizeReceived(final long errorCode) {
         return errorCode >= RESERVED_FROM ? INTERNAL_ERROR : errorCode;
     }
 }

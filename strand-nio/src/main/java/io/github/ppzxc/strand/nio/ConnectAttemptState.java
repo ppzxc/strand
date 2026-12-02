@@ -1,60 +1,85 @@
 package io.github.ppzxc.strand.nio;
 
+import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class ConnectAttemptState {
-    private boolean cancelRequested;
+    private boolean cancelled;
     private boolean confirmed;
     private @Nullable Runnable inProgress;
     private @Nullable ConnectionEngine engine;
+    private final ReentrantLock lock;
 
-    boolean cancel() {
-        ConnectionEngine target;
-        synchronized (this) {
-            if (confirmed) {
-                return false;
-            }
-            if (cancelRequested) {
-                return true;
-            }
-            cancelRequested = true;
-            target = engine;
-
-            if (inProgress != null) {
-                inProgress.run();
-            }
-        }
-        if (target != null) {
-            target.cancelAttempt();
-        }
-        return true;
+    ConnectAttemptState() {
+        lock = new ReentrantLock();
     }
 
-    void bind(ConnectionEngine value) {
-        boolean pending;
-        synchronized (this) {
+    boolean cancel() {
+        ConnectionEngine target = null;
+        boolean accepted = true;
+        lock.lock();
+        try {
+            if (confirmed) {
+                accepted = false;
+            } else if (!cancelled) {
+                cancelled = true;
+                target = engine;
+                if (inProgress != null) {
+                    inProgress.run();
+                }
+            }
+        } finally {
+            lock.unlock();
+        }
+        if (accepted && target != null) {
+            target.cancelAttempt();
+        }
+        return accepted;
+    }
+
+    void bind(final ConnectionEngine value) {
+        final boolean pending;
+        lock.lock();
+        try {
             engine = value;
-            pending = cancelRequested;
+            pending = cancelled;
+        } finally {
+            lock.unlock();
         }
         if (pending) {
             value.cancelAttempt();
         }
     }
 
-    synchronized boolean cancelRequested() {
-        return cancelRequested;
+    boolean cancelRequested() {
+        lock.lock();
+        try {
+            return cancelled;
+        } finally {
+            lock.unlock();
+        }
     }
 
-    synchronized void confirm() {
-        confirmed = true;
+    void confirm() {
+        lock.lock();
+        try {
+            confirmed = true;
+        } finally {
+            lock.unlock();
+        }
     }
 
-    void registerAbort(@Nullable Runnable abort) {
-        synchronized (this) {
+    void registerAbort(final @Nullable Runnable abort) {
+        lock.lock();
+        try {
             inProgress = abort;
-            if (abort != null && cancelRequested) {
+            if (abort != null && cancelled) {
                 abort.run();
             }
+        } finally {
+            lock.unlock();
         }
     }
 }

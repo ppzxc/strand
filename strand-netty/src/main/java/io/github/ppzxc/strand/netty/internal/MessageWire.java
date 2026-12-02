@@ -1,11 +1,12 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import java.io.IOException;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-public interface MessageWire {
-    void start() throws IOException;
-
+/// Defines the message operations used by the Netty transport.
+@NullMarked
+public interface MessageWire extends WireSession {
     void feed(byte[] bytes) throws IOException;
 
     boolean established();
@@ -15,15 +16,9 @@ public interface MessageWire {
     @Nullable
     WireMessage pollMessage();
 
-    byte @Nullable [] pollWire();
+    byte[] pollWire();
 
     boolean wirePending();
 
     void sendMessage(byte[] bytes) throws IOException;
-
-    void sendClose(int status);
-
-    boolean closeSent();
-
-    void release();
 }

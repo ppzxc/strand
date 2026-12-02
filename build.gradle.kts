@@ -6,10 +6,26 @@ plugins {
   id("strand.java-comments")
 }
 
+val verifyPmdReports = tasks.register("verifyPmdReports") {
+  group = "verification"
+  dependsOn(gradle.includedBuild("build-logic").task(":verifyPmdReports"))
+}
+val pmdConventions = file("config/pmd/pmd.gradle")
+subprojects {
+  pluginManager.withPlugin("java") {
+    apply(from = pmdConventions)
+    val projectPmdReports = tasks.named("verifyPmdReports")
+    verifyPmdReports.configure { dependsOn(projectPmdReports) }
+  }
+}
+
 // build-logic의 TestKit 기능 테스트(호환성 검사, 의존성 0 검사)를 루트 check에 묶는다. JDK 25에서만 돌고 런타임 매트릭스에는 넣지 않는다.
 tasks.check {
   dependsOn(gradle.includedBuild("build-logic").task(":test"))
   dependsOn(gradle.includedBuild("build-logic").task(":spotlessCheck"))
+  dependsOn(gradle.includedBuild("build-logic").task(":spotbugsMain"))
+  dependsOn(gradle.includedBuild("build-logic").task(":spotbugsTest"))
+  dependsOn(verifyPmdReports)
 }
 
 // 런타임 매트릭스(CI의 JDK 8/11/17/21/25)가 실행할 테스트 모음. 모듈을 추가할 때 여기만 고친다.
@@ -17,7 +33,7 @@ tasks.check {
 tasks.register("runtimeMatrixTest") {
   group = "verification"
   description = "런타임 매트릭스 대상 모듈(core, nio, netty, conformance)의 테스트만 실행한다. -PtestJavaVersion=<N>과 함께 쓴다."
-  dependsOn(":strand-core:test", ":strand-nio:test", ":strand-netty:test", ":strand-netty:testWithoutCodec", ":strand-conformance:test", ":strand-api:test")
+  dependsOn(":strand-core:verifyFrameProperties", ":strand-nio:test", ":strand-netty:test", ":strand-netty:testWithoutCodec", ":strand-conformance:test", ":strand-api:test")
 }
 
 // 배포 테스트 하네스 (a): mavenLocal에 배포한 core를 외부 소비자 4개가 받아 쓰는지 확인한다. 느려서 check에는 묶지 않는다.

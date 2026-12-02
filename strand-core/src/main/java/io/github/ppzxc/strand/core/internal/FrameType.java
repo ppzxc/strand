@@ -1,5 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
+import org.jspecify.annotations.NullMarked;
+
+@NullMarked
 final class FrameType {
 
     static final int HELLO = 0x0001;
@@ -12,7 +15,7 @@ final class FrameType {
 
     private FrameType() {}
 
-    static boolean isReserved(int type) {
+    static boolean isReserved(final int type) {
         return type == 0 || (type > AUTH && type < FIRST_APPLICATION);
     }
 }

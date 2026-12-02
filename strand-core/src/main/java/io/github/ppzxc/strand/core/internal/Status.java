@@ -1,7 +1,17 @@
 package io.github.ppzxc.strand.core.internal;
 
+import org.jspecify.annotations.NullMarked;
+
+/// Application response status codes used by the protocol core.
+@NullMarked
 public final class Status {
 
+    @SuppressWarnings("PMD.ShortVariable")
+    @PolicyException(
+            rule = "PMD.ShortVariable",
+            reason = "Keep the protocol status name exact to its specification identifier.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public static final int OK = 0;
 
     public static final int CANCELLED = 1;
@@ -18,8 +28,20 @@ public final class Status {
 
     public static final int PERMISSION_DENIED = 7;
 
+    @SuppressWarnings("PMD.LongVariable")
+    @PolicyException(
+            rule = "PMD.LongVariable",
+            reason = "Keep the status identifier exact to the specification table.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public static final int RESOURCE_EXHAUSTED = 8;
 
+    @SuppressWarnings("PMD.LongVariable")
+    @PolicyException(
+            rule = "PMD.LongVariable",
+            reason = "Keep the status identifier exact to the specification table.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     public static final int FAILED_PRECONDITION = 9;
 
     public static final int ABORTED = 10;
@@ -36,18 +58,23 @@ public final class Status {
 
     private Status() {}
 
-    public static boolean isValid(int status) {
+    public static boolean isValid(final int status) {
         return status >= OK && status <= UNAUTHENTICATED;
     }
 
-    static int forReset(long errorCode) {
+    static int forReset(final long errorCode) {
+        final int status;
         if (errorCode == ErrorCode.CANCEL) {
-            return CANCELLED;
+            status = CANCELLED;
+        } else if (errorCode == ErrorCode.REFUSED) {
+            status = UNAVAILABLE;
+        } else {
+            status = INTERNAL;
         }
-        return errorCode == ErrorCode.REFUSED ? UNAVAILABLE : INTERNAL;
+        return status;
     }
 
-    static int normalize(int status) {
+    static int normalize(final int status) {
         return status > UNAUTHENTICATED ? UNKNOWN : status;
     }
 }

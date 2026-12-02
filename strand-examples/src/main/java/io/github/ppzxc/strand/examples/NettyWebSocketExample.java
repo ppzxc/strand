@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.examples;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.ResourceLimits;
@@ -20,62 +21,77 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Objects;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.NullMarked;
 
+/** Runs a WebSocket server and client using the Netty transport. */
+@NullMarked
 public final class NettyWebSocketExample {
 
     static final String PATH = "/strand";
 
     private NettyWebSocketExample() {}
 
-    public static void main(String[] args) throws Exception {
-        System.out.println("echo=" + run(NettySecurity.externallySecured(), NettySecurity.externallySecured()));
+    public static void main(final String[] args) throws InterruptedException, ExecutionException, TimeoutException {
+        ExampleSupport.log("echo=" + run(NettySecurity.externallySecured(), NettySecurity.externallySecured()));
     }
 
-    private static byte[] bytes(String text) {
+    private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    static String run(NettySecurity serverSecurity, NettySecurity clientSecurity) throws Exception {
-        ExecutorService appExecutor = AppExampleSupport.newAppExecutor("strand-netty-websocket-example");
-        EventLoopGroup appEventLoops = new NioEventLoopGroup(2);
+    @SuppressWarnings("PMD.CloseResource")
+    @PolicyException(
+            rule = "PMD.CloseResource",
+            reason =
+                    "Java 8 ExecutorService and Netty event loops are shut down in finally; neither supports try-with-resources at the Java 8 target.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    static String run(final NettySecurity serverSecurity, final NettySecurity clientSecurity)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final ExecutorService appExecutor = AppExampleSupport.newAppExecutor("strand-netty-websocket-example");
+        final EventLoopGroup appEventLoops = new NioEventLoopGroup(2);
         try {
-            MinimumProgressSpace space = NettyMinimumProgress.of(
+            final MinimumProgressSpace space = NettyMinimumProgress.of(
                     clientSecurity,
                     AppExampleSupport.MAX_FRAME_SIZE,
-                    AppExampleSupport.REQUESTS_PER_CONNECTION,
-                    AppExampleSupport.REQUESTS_PER_CONNECTION);
-            ResourceLimits limits = AppExampleSupport.limits(space);
+                    AppExampleSupport.MAX_CONN_REQUESTS,
+                    AppExampleSupport.MAX_CONN_REQUESTS);
+            final ResourceLimits limits = AppExampleSupport.limits(space);
 
-            NettyStrandServer server = NettyStrandServer.builder()
+            final NettyStrandServer server = NettyStrandServer.builder()
                     .eventLoopGroup(appEventLoops)
                     .executor(appExecutor)
                     .resourceLimits(limits)
-                    .preparationDeadline(AppExampleSupport.PREPARATION_DEADLINE)
+                    .preparationDeadline(AppExampleSupport.PREP_DEADLINE)
                     .shutdownGrace(AppExampleSupport.SHUTDOWN_GRACE)
                     .shutdownDeadline(AppExampleSupport.SHUTDOWN_DEADLINE)
                     .maxFrameSize(AppExampleSupport.MAX_FRAME_SIZE)
                     .security(serverSecurity)
-                    .authenticate(credentials -> AppExampleSupport.AUTH_MECHANISM.equals(credentials.mechanism())
-                                    && Arrays.equals(AppExampleSupport.AUTH_SECRET, credentials.secret())
-                            ? AuthenticationResult.accepted(AppExampleSupport.PRINCIPAL)
-                            : AuthenticationResult.rejected())
+                    .authenticate(
+                            credentials -> Objects.equals(credentials.mechanism(), AppExampleSupport.AUTH_MECHANISM)
+                                            && Arrays.equals(AppExampleSupport.AUTH_SECRET, credentials.secret())
+                                    ? AuthenticationResult.accepted(AppExampleSupport.PRINCIPAL)
+                                    : AuthenticationResult.rejected())
                     .handler(request -> request.respond(
                             Status.OK, bytes("echo:" + new String(request.payload(), StandardCharsets.UTF_8))))
                     .build();
 
-            Listener listener = server.listen(
+            final Listener listener = server.listen(
                             new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), Transport.webSocket(PATH))
                     .get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-            InetSocketAddress address = new InetSocketAddress(
+            final InetSocketAddress address = new InetSocketAddress(
                     InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort());
 
-            NettyStrandClient client = NettyStrandClient.builder()
+            final NettyStrandClient client = NettyStrandClient.builder()
                     .eventLoopGroup(appEventLoops)
                     .executor(appExecutor)
                     .resourceLimits(limits)
-                    .preparationDeadline(AppExampleSupport.PREPARATION_DEADLINE)
+                    .preparationDeadline(AppExampleSupport.PREP_DEADLINE)
                     .shutdownGrace(AppExampleSupport.SHUTDOWN_GRACE)
                     .shutdownDeadline(AppExampleSupport.SHUTDOWN_DEADLINE)
                     .maxFrameSize(AppExampleSupport.MAX_FRAME_SIZE)
@@ -83,9 +99,9 @@ public final class NettyWebSocketExample {
                     .credentials(Credentials.of(AppExampleSupport.AUTH_MECHANISM, AppExampleSupport.AUTH_SECRET))
                     .build();
 
-            NettyStrandConnection connection = client.connect(address, Transport.webSocket(PATH))
+            final NettyStrandConnection connection = client.connect(address, Transport.webSocket(PATH))
                     .get(AppExampleSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-            RequestResult echoed = AppExampleSupport.requestAfterRefusal(() -> connection
+            final RequestResult echoed = AppExampleSupport.requestAfterRefusal(() -> connection
                     .request(Request.of(AppExampleSupport.ECHO_TYPE, bytes("hello")))
                     .result()
                     .toCompletionStage(appExecutor)
@@ -104,7 +120,7 @@ public final class NettyWebSocketExample {
             return new String(echoed.payload(), StandardCharsets.UTF_8);
         } finally {
             appExecutor.shutdownNow();
-            appEventLoops.shutdownGracefully(0, 2, TimeUnit.SECONDS);
+            appEventLoops.shutdownGracefully(0, 2, TimeUnit.SECONDS).syncUninterruptibly();
         }
     }
 }

@@ -1,63 +1,72 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class BudgetTest {
-
     @Test
     void acquiresUpToTheLimitAndCountsRejections() {
-        Budget budget = new Budget(Resource.OUTGOING_BYTES, 10);
+        final SoftAssertions softly = new SoftAssertions();
+        final Budget budget = new Budget(Resource.OUTGOING_BYTES, 10);
 
-        assertThat(budget.tryAcquire(6)).isTrue();
-        assertThat(budget.tryAcquire(4)).isTrue();
-        assertThat(budget.tryAcquire(1)).isFalse();
-        assertThat(budget.tryAcquire(1)).isFalse();
+        softly.assertThat(budget.tryAcquire(6)).isTrue();
+        softly.assertThat(budget.tryAcquire(4)).isTrue();
+        softly.assertThat(budget.tryAcquire(1)).isFalse();
+        softly.assertThat(budget.tryAcquire(1)).isFalse();
 
-        ResourceUsage usage = budget.usage();
-        assertThat(usage.limit()).isEqualTo(10);
-        assertThat(usage.current()).isEqualTo(10);
-        assertThat(usage.highWater()).isEqualTo(10);
-        assertThat(usage.rejections()).isEqualTo(2);
+        final ResourceUsage usage = budget.usage();
+        softly.assertThat(usage.limit()).isEqualTo(10);
+        softly.assertThat(usage.current()).isEqualTo(10);
+        softly.assertThat(usage.highWater()).isEqualTo(10);
+        softly.assertThat(usage.rejections()).isEqualTo(2);
+        softly.assertAll();
     }
 
     @Test
     void releaseFreesSpaceAndKeepsHighWater() {
-        Budget budget = new Budget(Resource.OUTGOING_REQUESTS, 3);
+        final SoftAssertions softly = new SoftAssertions();
+        final Budget budget = new Budget(Resource.OUTGOING_REQUESTS, 3);
         budget.tryAcquire(3);
 
         budget.release(2);
 
-        assertThat(budget.usage().current()).isEqualTo(1);
-        assertThat(budget.usage().highWater()).isEqualTo(3);
-        assertThat(budget.tryAcquire(2)).isTrue();
+        softly.assertThat(budget.usage().current()).isEqualTo(1);
+        softly.assertThat(budget.usage().highWater()).isEqualTo(3);
+        softly.assertThat(budget.tryAcquire(2)).isTrue();
+        softly.assertAll();
     }
 
     @Test
     void zeroAmountAlwaysFitsAndLeavesNoTrace() {
-        Budget budget = new Budget(Resource.RESPONSE_BYTES, 1);
+        final SoftAssertions softly = new SoftAssertions();
+        final Budget budget = new Budget(Resource.RESPONSE_BYTES, 1);
         budget.tryAcquire(1);
 
-        assertThat(budget.tryAcquire(0)).isTrue();
-        assertThat(budget.usage().rejections()).isZero();
+        softly.assertThat(budget.tryAcquire(0)).isTrue();
+        softly.assertThat(budget.usage().rejections()).isZero();
+        softly.assertAll();
     }
 
     @Test
     void amountLargerThanTheLimitIsRejectedWithoutOverflow() {
-        Budget budget = new Budget(Resource.OUTGOING_BYTES, Long.MAX_VALUE);
+        final SoftAssertions softly = new SoftAssertions();
+        final Budget budget = new Budget(Resource.OUTGOING_BYTES, Long.MAX_VALUE);
         budget.tryAcquire(Long.MAX_VALUE - 1);
 
-        assertThat(budget.tryAcquire(Long.MAX_VALUE)).isFalse();
-        assertThat(budget.usage().current()).isEqualTo(Long.MAX_VALUE - 1);
+        softly.assertThat(budget.tryAcquire(Long.MAX_VALUE)).isFalse();
+        softly.assertThat(budget.usage().current()).isEqualTo(Long.MAX_VALUE - 1);
+        softly.assertAll();
     }
 
     @Test
     void releasingMoreThanHeldIsABug() {
-        Budget budget = new Budget(Resource.HANDLER_TASKS, 2);
+        final Budget budget = new Budget(Resource.HANDLER_TASKS, 2);
         budget.tryAcquire(1);
 
         assertThatThrownBy(() -> budget.release(2)).isInstanceOf(IllegalStateException.class);
@@ -65,10 +74,12 @@ class BudgetTest {
 
     @Test
     void negativeAmountsAreRejected() {
-        Budget budget = new Budget(Resource.HANDLER_TASKS, 2);
+        final SoftAssertions softly = new SoftAssertions();
+        final Budget budget = new Budget(Resource.HANDLER_TASKS, 2);
 
-        assertThatThrownBy(() -> budget.tryAcquire(-1)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> budget.release(-1)).isInstanceOf(IllegalArgumentException.class);
+        softly.assertThatThrownBy(() -> budget.tryAcquire(-1)).isInstanceOf(IllegalArgumentException.class);
+        softly.assertThatThrownBy(() -> budget.release(-1)).isInstanceOf(IllegalArgumentException.class);
+        softly.assertAll();
     }
 
     @Test

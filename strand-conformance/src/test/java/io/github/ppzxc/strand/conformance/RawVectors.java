@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.conformance;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
@@ -15,53 +16,79 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
+@SuppressWarnings("PMD.LawOfDemeter")
+@PolicyException(
+        rule = "PMD.LawOfDemeter",
+        reason =
+                "This test-only vector loader reads its private snapshot and Gson values; no Strand module boundary is crossed.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class RawVectors {
 
-    private static Snapshot snapshot;
+    private static final SnapshotHolder SNAPSHOT = new SnapshotHolder();
+
+    private static final ReentrantLock CACHE_LOCK = new ReentrantLock();
 
     private RawVectors() {}
 
-    static synchronized Map<String, JsonObject> byKey() {
-        Snapshot current = current();
-        if (current.byKey == null) {
-            Map<String, JsonObject> result = new LinkedHashMap<>();
-            for (Path file : current.files) {
-                for (JsonObject vector : current.vectors(file)) {
-                    put(
-                            result,
-                            VectorSuite.fileKey(file) + "/" + vector.get("id").getAsString(),
-                            vector);
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The vector index is assembled in file order inside the private cache lock.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    static Map<String, JsonObject> byKey() {
+        CACHE_LOCK.lock();
+        try {
+            final Snapshot current = current();
+            if (current.byKey == null) {
+                final Map<String, JsonObject> result = new LinkedHashMap<>();
+                for (final Path file : current.files) {
+                    for (final JsonObject vector : current.vectors(file)) {
+                        put(
+                                result,
+                                VectorSuite.fileKey(file) + "/"
+                                        + vector.get("id").getAsString(),
+                                vector);
+                    }
                 }
+                current.byKey = Collections.unmodifiableMap(result);
             }
-            current.byKey = Collections.unmodifiableMap(result);
+            return current.byKey;
+        } finally {
+            CACHE_LOCK.unlock();
         }
-        return current.byKey;
     }
 
-    static void put(Map<String, JsonObject> target, String key, JsonObject vector) {
+    static void put(final Map<String, JsonObject> target, final String key, final JsonObject vector) {
         if (target.put(key, vector) != null) {
             throw new IllegalStateException("벡터 키가 겹친다: " + key);
         }
     }
 
-    static List<String> requirementsOf(JsonObject vector) {
+    static List<String> requirementsOf(final JsonObject vector) {
         if (!vector.has("requirements")) {
             throw new IllegalStateException("requirements가 없는 벡터: " + vector.get("id"));
         }
-        List<String> ids = new ArrayList<>();
-        for (JsonElement id : vector.getAsJsonArray("requirements")) {
+        final List<String> ids = new ArrayList<>();
+        for (final JsonElement id : vector.getAsJsonArray("requirements")) {
             ids.add(id.getAsString());
         }
         return ids;
     }
 
     static Map<String, List<String>> requirementsByKey() {
-        Map<String, List<String>> result = new TreeMap<>();
-        for (Map.Entry<String, JsonObject> vector : byKey().entrySet()) {
+        final SortedMap<String, List<String>> result = new TreeMap<>();
+        for (final Map.Entry<String, JsonObject> vector : byKey().entrySet()) {
             result.put(vector.getKey(), requirementsOf(vector.getValue()));
         }
         return result;
@@ -71,50 +98,79 @@ final class RawVectors {
         return referencedIn(requirementsByKey());
     }
 
-    static SortedSet<String> referencedIn(Map<String, List<String>> byVector) {
-        SortedSet<String> result = new TreeSet<>();
-        for (List<String> ids : byVector.values()) {
+    static SortedSet<String> referencedIn(final Map<String, List<String>> byVector) {
+        final SortedSet<String> result = new TreeSet<>();
+        for (final List<String> ids : byVector.values()) {
             result.addAll(ids);
         }
         return result;
     }
 
-    static synchronized List<Path> files() {
-        return current().files;
+    static List<Path> files() {
+        CACHE_LOCK.lock();
+        try {
+            return current().files;
+        } finally {
+            CACHE_LOCK.unlock();
+        }
     }
 
-    static synchronized List<JsonObject> vectors(Path file) {
-        return current().vectors(file);
+    static List<JsonObject> vectors(final Path file) {
+        CACHE_LOCK.lock();
+        try {
+            return current().vectors(file);
+        } finally {
+            CACHE_LOCK.unlock();
+        }
     }
 
     private static Snapshot current() {
-        Path directory = VectorSuite.defaultDirectory();
-        if (snapshot == null || !snapshot.directory.equals(directory)) {
-            snapshot = new Snapshot(directory);
+        CACHE_LOCK.lock();
+        try {
+            final Path directory = VectorSuite.defaultDirectory();
+            if (SNAPSHOT.snapshot == null || !SNAPSHOT.snapshot.directory.equals(directory)) {
+                SNAPSHOT.snapshot = new Snapshot(directory);
+            }
+            return SNAPSHOT.snapshot;
+        } finally {
+            CACHE_LOCK.unlock();
         }
-        return snapshot;
+    }
+
+    private static final class SnapshotHolder {
+        @Nullable
+        Snapshot snapshot;
     }
 
     private static final class Snapshot {
         final Path directory;
         final List<Path> files;
+
+        @SuppressWarnings("PMD.UseConcurrentHashMap")
+        @PolicyException(
+                rule = "PMD.UseConcurrentHashMap",
+                reason = "Vector cache access is serialized by RawVectors' private cache lock.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         final Map<Path, List<JsonObject>> vectorsByFile = new HashMap<>();
+
+        @Nullable
         Map<String, JsonObject> byKey;
 
-        Snapshot(Path directory) {
+        Snapshot(final Path directory) {
             this.directory = directory;
             this.files = Collections.unmodifiableList(VectorSuite.jsonFiles(directory));
         }
 
-        List<JsonObject> vectors(Path file) {
+        List<JsonObject> vectors(final Path file) {
             return vectorsByFile.computeIfAbsent(file, RawVectors::read);
         }
     }
 
-    private static List<JsonObject> read(Path file) {
+    private static List<JsonObject> read(final Path file) {
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            List<JsonObject> result = new ArrayList<>();
-            for (JsonElement v :
+            final List<JsonObject> result = new ArrayList<>();
+            for (final JsonElement v :
                     JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("vectors")) {
                 result.add(v.getAsJsonObject());
             }

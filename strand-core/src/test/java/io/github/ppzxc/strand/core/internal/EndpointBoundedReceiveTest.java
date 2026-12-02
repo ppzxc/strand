@@ -1,48 +1,55 @@
 package io.github.ppzxc.strand.core.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class EndpointBoundedReceiveTest {
     @Test
     void borrowedPartialInputIsCopiedAndResumed() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
-        byte[] first = EndpointTest.bytes("c0de5354");
-        assertThat(server.receiveBounded(first, 0, first.length, 1, EndpointDriver.ROOMY)
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
+        final byte[] first = EndpointTest.bytes("c0de5354");
+        softly.assertThat(server.receiveBounded(first, 0, first.length, 1, EndpointDriver.ROOMY)
                         .consumed())
                 .isEqualTo(4);
-        java.util.Arrays.fill(first, (byte) 0);
-        byte[] rest = EndpointTest.bytes("52300000" + "0000001000010000000000000000000000000000");
-        assertThat(server.receiveBounded(rest, 0, rest.length, 1, EndpointDriver.ROOMY)
+        Arrays.fill(first, (byte) 0);
+        final byte[] rest = EndpointTest.bytes("52300000" + "0000001000010000000000000000000000000000");
+        softly.assertThat(server.receiveBounded(rest, 0, rest.length, 1, EndpointDriver.ROOMY)
                         .consumed())
                 .isEqualTo(4);
-        assertThat(Drive.drainMessages(server)).hasSize(1);
-        assertThat(server.receiveBounded(rest, 4, rest.length - 4, 1, EndpointDriver.ROOMY)
+        softly.assertThat(Drive.drainMessages(server)).hasSize(1);
+        softly.assertThat(server.receiveBounded(rest, 4, rest.length - 4, 1, EndpointDriver.ROOMY)
                         .consumed())
                 .isEqualTo(20);
-        assertThat(Drive.drainMessages(server)).hasSize(1);
+        softly.assertThat(Drive.drainMessages(server)).hasSize(1);
+        softly.assertAll();
     }
 
     @Test
     void resumesAtTheUnconsumedUnit() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
-        byte[] input = EndpointTest.bytes("c0de535452300000" + "0000001000010000000000000000000000000000");
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
+        final byte[] input = EndpointTest.bytes("c0de535452300000" + "0000001000010000000000000000000000000000");
 
-        int first = server.receiveBounded(input, 0, input.length, 1, EndpointDriver.ROOMY)
+        final int first = server.receiveBounded(input, 0, input.length, 1, EndpointDriver.ROOMY)
                 .consumed();
-        assertThat(first).isEqualTo(8);
-        assertThat(Drive.drainMessages(server)).hasSize(1);
-        int second = server.receiveBounded(input, first, input.length - first, 1, EndpointDriver.ROOMY)
+        softly.assertThat(first).isEqualTo(8);
+        softly.assertThat(Drive.drainMessages(server)).hasSize(1);
+        final int second = server.receiveBounded(input, first, input.length - first, 1, EndpointDriver.ROOMY)
                 .consumed();
-        assertThat(second).isEqualTo(20);
-        assertThat(Drive.drainMessages(server)).hasSize(1);
+        softly.assertThat(second).isEqualTo(20);
+        softly.assertThat(Drive.drainMessages(server)).hasSize(1);
+        softly.assertAll();
     }
 
     private static Endpoint openServer() {
-        Endpoint server = Drive.server(EndpointConfig.defaults());
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
         Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
         Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
@@ -52,9 +59,9 @@ class EndpointBoundedReceiveTest {
         return server;
     }
 
-    private static byte[] concat(byte[]... parts) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        for (byte[] part : parts) {
+    private static byte[] concat(final byte[]... parts) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (final byte[] part : parts) {
             out.write(part, 0, part.length);
         }
         return out.toByteArray();
@@ -62,52 +69,56 @@ class EndpointBoundedReceiveTest {
 
     @Test
     void stopsBeforeAUnitWhoseEventSpaceIsNotReservedAndResumesAfterCollection() {
-        Endpoint server = openServer();
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = openServer();
         server.request(257, new byte[0]);
         server.request(257, new byte[0]);
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
-        byte[] request = Frames.request(257, 1, new byte[0]);
-        byte[] input = concat(request, Frames.close(ErrorCode.NO_ERROR, 0));
+        final byte[] request = Frames.request(257, 1, new byte[0]);
+        final byte[] input = concat(request, Frames.close(ErrorCode.NO_ERROR, 0));
 
-        ReceiveProgress first = server.receiveBounded(input, 0, input.length, 10, CollectionSpace.of(5, 1000));
+        final ReceiveProgress first = server.receiveBounded(input, 0, input.length, 10, CollectionSpace.of(5, 1000));
 
-        assertThat(first.consumed()).isEqualTo(request.length);
-        assertThat(first.collectionRequired()).isTrue();
-        assertThat(server.drainEvents(1)).extracting(Event::kind).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        softly.assertThat(first.consumed()).isEqualTo(request.length);
+        softly.assertThat(first.collectionRequired()).isTrue();
+        softly.assertThat(server.drainEvents(1)).extracting(Event::kind).containsExactly(Event.Kind.REQUEST_RECEIVED);
 
         server.respond(1, 0, new byte[0]);
-        ReceiveProgress second = server.receiveBounded(
+        final ReceiveProgress second = server.receiveBounded(
                 input, first.consumed(), input.length - first.consumed(), 10, CollectionSpace.of(5, 1000));
 
-        assertThat(second.consumed()).isEqualTo(input.length - request.length);
-        assertThat(second.collectionRequired()).isFalse();
-        assertThat(Drive.drainEvents(server))
+        softly.assertThat(second.consumed()).isEqualTo(input.length - request.length);
+        softly.assertThat(second.collectionRequired()).isFalse();
+        softly.assertThat(Drive.drainEvents(server))
                 .extracting(Event::kind)
                 .containsExactly(Event.Kind.RESULT, Event.Kind.RESULT, Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertAll();
     }
 
     @Test
     void stopsBeforeAUnitWhoseOutputSpaceIsNotReserved() {
-        Endpoint server = openServer();
-        byte[] ping = EndpointTest.bytes("00000018 0002 00 00 0000000000000000 0000 0000 0102030405060708");
-        byte[] input = concat(ping, ping, ping);
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = openServer();
+        final byte[] ping = EndpointTest.bytes("00000018 0002 00 00 0000000000000000 0000 0000 0102030405060708");
+        final byte[] input = concat(ping, ping, ping);
 
-        ReceiveProgress first = server.receiveBounded(input, 0, input.length, 10, CollectionSpace.of(100, 5));
+        final ReceiveProgress first = server.receiveBounded(input, 0, input.length, 10, CollectionSpace.of(100, 5));
 
-        assertThat(first.consumed()).isEqualTo(2 * ping.length);
-        assertThat(first.collectionRequired()).isTrue();
-        assertThat(Drive.drainMessages(server)).hasSize(2);
-        ReceiveProgress second = server.receiveBounded(
+        softly.assertThat(first.consumed()).isEqualTo(2 * ping.length);
+        softly.assertThat(first.collectionRequired()).isTrue();
+        softly.assertThat(Drive.drainMessages(server)).hasSize(2);
+        final ReceiveProgress second = server.receiveBounded(
                 input, first.consumed(), input.length - first.consumed(), 10, CollectionSpace.of(100, 5));
-        assertThat(second.consumed()).isEqualTo(ping.length);
-        assertThat(second.collectionRequired()).isFalse();
+        softly.assertThat(second.consumed()).isEqualTo(ping.length);
+        softly.assertThat(second.collectionRequired()).isFalse();
+        softly.assertAll();
     }
 
     @Test
     void rejectsSpaceThatCannotHoldEvenOneUnitWhenNothingIsWaitingForCollection() {
-        Endpoint server = openServer();
-        byte[] input = Frames.request(257, 1, new byte[0]);
+        final Endpoint server = openServer();
+        final byte[] input = Frames.request(257, 1, new byte[0]);
 
         assertThatIllegalStateException()
                 .isThrownBy(() -> server.receiveBounded(input, 0, input.length, 1, CollectionSpace.of(1, 1)));

@@ -34,6 +34,7 @@ class CompilerWarningCollector(
   private fun ownsWarning(line: String): Boolean {
     val match = SOURCE_WARNING.find(line)
     val path = match?.groupValues?.get(1)?.replace('\\', '/')
+    if (match == null && !line.trimStart().startsWith("warning:")) return false
     val diagnostic = (match?.groupValues?.get(2) ?: line.substringAfter("warning:")).trim()
     if (exceptions.any { it.applies(diagnostic, taskName, sourceSet, targetRelease) }) return false
     if (path == null) return true

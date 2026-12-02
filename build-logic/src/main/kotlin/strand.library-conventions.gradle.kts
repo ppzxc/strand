@@ -27,11 +27,12 @@ dependencies {
 
 nullaway {
   onlyNullMarked = true
+  error()
   // @NullMarked가 없는 패키지는 OnlyNullMarked에서 검사 대상이 아니라 조용히 넘어간다. 누락을 오류로 만든다.
   requireExplicitNullMarking { error() }
 }
 
-// main: 경고 하나도 허용하지 않는다. (test 컴파일은 java-conventions에서 -Werror 없이 린트 경고만 보여 준다.)
+// main 컴파일은 Error Prone 검사를 오류로 처리하고 javac 경고를 아래 수집기로 실패시킨다.
 //
 // `-Werror`를 직접 쓰지 못하는 이유: JSpecify의 @NullMarked는 @Target에 ElementType.MODULE(Java 9)을
 // 가지고 있어서 `--release 8`로 컴파일하면 javac(JDK 21, 25 확인)가 "unknown enum constant
@@ -167,6 +168,19 @@ val verifyDependencies = tasks.register<VerifyDependencyAllowlist>("verifyDepend
   if (project.path == ":strand-nio" || project.path == ":strand-netty") {
     allowedRuntime.add("project ':strand-api'")
     allowedCompile.add("project ':strand-api'")
+    // Transport modules use paired SpotBugs suppression annotations; keep their types compile-only and out of runtime/POM metadata.
+    allowedCompile.add("com.github.spotbugs:spotbugs-annotations:4.10.5")
+    allowedCompile.add("com.google.code.findbugs:jsr305:3.0.2")
+  }
+  if (project.path == ":strand-nio" || project.path == ":strand-netty") {
+    val annotations = catalog.library("errorprone-annotations").get()
+    // Transport builders use CanIgnoreReturnValue; the annotation stays compile-only and out of the POM.
+    allowedCompile.add("${annotations.module.group}:${annotations.module.name}:${annotations.versionConstraint.requiredVersion}")
+  }
+  if (project.path == ":strand-api" || project.path == ":strand-core") {
+    val annotations = catalog.library("errorprone-annotations").get()
+    // Public API and core builders use CanIgnoreReturnValue; the annotation stays compile-only and out of the POM.
+    allowedCompile.add("${annotations.module.group}:${annotations.module.name}:${annotations.versionConstraint.requiredVersion}")
   }
   // Netty 전송 모듈은 앱이 제공하는 Netty를 컴파일에만 쓴다(compileOnlyApi). 런타임 의존성은 여전히 허용하지 않는다.
   if (project.path == ":strand-netty") {

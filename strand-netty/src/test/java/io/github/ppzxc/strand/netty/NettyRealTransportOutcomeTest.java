@@ -4,211 +4,169 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
-import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
-import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
-import java.time.Duration;
+import java.io.IOException;
 import java.util.OptionalLong;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
+import java.util.concurrent.TimeoutException;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class NettyRealTransportOutcomeTest {
-    private static final byte[] BIG = new byte[900 * 1024];
-    private static final byte[] SMALL = new byte[] {1, 2, 3};
-    private static final Duration SHORT_DEADLINE = Duration.ofMillis(300);
-    private static final Duration LONG_DEADLINE = Duration.ofSeconds(3);
-
-    private static final long CANCEL_CODE = 4;
-
-    private NettyRealRig rig;
-
-    @AfterEach
-    void tearDown() {
-        if (rig != null) {
-            rig.close();
-        }
-    }
-
-    private RequestHandle send(byte[] body) {
-        return rig.connection.request(Request.of(AppFixture.TYPE, body));
-    }
-
-    private RequestHandle send(byte[] body, Duration deadline) {
-        return rig.connection.request(Request.of(AppFixture.TYPE, body), RequestOptions.deadlineAfter(deadline));
-    }
-
-    private static RequestResult await(RequestHandle handle) throws Exception {
-        NettyRealRig.awaitTrue(() -> handle.result().isDone());
-        return handle.result().resultNow();
-    }
-
-    private static void assertOutcome(RequestHandle handle, int status, Certainty certainty) throws Exception {
-        RequestResult result = await(handle);
-        assertThat(result.status()).isEqualTo(status);
-        assertThat(result.certainty()).isEqualTo(certainty);
-    }
-
-    private RequestHandle blockWithAPartiallyWrittenRequest(Duration deadline) throws Exception {
-        rig.relay.pause();
-        long consumedBefore = rig.recording.consumed.get();
-        long stallsBefore = rig.recording.stalls.get();
-        RequestHandle big = deadline == null ? send(BIG) : send(BIG, deadline);
-        rig.awaitStalls(stallsBefore + 1);
-        assertThat(rig.recording.consumed.get() - consumedBefore).as("부분 진행").isPositive();
-        return big;
-    }
-
-    private IncomingRequest takeReceived() throws Exception {
-        IncomingRequest request = rig.received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        assertThat(request).as("서버가 요청을 받았다").isNotNull();
-        return request;
-    }
-
-    private void assertServerGotTheWholeFrameThenTheCancelReset() throws Exception {
-        NettyRealRig.awaitTrue(
-                () -> rig.server.resourceUsage(Resource.INCOMING_BYTES).highWater() >= BIG.length);
-        IncomingRequest request = rig.received.poll(1, TimeUnit.SECONDS);
-        if (request != null) {
-            assertThat(request.payload()).hasSize(BIG.length);
-            awaitEnded(request);
-            assertThat(request.ended().resultNow().isPeerReset()).isTrue();
-            assertThat(request.ended().resultNow().errorCode()).isEqualTo(OptionalLong.of(CANCEL_CODE));
-        }
-        NettyRealRig.awaitTrue(
-                () -> rig.server.resourceUsage(Resource.INCOMING_REQUESTS).current() == 0);
-        assertTheConnectionStillCarriesRequests();
-    }
-
-    private void assertTheConnectionStillCarriesRequests() throws Exception {
-        RequestHandle probe = send(SMALL);
-        IncomingRequest request = takeReceived();
-        while (request.payload().length != SMALL.length) {
-            request = takeReceived();
-        }
-        request.respond(Status.OK, new byte[0]);
-        assertOutcome(probe, Status.OK, Certainty.RESPONSE);
-    }
-
-    private static void awaitEnded(IncomingRequest request) throws Exception {
-        NettyRealRig.awaitTrue(() -> request.ended().isDone());
-    }
-
+@NullMarked
+class NettyRealTransportOutcomeTest extends NettyRealTransportOutcomeWork4 {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void cancelWhileTheFrameIsPartiallyWrittenFinishesTheFrameThenResetsAndTheServerSeesTheCancelCode(boolean tls)
-            throws Exception {
+    void cancelWhileTheFrameIsPartiallyWrittenFinishesTheFrameThenResetsAndTheServerSeesTheCancelCode(final boolean tls)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = new NettyRealRig(tls);
-        RequestHandle big = blockWithAPartiallyWrittenRequest(null);
+        final RequestHandle big = blockWithAPartiallyWrittenRequest(null);
 
         big.cancel();
-        assertOutcome(big, Status.CANCELLED, Certainty.UNKNOWN);
-        rig.relay.resume();
+        softly.assertThat(await(big))
+                .extracting(RequestResult::status, RequestResult::certainty)
+                .containsExactly(Status.CANCELLED, Certainty.UNKNOWN);
+        rig.resumeWrites();
 
-        assertServerGotTheWholeFrameThenTheCancelReset();
+        receiveCancelledFrameAndProbeConnection(softly);
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void cancelOfARequestBehindAPartiallyWrittenFrameIsCancelledNotProcessedAndNeverReachesTheServer(boolean tls)
-            throws Exception {
+    void cancelOfARequestBehindAPartiallyWrittenFrameIsCancelledNotProcessedAndNeverReachesTheServer(final boolean tls)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = new NettyRealRig(tls);
-        RequestHandle big = blockWithAPartiallyWrittenRequest(null);
-        RequestHandle queued = send(SMALL);
+        final RequestHandle big = blockWithAPartiallyWrittenRequest(null);
+        final RequestHandle queued = send(SMALL);
 
         queued.cancel();
-        assertOutcome(queued, Status.CANCELLED, Certainty.NOT_PROCESSED);
-        rig.relay.resume();
+        softly.assertThat(await(queued))
+                .extracting(RequestResult::status, RequestResult::certainty)
+                .containsExactly(Status.CANCELLED, Certainty.NOT_PROCESSED);
+        rig.resumeWrites();
 
-        IncomingRequest first = takeReceived();
-        assertThat(first.payload()).hasSize(BIG.length);
-        assertThat(big.result().isDone()).isFalse();
-        assertThat(rig.received.poll(500, TimeUnit.MILLISECONDS)).isNull();
-        assertThat(first.ended().isDone()).isFalse();
+        final IncomingRequest first = takeReceived();
+        softly.assertThat(first.payload()).hasSize(BIG.length);
+        softly.assertThat(big.result().isDone()).isFalse();
+        softly.assertThat(rig.pollReceived(500, TimeUnit.MILLISECONDS)).isNull();
+        softly.assertThat(first.ended().isDone()).isFalse();
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void expiryWhileTheFrameIsPartiallyWrittenIsDeadlineExceededUnknownAndTheServerStillGetsTheWholeFrameThenReset(
-            boolean tls) throws Exception {
+            final boolean tls) throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = new NettyRealRig(tls);
-        RequestHandle big = blockWithAPartiallyWrittenRequest(LONG_DEADLINE);
+        final RequestHandle big = blockWithAPartiallyWrittenRequest(LONG_DEADLINE);
 
-        assertOutcome(big, Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN);
-        rig.relay.resume();
+        softly.assertThat(await(big))
+                .extracting(RequestResult::status, RequestResult::certainty)
+                .containsExactly(Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN);
+        rig.resumeWrites();
 
-        assertServerGotTheWholeFrameThenTheCancelReset();
+        receiveCancelledFrameAndProbeConnection(softly);
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void expiryOfARequestWhoseWriteNeverStartedIsDeadlineExceededNotProcessedWithoutReset(boolean tls)
-            throws Exception {
+    void expiryOfARequestWhoseWriteNeverStartedIsDeadlineExceededNotProcessedWithoutReset(final boolean tls)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = new NettyRealRig(tls);
         blockWithAPartiallyWrittenRequest(null);
-        RequestHandle queued = send(SMALL, SHORT_DEADLINE);
+        final RequestHandle queued = send(SMALL, SHORT_DEADLINE);
 
-        assertOutcome(queued, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED);
-        rig.relay.resume();
+        softly.assertThat(await(queued))
+                .extracting(RequestResult::status, RequestResult::certainty)
+                .containsExactly(Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED);
+        rig.resumeWrites();
 
-        IncomingRequest first = takeReceived();
-        assertThat(first.payload()).hasSize(BIG.length);
-        assertThat(rig.received.poll(500, TimeUnit.MILLISECONDS)).isNull();
-        assertThat(first.ended().isDone()).isFalse();
+        final IncomingRequest first = takeReceived();
+        softly.assertThat(first.payload()).hasSize(BIG.length);
+        softly.assertThat(rig.pollReceived(500, TimeUnit.MILLISECONDS)).isNull();
+        softly.assertThat(first.ended().isDone()).isFalse();
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void cancelAfterTheWholeFrameWasWrittenIsCancelledUnknownAndTheServerSeesTheCancelCode(boolean tls)
-            throws Exception {
+    void cancelAfterTheWholeFrameWasWrittenIsCancelledUnknownAndTheServerSeesTheCancelCode(final boolean tls)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = new NettyRealRig(tls);
-        RequestHandle small = send(SMALL);
-        IncomingRequest request = takeReceived();
+        final RequestHandle small = send(SMALL);
+        final IncomingRequest request = takeReceived();
 
         small.cancel();
 
-        assertOutcome(small, Status.CANCELLED, Certainty.UNKNOWN);
+        softly.assertThat(await(small))
+                .extracting(RequestResult::status, RequestResult::certainty)
+                .containsExactly(Status.CANCELLED, Certainty.UNKNOWN);
         awaitEnded(request);
-        assertThat(request.ended().resultNow().errorCode()).isEqualTo(OptionalLong.of(CANCEL_CODE));
+        softly.assertThat(request.ended().resultNow().errorCode()).isEqualTo(OptionalLong.of(CANCEL_CODE));
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aDisconnectEndsEveryRequestByHowFarItsFrameWasWrittenAndPreservesResultsBeforeTheClosedResult(boolean tls)
-            throws Exception {
+    void aDisconnectEndsEveryRequestByHowFarItsFrameWasWrittenAndPreservesResultsBeforeTheClosedResult(
+            final boolean tls) throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = new NettyRealRig(tls);
-        RequestHandle written = send(SMALL);
+        final RequestHandle written = send(SMALL);
         takeReceived();
-        RequestHandle partial = blockWithAPartiallyWrittenRequest(null);
-        RequestHandle unstarted = send(SMALL);
+        final RequestHandle partial = blockWithAPartiallyWrittenRequest(null);
+        final RequestHandle unstarted = send(SMALL);
 
-        rig.relay.killConnections();
-        CloseNotice notice = rig.fixture.result(rig.connection.closed());
+        rig.disconnect();
+        final CloseNotice notice = rig.closeNotice();
 
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        assertThat(written.result().isDone()).isTrue();
-        assertThat(partial.result().isDone()).isTrue();
-        assertThat(unstarted.result().isDone()).isTrue();
-        assertOutcome(written, Status.UNAVAILABLE, Certainty.UNKNOWN);
-        assertOutcome(partial, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
-        assertOutcome(unstarted, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        softly.assertThat(written.result().isDone()).isTrue();
+        softly.assertThat(partial.result().isDone()).isTrue();
+        softly.assertThat(unstarted.result().isDone()).isTrue();
+        softly.assertThat(await(written))
+                .extracting(RequestResult::status, RequestResult::certainty)
+                .containsExactly(Status.UNAVAILABLE, Certainty.UNKNOWN);
+        softly.assertThat(await(partial))
+                .extracting(RequestResult::status, RequestResult::certainty)
+                .containsExactly(Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
+        softly.assertThat(await(unstarted))
+                .extracting(RequestResult::status, RequestResult::certainty)
+                .containsExactly(Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
+        softly.assertAll();
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aLateResetOrCloseAfterTheDisconnectChangesNoPreservedResult(boolean tls) throws Exception {
+    void aLateResetOrCloseAfterTheDisconnectChangesNoPreservedResult(final boolean tls)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         rig = new NettyRealRig(tls);
-        RequestHandle partial = blockWithAPartiallyWrittenRequest(null);
-        rig.relay.killConnections();
-        rig.fixture.result(rig.connection.closed());
+        final RequestHandle partial = blockWithAPartiallyWrittenRequest(null);
+        rig.disconnect();
+        rig.closeNotice();
 
         partial.cancel();
-        rig.connection.abort();
+        rig.abortConnection();
 
-        assertOutcome(partial, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
+        assertThat(await(partial))
+                .extracting(RequestResult::status, RequestResult::certainty)
+                .containsExactly(Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
     }
 }

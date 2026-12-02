@@ -3,22 +3,38 @@ package io.github.ppzxc.strand.core.internal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.OptionalLong;
-import java.util.TreeSet;
 import java.util.function.Consumer;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-final class OwnRequestLedger {
+/** Tracks this connection's own requests from queue through response. */
+@NullMarked
+public final class OwnRequestLedger extends LedgerAdmission {
 
-    private static final byte[] NO_BODY = new byte[0];
+    private static final Comparator<Record> EXPIRY_ORDER = (a, b) -> {
+        final boolean aQueued = a.state == RequestState.QUEUED_WITHOUT_NUMBER;
+        if (aQueued != (b.state == RequestState.QUEUED_WITHOUT_NUMBER)) {
+            return aQueued ? -1 : 1;
+        }
+        return aQueued ? Long.compare(a.ticket, b.ticket) : Long.compare(a.streamId, b.streamId);
+    };
 
     enum RequestState {
+        @SuppressWarnings("PMD.LongVariable")
+        @PolicyException(
+                rule = "PMD.LongVariable",
+                reason = "Keep the request lifecycle state exact in internal diagnostics and state assertions.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         QUEUED_WITHOUT_NUMBER,
 
+        @SuppressWarnings("PMD.LongVariable")
+        @PolicyException(
+                rule = "PMD.LongVariable",
+                reason = "Keep the request lifecycle state exact in internal diagnostics and state assertions.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         NUMBERED_UNWRITTEN,
 
         WRITING_STARTED
@@ -50,35 +66,48 @@ final class OwnRequestLedger {
 
         final boolean resetToSend;
 
-        private final boolean numbered;
-
-        Outcome(long ticket, long streamId, int status, Certainty certainty, boolean resetToSend, boolean numbered) {
-            this(ticket, streamId, status, certainty, NO_BODY, resetToSend, numbered);
-        }
+        private final boolean wasNumbered;
 
         Outcome(
-                long ticket,
-                long streamId,
-                int status,
-                Certainty certainty,
-                byte[] body,
-                boolean resetToSend,
-                boolean numbered) {
+                final long ticket,
+                final long streamId,
+                final int status,
+                final Certainty certainty,
+                final boolean resetToSend,
+                final boolean numbered) {
+            this(ticket, streamId, status, certainty, resetToSend, numbered, NO_BODY);
+        }
+
+        @SuppressWarnings("PMD.ArrayIsStoredDirectly")
+        @PolicyException(
+                rule = "PMD.ArrayIsStoredDirectly",
+                reason =
+                        "The ledger transfers its decoded response snapshot to an internal event; the API result copies it.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        Outcome(
+                final long ticket,
+                final long streamId,
+                final int status,
+                final Certainty certainty,
+                final boolean resetToSend,
+                final boolean numbered,
+                final byte[] body) {
             this.body = body;
             this.ticket = ticket;
             this.streamId = streamId;
             this.status = status;
             this.certainty = certainty;
             this.resetToSend = resetToSend;
-            this.numbered = numbered;
+            this.wasNumbered = numbered;
         }
 
         boolean numbered() {
-            return numbered;
+            return wasNumbered;
         }
     }
 
-    private static final class Record {
+    static final class Record {
         final long ticket;
         final int type;
 
@@ -86,13 +115,15 @@ final class OwnRequestLedger {
 
         byte @Nullable [] payload;
 
+        private boolean payloadReleased;
+
         final @Nullable Expiry expiry;
 
         long streamId;
 
         RequestState state = RequestState.QUEUED_WITHOUT_NUMBER;
 
-        Outbox.@Nullable Node node;
+        Outbox.@Nullable QueueNode node;
 
         @Nullable
         Record prevUnwritten;
@@ -110,253 +141,173 @@ final class OwnRequestLedger {
         @Nullable
         Record nextQueued;
 
-        Record(long ticket, int type, byte[] extensions, byte @Nullable [] payload, @Nullable Long deadlineAt) {
+        @SuppressWarnings("PMD.ArrayIsStoredDirectly")
+        @PolicyException(
+                rule = "PMD.ArrayIsStoredDirectly",
+                reason = "The ledger clones extensions and payload before constructing this private record.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        Record(
+                final long ticket,
+                final int type,
+                final byte[] extensions,
+                final byte @Nullable [] payload,
+                final @Nullable Long deadlineAt) {
             this.ticket = ticket;
             this.type = type;
             this.extensions = extensions;
             this.payload = payload;
             this.expiry = deadlineAt == null ? null : new Expiry(deadlineAt, ticket, this);
         }
+
+        RequestState requestState() {
+            return state;
+        }
+
+        void setRequestState(final RequestState value) {
+            state = value;
+        }
+
+        byte[] detachPayload() {
+            if (payloadReleased || payload == null) {
+                throw new IllegalStateException("번호 없는 요청에 본문이 없다: 번호표 " + ticket);
+            }
+            payloadReleased = true;
+            return payload.clone();
+        }
+
+        void clearRequestPayload() {
+            payloadReleased = true;
+        }
+
+        Outbox.@Nullable QueueNode outboxNode() {
+            return node;
+        }
+
+        void setOutboxNode(final Outbox.@Nullable QueueNode value) {
+            node = value;
+        }
+
+        @Nullable
+        Record queuedPrevious() {
+            return prevQueued;
+        }
+
+        void setQueuedPrevious(final @Nullable Record value) {
+            prevQueued = value;
+        }
+
+        @Nullable
+        Record queuedNext() {
+            return nextQueued;
+        }
+
+        void setQueuedNext(final @Nullable Record value) {
+            nextQueued = value;
+        }
+
+        @Nullable
+        Record unwrittenPrevious() {
+            return prevUnwritten;
+        }
+
+        void setUnwrittenPrevious(final @Nullable Record value) {
+            prevUnwritten = value;
+        }
+
+        @Nullable
+        Record unwrittenNext() {
+            return nextUnwritten;
+        }
+
+        void setUnwrittenNext(final @Nullable Record value) {
+            nextUnwritten = value;
+        }
     }
 
-    private static final class Expiry implements Comparable<Expiry> {
+    static final class Expiry implements Comparable<Expiry> {
         final long deadlineAt;
         final long ticket;
         final Record record;
 
-        Expiry(long deadlineAt, long ticket, Record record) {
+        Expiry(final long deadlineAt, final long ticket, final Record record) {
             this.deadlineAt = deadlineAt;
             this.ticket = ticket;
             this.record = record;
         }
 
         @Override
-        public int compareTo(Expiry other) {
-            int byDeadline = Long.compare(deadlineAt, other.deadlineAt);
-            return byDeadline != 0 ? byDeadline : Long.compare(ticket, other.ticket);
+        public int compareTo(final Expiry other) {
+            final int byDeadline = Long.compare(deadlineAt, other.deadlineAt);
+            return byDeadline == 0 ? Long.compare(ticket, other.ticket) : byDeadline;
+        }
+
+        @Override
+        public boolean equals(final @Nullable Object other) {
+            return other instanceof Expiry
+                    && deadlineAt == ((Expiry) other).deadlineAt
+                    && ticket == ((Expiry) other).ticket;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Long.hashCode(deadlineAt);
+            result = 31 * result + Long.hashCode(ticket);
+            return result;
         }
     }
 
-    private static final Comparator<Record> EXPIRY_ORDER = (a, b) -> {
-        boolean aQueued = a.state == RequestState.QUEUED_WITHOUT_NUMBER;
-        if (aQueued != (b.state == RequestState.QUEUED_WITHOUT_NUMBER)) {
-            return aQueued ? -1 : 1;
-        }
-        return aQueued ? Long.compare(a.ticket, b.ticket) : Long.compare(a.streamId, b.streamId);
-    };
-
-    private final Outbox outbox;
-
-    private final Map<Long, Record> byStream = new LinkedHashMap<>();
-
-    private final Map<Long, Record> byTicket = new HashMap<>();
-
-    private final Map<Long, Record> queued = new HashMap<>();
-
-    private final TreeSet<Expiry> expirations = new TreeSet<>();
-
-    private final int ownParity;
-
-    private @Nullable Record firstQueued;
-    private @Nullable Record lastQueued;
-    private @Nullable Record lastUnwritten;
-
-    private long highestWrittenStreamId;
-
-    private final Map<Outbox.Node, Long> writingStreams = new HashMap<>();
-
-    private long nextTicket;
-
-    private long nextStreamId;
-
-    private long peerMaxConcurrentStreams = HelloParams.DEFAULT_MAX_CONCURRENT_STREAMS;
-
-    private boolean closing;
-
-    OwnRequestLedger(Outbox outbox, long firstStreamId, int ownParity) {
-        this.outbox = outbox;
-        this.nextStreamId = firstStreamId;
-        this.ownParity = ownParity;
+    OwnRequestLedger(final Outbox outbox, final long firstStreamId, final int ownParity) {
+        super(outbox, firstStreamId, ownParity);
     }
 
-    void setPeerMaxConcurrentStreams(long peerMaxConcurrentStreams) {
-        this.peerMaxConcurrentStreams = peerMaxConcurrentStreams;
-    }
-
-    long peerMaxConcurrentStreams() {
-        return peerMaxConcurrentStreams;
-    }
-
-    boolean isOwnSpace(long streamId) {
-        return (streamId & 1) == ownParity;
-    }
-
-    long nextTicket() {
-        return nextTicket;
-    }
-
-    long issueTicket() {
-        return nextTicket++;
-    }
-
-    Admission open(int type, byte[] payload, @Nullable Long deadlineAt, long peerMaxFrameSize) {
-        return open(type, NO_BODY, payload, deadlineAt, peerMaxFrameSize);
-    }
-
-    Admission open(int type, byte[] extensions, byte[] payload, @Nullable Long deadlineAt, long peerMaxFrameSize) {
-        Record record = new Record(nextTicket, type, extensions, null, deadlineAt);
-        Admission admission = number(record, payload, peerMaxFrameSize);
-        if (admission != Admission.OVERSIZE) {
-            nextTicket++;
-        }
-        if (admission == Admission.ADMITTED && record.expiry != null) {
-            expirations.add(record.expiry);
-        }
-        return admission;
-    }
-
-    long queue(int type, byte[] payload, @Nullable Long deadlineAt) {
-        return queue(type, NO_BODY, payload, deadlineAt);
-    }
-
-    long queue(int type, byte[] extensions, byte[] payload, @Nullable Long deadlineAt) {
-        Record record = new Record(nextTicket++, type, extensions.clone(), payload.clone(), deadlineAt);
-        queued.put(record.ticket, record);
-        record.prevQueued = lastQueued;
-        if (lastQueued == null) {
-            firstQueued = record;
-        } else {
-            lastQueued.nextQueued = record;
-        }
-        lastQueued = record;
-        if (record.expiry != null) {
-            expirations.add(record.expiry);
-        }
-        return record.ticket;
-    }
-
-    Admission openQueued(long beforeTicket, long peerMaxFrameSize) {
-        Record record = firstQueued;
-        if (record == null || record.ticket >= beforeTicket) {
-            return Admission.NONE;
-        }
-        byte[] payload = record.payload;
-        if (payload == null) {
-            throw new IllegalStateException("번호 없는 요청에 본문이 없다: 번호표 " + record.ticket);
-        }
-        unqueue(record);
-        Admission admission = number(record, payload, peerMaxFrameSize);
-        if (admission != Admission.ADMITTED) {
-            if (record.expiry != null) {
-                expirations.remove(record.expiry);
-            }
-        }
-        return admission;
-    }
-
-    private Admission number(Record record, byte[] payload, long peerMaxFrameSize) {
-        if (closing) {
-            return Admission.CLOSING;
-        }
-        if (!Frames.isValidStreamId(nextStreamId)) {
-            return Admission.EXHAUSTED;
-        }
-        if (byStream.size() >= peerMaxConcurrentStreams) {
-            return Admission.STREAM_LIMIT;
-        }
-        long streamId = nextStreamId;
-        byte[] frame = Frames.request(record.type, streamId, record.extensions, payload);
-        if (frame.length > peerMaxFrameSize) {
-            return Admission.OVERSIZE;
-        }
-        nextStreamId += 2;
-        record.streamId = streamId;
-        record.state = RequestState.NUMBERED_UNWRITTEN;
-        record.payload = null;
-        record.node = outbox.addApplication(OutboundMessage.of(frame));
-        record.node.owner = record;
-        record.linked = true;
-        register(record);
-        return Admission.ADMITTED;
-    }
-
-    void onWriteStarted(Outbox.Node node) {
-        Record record = recordOf(node);
-        if (record != null && record.linked && record.node == node) {
-            record.node = null;
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
+    @PolicyException(
+            rule = "PMD.CompareObjectsWithEquals",
+            reason = "A ledger record owns only its exact queued node; value equality must not transfer ownership.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void onWriteStarted(final Outbox.QueueNode node) {
+        final Record record = getRecord(node);
+        if (record != null && record.linked && record.outboxNode() == node) {
+            record.setOutboxNode(null);
             unwrite(record);
-            record.state = RequestState.WRITING_STARTED;
-            record.node = node;
+            record.setRequestState(RequestState.WRITING_STARTED);
+            record.setOutboxNode(node);
             writingStreams.put(node, record.streamId);
         }
     }
 
-    void onWriteCompleted(Outbox.Node node) {
-        Long streamId = writingStreams.remove(node);
+    @SuppressWarnings("PMD.CompareObjectsWithEquals")
+    @PolicyException(
+            rule = "PMD.CompareObjectsWithEquals",
+            reason = "Completion must match both the exact queued node and its owning ledger record.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    void onWriteCompleted(final Outbox.QueueNode node) {
+        final Long streamId = writingStreams.remove(node);
         if (streamId != null) {
-            highestWrittenStreamId = Math.max(highestWrittenStreamId, streamId);
+            highestWrittenId = Math.max(highestWrittenId, streamId);
         }
-        Record record = recordOf(node);
-        if (record != null && record.node == node && byStream.get(record.streamId) == record) {
+        final Record record = getRecord(node);
+        if (record != null && record.outboxNode() == node && byStream.get(record.streamId) == record) {
             record.delivered = true;
-            record.node = null;
+            record.setOutboxNode(null);
         }
     }
 
-    private static @Nullable Record recordOf(Outbox.Node node) {
-        return node.owner instanceof Record ? (Record) node.owner : null;
-    }
-
-    long firstQueuedTicket() {
-        return firstQueued == null ? -1 : firstQueued.ticket;
+    private static @Nullable Record getRecord(final Outbox.QueueNode node) {
+        return node.ledgerRecord();
     }
 
     @Nullable
-    RequestState stateOfTicket(long ticket) {
-
-        if (queued.containsKey(ticket)) {
-            return RequestState.QUEUED_WITHOUT_NUMBER;
-        }
-        Record record = byTicket.get(ticket);
-        return record == null ? null : record.state;
-    }
-
-    @Nullable
-    RequestState stateOfStream(long streamId) {
-        Record record = byStream.get(streamId);
-        return record == null ? null : record.state;
-    }
-
-    @Nullable
-    Long streamIdOf(long ticket) {
-        Record record = byTicket.get(ticket);
-        return record == null ? null : record.streamId;
-    }
-
-    int queuedCount() {
-        return queued.size();
-    }
-
-    int openCount() {
-        return byStream.size();
-    }
-
-    long highestWrittenStreamId() {
-        return highestWrittenStreamId;
-    }
-
-    Outbox.@Nullable Node lastUnwrittenNode() {
-        return lastUnwritten == null ? null : lastUnwritten.node;
-    }
-
-    @Nullable
-    Outcome cancelStream(long streamId, int status) {
-        Record record = byStream.get(streamId);
+    Outcome cancelStream(final long streamId, final int status) {
+        final Record record = byStream.get(streamId);
         return record == null ? null : abort(record, status);
     }
 
     @Nullable
-    Outcome cancelTicket(long ticket) {
+    Outcome cancelTicket(final long ticket) {
         Record record = queued.get(ticket);
         if (record == null) {
             record = byTicket.get(ticket);
@@ -364,65 +315,59 @@ final class OwnRequestLedger {
         return record == null ? null : abort(record, Status.CANCELLED);
     }
 
-    OptionalLong nextExpiryAt() {
-        if (expirations.isEmpty()) {
-            return OptionalLong.empty();
-        }
-        return OptionalLong.of(Deadlines.after(expirations.first().deadlineAt));
-    }
-
-    boolean expire(long now, Consumer<Outcome> sink) {
-        if (expirations.isEmpty() || now <= expirations.first().deadlineAt) {
-            return false;
-        }
-        List<Record> expired = new ArrayList<>();
-        while (!expirations.isEmpty() && now > expirations.first().deadlineAt) {
-            expired.add(expirations.pollFirst().record);
-        }
-        Collections.sort(expired, EXPIRY_ORDER);
+    boolean expire(final long now, final Consumer<Outcome> sink) {
         boolean endedNumbered = false;
-        for (Record record : expired) {
-            endedNumbered |= record.state != RequestState.QUEUED_WITHOUT_NUMBER;
-            sink.accept(abort(record, Status.DEADLINE_EXCEEDED));
+        if (!expirations.isEmpty() && now > expirations.first().deadlineAt) {
+            final List<Record> expired = new ArrayList<>();
+            while (!expirations.isEmpty() && now > expirations.first().deadlineAt) {
+                expired.add(expirations.pollFirst().record);
+            }
+            Collections.sort(expired, EXPIRY_ORDER);
+            for (final Record record : expired) {
+                endedNumbered |= record.requestState() != RequestState.QUEUED_WITHOUT_NUMBER;
+                sink.accept(abort(record, Status.DEADLINE_EXCEEDED));
+            }
         }
         return endedNumbered;
     }
 
     @Nullable
-    Outcome onResponse(long streamId, int responseType, int rawStatus, byte[] body) {
-        Record record = byStream.get(streamId);
-        if (record == null || !record.delivered) {
-            return null;
+    Outcome onResponse(final long streamId, final int responseType, final int rawStatus, final byte[] body) {
+        final Record record = byStream.get(streamId);
+        Outcome outcome = null;
+        if (record != null && record.delivered) {
+            final boolean typeMatches = responseType == record.type;
+            final int status = typeMatches ? Status.normalize(rawStatus) : Event.RESPONSE_MISMATCH;
+            unregister(record);
+            unwrite(record);
+            outcome = new Outcome(
+                    record.ticket, streamId, status, Certainty.RESPONSE, false, true, typeMatches ? body : NO_BODY);
         }
-        boolean typeMatches = responseType == record.type;
-        int status = typeMatches ? Status.normalize(rawStatus) : Event.RESPONSE_TYPE_MISMATCH;
-        unregister(record);
-        unwrite(record);
-        return new Outcome(
-                record.ticket, streamId, status, Certainty.RESPONSE, typeMatches ? body : NO_BODY, false, true);
+        return outcome;
     }
 
     @Nullable
-    Outcome onReset(long streamId, long errorCode) {
-        Record record = byStream.get(streamId);
-        if (record == null || !record.delivered) {
-            return null;
+    Outcome onReset(final long streamId, final long errorCode) {
+        final Record record = byStream.get(streamId);
+        Outcome outcome = null;
+        if (record != null && record.delivered) {
+            unregister(record);
+            unwrite(record);
+            final Certainty certainty = errorCode == ErrorCode.REFUSED ? Certainty.NOT_PROCESSED : Certainty.UNKNOWN;
+            outcome = new Outcome(record.ticket, streamId, Status.forReset(errorCode), certainty, false, true);
         }
-        unregister(record);
-        unwrite(record);
-        Certainty certainty = errorCode == ErrorCode.REFUSED ? Certainty.NOT_PROCESSED : Certainty.UNKNOWN;
-        return new Outcome(record.ticket, streamId, Status.forReset(errorCode), certainty, false, true);
+        return outcome;
     }
 
-    List<Outcome> endAfter(long lastStreamId) {
-        List<Record> ended = new ArrayList<>();
-        for (Record record : byStream.values()) {
+    List<Outcome> endAfter(final long lastStreamId) {
+        final List<Record> ended = new ArrayList<>();
+        for (final Record record : byStream.values()) {
             if (record.streamId > lastStreamId) {
                 ended.add(record);
             }
         }
-        List<Outcome> outcomes = new ArrayList<>(ended.size());
-        for (Record record : ended) {
+        final List<Outcome> outcomes = new ArrayList<>(ended.size());
+        for (final Record record : ended) {
             unregister(record);
             unwrite(record);
             outcomes.add(new Outcome(
@@ -433,125 +378,33 @@ final class OwnRequestLedger {
 
     List<Outcome> onClosing() {
         closing = true;
-        List<Outcome> outcomes = new ArrayList<>(queued.size());
-        for (Record record = firstQueued; record != null; record = record.nextQueued) {
+        final List<Outcome> outcomes = new ArrayList<>();
+        queuedEnds.walk(record -> {
             outcomes.add(new Outcome(record.ticket, 0, Status.UNAVAILABLE, Certainty.NOT_PROCESSED, false, false));
             if (record.expiry != null) {
                 expirations.remove(record.expiry);
             }
-        }
+        });
         clearQueued();
         return outcomes;
     }
 
-    List<Outcome> onTransportClosed(boolean transportBroken) {
-        List<Outcome> outcomes = new ArrayList<>(byStream.size() + queued.size());
-        for (Record record : byStream.values()) {
-            boolean handedOff = record.delivered || (!transportBroken && record.state == RequestState.WRITING_STARTED);
-            Certainty certainty = handedOff ? Certainty.UNKNOWN : Certainty.NOT_PROCESSED;
+    List<Outcome> onTransportClosed(final boolean transportBroken) {
+        final List<Outcome> outcomes = new ArrayList<>(byStream.size() + queued.size());
+        for (final Record record : byStream.values()) {
+            final boolean handedOff =
+                    record.delivered || (!transportBroken && record.requestState() == RequestState.WRITING_STARTED);
+            final Certainty certainty = handedOff ? Certainty.UNKNOWN : Certainty.NOT_PROCESSED;
             unwrite(record);
             outcomes.add(new Outcome(record.ticket, record.streamId, Status.UNAVAILABLE, certainty, false, true));
         }
-        for (Record record = firstQueued; record != null; record = record.nextQueued) {
-            outcomes.add(new Outcome(record.ticket, 0, Status.UNAVAILABLE, endUnfinished(record), false, false));
-        }
+        queuedEnds.walk(record ->
+                outcomes.add(new Outcome(record.ticket, 0, Status.UNAVAILABLE, endUnfinished(record), false, false)));
         byStream.clear();
         byTicket.clear();
         writingStreams.clear();
         clearQueued();
         expirations.clear();
         return outcomes;
-    }
-
-    private Outcome abort(Record record, int status) {
-        unregister(record);
-        Certainty certainty = endUnfinished(record);
-        return new Outcome(
-                record.ticket,
-                record.streamId,
-                status,
-                certainty,
-                certainty == Certainty.UNKNOWN,
-                record.state != RequestState.QUEUED_WITHOUT_NUMBER);
-    }
-
-    private static Certainty unfinishedCertainty(Record record) {
-        return record.state == RequestState.WRITING_STARTED ? Certainty.UNKNOWN : Certainty.NOT_PROCESSED;
-    }
-
-    private Certainty endUnfinished(Record record) {
-        Certainty certainty = unfinishedCertainty(record);
-        unwrite(record);
-        return certainty;
-    }
-
-    private void register(Record record) {
-        byStream.put(record.streamId, record);
-        byTicket.put(record.ticket, record);
-        record.prevUnwritten = lastUnwritten;
-        if (lastUnwritten != null) {
-            lastUnwritten.nextUnwritten = record;
-        }
-        lastUnwritten = record;
-    }
-
-    private void unqueue(Record record) {
-        queued.remove(record.ticket);
-        Record prev = record.prevQueued;
-        Record next = record.nextQueued;
-        if (prev == null) {
-            firstQueued = next;
-        } else {
-            prev.nextQueued = next;
-        }
-        if (next == null) {
-            lastQueued = prev;
-        } else {
-            next.prevQueued = prev;
-        }
-        record.prevQueued = null;
-        record.nextQueued = null;
-    }
-
-    private void clearQueued() {
-        queued.clear();
-        firstQueued = null;
-        lastQueued = null;
-    }
-
-    private void unregister(Record record) {
-        if (record.state == RequestState.QUEUED_WITHOUT_NUMBER) {
-            unqueue(record);
-        } else {
-            byStream.remove(record.streamId);
-            byTicket.remove(record.ticket);
-        }
-        if (record.expiry != null) {
-            expirations.remove(record.expiry);
-        }
-    }
-
-    private void unwrite(Record record) {
-        if (!record.linked) {
-            return;
-        }
-        Outbox.Node node = record.node;
-        if (node != null) {
-            outbox.remove(node);
-        }
-        record.linked = false;
-        Record prev = record.prevUnwritten;
-        Record next = record.nextUnwritten;
-        if (prev != null) {
-            prev.nextUnwritten = next;
-        }
-        if (next == null) {
-            lastUnwritten = prev;
-        } else {
-            next.prevUnwritten = prev;
-        }
-        record.node = null;
-        record.prevUnwritten = null;
-        record.nextUnwritten = null;
     }
 }

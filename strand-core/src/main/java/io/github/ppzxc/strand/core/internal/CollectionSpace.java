@@ -1,15 +1,25 @@
 package io.github.ppzxc.strand.core.internal;
 
-public final class CollectionSpace {
-    private final int events;
-    private final int outputs;
+import org.jspecify.annotations.NullMarked;
 
-    private CollectionSpace(int events, int outputs) {
-        this.events = events;
-        this.outputs = outputs;
+/** Available slots for queued events and protocol outputs. */
+@NullMarked
+public final class CollectionSpace {
+    private final int eventSlots;
+    private final int outputSlots;
+
+    private CollectionSpace(final int events, final int outputs) {
+        this.eventSlots = events;
+        this.outputSlots = outputs;
     }
 
-    public static CollectionSpace of(int events, int outputs) {
+    @SuppressWarnings("PMD.ShortMethodName")
+    @PolicyException(
+            rule = "PMD.ShortMethodName",
+            reason = "This static factory follows the established `of` naming convention for value creation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    public static CollectionSpace of(final int events, final int outputs) {
         if (events < 1 || outputs < 1) {
             throw new IllegalArgumentException("수거 공간은 양수여야 한다");
         }
@@ -17,10 +27,10 @@ public final class CollectionSpace {
     }
 
     int events() {
-        return events;
+        return eventSlots;
     }
 
     int outputs() {
-        return outputs;
+        return outputSlots;
     }
 }

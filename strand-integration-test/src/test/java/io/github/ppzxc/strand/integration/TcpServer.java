@@ -1,55 +1,59 @@
 package io.github.ppzxc.strand.integration;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.IntUnaryOperator;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+@NullMarked
 final class TcpServer implements AutoCloseable {
 
-    private static final ConcurrentHashMap<Integer, TcpServer> BY_PORT = new ConcurrentHashMap<>();
+    private static final ConcurrentMap<Integer, TcpServer> BY_PORT = new ConcurrentHashMap<>();
 
-    private final Wire.Server server;
-    private final int port;
-    private final List<Peer> peers = new CopyOnWriteArrayList<>();
-    private final BlockingQueue<Peer> accepted = new LinkedBlockingQueue<>();
+    private final TransportWire.Server server;
+    private final int boundPort;
+    private final List<WirePeer> peers = new CopyOnWriteArrayList<>();
+    private final BlockingQueue<WirePeer> accepted = new LinkedBlockingQueue<>();
 
-    private TcpServer(Transport transport, @Nullable IntUnaryOperator statusForType) throws Exception {
-        Wire wire = transport.wire();
+    private TcpServer(final Transport transport, final @Nullable IntUnaryOperator statusForType) {
+        final TransportWire wire = transport.wire();
         this.server = wire.startServer(connection -> {
-            Peer.Inbox inbox = new Peer.Inbox();
-            Peer peer = new Peer(connection, null, wire.claimPassage(true), inbox);
+            final WirePeer.Inbox inbox = new WirePeer.Inbox();
+            final WirePeer peer = new WirePeer(connection, null, wire.claimPassage(true), inbox);
             peers.add(peer);
             accepted.add(peer);
             return inbox.handler(statusForType);
         });
-        this.port = server.port();
-        BY_PORT.put(port, this);
+        this.boundPort = server.port();
+        BY_PORT.put(boundPort, this);
     }
 
-    static TcpServer start(Transport transport) throws Exception {
+    static TcpServer start(final Transport transport) {
         return start(transport, null);
     }
 
-    static TcpServer start(Transport transport, @Nullable IntUnaryOperator statusForType) throws Exception {
+    static TcpServer start(final Transport transport, final @Nullable IntUnaryOperator statusForType) {
         return new TcpServer(transport, statusForType);
     }
 
-    static @Nullable TcpServer byPort(int port) {
+    static @Nullable TcpServer byPort(final int port) {
         return BY_PORT.get(port);
     }
 
-    int port() throws IOException {
-        return port;
+    int port() {
+        return boundPort;
     }
 
-    Peer awaitPeer() throws InterruptedException {
-        Peer peer = accepted.poll(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+    WirePeer awaitPeer() throws InterruptedException {
+        final WirePeer peer = accepted.poll(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
         if (peer == null) {
             throw new AssertionError("서버에 연결이 " + Fixtures.TIMEOUT_MS + "ms 안에 들어오지 않았다");
         }
@@ -57,23 +61,21 @@ final class TcpServer implements AutoCloseable {
     }
 
     @Nullable
-    Peer pollPeer() {
+    WirePeer pollPeer() {
         return accepted.poll();
     }
 
     @Override
-    public void close() throws IOException {
-        BY_PORT.remove(port);
+    public void close() {
+        BY_PORT.remove(boundPort);
         server.closeListener();
-        for (Peer peer : peers) {
-            peer.close();
-        }
+        peers.forEach(WirePeer::close);
         try {
             server.shutdown().get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
+        } catch (final InterruptedException failure) {
             Thread.currentThread().interrupt();
-        } catch (Exception e) {
-            throw new AssertionError("서버가 " + Fixtures.TIMEOUT_MS + "ms 안에 종료되지 않았다", e);
+        } catch (final ExecutionException | TimeoutException failure) {
+            throw new AssertionError("서버가 " + Fixtures.TIMEOUT_MS + "ms 안에 종료되지 않았다", failure);
         }
     }
 }

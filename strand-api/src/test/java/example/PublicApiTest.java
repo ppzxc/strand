@@ -1,18 +1,19 @@
 package example;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@org.jspecify.annotations.NullMarked
+@NullMarked
 class PublicApiTest {
     @Test
     void applicationCanConfigureBothScopes() {
-        ConnectionLimits connection = ConnectionLimits.builder()
+        final ConnectionLimits connection = ConnectionLimits.builder()
                 .outgoingRequests(1, 100)
                 .incomingRequests(1, 100)
                 .responseBytes(100)
@@ -21,7 +22,7 @@ class PublicApiTest {
                 .preparationBytes(100)
                 .progressBytes(100, 100, 100, 100, 100, 100)
                 .build();
-        OwnerLimits owner = OwnerLimits.builder()
+        final OwnerLimits owner = OwnerLimits.builder()
                 .preparingConnections(1)
                 .totalConnections(1)
                 .preparationTasks(1, 1, 1)
@@ -33,11 +34,14 @@ class PublicApiTest {
                 .preparationBytes(100)
                 .progressBytes(100, 100, 100, 100, 100, 100)
                 .build();
-        ResourceLimits limits = ResourceLimits.builder()
+        final ResourceLimits limits = ResourceLimits.builder()
                 .perConnection(connection)
                 .perOwner(owner)
                 .build();
-        assertEquals(1, limits.perOwner().get(Resource.TOTAL_CONNECTIONS));
-        assertEquals(100, limits.perConnection().get(Resource.FRAME_ASSEMBLY_BYTES));
+        assertThat(new long[] {
+                    limits.perOwner().get(Resource.TOTAL_CONNECTIONS),
+                    limits.perConnection().get(Resource.FRAME_ASSEMBLY_BYTES)
+                })
+                .containsExactly(1, 100);
     }
 }

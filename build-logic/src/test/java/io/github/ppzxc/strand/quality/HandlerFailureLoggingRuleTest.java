@@ -1,52 +1,73 @@
 package io.github.ppzxc.strand.quality;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
 import net.sourceforge.pmd.lang.document.FileId;
 import net.sourceforge.pmd.reporting.Report;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class HandlerFailureLoggingRuleTest {
+    private static final String LOG_FORMAT_RULE = "LOG-001";
+
+    private static final String THROWABLE_RULE = "LOG-002";
+
     @Test
     void approvedSanitizedHandlerLogPasses() {
-        String source = handler(
+        final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \")\", sanitizedFailure(failure));");
-        assertEquals(0, violations(source, "LOG-001"));
-        assertEquals(0, violations(source, "LOG-002"));
+        assertThat(new long[] {violations(source, LOG_FORMAT_RULE), violations(source, THROWABLE_RULE)})
+                .containsExactly(0, 0);
     }
 
     @Test
     void addressAndOriginalThrowableInHandlerLogFail() {
-        String source = handler(
+        final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \", remote=\" + p.remoteAddress + \")\", failure);");
-        assertEquals(1, violations(source, "LOG-001"));
-        assertEquals(1, violations(source, "LOG-002"));
+        assertThat(new long[] {violations(source, LOG_FORMAT_RULE), violations(source, THROWABLE_RULE)})
+                .containsExactly(1, 1);
     }
 
     @Test
     void requestPayloadInHandlerLogFails() {
-        String source = handler(
+        final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \", payload=\" + request.payload() + \")\", sanitizedFailure(failure));");
-        assertEquals(1, violations(source, "LOG-001"));
+        assertThat(violations(source, LOG_FORMAT_RULE)).isEqualTo(1);
     }
 
     @Test
     void exceptionMessageAppendedToOtherwiseApprovedLogFails() {
-        String source = handler(
+        final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \")\" + \" \" + failure.getMessage(), sanitizedFailure(failure));");
-        assertEquals(1, violations(source, "LOG-001"));
+        assertThat(violations(source, LOG_FORMAT_RULE)).isEqualTo(1);
     }
 
     @Test
     void requestSerializationAppendedToOtherwiseApprovedLogFails() {
-        String source = handler(
+        final String source = handler(
                 "LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \")\" + \" \" + request.toString(), sanitizedFailure(failure));");
-        assertEquals(1, violations(source, "LOG-001"));
+        assertThat(violations(source, LOG_FORMAT_RULE)).isEqualTo(1);
     }
 
-    private static String handler(String loggingCall) {
+    @Test
+    void unqualifiedLogCallDoesNotBreakHandlerAnalysis() {
+        final String source = handler(
+                "log(\"unrelated\"); LOGGER.log(Level.WARNING, \"받은 요청 핸들러가 예외를 던졌다(type=\" + request.type() + \")\", sanitizedFailure(failure));");
+
+        final Report report = report(source);
+
+        assertThat(new int[] {
+                    report.getProcessingErrors().size(),
+                    report.getConfigurationErrors().size(),
+                    report.getViolations().size()
+                })
+                .containsExactly(0, 0, 0);
+    }
+
+    private static String handler(final String loggingCall) {
         return "class ConnectionEngine {\n"
                 + " void diagnoseHandlerFailure(Request request, Throwable failure, Params p) {\n"
                 + "  " + loggingCall + "\n"
@@ -54,16 +75,15 @@ class HandlerFailureLoggingRuleTest {
                 + "}\n";
     }
 
-    private static long violations(String source, String ruleName) {
+    private static long violations(final String source, final String ruleName) {
         return report(source).getViolations().stream()
                 .filter(violation -> violation.getRule().getName().equals(ruleName))
                 .count();
     }
 
-    private static Report report(String source) {
-        PMDConfiguration configuration = new PMDConfiguration();
-        try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
-            pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("handler-logging-ruleset.xml"));
+    private static Report report(final String source) {
+        try (PmdAnalysis pmd = PmdAnalysis.create(new PMDConfiguration())) {
+            PmdRuleSetFiles.add(pmd, "handler-logging-ruleset.xml");
             pmd.files().addSourceFile(FileId.fromPathLikeString("ConnectionEngine.java"), source);
             return pmd.performAnalysisAndCollectReport();
         }

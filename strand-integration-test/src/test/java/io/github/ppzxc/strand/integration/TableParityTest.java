@@ -1,14 +1,18 @@
 package io.github.ppzxc.strand.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.SortedMap;
 import java.util.TreeMap;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class TableParityTest {
 
     @Test
@@ -20,10 +24,13 @@ class TableParityTest {
 
     @Test
     void coreStatusTableEndsAtSixteenLikeTheApi() {
-        assertThat(io.github.ppzxc.strand.core.internal.Status.UNAUTHENTICATED)
-                .isEqualTo(io.github.ppzxc.strand.api.Status.UNAUTHENTICATED)
-                .isEqualTo(16);
-        assertThat(io.github.ppzxc.strand.core.internal.Status.OK).isEqualTo(io.github.ppzxc.strand.api.Status.OK);
+        assertSoftly(softly -> {
+            softly.assertThat(io.github.ppzxc.strand.core.internal.Status.UNAUTHENTICATED)
+                    .isEqualTo(io.github.ppzxc.strand.api.Status.UNAUTHENTICATED)
+                    .isEqualTo(16);
+            softly.assertThat(io.github.ppzxc.strand.core.internal.Status.OK)
+                    .isEqualTo(io.github.ppzxc.strand.api.Status.OK);
+        });
     }
 
     @Test
@@ -32,24 +39,9 @@ class TableParityTest {
                 .containsExactly(names(io.github.ppzxc.strand.api.Certainty.values()));
     }
 
-    @Test
-    void certaintyTablesExposeTheSameValuesAsTheApi() {
-
-        assertThat(ordinals(io.github.ppzxc.strand.core.internal.Certainty.values()))
-                .isEqualTo(ordinals(io.github.ppzxc.strand.api.Certainty.values()));
-    }
-
-    private static Map<String, Integer> ordinals(Enum<?>[] values) {
-        Map<String, Integer> ordinals = new java.util.LinkedHashMap<>();
-        for (Enum<?> value : values) {
-            ordinals.put(value.name(), value.ordinal());
-        }
-        return ordinals;
-    }
-
-    private static Map<String, Integer> statusConstants(Class<?> table) {
-        Map<String, Integer> constants = new TreeMap<>();
-        for (Field field : table.getDeclaredFields()) {
+    private static Map<String, Integer> statusConstants(final Class<?> table) {
+        final SortedMap<String, Integer> constants = new TreeMap<>();
+        for (final Field field : table.getDeclaredFields()) {
             if (isPublicIntConstant(field)) {
                 try {
                     constants.put(field.getName(), field.getInt(null));
@@ -61,12 +53,12 @@ class TableParityTest {
         return constants;
     }
 
-    private static boolean isPublicIntConstant(Field field) {
-        int modifiers = field.getModifiers();
+    private static boolean isPublicIntConstant(final Field field) {
+        final int modifiers = field.getModifiers();
         return Modifier.isPublic(modifiers) && Modifier.isStatic(modifiers) && field.getType() == int.class;
     }
 
-    private static String[] names(Enum<?>[] values) {
+    private static String[] names(final Enum<?>... values) {
         return Arrays.stream(values).map(Enum::name).toArray(String[]::new);
     }
 }

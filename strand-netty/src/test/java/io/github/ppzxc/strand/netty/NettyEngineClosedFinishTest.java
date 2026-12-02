@@ -3,55 +3,36 @@ package io.github.ppzxc.strand.netty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
+import java.io.IOException;
 import java.time.Duration;
-import org.junit.jupiter.api.AfterEach;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-class NettyEngineClosedFinishTest {
-    private static final long LIMIT_MS = 5000;
-    private static final long ACK_TIMEOUT_MS = 1000;
-    private static final long IDLE_INTERVAL_MS = 3000;
-    private static final long UNRESPONSIVE_ERROR_CODE = 6;
-    private static final long PLENTY = 1_000_000;
-
-    private NettyEngineRig rig;
-
-    @AfterEach
-    void tearDown() {
-        if (rig != null) {
-            rig.close();
-        }
-    }
-
-    private static NettyEngineRig.Tuning tuning() {
-        return new NettyEngineRig.Tuning()
-                .config(config -> config.ackTimeoutMs(ACK_TIMEOUT_MS).idleIntervalMs(IDLE_INTERVAL_MS));
-    }
-
-    private CloseNotice ended() throws Exception {
-        return rig.fixture.result(rig.connection.closed());
-    }
-
-    private void closeAndAwaitClosed() throws Exception {
-        rig.connection.close();
-        NettyRig.awaitTrue(rig.peer::ended);
-    }
-
+@NullMarked
+class NettyEngineClosedFinishTest extends NettyEngineClosedFinishWork2 {
     @Test
-    void afterClosedTheConnectionEndsAtTheDefaultLimitEvenIfThePeerNeverHangsUp() throws Exception {
+    void afterClosedTheConnectionEndsAtTheDefaultLimitEvenIfThePeerNeverHangsUp()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.client(tuning());
         closeAndAwaitClosed();
-        assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.closed()).isFalse();
 
         rig.tick(LIMIT_MS - 1);
-        assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.closed()).isFalse();
 
         rig.tick(1);
-        assertThat(ended().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertThat(ended().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertAll();
     }
 
     @Test
-    void theLimitCountsFromTheMomentClosedWasProducedAndNotFromWhenTheEngineStarted() throws Exception {
+    void theLimitCountsFromTheMomentClosedWasProducedAndNotFromWhenTheEngineStarted()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
         rig = NettyEngineRig.client(tuning());
         rig.tick(LIMIT_MS * 2);
         closeAndAwaitClosed();
@@ -63,7 +44,8 @@ class NettyEngineClosedFinishTest {
     }
 
     @Test
-    void theLimitFollowsTheConfiguredCloseFinishDeadline() throws Exception {
+    void theLimitFollowsTheConfiguredCloseFinishDeadline()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
         rig = NettyEngineRig.client(tuning().closeFinish(Duration.ofMillis(200)));
         closeAndAwaitClosed();
         rig.tick(199);
@@ -74,76 +56,96 @@ class NettyEngineClosedFinishTest {
     }
 
     @Test
-    void ifTheWriteStaysBlockedAfterAnErrorCloseTheSameLimitEndsTheConnection() throws Exception {
+    void ifTheWriteStaysBlockedAfterAnErrorCloseTheSameLimitEndsTheConnection()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.client(tuning());
-        rig.channel.capacity(0);
+        rig.writeCapacity(0);
         rig.tick(IDLE_INTERVAL_MS);
         rig.tick(ACK_TIMEOUT_MS + 1);
-        assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.closed()).isFalse();
 
         rig.tick(LIMIT_MS - 1);
-        assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.closed()).isFalse();
 
         rig.tick(1);
-        CloseNotice notice = ended();
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
+        final CloseNotice notice = ended();
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
+        softly.assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_CODE);
+        softly.assertAll();
     }
 
     @Test
-    void ifThePeersCloseIsRepliedToWhileTheWriteIsBlockedTheSameLimitEndsTheConnection() throws Exception {
+    void ifThePeersCloseIsRepliedToWhileTheWriteIsBlockedTheSameLimitEndsTheConnection()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.client(tuning());
-        rig.channel.capacity(0);
-        rig.inject(rig.peer.runDetached(endpoint -> endpoint.close(0)));
-        assertThat(rig.closed()).isFalse();
+        rig.writeCapacity(0);
+        rig.peerClose(0);
+        softly.assertThat(rig.closed()).isFalse();
 
         rig.tick(LIMIT_MS - 1);
-        assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.closed()).isFalse();
 
         rig.tick(1);
-        CloseNotice notice = ended();
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
+        final CloseNotice notice = ended();
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
+        softly.assertAll();
     }
 
     @Test
-    void aVeryLargeLimitDoesNotOverflowAndTheConnectionStaysUntilThePeerHangsUp() throws Exception {
-        NettyEngineRig.Tuning tuning = tuning();
+    void aVeryLargeLimitDoesNotOverflowAndTheConnectionStaysUntilThePeerHangsUp()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final NettyEngineRig.Tuning tuning = tuning();
         tuning.closeFinishNanos = Long.MAX_VALUE;
         rig = NettyEngineRig.client(tuning);
         closeAndAwaitClosed();
 
         rig.tick(LIMIT_MS * 10);
-        assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.closed()).isFalse();
 
         rig.peerHangsUp();
-        assertThat(ended().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertThat(ended().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertAll();
     }
 
     @Test
-    void ifThePeerHangsUpBeforeTheLimitTheConnectionEndsAtOnce() throws Exception {
+    void ifThePeerHangsUpBeforeTheLimitTheConnectionEndsAtOnce()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.client(tuning());
         closeAndAwaitClosed();
-        assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.closed()).isFalse();
 
         rig.peerHangsUp();
 
-        assertThat(ended().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertThat(ended().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertAll();
     }
 
     @Test
-    void aBlockedWriteThatClearsBeforeTheLimitStillLetsTheConnectionEndOnThePeersHangUp() throws Exception {
+    void aBlockedWriteThatClearsBeforeTheLimitStillLetsTheConnectionEndOnThePeersHangUp()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
         rig = NettyEngineRig.client(tuning());
-        rig.channel.capacity(0);
+        rig.writeCapacity(0);
         rig.tick(IDLE_INTERVAL_MS);
         rig.tick(ACK_TIMEOUT_MS + 1);
-        assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.closed()).isFalse();
 
-        rig.channel.addCapacity(PLENTY);
+        rig.addWriteCapacity(PLENTY);
         rig.peerHangsUp();
 
-        CloseNotice notice = ended();
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_ERROR_CODE);
+        final CloseNotice notice = ended();
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
+        softly.assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_CODE);
+        softly.assertAll();
     }
 }

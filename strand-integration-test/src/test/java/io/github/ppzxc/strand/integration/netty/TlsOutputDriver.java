@@ -1,44 +1,53 @@
 package io.github.ppzxc.strand.integration.netty;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.UnpooledByteBufAllocator;
+import io.netty.channel.ChannelFutureListener;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Deque;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLException;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
+@SuppressWarnings("PMD.LawOfDemeter")
+@PolicyException(
+        rule = "PMD.LawOfDemeter",
+        reason = "This test driver calls JDK SSLEngine and Netty buffer APIs to reserve and wrap TLS output.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class TlsOutputDriver {
     private final BoundaryChannel channel;
     private final Endpoint endpoint;
     private final SSLEngine engine;
-    private final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
-    private final List<ByteBuf> allocated = new ArrayList<>();
-    private final Deque<ByteBuf> ciphertext = new ArrayDeque<>();
-    private final List<Integer> plaintextReports = new ArrayList<>();
-    private final List<Integer> ciphertextWrites = new ArrayList<>();
+    private final Deque<ByteBuf> ciphertext;
+    private final TlsOutputBook book;
     private final int packetSize;
     private final int reservationLimit;
-    private ByteBuffer plaintext;
+    private @Nullable ByteBuffer plaintext;
     private long plaintextId = -1;
-    private int zeroCiphertextWrites;
-    private int partialCiphertextWrites;
-    private int budgetBlocks;
+    private boolean plaintextDropped;
     private boolean retryScheduled;
     private boolean closeAfterFlush;
 
-    TlsOutputDriver(BoundaryChannel channel, Endpoint endpoint, SSLEngine engine, int reservedPackets) {
+    TlsOutputDriver(
+            final BoundaryChannel channel,
+            final Endpoint endpoint,
+            final SSLEngine engine,
+            final int reservedPackets,
+            final Deque<ByteBuf> ciphertext,
+            final TlsOutputBook book) {
         this.channel = channel;
         this.endpoint = endpoint;
         this.engine = engine;
+        this.ciphertext = ciphertext;
+        this.book = book;
         this.packetSize = engine.getSession().getPacketBufferSize();
         this.reservationLimit = packetSize * reservedPackets;
         channel.closeFuture().addListener(future -> {
@@ -47,55 +56,14 @@ final class TlsOutputDriver {
         });
     }
 
-    static SSLEngine handshakeClient(SSLContext context, BoundaryChannel channel, String protocol) throws Exception {
-        SSLEngine engine = context.createSSLEngine("localhost", 0);
-        engine.setUseClientMode(true);
-        engine.setEnabledProtocols(new String[] {protocol});
-        engine.beginHandshake();
-        ByteBuffer incoming = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
-        ByteBuffer outgoing = ByteBuffer.allocate(engine.getSession().getPacketBufferSize() * 2);
-        ByteBuffer application = ByteBuffer.allocate(engine.getSession().getApplicationBufferSize() * 2);
-        ByteBuffer empty = ByteBuffer.allocate(0);
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-
-        while (engine.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
-            if (System.nanoTime() > deadline) throw new IllegalStateException("TLS handshake timed out");
-            switch (engine.getHandshakeStatus()) {
-                case NEED_TASK:
-                    Runnable task;
-                    while ((task = engine.getDelegatedTask()) != null) task.run();
-                    break;
-                case NEED_WRAP:
-                    outgoing.clear();
-                    engine.wrap(empty, outgoing);
-                    outgoing.flip();
-                    while (outgoing.hasRemaining()) {
-                        if (channel.writeAttempt(outgoing) == 0) Thread.yield();
-                    }
-                    break;
-                case NEED_UNWRAP:
-                    int n = channel.readAttempt(incoming);
-                    if (n < 0) throw new IllegalStateException("peer closed during handshake");
-                    incoming.flip();
-                    engine.unwrap(incoming, application);
-                    incoming.compact();
-                    if (n == 0) Thread.yield();
-                    break;
-                default:
-                    throw new IllegalStateException(engine.getHandshakeStatus().toString());
-            }
-        }
-        return engine;
-    }
-
-    void command(Runnable command) {
+    void command(final Runnable command) {
         channel.eventLoop().execute(() -> {
             command.run();
             pump();
         });
     }
 
-    void enqueue(Runnable command) {
+    void enqueue(final Runnable command) {
         channel.eventLoop().execute(command);
     }
 
@@ -104,61 +72,78 @@ final class TlsOutputDriver {
     }
 
     void pump() {
-        if (!channel.isOpen()) return;
+        if (!channel.isOpen()) {
+            return;
+        }
         try {
-            while (true) {
-                flushCiphertext();
-                EndpointOutput output = endpoint.nextOutput();
-                if (output == null) {
-                    plaintext = null;
-                    break;
-                }
-                if (reserved() + packetSize > reservationLimit) {
-
-                    endpoint.outputProgress(output.id(), 0);
-                    plaintextReports.add(0);
-                    budgetBlocks++;
-                    break;
-                }
-                if (output.id() != plaintextId) {
-                    plaintext = ByteBuffer.wrap(output.bytes());
-                    plaintextId = output.id();
-                }
-                ByteBuf reservation = allocator.directBuffer(packetSize);
-                allocated.add(reservation);
-                SSLEngineResult result = engine.wrap(plaintext, reservation.nioBuffer(0, packetSize));
-                if (result.getStatus() != SSLEngineResult.Status.OK) {
-                    throw new SSLException("unexpected wrap result " + result);
-                }
-                reservation.writerIndex(result.bytesProduced());
-                if (result.bytesProduced() > 0) {
-                    ciphertext.addLast(reservation);
-                } else {
-                    reservation.release();
-                }
-                endpoint.outputProgress(plaintextId, result.bytesConsumed());
-                plaintextReports.add(result.bytesConsumed());
+            boolean keepGoing = pumpOne();
+            while (keepGoing) {
+                keepGoing = pumpOne();
             }
             if (!ciphertext.isEmpty() || endpoint.nextOutput() != null) {
                 scheduleRetry();
             } else if (closeAfterFlush) {
-                channel.close();
+                channel.close().addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
             }
         } catch (IOException failure) {
-            channel.close();
+            channel.close().addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
         }
+    }
+
+    private boolean pumpOne() throws IOException {
+        flushCiphertext();
+        final EndpointOutput output = endpoint.nextOutput();
+        final boolean keepGoing;
+        if (output == null) {
+            plaintextDropped = true;
+            keepGoing = false;
+        } else if (ciphertext.size() * packetSize + packetSize > reservationLimit) {
+            endpoint.outputProgress(output.id(), 0);
+            book.notePlain(0);
+            book.noteBudgetBlock();
+            keepGoing = false;
+        } else {
+            if (output.id() != plaintextId) {
+                plaintext = ByteBuffer.wrap(output.bytes());
+                plaintextId = output.id();
+                plaintextDropped = false;
+            }
+            final ByteBuf reservation = book.allocate(packetSize);
+            final SSLEngineResult result = engine.wrap(plainBytes(), reservation.nioBuffer(0, packetSize));
+            if (result.getStatus() != SSLEngineResult.Status.OK) {
+                throw new SSLException("unexpected wrap result " + result);
+            }
+            reservation.writerIndex(result.bytesProduced());
+            if (result.bytesProduced() > 0) {
+                ciphertext.addLast(reservation);
+            } else {
+                reservation.release();
+            }
+            endpoint.outputProgress(plaintextId, result.bytesConsumed());
+            book.notePlain(result.bytesConsumed());
+            keepGoing = true;
+        }
+        return keepGoing;
+    }
+
+    private @Nullable ByteBuffer plainBytes() {
+        if (!plaintextDropped) {
+            return plaintext;
+        }
+        return null;
     }
 
     private void flushCiphertext() throws IOException {
         while (!ciphertext.isEmpty()) {
-            ByteBuf head = ciphertext.peekFirst();
-            int count = channel.writeAttempt(head.nioBuffer());
-            ciphertextWrites.add(count);
+            final ByteBuf head = ciphertext.peekFirst();
+            final int count = channel.writeAttempt(head.nioBuffer());
+            book.noteCipher(count);
             if (count == 0) {
-                zeroCiphertextWrites++;
                 return;
             }
-            if (count < head.readableBytes()) partialCiphertextWrites++;
+            if (count < head.readableBytes()) {
+                book.notePartial();
+            }
             head.skipBytes(count);
             if (!head.isReadable()) {
                 ciphertext.removeFirst();
@@ -167,12 +152,10 @@ final class TlsOutputDriver {
         }
     }
 
-    private int reserved() {
-        return ciphertext.size() * packetSize;
-    }
-
     private void scheduleRetry() {
-        if (retryScheduled) return;
+        if (retryScheduled) {
+            return;
+        }
         retryScheduled = true;
         channel.eventLoop()
                 .schedule(
@@ -181,73 +164,34 @@ final class TlsOutputDriver {
                             pump();
                         },
                         1,
-                        TimeUnit.MILLISECONDS);
+                        TimeUnit.MILLISECONDS)
+                .addListener(future -> {
+                    if (!future.isSuccess()) {
+                        channel.pipeline().fireExceptionCaught(future.cause());
+                    }
+                });
     }
 
     void closeGracefully() {
         channel.eventLoop().execute(() -> {
             try {
                 engine.closeOutbound();
-                ByteBuf notify = allocator.directBuffer(packetSize);
-                allocated.add(notify);
-                SSLEngineResult result = engine.wrap(ByteBuffer.allocate(0), notify.nioBuffer(0, packetSize));
+                final ByteBuf notify = book.allocate(packetSize);
+                final SSLEngineResult result = engine.wrap(ByteBuffer.allocate(0), notify.nioBuffer(0, packetSize));
                 notify.writerIndex(result.bytesProduced());
                 ciphertext.addLast(notify);
                 closeAfterFlush = true;
                 pump();
             } catch (SSLException failure) {
-                channel.close();
+                channel.close().addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
             }
         });
     }
 
     private void releaseAll() {
-        for (ByteBuf buffer : ciphertext) buffer.release();
-        ciphertext.clear();
-    }
-
-    boolean tlsOutboundOpen() {
-        return !engine.isOutboundDone();
-    }
-
-    boolean tlsOutboundDone() {
-        return engine.isOutboundDone();
-    }
-
-    int queuedCiphertextBytes() {
-        int bytes = 0;
-        for (ByteBuf buffer : ciphertext) bytes += buffer.readableBytes();
-        return bytes;
-    }
-
-    List<Integer> plaintextReports() {
-        return new ArrayList<>(plaintextReports);
-    }
-
-    List<Integer> ciphertextWrites() {
-        return new ArrayList<>(ciphertextWrites);
-    }
-
-    boolean hasPendingOutput() {
-        return endpoint.nextOutput() != null;
-    }
-
-    int zeroCiphertextWrites() {
-        return zeroCiphertextWrites;
-    }
-
-    int partialCiphertextWrites() {
-        return partialCiphertextWrites;
-    }
-
-    int budgetBlocks() {
-        return budgetBlocks;
-    }
-
-    boolean allReleased() {
-        for (ByteBuf buffer : allocated) {
-            if (buffer.refCnt() != 0) return false;
+        for (final ByteBuf buffer : ciphertext) {
+            buffer.release();
         }
-        return allocator.metric().usedDirectMemory() == 0;
+        ciphertext.clear();
     }
 }

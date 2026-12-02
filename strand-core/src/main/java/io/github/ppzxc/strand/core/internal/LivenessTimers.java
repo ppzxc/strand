@@ -5,11 +5,17 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.OptionalLong;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-final class LivenessTimers {
+@NullMarked
+final class LivenessTimers extends LivenessClock {
 
     static final long NO_WAIT = 0;
+
+    static final int PING_PAYLOAD_SIZE = 8;
+
+    static final byte[] NO_PING = new byte[0];
 
     enum Kind {
         HELLO,
@@ -25,95 +31,70 @@ final class LivenessTimers {
         UNRESPONSIVE
     }
 
-    private static final int PING_PAYLOAD_SIZE = 8;
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "Timer waits are connection-owned ordered state on Endpoint's serialized command stream.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    private final Map<Long, PendingWait> waits = new LinkedHashMap<>();
 
-    private static final class Wait {
+    private long lastId = NO_WAIT;
+
+    private static final class PendingWait {
         final Kind kind;
+
         final byte @Nullable [] payload;
+
         boolean started;
         long deadline;
 
-        Wait(Kind kind, byte @Nullable [] payload) {
+        boolean matches(final Kind expectedKind, final byte @Nullable [] expectedPayload) {
+            return kind == expectedKind && Arrays.equals(payload, expectedPayload);
+        }
+
+        @SuppressWarnings("PMD.ArrayIsStoredDirectly")
+        @PolicyException(
+                rule = "PMD.ArrayIsStoredDirectly",
+                reason = "The timer retains Endpoint.ping()'s owned copy only to match its acknowledgement.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        PendingWait(final Kind kind, final byte @Nullable [] payload) {
             this.kind = kind;
             this.payload = payload;
         }
     }
 
-    private final long ackTimeoutMs;
-    private final long authTimeoutMs;
-
-    private final long idleIntervalMs;
-
-    private final Map<Long, Wait> waits = new LinkedHashMap<>();
-
-    private int pingCount;
-
-    private long lastId = NO_WAIT;
-
-    private @Nullable Long authDeadline;
-
-    private long unsentIdleId = NO_WAIT;
-
-    private long unsentSince;
-
-    private boolean ended;
-    private long lastReceivedAt;
-    private long idlePingCount;
-
-    LivenessTimers(long ackTimeoutMs, long authTimeoutMs, long idleIntervalMs) {
-        this.ackTimeoutMs = ackTimeoutMs;
-        this.authTimeoutMs = authTimeoutMs;
-        this.idleIntervalMs = idleIntervalMs;
+    LivenessTimers(final long ackTimeoutMs, final long authTimeoutMs, final long idleIntervalMs) {
+        super(ackTimeoutMs, authTimeoutMs, idleIntervalMs);
     }
 
-    void authWaitStarted(long now) {
-        authDeadline = now + authTimeoutMs;
-    }
-
-    void authWaitEnded() {
-        authDeadline = null;
-    }
-
-    void frameReceived(long now) {
-        lastReceivedAt = now;
-    }
-
-    long await(Kind kind, byte @Nullable [] payload) {
-        long id = ++lastId;
-        waits.put(id, new Wait(kind, payload));
+    long await(final Kind kind, final byte @Nullable [] payload) {
+        lastId++;
+        final long waitId = lastId;
+        waits.put(waitId, new PendingWait(kind, payload));
         if (kind == Kind.PING) {
             pingCount++;
         }
-        return id;
+        return waitId;
     }
 
-    void idlePingQueued(long id, long now) {
-        unsentIdleId = id;
-        unsentSince = now;
-    }
-
-    void outputProgressed(long now) {
-        if (unsentIdleId != NO_WAIT) {
-            unsentSince = now;
-        }
-    }
-
-    void started(long id, long now) {
-        if (id == unsentIdleId) {
+    void started(final long waitId, final long now) {
+        if (waitId == unsentIdleId) {
             unsentIdleId = NO_WAIT;
         }
-        Wait wait = waits.get(id);
+        final PendingWait wait = waits.get(waitId);
         if (wait != null && !wait.started) {
             wait.started = true;
             wait.deadline = now + ackTimeoutMs;
         }
     }
 
-    void ackReceived(Kind kind, byte @Nullable [] payload) {
-        for (Iterator<Map.Entry<Long, Wait>> it = waits.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<Long, Wait> entry = it.next();
-            Wait wait = entry.getValue();
-            if (wait.kind == kind && Arrays.equals(wait.payload, payload)) {
+    void ackReceived(final Kind kind, final byte @Nullable [] payload) {
+        for (final Iterator<Map.Entry<Long, PendingWait>> it = waits.entrySet().iterator(); it.hasNext(); ) {
+            final Map.Entry<Long, PendingWait> entry = it.next();
+            final PendingWait wait = entry.getValue();
+            if (wait.matches(kind, payload)) {
                 it.remove();
                 if (entry.getKey() == unsentIdleId) {
                     unsentIdleId = NO_WAIT;
@@ -126,72 +107,66 @@ final class LivenessTimers {
         }
     }
 
-    boolean hasPing() {
-        return pingCount > 0;
+    Expiry expiry(final long now) {
+        final Expiry expiry;
+        if (ended) {
+            expiry = Expiry.NONE;
+        } else if (authDeadlinePassed(now)) {
+            expiry = Expiry.UNAUTHENTICATED;
+        } else if (unackedPassed(now)) {
+            expiry = Expiry.UNRESPONSIVE;
+        } else {
+            expiry = Expiry.NONE;
+        }
+        return expiry;
     }
 
-    Expiry expiry(long now) {
-        if (ended) {
-            return Expiry.NONE;
-        }
-        if (authDeadline != null && now > authDeadline) {
-            return Expiry.UNAUTHENTICATED;
-        }
-        for (Wait wait : waits.values()) {
-            if (wait.started && now > wait.deadline) {
-                return Expiry.UNRESPONSIVE;
-            }
-        }
-        if (unsentIdleId != NO_WAIT && now > Deadlines.plus(unsentSince, ackTimeoutMs)) {
-            return Expiry.UNRESPONSIVE;
-        }
-        return Expiry.NONE;
-    }
-
-    OptionalLong nextAt(boolean mayIdlePing) {
-        if (ended) {
-            return OptionalLong.empty();
-        }
+    OptionalLong nextAt(final boolean mayIdlePing) {
         long earliest = Long.MAX_VALUE;
         boolean found = false;
-        if (authDeadline != null) {
-            earliest = Deadlines.after(authDeadline);
-            found = true;
-        }
-        for (Wait wait : waits.values()) {
-            if (wait.started) {
-                earliest = Math.min(earliest, Deadlines.after(wait.deadline));
+        if (!ended) {
+            if (authWaiting) {
+                earliest = Deadlines.after(authDeadlineAt);
                 found = true;
             }
-        }
-        if (unsentIdleId != NO_WAIT) {
-            earliest = Math.min(earliest, Deadlines.after(Deadlines.plus(unsentSince, ackTimeoutMs)));
-            found = true;
-        }
-        if (mayIdlePing && idleIntervalMs > 0 && !hasPing()) {
-            earliest = Math.min(earliest, Deadlines.plus(lastReceivedAt, idleIntervalMs));
-            found = true;
+            for (final PendingWait wait : waits.values()) {
+                if (wait.started) {
+                    earliest = Math.min(earliest, Deadlines.after(wait.deadline));
+                    found = true;
+                }
+            }
+            if (unsentIdleId != NO_WAIT) {
+                earliest = Math.min(earliest, Deadlines.after(Deadlines.plus(unsentSince, ackTimeoutMs)));
+                found = true;
+            }
+            if (includeIdle(mayIdlePing)) {
+                earliest = Math.min(earliest, Deadlines.plus(lastReceivedAt, idleIntervalMs));
+                found = true;
+            }
         }
         return found ? OptionalLong.of(earliest) : OptionalLong.empty();
     }
 
-    byte @Nullable [] idlePing(long now) {
-        if (ended || idleIntervalMs <= 0 || now - lastReceivedAt < idleIntervalMs || hasPing()) {
-            return null;
-        }
-        byte[] payload = new byte[PING_PAYLOAD_SIZE];
-        for (int i = PING_PAYLOAD_SIZE - 1; i >= 0; i--) {
-            payload[i] = (byte) (idlePingCount >>> (8 * (PING_PAYLOAD_SIZE - 1 - i)));
-        }
-        idlePingCount++;
-        return payload;
-    }
-
     void clear() {
         ended = true;
-        authDeadline = null;
+        authWaiting = false;
         unsentIdleId = NO_WAIT;
         waits.clear();
         pingCount = 0;
+    }
+
+    private boolean unackedPassed(final long now) {
+        boolean passed = unsentIdleId != NO_WAIT && now > Deadlines.plus(unsentSince, ackTimeoutMs);
+        for (final PendingWait wait : waits.values()) {
+            if (wait.started && now > wait.deadline) {
+                passed = true;
+                break;
+            }
+        }
+        return passed;
+    }
+
+    private boolean includeIdle(final boolean mayIdlePing) {
+        return mayIdlePing && idleIntervalMs > 0 && !hasPing();
     }
 }

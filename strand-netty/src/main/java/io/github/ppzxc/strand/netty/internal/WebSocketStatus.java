@@ -1,8 +1,12 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.CloseReason;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
+import org.jspecify.annotations.NullMarked;
 
+/// Maps WebSocket close statuses to Strand outcomes.
+@NullMarked
 public final class WebSocketStatus {
     public static final int NONE = -1;
 
@@ -13,24 +17,23 @@ public final class WebSocketStatus {
 
     private WebSocketStatus() {}
 
-    public static int of(CloseReason reason) {
-        switch (reason.kind()) {
-            case CLOSE:
-                return NORMAL;
-            case ERROR_CLOSE:
-                return ofError(reason.errorCode());
-            default:
-                return NONE;
-        }
+    @SuppressWarnings("PMD.ShortMethodName")
+    @PolicyException(
+            rule = "PMD.ShortMethodName",
+            reason = "This static factory follows the established `of` naming convention for value creation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    public static int of(final CloseReason reason) {
+        return reason.kind() == CloseReason.Kind.CLOSE
+                ? NORMAL
+                : reason.kind() == CloseReason.Kind.ERROR_CLOSE ? ofError(reason.errorCode()) : NONE;
     }
 
-    private static int ofError(long errorCode) {
-        if (errorCode == ErrorCode.EXCESSIVE_USE || errorCode == ErrorCode.UNAUTHENTICATED) {
-            return POLICY_VIOLATION;
-        }
-        if (errorCode == ErrorCode.INTERNAL_ERROR || errorCode == ErrorCode.UNRESPONSIVE) {
-            return INTERNAL_ERROR;
-        }
-        return PROTOCOL_ERROR;
+    private static int ofError(final long errorCode) {
+        return errorCode == ErrorCode.EXCESSIVE_USE || errorCode == ErrorCode.UNAUTHENTICATED
+                ? POLICY_VIOLATION
+                : errorCode == ErrorCode.INTERNAL_ERROR || errorCode == ErrorCode.UNRESPONSIVE
+                        ? INTERNAL_ERROR
+                        : PROTOCOL_ERROR;
     }
 }

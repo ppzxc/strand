@@ -1,7 +1,12 @@
 package io.github.ppzxc.strand.nio.internal;
 
+import org.jspecify.annotations.NullMarked;
+
+/** Represents input bytes or end-of-input from a passage. */
+@NullMarked
 public final class Inbound {
 
+    /** Identifies the kind of input represented by an inbound value. */
     public enum Kind {
         NONE,
 
@@ -14,43 +19,47 @@ public final class Inbound {
         END
     }
 
-    private static final Inbound NONE = new Inbound(Kind.NONE, new byte[0]);
-    private static final Inbound END = new Inbound(Kind.END, new byte[0]);
-    private static final Inbound UNSUPPORTED = new Inbound(Kind.UNSUPPORTED, new byte[0]);
+    private static final Inbound EMPTY_INBOUND = new Inbound(Kind.NONE, new byte[0]);
+    private static final Inbound END_INBOUND = new Inbound(Kind.END, new byte[0]);
+    private static final Inbound UNSUPPORTED_ITEM = new Inbound(Kind.UNSUPPORTED, new byte[0]);
 
-    private final Kind kind;
-    private final byte[] data;
+    private final Kind inboundKind;
+    private final byte[] inboundData;
 
-    private Inbound(Kind kind, byte[] data) {
-        this.kind = kind;
-        this.data = data;
+    private Inbound(final Kind kind, final byte[] data) {
+        this.inboundKind = kind;
+        this.inboundData = data;
     }
 
     public static Inbound none() {
-        return NONE;
+        return EMPTY_INBOUND;
     }
 
     public static Inbound end() {
-        return END;
+        return END_INBOUND;
     }
 
-    public static Inbound bytes(byte[] bytes) {
+    public static Inbound bytes(final byte[] bytes) {
+        return new Inbound(Kind.BYTES, bytes.clone());
+    }
+
+    static Inbound bytesOwned(final byte[] bytes) {
         return new Inbound(Kind.BYTES, bytes);
     }
 
-    public static Inbound unit(byte[] bytes) {
-        return new Inbound(Kind.UNIT, bytes);
+    public static Inbound unit(final byte[] bytes) {
+        return new Inbound(Kind.UNIT, bytes.clone());
     }
 
     public static Inbound unsupported() {
-        return UNSUPPORTED;
+        return UNSUPPORTED_ITEM;
     }
 
     public Kind kind() {
-        return kind;
+        return inboundKind;
     }
 
     public byte[] data() {
-        return data;
+        return inboundData.clone();
     }
 }

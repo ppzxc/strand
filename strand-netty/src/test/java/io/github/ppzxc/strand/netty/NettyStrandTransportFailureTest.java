@@ -1,8 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
@@ -16,11 +15,25 @@ import java.net.Socket;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class NettyStrandTransportFailureTest {
-    private AppFixture fixture;
+    private static final Logger LOGGER = Logger.getLogger(NettyStrandTransportFailureTest.class.getName());
+    private @Nullable AppFixture fixture;
 
     @AfterEach
     void cleanUp() {
@@ -29,12 +42,13 @@ class NettyStrandTransportFailureTest {
         }
     }
 
-    private static Thread resettingPeer(ServerSocket server) {
-        Thread thread = new Thread(() -> {
+    private static Thread resettingPeer(final ServerSocket server) {
+        final Thread thread = new Thread(() -> {
             try (Socket socket = server.accept()) {
                 socket.getInputStream().read();
                 socket.setSoLinger(true, 0);
-            } catch (IOException ignored) {
+            } catch (IOException e) {
+                LOGGER.log(Level.FINE, "resetting peer socket closed", e);
             }
         });
         thread.setDaemon(true);
@@ -43,50 +57,59 @@ class NettyStrandTransportFailureTest {
     }
 
     @Test
-    void aPeerThatResetsTheConnectionDuringTheHelloIsAPreparationFailureAndTheSlotsComeBack() throws Exception {
+    void aPeerThatResetsTheConnectionDuringTheHelloIsAPreparationFailureAndTheSlotsComeBack()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
         fixture = AppFixture.plain();
-        NettyStrandClient client = fixture.clientBuilder().build();
+        final NettyStrandClient client = fixture.clientBuilder().build();
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             resettingPeer(server);
 
-            Future<NettyStrandConnection> connecting =
+            final Future<NettyStrandConnection> connecting =
                     client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()));
-            CompletableFuture<NettyStrandConnection> result = AppFixture.cf(connecting);
+            final CompletableFuture<NettyStrandConnection> result = AppFixture.completionOf(connecting);
 
             try {
                 result.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
                 throw new AssertionError("연결이 성공했다");
             } catch (ExecutionException e) {
-                assertThat(e.getCause()).isInstanceOf(PreparationFailedException.class);
-                PreparationFailure failure = ((PreparationFailedException) e.getCause()).failure();
-                assertThat(failure.stage()).isEqualTo(PreparationStage.HELLO);
-                assertThat(failure.cause()).isInstanceOf(IOException.class);
+                softly.assertThat(e.getCause()).isInstanceOfSatisfying(PreparationFailedException.class, cause -> {
+                    final PreparationFailure failure = cause.failure();
+                    softly.assertThat(failure.stage()).isEqualTo(PreparationStage.HELLO);
+                    softly.assertThat(failure.cause()).isInstanceOf(IOException.class);
+                });
             }
         }
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() != 0 && System.nanoTime() < deadline) {
             Thread.sleep(10);
         }
-        assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
-        assertThat(client.resourceUsage(Resource.PREPARING_CONNECTIONS).current())
+        softly.assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
                 .isZero();
+        softly.assertThat(client.resourceUsage(Resource.PREPARING_CONNECTIONS).current())
+                .isZero();
+        softly.assertAll();
     }
 
     @Test
     void anAdmissionThatCannotStartTheConnectionReturnsEveryReservation() {
-        fixture = AppFixture.plain();
-        OwnerBudgets owner = new OwnerBudgets(fixture.limits);
-        ConnectionBudgets budgets = owner.newConnection(fixture.limits);
-        ProgressSpace space = ProgressSpace.derive(8, 8, fixture.maxFrameSize, null);
+        final SoftAssertions softly = new SoftAssertions();
 
-        assertThat(ConnectionEngine.admit(budgets, space)).isNull();
-        assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isEqualTo(1);
-        assertThat(owner.usage(Resource.PREPARING_CONNECTIONS).current()).isEqualTo(1);
+        fixture = AppFixture.plain();
+        final OwnerBudgets owner = new OwnerBudgets(fixture.resourceLimits);
+        final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
+        final ProgressSpace space = ProgressSpace.derive(8, 8, fixture.maxFrameSize, null);
+
+        softly.assertThat(ConnectionEngine.admit(budgets, space)).isNull();
+        softly.assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isEqualTo(1);
+        softly.assertThat(owner.usage(Resource.PREPARING_CONNECTIONS).current()).isEqualTo(1);
         ConnectionEngine.cancelAdmission(budgets, space);
 
-        assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isZero();
-        assertThat(owner.usage(Resource.PREPARING_CONNECTIONS).current()).isZero();
-        assertThat(owner.usage(Resource.FRAME_ASSEMBLY_BYTES).current()).isZero();
-        assertThat(CloseNotice.disconnected(null).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        softly.assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isZero();
+        softly.assertThat(owner.usage(Resource.PREPARING_CONNECTIONS).current()).isZero();
+        softly.assertThat(owner.usage(Resource.FRAME_ASSEMBLY_BYTES).current()).isZero();
+        softly.assertThat(CloseNotice.disconnected(null).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        softly.assertAll();
     }
 }

@@ -1,79 +1,82 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
-import static org.assertj.core.api.Assertions.assertThat;
+import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.testing.TrackedResources;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@NullMarked
 class HandlerReadinessTest {
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    private final TrackedResources closeables = new TrackedResources();
 
     @AfterEach
-    void cleanUp() throws Exception {
-        for (int i = closeables.size() - 1; i >= 0; i--) {
-            closeables.get(i).close();
-        }
+    void cleanUp() throws IOException {
+        closeables.close();
     }
 
-    static java.util.stream.Stream<RigKind> kinds() {
+    static Stream<RigKind> kinds() {
         return RigKind.all();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
-    void requestBeforeHandlerIsPreparedIsHeldAndDeliveredOnceItIsActivated(RigKind kind) throws Exception {
-        Rig rig = kind.open();
-        closeables.add(rig);
-        CountDownLatch factoryEntered = new CountDownLatch(1);
-        CountDownLatch releaseFactory = new CountDownLatch(1);
-        closeables.add(releaseFactory::countDown);
-        AtomicInteger delivered = new AtomicInteger();
-        App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
+    void requestBeforeHandlerIsPreparedIsHeldAndDeliveredOnceItIsActivated(final RigKind kind)
+            throws InterruptedException {
+        final AppRig rig = closeables.track(kind.open());
+        final CountDownLatch factoryEntered = new CountDownLatch(1);
+        final CountDownLatch releaseFactory = new CountDownLatch(1);
+        closeables.track(releaseFactory::countDown);
+        final AtomicInteger delivered = new AtomicInteger();
+        final AppTypes.Server server = rig.server(new AppRig.ServerSetup().factory(connection -> {
             factoryEntered.countDown();
             releaseFactory.await();
-            return new App.Prepared(
+            return new AppTypes.Prepared(
                     in -> {
                         delivered.incrementAndGet();
                         in.respond(Status.OK, in.payload());
                     },
                     () -> {});
         }));
-        App.Client client = rig.client();
-        App.Lsn listener = Rig.get(server.listen());
-        App.Conn conn = Rig.get(client.connect(listener.address()));
-        assertThat(factoryEntered.await(Rig.WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
+        final AppTypes.Client client = rig.client();
+        final AppTypes.Listener listener = AppWait.get(server.listen());
+        final AppTypes.Connection conn = AppWait.get(client.connect(listener.address()));
+        awaitTrue(() -> factoryEntered.getCount() == 0);
+        final SoftAssertions softly = new SoftAssertions();
 
-        RequestHandle early = conn.request(request("early"), RequestOptions.noDeadline());
+        final RequestHandle early = conn.request(request("early"), RequestOptions.noDeadline());
         Thread.sleep(200);
 
-        assertThat(early.result().isDone()).isFalse();
-        assertThat(delivered).hasValue(0);
+        softly.assertThat(early.result().isDone()).isFalse();
+        softly.assertThat(delivered).hasValue(0);
 
         releaseFactory.countDown();
-        RequestResult result = rig.result(early.result());
-        assertThat(result.status()).isEqualTo(Status.OK);
-        assertThat(delivered).hasValue(1);
+        final RequestResult result = rig.result(early.result());
+        softly.assertThat(result.status()).isEqualTo(Status.OK);
+        softly.assertThat(delivered).hasValue(1);
 
-        RequestResult later = rig.result(
+        final RequestResult later = rig.result(
                 conn.request(request("late"), RequestOptions.noDeadline()).result());
-        assertThat(later.status()).isEqualTo(Status.OK);
-        assertThat(delivered).hasValue(2);
+        softly.assertThat(later.status()).isEqualTo(Status.OK);
+        softly.assertThat(delivered).hasValue(2);
+        softly.assertAll();
     }
 
-    private static Request request(String text) {
+    private static Request request(final String text) {
         return Request.of(TYPE, text.getBytes(StandardCharsets.UTF_8));
     }
 }

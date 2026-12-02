@@ -3,99 +3,117 @@ package io.github.ppzxc.strand.netty;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.internal.MessageWire;
 import io.github.ppzxc.strand.netty.internal.WebSocketWire;
 import io.github.ppzxc.strand.netty.internal.WireMessage;
 import io.github.ppzxc.strand.netty.internal.WireUpgradeException;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-class WebSocketWireTest {
-    private static final int MAX = 1024;
+@NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+class WebSocketWireTest extends WebSocketWireWork2 {
+    @Test
+    void aBinaryMessageOwnsItsPayloadAndReturnsCopies() {
+        binarySource[0] = 9;
+        binaryMessage.bytes()[1] = 8;
 
-    private static byte[] clientFrame(int opcode, boolean fin, byte[] payload) {
-        return RawWebSocket.encode(opcode, fin, payload, true);
-    }
-
-    private static RawWebSocket.Frame onlyFrame(byte[] wire) throws IOException {
-        return RawWebSocket.read(new ByteArrayInputStream(wire));
+        assertThat(binaryMessage.bytes()).containsExactly(1, 2, 3);
     }
 
     @Test
-    void aBinaryMessageBecomesAMessageAndOneIsSentAsOneFrame() throws Exception {
-        WebSocketWire wire = WebSocketWire.established(false, MAX);
+    void aBinaryMessageBecomesAMessageAndOneIsSentAsOneFrame() throws IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final WebSocketWire wire = WebSocketWire.established(false, MAX);
 
         wire.feed(clientFrame(RawWebSocket.BINARY, true, new byte[] {1, 2, 3}));
-        WireMessage message = wire.pollMessage();
+        final WireMessage message = wire.pollMessage();
         wire.sendMessage(new byte[] {9});
 
-        assertThat(message.kind()).isEqualTo(WireMessage.Kind.BINARY);
-        assertThat(message.bytes()).containsExactly(1, 2, 3);
-        assertThat(message.toString()).contains("BINARY");
-        assertThat(wire.wirePending()).isTrue();
-        RawWebSocket.Frame frame = onlyFrame(wire.pollWire());
-        assertThat(frame.opcode).isEqualTo(RawWebSocket.BINARY);
-        assertThat(frame.payload).containsExactly(9);
-        assertThat(wire.pollWire()).isNull();
-        assertThat(wire.hasMessages()).isFalse();
+        softly.assertThat(message.kind()).isEqualTo(WireMessage.Kind.BINARY);
+        softly.assertThat(message.bytes()).containsExactly(1, 2, 3);
+        softly.assertThat(message.toString()).contains("BINARY");
+        softly.assertThat(wire.wirePending()).isTrue();
+        final RawWebSocket.Frame frame = onlyFrame(wire.pollWire());
+        softly.assertThat(frame.opcode).isEqualTo(RawWebSocket.BINARY);
+        softly.assertThat(frame.fin).isTrue();
+        softly.assertThat(frame.payload).containsExactly(9);
+        softly.assertThat(wire.pollWire()).isEmpty();
+        softly.assertThat(wire.hasMessages()).isFalse();
         wire.release();
         wire.release();
+        softly.assertAll();
     }
 
     @Test
-    void aTextMessageAndAnOversizedFrameAreUnsupportedInput() throws Exception {
-        WebSocketWire text = WebSocketWire.established(false, MAX);
+    void aTextMessageAndAnOversizedFrameAreUnsupportedInput() throws IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final WebSocketWire text = WebSocketWire.established(false, MAX);
         text.feed(clientFrame(RawWebSocket.TEXT, true, new byte[] {'a'}));
-        WebSocketWire oversized = WebSocketWire.established(false, MAX);
+        final WebSocketWire oversized = WebSocketWire.established(false, MAX);
         oversized.feed(RawWebSocket.headerClaiming(RawWebSocket.BINARY, true, MAX + 1, true));
-        WebSocketWire unmasked = WebSocketWire.established(false, MAX);
+        final WebSocketWire unmasked = WebSocketWire.established(false, MAX);
         unmasked.feed(RawWebSocket.encode(RawWebSocket.BINARY, true, new byte[] {1}, false));
 
-        assertThat(text.pollMessage().kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
-        assertThat(oversized.pollMessage().kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
-        assertThat(unmasked.pollMessage().kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
+        softly.assertThat(text.pollMessage().kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
+        softly.assertThat(oversized.pollMessage().kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
+        softly.assertThat(unmasked.pollMessage().kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
         text.feed(clientFrame(RawWebSocket.BINARY, true, new byte[] {1}));
-        assertThat(text.pollMessage()).isNull();
-        assertThat(WireMessage.unsupported().toString()).isEqualTo("UNSUPPORTED");
+        softly.assertThat(text.pollMessage()).isNull();
+        softly.assertThat(WireMessage.unsupported().toString()).isEqualTo("UNSUPPORTED");
+        softly.assertAll();
     }
 
     @Test
-    void aPingIsAnsweredWithAPongAndNeverReachesTheEngine() throws Exception {
-        WebSocketWire wire = WebSocketWire.established(false, MAX);
+    void aPingIsAnsweredWithAPongAndNeverReachesTheEngine() throws IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final WebSocketWire wire = WebSocketWire.established(false, MAX);
 
         wire.feed(clientFrame(RawWebSocket.PING, true, new byte[] {5}));
         wire.feed(clientFrame(RawWebSocket.PONG, true, new byte[0]));
 
-        assertThat(wire.pollMessage()).isNull();
-        RawWebSocket.Frame pong = onlyFrame(wire.pollWire());
-        assertThat(pong.opcode).isEqualTo(RawWebSocket.PONG);
-        assertThat(pong.payload).containsExactly(5);
+        softly.assertThat(wire.pollMessage()).isNull();
+        final RawWebSocket.Frame pong = onlyFrame(wire.pollWire());
+        softly.assertThat(pong.opcode).isEqualTo(RawWebSocket.PONG);
+        softly.assertThat(pong.payload).containsExactly(5);
+        softly.assertAll();
     }
 
     @Test
-    void aPeerCloseIsEchoedWithItsCodeAndReportedOnce() throws Exception {
-        WebSocketWire wire = WebSocketWire.established(false, MAX);
+    void aPeerCloseIsEchoedWithItsCodeAndReportedOnce() throws IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final WebSocketWire wire = WebSocketWire.established(false, MAX);
 
         wire.feed(clientFrame(RawWebSocket.CLOSE, true, RawWebSocket.closePayload(1001)));
 
-        assertThat(wire.pollMessage().kind()).isEqualTo(WireMessage.Kind.PEER_CLOSED);
-        RawWebSocket.Frame echo = onlyFrame(wire.pollWire());
-        assertThat(echo.closeStatus()).isEqualTo(1001);
-        assertThat(echo.closeReason()).isEmpty();
-        assertThat(wire.closeSent()).isTrue();
+        softly.assertThat(wire.pollMessage().kind()).isEqualTo(WireMessage.Kind.PEER_CLOSED);
+        final RawWebSocket.Frame echo = onlyFrame(wire.pollWire());
+        softly.assertThat(echo.closeStatus()).isEqualTo(1001);
+        softly.assertThat(echo.closeReason()).isEmpty();
+        softly.assertThat(wire.closeSent()).isTrue();
         wire.sendClose(1000);
-        assertThat(wire.pollWire()).isNull();
-        assertThatThrownBy(() -> wire.sendMessage(new byte[] {1})).isInstanceOf(IOException.class);
-        WireMessage ignored = WireMessage.peerClosed();
-        assertThat(ignored.kind()).isEqualTo(WireMessage.Kind.PEER_CLOSED);
+        softly.assertThat(wire.pollWire()).isEmpty();
+        softly.assertThatThrownBy(() -> wire.sendMessage(new byte[] {1})).isInstanceOf(IOException.class);
+        final WireMessage ignored = WireMessage.peerClosed();
+        softly.assertThat(ignored.kind()).isEqualTo(WireMessage.Kind.PEER_CLOSED);
+        softly.assertAll();
     }
 
     @Test
-    void aCloseWithoutAStatusIsEchoedWithoutOne() throws Exception {
-        WebSocketWire wire = WebSocketWire.established(false, MAX);
+    void aCloseWithoutAStatusIsEchoedWithoutOne() throws IOException {
+        final WebSocketWire wire = WebSocketWire.established(false, MAX);
 
         wire.feed(clientFrame(RawWebSocket.CLOSE, true, new byte[0]));
 
@@ -103,40 +121,32 @@ class WebSocketWireTest {
     }
 
     @Test
-    void closeCanBeSentOnceAndNotBeforeTheUpgrade() throws Exception {
-        WebSocketWire wire = WebSocketWire.established(true, MAX);
+    void closeCanBeSentOnceAndNotBeforeTheUpgrade() throws IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final WebSocketWire wire = WebSocketWire.established(true, MAX);
 
         wire.sendClose(1000);
         wire.sendClose(1011);
 
-        RawWebSocket.Frame close = onlyFrame(wire.pollWire());
-        assertThat(close.closeStatus()).isEqualTo(1000);
-        assertThat(wire.pollWire()).isNull();
+        final RawWebSocket.Frame close = onlyFrame(wire.pollWire());
+        softly.assertThat(close.closeStatus()).isEqualTo(1000);
+        softly.assertThat(wire.pollWire()).isEmpty();
 
-        WebSocketWire serverBefore = WebSocketWire.server("/s", MAX);
+        final WebSocketWire serverBefore = WebSocketWire.server("/s", MAX);
         serverBefore.sendClose(1000);
-        assertThat(serverBefore.closeSent()).isFalse();
-        assertThat(serverBefore.established()).isFalse();
-        assertThatThrownBy(() -> serverBefore.sendMessage(new byte[1])).isInstanceOf(IOException.class);
+        softly.assertThat(serverBefore.closeSent()).isFalse();
+        softly.assertThat(serverBefore.established()).isFalse();
+        softly.assertThatThrownBy(() -> serverBefore.sendMessage(new byte[1])).isInstanceOf(IOException.class);
         serverBefore.start();
         serverBefore.release();
         serverBefore.feed(new byte[] {1});
-    }
-
-    private static String upgrade(String path, String headers) {
-        return "GET " + path + " HTTP/1.1\r\nHost: h\r\n" + headers + "\r\n";
-    }
-
-    private static final String UPGRADE_HEADERS = "Upgrade: websocket\r\nConnection: Upgrade\r\n"
-            + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Protocol: strand\r\n";
-
-    private static byte[] ascii(String text) {
-        return text.getBytes(StandardCharsets.US_ASCII);
+        softly.assertAll();
     }
 
     @Test
-    void aServerRejectsAnUnsupportedWebSocketVersionWith426() throws Exception {
-        MessageWire wire = WebSocketWire.server("/s", MAX);
+    void aServerRejectsAnUnsupportedWebSocketVersionWith426() {
+        final MessageWire wire = WebSocketWire.server("/s", MAX);
 
         assertThatThrownBy(() -> wire.feed(ascii(upgrade("/s", UPGRADE_HEADERS + "Sec-WebSocket-Version: 9\r\n"))))
                 .isInstanceOfSatisfying(
@@ -145,47 +155,25 @@ class WebSocketWireTest {
     }
 
     @Test
-    void aServerRejectsGarbageAndAMissingVersionWith400() throws Exception {
-        MessageWire garbage = WebSocketWire.server("/s", MAX);
-        MessageWire noVersion = WebSocketWire.server("/s", MAX);
+    void aServerRejectsGarbageAndAMissingVersionWith400() {
+        final SoftAssertions softly = new SoftAssertions();
 
-        assertThatThrownBy(() -> garbage.feed(ascii("XYZ\r\n\r\n"))).isInstanceOf(WireUpgradeException.class);
-        assertThatThrownBy(() -> noVersion.feed(ascii(upgrade("/s", UPGRADE_HEADERS))))
+        final MessageWire garbage = WebSocketWire.server("/s", MAX);
+        final MessageWire noVersion = WebSocketWire.server("/s", MAX);
+
+        softly.assertThatThrownBy(() -> garbage.feed(ascii("XYZ\r\n\r\n"))).isInstanceOf(WireUpgradeException.class);
+        softly.assertThatThrownBy(() -> noVersion.feed(ascii(upgrade("/s", UPGRADE_HEADERS))))
                 .isInstanceOf(WireUpgradeException.class);
+        softly.assertAll();
     }
 
     @Test
-    void aServerRejectsAPost() throws Exception {
-        MessageWire post = WebSocketWire.server("/s", MAX);
+    void aServerRejectsAPost() {
+        final MessageWire post = WebSocketWire.server("/s", MAX);
 
         assertThatThrownBy(() -> post.feed(ascii("POST /s HTTP/1.1\r\nHost: h\r\n" + UPGRADE_HEADERS + "\r\n")))
                 .isInstanceOfSatisfying(
                         WireUpgradeException.class,
                         e -> assertThat(e.httpStatus()).isEqualTo(404));
-    }
-
-    @Test
-    void aClientRejectsANon101ResponseAndGarbage() throws Exception {
-        MessageWire refused = WebSocketWire.client(URI.create("ws://h:1/s"), MAX);
-        refused.start();
-        assertThat(refused.pollWire()).isNotNull();
-        MessageWire garbage = WebSocketWire.client(URI.create("ws://h:1/s"), MAX);
-        garbage.start();
-
-        assertThatThrownBy(() -> refused.feed(ascii("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")))
-                .isInstanceOfSatisfying(
-                        WireUpgradeException.class,
-                        e -> assertThat(e.httpStatus()).isEqualTo(404));
-        assertThatThrownBy(() -> garbage.feed(ascii("XYZ\r\n\r\n"))).isInstanceOf(WireUpgradeException.class);
-    }
-
-    @Test
-    void aClientWithoutAnUpgradeRequestIsNotEstablishedAndSendsNothing() throws Exception {
-        MessageWire server = WebSocketWire.server("/s", MAX);
-
-        assertThat(server.established()).isFalse();
-        assertThat(server.wirePending()).isFalse();
-        assertThat(server.pollWire()).isNull();
-        assertThat(server.pollMessage()).isNull();
     }
 }

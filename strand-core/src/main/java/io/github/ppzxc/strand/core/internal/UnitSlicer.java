@@ -1,18 +1,9 @@
 package io.github.ppzxc.strand.core.internal;
 
-import java.util.Arrays;
+import org.jspecify.annotations.NullMarked;
 
-final class UnitSlicer {
-
-    private static final int PREFACE_PREFIX_LENGTH = 6;
-
-    private static final byte[] NO_BYTES = new byte[0];
-
-    private static final byte[] PREFACE = Frames.preface();
-
-    private static final int PENDING_MIN_CAPACITY = 64;
-
-    private static final int PENDING_RELEASE_ABOVE = 65_536;
+@NullMarked
+final class UnitSlicer extends UnitFrames {
 
     enum Stage {
         PREFACE,
@@ -20,7 +11,7 @@ final class UnitSlicer {
         FRAME
     }
 
-    interface Sink {
+    interface SliceSink {
 
         boolean isEnded();
 
@@ -41,15 +32,8 @@ final class UnitSlicer {
         void connectionError();
     }
 
-    private final long maxFrameSize;
-    private byte[] pending = NO_BYTES;
-
-    private int pendingLength;
-
-    private int wantedLength;
-
-    UnitSlicer(long maxFrameSize) {
-        this.maxFrameSize = maxFrameSize;
+    UnitSlicer(final long maxFrameSize) {
+        super(maxFrameSize);
     }
 
     boolean hasBuffered() {
@@ -61,176 +45,93 @@ final class UnitSlicer {
         pendingLength = 0;
     }
 
-    ReceiveProgress slice(byte[] bytes, int offset, int length, int maximumUnits, Sink sink) {
-        int at = offset;
-        int end = offset + length;
-        int units = 0;
-        boolean collectionRequired = false;
-        while (!sink.isEnded() && units < maximumUnits) {
-            if (pendingLength == 0 && at == end) {
-                break;
-            }
-            if (!sink.hasSpace()) {
-                collectionRequired = true;
-                break;
-            }
-            if (pendingLength > 0) {
-                int consumed = consumeUnit(pending, 0, pendingLength, sink);
-                if (consumed > 0) {
-                    release();
-                    units++;
-                } else if (sink.isEnded() || at == end) {
-                    break;
-                } else {
-                    int take = Math.min(wantedLength - pendingLength, end - at);
-                    if (take <= 0) {
-                        throw new IllegalStateException("더 필요한 바이트 수가 정해지지 않았다");
-                    }
-                    append(bytes, at, take);
-                    at += take;
-                }
+    ReceiveProgress slice(
+            final byte[] bytes, final int offset, final int length, final int maximumUnits, final SliceSink sink) {
+        final SliceCursor cursor = new SliceCursor(offset);
+        final int end = offset + length;
+        while (!sink.isEnded() && cursor.units < maximumUnits && !cursor.stop) {
+            if (pendingLength == 0 && cursor.position == end) {
+                cursor.stop = true;
+            } else if (sink.hasSpace()) {
+                takeAvailable(bytes, end, sink, cursor);
             } else {
-                int consumed = consumeUnit(bytes, at, end - at, sink);
-                if (consumed > 0) {
-                    at += consumed;
-                    units++;
-                } else {
-                    if (!sink.isEnded()) {
-                        append(bytes, at, end - at);
-                        at = end;
-                    }
-                    break;
-                }
+                cursor.needsCollection = true;
+                cursor.stop = true;
             }
         }
-        return new ReceiveProgress(at - offset, collectionRequired);
+        return new ReceiveProgress(cursor.position - offset, cursor.needsCollection);
     }
 
-    void sliceWhole(byte[] bytes, int off, int length, boolean supported, Sink sink) {
-        Stage stage = sink.stage();
+    private void takeAvailable(final byte[] bytes, final int end, final SliceSink sink, final SliceCursor cursor) {
+        if (pendingLength > 0) {
+            takePending(bytes, end, sink, cursor);
+        } else {
+            takeFresh(bytes, end, sink, cursor);
+        }
+    }
+
+    void sliceWhole(
+            final byte[] bytes, final int off, final int length, final boolean supported, final SliceSink sink) {
+        if (opensFrame(bytes, off, length, supported, sink)) {
+            deliverWholeFrame(bytes, off, length, supported, sink);
+        }
+    }
+
+    private boolean opensFrame(
+            final byte[] bytes, final int off, final int length, final boolean supported, final SliceSink sink) {
+        final Stage stage = sink.stage();
+        boolean continueFrame = true;
         if (stage == Stage.PREFACE) {
-            if (supported && length == PREFACE.length && matchesPrefacePrefix(bytes, off, length)) {
-                sink.prefaceReceived();
-            } else {
-                sink.closeWithoutClose();
-            }
-            return;
+            acceptWholePreface(bytes, off, length, supported, sink);
+            continueFrame = false;
+        } else if (stage == Stage.FIRST_FRAME) {
+            continueFrame = acceptWholeFirst(bytes, off, length, supported, sink);
         }
-        if (stage == Stage.FIRST_FRAME) {
-            boolean valid = supported
-                    && length >= Frames.HEADER_SIZE
-                    && Frames.readUnsignedInt(bytes, off) >= Frames.MIN_LENGTH
-                    && isFirstFrameHeader(bytes, off);
-            if (!valid) {
-                sink.closeWithoutClose();
-                return;
-            }
+        return continueFrame;
+    }
+
+    private void acceptWholePreface(
+            final byte[] bytes, final int off, final int length, final boolean supported, final SliceSink sink) {
+        if (supported && length == PREFACE.length && matchesPrefacePrefix(bytes, off, length)) {
+            sink.prefaceReceived();
+        } else {
+            sink.closeWithoutClose();
+        }
+    }
+
+    private boolean acceptWholeFirst(
+            final byte[] bytes, final int off, final int length, final boolean supported, final SliceSink sink) {
+        final boolean valid = supported
+                && length >= Frames.HEADER_SIZE
+                && Frames.readUnsignedInt(bytes, off) >= Frames.MIN_LENGTH
+                && isFirstFrameHeader(bytes, off);
+        boolean continueFrame = true;
+        if (valid) {
             sink.firstFrameVerified();
+        } else {
+            sink.closeWithoutClose();
+            continueFrame = false;
         }
+        return continueFrame;
+    }
+
+    private void deliverWholeFrame(
+            final byte[] bytes, final int off, final int length, final boolean supported, final SliceSink sink) {
         if (!supported || length < Frames.TYPE_END) {
             sink.connectionError();
-            return;
+        } else {
+            acceptDeclaredLength(bytes, off, length, sink);
         }
-        long declared = Frames.readUnsignedInt(bytes, off);
+    }
+
+    private void acceptDeclaredLength(final byte[] bytes, final int off, final int length, final SliceSink sink) {
+        final long declared = Frames.readUnsignedInt(bytes, off);
         if (declared < Frames.MIN_LENGTH
                 || declared > maxFrameSize - Frames.LENGTH_FIELD_SIZE
                 || length != Frames.LENGTH_FIELD_SIZE + declared) {
             sink.badLength(bytes, off);
-            return;
+        } else {
+            sink.frame(bytes, off, length);
         }
-        sink.frame(bytes, off, length);
-    }
-
-    private int consumeUnit(byte[] bytes, int off, int available, Sink sink) {
-        Stage stage = sink.stage();
-        if (stage == Stage.PREFACE) {
-            return consumePreface(bytes, off, available, sink);
-        }
-        if (available < Frames.LENGTH_FIELD_SIZE) {
-            wantedLength = Frames.LENGTH_FIELD_SIZE;
-            return 0;
-        }
-        long length = Frames.readUnsignedInt(bytes, off);
-        if (stage == Stage.FIRST_FRAME) {
-
-            if (length < Frames.MIN_LENGTH) {
-                sink.closeWithoutClose();
-                return 0;
-            }
-            if (available < Frames.HEADER_SIZE) {
-                wantedLength = Frames.HEADER_SIZE;
-                return 0;
-            }
-            if (!isFirstFrameHeader(bytes, off)) {
-                sink.closeWithoutClose();
-                return 0;
-            }
-            sink.firstFrameVerified();
-        }
-        if (length < Frames.MIN_LENGTH || length > maxFrameSize - Frames.LENGTH_FIELD_SIZE) {
-            if (available < Frames.TYPE_END) {
-
-                wantedLength = Frames.TYPE_END;
-                return 0;
-            }
-            sink.badLength(bytes, off);
-            return 0;
-        }
-        int frameSize = (int) (Frames.LENGTH_FIELD_SIZE + length);
-        if (available < frameSize) {
-            wantedLength = frameSize;
-            return 0;
-        }
-        sink.frame(bytes, off, frameSize);
-        return frameSize;
-    }
-
-    private int consumePreface(byte[] bytes, int off, int available, Sink sink) {
-        int prefaceSize = PREFACE.length;
-        if (!matchesPrefacePrefix(bytes, off, available)) {
-            sink.closeWithoutClose();
-            return 0;
-        }
-        if (available < prefaceSize) {
-            wantedLength = prefaceSize;
-            return 0;
-        }
-        sink.prefaceReceived();
-        return prefaceSize;
-    }
-
-    private void append(byte[] bytes, int at, int length) {
-        int needed = pendingLength + length;
-        if (needed > pending.length) {
-
-            int doubled = Math.max(PENDING_MIN_CAPACITY, pending.length * 2);
-            pending = Arrays.copyOf(pending, Math.max(needed, Math.min(doubled, wantedLength)));
-        }
-        System.arraycopy(bytes, at, pending, pendingLength, length);
-        pendingLength = needed;
-    }
-
-    private void release() {
-        pendingLength = 0;
-        if (pending.length > PENDING_RELEASE_ABOVE) {
-            pending = NO_BYTES;
-        }
-    }
-
-    private static boolean matchesPrefacePrefix(byte[] bytes, int off, int available) {
-        byte[] preface = PREFACE;
-        int compared = Math.min(available, PREFACE_PREFIX_LENGTH);
-        for (int i = 0; i < compared; i++) {
-            if (bytes[off + i] != preface[i]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean isFirstFrameHeader(byte[] bytes, int off) {
-        return Frames.typeOf(bytes, off) == FrameType.HELLO
-                && Frames.streamIdOf(bytes, off) == 0
-                && Frames.flagsOf(bytes, off) == 0;
     }
 }

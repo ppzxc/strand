@@ -9,7 +9,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class LoadSupport {
 
     static final int ECHO_TYPE = 256;
@@ -22,21 +24,22 @@ final class LoadSupport {
     static final String PRINCIPAL = "load-client";
     static final byte[] AUTH_SECRET = "load-token".getBytes(StandardCharsets.UTF_8);
 
-    static final Duration PREPARATION_DEADLINE = Duration.ofSeconds(10);
+    static final Duration PREPARE_DEADLINE = Duration.ofSeconds(10);
     static final Duration SHUTDOWN_GRACE = Duration.ofSeconds(1);
     static final Duration SHUTDOWN_DEADLINE = Duration.ofSeconds(5);
     static final long WRITE_QUEUE_BYTES = 64L << 20;
-    static final Duration CLOSE_FINISH_DEADLINE = Duration.ofSeconds(5);
+    static final Duration CLOSE_DEADLINE = Duration.ofSeconds(5);
     static final long WAIT_SECONDS = 30;
 
     private LoadSupport() {}
 
-    static long maxFrameSize(int bodyBytes) {
+    static long maxFrameSize(final int bodyBytes) {
         return Math.max(65_536L, 2L * bodyBytes);
     }
 
-    static ResourceLimits limits(MinimumProgressSpace space, int connections, int inflight, int bodyBytes) {
-        long[] progress = {
+    static ResourceLimits limits(
+            final MinimumProgressSpace space, final int connections, final int inflight, final int bodyBytes) {
+        final long[] progress = {
             space.get(Resource.FRAME_ASSEMBLY_BYTES),
             space.get(Resource.CONTROL_OUTPUT_BYTES),
             space.get(Resource.RESULT_EVENT_BYTES),
@@ -44,12 +47,12 @@ final class LoadSupport {
             space.get(Resource.TLS_CIPHERTEXT_BYTES),
             space.get(Resource.TLS_CONTROL_BYTES)
         };
-        long requests = inflight;
-        long bodyBudget = requests * (bodyBytes + 1024L) * 2;
-        long preparationBytes = 1 << 16;
-        long observations = Math.max(64, 2L * inflight);
+        final long requests = inflight;
+        final long bodyBudget = requests * (bodyBytes + 1024L) * 2;
+        final long preparationBytes = 1 << 16;
+        final long observations = Math.max(64, 2L * inflight);
 
-        long owners = connections + 1L;
+        final long owners = connections + 1L;
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(requests, bodyBudget)
@@ -81,9 +84,9 @@ final class LoadSupport {
                 .build();
     }
 
-    static ExecutorService newExecutor(String name) {
+    static ExecutorService newExecutor(final String name) {
         return Executors.newCachedThreadPool(runnable -> {
-            Thread thread = new Thread(runnable, name);
+            final Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;
         });

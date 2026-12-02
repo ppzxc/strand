@@ -2,19 +2,22 @@ package io.github.ppzxc.strand.conformance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
+@NullMarked
 class ExecutionPathsTest {
 
     @Test
     void pathsAreCoreNioNettyInReportOrder() {
-        List<String> names = new ArrayList<>();
-        for (ExecutionPath path : ExecutionPaths.all()) {
+        final List<String> names = new ArrayList<>();
+        for (final ExecutionPath path : ExecutionPaths.all()) {
             names.add(path.name());
         }
 
@@ -24,9 +27,11 @@ class ExecutionPathsTest {
 
     @Test
     void aPathIsFoundByItsName() {
-        assertThat(ExecutionPaths.named("netty")).isSameAs(ExecutionPaths.NETTY);
-        assertThat(ExecutionPaths.named("nio")).isSameAs(ExecutionPaths.NIO);
-        assertThat(ExecutionPaths.named("core")).isSameAs(ExecutionPaths.CORE);
+        assertSoftly(softly -> {
+            softly.assertThat(ExecutionPaths.named("netty")).isSameAs(ExecutionPaths.NETTY);
+            softly.assertThat(ExecutionPaths.named("nio")).isSameAs(ExecutionPaths.NIO);
+            softly.assertThat(ExecutionPaths.named("core")).isSameAs(ExecutionPaths.CORE);
+        });
     }
 
     @Test
@@ -36,7 +41,7 @@ class ExecutionPathsTest {
 
     @Test
     void everyPathReportsAnUnsupportedVectorWithoutRunningIt() {
-        ConformanceVector future = new ConformanceVector(
+        final ConformanceVector future = new ConformanceVector(
                 "v",
                 "d",
                 Arrays.asList("req-ping-ack-reply"),
@@ -44,7 +49,7 @@ class ExecutionPathsTest {
                         .getAsJsonObject(),
                 new ArrayList<>());
 
-        for (ExecutionPath path : ExecutionPaths.all()) {
+        for (final ExecutionPath path : ExecutionPaths.all()) {
             assertThat(path.evaluate(future, "v").status()).as(path.name()).isEqualTo(VectorOutcome.Status.UNSUPPORTED);
         }
     }

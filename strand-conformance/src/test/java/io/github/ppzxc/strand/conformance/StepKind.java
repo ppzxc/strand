@@ -1,28 +1,46 @@
 package io.github.ppzxc.strand.conformance;
 
-import static io.github.ppzxc.strand.conformance.Protocol.errorCode;
-import static io.github.ppzxc.strand.conformance.Protocol.statusCode;
 import static io.github.ppzxc.strand.conformance.Protocol.streamId;
+import static io.github.ppzxc.strand.conformance.ProtocolCodes.errorCode;
+import static io.github.ppzxc.strand.conformance.ProtocolCodes.statusCode;
 
 import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointDriver;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
+import java.util.Objects;
 import java.util.function.Function;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
+@NullMarked
+@SuppressWarnings("PMD.UseConcurrentHashMap")
+@PolicyException(
+        rule = "PMD.UseConcurrentHashMap",
+        reason = "The shape map built while registering steps is local to class initialization.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class StepKind {
 
     static final String TAG = "kind";
     static final String REQUEST_NAME = "request";
     static final String CANCEL_NAME = "cancel";
-    static final String CREDENTIAL_EXPIRED_NAME = "credential_expired";
-    static final String CREDENTIAL_REVOKED_NAME = "credential_revoked";
+    static final String CRED_EXPIRED = "credential_expired";
+    static final String CRED_REVOKED = "credential_revoked";
+    static final String WRITE_LIMIT_BYTES = "write_limit_bytes";
+    static final String NAME_FIELD = "name";
+    static final String SEND = "send";
+    static final String EVENTS = "events";
+    static final String HEX = "hex";
+    static final String PAYLOAD = "payload";
+    static final String EXTENSIONS = "extensions";
     static final String HOLD_OUTPUT_FIELD = "hold_output";
-    static final String TIME_ADVANCE_FIELD = "ms";
+    static final String TIME_MS_FIELD = "ms";
     static final String LABEL = "단계 kind";
 
     enum Inbound {
@@ -35,262 +53,212 @@ final class StepKind {
 
     private static final Shape BASE = Shape.EMPTY
             .require(TAG, FieldCheck.DEFERRED)
-            .require("send", VectorSchema::frames)
-            .require("events", VectorSchema::events);
+            .require(SEND, VectorSchemaChecks::frames)
+            .require(EVENTS, VectorSchemaChecks::events);
 
-    private static final Map<String, StepKind> REGISTRY = new LinkedHashMap<>();
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "Step kinds are registered once in protocol order before any vectors execute.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    static final Map<String, StepKind> REGISTRY = new LinkedHashMap<>();
 
-    private static final StepKind RECV = define(
-                    "recv",
-                    BASE.require("hex", Check::hex),
-                    (driver, step) ->
-                            driver.receiveStream(Bytes.fromHex(step.get("hex").getAsString())))
-            .inbound(Inbound.STREAM)
-            .onlyOnTransport(VectorSchema.TCP);
+    static final Map<String, Shape> SHAPES_BY_NAME;
 
-    private static final StepKind RECV_MESSAGE = define(
-                    "recv_message",
-                    BASE.require("opcode", FieldCheck.oneOf(VectorSchema.OPCODES))
-                            .require("hex", Check::hex),
-                    (driver, step) -> {
-                        if (step.get("opcode").getAsString().equals("binary")) {
-                            driver.receiveUnit(Bytes.fromHex(step.get("hex").getAsString()));
-                        } else {
-                            driver.receiveUnsupportedInput();
-                        }
-                    })
-            .inbound(Inbound.MESSAGE)
-            .onlyOnTransport(VectorSchema.WEBSOCKET);
+    static {
+        StepSpec.define(
+                        "recv",
+                        BASE.require(HEX, CheckArrays::hex),
+                        (driver, step) ->
+                                driver.receiveStream(Bytes.fromHex(step.get(HEX).getAsString())))
+                .inbound(Inbound.STREAM)
+                .onlyOnTransport(VectorSchema.TCP);
 
-    private static final StepKind PING = define(
-                    "ping",
-                    BASE.require("payload", Check::pingPayload),
-                    (driver, step) -> driver.endpoint()
-                            .ping(Bytes.fromHex(step.get("payload").getAsString())))
-            .pingSending();
+        StepSpec.define(
+                        "recv_message",
+                        BASE.require("opcode", FieldCheck.oneOf(Arrays.asList("binary", "text")))
+                                .require(HEX, CheckArrays::hex),
+                        (driver, step) -> {
+                            if (Objects.equals(step.get("opcode").getAsString(), "binary")) {
+                                driver.receiveUnit(Bytes.fromHex(step.get(HEX).getAsString()));
+                            } else {
+                                driver.receiveUnsupportedInput();
+                            }
+                        })
+                .inbound(Inbound.MESSAGE)
+                .onlyOnTransport(VectorSchema.WEBSOCKET);
 
-    private static final StepKind REQUEST = register(
-                    REQUEST_NAME,
-                    BASE.require("type", VectorSchema.APP_TYPE)
-                            .allow("name", Check::string)
-                            .allow(HOLD_OUTPUT_FIELD, Check::bool)
-                            .allow("write_limit_bytes", VectorSchema.POSITIVE_U32)
-                            .allow("extensions", Check::extensions)
-                            .allow("payload", Check::hex)
-                            .allow("deadline_ms", VectorSchema.POSITIVE_U32),
-                    (driver, step, requestTickets) -> {
-                        byte[] payload = Bytes.fromHex(VectorSchema.hexOrEmpty(step, "payload"));
-                        long ticket = step.has("deadline_ms")
-                                ? driver.endpoint()
-                                        .request(
-                                                step.get("type").getAsInt(),
-                                                payload,
-                                                step.get("deadline_ms").getAsLong())
-                                : driver.endpoint().request(step.get("type").getAsInt(), payload);
-                        if (step.has("name"))
-                            requestTickets.put(step.get("name").getAsString(), ticket);
-                    })
-            .unsupportedParts(step -> {
-                List<String> unsupported = new ArrayList<>();
-                if (step.has("extensions") && step.getAsJsonArray("extensions").size() > 0) {
-                    unsupported.add("request.extensions");
-                }
-                return unsupported;
-            });
+        StepSpec.define(
+                        "ping",
+                        BASE.require(PAYLOAD, CheckText::pingPayload),
+                        (driver, step) -> driver.endpoint()
+                                .ping(Bytes.fromHex(step.get(PAYLOAD).getAsString())))
+                .pingSending();
 
-    private static final StepKind RESPOND = define(
-            "respond",
-            BASE.require("stream_id", VectorSchema.STREAM_ID)
-                    .require("status", VectorSchema.STATUS)
-                    .allow("extensions", Check::extensions)
-                    .allow("payload", Check::hex),
-            (driver, step) -> driver.endpoint()
-                    .respond(
-                            streamId(step.get("stream_id")),
-                            statusCode(step.get("status")),
-                            Bytes.fromHex(VectorSchema.hexOrEmpty(step, "payload"))));
+        StepSpec.register(
+                        REQUEST_NAME,
+                        BASE.require("type", VectorSchema.APP_TYPE)
+                                .allow(NAME_FIELD, CheckText::string)
+                                .allow(HOLD_OUTPUT_FIELD, CheckText::bool)
+                                .allow(WRITE_LIMIT_BYTES, VectorSchema.POSITIVE_U32)
+                                .allow(EXTENSIONS, CheckArrays::extensions)
+                                .allow(PAYLOAD, CheckArrays::hex)
+                                .allow("deadline_ms", VectorSchema.POSITIVE_U32),
+                        (driver, step, requestTickets) -> {
+                            final byte[] payload = Bytes.fromHex(VectorSchema.hexOrEmpty(step, PAYLOAD));
+                            final long ticket = step.has("deadline_ms")
+                                    ? driver.endpoint()
+                                            .request(
+                                                    step.get("type").getAsInt(),
+                                                    payload,
+                                                    step.get("deadline_ms").getAsLong())
+                                    : driver.endpoint().request(step.get("type").getAsInt(), payload);
+                            if (step.has(NAME_FIELD)) {
+                                requestTickets.put(step.get(NAME_FIELD).getAsString(), ticket);
+                            }
+                        })
+                .unsupportedParts(step -> {
+                    final List<String> unsupported = new ArrayList<>();
+                    if (step.has(EXTENSIONS) && step.getAsJsonArray(EXTENSIONS).size() > 0) {
+                        unsupported.add("request.extensions");
+                    }
+                    return unsupported;
+                });
 
-    private static final StepKind CANCEL = register(
-            CANCEL_NAME,
-            BASE.allow("stream_id", VectorSchema.STREAM_ID).allow("request", Check::string),
-            (driver, step, requestTickets) -> {
-                if (step.has("request")) {
-                    driver.endpoint()
-                            .cancelRequest(
-                                    requestTickets.get(step.get("request").getAsString()));
-                } else {
-                    driver.endpoint().cancel(streamId(step.get("stream_id")));
-                }
-            });
+        StepSpec.define(
+                "respond",
+                BASE.require(VectorSchema.STREAM_ID_FIELD, VectorSchema.STREAM_ID)
+                        .require("status", VectorSchema.STATUS)
+                        .allow(EXTENSIONS, CheckArrays::extensions)
+                        .allow(PAYLOAD, CheckArrays::hex),
+                (driver, step) -> driver.endpoint()
+                        .respond(
+                                streamId(step.get(VectorSchema.STREAM_ID_FIELD)),
+                                statusCode(step.get("status")),
+                                Bytes.fromHex(VectorSchema.hexOrEmpty(step, PAYLOAD))));
 
-    private static final StepKind CLOSE = define(
-            "close",
-            BASE.require("error_code", VectorSchema.ERROR_CODE).allow("reason", Check::string),
-            (driver, step) -> driver.endpoint()
-                    .close(
-                            errorCode(step.get("error_code")),
-                            step.has("reason") ? step.get("reason").getAsString() : ""));
+        StepSpec.register(
+                CANCEL_NAME,
+                BASE.allow(VectorSchema.STREAM_ID_FIELD, VectorSchema.STREAM_ID).allow(REQUEST_NAME, CheckText::string),
+                (driver, step, requestTickets) -> {
+                    if (step.has(REQUEST_NAME)) {
+                        driver.endpoint()
+                                .cancelRequest(requestTickets.get(
+                                        step.get(REQUEST_NAME).getAsString()));
+                    } else {
+                        driver.endpoint().cancel(streamId(step.get(VectorSchema.STREAM_ID_FIELD)));
+                    }
+                });
 
-    private static final StepKind CREDENTIAL_EXPIRED = define(
-                    CREDENTIAL_EXPIRED_NAME,
-                    BASE,
-                    (driver, step) -> driver.endpoint().credentialExpired())
-            .credentialNotification();
+        StepSpec.define(
+                "close",
+                BASE.require("error_code", VectorSchema.ERROR_CODE).allow("reason", CheckText::string),
+                (driver, step) -> driver.endpoint()
+                        .close(
+                                errorCode(step.get("error_code")),
+                                step.has("reason") ? step.get("reason").getAsString() : ""));
 
-    private static final StepKind CREDENTIAL_REVOKED = define(
-                    CREDENTIAL_REVOKED_NAME,
-                    BASE,
-                    (driver, step) -> driver.endpoint().credentialRevoked())
-            .credentialNotification();
+        StepSpec.define(CRED_EXPIRED, BASE, (driver, step) -> driver.endpoint().credentialExpired())
+                .credentialNotification();
 
-    private static final StepKind ADVANCE = define(
-                    "advance",
-                    BASE.require(TIME_ADVANCE_FIELD, VectorSchema.POSITIVE_U32),
-                    (driver, step) -> driver.advanceMilliseconds(
-                            step.get(TIME_ADVANCE_FIELD).getAsLong()))
-            .timeAdvancing();
+        StepSpec.define(CRED_REVOKED, BASE, (driver, step) -> driver.endpoint().credentialRevoked())
+                .credentialNotification();
 
-    private static final StepKind DISCONNECT = define(
-                    "disconnect", BASE, (driver, step) -> driver.endpoint().disconnect())
-            .connectionEnding();
+        StepSpec.define(
+                        "advance",
+                        BASE.require(TIME_MS_FIELD, VectorSchema.POSITIVE_U32),
+                        (driver, step) -> driver.advanceMilliseconds(
+                                step.get(TIME_MS_FIELD).getAsLong()))
+                .timeAdvancing();
 
-    private static final Map<String, Shape> SHAPES_BY_NAME = shapes();
+        StepSpec.define("disconnect", BASE, (driver, step) -> driver.endpoint().disconnect())
+                .connectionEnding();
+        final Map<String, Shape> shapes = new LinkedHashMap<>();
+        for (final StepKind kind : REGISTRY.values()) {
+            shapes.put(kind.stepName, kind.shape);
+        }
+        SHAPES_BY_NAME = Collections.unmodifiableMap(shapes);
+    }
 
-    private final String name;
+    private final String stepName;
     private final Shape shape;
     private final StepExecution execution;
-    private Inbound inbound = Inbound.NONE;
-    private boolean advancesTime;
-    private boolean endsConnection;
-    private boolean sendsPing;
-    private boolean credentialNotification;
-    private String onlyOnTransport;
-    private Function<JsonObject, List<String>> unsupportedParts = step -> Collections.emptyList();
+    Inbound inboundKind = Inbound.NONE;
+    boolean advancesTimeFlag;
+    boolean connectionEnds;
+    boolean sendsPingFlag;
+    boolean credentialNotice;
 
-    private StepKind(String name, Shape shape, StepExecution execution) {
-        this.name = name;
+    @Nullable
+    String requiredTransport;
+
+    Function<JsonObject, List<String>> unsupportedCheck = step -> Collections.emptyList();
+
+    StepKind(final String name, final Shape shape, final StepExecution execution) {
+        this.stepName = name;
         this.shape = shape;
         this.execution = execution;
     }
 
-    private static StepKind define(String name, Shape shape, BiConsumer<EndpointDriver, JsonObject> execution) {
-        return register(name, shape, (driver, step, requestTickets) -> execution.accept(driver, step));
+    Inbound inbound() {
+        return inboundKind;
     }
 
-    private static StepKind register(String name, Shape shape, StepExecution execution) {
-        StepKind kind = new StepKind(name, shape, execution);
-        if (REGISTRY.put(name, kind) != null) {
-            throw new IllegalStateException("단계 종류 정의가 겹친다: " + name);
-        }
-        return kind;
+    @Nullable
+    String onlyOnTransport() {
+        return requiredTransport;
     }
 
-    private StepKind inbound(Inbound value) {
-        this.inbound = value;
-        return this;
+    List<String> unsupportedParts(final JsonObject step) {
+        return unsupportedCheck.apply(step);
     }
 
-    private StepKind timeAdvancing() {
-        this.advancesTime = true;
-        return this;
-    }
-
-    private StepKind connectionEnding() {
-        this.endsConnection = true;
-        return this;
-    }
-
-    private StepKind pingSending() {
-        this.sendsPing = true;
-        return this;
-    }
-
-    private StepKind credentialNotification() {
-        this.credentialNotification = true;
-        return this;
-    }
-
-    private StepKind onlyOnTransport(String transport) {
-        this.onlyOnTransport = transport;
-        return this;
-    }
-
-    private StepKind unsupportedParts(Function<JsonObject, List<String>> value) {
-        this.unsupportedParts = value;
-        return this;
-    }
-
-    private static Map<String, Shape> shapes() {
-        Map<String, Shape> shapes = new LinkedHashMap<>();
-        for (StepKind kind : REGISTRY.values()) {
-            shapes.put(kind.name, kind.shape);
-        }
-        return Collections.unmodifiableMap(shapes);
-    }
-
-    static Map<String, Shape> shapesByName() {
-        return SHAPES_BY_NAME;
-    }
-
-    static StepKind of(JsonObject step) {
-        String name = step.get(TAG).getAsString();
-        StepKind kind = REGISTRY.get(name);
+    @SuppressWarnings("PMD.ShortMethodName")
+    @PolicyException(
+            rule = "PMD.ShortMethodName",
+            reason = "This static factory follows the established `of` naming convention for value creation.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    static StepKind of(final JsonObject step) {
+        final String name = step.get(TAG).getAsString();
+        final StepKind kind = REGISTRY.get(name);
         if (kind == null) {
             throw new IllegalArgumentException("알 수 없는 단계 kind: " + name);
         }
         return kind;
     }
 
-    static StepKind named(String name) {
+    static @Nullable StepKind named(final String name) {
         return REGISTRY.get(name);
     }
 
     String name() {
-        return name;
+        return stepName;
     }
 
-    void execute(EndpointDriver driver, JsonObject step, Map<String, Long> requestTickets) {
+    void execute(final EndpointDriver driver, final JsonObject step, final Map<String, Long> requestTickets) {
         execution.execute(driver, step, requestTickets);
     }
 
-    List<String> unsupportedParts(JsonObject step) {
-        return unsupportedParts.apply(step);
-    }
-
-    Inbound inbound() {
-        return inbound;
-    }
-
     boolean advancesTime() {
-        return advancesTime;
-    }
-
-    boolean holdsOutput(JsonObject step) {
-        return step.has(HOLD_OUTPUT_FIELD) && step.get(HOLD_OUTPUT_FIELD).getAsBoolean();
-    }
-
-    long timeAdvanceMilliseconds(JsonObject step) {
-        return step.get(TIME_ADVANCE_FIELD).getAsLong();
+        return advancesTimeFlag;
     }
 
     boolean endsConnection() {
-        return endsConnection;
+        return connectionEnds;
     }
 
     boolean sendsPing() {
-        return sendsPing;
+        return sendsPingFlag;
     }
 
     boolean isCredentialNotification() {
-        return credentialNotification;
-    }
-
-    String onlyOnTransport() {
-        return onlyOnTransport;
+        return credentialNotice;
     }
 
     @FunctionalInterface
-    private interface StepExecution {
+    interface StepExecution {
         void execute(EndpointDriver driver, JsonObject step, Map<String, Long> requestTickets);
     }
 }

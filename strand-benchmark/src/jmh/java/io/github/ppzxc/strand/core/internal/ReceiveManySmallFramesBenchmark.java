@@ -1,12 +1,15 @@
 package io.github.ppzxc.strand.core.internal;
 
+import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Param;
 import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
+/// Benchmarks receiving many small request frames.
 @State(Scope.Benchmark)
+@NullMarked
 public class ReceiveManySmallFramesBenchmark {
 
     private static final int MAX_FRAME_SIZE = 1_048_576;
@@ -18,10 +21,11 @@ public class ReceiveManySmallFramesBenchmark {
     private Endpoint endpoint;
     private byte[] chunk;
 
+    /// Prepares many small request frames for each invocation.
     @Setup
     public void setup() {
         endpoint = BenchSupport.establish(EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE))[1];
-        byte[] small = BenchSupport.reservedFrame(SMALL_FRAME_SIZE);
+        final byte[] small = BenchSupport.reservedFrame(SMALL_FRAME_SIZE);
         chunk = new byte[chunkBytes / SMALL_FRAME_SIZE * SMALL_FRAME_SIZE];
         for (int at = 0; at < chunk.length; at += SMALL_FRAME_SIZE) {
             System.arraycopy(small, 0, chunk, at, SMALL_FRAME_SIZE);
@@ -34,6 +38,7 @@ public class ReceiveManySmallFramesBenchmark {
         }
     }
 
+    /// Measures receiving many small request frames.
     @Benchmark
     public void receive() {
         BenchSupport.receive(endpoint, chunk);

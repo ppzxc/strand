@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <Match>
+    <Class name="io.github.ppzxc.strand.netty.PreparationFailure"/>
+    <Method name="cause" params=""/>
+    <Bug pattern="EI_EXPOSE_REP"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.PreparationFailure"/>
+    <Method name="cause" params=""/>
+    <Bug pattern="EI_EXPOSE_REP"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.internal.ControlledPassage"/>
+    <Method name="&lt;init&gt;" params="io.github.ppzxc.strand.nio.internal.Passage"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.internal.InMemoryPassage$Pair"/>
+    <Method name="first" params=""/>
+    <Bug pattern="EI_EXPOSE_REP"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.internal.InMemoryPassage$Pair"/>
+    <Method name="second" params=""/>
+    <Bug pattern="EI_EXPOSE_REP"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.integration.netty.TlsOutputDriver"/>
+    <Method name="handshakeClient" params="javax.net.ssl.SSLContext,io.github.ppzxc.strand.integration.netty.BoundaryChannel,java.lang.String"/>
+    <Bug pattern="SF_SWITCH_FALLTHROUGH"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.integration.netty.TlsProbe"/>
+    <Method name="drive" params="javax.net.ssl.SSLContext,io.github.ppzxc.strand.integration.netty.BoundaryChannel,byte[],java.util.concurrent.atomic.AtomicReference,byte[],boolean[]"/>
+    <Bug pattern="SF_SWITCH_FALLTHROUGH"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.netty.ConnectionHandlerFactory"/>
+    <Method name="create" params="io.github.ppzxc.strand.netty.NettyStrandConnection"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.netty.CredentialVerifier"/>
+    <Method name="verify" params="io.github.ppzxc.strand.netty.Credentials"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.netty.RequestHandler"/>
+    <Method name="handle" params="io.github.ppzxc.strand.netty.IncomingRequest"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.netty.internal.StrandServerChannel"/>
+    <Method name="doReadMessages" params="java.util.List"/>
+    <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.ConnectionHandlerFactory"/>
+    <Method name="create" params="io.github.ppzxc.strand.nio.NioStrandConnection"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.CredentialVerifier"/>
+    <Method name="verify" params="io.github.ppzxc.strand.nio.Credentials"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.RequestHandler"/>
+    <Method name="handle" params="io.github.ppzxc.strand.nio.IncomingRequest"/>
+    <Bug pattern="THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION"/>
+  </Match>
+  <Match>
+    <Class name="io.github.ppzxc.strand.nio.TcpConnector"/>
+    <Method name="await" params="java.util.concurrent.CompletableFuture,long"/>
+    <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
+  </Match>
+</FindBugsFilter>

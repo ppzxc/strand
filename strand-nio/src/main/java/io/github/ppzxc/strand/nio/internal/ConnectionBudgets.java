@@ -1,12 +1,16 @@
 package io.github.ppzxc.strand.nio.internal;
 
 import io.github.ppzxc.strand.api.ObservationBudget;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import java.util.EnumMap;
 import java.util.Map;
+import org.jspecify.annotations.NullMarked;
 
+/** Tracks resource usage against per-connection limits. */
+@NullMarked
 public final class ConnectionBudgets {
 
     static final Resource[] SHARED = {
@@ -25,42 +29,63 @@ public final class ConnectionBudgets {
         Resource.TLS_CONTROL_BYTES
     };
 
-    private final OwnerBudgets owner;
+    private final OwnerBudgets ownerBudgets;
+
+    @SuppressWarnings("PMD.UseConcurrentHashMap")
+    @PolicyException(
+            rule = "PMD.UseConcurrentHashMap",
+            reason = "The EnumMap is populated during construction and only read after safe publication.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private final Map<Resource, Budget> budgets = new EnumMap<>(Resource.class);
+
     private final ObservationBudget observations;
 
-    ConnectionBudgets(OwnerBudgets owner, ResourceLimits limits) {
-        this.owner = owner;
-        for (Resource resource : SHARED) {
+    @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
+    @PolicyException(
+            rule = "PMD.AvoidInstantiatingObjectsInLoops",
+            reason = "Each resource needs its own Budget object in this immutable connection snapshot.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    ConnectionBudgets(final OwnerBudgets owner, final ResourceLimits limits) {
+        this.ownerBudgets = owner;
+        for (final Resource resource : SHARED) {
             budgets.put(resource, new Budget(resource, limits.perConnection().get(resource)));
         }
         this.observations = new ObservationBudget(limits.perConnection().get(Resource.OBSERVATIONS));
     }
 
-    public boolean tryReserve(Resource resource, long amount) {
-        if (!budget(resource).tryAcquire(amount)) {
-            return false;
+    public boolean tryReserve(final Resource resource, final long amount) {
+        final Budget connectionBudget = budget(resource);
+        final boolean connAcquired = connectionBudget.tryAcquire(amount);
+        final boolean ownerAcquired = connAcquired && ownerBudgets.tryReserve(resource, amount);
+        if (connAcquired && !ownerAcquired) {
+            connectionBudget.release(amount);
         }
-        if (owner.tryReserve(resource, amount)) {
-            return true;
-        }
-        budget(resource).release(amount);
-        return false;
+        return ownerAcquired;
     }
 
-    public void release(Resource resource, long amount) {
-        owner.release(resource, amount);
+    public void release(final Resource resource, final long amount) {
+        ownerBudgets.release(resource, amount);
         budget(resource).release(amount);
     }
 
-    public ResourceUsage usage(Resource resource) {
+    public boolean tryReserveOwner(final Resource resource, final long amount) {
+        return ownerBudgets.tryReserve(resource, amount);
+    }
+
+    public void releaseOwner(final Resource resource, final long amount) {
+        ownerBudgets.release(resource, amount);
+    }
+
+    public ResourceUsage usage(final Resource resource) {
         return resource == Resource.OBSERVATIONS
                 ? observations.usage()
                 : budget(resource).usage();
     }
 
-    private Budget budget(Resource resource) {
-        Budget budget = budgets.get(resource);
+    private Budget budget(final Resource resource) {
+        final Budget budget = budgets.get(resource);
         if (budget == null) {
             throw new IllegalArgumentException("연결 범위에 없는 종류: " + resource);
         }
@@ -71,7 +96,11 @@ public final class ConnectionBudgets {
         return observations;
     }
 
+    public ObservationBudget ownerObservationBudget() {
+        return ownerBudgets.observationBudget();
+    }
+
     public OwnerBudgets owner() {
-        return owner;
+        return ownerBudgets;
     }
 }

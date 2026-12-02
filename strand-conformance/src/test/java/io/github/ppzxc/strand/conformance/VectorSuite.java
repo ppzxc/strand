@@ -10,40 +10,43 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DynamicTest;
 
+@NullMarked
 final class VectorSuite {
+
+    static final String VECTORS_DIR_PROP = "strand.conformance.vectors.dir";
 
     private VectorSuite() {}
 
-    static final String VECTORS_DIR_PROPERTY = "strand.conformance.vectors.dir";
-
     static Path defaultDirectory() {
-        String dir = System.getProperty(VECTORS_DIR_PROPERTY);
+        final String dir = System.getProperty(VECTORS_DIR_PROP);
         if (dir == null) {
-            throw new IllegalStateException("시스템 프로퍼티 " + VECTORS_DIR_PROPERTY + "가 없다");
+            throw new IllegalStateException("시스템 프로퍼티 " + VECTORS_DIR_PROP + "가 없다");
         }
         return Paths.get(dir);
     }
 
-    static Stream<DynamicTest> dynamicTests(Path directory) {
-        List<Path> files = jsonFiles(directory);
+    static Stream<DynamicTest> dynamicTests(final Path directory) {
+        final List<Path> files = jsonFiles(directory);
         assertThat(files).as("벡터 파일이 하나도 없다: %s", directory.toAbsolutePath()).isNotEmpty();
-        List<DynamicTest> tests = new ArrayList<>();
-        for (Path file : files) {
+        final List<DynamicTest> tests = new ArrayList<>();
+        for (final Path file : files) {
 
-            String name = fileKey(file);
-            for (ConformanceVector vector : VectorLoader.load(file)) {
-                String id = name + "/" + vector.id();
-                tests.add(DynamicTest.dynamicTest(id, () -> {
-                    VectorOutcome core = ExecutionPaths.CORE.evaluate(vector, id);
-                    VectorOutcome nio = ExecutionPaths.NIO.evaluate(vector, id);
-                    VectorOutcome netty = ExecutionPaths.NETTY.evaluate(vector, id);
-                    VectorOutcome outcome = ConformanceReport.integratedOutcome(id, core, nio, netty);
+            final String name = fileKey(file);
+            for (final ConformanceVector vector : VectorLoader.load(file)) {
+                final String vectorId = name + "/" + vector.id();
+                tests.add(DynamicTest.dynamicTest(vectorId, () -> {
+                    final VectorOutcome core = ExecutionPaths.CORE.evaluate(vector, vectorId);
+                    final VectorOutcome nio = ExecutionPaths.NIO.evaluate(vector, vectorId);
+                    final VectorOutcome netty = ExecutionPaths.NETTY.evaluate(vector, vectorId);
+                    final VectorOutcome outcome = ConformanceReport.integratedOutcome(vectorId, core, nio, netty);
                     assertThat(outcome.status())
-                            .as("벡터 %s (%s): %s", id, outcome.status(), outcome.details())
+                            .as("벡터 %s (%s): %s", vectorId, outcome.status(), outcome.details())
                             .isEqualTo(VectorOutcome.Status.PASS);
                 }));
             }
@@ -51,14 +54,15 @@ final class VectorSuite {
         return tests.stream();
     }
 
-    static String fileKey(Path file) {
-        String fileName = file.getFileName().toString();
-        return fileName.substring(0, fileName.length() - ".json".length());
+    static String fileKey(final Path file) {
+        return Objects.requireNonNull(file.getFileName()).toString().replaceFirst("\\.json$", "");
     }
 
-    static List<Path> jsonFiles(Path directory) {
+    static List<Path> jsonFiles(final Path directory) {
         try (Stream<Path> children = Files.list(directory)) {
-            List<Path> files = children.filter(p -> p.getFileName().toString().endsWith(".json"))
+            final List<Path> files = children.filter(path -> Objects.requireNonNull(path.getFileName())
+                            .toString()
+                            .endsWith(".json"))
                     .collect(Collectors.toList());
             Collections.sort(files);
             return files;

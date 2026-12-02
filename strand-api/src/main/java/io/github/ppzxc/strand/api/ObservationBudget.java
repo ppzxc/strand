@@ -1,31 +1,61 @@
 package io.github.ppzxc.strand.api;
 
+import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.NullMarked;
+
+/** Limits concurrent callbacks registered for resource observations. */
+@NullMarked
 public final class ObservationBudget {
+    private final ReentrantLock lock = new ReentrantLock();
     private final long limit;
     private long used;
     private long highWater;
     private long rejections;
 
-    public ObservationBudget(long limit) {
-        if (limit <= 0) throw new IllegalArgumentException("limit must be positive");
+    /** Creates a budget with the supplied positive limit. */
+    public ObservationBudget(final long limit) {
+        if (limit <= 0) {
+            throw new IllegalArgumentException("limit must be positive");
+        }
         this.limit = limit;
     }
 
-    synchronized boolean acquire() {
-        if (used == limit) {
-            if (rejections < Long.MAX_VALUE) rejections++;
-            return false;
+    boolean acquire() {
+        lock.lock();
+        try {
+            final boolean acquired;
+            if (used == limit) {
+                if (rejections < Long.MAX_VALUE) {
+                    rejections++;
+                }
+                acquired = false;
+            } else {
+                used++;
+                highWater = Math.max(highWater, used);
+                acquired = true;
+            }
+            return acquired;
+        } finally {
+            lock.unlock();
         }
-        used++;
-        highWater = Math.max(highWater, used);
-        return true;
     }
 
-    public synchronized ResourceUsage usage() {
-        return new ResourceUsage(limit, used, highWater, rejections);
+    /** Returns a snapshot of reserved and rejected observations. */
+    public ResourceUsage usage() {
+        lock.lock();
+        try {
+            return new ResourceUsage(limit, used, highWater, rejections);
+        } finally {
+            lock.unlock();
+        }
     }
 
-    synchronized void release() {
-        used--;
+    void release() {
+        lock.lock();
+        try {
+            used--;
+        } finally {
+            lock.unlock();
+        }
     }
 }

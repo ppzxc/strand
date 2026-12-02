@@ -1,14 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.Request;
-import io.github.ppzxc.strand.api.RequestHandle;
-import io.github.ppzxc.strand.api.RequestResult;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ShutdownDeadlineExceededException;
 import io.github.ppzxc.strand.api.ShutdownKind;
@@ -17,237 +10,236 @@ import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.embedded.EmbeddedChannel;
-import io.netty.util.concurrent.EventExecutor;
 import io.netty.util.concurrent.Future;
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
-import org.junit.jupiter.api.AfterEach;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-class NettyStrandShutdownTest {
-
-    private final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
-
-    @AfterEach
-    void cleanUp() throws Exception {
-        for (AutoCloseable closeable : closeables) {
-            closeable.close();
-        }
-    }
-
-    private AppFixture track(AppFixture fixture) {
-        closeables.add(fixture);
-        return fixture;
-    }
-
-    private static byte[] bytes(String text) {
-        return text.getBytes(StandardCharsets.UTF_8);
-    }
-
-    private static void awaitTrue(BooleanSupplier condition) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > limit) {
-                throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
-            }
-            Thread.sleep(10);
-        }
-    }
-
-    private NettyStrandServer.Builder server(AppFixture fixture, Duration grace, Duration deadline) {
-        return fixture.serverBuilder()
-                .authenticate(c -> AuthenticationResult.accepted("p"))
-                .shutdownGrace(grace)
-                .shutdownDeadline(deadline);
-    }
-
-    private Listener listen(NettyStrandServer server) throws Exception {
-        Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        closeables.add(listener::close);
-        return listener;
-    }
-
-    private NettyStrandConnection connect(NettyStrandClient client, Listener listener) throws Exception {
-        NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        closeables.add(connection::abort);
-        return connection;
-    }
-
-    private static final class SwallowingExecutor implements Executor {
+@NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+class NettyStrandShutdownTest extends NettyStrandShutdownWork2 {
+    static final class SwallowingExecutor implements Executor {
         private final Executor delegate;
-        volatile boolean swallowing;
+        final AtomicBoolean swallowing = new AtomicBoolean();
 
-        SwallowingExecutor(Executor delegate) {
+        SwallowingExecutor(final Executor delegate) {
             this.delegate = delegate;
         }
 
+        void swallow() {
+            swallowing.set(true);
+        }
+
         @Override
-        public void execute(Runnable task) {
-            if (!swallowing) {
+        public void execute(final Runnable task) {
+            if (!swallowing.get()) {
                 delegate.execute(task);
             }
         }
     }
 
     @Test
-    void shutdownStopsIntakeClosesListenersAndConnectionsAndCompletesOnlyAfterTheRealCleanup() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(5), Duration.ofSeconds(10))
+    void shutdownCompletesEvenWhenTheAppExecutorAcceptsWorkButNeverRunsIt()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
+        final SwallowingExecutor swallowing = new SwallowingExecutor(serverFixture.pool);
+        final NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(10))
+                .executor(swallowing)
+                .handler(r -> {})
+                .build();
+        final Listener listener = listen(server);
+        final NettyStrandConnection clientSide =
+                connect(clientFixture.clientBuilder().build(), listener);
+        swallowing.swallow();
+
+        final Future<@Nullable Void> stopped = server.shutdown();
+
+        AppFixture.get(stopped);
+        AppFixture.get(server.resourcesTerminated());
+        AppFixture.get(listener.closed());
+        softly.assertThat(server.shutdownResult().isDone()).isTrue();
+        softly.assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
+        softly.assertThat(clientFixture.result(clientSide.closed()).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertAll();
+    }
+
+    @Test
+    void shutdownStopsIntakeClosesListenersAndConnectionsAndCompletesOnlyAfterTheRealCleanup()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
+        final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
+        final NettyStrandServer server = server(serverFixture, Duration.ofSeconds(5), Duration.ofSeconds(10))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> request.respond(Status.OK, bytes("ok")));
                 })
                 .build();
-        Listener listener = listen(server);
-        NettyStrandConnection clientSide = connect(clientFixture.clientBuilder().build(), listener);
-        NettyStrandConnection serverSide = accepted.get(15, java.util.concurrent.TimeUnit.SECONDS);
-        assertThat(server.shutdownResult().isDone()).isFalse();
-        assertThat(server.resourcesTerminated().isDone()).isFalse();
+        final Listener listener = listen(server);
+        final NettyStrandConnection clientSide =
+                connect(clientFixture.clientBuilder().build(), listener);
+        final NettyStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
+        softly.assertThat(server.shutdownResult().isDone()).isFalse();
+        softly.assertThat(server.resourcesTerminated().isDone()).isFalse();
 
-        Future<Void> stopped = server.shutdown();
+        final Future<@Nullable Void> stopped = server.shutdown();
         AppFixture.get(stopped);
 
         AppFixture.get(listener.closed());
-        assertThat(listener.closed().isDone()).isTrue();
-        CloseNotice notice = serverFixture.result(serverSide.closed());
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        assertThat(notice.sender()).hasValue(CloseNotice.Sender.LOCAL);
-        assertThat(clientFixture.result(clientSide.closed()).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        assertThat(server.shutdownResult().isDone()).isTrue();
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-        assertThat(server.shutdownResult().resultNow().remainingResources()).isEmpty();
+        softly.assertThat(listener.closed().isDone()).isTrue();
+        final CloseNotice notice = serverFixture.result(serverSide.closed());
+        softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertThat(notice.sender()).hasValue(CloseNotice.Sender.LOCAL);
+        softly.assertThat(clientFixture.result(clientSide.closed()).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertThat(server.shutdownResult().isDone()).isTrue();
+        softly.assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
+        softly.assertThat(server.shutdownResult().resultNow().remainingResources())
+                .isEmpty();
         AppFixture.get(server.resourcesTerminated());
-        assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
-        assertThat(serverFixture.pool.isShutdown()).isFalse();
-        assertThat(serverFixture.group.isShuttingDown()).isFalse();
-        assertThat(serverFixture.group.next().submit(() -> "alive").get(15, TimeUnit.SECONDS))
-                .isEqualTo("alive");
+        softly.assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
+                .isZero();
+        softly.assertThat(serverFixture.poolIsShutdown()).isFalse();
+        softly.assertThat(serverFixture.groupIsShuttingDown()).isFalse();
+        softly.assertThat(serverFixture.eventLoopProbe()).isEqualTo("alive");
+        softly.assertAll();
     }
 
     @Test
-    void shutdownReturnsTheSameUncancellableFutureAndResourcesTerminatedIsUncancellable() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+    void shutdownReturnsTheSameUncancellableFutureAndResourcesTerminatedIsUncancellable()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain());
+        final NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handler(r -> {})
                 .build();
         listen(server);
 
-        Future<Void> first = server.shutdown();
-        Future<Void> second = server.shutdown();
+        final Future<@Nullable Void> first = server.shutdown();
+        final Future<@Nullable Void> second = server.shutdown();
 
-        assertThat(second).isSameAs(first);
-        assertThat(first.cancel(true)).isFalse();
-        assertThat(server.resourcesTerminated().cancel(true)).isFalse();
+        softly.assertThat(second).isSameAs(first);
+        softly.assertThat(first.cancel(true)).isFalse();
+        softly.assertThat(server.resourcesTerminated().cancel(true)).isFalse();
         AppFixture.get(first);
         AppFixture.get(server.resourcesTerminated());
-        assertThat(server.shutdown()).isSameAs(first);
-        assertThat(server.resourcesTerminated()).isSameAs(server.resourcesTerminated());
+        softly.assertThat(server.shutdown()).isSameAs(first);
+        softly.assertThat(server.resourcesTerminated()).isSameAs(server.resourcesTerminated());
+        softly.assertAll();
     }
 
     @Test
-    void afterShutdownNoNewListenerOrConnectionIsAccepted() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+    void afterShutdownNoNewListenerOrConnectionIsAccepted()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
+        final NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NettyStrandClient client = clientFixture.clientBuilder().build();
+        final Listener listener = listen(server);
+        final NettyStrandClient client = clientFixture.clientBuilder().build();
         AppFixture.get(server.shutdown());
         AppFixture.get(client.shutdown());
 
-        assertThatThrownBy(() -> AppFixture.get(server.listen(AppFixture.anyLoopback())))
+        softly.assertThatThrownBy(() -> AppFixture.get(server.listen(AppFixture.anyLoopback())))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(IllegalStateException.class);
-        NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
-        assertThatThrownBy(() -> AppFixture.get(attempt.result()))
+        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        softly.assertThatThrownBy(() -> AppFixture.get(attempt.result()))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(PreparationFailedException.class);
         AppFixture.get(attempt.transportReleased());
-        assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
-        assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).highWater()).isZero();
+        softly.assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
+                .isZero();
+        softly.assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).highWater())
+                .isZero();
+        softly.assertAll();
     }
 
     @Test
-    void aChannelAcceptedAfterShutdownStartedIsClosedWithoutKeepingAnyReservation() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+    void aChannelAcceptedAfterShutdownStartedIsClosedWithoutKeepingAnyReservation()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain());
+        final NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handler(r -> {})
                 .build();
-        NettyStrandServer.Acceptor acceptor = server.new Acceptor();
-        EmbeddedChannel listening = new EmbeddedChannel(acceptor);
-        closeables.add(listening::finishAndReleaseAll);
-        ChannelHandlerContext context = listening.pipeline().context(acceptor);
-        ServerSocketChannel bound = ServerSocketChannel.open();
-        closeables.add(bound::close);
+        final NettyStrandServer.Admission.Acceptor acceptor =
+                server.new Admission(new InetSocketAddress(0), Transport.tcp()).new Acceptor();
+        final EmbeddedChannel listening = new EmbeddedChannel(acceptor);
+        closeables.track(listening::finishAndReleaseAll);
+        final ChannelHandlerContext context = listening.pipeline().context(acceptor);
+        final ServerSocketChannel bound = closeables.track(ServerSocketChannel.open());
         bound.bind(AppFixture.anyLoopback());
-        SocketChannel peer = SocketChannel.open(bound.getLocalAddress());
-        closeables.add(peer::close);
-        SocketChannel accepted = bound.accept();
-        closeables.add(accepted::close);
+        final SocketChannel peer = closeables.track(SocketChannel.open(bound.getLocalAddress()));
+        final SocketChannel accepted = closeables.track(bound.accept());
         AppFixture.get(server.shutdown());
 
         acceptor.channelRead(context, new StrandChannel(listening, accepted));
 
-        assertThat(accepted.isOpen()).isFalse();
-        assertThat(peer.read(ByteBuffer.allocate(1))).isEqualTo(-1);
-        assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
-        assertThat(server.resourceUsage(Resource.PREPARING_CONNECTIONS).current())
+        softly.assertThat(accepted.isOpen()).isFalse();
+        softly.assertThat(peer.read(ByteBuffer.allocate(1))).isEqualTo(-1);
+        softly.assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
                 .isZero();
+        softly.assertThat(server.resourceUsage(Resource.PREPARING_CONNECTIONS).current())
+                .isZero();
+        softly.assertAll();
     }
 
     @Test
-    void aListenAlreadyInFlightWhenShutdownStartsIsClosedAndShutdownWaitsForIt() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
+    void aListenAlreadyInFlightWhenShutdownStartsIsClosedAndShutdownWaitsForIt()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain());
+        final NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                 .handler(r -> {})
                 .build();
-        CountDownLatch release = new CountDownLatch(1);
-        for (EventExecutor loop : serverFixture.group) {
-            loop.execute(() -> {
-                try {
-                    release.await(30, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            });
-        }
-        Future<Listener> listening = server.listen(AppFixture.anyLoopback());
+        final CountDownLatch release = new CountDownLatch(1);
+        serverFixture.blockEventLoops(release);
+        final Future<Listener> listening = server.listen(AppFixture.anyLoopback());
 
-        Future<Void> stopped = server.shutdown();
+        final Future<@Nullable Void> stopped = server.shutdown();
         AppFixture.get(stopped);
         AppFixture.get(server.resourcesTerminated());
         release.countDown();
 
-        assertThatThrownBy(() -> AppFixture.get(listening)).isInstanceOf(ExecutionException.class);
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
+        softly.assertThatThrownBy(() -> AppFixture.get(listening)).isInstanceOf(ExecutionException.class);
+        softly.assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
+        softly.assertAll();
     }
 
     @Test
-    void clientShutdownCancelsInFlightAttemptsAndClosesEstablishedConnections() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch authEntered = new CountDownLatch(1);
-        CompletableFuture<Void> releaseAuth = new CompletableFuture<>();
-        NettyStrandServer server = serverFixture
+    void clientShutdownCancelsInFlightAttemptsAndClosesEstablishedConnections()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
+        final CountDownLatch authEntered = new CountDownLatch(1);
+        final CompletableFuture<@Nullable Void> releaseAuth = new CompletableFuture<>();
+        final NettyStrandServer server = serverFixture
                 .serverBuilder()
                 .authenticate(c -> {
                     authEntered.countDown();
@@ -256,68 +248,79 @@ class NettyStrandShutdownTest {
                 })
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NettyStrandClient client = clientFixture.clientBuilder().build();
-        NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
-        assertThat(authEntered.await(15, TimeUnit.SECONDS)).isTrue();
+        final Listener listener = listen(server);
+        final NettyStrandClient client = clientFixture.clientBuilder().build();
+        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        softly.assertThat(authEntered.await(15, TimeUnit.SECONDS)).isTrue();
 
         AppFixture.get(client.shutdown());
         releaseAuth.complete(null);
 
-        assertThatThrownBy(() -> AppFixture.get(attempt.result()))
+        softly.assertThatThrownBy(() -> AppFixture.get(attempt.result()))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(PreparationFailedException.class);
         AppFixture.get(attempt.transportReleased());
-        assertThat(client.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
+        softly.assertThat(client.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
         AppFixture.get(client.resourcesTerminated());
-        assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
+        softly.assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
+                .isZero();
+        softly.assertAll();
     }
 
     @Test
-    void anAttemptStillResolvingTheNameIsCancelledAndShutdownWaitsForTheResolverToReturn() throws Exception {
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch resolving = new CountDownLatch(1);
-        CountDownLatch releaseResolver = new CountDownLatch(1);
-        NettyStrandClient client = clientFixture
+    void anAttemptStillResolvingTheNameIsCancelledAndShutdownWaitsForTheResolverToReturn()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
+        final CountDownLatch resolving = new CountDownLatch(1);
+        final CountDownLatch releaseResolver = new CountDownLatch(1);
+        final NettyStrandClient client = clientFixture
                 .clientBuilder()
                 .shutdownGrace(Duration.ofMillis(100))
                 .shutdownDeadline(Duration.ofMillis(500))
                 .resolver(host -> {
                     resolving.countDown();
                     try {
-                        releaseResolver.await(60, TimeUnit.SECONDS);
+                        if (!releaseResolver.await(60, TimeUnit.SECONDS)) {
+                            throw new AssertionError("이름 해석 작업이 해제되지 않았다");
+                        }
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     }
                     return new InetAddress[] {InetAddress.getLoopbackAddress()};
                 })
                 .build();
-        NettyConnectAttempt attempt = client.connectAttempt(InetSocketAddress.createUnresolved("name.invalid", 9));
-        assertThat(resolving.await(15, TimeUnit.SECONDS)).isTrue();
+        final NettyConnectAttempt attempt =
+                client.connectAttempt(InetSocketAddress.createUnresolved("name.invalid", 9));
+        softly.assertThat(resolving.await(15, TimeUnit.SECONDS)).isTrue();
 
-        Future<Void> stopped = client.shutdown();
+        final Future<@Nullable Void> stopped = client.shutdown();
 
-        assertThatThrownBy(() -> AppFixture.get(stopped))
+        softly.assertThatThrownBy(() -> AppFixture.get(stopped))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(ShutdownDeadlineExceededException.class);
-        assertThatThrownBy(() -> AppFixture.get(attempt.result())).isInstanceOf(ExecutionException.class);
+        softly.assertThatThrownBy(() -> AppFixture.get(attempt.result())).isInstanceOf(ExecutionException.class);
         AppFixture.get(attempt.transportReleased());
-        assertThat(client.shutdownResult().resultNow().remainingResources())
+        softly.assertThat(client.shutdownResult().resultNow().remainingResources())
                 .containsEntry(Resource.RESOLVE_TASKS, 1L)
                 .doesNotContainKey(Resource.TRANSPORTS);
-        assertThat(client.resourcesTerminated().isDone()).isFalse();
+        softly.assertThat(client.resourcesTerminated().isDone()).isFalse();
         releaseResolver.countDown();
         AppFixture.get(client.resourcesTerminated());
-        assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).current()).isZero();
+        softly.assertThat(client.resourceUsage(Resource.RESOLVE_TASKS).current())
+                .isZero();
+        softly.assertAll();
     }
 
     @Test
-    void aConnectionStillPreparingIsEndedByTheGraceAndShutdownWaitsForTheAuthenticationToReturn() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch authEntered = new CountDownLatch(1);
-        CompletableFuture<Void> releaseAuth = new CompletableFuture<>();
-        NettyStrandServer server = serverFixture
+    void aConnectionStillPreparingIsEndedByTheGraceAndShutdownWaitsForTheAuthenticationToReturn()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain());
+        final AppFixture clientFixture = closeables.track(AppFixture.plain());
+        final CountDownLatch authEntered = new CountDownLatch(1);
+        final CompletableFuture<@Nullable Void> releaseAuth = new CompletableFuture<>();
+        final NettyStrandServer server = serverFixture
                 .serverBuilder()
                 .shutdownGrace(Duration.ofMillis(100))
                 .shutdownDeadline(Duration.ofMillis(500))
@@ -328,417 +331,54 @@ class NettyStrandShutdownTest {
                 })
                 .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NettyConnectAttempt attempt =
+        final Listener listener = listen(server);
+        final NettyConnectAttempt attempt =
                 clientFixture.clientBuilder().build().connectAttempt(AppFixture.loopback(listener));
-        assertThat(authEntered.await(15, TimeUnit.SECONDS)).isTrue();
+        softly.assertThat(authEntered.await(15, TimeUnit.SECONDS)).isTrue();
 
-        Future<Void> stopped = server.shutdown();
+        final Future<@Nullable Void> stopped = server.shutdown();
 
-        assertThatThrownBy(() -> AppFixture.get(stopped))
+        softly.assertThatThrownBy(() -> AppFixture.get(stopped))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(ShutdownDeadlineExceededException.class);
-        ShutdownResult result = server.shutdownResult().resultNow();
-        assertThat(result.remainingResources()).containsEntry(Resource.AUTHENTICATION_TASKS, 1L);
-        assertThat(result.remainingResources()).doesNotContainKey(Resource.TRANSPORTS);
-        assertThatThrownBy(() -> AppFixture.get(attempt.result())).isInstanceOf(ExecutionException.class);
-        assertThat(server.resourcesTerminated().isDone()).isFalse();
+        final ShutdownResult result = server.shutdownResult().resultNow();
+        softly.assertThat(result.remainingResources()).containsEntry(Resource.AUTHENTICATION_TASKS, 1L);
+        softly.assertThat(result.remainingResources()).doesNotContainKey(Resource.TRANSPORTS);
+        softly.assertThatThrownBy(() -> AppFixture.get(attempt.result())).isInstanceOf(ExecutionException.class);
+        softly.assertThat(server.resourcesTerminated().isDone()).isFalse();
         releaseAuth.complete(null);
         AppFixture.get(server.resourcesTerminated());
-        assertThat(server.resourceUsage(Resource.AUTHENTICATION_TASKS).current())
+        softly.assertThat(server.resourceUsage(Resource.AUTHENTICATION_TASKS).current())
                 .isZero();
-        assertThat(server.shutdownResult().resultNow()).isSameAs(result);
+        softly.assertThat(server.shutdownResult().resultNow()).isSameAs(result);
+        softly.assertAll();
     }
 
     @Test
-    void connectionsWithPendingWorkAreAbortedWhenTheGraceExpires() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CompletableFuture<NettyStrandConnection> serverSide = new CompletableFuture<>();
-        NettyStrandServer server = server(serverFixture, Duration.ofMillis(300), Duration.ofSeconds(30))
-                .handlerFactory(c -> {
-                    serverSide.complete(c);
-                    return PreparedHandler.of(r -> {});
-                })
+    void aListenerThatCannotBeClosedYetIsReportedAsRemainingAndCompletesOnceTheLoopRuns()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture serverFixture = closeables.track(AppFixture.plain());
+        final NettyStrandServer server = server(serverFixture, Duration.ofMillis(50), Duration.ofMillis(300))
+                .handler(r -> {})
                 .build();
-        Listener listener = listen(server);
-        NettyStrandConnection client =
-                connect(clientFixture.clientBuilder().handler(r -> {}).build(), listener);
-        NettyStrandConnection accepted = serverSide.get(15, TimeUnit.SECONDS);
-        RequestHandle pending = accepted.request(Request.of(TYPE, bytes("never answered")));
-        long start = System.nanoTime();
+        final Listener listener = listen(server);
+        final CountDownLatch release = new CountDownLatch(1);
+        serverFixture.blockEventLoops(release);
 
-        AppFixture.get(server.shutdown());
+        final Future<@Nullable Void> stopped = server.shutdown();
 
-        assertThat(System.nanoTime() - start)
-                .isGreaterThanOrEqualTo(Duration.ofMillis(300).toNanos());
-        RequestResult outcome = serverFixture.result(pending.result());
-        assertThat(outcome.status()).isEqualTo(Status.UNAVAILABLE);
-        assertThat(outcome.certainty()).isNotEqualTo(Certainty.RESPONSE);
-        assertThat(serverFixture.result(accepted.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-        assertThat(client).isNotNull();
-    }
-
-    @Test
-    void repeatedShutdownReturnsTheSameOutcomeAndNeverExtendsTheDeadline() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        Duration deadline = Duration.ofSeconds(2);
-        CountDownLatch handling = new CountDownLatch(1);
-        CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
-        NettyStrandServer server = server(serverFixture, Duration.ofMillis(100), deadline)
-                .handler(request -> {
-                    handling.countDown();
-                    releaseHandler.get(60, TimeUnit.SECONDS);
-                })
-                .build();
-        Listener listener = listen(server);
-        NettyStrandConnection connection = connect(clientFixture.clientBuilder().build(), listener);
-        clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("hold")), true);
-        assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
-
-        long first = System.nanoTime();
-        Future<Void> stopped = server.shutdown();
-        Thread.sleep(deadline.toMillis() * 3 / 4);
-        assertThat(server.shutdown()).isSameAs(stopped);
-        awaitTrue(() -> server.shutdownResult().isDone());
-        long elapsed = System.nanoTime() - first;
-
-        assertThat(elapsed).isGreaterThanOrEqualTo(deadline.toNanos());
-        assertThat(elapsed).isLessThan(deadline.toNanos() * 7 / 4);
-        ShutdownResult result = server.shutdownResult().resultNow();
-        assertThat(result.kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
-        assertThatThrownBy(() -> AppFixture.get(stopped)).hasCauseInstanceOf(ShutdownDeadlineExceededException.class);
-        assertThat(server.shutdownResult().resultNow()).isSameAs(result);
-        releaseHandler.complete(null);
-        AppFixture.get(server.resourcesTerminated());
-    }
-
-    @Test
-    void aMissedDeadlineIsKeptWithTheRemainingResourcesAndNeverTurnsIntoSuccess() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch handling = new CountDownLatch(1);
-        CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
-        NettyStrandServer server = server(serverFixture, Duration.ofMillis(100), Duration.ofMillis(500))
-                .handler(request -> {
-                    handling.countDown();
-                    releaseHandler.get(60, TimeUnit.SECONDS);
-                })
-                .build();
-        Listener listener = listen(server);
-        NettyStrandConnection connection = connect(clientFixture.clientBuilder().build(), listener);
-        clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("hold")), true);
-        assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
-
-        Future<Void> stopped = server.shutdown();
-
-        assertThatThrownBy(() -> AppFixture.get(stopped))
+        softly.assertThatThrownBy(() -> AppFixture.get(stopped))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(ShutdownDeadlineExceededException.class);
-        ShutdownResult result = server.shutdownResult().resultNow();
-        assertThat(result.kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
-        assertThat(result.remainingResources()).containsEntry(Resource.HANDLER_TASKS, 1L);
-        assertThat(((ShutdownDeadlineExceededException) stopped.cause()).remainingResources())
-                .isEqualTo(result.remainingResources());
-        assertThat(server.resourcesTerminated().isDone()).isFalse();
-        releaseHandler.complete(null);
-        AppFixture.get(server.resourcesTerminated());
-        assertThat(server.shutdownResult().resultNow()).isSameAs(result);
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
-        assertThat(stopped.isSuccess()).isFalse();
-    }
-
-    @Test
-    void resourcesTerminatedWaitsUntilTheAppClaimsAnUnreleasedResult() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch factoryEntered = new CountDownLatch(1);
-        CountDownLatch releaseFactory = new CountDownLatch(1);
-        AtomicInteger disposals = new AtomicInteger();
-        NettyStrandServer server = server(serverFixture, Duration.ofMillis(100), Duration.ofMillis(500))
-                .handlerFactory(connection -> {
-                    factoryEntered.countDown();
-                    releaseFactory.await();
-                    return PreparedHandler.of(r -> {}, disposals::incrementAndGet);
-                })
-                .build();
-        Listener listener = listen(server);
-        clientFixture.clientBuilder().build().connectAttempt(AppFixture.loopback(listener));
-        assertThat(factoryEntered.await(15, TimeUnit.SECONDS)).isTrue();
-        Future<Void> stopped = server.shutdown();
-        awaitTrue(() -> server.shutdownResult().isDone());
-        serverFixture.executor.rejecting = true;
-        releaseFactory.countDown();
-        awaitTrue(() -> server.unreleasedHandlers().size() == 1);
-
-        assertThat(server.resourcesTerminated().isDone()).isFalse();
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
-        assertThat(server.shutdownResult().resultNow().remainingResources()).containsKey(Resource.FACTORY_TASKS);
-        Optional<PreparedHandler> owned = server.unreleasedHandlers().get(0).claim();
-        assertThat(owned).isPresent();
-
-        AppFixture.get(server.resourcesTerminated());
-        assertThat(server.resourceUsage(Resource.FACTORY_TASKS).current()).isZero();
-        assertThat(disposals).hasValue(0);
-        awaitTrue(stopped::isDone);
-        assertThat(stopped.isSuccess()).isFalse();
-    }
-
-    @Test
-    void shutdownOutcomesAreRetainedEvenWhenTheAppExecutorRejectsNotifications() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
-                .handler(r -> {})
-                .build();
-        Listener listener = listen(server);
-        serverFixture.executor.rejecting = true;
-
-        Future<Void> stopped = server.shutdown();
-
-        AppFixture.get(stopped);
-        AppFixture.get(server.resourcesTerminated());
-        AppFixture.get(listener.closed());
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-    }
-
-    @Test
-    void shutdownCompletesEvenWhenTheAppExecutorAcceptsWorkButNeverRunsIt() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        SwallowingExecutor swallowing = new SwallowingExecutor(serverFixture.pool);
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(10))
-                .executor(swallowing)
-                .handler(r -> {})
-                .build();
-        Listener listener = listen(server);
-        NettyStrandConnection clientSide = connect(clientFixture.clientBuilder().build(), listener);
-        swallowing.swallowing = true;
-
-        Future<Void> stopped = server.shutdown();
-
-        AppFixture.get(stopped);
-        AppFixture.get(server.resourcesTerminated());
-        AppFixture.get(listener.closed());
-        assertThat(server.shutdownResult().isDone()).isTrue();
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-        assertThat(clientFixture.result(clientSide.closed()).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-    }
-
-    @Test
-    void closedDoesNotWaitForAHandlerThatNeverReturns() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch handling = new CountDownLatch(1);
-        CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
-        CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
-                .handlerFactory(connection -> {
-                    accepted.complete(connection);
-                    return PreparedHandler.of(request -> {
-                        handling.countDown();
-                        releaseHandler.get(60, TimeUnit.SECONDS);
-                    });
-                })
-                .build();
-        Listener listener = listen(server);
-        NettyStrandConnection clientSide = connect(clientFixture.clientBuilder().build(), listener);
-        clientFixture.requestWhenServed(clientSide, Request.of(TYPE, bytes("hold")), true);
-        assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
-        NettyStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
-
-        serverSide.abort();
-        CloseNotice notice = serverFixture.result(serverSide.closed());
-
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        assertThat(server.resourceUsage(Resource.HANDLER_TASKS).current()).isEqualTo(1);
-        assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
-        releaseHandler.complete(null);
-        awaitTrue(() -> server.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
-    }
-
-    @Test
-    void racingCloseAndAbortFromManyThreadsKeepOneRetainedClosedResultAndReleaseEverythingOnce() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
-                .handler(r -> r.respond(Status.OK, new byte[0]))
-                .build();
-        Listener listener = listen(server);
-        NettyStrandClient client = clientFixture.clientBuilder().build();
-        List<NettyStrandConnection> connections = new ArrayList<>();
-        for (int i = 0; i < 3; i++) {
-            connections.add(connect(client, listener));
-        }
-        CountDownLatch start = new CountDownLatch(1);
-        List<Thread> threads = new ArrayList<>();
-        for (NettyStrandConnection connection : connections) {
-            for (int i = 0; i < 4; i++) {
-                int variant = i;
-                Thread thread = new Thread(() -> {
-                    try {
-                        start.await();
-                    } catch (InterruptedException e) {
-                        return;
-                    }
-                    if (variant % 2 == 0) {
-                        connection.close();
-                    } else {
-                        connection.abort();
-                    }
-                    connection.close();
-                    connection.abort();
-                });
-                thread.start();
-                threads.add(thread);
-            }
-        }
-        start.countDown();
-        for (Thread thread : threads) {
-            thread.join(TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
-        }
-
-        for (NettyStrandConnection connection : connections) {
-            CloseNotice notice = clientFixture.result(connection.closed());
-            assertThat(clientFixture.result(connection.closed())).isSameAs(notice);
-        }
-        assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
-        AppFixture.get(server.shutdown());
-        assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).current()).isZero();
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-    }
-
-    @Test
-    void concurrentFirstShutdownCallsStartOneShutdownAndShareTheResult() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
-                .handler(r -> r.respond(Status.OK, new byte[0]))
-                .build();
-        Listener listener = listen(server);
-        connect(clientFixture.clientBuilder().build(), listener);
-        CountDownLatch start = new CountDownLatch(1);
-        List<Future<Void>> futures = new CopyOnWriteArrayList<>();
-        List<Thread> threads = new ArrayList<>();
-        for (int i = 0; i < 6; i++) {
-            Thread thread = new Thread(() -> {
-                try {
-                    start.await();
-                } catch (InterruptedException e) {
-                    return;
-                }
-                futures.add(server.shutdown());
-            });
-            thread.start();
-            threads.add(thread);
-        }
-        start.countDown();
-        for (Thread thread : threads) {
-            thread.join(TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
-        }
-
-        assertThat(futures).hasSize(6);
-        assertThat(futures).allSatisfy(future -> assertThat(future).isSameAs(futures.get(0)));
-        AppFixture.get(futures.get(0));
-        AppFixture.get(server.resourcesTerminated());
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-    }
-
-    @Test
-    void shutdownCountsFromTheFirstCallEvenWhenTheGraceIsZero() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
-        NettyStrandServer server = server(serverFixture, Duration.ZERO, Duration.ofSeconds(5))
-                .handlerFactory(connection -> {
-                    accepted.complete(connection);
-                    return PreparedHandler.of(r -> {});
-                })
-                .build();
-        Listener listener = listen(server);
-        NettyStrandConnection clientSide = connect(clientFixture.clientBuilder().build(), listener);
-        NettyStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
-        clientSide.request(Request.of(TYPE, bytes("unanswered")));
-
-        AppFixture.get(server.shutdown());
-
-        assertThat(serverSide.closed().isDone()).isTrue();
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-        assertThat(((InetSocketAddress) listener.localAddress()).getPort()).isPositive();
-    }
-
-    @Test
-    void aListenerThatCannotBeClosedYetIsReportedAsRemainingAndCompletesOnceTheLoopRuns() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        NettyStrandServer server = server(serverFixture, Duration.ofMillis(50), Duration.ofMillis(300))
-                .handler(r -> {})
-                .build();
-        Listener listener = listen(server);
-        CountDownLatch release = new CountDownLatch(1);
-        for (EventExecutor loop : serverFixture.group) {
-            loop.execute(() -> {
-                try {
-                    release.await(30, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            });
-        }
-
-        Future<Void> stopped = server.shutdown();
-
-        assertThatThrownBy(() -> AppFixture.get(stopped))
-                .isInstanceOf(ExecutionException.class)
-                .hasCauseInstanceOf(ShutdownDeadlineExceededException.class);
-        assertThat(server.shutdownResult().resultNow().remainingResources()).containsEntry(Resource.LISTENERS, 1L);
-        assertThat(listener.closed().isDone()).isFalse();
-        assertThat(server.resourcesTerminated().isDone()).isFalse();
+        softly.assertThat(server.shutdownResult().resultNow().remainingResources())
+                .containsEntry(Resource.LISTENERS, 1L);
+        softly.assertThat(listener.closed().isDone()).isFalse();
+        softly.assertThat(server.resourcesTerminated().isDone()).isFalse();
         release.countDown();
         AppFixture.get(listener.closed());
         AppFixture.get(server.resourcesTerminated());
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
-    }
-
-    @Test
-    void anInterruptedSupervisorStillWaitsForTheRealEventsAndFinishes() throws Exception {
-        AppFixture serverFixture = track(AppFixture.plain());
-        AppFixture clientFixture = track(AppFixture.plain());
-        CountDownLatch handling = new CountDownLatch(1);
-        CompletableFuture<Void> releaseHandler = new CompletableFuture<>();
-        NettyStrandServer server = server(serverFixture, Duration.ofSeconds(60), Duration.ofSeconds(120))
-                .handler(request -> {
-                    handling.countDown();
-                    releaseHandler.get(60, TimeUnit.SECONDS);
-                    request.respond(Status.OK, new byte[0]);
-                })
-                .build();
-        Listener listener = listen(server);
-        NettyStrandConnection connection = connect(clientFixture.clientBuilder().build(), listener);
-        clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("hold")), true);
-        assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
-        java.util.Set<Thread> before = supervisors();
-        Future<Void> stopped = server.shutdown();
-        java.util.Set<Thread> started = supervisors();
-        started.removeAll(before);
-        assertThat(started).hasSize(1);
-        Thread supervisor = started.iterator().next();
-
-        supervisor.interrupt();
-        releaseHandler.complete(null);
-
-        AppFixture.get(stopped);
-        AppFixture.get(server.resourcesTerminated());
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-    }
-
-    private static java.util.Set<Thread> supervisors() {
-        java.util.Set<Thread> found = new java.util.HashSet<>();
-        for (Thread thread : Thread.getAllStackTraces().keySet()) {
-            if (thread.getName().equals("strand-netty-shutdown") && thread.isAlive()) {
-                found.add(thread);
-            }
-        }
-        return found;
+        softly.assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
+        softly.assertAll();
     }
 }

@@ -4,6 +4,12 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>strand.deploytest</groupId>
+    <artifactId>strand-deploy-test-parent</artifactId>
+    <version>1</version>
+    <relativePath>../shared/pom.xml</relativePath>
+  </parent>
   <groupId>strand.deploytest</groupId>
   <artifactId>strand-deploy-test-modulepath</artifactId>
   <version>1</version>
@@ -27,6 +33,16 @@
   </repositories>
 
   <dependencies>
+    <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+      <version>1.0.1</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.ppzxc</groupId>
+      <artifactId>strand-api</artifactId>
+      <version>${strandVersion}</version>
+    </dependency>
     <dependency>
       <groupId>io.github.ppzxc</groupId>
       <artifactId>strand-core</artifactId>
@@ -60,6 +76,7 @@
         <configuration>
           <fork>true</fork>
           <release>11</release>
+          <showWarnings>true</showWarnings>
           <compilerArgs>
             <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
             <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
@@ -74,7 +91,11 @@
             <arg>-XDcompilePolicy=simple</arg>
             <arg>--should-stop=ifError=FLOW</arg>
             <arg>-Xlint:all</arg>
-            <arg>-Xplugin:ErrorProne -Xep:ArrayEquals:ERROR -Xep:ArrayToString:ERROR -Xep:EqualsIncompatibleType:ERROR -Xep:EqualsHashCode:ERROR -Xep:ModifyCollectionInEnhancedForLoop:ERROR -Xep:ModifySourceCollectionInStream:ERROR -Xep:NarrowCalculation:ERROR -Xep:NarrowingCompoundAssignment:ERROR</arg>
+            <arg>--add-reads</arg>
+            <arg>strand.deploytest=ALL-UNNAMED</arg>
+            <arg>-Xmaxwarns</arg>
+            <arg>0</arg>
+            <arg>-Xplugin:ErrorProne @../../config/errorprone/collection.cfg</arg>
           </compilerArgs>
           <annotationProcessorPaths>
             <path>
@@ -141,7 +162,7 @@
             <argument>--module-path</argument>
             <modulepath/>
             <argument>--module</argument>
-            <argument>strand.deploytest/strand.deploytest.Main</argument>
+            <argument>strand.deploytest/strand.deploytest.StrandArtifactVerifier</argument>
             <argument>${expectedVersion}</argument>
             <argument>${expectedNioVersion}</argument>
             <argument>${expectedNettyVersion}</argument>

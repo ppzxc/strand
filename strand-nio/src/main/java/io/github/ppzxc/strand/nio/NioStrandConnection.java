@@ -1,25 +1,22 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
-import io.github.ppzxc.strand.api.Resource;
-import io.github.ppzxc.strand.api.ResourceUsage;
-import io.github.ppzxc.strand.api.Result;
-import java.net.SocketAddress;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-public final class NioStrandConnection {
-    private final ConnectionEngine engine;
-    private final SocketAddress remoteAddress;
-    private volatile @Nullable AuthenticatedPeer peer;
-    private volatile OptionalLong credentialLifetime = OptionalLong.empty();
+/** Represents a live NIO-backed Strand connection. */
+@NullMarked
+public final class NioStrandConnection extends ConnectionShell {
+    private final AtomicReference<@Nullable AuthenticatedPeer> peer = new AtomicReference<>();
+    private final AtomicReference<OptionalLong> authLifetime = new AtomicReference<>(OptionalLong.empty());
 
-    NioStrandConnection(ConnectionParams params) {
-        this.remoteAddress = params.remoteAddress;
+    NioStrandConnection(final ConnectionParams params) {
+        super(params.peerAddress());
         this.engine = new ConnectionEngine(this, params);
     }
 
@@ -27,68 +24,31 @@ public final class NioStrandConnection {
         engine.start();
     }
 
-    public RequestHandle request(Request request) {
+    /** Sends a request with default request options. */
+    public RequestHandle request(final Request request) {
         return engine.request(Objects.requireNonNull(request, "request"), RequestOptions.noDeadline());
     }
 
-    public RequestHandle request(Request request, RequestOptions options) {
+    /** Sends a request with the supplied options. */
+    public RequestHandle request(final Request request, final RequestOptions options) {
         return engine.request(Objects.requireNonNull(request, "request"), Objects.requireNonNull(options, "options"));
     }
 
-    public void close() {
-        engine.close();
-    }
-
-    public void abort() {
-        engine.abort();
-    }
-
-    public void expireCredential() {
-        engine.expireCredential();
-    }
-
-    public void revokeCredential() {
-        engine.revokeCredential();
-    }
-
-    public void closeExcessiveUse() {
-        engine.closeExcessiveUse();
-    }
-
-    public Result<CloseNotice> closed() {
-        return engine.closed();
-    }
-
+    /** Returns the authenticated peer for this connection. */
     public AuthenticatedPeer authenticatedPeer() {
-
-        return Objects.requireNonNull(peer, "인증되지 않은 연결은 앱에 보이지 않는다");
+        return Objects.requireNonNull(peer.get(), "인증되지 않은 연결은 앱에 보이지 않는다");
     }
 
+    /** Returns the remaining credential lifetime when the server supplied one. */
     public OptionalLong credentialLifetime() {
-        return credentialLifetime;
+        return Objects.requireNonNull(authLifetime.get());
     }
 
-    public SocketAddress remoteAddress() {
-        return remoteAddress;
+    void announcedCredentialLifetime(final OptionalLong value) {
+        this.authLifetime.set(value);
     }
 
-    public ResourceUsage resourceUsage(Resource resource) {
-        return engine.usage(resource);
-    }
-
-    void shutdownClose() {
-        engine.shutdownClose();
-    }
-
-    void shutdownAbort() {
-        engine.shutdownAbort();
-    }
-
-    void announcedCredentialLifetime(OptionalLong value) {
-        this.credentialLifetime = value;
-    }
-
-    void authenticated(AuthenticatedPeer value) {
-        this.peer = value;
+    void authenticated(final AuthenticatedPeer value) {
+        this.peer.set(value);
     }
 }

@@ -5,182 +5,166 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.Resource;
+import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
-import java.nio.ByteBuffer;
+import java.io.IOException;
 import java.util.OptionalLong;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.AfterEach;
+import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-class IncomingRequestEndTest {
-    private static final long WAIT_MS = TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS);
+@NullMarked
+class IncomingRequestEndTest extends IncomingRequestEndFixture {
+    @Test
+    void endedDoesNotExposeItsMutableCompletion()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        startServerThatDoesNotRespond();
+        rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
+        rig.controls().driver().settle();
+        final IncomingRequest request = takeReceived();
 
-    private final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
-    private EngineRig rig;
-
-    @AfterEach
-    void tearDown() {
-        if (rig != null) {
-            rig.close();
-        }
-    }
-
-    private IncomingRequest takeReceived() throws Exception {
-        IncomingRequest request = received.poll(WAIT_MS, TimeUnit.MILLISECONDS);
-        assertThat(request).as("핸들러가 요청을 받았다").isNotNull();
-        return request;
-    }
-
-    private void awaitEnded(IncomingRequest request) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
-        while (!request.ended().isDone() && System.nanoTime() < limit) {
-            Thread.sleep(5);
-        }
-        assertThat(request.ended().isDone()).isTrue();
-    }
-
-    private void awaitUsedZero(Resource resource) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
-        while (rig.used(resource) != 0 && System.nanoTime() < limit) {
-            Thread.sleep(5);
-        }
-        assertThat(rig.used(resource)).isZero();
-    }
-
-    private static AcceptanceKind kindOf(
-            io.github.ppzxc.strand.api.Result<io.github.ppzxc.strand.api.ResponseAcceptance> result) throws Exception {
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
-        while (!result.isDone() && System.nanoTime() < limit) {
-            Thread.sleep(5);
-        }
-        assertThat(result.isDone()).isTrue();
-        return result.resultNow().kind();
-    }
-
-    private void injectReset(long streamId, long errorCode) {
-        ByteBuffer frame = ByteBuffer.allocate(24);
-        frame.putInt(20).putShort((short) 4).put((byte) 0).put((byte) 0).putLong(streamId);
-        frame.putShort((short) 0).putShort((short) 0).putInt((int) errorCode);
-        rig.client.inject(frame.array());
-        rig.settle();
-    }
-
-    private void startServerThatDoesNotRespond() throws Exception {
-        rig = EngineRig.server(received::add);
+        assertThat(request.ended()).isNotInstanceOf(ResultCompletion.class);
     }
 
     @Test
-    void aPeerResetEndsTheReceivedRequestAsPeerResetWithItsErrorCode() throws Exception {
+    void aPeerResetEndsTheReceivedRequestAsPeerResetWithItsErrorCode()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         startServerThatDoesNotRespond();
-        rig.peer.request(EngineRig.TYPE, new byte[] {1});
-        rig.settle();
-        IncomingRequest request = takeReceived();
+        rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
+        rig.controls().driver().settle();
+        final IncomingRequest request = takeReceived();
 
         injectReset(1, 0x1234);
         awaitEnded(request);
 
-        RequestEnd end = request.ended().resultNow();
-        assertThat(end.isPeerReset()).isTrue();
-        assertThat(end.isResponseAccepted()).isFalse();
-        assertThat(end.isConnectionEnd()).isFalse();
-        assertThat(end.errorCode()).isEqualTo(OptionalLong.of(0x1234));
-        assertThat(rig.used(Resource.INCOMING_REQUESTS)).isZero();
+        final RequestEnd end = request.ended().resultNow();
+        softly.assertThat(end.isPeerReset()).isTrue();
+        softly.assertThat(end.isResponseAccepted()).isFalse();
+        softly.assertThat(end.isConnectionEnd()).isFalse();
+        softly.assertThat(end.errorCode()).isEqualTo(OptionalLong.of(0x1234));
+        softly.assertThat(rig.controls().connectionControl().used(Resource.INCOMING_REQUESTS))
+                .isZero();
 
         awaitUsedZero(Resource.INCOMING_BYTES);
+        softly.assertAll();
     }
 
     @Test
-    void theCancelResetOfTheRequestingSideCarriesTheCancelCode() throws Exception {
+    void theCancelResetOfTheRequestingSideCarriesTheCancelCode()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         startServerThatDoesNotRespond();
-        long ticket = rig.peer.request(EngineRig.TYPE, new byte[] {1});
-        rig.settle();
-        IncomingRequest request = takeReceived();
+        final long ticket = rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
+        rig.controls().driver().settle();
+        final IncomingRequest request = takeReceived();
 
-        rig.peer.cancelRequest(ticket);
-        rig.settle();
+        rig.controls().peerControl().cancelRequest(ticket);
+        rig.controls().driver().settle();
         awaitEnded(request);
 
         assertThat(request.ended().resultNow().errorCode()).isEqualTo(OptionalLong.of(4));
     }
 
     @Test
-    void respondingToARequestThePeerResetReportsRequestEndedAndLeavesTheEndAsPeerReset() throws Exception {
+    void respondingToARequestThePeerResetReportsRequestEndedAndLeavesTheEndAsPeerReset()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         startServerThatDoesNotRespond();
-        rig.peer.request(EngineRig.TYPE, new byte[] {1});
-        rig.settle();
-        IncomingRequest request = takeReceived();
+        rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
+        rig.controls().driver().settle();
+        final IncomingRequest request = takeReceived();
         injectReset(1, 4);
         awaitEnded(request);
 
-        AcceptanceKind kind = kindOf(request.respond(Status.OK, new byte[0]));
-        assertThat(kind).isEqualTo(AcceptanceKind.REQUEST_ENDED);
-        assertThat(request.ended().resultNow().isPeerReset()).isTrue();
+        final AcceptanceKind kind = kindOf(request.respond(Status.OK, new byte[0]));
+        softly.assertThat(kind).isEqualTo(AcceptanceKind.REQUEST_ENDED);
+        softly.assertThat(request.ended().resultNow().isPeerReset()).isTrue();
+        softly.assertAll();
     }
 
     @Test
-    void anAcceptedResponseEndsTheRequestAsResponseAcceptedAndALaterResetChangesNothing() throws Exception {
+    void anAcceptedResponseEndsTheRequestAsResponseAcceptedAndALaterResetChangesNothing()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         startServerThatDoesNotRespond();
-        rig.peer.request(EngineRig.TYPE, new byte[] {1});
-        rig.settle();
-        IncomingRequest request = takeReceived();
+        rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
+        rig.controls().driver().settle();
+        final IncomingRequest request = takeReceived();
 
-        assertThat(kindOf(request.respond(Status.OK, new byte[] {2}))).isEqualTo(AcceptanceKind.ACCEPTED);
+        softly.assertThat(kindOf(request.respond(Status.OK, new byte[] {2}))).isEqualTo(AcceptanceKind.ACCEPTED);
         awaitEnded(request);
         injectReset(1, 4);
 
-        RequestEnd end = request.ended().resultNow();
-        assertThat(end.isResponseAccepted()).isTrue();
-        assertThat(end.errorCode()).isEmpty();
+        final RequestEnd end = request.ended().resultNow();
+        softly.assertThat(end.isResponseAccepted()).isTrue();
+        softly.assertThat(end.errorCode()).isEmpty();
+        softly.assertAll();
     }
 
     @Test
-    void aConnectionEndEndsTheRequestAsConnectionEndAndIsPreservedBeforeTheClosedResult() throws Exception {
+    void aConnectionEndEndsTheRequestAsConnectionEndAndIsPreservedBeforeTheClosedResult()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
         startServerThatDoesNotRespond();
-        rig.peer.request(EngineRig.TYPE, new byte[] {1});
-        rig.settle();
-        IncomingRequest request = takeReceived();
+        rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
+        rig.controls().driver().settle();
+        final IncomingRequest request = takeReceived();
 
-        rig.client.close();
-        rig.settle();
-        rig.fixture.result(rig.connection.closed());
+        rig.controls().passageControl().state().close();
+        rig.controls().driver().settle();
+        rig.controls().connectionControl().closeNotice();
 
-        assertThat(request.ended().isDone()).isTrue();
-        assertThat(request.ended().resultNow().isConnectionEnd()).isTrue();
-        assertThat(request.ended().resultNow().errorCode()).isEmpty();
-        assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.REQUEST_ENDED);
+        final boolean ended = request.ended().isDone();
+        softly.assertThat(ended).isTrue();
+        if (ended) {
+            softly.assertThat(request.ended().resultNow().isConnectionEnd()).isTrue();
+            softly.assertThat(request.ended().resultNow().errorCode()).isEmpty();
+            softly.assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.REQUEST_ENDED);
+        }
+        softly.assertAll();
     }
 
     @Test
-    void aRequestThatEndedWhileWaitingForTheHandlerExecutorNeverStartsItsHandler() throws Exception {
-        CountDownLatch firstStarted = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        AtomicInteger started = new AtomicInteger();
-        rig = EngineRig.server(request -> {
+    void aRequestThatEndedWhileWaitingForTheHandlerExecutorNeverStartsItsHandler()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final CountDownLatch firstStarted = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final AtomicInteger started = new AtomicInteger();
+        rig = EngineRigFactory.server(request -> {
             started.incrementAndGet();
             firstStarted.countDown();
-            release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+            if (!release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)) {
+                throw new AssertionError("The test releases the blocked handler before its timeout");
+            }
         });
-        rig.peer.request(EngineRig.TYPE, new byte[] {1});
-        long second = rig.peer.request(EngineRig.TYPE, new byte[] {2});
-        rig.settle();
-        assertThat(firstStarted.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
-                .isTrue();
-        assertThat(rig.used(Resource.HANDLER_TASKS)).isEqualTo(2);
+        rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
+        final long second = rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {2});
+        rig.controls().driver().settle();
+        if (!firstStarted.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)) {
+            throw new AssertionError("first handler did not start");
+        }
+        softly.assertThat(rig.controls().connectionControl().used(Resource.HANDLER_TASKS))
+                .isEqualTo(2);
 
-        rig.peer.cancelRequest(second);
-        rig.settle();
+        rig.controls().peerControl().cancelRequest(second);
+        rig.controls().driver().settle();
         release.countDown();
 
-        long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
-        while (rig.used(Resource.HANDLER_TASKS) != 0 && System.nanoTime() < limit) {
-            Thread.sleep(5);
+        final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+        while (rig.controls().connectionControl().used(Resource.HANDLER_TASKS) != 0 && System.nanoTime() < limit) {
+            TimeUnit.MILLISECONDS.sleep(5);
         }
-        assertThat(rig.used(Resource.HANDLER_TASKS)).isZero();
-        assertThat(started.get()).isEqualTo(1);
-        assertThat(rig.used(Resource.INCOMING_REQUESTS)).isEqualTo(1);
+        softly.assertThat(rig.controls().connectionControl().used(Resource.HANDLER_TASKS))
+                .isZero();
+        softly.assertThat(started.get()).isEqualTo(1);
+        softly.assertThat(rig.controls().connectionControl().used(Resource.INCOMING_REQUESTS))
+                .isEqualTo(1);
+        softly.assertAll();
     }
 }

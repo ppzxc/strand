@@ -3,32 +3,61 @@ package io.github.ppzxc.strand.netty;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 final class UnreleasedHandlers {
-    private final Set<UnreleasedHandler> entries = new LinkedHashSet<>();
-    private volatile Runnable changeObserver = () -> {};
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Set<UnreleasedHandler> entries;
+    private final AtomicReference<Runnable> changeObserver;
 
-    void onRemove(Runnable observer) {
-        this.changeObserver = observer;
+    UnreleasedHandlers() {
+        entries = new LinkedHashSet<>();
+        changeObserver = new AtomicReference<>(() -> {});
     }
 
-    synchronized void add(UnreleasedHandler handler) {
-        entries.add(handler);
+    void onRemove(final Runnable observer) {
+        changeObserver.set(observer);
     }
 
-    void remove(UnreleasedHandler handler) {
-        synchronized (this) {
-            entries.remove(handler);
+    void add(final UnreleasedHandler handler) {
+        lock.lock();
+        try {
+            entries.add(handler);
+        } finally {
+            lock.unlock();
         }
-        changeObserver.run();
     }
 
-    synchronized int size() {
-        return entries.size();
+    void remove(final UnreleasedHandler handler) {
+        lock.lock();
+        try {
+            entries.remove(handler);
+        } finally {
+            lock.unlock();
+        }
+        Objects.requireNonNull(changeObserver.get()).run();
     }
 
-    synchronized List<UnreleasedHandler> snapshot() {
-        return new ArrayList<>(entries);
+    int size() {
+        lock.lock();
+        try {
+            return entries.size();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    List<UnreleasedHandler> snapshot() {
+        lock.lock();
+        try {
+            return new ArrayList<>(entries);
+        } finally {
+            lock.unlock();
+        }
     }
 }

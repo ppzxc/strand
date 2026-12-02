@@ -1,52 +1,56 @@
 package io.github.ppzxc.strand.netty;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.OwnerLimits;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
-import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
-import io.github.ppzxc.strand.netty.internal.TestTls;
-import io.netty.channel.EventLoopGroup;
-import io.netty.channel.nio.NioEventLoopGroup;
-import io.netty.util.concurrent.Future;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.time.Duration;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.TimeUnit;
+import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.NullMarked;
 
-final class AppFixture implements AutoCloseable {
-    static final int TYPE = 0x0100;
-    static final long WAIT_SECONDS = 15;
+@NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+final class AppFixture extends AppFixtureWork6 {
+    static final class ToggleExecutor implements Executor {
+        private final Set<Integer> rejectedNumbers = ConcurrentHashMap.newKeySet();
+        private final AtomicInteger submitted = new AtomicInteger();
+        private final List<String> executionJournal = new CopyOnWriteArrayList<>();
+        private final AtomicBoolean rejectNext = new AtomicBoolean();
+        private final AtomicBoolean rejectReadyFlag = new AtomicBoolean();
 
-    static final class ToggleExecutor implements java.util.concurrent.Executor {
-        private final java.util.concurrent.Executor delegate;
-        volatile boolean rejecting;
-        final java.util.concurrent.atomic.AtomicInteger acceptRemaining =
-                new java.util.concurrent.atomic.AtomicInteger(Integer.MAX_VALUE);
+        private final Executor delegate;
+        private final AtomicBoolean rejecting = new AtomicBoolean();
+        final AtomicInteger acceptRemaining = new AtomicInteger(Integer.MAX_VALUE);
 
-        ToggleExecutor(java.util.concurrent.Executor delegate) {
+        ToggleExecutor(final Executor delegate) {
             this.delegate = delegate;
         }
 
-        private final java.util.Set<Integer> rejectedNumbers = java.util.concurrent.ConcurrentHashMap.newKeySet();
-        private final AtomicInteger submitted = new AtomicInteger();
-        private final java.util.List<String> journal = new java.util.concurrent.CopyOnWriteArrayList<>();
-
         String journal() {
-            return String.join("\n", journal);
+            return String.join("\n", executionJournal);
         }
 
         private static String caller() {
-            StringBuilder where = new StringBuilder();
-            for (StackTraceElement e : new Throwable().getStackTrace()) {
-                String cls = e.getClassName();
+            final StringBuilder where = new StringBuilder();
+            for (final StackTraceElement e : new Throwable().getStackTrace()) {
+                final String cls = e.getClassName();
                 if (cls.contains("ppzxc") && !cls.contains("AppFixture")) {
                     where.append(cls.substring(cls.lastIndexOf('.') + 1))
                             .append('.')
@@ -54,7 +58,7 @@ final class AppFixture implements AutoCloseable {
                             .append(':')
                             .append(e.getLineNumber())
                             .append(' ');
-                    if (where.length() > 160) {
+                    if (where.length() > MAX_CALLER_LENGTH) {
                         break;
                     }
                 }
@@ -62,209 +66,193 @@ final class AppFixture implements AutoCloseable {
             return where.toString();
         }
 
-        void rejectTaskNumber(int number) {
+        void rejectTaskNumber(final int number) {
             rejectedNumbers.add(number);
         }
 
-        private final java.util.concurrent.atomic.AtomicBoolean rejectNext =
-                new java.util.concurrent.atomic.AtomicBoolean();
+        void rejectTasks() {
+            rejecting.set(true);
+        }
 
         void rejectNextTask() {
             rejectNext.set(true);
         }
 
-        private volatile boolean rejectReadyNotification;
-
         void rejectNextReadyNotification() {
-            rejectReadyNotification = true;
+            rejectReadyFlag.set(true);
         }
 
         private static boolean fromReadyNotification() {
-            for (StackTraceElement e : new Throwable().getStackTrace()) {
-                if (e.getMethodName().equals("notifyReady")) {
-                    return true;
+            boolean ready = false;
+            for (final StackTraceElement e : new Throwable().getStackTrace()) {
+                if (Objects.equals(e.getMethodName(), "notifyReady")) {
+                    ready = true;
+                    break;
                 }
             }
-            return false;
+            return ready;
         }
 
         @Override
-        public void execute(Runnable task) {
-            int number = submitted.incrementAndGet();
-            boolean rejectReady = rejectReadyNotification && fromReadyNotification();
-            boolean reject = rejectNext.compareAndSet(true, false)
+        public void execute(final Runnable task) {
+            final int number = submitted.incrementAndGet();
+            final boolean rejectReady = rejectReadyFlag.get() && fromReadyNotification();
+            final boolean reject = rejectNext.compareAndSet(true, false)
                     || rejectReady
-                    || rejecting
+                    || rejecting.get()
                     || acceptRemaining.getAndDecrement() <= 0
                     || rejectedNumbers.contains(number);
-            journal.add("#" + number + (reject ? " 거절 " : " 수락 ") + caller());
+            executionJournal.add("#" + number + (reject ? " 거절 " : " 수락 ") + caller());
             if (reject) {
-                throw new java.util.concurrent.RejectedExecutionException("테스트가 거절한다");
+                throw new RejectedExecutionException("테스트가 거절한다");
             }
             delegate.execute(task);
         }
     }
 
-    final EventLoopGroup group = new NioEventLoopGroup(2);
-
-    final ExecutorService pool;
-    final ToggleExecutor executor;
-    final NettySecurity serverSecurity;
-    final NettySecurity clientSecurity;
-    final boolean tls;
-    long maxFrameSize = EndpointConfig.DEFAULT_MAX_FRAME_SIZE;
-    final ResourceLimits limits;
-
-    private AppFixture(boolean tls, ResourceLimits limits, NettySecurity serverSecurity, NettySecurity clientSecurity) {
-        this.tls = tls;
-        this.limits = limits;
-        this.serverSecurity = serverSecurity;
-        this.clientSecurity = clientSecurity;
-        AtomicInteger count = new AtomicInteger();
-        ThreadFactory factory = task -> {
-            Thread thread = new Thread(task, "app-executor-" + count.incrementAndGet());
-            thread.setDaemon(true);
-            return thread;
-        };
-        this.pool = Executors.newCachedThreadPool(factory);
-        this.executor = new ToggleExecutor(pool);
-    }
-
-    static AppFixture plain() {
-        return plain(8, 8, 4);
-    }
-
-    static AppFixture plain(long perConnection, long owner, long connections) {
-        return new AppFixture(
-                false,
-                limits(perConnection, owner, connections, NettySecurity.externallySecured()),
-                NettySecurity.externallySecured(),
-                NettySecurity.externallySecured());
-    }
-
-    static AppFixture tls() throws Exception {
-        NettySecurity client = NettySecurity.tls(TestTls.client());
-        return new AppFixture(true, limits(8, 8, 4, client), NettySecurity.tls(TestTls.server()), client);
-    }
-
-    static final class Spec {
-        long perConnection = 8;
-        long owner = 8;
-        long connections = 4;
-        long preparing = -1;
+    static class LimitBudget {
+        long preparingLimit = -1;
         long authTasks = -1;
         long factoryTasks = -1;
-        long ownerIncomingCount = -1;
-        long ownerIncomingBytes = 1 << 24;
-        long ownerOutgoingBytes = 1 << 24;
-        long ownerResponseBytes = 1 << 24;
-        long ownerHandlerTasks = -1;
-        long connectionHandlerTasks = -1;
-        long ownerProgressConnections = -1;
-        long perConnectionObservations = 64;
-        long maxFrameSize = EndpointConfig.DEFAULT_MAX_FRAME_SIZE;
-        long bodyBytes = 1 << 20;
-        long ownerObservations = -1;
-        long perConnectionPreparationBytes = 1 << 16;
-        long ownerPreparationBytes = 1 << 20;
+        long ownerRequestCount = -1;
+        long incomingBytes = 1 << 24;
+        long outgoingBytes = 1 << 24;
+        long responseBytes = 1 << 24;
+        long ownerHandlerLimit = -1;
+        long progressConnLimit = -1;
 
-        Spec perConnection(long value) {
-            this.perConnection = value;
-            return this;
+        @CanIgnoreReturnValue
+        LimitSpec preparing(final long value) {
+            this.preparingLimit = value;
+            return (LimitSpec) this;
         }
 
-        Spec maxFrameSize(long value) {
-            this.maxFrameSize = value;
-            return this;
-        }
-
-        Spec bodyBytes(long value) {
-            this.bodyBytes = value;
-            this.ownerIncomingBytes = value * 8;
-            this.ownerOutgoingBytes = value * 8;
-            this.ownerResponseBytes = value * 8;
-            return this;
-        }
-
-        Spec preparationBytes(long perConnection, long owner) {
-            this.perConnectionPreparationBytes = perConnection;
-            this.ownerPreparationBytes = owner;
-            return this;
-        }
-
-        Spec connections(long value) {
-            this.connections = value;
-            return this;
-        }
-
-        Spec preparing(long value) {
-            this.preparing = value;
-            return this;
-        }
-
-        Spec preparationTasks(long auth, long factory) {
+        @CanIgnoreReturnValue
+        LimitSpec preparationTasks(final long auth, final long factory) {
             this.authTasks = auth;
             this.factoryTasks = factory;
+            return (LimitSpec) this;
+        }
+
+        @CanIgnoreReturnValue
+        LimitSpec ownerIncoming(final long count, final long bytes) {
+            this.ownerRequestCount = count;
+            this.incomingBytes = bytes;
+            return (LimitSpec) this;
+        }
+
+        @CanIgnoreReturnValue
+        LimitSpec ownerHandlerTasks(final long value) {
+            this.ownerHandlerLimit = value;
+            return (LimitSpec) this;
+        }
+
+        @CanIgnoreReturnValue
+        LimitSpec ownerOutgoingBytes(final long value) {
+            this.outgoingBytes = value;
+            return (LimitSpec) this;
+        }
+
+        @CanIgnoreReturnValue
+        LimitSpec ownerResponseBytes(final long value) {
+            this.responseBytes = value;
+            return (LimitSpec) this;
+        }
+
+        @CanIgnoreReturnValue
+        LimitSpec ownerProgressConnections(final long value) {
+            this.progressConnLimit = value;
+            return (LimitSpec) this;
+        }
+
+        static long defaultTo(final long value, final long fallback) {
+            if (value < 0) {
+                return fallback;
+            }
+            return value;
+        }
+    }
+
+    static final class LimitSpec extends LimitBudget {
+        long requestLimit = 8;
+        long owner = 8;
+        long connectionLimit = 4;
+        long handlerLimit = -1;
+        long connObservations = 64;
+        long maximumFrameSize = EndpointConfig.DEFAULT_FRAME_SIZE;
+        long bodyByteLimit = 1 << 20;
+        long ownerObservations = -1;
+        long connPrepBytes = 1 << 16;
+        long ownerPrepBytes = 1 << 20;
+
+        @CanIgnoreReturnValue
+        LimitSpec perConnection(final long value) {
+            this.requestLimit = value;
             return this;
         }
 
-        Spec ownerIncoming(long count, long bytes) {
-            this.ownerIncomingCount = count;
-            this.ownerIncomingBytes = bytes;
+        @CanIgnoreReturnValue
+        LimitSpec maxFrameSize(final long value) {
+            this.maximumFrameSize = value;
             return this;
         }
 
-        Spec ownerHandlerTasks(long value) {
-            this.ownerHandlerTasks = value;
+        @CanIgnoreReturnValue
+        LimitSpec bodyBytes(final long value) {
+            this.bodyByteLimit = value;
+            this.incomingBytes = value * 8;
+            this.outgoingBytes = value * 8;
+            this.responseBytes = value * 8;
             return this;
         }
 
-        Spec connectionHandlerTasks(long value) {
-            this.connectionHandlerTasks = value;
+        @CanIgnoreReturnValue
+        LimitSpec preparationBytes(final long perConnection, final long owner) {
+            this.connPrepBytes = perConnection;
+            this.ownerPrepBytes = owner;
             return this;
         }
 
-        Spec ownerOutgoingBytes(long value) {
-            this.ownerOutgoingBytes = value;
+        @CanIgnoreReturnValue
+        LimitSpec connections(final long value) {
+            this.connectionLimit = value;
             return this;
         }
 
-        Spec ownerResponseBytes(long value) {
-            this.ownerResponseBytes = value;
+        @CanIgnoreReturnValue
+        LimitSpec connectionHandlerTasks(final long value) {
+            this.handlerLimit = value;
             return this;
         }
 
-        Spec ownerProgressConnections(long value) {
-            this.ownerProgressConnections = value;
-            return this;
-        }
-
-        Spec observations(long perConnection, long owner) {
-            this.perConnectionObservations = perConnection;
+        @CanIgnoreReturnValue
+        LimitSpec observations(final long perConnection, final long owner) {
+            this.connObservations = perConnection;
             this.ownerObservations = owner;
             return this;
         }
 
         AppFixture plain() {
-            AppFixture fixture = new AppFixture(
-                    false,
+            final AppFixture fixture = new AppFixture(
                     build(NettySecurity.externallySecured()),
                     NettySecurity.externallySecured(),
                     NettySecurity.externallySecured());
-            fixture.maxFrameSize = maxFrameSize;
+            fixture.maxFrameSize = maximumFrameSize;
             return fixture;
         }
 
-        AppFixture tls() throws Exception {
-            NettySecurity client = NettySecurity.tls(TestTls.client());
-            AppFixture fixture = new AppFixture(true, build(client), NettySecurity.tls(TestTls.server()), client);
-            fixture.maxFrameSize = maxFrameSize;
+        AppFixture tls() {
+            final NettySecurity client = NettySecurity.tls(TlsTestSupport.client());
+            final AppFixture fixture =
+                    new AppFixture(build(client), NettySecurity.tls(TlsTestSupport.server()), client);
+            fixture.maxFrameSize = maximumFrameSize;
             return fixture;
         }
 
-        ResourceLimits build(NettySecurity security) {
-            MinimumProgressSpace space = NettyMinimumProgress.of(security, maxFrameSize, perConnection, perConnection);
-            long[] min = {
+        ResourceLimits build(final NettySecurity security) {
+            final MinimumProgressSpace space =
+                    NettyMinimumProgress.of(security, maximumFrameSize, requestLimit, requestLimit);
+            final long[] min = {
                 space.get(Resource.FRAME_ASSEMBLY_BYTES),
                 space.get(Resource.CONTROL_OUTPUT_BYTES),
                 space.get(Resource.RESULT_EVENT_BYTES),
@@ -272,143 +260,43 @@ final class AppFixture implements AutoCloseable {
                 space.get(Resource.TLS_CIPHERTEXT_BYTES),
                 space.get(Resource.TLS_CONTROL_BYTES)
             };
-            long progressConnections = ownerProgressConnections < 0 ? connections : ownerProgressConnections;
+            final long progressConnCount = defaultTo(progressConnLimit, connectionLimit);
             return ResourceLimits.builder()
                     .perConnection(ConnectionLimits.builder()
-                            .outgoingRequests(perConnection, bodyBytes)
-                            .incomingRequests(perConnection, bodyBytes)
-                            .responseBytes(bodyBytes)
-                            .handlerTasks(connectionHandlerTasks < 0 ? perConnection : connectionHandlerTasks)
-                            .observations(perConnectionObservations)
-                            .preparationBytes(perConnectionPreparationBytes)
+                            .outgoingRequests(requestLimit, bodyByteLimit)
+                            .incomingRequests(requestLimit, bodyByteLimit)
+                            .responseBytes(bodyByteLimit)
+                            .handlerTasks(defaultTo(handlerLimit, requestLimit))
+                            .observations(connObservations)
+                            .preparationBytes(connPrepBytes)
                             .progressBytes(min[0], min[1], min[2], min[3], min[4], min[5])
                             .build())
                     .perOwner(OwnerLimits.builder()
-                            .preparingConnections(preparing < 0 ? connections : preparing)
-                            .totalConnections(connections)
+                            .preparingConnections(defaultTo(preparingLimit, connectionLimit))
+                            .totalConnections(connectionLimit)
                             .preparationTasks(
-                                    connections,
-                                    authTasks < 0 ? connections : authTasks,
-                                    factoryTasks < 0 ? connections : factoryTasks)
-                            .outgoingRequests(owner * connections, ownerOutgoingBytes)
-                            .incomingRequests(
-                                    ownerIncomingCount < 0 ? owner * connections : ownerIncomingCount,
-                                    ownerIncomingBytes)
-                            .responseBytes(ownerResponseBytes)
-                            .handlerTasks(ownerHandlerTasks < 0 ? owner * connections : ownerHandlerTasks)
-                            .observations(ownerObservations < 0 ? 64 * connections : ownerObservations)
-                            .preparationBytes(ownerPreparationBytes)
+                                    connectionLimit,
+                                    defaultTo(authTasks, connectionLimit),
+                                    defaultTo(factoryTasks, connectionLimit))
+                            .outgoingRequests(owner * connectionLimit, outgoingBytes)
+                            .incomingRequests(defaultTo(ownerRequestCount, owner * connectionLimit), incomingBytes)
+                            .responseBytes(responseBytes)
+                            .handlerTasks(defaultTo(ownerHandlerLimit, owner * connectionLimit))
+                            .observations(defaultTo(ownerObservations, 64 * connectionLimit))
+                            .preparationBytes(ownerPrepBytes)
                             .progressBytes(
-                                    min[0] * progressConnections,
-                                    min[1] * progressConnections,
-                                    min[2] * progressConnections,
-                                    min[3] * progressConnections,
-                                    min[4] * progressConnections,
-                                    min[5] * progressConnections)
+                                    min[0] * progressConnCount,
+                                    min[1] * progressConnCount,
+                                    min[2] * progressConnCount,
+                                    min[3] * progressConnCount,
+                                    min[4] * progressConnCount,
+                                    min[5] * progressConnCount)
                             .build())
                     .build();
         }
     }
 
-    static ResourceLimits limits(long perConnection, long owner, long connections, NettySecurity security) {
-        Spec spec = new Spec().perConnection(perConnection).connections(connections);
-        spec.owner = owner;
-        return spec.build(security);
-    }
-
-    NettyStrandServer.Builder serverBuilder() {
-        return NettyStrandServer.builder()
-                .eventLoopGroup(group)
-                .executor(executor)
-                .resourceLimits(limits)
-                .preparationDeadline(Duration.ofSeconds(10))
-                .shutdownGrace(Duration.ofSeconds(1))
-                .shutdownDeadline(Duration.ofSeconds(5))
-                .maxFrameSize(maxFrameSize)
-                .security(serverSecurity);
-    }
-
-    NettyStrandClient.Builder clientBuilder() {
-        return NettyStrandClient.builder()
-                .eventLoopGroup(group)
-                .executor(executor)
-                .resourceLimits(limits)
-                .preparationDeadline(Duration.ofSeconds(10))
-                .shutdownGrace(Duration.ofSeconds(1))
-                .shutdownDeadline(Duration.ofSeconds(5))
-                .maxFrameSize(maxFrameSize)
-                .security(clientSecurity);
-    }
-
-    static InetSocketAddress loopback(Listener listener) {
-        return new InetSocketAddress(
-                InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort());
-    }
-
-    static InetSocketAddress anyLoopback() {
-        return new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
-    }
-
-    static <T> T get(Future<T> future) throws Exception {
-        return future.get(WAIT_SECONDS, TimeUnit.SECONDS);
-    }
-
-    static <T> T get(CompletableFuture<T> future) throws Exception {
-        return future.get(WAIT_SECONDS, TimeUnit.SECONDS);
-    }
-
-    static <T> CompletableFuture<T> cf(Future<T> future) {
-        CompletableFuture<T> result = new CompletableFuture<>();
-        future.addListener(done -> {
-            if (done.isSuccess()) {
-                result.complete(future.getNow());
-            } else {
-                result.completeExceptionally(done.cause());
-            }
-        });
-        return result;
-    }
-
-    <T> CompletableFuture<T> resultFuture(Result<T> result) {
-        return result.toCompletionStage(pool).toCompletableFuture();
-    }
-
-    <T> T result(Result<T> result) throws Exception {
-        return result.toCompletionStage(pool).toCompletableFuture().get(WAIT_SECONDS, TimeUnit.SECONDS);
-    }
-
-    void requestWhenServed(
-            NettyStrandConnection connection, io.github.ppzxc.strand.api.Request request, boolean unanswered)
-            throws Exception {
-        for (int attempt = 0; attempt < 100; attempt++) {
-            io.github.ppzxc.strand.api.RequestHandle handle = connection.request(request);
-            Thread.sleep(50);
-            if (!handle.result().isDone()) {
-                return;
-            }
-            if (handle.result().resultNow().status() != io.github.ppzxc.strand.api.Status.UNAVAILABLE) {
-                return;
-            }
-        }
-        throw new AssertionError("서버가 핸들러를 활성화하지 않았다");
-    }
-
-    io.github.ppzxc.strand.api.RequestResult requestWhenServed(
-            NettyStrandConnection connection, io.github.ppzxc.strand.api.Request request) throws Exception {
-        for (int attempt = 0; attempt < 100; attempt++) {
-            io.github.ppzxc.strand.api.RequestResult result =
-                    result(connection.request(request).result());
-            if (result.status() != io.github.ppzxc.strand.api.Status.UNAVAILABLE) {
-                return result;
-            }
-            Thread.sleep(20);
-        }
-        throw new AssertionError("서버가 핸들러를 활성화하지 않았다");
-    }
-
-    @Override
-    public void close() {
-        pool.shutdownNow();
-        group.shutdownGracefully(0, 2, TimeUnit.SECONDS).awaitUninterruptibly(10, TimeUnit.SECONDS);
+    AppFixture(final ResourceLimits limits, final NettySecurity serverSecurity, final NettySecurity clientSecurity) {
+        super(limits, serverSecurity, clientSecurity);
     }
 }

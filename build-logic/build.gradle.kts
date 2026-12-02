@@ -1,6 +1,34 @@
+import net.ltgt.gradle.errorprone.errorprone
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
   `kotlin-dsl`
   alias(libs.plugins.spotless)
+  alias(libs.plugins.errorprone)
+}
+
+apply(from = "../config/spotbugs/spotbugs.gradle")
+
+tasks.processResources {
+  from("../config/spotbugs/spotbugs.gradle") {
+    into("strand")
+  }
+  from("../config/pmd") {
+    include("*.xml")
+  }
+  from("../config/errorprone") {
+    into("errorprone")
+  }
+}
+apply(from = "../config/pmd/pmd.gradle")
+
+configurations.configureEach {
+  incoming.afterResolve {
+    val instancio = resolutionResult.allComponents
+      .mapNotNull { it.id as? ModuleComponentIdentifier }
+      .filter { it.group == "org.instancio" }
+    check(instancio.isEmpty()) { "Instancio dependency is forbidden: ${instancio.joinToString { it.displayName }}" }
+  }
 }
 
 // 외부 Gradle 플러그인은 버전 카탈로그의 [plugins]에서 플러그인 마커 좌표로 끌어온다.
@@ -11,14 +39,15 @@ fun Provider<PluginDependency>.asDependency(): Provider<String> = map {
 }
 
 dependencies {
+  errorprone(libs.errorprone.core)
   implementation(libs.plugins.errorprone.asDependency())
   implementation(libs.plugins.nullaway.asDependency())
   implementation(libs.plugins.spotless.asDependency())
   implementation(libs.plugins.maven.publish.asDependency())
+  implementation(libs.guava)
   implementation(libs.plugins.cyclonedx.asDependency())
   implementation(libs.plugins.japicmp.asDependency())
   implementation(libs.plugins.jmh.asDependency())
-  implementation(libs.guava)
   // 플러그인 0.4.6이 끌어오는 japicmp 코어(0.23.1) 대신 카탈로그에 고정한 코어를 쓴다. 플러그인은 코어를 자기 클래스패스에서 읽는다.
   implementation(libs.japicmp)
   implementation(libs.pmd.java)
@@ -43,4 +72,9 @@ spotless {
   java {
     palantirJavaFormat(libs.versions.palantir.java.format.get())
   }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+  options.compilerArgs.addAll(listOf("-Xmaxwarns", "0"))
+  options.errorprone.argumentFiles.from(layout.projectDirectory.file("../config/errorprone/collection.cfg"))
 }
