@@ -71,7 +71,7 @@ final class EngineRig implements AutoCloseable {
         this.owner = ownerBudgets;
         this.budgets = ownerBudgets.newConnection(fixture.resourceLimits);
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
-        if (ConnectionEngine.admit(budgets, space) != null) {
+        if (ConnectionAdmission.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
         final Executor executor = appExecutor == null ? fixture.execution().application() : appExecutor;
@@ -80,15 +80,13 @@ final class EngineRig implements AutoCloseable {
                 config,
                 remaining -> gate,
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 1),
-                new SerialExecutor(executor),
-                executor,
-                budgets,
-                space,
-                EndpointConfig.DEFAULT_FRAME_SIZE,
-                clock.get() + TimeUnit.HOURS.toNanos(1),
-                tuning.closeFinishNanos,
-                tuning.writeQueueLimit,
-                clock::get,
+                new ConnectionRuntime(new SerialExecutor(executor), executor, budgets, space),
+                new ConnectionTiming(
+                        EndpointConfig.DEFAULT_FRAME_SIZE,
+                        clock.get() + TimeUnit.HOURS.toNanos(1),
+                        tuning.closeFinishNanos,
+                        tuning.writeQueueLimit,
+                        clock::get),
                 new ConnectionParams.PreparationObserver() {
                     @Override
                     public void ready(final NioStrandConnection value) {
@@ -100,9 +98,12 @@ final class EngineRig implements AutoCloseable {
                         ready.completeExceptionally(failure.cause());
                     }
                 },
-                handler,
-                null,
-                role == ConnectionParams.Role.SERVER ? credentials -> AuthenticationResult.accepted("peer") : null);
+                new ConnectionHandlers(
+                        handler,
+                        null,
+                        role == ConnectionParams.Role.SERVER
+                                ? credentials -> AuthenticationResult.accepted("peer")
+                                : null));
         this.connection = new NioStrandConnection(params);
         this.controlAccess =
                 new EngineRigControls(fixture, clientPassage, gate, owner, peer, connection, ready, peerEnd, clock);

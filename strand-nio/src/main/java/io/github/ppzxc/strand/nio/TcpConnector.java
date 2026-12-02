@@ -97,6 +97,12 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         throw last != null ? last : new UnknownHostException(address.getHostString());
     }
 
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason = "A socket that fails to connect must close and propagate the original connect failure.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private Passage connect(final InetSocketAddress target, final long remainingNanos) throws IOException {
         final SocketChannel channel = SocketChannel.open();
         state.registerAbort(() -> PassageFactory.closeQuietly(channel));
@@ -115,63 +121,73 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
     private List<InetSocketAddress> targets(final long deadline, final long... resolvedBytes) throws IOException {
         final List<InetSocketAddress> targets = new ArrayList<>();
         if (address.isUnresolved()) {
-            if (!budgets.owner().tryReserve(Resource.RESOLVE_TASKS, 1)) {
-                throw new IOException(new ResourceExhaustedException(Resource.RESOLVE_TASKS));
-            }
-            final CompletableFuture<InetAddress[]> resolved = new CompletableFuture<>();
-            state.registerAbort(() -> resolved.completeExceptionally(new InterruptedIOException("연결 시도가 취소됐다")));
-            try {
-                executor.execute(() -> {
-                    InetAddress[] found = null;
-                    Throwable failure = null;
-                    try {
-                        found = resolver.resolve(address.getHostString());
-                    } catch (Throwable t) {
-                        failure = t;
-                    }
-
-                    budgets.owner().release(Resource.RESOLVE_TASKS, 1);
-                    if (failure != null) {
-                        resolved.completeExceptionally(failure);
-                    } else {
-                        resolved.complete(found);
-                    }
-                });
-            } catch (RuntimeException | Error e) {
-                state.registerAbort(null);
-                budgets.owner().release(Resource.RESOLVE_TASKS, 1);
-                throw e;
-            }
-            final InetAddress[] addresses = await(resolved, deadline);
-            long bytes = 0;
-            for (final InetAddress each : addresses) {
-                bytes += each.getAddress().length;
-            }
-            if (!preparationBytes.tryReserve(bytes)) {
-                throw new ResourceExhaustedException(Resource.PREPARATION_BYTES);
-            }
-            resolvedBytes[0] = bytes;
-            for (final InetAddress each : addresses) {
-                targets.add(new InetSocketAddress(each, address.getPort()));
-            }
+            collectResolved(deadline, resolvedBytes, targets);
         } else {
             targets.add(address);
         }
         return targets;
     }
 
-    @SuppressWarnings({"THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", "PMD.PreserveStackTrace"})
+    private void collectResolved(final long deadline, final long[] resolvedBytes, final List<InetSocketAddress> targets)
+            throws IOException {
+        if (!budgets.owner().tryReserve(Resource.RESOLVE_TASKS, 1)) {
+            throw new IOException(new ResourceExhaustedException(Resource.RESOLVE_TASKS));
+        }
+        final CompletableFuture<InetAddress[]> resolved = new CompletableFuture<>();
+        state.registerAbort(() -> resolved.completeExceptionally(new InterruptedIOException("연결 시도가 취소됐다")));
+        submitResolve(resolved);
+        final InetAddress[] addresses = await(resolved, deadline);
+        long bytes = 0;
+        for (final InetAddress each : addresses) {
+            bytes += each.getAddress().length;
+        }
+        if (!preparationBytes.tryReserve(bytes)) {
+            throw new ResourceExhaustedException(Resource.PREPARATION_BYTES);
+        }
+        resolvedBytes[0] = bytes;
+        for (final InetAddress each : addresses) {
+            targets.add(new InetSocketAddress(each, address.getPort()));
+        }
+    }
+
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     @PolicyException(
-            rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
-            reason =
-                    "Resolver failures preserve the original unchecked cause's type and identity, while checked causes become IO failures; wrapping the unchecked cause changes connection failure behavior.",
+            rule = "PMD.AvoidCatchingGenericException",
+            reason = "A resolver task must publish every failure, and executor rejection must release the reservation.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
+    private void submitResolve(final CompletableFuture<InetAddress[]> resolved) {
+        try {
+            executor.execute(() -> completeResolve(resolved));
+        } catch (RuntimeException | Error e) {
+            state.registerAbort(null);
+            budgets.owner().release(Resource.RESOLVE_TASKS, 1);
+            throw e;
+        }
+    }
+
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     @PolicyException(
-            rule = "PMD.PreserveStackTrace",
-            reason = "ExecutionException is only a wrapper; this branch preserves its original cause and type.",
+            rule = "PMD.AvoidCatchingGenericException",
+            reason = "Resolver failures preserve the original unchecked cause's type.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
+    private void completeResolve(final CompletableFuture<InetAddress[]> resolved) {
+        InetAddress[] found = null;
+        Throwable failure = null;
+        try {
+            found = resolver.resolve(address.getHostString());
+        } catch (Throwable t) {
+            failure = t;
+        }
+        budgets.owner().release(Resource.RESOLVE_TASKS, 1);
+        if (failure == null) {
+            resolved.complete(found);
+        } else {
+            resolved.completeExceptionally(failure);
+        }
+    }
+
     private InetAddress[] await(final CompletableFuture<InetAddress[]> resolved, final long deadline)
             throws IOException {
         final long remaining = deadline - nanoClock.getAsLong();
@@ -179,14 +195,46 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
             throw deadlineExceeded();
         }
         try {
-            return resolved.get(remaining, TimeUnit.NANOSECONDS);
-        } catch (TimeoutException e) {
-            throw deadlineExceeded(e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new InterruptedIOException("연결 시도가 중단됐다");
-        } catch (ExecutionException e) {
-            final Throwable cause = e.getCause();
+            return ResolveFailure.read(resolved, remaining);
+        } finally {
+            state.registerAbort(null);
+        }
+    }
+
+    private static final class ResolveFailure {
+        private ResolveFailure() {
+            throw new IllegalStateException("utility");
+        }
+
+        @SuppressWarnings({"THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", "PMD.PreserveStackTrace"})
+        @PolicyException(
+                rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
+                reason =
+                        "Resolver failures preserve the original unchecked cause's type and identity, while checked causes become IO failures; wrapping the unchecked cause changes connection failure behavior.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        @PolicyException(
+                rule = "PMD.PreserveStackTrace",
+                reason = "ExecutionException is only a wrapper; this branch preserves its original cause and type.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private static InetAddress[] read(final CompletableFuture<InetAddress[]> resolved, final long remaining)
+                throws IOException {
+            try {
+                return resolved.get(remaining, TimeUnit.NANOSECONDS);
+            } catch (TimeoutException e) {
+                throw deadlineExceeded(e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException("연결 시도가 중단됐다");
+            } catch (ExecutionException e) {
+                rethrow(e);
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private static void rethrow(final ExecutionException failure) throws IOException {
+            final Throwable cause = failure.getCause();
             if (cause instanceof IOException) {
                 throw (IOException) cause;
             }
@@ -197,8 +245,6 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
                 throw (Error) cause;
             }
             throw new IOException(cause);
-        } finally {
-            state.registerAbort(null);
         }
     }
 

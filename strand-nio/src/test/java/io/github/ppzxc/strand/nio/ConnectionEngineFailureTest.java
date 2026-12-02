@@ -112,25 +112,21 @@ class ConnectionEngineFailureTest {
         ownerOut[0] = owner;
         final ConnectionBudgets budgets = owner.newConnection(limits);
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
-        assertThat(ConnectionEngine.admit(budgets, space)).isNull();
+        assertThat(ConnectionAdmission.admit(budgets, space)).isNull();
         final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 EndpointConfig.defaults().maxConcurrentStreams(8),
                 opener,
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 1),
-                new SerialExecutor(fixture.executor),
-                fixture.executor,
-                budgets,
-                space,
-                EndpointConfig.DEFAULT_FRAME_SIZE,
-                System.nanoTime() + TimeUnit.SECONDS.toNanos(10),
-                TimeUnit.SECONDS.toNanos(5),
-                64L << 20,
-                System::nanoTime,
+                new ConnectionRuntime(new SerialExecutor(fixture.executor), fixture.executor, budgets, space),
+                new ConnectionTiming(
+                        EndpointConfig.DEFAULT_FRAME_SIZE,
+                        System.nanoTime() + TimeUnit.SECONDS.toNanos(10),
+                        TimeUnit.SECONDS.toNanos(5),
+                        64L << 20,
+                        System::nanoTime),
                 observed,
-                null,
-                null,
-                null);
+                new ConnectionHandlers(null, null, null));
         final NioStrandConnection connection = new NioStrandConnection(params);
         connection.start();
         return connection;

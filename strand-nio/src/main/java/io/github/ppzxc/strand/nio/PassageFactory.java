@@ -32,6 +32,12 @@ final class PassageFactory {
         return context == null ? openTcp(channel) : openTls(channel, context, clientHost, clientPort);
     }
 
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason = "A TCP passage that fails to open must close the unowned socket and propagate that failure.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static TcpPassage openTcp(final SocketChannel channel) throws IOException {
         try {
             return TcpPassage.of(channel);
@@ -41,6 +47,12 @@ final class PassageFactory {
         }
     }
 
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason = "A TLS passage that fails to open must close the unowned transport and propagate that failure.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     private static TlsPassage openTls(
             final SocketChannel channel,
             final SSLContext context,

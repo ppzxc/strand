@@ -87,6 +87,12 @@ public final class Listener {
         return terminatedFuture;
     }
 
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason = "An acceptor failure must close the accepted socket and stay inside the accept loop.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     void handleAccepted(final SocketChannel accepted, final Consumer<SocketChannel> acceptor) {
         if (closedFlag.get()) {
             PassageFactory.closeQuietly(accepted);

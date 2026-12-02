@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Derives the minimum resource space required for forward progress. */
 @NullMarked
-public final class ProgressSpace {
+public final class ProgressSpace extends ProgressQueries {
 
     static final long CONTROL_UNIT = Endpoint.FRAME_HEADER_SIZE + Integer.BYTES + Long.BYTES;
 
@@ -26,6 +26,7 @@ public final class ProgressSpace {
             final long tlsPlaintextSpace,
             final long cipherBytes,
             final long tlsControlSpace) {
+        super(CONTROL_UNIT);
         this.frameSpace = frameBytes;
         this.controlSpace = controlBytes;
         this.resultEventSpace = resultEventSpace;
@@ -90,14 +91,5 @@ public final class ProgressSpace {
     public void require(final ResourceLimits limits) {
         final long[] minimum = minimums();
         limits.requireProgress(minimum[0], minimum[1], minimum[2], minimum[3], minimum[4], minimum[5]);
-    }
-
-    public static int eventSlots(final long resultEventBytes, final long maxFrameSize) {
-        final long slots = 1 + Math.max(0, resultEventBytes - maxFrameSize) / Endpoint.FRAME_HEADER_SIZE;
-        return (int) Math.min(Integer.MAX_VALUE, slots);
-    }
-
-    public static int outputSlots(final long controlBytes) {
-        return (int) Math.min(Integer.MAX_VALUE, controlBytes / CONTROL_UNIT);
     }
 }

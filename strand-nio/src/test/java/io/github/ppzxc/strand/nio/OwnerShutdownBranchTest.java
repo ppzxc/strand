@@ -52,23 +52,24 @@ class OwnerShutdownBranchTest {
     private CommonSettings.Common common(
             final Duration grace, final Duration deadline, final LongSupplier clock, final OwnerBudgets owner) {
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
-        return new CommonSettings.Common(
-                fixture.executor,
-                fixture.resourceLimits,
-                owner,
-                space,
-                NioSecurity.externallySecured(),
-                SECOND,
-                SECOND,
-                64L << 20,
-                EndpointConfig.DEFAULT_FRAME_SIZE,
-                8,
-                grace,
-                deadline,
-                clock,
-                EndpointConfig.DEFAULT_IDLE_MS,
-                EndpointConfig.DEFAULT_ACK_MS,
-                null);
+        return SettingsChecks.direct(
+                        fixture.executor,
+                        fixture.resourceLimits,
+                        owner,
+                        space,
+                        NioSecurity.externallySecured(),
+                        new SettingsChecks.DirectNumbers(
+                                SECOND,
+                                SECOND,
+                                64L << 20,
+                                EndpointConfig.DEFAULT_FRAME_SIZE,
+                                8,
+                                EndpointConfig.DEFAULT_IDLE_MS,
+                                EndpointConfig.DEFAULT_ACK_MS),
+                        grace,
+                        deadline,
+                        clock)
+                .materialize();
     }
 
     private Listener listener(final ServerSocketChannel server, final CountDownLatch inAccept) {
@@ -105,19 +106,11 @@ class OwnerShutdownBranchTest {
                     throw new IOException("열지 않는다");
                 },
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 1),
-                new SerialExecutor(fixture.executor),
-                fixture.executor,
-                budgets,
-                common.space,
-                EndpointConfig.DEFAULT_FRAME_SIZE,
-                Long.MAX_VALUE,
-                SECOND,
-                64L << 20,
-                System::nanoTime,
+                new ConnectionRuntime(new SerialExecutor(fixture.executor), fixture.executor, budgets, common.space),
+                new ConnectionTiming(
+                        EndpointConfig.DEFAULT_FRAME_SIZE, Long.MAX_VALUE, SECOND, 64L << 20, System::nanoTime),
                 new OwnerShutdownNoopPreparationObserver(),
-                null,
-                null,
-                null);
+                new ConnectionHandlers(null, null, null));
         return new NioStrandConnection(params);
     }
 

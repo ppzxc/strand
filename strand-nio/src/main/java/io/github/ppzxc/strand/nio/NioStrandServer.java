@@ -120,11 +120,17 @@ public final class NioStrandServer {
     }
 
     /** Binds a listener to the address and completes with the active listener. */
-    @SuppressWarnings("PMD.CloseResource")
+    @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
     @PolicyException(
             rule = "PMD.CloseResource",
             reason =
                     "After listener registration the Listener owns the channel; setup failures close it before ownership transfers.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason =
+                    "Listen setup reports RuntimeException as a failed stage and leaves Error to skip the quiet close.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     public CompletionStage<Listener> listen(final SocketAddress address) {
@@ -143,7 +149,7 @@ public final class NioStrandServer {
                     final Listener listener = new Listener(
                             server,
                             server.getLocalAddress(),
-                            this::admit,
+                            channel -> new Admission().admit(channel),
                             common.executor,
                             common.shutdownDeadlineNanos());
                     if (lifecycle.register(listener)) {
@@ -177,119 +183,154 @@ public final class NioStrandServer {
         }
     }
 
-    private void admit(final SocketChannel channel) {
-        final long now = common.nanoTime();
-        Optional<SocketAddress> remoteValue = Optional.empty();
-        try {
-            final SocketAddress remote = Objects.requireNonNull(channel.getRemoteAddress());
-            channel.setOption(StandardSocketOptions.TCP_NODELAY, true);
-            remoteValue = Optional.of(remote);
-        } catch (IOException e) {
-            PassageFactory.closeQuietly(channel);
+    private final class Admission {
+        private final boolean ready;
+
+        private Admission() {
+            ready = true;
         }
-        if (remoteValue.isPresent()) {
-            final SocketAddress remote = remoteValue.get();
+
+        private void admit(final SocketChannel channel) {
+            final long now = common.nanoTime();
+            final Optional<SocketAddress> remoteValue = remoteOf(channel);
+            if (ready && remoteValue.isPresent()) {
+                acceptRemote(channel, remoteValue.get(), now);
+            }
+        }
+
+        private Optional<SocketAddress> remoteOf(final SocketChannel channel) {
+            Optional<SocketAddress> remoteValue = Optional.empty();
+            try {
+                final SocketAddress remote = Objects.requireNonNull(channel.getRemoteAddress());
+                channel.setOption(StandardSocketOptions.TCP_NODELAY, true);
+                remoteValue = Optional.of(remote);
+            } catch (IOException e) {
+                PassageFactory.closeQuietly(channel);
+            }
+            return remoteValue;
+        }
+
+        private void acceptRemote(final SocketChannel channel, final SocketAddress remote, final long now) {
             final ConnectionBudgets budgets = common.newConnectionBudgets();
-            final Resource denied = ConnectionEngine.admit(budgets, common.space);
-            if (denied != null) {
+            final Resource denied = ConnectionAdmission.admit(budgets, common.space);
+            if (denied == null) {
+                startAdmitted(channel, remote, now, budgets);
+            } else {
                 PassageFactory.closeQuietly(channel);
                 report(new PreparationFailure(
                         remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied)));
             }
-            if (denied == null) {
-                final ConnectionParams params = new ConnectionParams(
-                        ConnectionParams.Role.SERVER,
-                        common.endpointConfig(),
-                        remaining -> PassageFactory.open(channel, common.tlsContext(), null, 0),
-                        remote,
-                        new SerialExecutor(common.executor),
-                        common.executor,
-                        budgets,
-                        common.space,
-                        common.maxFrameSize,
-                        common.deadlineAt(now),
-                        common.closeFinishNanos,
-                        common.writeQueueBytes,
-                        common.nanoClock,
-                        new ConnectionParams.PreparationObserver() {
-                            @Override
-                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                            @PolicyException(
-                                    rule = "PMD.UncommentedEmptyMethodBody",
-                                    reason =
-                                            "Server connection readiness is tracked by lifecycle registration, not an observer callback.",
-                                    approvedBy = "ppzxc (#512)",
-                                    reviewBy = "2027-02-23")
-                            public void ready(NioStrandConnection connection) {}
+        }
 
-                            @Override
-                            public void failed(final PreparationFailure failure) {
-                                deliver(failure);
-                            }
-
-                            @Override
-                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                            @PolicyException(
-                                    rule = "PMD.UncommentedEmptyMethodBody",
-                                    reason =
-                                            "Server rejection handling is owned by connection and listener lifecycle cleanup.",
-                                    approvedBy = "ppzxc (#512)",
-                                    reviewBy = "2027-02-23")
-                            public void rejected(PreparationFailure failure) {}
-                        },
-                        handlerValue,
-                        factory,
-                        verifier);
-                common.configureServer(params, unreleased);
-                final NioStrandConnection connection = new NioStrandConnection(params);
-                final boolean registered = lifecycle.register(connection);
-                if (!registered) {
-                    ConnectionEngine.cancelAdmission(budgets, common.space);
-                    PassageFactory.closeQuietly(channel);
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
+        @PolicyException(
+                rule = "PMD.AvoidCatchingGenericException",
+                reason = "A connection-start failure releases the admission and still propagates to the accept loop.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private void startAdmitted(
+                final SocketChannel channel,
+                final SocketAddress remote,
+                final long now,
+                final ConnectionBudgets budgets) {
+            final ConnectionParams params = new ConnectionParams(
+                    ConnectionParams.Role.SERVER,
+                    common.endpointConfig(),
+                    remaining -> PassageFactory.open(channel, common.tlsContext(), null, 0),
+                    remote,
+                    new ConnectionRuntime(new SerialExecutor(common.executor), common.executor, budgets, common.space),
+                    new ConnectionTiming(
+                            common.maxFrameSize,
+                            common.deadlineAt(now),
+                            common.closeFinishNanos,
+                            common.writeQueueBytes,
+                            common.nanoClock),
+                    observer(),
+                    new ConnectionHandlers(handlerValue, factory, verifier));
+            common.configureServer(params, unreleased);
+            final NioStrandConnection connection = new NioStrandConnection(params);
+            if (lifecycle.register(connection)) {
+                params.onTerminated(() -> lifecycle.unregister(connection));
+                try {
+                    connection.start();
+                } catch (RuntimeException | Error e) {
+                    lifecycle.unregister(connection);
+                    ConnectionAdmission.cancelAdmission(budgets, common.space);
+                    throw e;
                 }
-                if (registered) {
-                    params.onTerminated(() -> lifecycle.unregister(connection));
-                    try {
-                        connection.start();
-                    } catch (RuntimeException | Error e) {
-                        lifecycle.unregister(connection);
-                        ConnectionEngine.cancelAdmission(budgets, common.space);
-                        throw e;
-                    }
-                }
+            } else {
+                ConnectionAdmission.cancelAdmission(budgets, common.space);
+                PassageFactory.closeQuietly(channel);
             }
         }
-    }
 
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "Failure notification is best effort when the configured executor rejects delivery.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @SuppressWarnings("EmptyCatch")
-    private void report(final PreparationFailure failure) {
-        try {
-            common.execute(() -> deliver(failure));
-        } catch (RuntimeException ignored) {
+        private ConnectionParams.PreparationObserver observer() {
+            return new ConnectionParams.PreparationObserver() {
+                @Override
+                @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                @PolicyException(
+                        rule = "PMD.UncommentedEmptyMethodBody",
+                        reason =
+                                "Server connection readiness is tracked by lifecycle registration, not an observer callback.",
+                        approvedBy = "ppzxc (#512)",
+                        reviewBy = "2027-02-23")
+                public void ready(NioStrandConnection connection) {}
 
+                @Override
+                public void failed(final PreparationFailure failure) {
+                    deliver(failure);
+                }
+
+                @Override
+                @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                @PolicyException(
+                        rule = "PMD.UncommentedEmptyMethodBody",
+                        reason = "Server rejection handling is owned by connection and listener lifecycle cleanup.",
+                        approvedBy = "ppzxc (#512)",
+                        reviewBy = "2027-02-23")
+                public void rejected(PreparationFailure failure) {}
+            };
         }
-    }
 
-    @SuppressWarnings("EmptyCatch")
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "A failure-listener exception must not escape the transport's failure-reporting path.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private void deliver(final PreparationFailure failure) {
-        final Consumer<PreparationFailure> listener = failureListener;
-        if (listener == null) {
-            return;
+        @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+        @PolicyException(
+                rule = "EmptyCatch",
+                reason = "Failure notification is best effort when the configured executor rejects delivery.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        @PolicyException(
+                rule = "PMD.AvoidCatchingGenericException",
+                reason = "Executor rejection while reporting a preparation failure must not replace that failure.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private void report(final PreparationFailure failure) {
+            try {
+                common.execute(() -> deliver(failure));
+            } catch (RuntimeException ignored) {
+
+            }
         }
-        try {
-            listener.accept(failure);
-        } catch (RuntimeException ignored) {
 
+        @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+        @PolicyException(
+                rule = "EmptyCatch",
+                reason = "A failure-listener exception must not escape the transport's failure-reporting path.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        @PolicyException(
+                rule = "PMD.AvoidCatchingGenericException",
+                reason = "A failure listener must not replace the preparation failure it is reporting.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private void deliver(final PreparationFailure failure) {
+            final Consumer<PreparationFailure> listener = failureListener;
+            if (listener != null) {
+                try {
+                    listener.accept(failure);
+                } catch (RuntimeException ignored) {
+
+                }
+            }
         }
     }
 

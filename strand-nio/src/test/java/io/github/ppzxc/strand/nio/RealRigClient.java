@@ -56,7 +56,7 @@ final class RealRigClient {
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
         final ProgressSpace space = ProgressSpace.derive(
                 8, 8, fixture.maxFrameSizeValue, tls ? TlsSizes.of(TlsTestSupport.client()) : null);
-        if (ConnectionEngine.admit(budgets, space) != null) {
+        if (ConnectionAdmission.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
         final SSLContext clientContext = tls ? TlsTestSupport.client() : null;
@@ -77,19 +77,19 @@ final class RealRigClient {
                     return opened[0];
                 },
                 relayAddress,
-                new SerialExecutor(fixture.execution().application()),
-                fixture.execution().application(),
-                budgets,
-                space,
-                fixture.maxFrameSizeValue,
-                System.nanoTime() + TimeUnit.SECONDS.toNanos(10),
-                TimeUnit.SECONDS.toNanos(5),
-                64L << 20,
-                System::nanoTime,
+                new ConnectionRuntime(
+                        new SerialExecutor(fixture.execution().application()),
+                        fixture.execution().application(),
+                        budgets,
+                        space),
+                new ConnectionTiming(
+                        fixture.maxFrameSizeValue,
+                        System.nanoTime() + TimeUnit.SECONDS.toNanos(10),
+                        TimeUnit.SECONDS.toNanos(5),
+                        64L << 20,
+                        System::nanoTime),
                 new PreparationObserver(ready),
-                null,
-                null,
-                null);
+                new ConnectionHandlers(null, null, null));
         final NioStrandConnection created = new NioStrandConnection(params);
         created.start();
         this.activeConnection = ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);

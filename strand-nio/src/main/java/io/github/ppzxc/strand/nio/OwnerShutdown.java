@@ -15,6 +15,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -172,7 +173,7 @@ final class OwnerShutdown {
         if (first) {
             toStop.forEach(Listener::close);
             toClose.forEach(NioStrandConnection::shutdownClose);
-            final Thread thread = new Thread(this::supervise, "strand-nio-shutdown");
+            final Thread thread = new Thread(new ShutdownLoop()::supervise, "strand-nio-shutdown");
             thread.setDaemon(true);
             thread.start();
         }
@@ -187,158 +188,176 @@ final class OwnerShutdown {
         return terminationFuture.thenApply(done -> null);
     }
 
-    private static long add(final long startNanos, final long deltaNanos) {
-        return Saturating.add(startNanos, deltaNanos);
-    }
+    private final class ShutdownLoop {
+        private boolean aborted;
+        private boolean resultFixed;
+        private boolean interrupted;
+        private boolean done;
+        private boolean again;
+        private Optional<ShutdownResult> fix = Optional.empty();
 
-    @SuppressWarnings("PMD.NullAssignment")
-    @PolicyException(
-            rule = "PMD.NullAssignment",
-            reason = "A null result marks that this supervise iteration has nothing to publish.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private void supervise() {
-        final long graceAt = add(startedAt, graceNanos);
-        final long deadlineAt = add(startedAt, deadlineNanos);
-        boolean aborted = false;
-        boolean resultFixed = false;
-        boolean interrupted = false;
-        final List<NioStrandConnection> toAbort = new ArrayList<>();
-        for (; ; ) {
-            toAbort.clear();
-            ShutdownResult fix = null;
-            boolean done = false;
+        private ShutdownLoop() {
+            aborted = false;
+        }
+
+        private void supervise() {
+            final long graceAt = Saturating.add(startedAt, graceNanos);
+            final long deadlineAt = Saturating.add(startedAt, deadlineNanos);
+            final List<NioStrandConnection> toAbort = new ArrayList<>();
+            boolean running = true;
+            while (running) {
+                toAbort.clear();
+                observe(toAbort, graceAt, deadlineAt);
+                if (!again) {
+                    if (!toAbort.isEmpty()) {
+                        toAbort.forEach(NioStrandConnection::shutdownAbort);
+                    }
+                    if (fix.isPresent()) {
+                        resultFixed = true;
+                        publish(fix.get());
+                    }
+                    if (done) {
+                        dispatch(() -> terminationFuture.complete(null));
+                        running = false;
+                    }
+                }
+            }
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        private void observe(final List<NioStrandConnection> toAbort, final long graceAt, final long deadlineAt) {
+            fix = Optional.empty();
+            done = false;
+            again = false;
             lock.lock();
             try {
                 final long observedChange = changeVersion;
                 if (isTerminated()) {
                     done = true;
-                    fix = resultFixed ? null : ShutdownResult.completed();
-                } else {
-                    final long now = clock.getAsLong();
-                    if (!aborted && now - graceAt >= 0) {
-                        aborted = true;
-                        toAbort.addAll(connections);
-                    } else if (!resultFixed && now - deadlineAt >= 0) {
-                        fix = ShutdownResult.deadlineExceeded(remaining());
-                    } else {
-                        final boolean hasDeadline = !aborted || !resultFixed;
-                        final long wakeAt =
-                                Math.min(aborted ? Long.MAX_VALUE : graceAt, resultFixed ? Long.MAX_VALUE : deadlineAt);
-                        interrupted |= await(observedChange, hasDeadline, wakeAt);
-                        continue;
+                    if (!resultFixed) {
+                        fix = Optional.of(ShutdownResult.completed());
                     }
+                } else {
+                    chooseWait(toAbort, graceAt, deadlineAt, observedChange);
                 }
             } finally {
                 lock.unlock();
             }
-            if (!toAbort.isEmpty()) {
-                toAbort.forEach(NioStrandConnection::shutdownAbort);
-            }
-            if (fix != null) {
-                resultFixed = true;
-                publish(fix);
-            }
-            if (done) {
-                dispatch(() -> terminationFuture.complete(null));
-                break;
-            }
         }
-        if (interrupted) {
-            Thread.currentThread().interrupt();
-        }
-    }
 
-    @SuppressFBWarnings(
-            value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-            justification = "The injected clock and change version decide expiry after each condition wakeup.")
-    @PolicyException(
-            rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-            reason = "System-clock wait remainder must not replace expiry checks against the injected clock.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private boolean await(final long observedChange, final boolean hasDeadline, final long wakeAt) {
-        boolean interrupted = false;
-        while (changeVersion == observedChange) {
-            final long nanos = hasDeadline ? wakeAt - clock.getAsLong() : Long.MAX_VALUE;
-            if (hasDeadline && nanos <= 0) {
-                break;
+        private void chooseWait(
+                final List<NioStrandConnection> toAbort,
+                final long graceAt,
+                final long deadlineAt,
+                final long observedChange) {
+            final long now = clock.getAsLong();
+            if (!aborted && now - graceAt >= 0) {
+                aborted = true;
+                toAbort.addAll(connections);
+            } else if (!resultFixed && now - deadlineAt >= 0) {
+                fix = Optional.of(ShutdownResult.deadlineExceeded(remaining()));
+            } else {
+                final boolean hasDeadline = !aborted || !resultFixed;
+                final long wakeAt =
+                        Math.min(aborted ? Long.MAX_VALUE : graceAt, resultFixed ? Long.MAX_VALUE : deadlineAt);
+                interrupted |= await(observedChange, hasDeadline, wakeAt);
+                again = true;
             }
-            try {
-                if (nanos == Long.MAX_VALUE) {
-                    changed.await();
-                } else {
-                    changed.awaitNanos(nanos);
+        }
+
+        @SuppressFBWarnings(
+                value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+                justification = "The injected clock and change version decide expiry after each condition wakeup.")
+        @PolicyException(
+                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+                reason = "System-clock wait remainder must not replace expiry checks against the injected clock.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private boolean await(final long observedChange, final boolean hasDeadline, final long wakeAt) {
+            boolean waitInterrupted = false;
+            while (changeVersion == observedChange) {
+                final long nanos = hasDeadline ? wakeAt - clock.getAsLong() : Long.MAX_VALUE;
+                if (hasDeadline && nanos <= 0) {
+                    break;
                 }
-            } catch (InterruptedException e) {
-                interrupted = true;
-                break;
+                try {
+                    if (nanos == Long.MAX_VALUE) {
+                        changed.await();
+                    } else {
+                        changed.awaitNanos(nanos);
+                    }
+                } catch (InterruptedException e) {
+                    waitInterrupted = true;
+                    break;
+                }
+            }
+            return waitInterrupted;
+        }
+
+        private void publish(final ShutdownResult fixed) {
+            shutdownResult.complete(fixed);
+            dispatch(this::completeStopped);
+        }
+
+        private void completeStopped() {
+            final ShutdownResult fixed = shutdownResult.resultNow();
+            if (fixed.kind() == ShutdownKind.COMPLETED) {
+                stopped.complete(null);
+            } else {
+                stopped.completeExceptionally(new ShutdownDeadlineExceededException(fixed));
             }
         }
-        return interrupted;
-    }
 
-    private void publish(final ShutdownResult fixed) {
-        shutdownResult.complete(fixed);
-        dispatch(this::completeStopped);
-    }
-
-    private void completeStopped() {
-        final ShutdownResult fixed = shutdownResult.resultNow();
-        if (fixed.kind() == ShutdownKind.COMPLETED) {
-            stopped.complete(null);
-        } else {
-            stopped.completeExceptionally(new ShutdownDeadlineExceededException(fixed));
+        private void dispatch(final Runnable action) {
+            StageCompletion.complete(executor, action, deadlineNanos);
         }
-    }
 
-    private void dispatch(final Runnable action) {
-        StageCompletion.complete(executor, action, deadlineNanos);
-    }
-
-    private boolean isTerminated() {
-        boolean terminated = connections.isEmpty();
-        for (final Listener listener : listeners) {
-            if (!terminated) {
-                break;
+        private boolean isTerminated() {
+            boolean terminated = connections.isEmpty();
+            for (final Listener listener : listeners) {
+                if (!terminated) {
+                    break;
+                }
+                terminated = listener.terminated().isDone();
             }
-            terminated = listener.terminated().isDone();
-        }
-        for (final Resource task : TASKS) {
-            if (!terminated) {
-                break;
+            for (final Resource task : TASKS) {
+                if (!terminated) {
+                    break;
+                }
+                terminated = owner.current(task) == 0;
             }
-            terminated = owner.current(task) == 0;
+            return terminated && (unreleased == null || unreleased.size() == 0);
         }
-        return terminated && (unreleased == null || unreleased.size() == 0);
-    }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This map is local to one call and never shared across threads.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private Map<Resource, Long> remaining() {
-        final Map<Resource, Long> remaining = new EnumMap<>(Resource.class);
-        put(remaining, Resource.TRANSPORTS, connections.size());
-        long openListeners = 0;
-        for (final Listener listener : listeners) {
-            if (!listener.terminated().isDone()) {
-                openListeners++;
+        @SuppressWarnings("PMD.UseConcurrentHashMap")
+        @PolicyException(
+                rule = "PMD.UseConcurrentHashMap",
+                reason = "This map is local to one call and never shared across threads.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private Map<Resource, Long> remaining() {
+            final Map<Resource, Long> counts = new EnumMap<>(Resource.class);
+            put(counts, Resource.TRANSPORTS, connections.size());
+            long openListeners = 0;
+            for (final Listener listener : listeners) {
+                if (!listener.terminated().isDone()) {
+                    openListeners++;
+                }
             }
+            put(counts, Resource.LISTENERS, openListeners);
+            for (final Resource task : TASKS) {
+                put(counts, task, owner.current(task));
+            }
+            put(counts, Resource.UNRELEASED_HANDLERS, unreleased == null ? 0 : unreleased.size());
+            return counts;
         }
-        put(remaining, Resource.LISTENERS, openListeners);
-        for (final Resource task : TASKS) {
-            put(remaining, task, owner.current(task));
-        }
-        put(remaining, Resource.UNRELEASED_HANDLERS, unreleased == null ? 0 : unreleased.size());
-        return remaining;
-    }
 
-    private static void put(final Map<Resource, Long> into, final Resource resource, final long count) {
-        if (count > 0) {
-            into.put(resource, count);
+        private void put(final Map<Resource, Long> into, final Resource resource, final long count) {
+            if (count > 0) {
+                into.put(resource, count);
+            }
         }
     }
 }

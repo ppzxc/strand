@@ -38,38 +38,30 @@ class ConnectionEngineAttemptTest {
         fixture.close();
     }
 
-    @SuppressWarnings({"PMD.CloseResource", "PMD.LawOfDemeter"})
+    @SuppressWarnings("PMD.CloseResource")
     @PolicyException(
             rule = "PMD.CloseResource",
             reason = "The returned connection owns the passage and each test aborts that connection after use.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "This test injects ConnectAttemptState into params to exercise cancellation before engine binding.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     private NioStrandConnection silentPeerConnection() {
         final OwnerBudgets owner = new OwnerBudgets(fixture.resourceLimits);
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
-        assertThat(ConnectionEngine.admit(budgets, space)).isNull();
+        assertThat(ConnectionAdmission.admit(budgets, space)).isNull();
         final InMemoryPassage passage = InMemoryPassage.streams().first();
         final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 EndpointConfig.defaults().maxConcurrentStreams(8),
                 remaining -> passage,
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 1),
-                new SerialExecutor(fixture.executor),
-                fixture.executor,
-                budgets,
-                space,
-                EndpointConfig.DEFAULT_FRAME_SIZE,
-                System.nanoTime() + TimeUnit.MINUTES.toNanos(5),
-                TimeUnit.SECONDS.toNanos(5),
-                64L << 20,
-                System::nanoTime,
+                new ConnectionRuntime(new SerialExecutor(fixture.executor), fixture.executor, budgets, space),
+                new ConnectionTiming(
+                        EndpointConfig.DEFAULT_FRAME_SIZE,
+                        System.nanoTime() + TimeUnit.MINUTES.toNanos(5),
+                        TimeUnit.SECONDS.toNanos(5),
+                        64L << 20,
+                        System::nanoTime),
                 new ConnectionParams.PreparationObserver() {
                     @Override
                     @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
@@ -86,10 +78,8 @@ class ConnectionEngineAttemptTest {
                         failure.complete(value);
                     }
                 },
-                null,
-                null,
-                null);
-        params.attempt = attempt;
+                new ConnectionHandlers(null, null, null));
+        params.useAttempt(attempt);
         return new NioStrandConnection(params);
     }
 

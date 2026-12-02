@@ -50,10 +50,16 @@ public final class TcpPassage implements Passage {
         return of(channel, DEFAULT_READ_BUFFER_BYTES);
     }
 
-    @SuppressWarnings("PMD.ShortMethodName")
+    @SuppressWarnings({"PMD.ShortMethodName", "PMD.AvoidCatchingGenericException"})
     @PolicyException(
             rule = "PMD.ShortMethodName",
             reason = "of is the standard static-factory name for a TCP passage.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason =
+                    "A selector that fails to register must close and propagate the original passage-creation failure.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     public static TcpPassage of(final SocketChannel channel, final int readBufferBytes) throws IOException {

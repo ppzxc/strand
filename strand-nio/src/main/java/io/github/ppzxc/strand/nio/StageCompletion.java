@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledFuture;
@@ -32,6 +33,12 @@ final class StageCompletion {
 
     private StageCompletion() {}
 
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason = "Executor rejection must fall back to the supervisor thread so the stage still completes.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     static void complete(final Executor executor, final Runnable completion, final long fallbackNanos) {
         final AtomicBoolean claimed = new AtomicBoolean();
         final Runnable once = () -> {
