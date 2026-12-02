@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.load;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.netty.AuthenticationResult;
@@ -28,12 +27,6 @@ import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason = "The standalone Netty load server owns its EventLoopGroup and supplied executor threads.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class NettyServerBackend implements ServerBackend {
     private final EventLoopGroup eventLoops = new NioEventLoopGroup(ServerRole.NETTY_EVENT_LOOPS);
@@ -41,13 +34,6 @@ final class NettyServerBackend implements ServerBackend {
     private final NettyStrandServer server;
     private @Nullable Listener listener;
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     NettyServerBackend(
             final RunConfig config, final ExecutorService executor, final PrintStream out, final PrintStream err)
             throws IOException, GeneralSecurityException {
@@ -99,13 +85,6 @@ final class NettyServerBackend implements ServerBackend {
     }
 
     @Override
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public int listen() throws ExecutionException, InterruptedException, TimeoutException {
         final Listener opened = server.listen(
                         new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),

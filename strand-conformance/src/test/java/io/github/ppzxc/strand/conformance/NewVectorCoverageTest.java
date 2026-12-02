@@ -13,7 +13,9 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -48,7 +50,7 @@ class NewVectorCoverageTest {
 
     @Test
     void everyBItemExceptTheExcludedOnesHasVectors() throws IOException {
-        final TreeSet<Integer> expected = new TreeSet<>();
+        final Set<Integer> expected = new TreeSet<>();
         for (int n = 1; n <= 32; n++) {
             if (n != 28 && n != 32) {
                 expected.add(n);
@@ -150,42 +152,47 @@ class NewVectorCoverageTest {
         assertSoftly(softly -> {
             int declared = 0;
             for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-                final JsonObject vector = entry.getValue();
-                final JsonObject setup = vector.getAsJsonObject(SETUP_FIELD);
-                final boolean hasAckTimeout = (setup.has(CONFIG_FIELD)
-                                && setup.getAsJsonObject(CONFIG_FIELD).has("ack_timeout_ms"))
-                        || entry.getKey().contains("ack-timeout");
-                if (hasAckTimeout) {
+                if (checkTimeoutVector(softly, entry.getKey(), entry.getValue())) {
                     declared++;
-                    softly.assertThat(AckWaits.startsAnyWait(vector))
-                            .as("%s: 확인 대기 시작(HELLO/PING 송신)을 해석할 수 없다", entry.getKey())
-                            .isTrue();
-                    softly.assertThat(AckWaits.hasAdvance(vector))
-                            .as("%s: 확인 대기 한도를 보려면 advance 단계가 있어야 한다", entry.getKey())
-                            .isTrue();
-                }
-                final boolean hasAuthTimeout = (setup.has(CONFIG_FIELD)
-                                && setup.getAsJsonObject(CONFIG_FIELD).has("auth_timeout_ms"))
-                        || entry.getKey().contains("auth-wait");
-                if (hasAuthTimeout) {
-                    softly.assertThat(AckWaits.startsAuthWait(vector))
-                            .as("%s: AUTH 대기 시작(서버의 ACK HELLO 송신이나 클라이언트의 AUTH 송신)을 해석할 수 없다", entry.getKey())
-                            .isTrue();
-                    softly.assertThat(AckWaits.hasAdvance(vector))
-                            .as("%s: AUTH 대기 한도를 보려면 advance 단계가 있어야 한다", entry.getKey())
-                            .isTrue();
-                }
-                if (AckWaits.startsAnyWait(vector) && AckWaits.hasAdvance(vector)) {
-                    softly.assertThat(AckWaits.isAtLimit(vector))
-                            .as("%s: 한도에 정확히 닿으면 안 된다", entry.getKey())
-                            .isFalse();
-                    softly.assertThat(AckWaits.maxLimitsCrossedInOneAdvance(vector))
-                            .as("%s: 한 단계에서 두 대기가 한도를 넘으면 안 된다", entry.getKey())
-                            .isLessThanOrEqualTo(1);
                 }
             }
             softly.assertThat(declared).isGreaterThanOrEqualTo(11);
         });
+    }
+
+    private static boolean checkTimeoutVector(final SoftAssertions softly, final String key, final JsonObject vector) {
+        final JsonObject setup = vector.getAsJsonObject(SETUP_FIELD);
+        final boolean hasAckTimeout =
+                (setup.has(CONFIG_FIELD) && setup.getAsJsonObject(CONFIG_FIELD).has("ack_timeout_ms"))
+                        || key.contains("ack-timeout");
+        if (hasAckTimeout) {
+            softly.assertThat(AckWaits.startsAnyWait(vector))
+                    .as("%s: 확인 대기 시작(HELLO/PING 송신)을 해석할 수 없다", key)
+                    .isTrue();
+            softly.assertThat(AckWaits.hasAdvance(vector))
+                    .as("%s: 확인 대기 한도를 보려면 advance 단계가 있어야 한다", key)
+                    .isTrue();
+        }
+        final boolean hasAuthTimeout =
+                (setup.has(CONFIG_FIELD) && setup.getAsJsonObject(CONFIG_FIELD).has("auth_timeout_ms"))
+                        || key.contains("auth-wait");
+        if (hasAuthTimeout) {
+            softly.assertThat(AckWaits.startsAuthWait(vector))
+                    .as("%s: AUTH 대기 시작(서버의 ACK HELLO 송신이나 클라이언트의 AUTH 송신)을 해석할 수 없다", key)
+                    .isTrue();
+            softly.assertThat(AckWaits.hasAdvance(vector))
+                    .as("%s: AUTH 대기 한도를 보려면 advance 단계가 있어야 한다", key)
+                    .isTrue();
+        }
+        if (AckWaits.startsAnyWait(vector) && AckWaits.hasAdvance(vector)) {
+            softly.assertThat(AckWaits.isAtLimit(vector))
+                    .as("%s: 한도에 정확히 닿으면 안 된다", key)
+                    .isFalse();
+            softly.assertThat(AckWaits.maxLimitsCrossedInOneAdvance(vector))
+                    .as("%s: 한 단계에서 두 대기가 한도를 넘으면 안 된다", key)
+                    .isLessThanOrEqualTo(1);
+        }
+        return hasAckTimeout;
     }
 
     @Test

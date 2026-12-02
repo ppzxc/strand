@@ -20,29 +20,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.AtLeastOneConstructor", "PMD.DoNotUseThreads"})
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "JUnit 5 constructs this package-private test class through its implicit no-argument constructor; an explicit empty constructor adds no behavior.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason =
-                "This test uses a scheduled callback executor to verify expiration handling in a standalone module, not a J2EE web application.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class ObservationMonitorTest {
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -62,13 +43,7 @@ class ObservationMonitorTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -83,7 +58,7 @@ class ObservationMonitorTest {
         final Executor rejected = command -> {
             throw new RejectedExecutionException("executor stopped");
         };
-        final Observation observation = result.observe(rejected, value -> {});
+        final Observation observation = result.observe(value -> {}, rejected);
         try (ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor()) {
             final AtomicBoolean completed = new AtomicBoolean();
             final AtomicInteger failures = new AtomicInteger();
@@ -101,13 +76,6 @@ class ObservationMonitorTest {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void assertFailureReportedOnce(final Observation observation) throws InterruptedException {
         try (ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor()) {
             final AtomicBoolean completed = new AtomicBoolean();

@@ -43,8 +43,8 @@ class RequestVolumeIntegrationTest {
             reviewBy = "2027-02-23")
     void sequentialRequestsKeepStreamNumbersAndResponses(final Transport transport) throws InterruptedException {
         try (TcpServer server = TcpServer.start(transport, type -> type - APPLICATION_TYPE);
-                Peer client = Peer.connect(transport, server.port(), null)) {
-            final Peer serverSide = server.awaitPeer();
+                WirePeer client = WirePeer.connect(transport, server.port(), null)) {
+            final WirePeer serverSide = server.awaitPeer();
             final List<CompletableFuture<RequestResult>> futures = new ArrayList<>();
             int received = 0;
             while (received < TOTAL_REQUESTS) {

@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.integration;
 
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
+import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.NullMarked;
@@ -13,8 +14,8 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 @NullMarked
 public final class PassageObservation implements BeforeEachCallback, AfterEachCallback {
 
-    private static final ConcurrentLinkedQueue<ControlledPassage> CLIENT = new ConcurrentLinkedQueue<>();
-    private static final ConcurrentLinkedQueue<ControlledPassage> SERVER = new ConcurrentLinkedQueue<>();
+    private static final Queue<ControlledPassage> CLIENT = new ConcurrentLinkedQueue<>();
+    private static final Queue<ControlledPassage> SERVER = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger READ_CHUNK_BYTES = new AtomicInteger(Integer.MAX_VALUE);
 
     @Override
@@ -45,7 +46,7 @@ public final class PassageObservation implements BeforeEachCallback, AfterEachCa
         READ_CHUNK_BYTES.set(Integer.MAX_VALUE);
     }
 
-    private static ConcurrentLinkedQueue<ControlledPassage> queue(final PassageWrapping.Side side) {
+    private static Queue<ControlledPassage> queue(final PassageWrapping.Side side) {
         return side == PassageWrapping.Side.CLIENT ? CLIENT : SERVER;
     }
 

@@ -42,8 +42,8 @@ class RequestResponseIntegrationTest {
     void eachOverlappingRequestGetsItsOwnResponse(final Transport transport) throws InterruptedException {
         try (TcpServer server =
                         TcpServer.start(transport, type -> type == FIRST_TYPE ? STATUS_FOR_FIRST : STATUS_FOR_SECOND);
-                Peer client = Peer.connect(transport, server.port(), null)) {
-            final Peer serverSide = server.awaitPeer();
+                WirePeer client = WirePeer.connect(transport, server.port(), null)) {
+            final WirePeer serverSide = server.awaitPeer();
             final CompletableFuture<RequestResult> first =
                     client.request(FIRST_TYPE, Fixtures.payload("first")).result();
             final CompletableFuture<RequestResult> second =
@@ -72,7 +72,7 @@ class RequestResponseIntegrationTest {
     @DisplayName("응답을 받은 요청의 결과 확정성은 응답 받음이다 (규격 1.3)")
     void answeredRequestHasResponseCertainty(final Transport transport) throws InterruptedException {
         try (TcpServer server = TcpServer.start(transport, type -> STATUS_FOR_FIRST);
-                Peer client = Peer.connect(transport, server.port(), null)) {
+                WirePeer client = WirePeer.connect(transport, server.port(), null)) {
             final RequestResult result = Fixtures.await(
                     client.request(FIRST_TYPE, Fixtures.payload("first")).result());
 

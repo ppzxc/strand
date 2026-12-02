@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.netty.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.security.KeyManagementException;
@@ -41,12 +42,12 @@ class TlsEnginesTest {
 
         final SSLContext context = TlsTestSupport.client();
 
-        softly.assertThatThrownBy(() -> TlsEngines.client(context, "localhost", 1, TlsEngines.Alpn.unsupported()))
+        softly.assertThatThrownBy(() -> TlsEngines.client(context, "localhost", 1, TlsEngines.AlpnHooks.unsupported()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ALPN");
-        softly.assertThatThrownBy(() -> TlsEngines.server(TlsTestSupport.server(), TlsEngines.Alpn.unsupported()))
+        softly.assertThatThrownBy(() -> TlsEngines.server(TlsTestSupport.server(), TlsEngines.AlpnHooks.unsupported()))
                 .isInstanceOf(IllegalStateException.class);
-        softly.assertThat(TlsEngines.Alpn.unsupported().supported()).isFalse();
+        softly.assertThat(TlsEngines.AlpnHooks.unsupported().supported()).isFalse();
         softly.assertAll();
     }
 
@@ -56,9 +57,9 @@ class TlsEnginesTest {
 
         final Method method = Object.class.getMethod("toString");
 
-        softly.assertThat(new TlsEngines.Alpn(method, method).supported()).isTrue();
-        softly.assertThat(new TlsEngines.Alpn(method, null).supported()).isFalse();
-        softly.assertThat(new TlsEngines.Alpn(null, method).supported()).isFalse();
+        softly.assertThat(new TlsEngines.AlpnHooks(method, method).supported()).isTrue();
+        softly.assertThat(new TlsEngines.AlpnHooks(method, null).supported()).isFalse();
+        softly.assertThat(new TlsEngines.AlpnHooks(null, method).supported()).isFalse();
         softly.assertAll();
     }
 
@@ -69,7 +70,7 @@ class TlsEnginesTest {
         final SSLEngine engine = TlsEngines.client(TlsTestSupport.client(), "localhost", 1);
 
         softly.assertThat(TlsEngines.negotiatedProtocol(engine)).isNull();
-        softly.assertThat(TlsEngines.negotiatedProtocol(engine, TlsEngines.Alpn.unsupported()))
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine, TlsEngines.AlpnHooks.unsupported()))
                 .isNull();
         softly.assertAll();
     }
@@ -81,10 +82,10 @@ class TlsEnginesTest {
         final SSLEngine engine = TlsEngines.client(TlsTestSupport.client(), "localhost", 1);
         final Method notAGetter = Object.class.getMethod("toString");
 
-        softly.assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, notAGetter)))
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.AlpnHooks(null, notAGetter)))
                 .isNotNull();
         final Method failing = SSLEngine.class.getMethod("getHandshakeSession");
-        softly.assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.Alpn(null, failing)))
+        softly.assertThat(TlsEngines.negotiatedProtocol(engine, new TlsEngines.AlpnHooks(null, failing)))
                 .isNull();
         softly.assertAll();
     }
@@ -114,6 +115,12 @@ class TlsEnginesTest {
             this.delegate = delegate;
         }
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         protected void engineInit(
                 final KeyManager[] keyManagers, final TrustManager[] trustManagers, final SecureRandom secureRandom) {}

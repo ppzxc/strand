@@ -1,9 +1,10 @@
 package io.github.ppzxc.strand.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.Collections;
+import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -14,12 +15,20 @@ class ShutdownDeadlineExceededExceptionTest {
         final ShutdownResult result =
                 ShutdownResult.deadlineExceeded(Collections.singletonMap(Resource.HANDLER_TASKS, 1L));
         final ShutdownDeadlineExceededException failure = new ShutdownDeadlineExceededException(result);
-        assertThat(failure.remainingResources()).isEqualTo(result.remainingResources());
+        assertThat(new Object[] {
+                    failure.remainingResources(),
+                    Objects.equals(
+                            catchThrowable(() -> {
+                                throw failure;
+                            }),
+                            failure)
+                })
+                .containsExactly(result.remainingResources(), true);
     }
 
     @Test
     void rejectsShutdownResultsThatDidNotExceedTheDeadline() {
-        assertThatThrownBy(ShutdownDeadlineExceededExceptionTest::exceptionForCompletedShutdown)
+        assertThat(catchThrowable(ShutdownDeadlineExceededExceptionTest::exceptionForCompletedShutdown))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

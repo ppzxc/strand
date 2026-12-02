@@ -38,6 +38,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayDeque;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.function.Supplier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -54,7 +55,7 @@ public final class WebSocketWire implements MessageWire {
     private final int maxMessageBytes;
     private final EmbeddedChannel handshake;
     private final EmbeddedChannel encoder;
-    private final ArrayDeque<WireMessage> messages = new ArrayDeque<>();
+    private final Queue<WireMessage> messages = new ArrayDeque<>();
     private @Nullable WebSocketClientHandshaker clientHandshaker;
     private @Nullable WireUpgradeException upgradeFailure;
     private boolean upgradeComplete;

@@ -52,7 +52,6 @@ tasks.named<JavaCompile>("compileJava") {
       CompilerWarningException(
         "unknown enum constant ElementType.MODULE",
         taskName = "compileJava",
-    reportOnlyRuleIds = ErrorProneCollection.newWarningRules,
         sourceSet = "main",
         targetRelease = 8,
         reason = "JSpecify @NullMarked targets MODULE, which is unavailable to --release 8.",
@@ -62,7 +61,6 @@ tasks.named<JavaCompile>("compileJava") {
       CompilerWarningException(
         "[options] source value 8 is obsolete and will be removed in a future release",
         taskName = "compileJava",
-    reportOnlyRuleIds = ErrorProneCollection.newWarningRules,
         sourceSet = "main",
         targetRelease = 8,
         reason = "Java 8 release options are reported by javac although the target is intentional.",
@@ -72,7 +70,6 @@ tasks.named<JavaCompile>("compileJava") {
       CompilerWarningException(
         "[options] target value 8 is obsolete and will be removed in a future release",
         taskName = "compileJava",
-    reportOnlyRuleIds = ErrorProneCollection.newWarningRules,
         sourceSet = "main",
         targetRelease = 8,
         reason = "Java 8 release options are reported by javac although the target is intentional.",
@@ -82,7 +79,6 @@ tasks.named<JavaCompile>("compileJava") {
       CompilerWarningException(
         "[options] To suppress warnings about obsolete options, use -Xlint:-options.",
         taskName = "compileJava",
-    reportOnlyRuleIds = ErrorProneCollection.newWarningRules,
         sourceSet = "main",
         targetRelease = 8,
         reason = "Java 8 release options are reported by javac although the target is intentional.",

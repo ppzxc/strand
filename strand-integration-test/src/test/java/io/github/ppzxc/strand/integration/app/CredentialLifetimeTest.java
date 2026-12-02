@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
+import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
@@ -18,7 +18,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
 class CredentialLifetimeTest {
-    private Rig lastRig;
+    private AppRig lastRig;
 
     private final TrackedResources closeables = new TrackedResources();
 
@@ -31,19 +31,19 @@ class CredentialLifetimeTest {
         return RigKind.all();
     }
 
-    private App.Conn connect(final Rig rig, final Rig.ServerSetup setup) {
+    private AppTypes.Connection connect(final AppRig rig, final AppRig.ServerSetup setup) {
         lastRig = rig;
         closeables.track(rig);
-        final App.Server server = rig.server(setup.handler(in -> in.respond(Status.OK, in.payload())));
-        final App.Client client = rig.client();
-        final App.Lsn listener = Rig.get(server.listen());
-        return Rig.get(client.connect(listener.address()));
+        final AppTypes.Server server = rig.server(setup.handler(in -> in.respond(Status.OK, in.payload())));
+        final AppTypes.Client client = rig.client();
+        final AppTypes.Listener listener = AppRig.get(server.listen());
+        return AppRig.get(client.connect(listener.address()));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void clientReadsTheLifetimeTheServerAnnounced(final RigKind kind) {
-        final App.Conn connection = connect(kind.open(), new Rig.ServerSetup().credentialLifetime(300));
+        final AppTypes.Connection connection = connect(kind.open(), new AppRig.ServerSetup().credentialLifetime(300));
 
         assertThat(connection.credentialLifetime()).hasValue(300);
     }
@@ -51,7 +51,8 @@ class CredentialLifetimeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void clientReadsTheMaximumUnsignedLifetime(final RigKind kind) {
-        final App.Conn connection = connect(kind.open(), new Rig.ServerSetup().credentialLifetime(0xFFFF_FFFFL));
+        final AppTypes.Connection connection =
+                connect(kind.open(), new AppRig.ServerSetup().credentialLifetime(0xFFFF_FFFFL));
 
         assertThat(connection.credentialLifetime()).hasValue(0xFFFF_FFFFL);
     }
@@ -59,7 +60,7 @@ class CredentialLifetimeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void clientSeesNoLifetimeWhenTheServerAnnouncedNone(final RigKind kind) {
-        final App.Conn connection = connect(kind.open(), new Rig.ServerSetup());
+        final AppTypes.Connection connection = connect(kind.open(), new AppRig.ServerSetup());
 
         assertThat(connection.credentialLifetime()).isEmpty();
     }
@@ -68,7 +69,7 @@ class CredentialLifetimeTest {
     @MethodSource("kinds")
     void libraryDoesNotCloseTheConnectionWhenTheLifetimeIsOver(final RigKind kind) {
 
-        final App.Conn connection = connect(kind.open(), new Rig.ServerSetup().credentialLifetime(0));
+        final AppTypes.Connection connection = connect(kind.open(), new AppRig.ServerSetup().credentialLifetime(0));
         assertSoftly(softly -> {
             softly.assertThat(connection.credentialLifetime()).hasValue(0);
             final RequestResult result = lastRig.result(connection

@@ -6,6 +6,7 @@ import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Observation;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -98,7 +99,7 @@ class NettySaturationTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture = closeables.track(
-                new AppFixture.Spec().connections(2).perConnection(2).plain());
+                new AppFixture.LimitSpec().connections(2).perConnection(2).plain());
         final AtomicBoolean runNextInline = new AtomicBoolean();
         final AtomicReference<String> inlineThread = new AtomicReference<>();
         final Executor saturated = task -> {
@@ -145,7 +146,7 @@ class NettySaturationTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture =
-                closeables.track(new AppFixture.Spec().perConnection(2).plain());
+                closeables.track(new AppFixture.LimitSpec().perConnection(2).plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(r -> {}).build();
         final Listener listener = listen(server);
@@ -178,7 +179,7 @@ class NettySaturationTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture =
-                closeables.track(new AppFixture.Spec().bodyBytes(10).plain());
+                closeables.track(new AppFixture.LimitSpec().bodyBytes(10).plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(r -> {}).build();
         final Listener listener = listen(server);
@@ -206,7 +207,8 @@ class NettySaturationTest {
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture.Spec spec = new AppFixture.Spec().connections(2).perConnection(4);
+        final AppFixture.LimitSpec spec =
+                new AppFixture.LimitSpec().connections(2).perConnection(4);
         spec.owner = 1;
         final AppFixture fixture = closeables.track(spec.plain());
         final NettyStrandServer server =
@@ -238,8 +240,8 @@ class NettySaturationTest {
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture server =
-                closeables.track(new AppFixture.Spec().connectionHandlerTasks(1).plain());
+        final AppFixture server = closeables.track(
+                new AppFixture.LimitSpec().connectionHandlerTasks(1).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final CompletableFuture<NettyStrandConnection> serverSide = new CompletableFuture<>();
@@ -278,8 +280,8 @@ class NettySaturationTest {
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture server =
-                closeables.track(new AppFixture.Spec().ownerIncoming(1, 1 << 20).plain());
+        final AppFixture server = closeables.track(
+                new AppFixture.LimitSpec().ownerIncoming(1, 1 << 20).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final BlockingQueue<IncomingRequest> seen = new LinkedBlockingQueue<>();
@@ -326,8 +328,8 @@ class NettySaturationTest {
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture server =
-                closeables.track(new AppFixture.Spec().ownerResponseBytes(4).plain());
+        final AppFixture server = closeables.track(
+                new AppFixture.LimitSpec().ownerResponseBytes(4).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
         final NettyStrandServer app =
@@ -393,9 +395,21 @@ class NettySaturationTest {
             records.add(record);
         }
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void flush() {}
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void close() {}
     }
@@ -459,7 +473,7 @@ class NettySaturationTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture = closeables.track(
-                new AppFixture.Spec().perConnection(2).observations(1, 64).plain());
+                new AppFixture.LimitSpec().perConnection(2).observations(1, 64).plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(r -> {}).build();
         final Listener listener = listen(server);
@@ -508,8 +522,8 @@ class NettySaturationTest {
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture server =
-                closeables.track(new AppFixture.Spec().connectionHandlerTasks(1).plain());
+        final AppFixture server = closeables.track(
+                new AppFixture.LimitSpec().connectionHandlerTasks(1).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final CountDownLatch started = new CountDownLatch(1);
@@ -559,7 +573,7 @@ class NettySaturationTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture =
-                closeables.track(new AppFixture.Spec().observations(1, 64).plain());
+                closeables.track(new AppFixture.LimitSpec().observations(1, 64).plain());
         final NettyStrandServer server = acceptingServer(fixture)
                 .handler(request -> request.respond(Status.OK, new byte[0]))
                 .build();

@@ -29,8 +29,8 @@ final class TlsOutputDriver {
     private final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
     private final List<ByteBuf> allocated = new ArrayList<>();
     private final Deque<ByteBuf> ciphertext = new ArrayDeque<>();
-    private final List<Integer> plaintextReports = new ArrayList<>();
-    private final List<Integer> ciphertextWrites = new ArrayList<>();
+    private final List<Integer> plainSizes = new ArrayList<>();
+    private final List<Integer> cipherSizes = new ArrayList<>();
     private final int packetSize;
     private final int reservationLimit;
     private @Nullable ByteBuffer plaintext;
@@ -164,7 +164,7 @@ final class TlsOutputDriver {
                 if (reserved() + packetSize > reservationLimit) {
 
                     endpoint.outputProgress(output.id(), 0);
-                    plaintextReports.add(0);
+                    plainSizes.add(0);
                     budgetBlockCount++;
                     break;
                 }
@@ -185,7 +185,7 @@ final class TlsOutputDriver {
                     reservation.release();
                 }
                 endpoint.outputProgress(plaintextId, result.bytesConsumed());
-                plaintextReports.add(result.bytesConsumed());
+                plainSizes.add(result.bytesConsumed());
             }
             if (!ciphertext.isEmpty() || endpoint.nextOutput() != null) {
                 scheduleRetry();
@@ -201,7 +201,7 @@ final class TlsOutputDriver {
         while (!ciphertext.isEmpty()) {
             final ByteBuf head = ciphertext.peekFirst();
             final int count = channel.writeAttempt(head.nioBuffer());
-            ciphertextWrites.add(count);
+            cipherSizes.add(count);
             if (count == 0) {
                 zeroWrites++;
                 return;
@@ -282,11 +282,11 @@ final class TlsOutputDriver {
     }
 
     List<Integer> plaintextReports() {
-        return new ArrayList<>(plaintextReports);
+        return new ArrayList<>(plainSizes);
     }
 
     List<Integer> ciphertextWrites() {
-        return new ArrayList<>(ciphertextWrites);
+        return new ArrayList<>(cipherSizes);
     }
 
     boolean hasPendingOutput() {
@@ -306,11 +306,13 @@ final class TlsOutputDriver {
     }
 
     boolean allReleased() {
+        boolean released = true;
         for (final ByteBuf buffer : allocated) {
             if (buffer.refCnt() != 0) {
-                return false;
+                released = false;
+                break;
             }
         }
-        return allocator.metric().usedDirectMemory() == 0;
+        return released && allocator.metric().usedDirectMemory() == 0;
     }
 }

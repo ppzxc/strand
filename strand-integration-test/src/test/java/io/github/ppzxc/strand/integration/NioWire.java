@@ -29,17 +29,17 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-final class NioWire implements Wire {
+final class NioWire implements TransportWire {
 
     @Override
     public @Nullable ControlledPassage claimPassage(final boolean server) {
         return PassageObservation.claim(server ? PassageWrapping.Side.SERVER : PassageWrapping.Side.CLIENT);
     }
 
-    private static final class In implements Incoming {
+    private static final class IncomingAdapter implements Incoming {
         private final IncomingRequest request;
 
-        In(final IncomingRequest request) {
+        IncomingAdapter(final IncomingRequest request) {
             this.request = request;
         }
 
@@ -59,10 +59,10 @@ final class NioWire implements Wire {
         }
     }
 
-    private static final class Conn implements Wire.Conn {
+    private static final class ConnectionAdapter implements TransportWire.Connection {
         private final NioStrandConnection connection;
 
-        Conn(final NioStrandConnection connection) {
+        ConnectionAdapter(final NioStrandConnection connection) {
             this.connection = connection;
         }
 
@@ -98,14 +98,15 @@ final class NioWire implements Wire {
     }
 
     private static RequestHandler handler(final Handler handler) {
-        return request -> handler.handle(new In(request));
+        return request -> handler.handle(new IncomingAdapter(request));
     }
 
     @Override
-    public Server startServer(final Function<Wire.Conn, Handler> handlers) {
+    public Server startServer(final Function<TransportWire.Connection, Handler> handlers) {
         final NioStrandServer server = PassageWrapped.server(
-                        NioTestSupport.serverBuilder(Peer.HANDLERS), PassageObservation.wrapper())
-                .handlerFactory(connection -> PreparedHandler.of(handler(handlers.apply(new Conn(connection)))))
+                        NioTestSupport.serverBuilder(WirePeer.HANDLERS), PassageObservation.wrapper())
+                .handlerFactory(
+                        connection -> PreparedHandler.of(handler(handlers.apply(new ConnectionAdapter(connection)))))
                 .build();
         final Listener listener =
                 Fixtures.await(server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
@@ -149,7 +150,7 @@ final class NioWire implements Wire {
     @Override
     public Client newClient(final Handler handler, final @Nullable Duration idlePingInterval) {
         final NioStrandClient.Builder builder = PassageWrapped.client(
-                        NioTestSupport.clientBuilder(Peer.HANDLERS), PassageObservation.wrapper())
+                        NioTestSupport.clientBuilder(WirePeer.HANDLERS), PassageObservation.wrapper())
                 .handler(handler(handler));
         if (idlePingInterval != null) {
             builder.idlePingInterval(idlePingInterval);
@@ -166,8 +167,8 @@ final class NioWire implements Wire {
         }
 
         @Override
-        public CompletableFuture<Wire.Conn> connect(final InetSocketAddress address) {
-            return client.connect(address).toCompletableFuture().thenApply(Conn::new);
+        public CompletableFuture<TransportWire.Connection> connect(final InetSocketAddress address) {
+            return client.connect(address).toCompletableFuture().thenApply(ConnectionAdapter::new);
         }
 
         @Override

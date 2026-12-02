@@ -62,12 +62,6 @@ final class MatrixRunner {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Scenario cells are generated beside their selected matrix dimensions.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private List<Cell> cells() {
         final List<Cell> cells = new ArrayList<>();
         for (final int connections : options.connections()) {
@@ -83,12 +77,6 @@ final class MatrixRunner {
         return cells;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Matrix output is assembled from its validated options and completed cells.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void run() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final List<Cell> cells = cells();
         final JsonObject result = new JsonObject();
@@ -139,12 +127,6 @@ final class MatrixRunner {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Each planned cell has one JSON header.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static JsonObject cellHeader(final Cell cell) {
         final JsonObject json = new JsonObject();
         json.addProperty("transport", cell.transport());
@@ -154,12 +136,7 @@ final class MatrixRunner {
         return json;
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.AvoidInstantiatingObjectsInLoops"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Each scenario keeps its argument list beside the scenario being measured.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidInstantiatingObjectsInLoops"})
     @PolicyException(
             rule = "PMD.AvoidInstantiatingObjectsInLoops",
             reason = "Each open-loop scenario needs independent arguments and result state.",
@@ -223,12 +200,6 @@ final class MatrixRunner {
         return json;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "A scenario exposes config, runs, and summary from one completed result.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static JsonObject scenario(final JsonObject result) {
         final JsonObject json = new JsonObject();
         json.add("config", result.getAsJsonObject("metadata").getAsJsonObject("config"));

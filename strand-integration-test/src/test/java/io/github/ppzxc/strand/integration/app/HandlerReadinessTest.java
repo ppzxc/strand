@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
-import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
+import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
 
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
@@ -37,24 +37,24 @@ class HandlerReadinessTest {
     @MethodSource("kinds")
     void requestBeforeHandlerIsPreparedIsHeldAndDeliveredOnceItIsActivated(final RigKind kind)
             throws InterruptedException {
-        final Rig rig = closeables.track(kind.open());
+        final AppRig rig = closeables.track(kind.open());
         final CountDownLatch factoryEntered = new CountDownLatch(1);
         final CountDownLatch releaseFactory = new CountDownLatch(1);
         closeables.track(releaseFactory::countDown);
         final AtomicInteger delivered = new AtomicInteger();
-        final App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
+        final AppTypes.Server server = rig.server(new AppRig.ServerSetup().factory(connection -> {
             factoryEntered.countDown();
             releaseFactory.await();
-            return new App.Prepared(
+            return new AppTypes.Prepared(
                     in -> {
                         delivered.incrementAndGet();
                         in.respond(Status.OK, in.payload());
                     },
                     () -> {});
         }));
-        final App.Client client = rig.client();
-        final App.Lsn listener = Rig.get(server.listen());
-        final App.Conn conn = Rig.get(client.connect(listener.address()));
+        final AppTypes.Client client = rig.client();
+        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Connection conn = AppRig.get(client.connect(listener.address()));
         awaitTrue(() -> factoryEntered.getCount() == 0);
         final SoftAssertions softly = new SoftAssertions();
 

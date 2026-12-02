@@ -1,8 +1,8 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
-import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
-import static org.assertj.core.api.Assertions.assertThat;
+import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
+import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ppzxc.strand.api.Certainty;
@@ -45,7 +45,7 @@ class ResourceReleaseTest {
     }
 
     private static void spinUntilDone(final Result<?> result) {
-        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(Rig.WAIT_SECONDS);
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppRig.WAIT_SECONDS);
         while (!result.isDone()) {
             if (System.nanoTime() > limit) {
                 throw new AssertionError("완료하지 않았다");
@@ -58,25 +58,26 @@ class ResourceReleaseTest {
     @MethodSource("kinds")
     void socketsAreAlreadyReleasedWhenConnectionClosedIsObservedOnBothSides(final RigKind kind) throws IOException {
         assumeTrue(ResourceProbe.socketsVisible(), "/proc/self/fd가 없는 플랫폼");
-        final Rig rig = closeables.track(kind.open());
-        final List<App.In> served = new CopyOnWriteArrayList<>();
-        final App.Server server = rig.server(new Rig.ServerSetup().handler(request -> {
+        final AppRig rig = closeables.track(kind.open());
+        final List<AppTypes.Inbound> served = new CopyOnWriteArrayList<>();
+        final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(request -> {
             served.add(request);
             request.respond(Status.OK, request.payload());
         }));
-        final App.Client client = rig.client();
-        final App.Lsn listener = Rig.get(server.listen());
+        final AppTypes.Client client = rig.client();
+        final AppTypes.Listener listener = AppRig.get(server.listen());
         closeables.track(listener::close);
 
         final Set<String> baseline = ResourceProbe.sockets();
 
         for (int i = 0; i < 10; i++) {
-            final App.Conn connection = Rig.get(client.connect(listener.address()));
+            final int attempt = i;
+            final AppTypes.Connection connection = AppRig.get(client.connect(listener.address()));
             final RequestResult echoed = rig.result(connection
                     .request(Request.of(TYPE, "ping".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline())
                     .result());
-            assertThat(echoed.status()).isEqualTo(Status.OK);
-            final App.Conn accepted = served.get(served.size() - 1).connection();
+            final int status = echoed.status();
+            final AppTypes.Connection accepted = served.get(served.size() - 1).connection();
 
             if (i % 2 == 0) {
                 connection.close();
@@ -86,9 +87,13 @@ class ResourceReleaseTest {
             spinUntilDone(connection.closed());
             spinUntilDone(accepted.closed());
 
-            assertThat(ResourceProbe.socketsSince(baseline))
-                    .as("closed()를 관찰한 직후 남은 소켓(%d번째)", i)
-                    .isEmpty();
+            final Set<String> remainingSockets = ResourceProbe.socketsSince(baseline);
+            assertSoftly(softly -> {
+                softly.assertThat(status).isEqualTo(Status.OK);
+                softly.assertThat(remainingSockets)
+                        .as("closed()를 관찰한 직후 남은 소켓(%d번째)", attempt)
+                        .isEmpty();
+            });
         }
     }
 
@@ -98,36 +103,43 @@ class ResourceReleaseTest {
             throws IOException {
         final Set<Thread> threadsBefore = ResourceProbe.strandThreads();
         final Set<String> socketsBefore = ResourceProbe.socketsVisible() ? ResourceProbe.sockets() : null;
-        final Rig rig = closeables.track(kind.open());
-        final List<App.In> held = new CopyOnWriteArrayList<>();
-        final App.Server server = rig.server(new Rig.ServerSetup()
+        final AppRig rig = closeables.track(kind.open());
+        final List<AppTypes.Inbound> held = new CopyOnWriteArrayList<>();
+        final AppTypes.Server server = rig.server(new AppRig.ServerSetup()
                 .shutdown(Duration.ofMillis(100), Duration.ofSeconds(5))
                 .handler(held::add));
-        final App.Client client = rig.client();
-        final App.Lsn listener = Rig.get(server.listen());
-        final App.Conn closedEarly = Rig.get(client.connect(listener.address()));
+        final AppTypes.Client client = rig.client();
+        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Connection closedEarly = AppRig.get(client.connect(listener.address()));
         closedEarly.close();
         awaitTrue(() -> closedEarly.closed().isDone());
 
-        final App.Conn busy = Rig.get(client.connect(listener.address()));
+        final AppTypes.Connection busy = AppRig.get(client.connect(listener.address()));
         final RequestHandle pending =
                 busy.request(Request.of(TYPE, "hold".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 1);
 
         listener.close();
-        Rig.get(listener.closed());
-        Rig.get(client.shutdown());
-        Rig.get(server.shutdown());
-        Rig.get(client.resourcesTerminated());
-        Rig.get(server.resourcesTerminated());
+        AppRig.get(listener.closed());
+        AppRig.get(client.shutdown());
+        AppRig.get(server.shutdown());
+        AppRig.get(client.resourcesTerminated());
+        AppRig.get(server.resourcesTerminated());
 
-        assertThat(pending.result().isDone()).isTrue();
-        assertThat(pending.result().resultNow().certainty()).isNotEqualTo(Certainty.RESPONSE);
-        assertThat(client.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-        assertThat(server.shutdownResult().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
-        if (socketsBefore != null) {
-            assertThat(ResourceProbe.socketsSince(socketsBefore)).as("남은 소켓").isEmpty();
-        }
+        final boolean pendingDone = pending.result().isDone();
+        final ShutdownKind clientKind = client.shutdownResult().resultNow().kind();
+        final ShutdownKind serverKind = server.shutdownResult().resultNow().kind();
+        final boolean socketsClear = socketsBefore == null
+                || ResourceProbe.socketsSince(socketsBefore).isEmpty();
+        assertSoftly(softly -> {
+            softly.assertThat(pendingDone).isTrue();
+            if (pendingDone) {
+                softly.assertThat(pending.result().resultNow().certainty()).isNotEqualTo(Certainty.RESPONSE);
+            }
+            softly.assertThat(clientKind).isEqualTo(ShutdownKind.COMPLETED);
+            softly.assertThat(serverKind).isEqualTo(ShutdownKind.COMPLETED);
+            softly.assertThat(socketsClear).as("남은 소켓").isTrue();
+        });
 
         awaitTrue(() -> {
             final Set<Thread> remaining = ResourceProbe.strandThreads();
@@ -151,28 +163,29 @@ class ResourceReleaseTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void tlsPlaintextAndCiphertextSpacesAreCountedSeparatelyAndReturnedAfterTheRealCleanup(final RigKind kind) {
-        final Rig rig = closeables.track(kind.open());
-        final List<App.In> served = new CopyOnWriteArrayList<>();
-        final App.Server server = rig.server(new Rig.ServerSetup().handler(served::add));
-        final App.Client client = rig.client();
-        final App.Lsn listener = Rig.get(server.listen());
+        final AppRig rig = closeables.track(kind.open());
+        final List<AppTypes.Inbound> served = new CopyOnWriteArrayList<>();
+        final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(served::add));
+        final AppTypes.Client client = rig.client();
+        final AppTypes.Listener listener = AppRig.get(server.listen());
         closeables.track(listener::close);
-        final App.Conn connection = Rig.get(client.connect(listener.address()));
+        final AppTypes.Connection connection = AppRig.get(client.connect(listener.address()));
         connection.request(Request.of(TYPE, new byte[1]), RequestOptions.noDeadline());
         awaitTrue(() -> served.size() == 1);
 
         final long plaintext = client.usage(Resource.TLS_PLAINTEXT_BYTES).current();
         final long ciphertext = client.usage(Resource.TLS_CIPHERTEXT_BYTES).current();
         final long control = client.usage(Resource.TLS_CONTROL_BYTES).current();
-        if (kind.isTls()) {
-
-            assertThat(plaintext).isPositive();
-            assertThat(ciphertext > 0).isTrue();
-            assertThat(ciphertext).isNotEqualTo(plaintext);
-            assertThat(control).isPositive();
-        } else {
-            assertThat(plaintext + ciphertext + control).isZero();
-        }
+        assertSoftly(softly -> {
+            if (kind.isTls()) {
+                softly.assertThat(plaintext).isPositive();
+                softly.assertThat(ciphertext).isPositive();
+                softly.assertThat(ciphertext).isNotEqualTo(plaintext);
+                softly.assertThat(control).isPositive();
+            } else {
+                softly.assertThat(plaintext + ciphertext + control).isZero();
+            }
+        });
 
         connection.abort();
         awaitTrue(() -> connection.closed().isDone());

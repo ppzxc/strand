@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -206,13 +207,7 @@ class AuthVectorsTest {
                     continue;
                 }
                 for (final JsonElement step : entry.getValue().getAsJsonArray(STEPS_FIELD)) {
-                    final List<String> sent = new ArrayList<>();
-                    for (final JsonElement f : step.getAsJsonObject().getAsJsonArray("send")) {
-                        final JsonObject frame = f.getAsJsonObject();
-                        final String type = frame.get("type").getAsString();
-                        final boolean ack = VectorSchema.hasFlag(frame, "ACK");
-                        sent.add(type + (ack ? "(ACK)" : ""));
-                    }
+                    final List<String> sent = sentFrames(step.getAsJsonObject());
                     final int helloAckIndex = sent.indexOf("HELLO(ACK)");
                     if (helloAckIndex >= 0) {
                         seen++;
@@ -226,6 +221,17 @@ class AuthVectorsTest {
         });
     }
 
+    private static List<String> sentFrames(final JsonObject step) {
+        final List<String> sent = new ArrayList<>();
+        for (final JsonElement item : step.getAsJsonArray("send")) {
+            final JsonObject frame = item.getAsJsonObject();
+            final String type = frame.get("type").getAsString();
+            final boolean ack = VectorSchema.hasFlag(frame, "ACK");
+            sent.add(type + (ack ? "(ACK)" : ""));
+        }
+        return sent;
+    }
+
     @Test
     void aServerNeverSendsAnythingButAuthAckBeforeTheGateOpens() {
         assertSoftly(softly -> {
@@ -236,26 +242,32 @@ class AuthVectorsTest {
                         || setup.get("established").getAsBoolean()) {
                     continue;
                 }
-                boolean gateOpen = false;
-                for (final JsonElement step : entry.getValue().getAsJsonArray(STEPS_FIELD)) {
-                    for (final JsonElement f : step.getAsJsonObject().getAsJsonArray("send")) {
-                        final JsonObject frame = f.getAsJsonObject();
-                        final String type = frame.get("type").getAsString();
-                        final boolean ack = VectorSchema.hasFlag(frame, "ACK");
-                        if (Objects.equals(type, "AUTH") && ack) {
-                            gateOpen = true;
-                            seen++;
-                            continue;
-                        }
-                        if (!gateOpen) {
-                            softly.assertThat(type)
-                                    .as("%s: AUTH 관문 통과 전에 서버가 보낸 프레임", entry.getKey())
-                                    .isIn("PREFACE", "HELLO", "CLOSE", "WEBSOCKET_CLOSE");
-                        }
-                    }
-                }
+                seen += checkServerGate(softly, entry.getKey(), entry.getValue());
             }
             softly.assertThat(seen).isGreaterThanOrEqualTo(3);
         });
+    }
+
+    private static int checkServerGate(final SoftAssertions softly, final String key, final JsonObject vector) {
+        boolean gateOpen = false;
+        int seen = 0;
+        for (final JsonElement step : vector.getAsJsonArray(STEPS_FIELD)) {
+            for (final JsonElement item : step.getAsJsonObject().getAsJsonArray("send")) {
+                final JsonObject frame = item.getAsJsonObject();
+                final String type = frame.get("type").getAsString();
+                final boolean ack = VectorSchema.hasFlag(frame, "ACK");
+                if (Objects.equals(type, "AUTH") && ack) {
+                    gateOpen = true;
+                    seen++;
+                    continue;
+                }
+                if (!gateOpen) {
+                    softly.assertThat(type)
+                            .as("%s: AUTH 관문 통과 전에 서버가 보낸 프레임", key)
+                            .isIn("PREFACE", "HELLO", "CLOSE", "WEBSOCKET_CLOSE");
+                }
+            }
+        }
+        return seen;
     }
 }

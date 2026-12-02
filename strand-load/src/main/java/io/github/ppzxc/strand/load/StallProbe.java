@@ -12,12 +12,6 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason = "The stall probe sleeps between process samples to measure delayed connection closure.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class StallProbe {
     private static final System.Logger LOGGER = System.getLogger(StallProbe.class.getName());
@@ -34,13 +28,6 @@ final class StallProbe {
         this.keystorePath = keystorePath;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The method starts child processes before reading their streams and readiness state; hoisting these initializers changes process and timing order.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     JsonObject run() throws RunFailed, IOException, InterruptedException {
         Process server = null;
         Process peer = null;
@@ -70,17 +57,11 @@ final class StallProbe {
         }
     }
 
-    @SuppressWarnings({"PMD.LawOfDemeter", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
+    @SuppressWarnings({"PMD.LawOfDemeter"})
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason =
                     "RunConfig is an immutable value carrier; stall detection reads its time limits and expected close details.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; stall timing and samples stay initialized beside their source operations.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     private StallMeasurement detectStall(
@@ -118,13 +99,6 @@ final class StallProbe {
         return new StallMeasurement(baseline, peak, end, stoppedAt, detectedAt, closedJson);
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; the parsed close notice stays beside its source string.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void requireExpectedStallClose(final Process peer, final String closedJson)
             throws RunFailed, InterruptedException {
         final JsonObject notice = JsonParser.parseString(closedJson).getAsJsonObject();
@@ -136,15 +110,10 @@ final class StallProbe {
         }
     }
 
-    @SuppressWarnings({"PMD.LawOfDemeter", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
+    @SuppressWarnings({"PMD.LawOfDemeter"})
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason = "RunConfig is an immutable value carrier; this method serializes one stall measurement.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The stall JSON is initialized after detection and emitted as one result.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     private JsonObject stallJson(final StallMeasurement measurement) {
@@ -193,13 +162,6 @@ final class StallProbe {
     private record StallMeasurement(
             long baseline, long peak, long end, long stoppedAt, long detectedAt, String closedJson) {}
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; this method keeps each value initialized beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void stopProcess(final Process process, final String signal) throws RunFailed, InterruptedException {
         try {
             final Process kill = new ProcessBuilder("kill", "-" + signal, String.valueOf(process.pid()))
@@ -213,13 +175,6 @@ final class StallProbe {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; this method keeps each value initialized beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void awaitLine(
             final ChildProcess.Lines lines,
             final String expected,

@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
 import java.util.OptionalLong;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -52,7 +53,7 @@ final class OwnRequestLedger {
             reviewBy = "2027-02-23")
     private final Map<Long, Record> queued = new HashMap<>();
 
-    private final TreeSet<Expiry> expirations = new TreeSet<>();
+    private final NavigableSet<Expiry> expirations = new TreeSet<>();
     private final int ownParity;
     private @Nullable Record firstQueued;
     private @Nullable Record lastQueued;
@@ -65,7 +66,7 @@ final class OwnRequestLedger {
             reason = "This ledger is connection-owned and accessed on its serialized endpoint command stream.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    private final Map<Outbox.Node, Long> writingStreams = new HashMap<>();
+    private final Map<Outbox.QueueNode, Long> writingStreams = new HashMap<>();
 
     private long ticketSequence;
     private long nextStreamId;
@@ -173,7 +174,7 @@ final class OwnRequestLedger {
 
         RequestState state = RequestState.QUEUED_WITHOUT_NUMBER;
 
-        Outbox.@Nullable Node node;
+        Outbox.@Nullable QueueNode node;
 
         @Nullable
         Record prevUnwritten;
@@ -226,11 +227,11 @@ final class OwnRequestLedger {
             payload = null;
         }
 
-        private Outbox.@Nullable Node outboxNode() {
+        private Outbox.@Nullable QueueNode outboxNode() {
             return node;
         }
 
-        private void setOutboxNode(final Outbox.@Nullable Node value) {
+        private void setOutboxNode(final Outbox.@Nullable QueueNode value) {
             node = value;
         }
 
@@ -400,7 +401,7 @@ final class OwnRequestLedger {
                     record.streamId = streamId;
                     record.setRequestState(RequestState.NUMBERED_UNWRITTEN);
                     record.clearRequestPayload();
-                    final Outbox.Node node = outbox.addApplication(OutboundMessage.of(frame));
+                    final Outbox.QueueNode node = outbox.addApplication(OutboundMessage.of(frame));
                     record.setOutboxNode(node);
                     node.setLedgerRecord(record);
                     record.linked = true;
@@ -424,7 +425,7 @@ final class OwnRequestLedger {
             reason = "A ledger record owns only its exact queued node; value equality must not transfer ownership.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    void onWriteStarted(final Outbox.Node node) {
+    void onWriteStarted(final Outbox.QueueNode node) {
         final Record record = recordOf(node);
         if (record != null && record.linked && record.outboxNode() == node) {
             record.setOutboxNode(null);
@@ -441,7 +442,7 @@ final class OwnRequestLedger {
             reason = "Completion must match both the exact queued node and its owning ledger record.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    void onWriteCompleted(final Outbox.Node node) {
+    void onWriteCompleted(final Outbox.QueueNode node) {
         final Long streamId = writingStreams.remove(node);
         if (streamId != null) {
             highestWrittenId = Math.max(highestWrittenId, streamId);
@@ -453,7 +454,7 @@ final class OwnRequestLedger {
         }
     }
 
-    private static @Nullable Record recordOf(final Outbox.Node node) {
+    private static @Nullable Record recordOf(final Outbox.QueueNode node) {
         return node.ledgerRecord();
     }
 
@@ -499,7 +500,7 @@ final class OwnRequestLedger {
         return highestWrittenId;
     }
 
-    Outbox.@Nullable Node lastUnwrittenNode() {
+    Outbox.@Nullable QueueNode lastUnwrittenNode() {
         return lastUnwritten == null ? null : lastUnwritten.outboxNode();
     }
 
@@ -692,7 +693,7 @@ final class OwnRequestLedger {
         if (!record.linked) {
             return;
         }
-        final Outbox.Node node = record.outboxNode();
+        final Outbox.QueueNode node = record.outboxNode();
         if (node != null) {
             outbox.remove(node);
         }

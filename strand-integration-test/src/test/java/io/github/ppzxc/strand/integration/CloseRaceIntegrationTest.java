@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
@@ -35,25 +36,28 @@ class CloseRaceIntegrationTest {
     void noErrorCloseWaitsForPendingResponse() throws InterruptedException {
         final Transport transport = Transport.NIO;
         try (TcpServer server = TcpServer.start(transport);
-                Peer client = Peer.connect(transport, server.port(), null)) {
-            final Peer serverSide = server.awaitPeer();
-            final Peer.Sent sent = client.request(Fixtures.APPLICATION_TYPE, Fixtures.payload("hello"));
+                WirePeer client = WirePeer.connect(transport, server.port(), null)) {
+            final WirePeer serverSide = server.awaitPeer();
+            final WirePeer.SentRequest sent = client.request(Fixtures.APPLICATION_TYPE, Fixtures.payload("hello"));
             final CompletableFuture<RequestResult> result = sent.result();
-            final Wire.Incoming received = serverSide.awaitRequest();
+            final TransportWire.Incoming received = serverSide.awaitRequest();
             final long bytesBeforeClose = serverSide.passage().readBytes();
 
             client.closeConnection();
             serverSide.awaitReceivedBytes(bytesBeforeClose + Fixtures.CLOSE_FRAME_BYTES);
-            assertThat(result).isNotDone();
+            final boolean wasPending = !result.isDone();
             Fixtures.await(received.respond(Fixtures.STATUS_OK, Fixtures.payload("late")));
             final CloseNotice atClient = client.awaitClosed();
             final CloseNotice atServer = serverSide.awaitClosed();
 
-            assertThat(sent.isResultRetained()).isTrue();
-            assertThat(await(result).status()).isEqualTo(Fixtures.STATUS_OK);
-            assertThat(await(result).certainty()).isEqualTo(Certainty.RESPONSE);
-            assertThat(atClient.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-            assertThat(atServer.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+            assertSoftly(softly -> {
+                softly.assertThat(wasPending).isTrue();
+                softly.assertThat(sent.isResultRetained()).isTrue();
+                softly.assertThat(await(result).status()).isEqualTo(Fixtures.STATUS_OK);
+                softly.assertThat(await(result).certainty()).isEqualTo(Certainty.RESPONSE);
+                softly.assertThat(atClient.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+                softly.assertThat(atServer.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+            });
         }
     }
 
@@ -62,8 +66,8 @@ class CloseRaceIntegrationTest {
     void crossedCloseWhileClosingSendsOneCloseEach() throws InterruptedException {
         final Transport transport = Transport.NIO;
         try (TcpServer server = TcpServer.start(transport)) {
-            try (Peer client = Peer.connect(transport, server.port(), null)) {
-                final Peer serverSide = server.awaitPeer();
+            try (WirePeer client = WirePeer.connect(transport, server.port(), null)) {
+                final WirePeer serverSide = server.awaitPeer();
                 final ControlledPassage clientPassage = client.passage();
                 final ControlledPassage serverPassage = serverSide.passage();
                 final CompletableFuture<RequestResult> fromClient = client.request(
@@ -72,8 +76,8 @@ class CloseRaceIntegrationTest {
                 final CompletableFuture<RequestResult> fromServer = serverSide
                         .request(Fixtures.APPLICATION_TYPE, Fixtures.payload("from-server"))
                         .result();
-                final Wire.Incoming requestAtServer = serverSide.awaitRequest();
-                final Wire.Incoming requestAtClient = client.awaitRequest();
+                final TransportWire.Incoming requestAtServer = serverSide.awaitRequest();
+                final TransportWire.Incoming requestAtClient = client.awaitRequest();
                 final long clientFrameCount = clientPassage.writtenFrames().size();
                 final long serverFrameCount = serverPassage.writtenFrames().size();
                 final long clientReadBytes = clientPassage.readBytes();
@@ -83,7 +87,7 @@ class CloseRaceIntegrationTest {
                 serverPassage.deferWrites();
                 client.closeConnection();
                 serverSide.closeConnection();
-                Peer.awaitUntil(
+                WirePeer.awaitUntil(
                         () -> clientPassage.writtenFrames().size() > clientFrameCount
                                 && serverPassage.writtenFrames().size() > serverFrameCount,
                         "양쪽이 CLOSE를 쓰지 않았다");
@@ -99,14 +103,16 @@ class CloseRaceIntegrationTest {
                 client.stop();
                 serverSide.stop();
 
-                assertThat(await(fromClient).certainty()).isEqualTo(Certainty.RESPONSE);
-                assertThat(await(fromServer).certainty()).isEqualTo(Certainty.RESPONSE);
-                assertThat(Collections.frequency(clientPassage.writtenFrameTypes(), Fixtures.CLOSE_TYPE))
-                        .isEqualTo(1);
-                assertThat(Collections.frequency(serverPassage.writtenFrameTypes(), Fixtures.CLOSE_TYPE))
-                        .isEqualTo(1);
-                assertThat(client.closedNotices()).hasSize(1);
-                assertThat(serverSide.closedNotices()).hasSize(1);
+                assertSoftly(softly -> {
+                    softly.assertThat(await(fromClient).certainty()).isEqualTo(Certainty.RESPONSE);
+                    softly.assertThat(await(fromServer).certainty()).isEqualTo(Certainty.RESPONSE);
+                    softly.assertThat(Collections.frequency(clientPassage.writtenFrameTypes(), Fixtures.CLOSE_TYPE))
+                            .isEqualTo(1);
+                    softly.assertThat(Collections.frequency(serverPassage.writtenFrameTypes(), Fixtures.CLOSE_TYPE))
+                            .isEqualTo(1);
+                    softly.assertThat(client.closedNotices()).hasSize(1);
+                    softly.assertThat(serverSide.closedNotices()).hasSize(1);
+                });
             }
         }
     }
@@ -117,8 +123,8 @@ class CloseRaceIntegrationTest {
         final ExecutorService pool = Executors.newFixedThreadPool(2);
         try (TcpServer server = TcpServer.start(transport, type -> Fixtures.STATUS_OK)) {
             for (int round = 0; round < REPEATS; round++) {
-                try (Peer client = Peer.connect(transport, server.port(), null)) {
-                    final Peer serverSide = server.awaitPeer();
+                try (WirePeer client = WirePeer.connect(transport, server.port(), null)) {
+                    final WirePeer serverSide = server.awaitPeer();
                     await(client.request(Fixtures.APPLICATION_TYPE, Fixtures.payload("hello"))
                             .result());
 

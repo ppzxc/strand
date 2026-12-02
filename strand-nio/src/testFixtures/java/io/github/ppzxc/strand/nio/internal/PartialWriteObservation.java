@@ -146,15 +146,19 @@ public final class PartialWriteObservation {
 
     private static boolean awaitRead(final ControlledPassage passage, final int type) throws InterruptedException {
         final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(WRITE_WAIT_SEC);
-        while (System.nanoTime() < limit) {
+        boolean found = false;
+        while (!found && System.nanoTime() < limit) {
             for (final ControlledPassage.Frame frame : passage.readFrames()) {
                 if (frame.type() == type) {
-                    return true;
+                    found = true;
+                    break;
                 }
             }
-            TimeUnit.MILLISECONDS.sleep(2);
+            if (!found) {
+                TimeUnit.MILLISECONDS.sleep(2);
+            }
         }
-        return false;
+        return found;
     }
 
     private static void awaitFrames(final ControlledPassage passage, final int count) throws InterruptedException {

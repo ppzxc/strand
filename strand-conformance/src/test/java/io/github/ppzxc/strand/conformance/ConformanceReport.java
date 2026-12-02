@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -56,7 +57,7 @@ final class ConformanceReport {
             reviewBy = "2027-02-23")
     static ConformanceReport integrated(final Map<String, List<VectorOutcome>> outcomesByPath) {
         final Map<String, Map<String, VectorOutcome>> vectorsByPath = new LinkedHashMap<>();
-        final LinkedHashSet<String> ids = new LinkedHashSet<>();
+        final Set<String> ids = new LinkedHashSet<>();
         for (final Map.Entry<String, List<VectorOutcome>> path : outcomesByPath.entrySet()) {
             final Map<String, VectorOutcome> byId = new LinkedHashMap<>();
             for (final VectorOutcome outcome : path.getValue()) {
@@ -110,14 +111,18 @@ final class ConformanceReport {
             if (outcome == null) {
                 continue;
             }
-            if (outcome.status() == VectorOutcome.Status.FAIL) {
-                failures.add(path.getKey() + ": " + String.join(", ", outcome.details()));
-            } else if (outcome.status() == VectorOutcome.Status.PASS) {
-                passed = true;
-            } else {
-                for (final String detail : outcome.details()) {
-                    unsupported.add(path.getKey() + ": " + detail);
-                }
+            switch (outcome.status()) {
+                case FAIL:
+                    failures.add(path.getKey() + ": " + String.join(", ", outcome.details()));
+                    break;
+                case PASS:
+                    passed = true;
+                    break;
+                default:
+                    for (final String detail : outcome.details()) {
+                        unsupported.add(path.getKey() + ": " + detail);
+                    }
+                    break;
             }
         }
         final VectorOutcome result;

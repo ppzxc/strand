@@ -39,8 +39,8 @@ class NettyStrandLargeBodyTest {
     @MethodSource("transports")
     void concurrentLargeBodiesAreEchoedIntactAndEveryReservationIsReturned(final String transport)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture.Spec spec =
-                new AppFixture.Spec().maxFrameSize(1_048_576).bodyBytes(8L << 20);
+        final AppFixture.LimitSpec spec =
+                new AppFixture.LimitSpec().maxFrameSize(1_048_576).bodyBytes(8L << 20);
         final AppFixture fixture = closeables.track(Objects.equals(transport, "tls") ? spec.tls() : spec.plain());
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))

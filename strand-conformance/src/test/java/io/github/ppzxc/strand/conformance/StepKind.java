@@ -29,7 +29,7 @@ final class StepKind {
     static final String CRED_EXPIRED = "credential_expired";
     static final String CRED_REVOKED = "credential_revoked";
     static final String WRITE_LIMIT_BYTES = "write_limit_bytes";
-    static final String NAME = "name";
+    static final String NAME_FIELD = "name";
     static final String SEND = "send";
     static final String EVENTS = "events";
     static final String HEX = "hex";
@@ -93,7 +93,7 @@ final class StepKind {
         register(
                         REQUEST_NAME,
                         BASE.require("type", VectorSchema.APP_TYPE)
-                                .allow(NAME, Check::string)
+                                .allow(NAME_FIELD, Check::string)
                                 .allow(HOLD_OUTPUT_FIELD, Check::bool)
                                 .allow(WRITE_LIMIT_BYTES, VectorSchema.POSITIVE_U32)
                                 .allow(EXTENSIONS, Check::extensions)
@@ -108,8 +108,8 @@ final class StepKind {
                                                     payload,
                                                     step.get("deadline_ms").getAsLong())
                                     : driver.endpoint().request(step.get("type").getAsInt(), payload);
-                            if (step.has(NAME)) {
-                                requestTickets.put(step.get(NAME).getAsString(), ticket);
+                            if (step.has(NAME_FIELD)) {
+                                requestTickets.put(step.get(NAME_FIELD).getAsString(), ticket);
                             }
                         })
                 .unsupportedParts(step -> {
@@ -177,7 +177,7 @@ final class StepKind {
     private final StepExecution execution;
     private Inbound inboundKind = Inbound.NONE;
     private boolean advancesTimeFlag;
-    private boolean endsConnection;
+    private boolean connectionEnds;
     private boolean sendsPingFlag;
     private boolean credentialNotice;
     private @Nullable String requiredTransport;
@@ -220,7 +220,7 @@ final class StepKind {
 
     @CanIgnoreReturnValue
     private StepKind connectionEnding() {
-        this.endsConnection = true;
+        this.connectionEnds = true;
         return this;
     }
 
@@ -315,7 +315,7 @@ final class StepKind {
     }
 
     boolean endsConnection() {
-        return endsConnection;
+        return connectionEnds;
     }
 
     boolean sendsPing() {

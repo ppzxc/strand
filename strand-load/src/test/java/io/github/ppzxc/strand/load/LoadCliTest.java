@@ -31,13 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-@SuppressWarnings({"PMD.AtLeastOneConstructor", "PMD.GodClass", "PMD.TooManyMethods"})
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "JUnit 5 constructs this package-private test class through its implicit no-argument constructor; an explicit empty constructor adds no behavior.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
+@SuppressWarnings({"PMD.GodClass", "PMD.TooManyMethods"})
 @NullMarked
 @PolicyException(
         rule = "PMD.GodClass",
@@ -59,13 +53,6 @@ class LoadCliTest {
 
     private record Outcome(int exit, String out, String err) {}
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static Outcome run(final String... args) {
         final List<String> all = new ArrayList<>(Arrays.asList(args));
         if (all.contains("--tls-on")) {
@@ -76,26 +63,12 @@ class LoadCliTest {
         return execute(all.toArray(new String[0]));
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static Outcome runTls(final String... args) {
         final List<String> all = new ArrayList<>(Arrays.asList(args));
         all.add("--tls-on");
         return run(all.toArray(new String[0]));
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static Outcome execute(final String... args) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final ByteArrayOutputStream err = new ByteArrayOutputStream();
@@ -116,17 +89,7 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"missing", "empty", "not-a-number", "zero", "too-large"})
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -170,17 +133,7 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -242,17 +195,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -283,13 +226,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -307,13 +244,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -328,13 +259,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -349,17 +274,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -391,13 +306,7 @@ class LoadCliTest {
         assertThat(result).doesNotExist();
     }
 
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -435,17 +344,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -480,13 +379,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -506,17 +399,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -564,13 +447,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -588,13 +465,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void generatorThatCannotKeepTheScheduleIsFlagged()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
 
@@ -608,13 +478,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -630,17 +494,7 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -685,13 +539,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -712,13 +560,7 @@ class LoadCliTest {
                 .isFalse();
     }
 
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -736,17 +578,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -786,13 +618,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -817,17 +643,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -893,13 +709,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -916,13 +726,7 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -968,13 +772,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -1010,13 +808,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -1033,13 +825,7 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -1081,13 +867,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -1103,17 +883,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({
-        "PMD.AvoidDuplicateLiterals",
-        "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-        "PMD.UnitTestContainsTooManyAsserts"
-    })
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.AvoidDuplicateLiterals",
             reason =
@@ -1150,13 +920,7 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -1202,13 +966,7 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"tcp", "websocket"})
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -1249,13 +1007,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -1301,13 +1053,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =
@@ -1354,13 +1100,7 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     @PolicyException(
             rule = "PMD.UnitTestContainsTooManyAsserts",
             reason =

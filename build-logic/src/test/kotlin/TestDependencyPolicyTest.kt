@@ -50,4 +50,46 @@ class TestDependencyPolicyTest {
 
     assertThat(result.output).contains("jqwik must remain test-only")
   }
+
+  @Test
+  fun `jqwik failure report replays the same shrunk sample from its seed`() {
+    val f = fixture()
+    f.write(
+      "src/test/java/example/ReplayablePropertyTest.java",
+      """
+      package example;
+
+      import static org.junit.jupiter.api.Assertions.assertTrue;
+      import net.jqwik.api.ForAll;
+      import net.jqwik.api.Property;
+      import net.jqwik.api.constraints.IntRange;
+
+      class ReplayablePropertyTest {
+        @Property(tries = 200, seed = "424242", edgeCases = net.jqwik.api.EdgeCasesMode.NONE)
+        void alwaysReportsItsMinimalCounterexample(@ForAll @IntRange(min = 1, max = 1000) final int value) {
+          assertTrue(value <= 99);
+        }
+      }
+      """.trimIndent() + "\n",
+    )
+
+    f.fail("test", "--tests", "example.ReplayablePropertyTest")
+    val firstReport = File(f.dir, "build/test-results/test/TEST-example.ReplayablePropertyTest.xml").readText()
+    f.fail("test", "--tests", "example.ReplayablePropertyTest")
+    val replayedReport = File(f.dir, "build/test-results/test/TEST-example.ReplayablePropertyTest.xml").readText()
+
+    assertThat(firstReport).contains("seed = 424242", "Original Sample", "Shrunk Sample")
+    assertThat(replayedReport).contains("seed = 424242", "arg0: 100")
+    assertThat(reportedSample(firstReport)).endsWith(": 100")
+  }
+
+  private fun reportedSample(report: String): String {
+    val marker = if ("Shrunk Sample" in report) "Shrunk Sample" else "\n    Sample\n"
+    val sampleSection = Regex("(?s)${Regex.escape(marker)}.*?\\n-+\\n(.*?)(?:\\n\\s*Original Sample|\\n\\s*\\]\\]>)")
+      .find(report)
+      ?.groupValues
+      ?.get(1)
+      ?: error("jqwik report does not contain its sample: $report")
+    return sampleSection.lines().map(String::trim).first { it.startsWith("arg") }
+  }
 }

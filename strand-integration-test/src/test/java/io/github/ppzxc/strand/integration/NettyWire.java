@@ -36,7 +36,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-final class NettyWire implements Wire {
+final class NettyWire implements TransportWire {
 
     private static final EventLoopGroup GROUP =
             new NioEventLoopGroup(4, new DefaultThreadFactory("integration-netty", true));
@@ -66,10 +66,10 @@ final class NettyWire implements Wire {
         return result;
     }
 
-    private static final class In implements Incoming {
+    private static final class IncomingAdapter implements Incoming {
         private final IncomingRequest request;
 
-        In(final IncomingRequest request) {
+        IncomingAdapter(final IncomingRequest request) {
             this.request = request;
         }
 
@@ -89,10 +89,10 @@ final class NettyWire implements Wire {
         }
     }
 
-    private static final class Conn implements Wire.Conn {
+    private static final class ConnectionAdapter implements TransportWire.Connection {
         private final NettyStrandConnection connection;
 
-        Conn(final NettyStrandConnection connection) {
+        ConnectionAdapter(final NettyStrandConnection connection) {
             this.connection = connection;
         }
 
@@ -128,21 +128,22 @@ final class NettyWire implements Wire {
     }
 
     private static RequestHandler handler(final Handler handler) {
-        return request -> handler.handle(new In(request));
+        return request -> handler.handle(new IncomingAdapter(request));
     }
 
     @Override
-    public Server startServer(final Function<Wire.Conn, Handler> handlers) {
+    public Server startServer(final Function<TransportWire.Connection, Handler> handlers) {
         final NettyStrandServer server = NettyStrandServer.builder()
                 .eventLoopGroup(GROUP)
-                .executor(Peer.HANDLERS)
+                .executor(WirePeer.HANDLERS)
                 .resourceLimits(limits())
                 .preparationDeadline(Duration.ofSeconds(10))
                 .shutdownGrace(Duration.ofSeconds(1))
                 .shutdownDeadline(Duration.ofSeconds(5))
                 .security(NettySecurity.externallySecured())
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
-                .handlerFactory(connection -> PreparedHandler.of(handler(handlers.apply(new Conn(connection)))))
+                .handlerFactory(
+                        connection -> PreparedHandler.of(handler(handlers.apply(new ConnectionAdapter(connection)))))
                 .build();
         final Listener listener =
                 Fixtures.await(completionOf(server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))));
@@ -186,7 +187,7 @@ final class NettyWire implements Wire {
     public Client newClient(final Handler handler, final @Nullable Duration idlePingInterval) {
         final NettyStrandClient.Builder builder = NettyStrandClient.builder()
                 .eventLoopGroup(GROUP)
-                .executor(Peer.HANDLERS)
+                .executor(WirePeer.HANDLERS)
                 .resourceLimits(limits())
                 .preparationDeadline(Duration.ofSeconds(10))
                 .shutdownGrace(Duration.ofSeconds(1))
@@ -208,8 +209,8 @@ final class NettyWire implements Wire {
         }
 
         @Override
-        public CompletableFuture<Wire.Conn> connect(final InetSocketAddress address) {
-            return completionOf(client.connect(address)).thenApply(Conn::new);
+        public CompletableFuture<TransportWire.Connection> connect(final InetSocketAddress address) {
+            return completionOf(client.connect(address)).thenApply(ConnectionAdapter::new);
         }
 
         @Override

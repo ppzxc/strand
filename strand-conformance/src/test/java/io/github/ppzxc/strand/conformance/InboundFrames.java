@@ -70,24 +70,28 @@ final class InboundFrames {
         if (!broken) {
             buffer.append(hex);
             if (prefaceChecked || skipPreface()) {
-                while (!broken && buffer.length() >= Protocol.LENGTH_HEX) {
-                    final long length = Long.parseLong(buffer.substring(0, Protocol.LENGTH_HEX), 16);
-                    if (length < Protocol.MIN_FRAME_LENGTH) {
-                        broken = true;
-                        break;
-                    }
-
-                    final long frameHex = (Protocol.LENGTH_SIZE + length) * 2;
-                    if (buffer.length() < frameHex) {
-                        break;
-                    }
-                    final String frame = buffer.substring(0, (int) frameHex);
-                    buffer.delete(0, (int) frameHex);
-                    frames.add(new Frame(frame));
-                }
+                readFrames(frames);
             }
         }
         return frames;
+    }
+
+    private void readFrames(final List<Frame> frames) {
+        while (!broken && buffer.length() >= Protocol.LENGTH_HEX) {
+            final long length = Long.parseLong(buffer.substring(0, Protocol.LENGTH_HEX), 16);
+            if (length < Protocol.MIN_FRAME_LENGTH) {
+                broken = true;
+                break;
+            }
+
+            final long frameHex = (Protocol.LENGTH_SIZE + length) * 2;
+            if (buffer.length() < frameHex) {
+                break;
+            }
+            final String frame = buffer.substring(0, (int) frameHex);
+            buffer.delete(0, (int) frameHex);
+            frames.add(new Frame(frame));
+        }
     }
 
     private boolean skipPreface() {

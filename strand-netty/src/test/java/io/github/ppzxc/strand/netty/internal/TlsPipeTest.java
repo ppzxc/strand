@@ -24,14 +24,14 @@ class TlsPipeTest {
     private static final String LOCALHOST = "localhost";
     private static final byte[] HELLO = "hello strand".getBytes(StandardCharsets.UTF_8);
 
-    private final Wire toServer = new Wire();
-    private final Wire toClient = new Wire();
+    private final CapturedWire toServer = new CapturedWire();
+    private final CapturedWire toClient = new CapturedWire();
     private final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
     private TlsSizes sizes;
     private TlsPipe client;
     private TlsPipe server;
 
-    private static final class Wire implements TlsPipe.Sink {
+    private static final class CapturedWire implements TlsPipe.WriteSink {
         private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         int budget = Integer.MAX_VALUE;
         boolean failing;
@@ -71,7 +71,7 @@ class TlsPipeTest {
                 allocator);
     }
 
-    private void deliver(final Wire from, final TlsPipe destination) throws IOException {
+    private void deliver(final CapturedWire from, final TlsPipe destination) throws IOException {
         final byte[] all = from.take();
         for (int offset = 0; offset < all.length; offset += sizes.packetBufferSize()) {
             final int length = Math.min(sizes.packetBufferSize(), all.length - offset);

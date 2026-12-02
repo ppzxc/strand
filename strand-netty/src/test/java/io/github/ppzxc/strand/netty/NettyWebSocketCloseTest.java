@@ -166,18 +166,25 @@ class NettyWebSocketCloseTest {
     }
 
     private static int errorCodeOf(final String name) {
+        final int errorCode;
         switch (name) {
             case "PROTOCOL_ERROR":
-                return ErrorCode.PROTOCOL_ERROR;
+                errorCode = ErrorCode.PROTOCOL_ERROR;
+                break;
             case "EXCESSIVE_USE":
-                return ErrorCode.EXCESSIVE_USE;
+                errorCode = ErrorCode.EXCESSIVE_USE;
+                break;
             case "INTERNAL_ERROR":
-                return ErrorCode.INTERNAL_ERROR;
+                errorCode = ErrorCode.INTERNAL_ERROR;
+                break;
             case "UNRESPONSIVE":
-                return ErrorCode.UNRESPONSIVE;
+                errorCode = ErrorCode.UNRESPONSIVE;
+                break;
             default:
-                return ErrorCode.UNAUTHENTICATED;
+                errorCode = ErrorCode.UNAUTHENTICATED;
+                break;
         }
+        return errorCode;
     }
 
     @Test

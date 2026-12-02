@@ -42,7 +42,7 @@ final class ConnectionParams {
     final @Nullable RequestHandler handler;
     final @Nullable ConnectionHandlerFactory factory;
     final @Nullable CredentialVerifier verifier;
-    final @Nullable Tls tls;
+    final @Nullable TlsSettings tls;
     final ByteBufAllocator allocator;
 
     @Nullable
@@ -77,13 +77,17 @@ final class ConnectionParams {
         }
     }
 
-    static final class Tls {
+    static final class TlsSettings {
         final SSLContext context;
         final TlsSizes sizes;
         final @Nullable String clientHost;
         final int clientPort;
 
-        Tls(final SSLContext context, final TlsSizes sizes, final @Nullable String clientHost, final int clientPort) {
+        TlsSettings(
+                final SSLContext context,
+                final TlsSizes sizes,
+                final @Nullable String clientHost,
+                final int clientPort) {
             this.context = context;
             this.sizes = sizes;
             this.clientHost = clientHost;
@@ -162,7 +166,7 @@ final class ConnectionParams {
     }
 
     @Nullable
-    Tls tlsSettings() {
+    TlsSettings tlsSettings() {
         return tls;
     }
 
@@ -264,7 +268,7 @@ final class ConnectionParams {
             final @Nullable RequestHandler handler,
             final @Nullable ConnectionHandlerFactory factory,
             final @Nullable CredentialVerifier verifier,
-            final @Nullable Tls tls,
+            final @Nullable TlsSettings tls,
             final ByteBufAllocator allocator) {
         this.connectionRole = role;
         this.config = config;

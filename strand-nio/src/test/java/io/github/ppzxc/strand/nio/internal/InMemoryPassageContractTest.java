@@ -17,7 +17,7 @@ class InMemoryPassageContractTest {
 
         @Override
         protected Passage create() {
-            final InMemoryPassage.Pair pair = InMemoryPassage.streams();
+            final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
             peerPassage = pair.second();
             return pair.first();
         }
@@ -29,7 +29,7 @@ class InMemoryPassageContractTest {
 
         @Override
         protected Passage createBlockable() {
-            final InMemoryPassage.Pair pair = InMemoryPassage.streams();
+            final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
             peerPassage = pair.second();
             pair.first().writeCapacity(BLOCKED_AFTER);
             return pair.first();
@@ -48,7 +48,7 @@ class InMemoryPassageContractTest {
 
         @Override
         protected Passage create() {
-            final InMemoryPassage.Pair pair = InMemoryPassage.streams();
+            final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
             peerPassage = pair.second();
             return pair.first().manualTime();
         }
@@ -60,7 +60,7 @@ class InMemoryPassageContractTest {
 
         @Override
         protected Passage createBlockable() {
-            final InMemoryPassage.Pair pair = InMemoryPassage.streams();
+            final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
             peerPassage = pair.second();
             pair.first().writeCapacity(BLOCKED_AFTER);
             return pair.first().manualTime();
@@ -87,7 +87,7 @@ class InMemoryPassageContractTest {
     @Test
     void deliveriesHeldBackAreNotReadUntilReleasedTogether() throws IOException {
         final SoftAssertions softly = new SoftAssertions();
-        final InMemoryPassage.Pair pair = InMemoryPassage.streams();
+        final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
         try (final InMemoryPassage reader = pair.first().manualTime();
                 final InMemoryPassage writer = pair.second()) {
             reader.holdDeliveries();

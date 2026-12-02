@@ -7,10 +7,8 @@ import com.google.gson.JsonPrimitive;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -114,6 +112,11 @@ final class VectorSchema {
 
     static void setup(final Check check, final String path, final JsonElement element) {
         final JsonObject setup = check.object(path, element, SETUP_SHAPE);
+        checkServerAuth(check, path, setup);
+        checkNextStreamId(check, path, setup);
+    }
+
+    private static void checkServerAuth(final Check check, final String path, final JsonObject setup) {
         if (setup.has(AUTH_FIELD)
                 && (setup.getAsJsonObject(AUTH_FIELD).has(AUTH_DECISION)
                         || setup.getAsJsonObject(AUTH_FIELD).has("lifetime_seconds"))
@@ -122,6 +125,9 @@ final class VectorSchema {
             final String field = auth.has(AUTH_DECISION) ? AUTH_DECISION : "lifetime_seconds";
             throw check.failAt(Check.child(Check.child(path, AUTH_FIELD), field), "서버 인증 설정은 서버 역할에서만 쓸 수 있다");
         }
+    }
+
+    private static void checkNextStreamId(final Check check, final String path, final JsonObject setup) {
         if (setup.has(NEXT_STREAM_ID)) {
             final boolean client = Objects.equals(setup.get(ROLE_FIELD).getAsString(), "client");
             final BigInteger next = new BigInteger(setup.get(NEXT_STREAM_ID).getAsString());
@@ -131,95 +137,6 @@ final class VectorSchema {
                         "role이 " + (client ? "client이면 홀수" : "server이면 짝수") + "여야 한다: " + next);
             }
         }
-    }
-
-    static void crossCheck(final Check check, final JsonObject vector) {
-        final JsonObject setup = vector.getAsJsonObject("setup");
-        final String transport = setup.has("transport") ? setup.get("transport").getAsString() : DEFAULT_TRANSPORT;
-        final JsonArray steps = vector.getAsJsonArray(STEPS_FIELD);
-        final boolean server = Objects.equals(setup.get(ROLE_FIELD).getAsString(), "server");
-        final boolean[] authAckReceived = AuthGate.ackReceivedThrough(vector);
-        boolean authGateOpen = setup.get("established").getAsBoolean();
-        final Set<String> requestNames = new HashSet<>();
-        for (int i = 0; i < steps.size(); i++) {
-            final JsonObject step = steps.get(i).getAsJsonObject();
-            final StepKind kind = StepKind.of(step);
-            if (Objects.equals(kind.name(), StepKind.REQUEST_NAME)
-                    && step.has(StepKind.WRITE_LIMIT_BYTES)
-                    && step.get(StepKind.WRITE_LIMIT_BYTES).getAsLong() >= requestFrameSize(step)) {
-                throw check.failAt(
-                        Check.child(Check.item(STEPS_FIELD, i), StepKind.WRITE_LIMIT_BYTES),
-                        "부분 쓰기 한도는 요청 프레임 크기보다 작아야 한다");
-            }
-            if (Objects.equals(kind.name(), StepKind.REQUEST_NAME) && step.has(StepKind.NAME)) {
-                final String name = step.get(StepKind.NAME).getAsString();
-                if (Java8Strings.isEmptyAfterTrim(name) || !requestNames.add(name)) {
-                    throw check.failAt(
-                            Check.child(Check.item(STEPS_FIELD, i), StepKind.NAME), "요청 이름은 비어 있지 않고 벡터 안에서 유일해야 한다");
-                }
-            }
-            if (Objects.equals(kind.name(), StepKind.CANCEL_NAME)) {
-                final boolean byStreamId = step.has(STREAM_ID_FIELD);
-                final boolean byName = step.has(StepKind.REQUEST_NAME);
-                if (byStreamId == byName) {
-                    throw check.failAt(
-                            Check.child(Check.item(STEPS_FIELD, i), StepKind.TAG),
-                            "cancel은 stream_id 또는 request 이름 하나로 지정한다");
-                }
-                if (byName
-                        && !requestNames.contains(
-                                step.get(StepKind.REQUEST_NAME).getAsString())) {
-                    throw check.failAt(
-                            Check.child(Check.item(STEPS_FIELD, i), StepKind.REQUEST_NAME), "앞에서 선언한 request 이름이어야 한다");
-                }
-            }
-            if (kind.isCredentialNotification() && (!server || !authGateOpen)) {
-                throw check.failAt(
-                        Check.child(Check.item(STEPS_FIELD, i), StepKind.TAG),
-                        "자격 증명 통지는 서버 역할의 AUTH 관문 통과 뒤에만 쓸 수 있다");
-            }
-            final String onlyOnTransport = kind.onlyOnTransport();
-            if (onlyOnTransport != null && !onlyOnTransport.equals(transport)) {
-                throw check.failAt(
-                        Check.child(Check.item(STEPS_FIELD, i), StepKind.TAG),
-                        "transport가 " + transport + "인 벡터에는 " + kind.name() + " 단계를 쓸 수 없다");
-            }
-
-            if (kind.sendsPing() && !setup.get("established").getAsBoolean() && !authGateOpen) {
-                throw check.failAt(
-                        Check.child(Check.item(STEPS_FIELD, i), StepKind.TAG),
-                        "established가 false인 벡터는 AUTH 관문 통과(서버 역할은 send의 AUTH ACK, 클라이언트 역할은 recv한 AUTH ACK) 이전에 ping 단계를 쓸 수 없다");
-            }
-            if (Objects.equals(transport, TCP)) {
-                rejectWebSocketClose(check, i, step);
-            }
-            authGateOpen |= server ? sendsAuthAck(step) : authAckReceived[i];
-        }
-    }
-
-    private static void rejectWebSocketClose(final Check check, final int stepIndex, final JsonObject step) {
-        final JsonArray send = step.getAsJsonArray(StepKind.SEND);
-        for (int j = 0; j < send.size(); j++) {
-            if (Objects.equals(frameType(send.get(j).getAsJsonObject()), "WEBSOCKET_CLOSE")) {
-                throw check.failAt(
-                        Check.child(
-                                Check.item(Check.child(Check.item(STEPS_FIELD, stepIndex), StepKind.SEND), j),
-                                FRAME_TAG),
-                        "transport가 tcp인 벡터에는 WEBSOCKET_CLOSE 항목을 쓸 수 없다");
-            }
-        }
-    }
-
-    private static boolean sendsAuthAck(final JsonObject step) {
-        boolean sendsAuthAck = false;
-        for (final JsonElement frame : step.getAsJsonArray(StepKind.SEND)) {
-            final JsonObject sendFrame = frame.getAsJsonObject();
-            if (Objects.equals(frameType(sendFrame), "AUTH") && hasFlag(sendFrame, "ACK")) {
-                sendsAuthAck = true;
-                break;
-            }
-        }
-        return sendsAuthAck;
     }
 
     static @Nullable String frameType(final JsonObject frame) {

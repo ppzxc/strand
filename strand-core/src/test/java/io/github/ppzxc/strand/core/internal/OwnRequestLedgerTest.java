@@ -829,7 +829,7 @@ class OwnRequestLedgerTest {
         softly.assertThat(ledger.lastUnwrittenNode()).isNull();
         accept(1, 0);
         accept(3, 1);
-        final Outbox.Node last = ledger.lastUnwrittenNode();
+        final Outbox.QueueNode last = ledger.lastUnwrittenNode();
         softly.assertThat(last).isNotNull();
         softly.assertThat(ledger.cancelStream(3, Status.CANCELLED)).isNotNull();
         softly.assertThat(ledger.lastUnwrittenNode()).isNotSameAs(last).isNotNull();
@@ -860,9 +860,9 @@ class OwnRequestLedgerTest {
         accept(1, 0);
         accept(3, 1);
         accept(5, 2);
-        final Outbox.Node first = outbox.first();
+        final Outbox.QueueNode first = outbox.first();
         softly.assertThat(first).isNotNull();
-        final Outbox.Node middle = first.next;
+        final Outbox.QueueNode middle = first.next;
         softly.assertThat(middle).isNotNull();
         ledger.onWriteStarted(middle);
         ledger.onWriteStarted(middle);
@@ -886,7 +886,7 @@ class OwnRequestLedgerTest {
 
     private static List<OutboundMessage> writeAll(final Outbox box, final OwnRequestLedger ledger) {
         final List<OutboundMessage> written = new ArrayList<>();
-        for (Outbox.Node node = box.first(); node != null; node = box.first()) {
+        for (Outbox.QueueNode node = box.first(); node != null; node = box.first()) {
             written.add(node.message);
             ledger.onWriteStarted(node);
             box.removeForWriting(node);

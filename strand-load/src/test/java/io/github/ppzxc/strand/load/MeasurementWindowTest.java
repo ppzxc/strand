@@ -6,13 +6,6 @@ import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.AtLeastOneConstructor")
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "JUnit 5 constructs this package-private test class through its implicit no-argument constructor; an explicit empty constructor adds no behavior.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class MeasurementWindowTest {
     @Test

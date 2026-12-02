@@ -48,7 +48,7 @@ final class EngineRig implements AutoCloseable {
     EngineRig(
             final ConnectionParams.Role role,
             final @Nullable RequestHandler handler,
-            final InMemoryPassage.Pair pair,
+            final InMemoryPassage.PassagePair pair,
             final @Nullable Executor appExecutor,
             final EngineRigTuning tuning) {
         this.fixture = new AppFixture.Builder()

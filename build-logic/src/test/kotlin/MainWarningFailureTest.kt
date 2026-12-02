@@ -14,7 +14,7 @@ class MainWarningFailureTest {
       .also { it.buildScript("0.0.1") }
 
   @Test
-  fun `main 소스의 Error Prone finding은 compileJava를 실패시킨다`() {
+  fun `main 소스의 수집 대상 Error Prone finding은 경고로 남기고 compileJava를 통과한다`() {
     val f = fixture()
     f.source("p/package-info.java", NULL_MARKED)
     f.source(
@@ -22,9 +22,10 @@ class MainWarningFailureTest {
       "package p;\nimport org.jspecify.annotations.NullMarked;\n/** Finding fixture. */\n@NullMarked\npublic class Raw { public static int value; }\n",
     )
 
-    val result = f.fail("compileJava")
+    val result = f.run("compileJava")
 
-    assertThat(result.output).contains("error: [NonFinalStaticField]").contains("Raw.java")
+    assertThat(result.output).contains("warning: [NonFinalStaticField]").contains("Raw.java")
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
   }
 
   @Test
@@ -42,7 +43,7 @@ class MainWarningFailureTest {
   }
 
   @Test
-  fun `수집한 제안 검사는 오류로 main 컴파일을 실패시킨다`() {
+  fun `수집한 비활성 검사와 제안 검사는 경고로 남기고 main 컴파일을 통과한다`() {
     val f = fixture()
     f.source("p/package-info.java", NULL_MARKED)
     f.source(
@@ -50,10 +51,12 @@ class MainWarningFailureTest {
       "package p;\nimport org.jspecify.annotations.NullMarked;\n/** Finding fixture. */\n@NullMarked\npublic class OptionalWarning { private int value; public void test(boolean ok) { if (ok) value++; } }\n",
     )
 
-    val result = f.fail("compileJava")
+    val result = f.run("compileJava")
 
-    assertThat(result.output).contains("error: [MissingBraces]")
-    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(result.output)
+      .contains("warning: [UnusedVariable]")
+      .contains("warning: [MissingBraces]")
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
   }
 
   @Test

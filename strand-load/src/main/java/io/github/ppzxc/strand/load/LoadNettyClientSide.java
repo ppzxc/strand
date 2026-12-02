@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.load;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -24,13 +23,6 @@ import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason =
-                "This standalone load client owns its Netty event loops; the J2EE web-application restriction does not apply.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class LoadNettyClientSide implements LoadClientSide.ClientSide {
     private static final int EVENT_LOOPS = 2;
@@ -39,13 +31,6 @@ final class LoadNettyClientSide implements LoadClientSide.ClientSide {
     private final NettyStrandClient client;
     private final Transport transport;
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     LoadNettyClientSide(final RunConfig config, final ExecutorService executor, final @Nullable SSLContext tlsContext) {
         final NettySecurity security =
                 config.tls ? NettySecurity.tls(Objects.requireNonNull(tlsContext)) : NettySecurity.externallySecured();
@@ -71,13 +56,6 @@ final class LoadNettyClientSide implements LoadClientSide.ClientSide {
     }
 
     @Override
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public LoadClientSide.LoadConnection connect(final InetSocketAddress address)
             throws ExecutionException, InterruptedException, TimeoutException {
         final NettyStrandConnection connection =

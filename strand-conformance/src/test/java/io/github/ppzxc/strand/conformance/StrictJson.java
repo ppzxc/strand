@@ -36,26 +36,10 @@ final class StrictJson {
         final JsonElement value;
         switch (reader.peek()) {
             case BEGIN_OBJECT:
-                final JsonObject object = new JsonObject();
-                reader.beginObject();
-                while (reader.hasNext()) {
-                    final String name = reader.nextName();
-                    if (object.has(name)) {
-                        throw fail(fileName, "JSON 중복 키: " + name);
-                    }
-                    object.add(name, readValue(fileName, reader));
-                }
-                reader.endObject();
-                value = object;
+                value = readObject(fileName, reader);
                 break;
             case BEGIN_ARRAY:
-                final JsonArray array = new JsonArray();
-                reader.beginArray();
-                while (reader.hasNext()) {
-                    array.add(readValue(fileName, reader));
-                }
-                reader.endArray();
-                value = array;
+                value = readArray(fileName, reader);
                 break;
             case STRING:
                 value = new JsonPrimitive(reader.nextString());
@@ -74,6 +58,30 @@ final class StrictJson {
                 throw new IllegalStateException("예상하지 못한 토큰: " + reader.peek());
         }
         return value;
+    }
+
+    private static JsonObject readObject(final String fileName, final JsonReader reader) throws IOException {
+        final JsonObject object = new JsonObject();
+        reader.beginObject();
+        while (reader.hasNext()) {
+            final String name = reader.nextName();
+            if (object.has(name)) {
+                throw fail(fileName, "JSON 중복 키: " + name);
+            }
+            object.add(name, readValue(fileName, reader));
+        }
+        reader.endObject();
+        return object;
+    }
+
+    private static JsonArray readArray(final String fileName, final JsonReader reader) throws IOException {
+        final JsonArray array = new JsonArray();
+        reader.beginArray();
+        while (reader.hasNext()) {
+            array.add(readValue(fileName, reader));
+        }
+        reader.endArray();
+        return array;
     }
 
     private static InvalidVectorException fail(final String fileName, final String message) {

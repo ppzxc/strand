@@ -303,21 +303,23 @@ class EndpointTest {
     }
 
     private static boolean throwsIllegalArgumentException(final Runnable action) {
+        boolean caught = false;
         try {
             action.run();
-        } catch (final IllegalArgumentException expected) {
-            return true;
+        } catch (final IllegalArgumentException ignored) {
+            caught = true;
         }
-        return false;
+        return caught;
     }
 
     private static boolean throwsIllegalArgumentExceptionWithMessage(final Runnable action, final String message) {
+        boolean matches = false;
         try {
             action.run();
         } catch (final IllegalArgumentException expected) {
-            return expected.getMessage() != null && expected.getMessage().contains(message);
+            matches = expected.getMessage() != null && expected.getMessage().contains(message);
         }
-        return false;
+        return matches;
     }
 
     @Test

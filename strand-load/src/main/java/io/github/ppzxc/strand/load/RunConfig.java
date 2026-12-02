@@ -176,7 +176,6 @@ final class RunConfig {
         }
 
         private static final class RateParser {
-            @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
             @PolicyException(
                     rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                     reason =
@@ -205,7 +204,6 @@ final class RunConfig {
                 return raw.endsWith("%") ? fractionRate(raw) : absoluteRate(raw);
             }
 
-            @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
             @PolicyException(
                     rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                     reason =
@@ -224,7 +222,6 @@ final class RunConfig {
                 }
             }
 
-            @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
             @PolicyException(
                     rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                     reason =
@@ -247,7 +244,6 @@ final class RunConfig {
                 return raw == null ? 0 : positiveSaturation(raw);
             }
 
-            @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
             @PolicyException(
                     rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                     reason =
@@ -277,7 +273,6 @@ final class RunConfig {
             }
         }
 
-        @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
         @PolicyException(
                 rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                 reason =
@@ -291,7 +286,6 @@ final class RunConfig {
             }
         }
 
-        @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
         @PolicyException(
                 rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                 reason =
@@ -378,7 +372,6 @@ final class RunConfig {
             return raw == null ? fallback : positiveIntValue(name, raw);
         }
 
-        @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
         @PolicyException(
                 rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                 reason = "Error Prone InitializeInline requires the parsed integer value before its positivity check.",
@@ -451,7 +444,6 @@ final class RunConfig {
                 return parts;
             }
 
-            @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
             @PolicyException(
                     rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                     reason =

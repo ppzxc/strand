@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.netty.internal;
 import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayDeque;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -12,7 +13,7 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public final class SerialExecutor implements Executor {
     private final Executor backing;
-    private final ArrayDeque<Runnable> queue = new ArrayDeque<>();
+    private final Queue<Runnable> queue = new ArrayDeque<>();
     private boolean scheduled;
 
     public SerialExecutor(final Executor backing) {

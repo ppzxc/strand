@@ -7,6 +7,7 @@ import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Extensions;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -70,9 +71,21 @@ class NettyStrandUsageTest {
             }
         }
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void flush() {}
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void close() {}
     }

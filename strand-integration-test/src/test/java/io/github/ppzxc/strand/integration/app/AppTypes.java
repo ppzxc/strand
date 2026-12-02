@@ -26,10 +26,10 @@ import org.jspecify.annotations.Nullable;
         reason = "This package-private type groups test-only application interfaces and has no static operation.",
         approvedBy = "ppzxc (#512)",
         reviewBy = "2027-02-23")
-final class App {
-    private App() {}
+final class AppTypes {
+    private AppTypes() {}
 
-    interface Conn {
+    interface Connection {
         RequestHandle request(Request request, RequestOptions options);
 
         void close();
@@ -51,7 +51,7 @@ final class App {
         OptionalLong credentialLifetime();
     }
 
-    interface In {
+    interface Inbound {
         int type();
 
         byte[] payload();
@@ -60,12 +60,12 @@ final class App {
 
         Result<RequestEnd> ended();
 
-        Conn connection();
+        Connection connection();
     }
 
     @FunctionalInterface
     interface Handler {
-        void handle(In request) throws InterruptedException;
+        void handle(Inbound request) throws InterruptedException;
     }
 
     static final class Prepared {
@@ -84,7 +84,7 @@ final class App {
 
     @FunctionalInterface
     interface Factory {
-        Prepared create(Conn connection) throws InterruptedException;
+        Prepared create(Connection connection) throws InterruptedException;
     }
 
     @FunctionalInterface
@@ -93,7 +93,7 @@ final class App {
         Object verify(String mechanism) throws InterruptedException;
     }
 
-    interface Lsn {
+    interface Listener {
         InetSocketAddress address();
 
         void close();
@@ -107,7 +107,7 @@ final class App {
     }
 
     interface Server {
-        CompletableFuture<Lsn> listen();
+        CompletableFuture<Listener> listen();
 
         CompletableFuture<@Nullable Void> shutdown();
 
@@ -121,7 +121,7 @@ final class App {
     }
 
     interface Attempt {
-        CompletableFuture<Conn> result();
+        CompletableFuture<Connection> result();
 
         boolean cancel();
 
@@ -131,7 +131,7 @@ final class App {
     interface Client {
         Attempt connectAttempt(InetSocketAddress address);
 
-        CompletableFuture<Conn> connect(InetSocketAddress address);
+        CompletableFuture<Connection> connect(InetSocketAddress address);
 
         CompletableFuture<@Nullable Void> shutdown();
 

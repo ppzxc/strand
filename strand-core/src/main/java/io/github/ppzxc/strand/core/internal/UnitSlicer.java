@@ -27,7 +27,7 @@ final class UnitSlicer {
         FRAME
     }
 
-    interface Sink {
+    interface SliceSink {
 
         boolean isEnded();
 
@@ -62,7 +62,7 @@ final class UnitSlicer {
     }
 
     ReceiveProgress slice(
-            final byte[] bytes, final int offset, final int length, final int maximumUnits, final Sink sink) {
+            final byte[] bytes, final int offset, final int length, final int maximumUnits, final SliceSink sink) {
         int position = offset;
         final int end = offset + length;
         int units = 0;
@@ -107,7 +107,8 @@ final class UnitSlicer {
         return new ReceiveProgress(position - offset, needsCollection);
     }
 
-    void sliceWhole(final byte[] bytes, final int off, final int length, final boolean supported, final Sink sink) {
+    void sliceWhole(
+            final byte[] bytes, final int off, final int length, final boolean supported, final SliceSink sink) {
         final Stage stage = sink.stage();
         boolean continueFrame = true;
         if (stage == Stage.PREFACE) {
@@ -152,7 +153,7 @@ final class UnitSlicer {
                     "The caller reads wantedLength after consumeUnit returns; PMD sees mutually exclusive in-method field writes as overwrites.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    private int consumeUnit(final byte[] bytes, final int off, final int available, final Sink sink) {
+    private int consumeUnit(final byte[] bytes, final int off, final int available, final SliceSink sink) {
         final Stage stage = sink.stage();
         int consumed = 0;
         if (stage == Stage.PREFACE) {
@@ -197,7 +198,7 @@ final class UnitSlicer {
         return consumed;
     }
 
-    private int consumePreface(final byte[] bytes, final int off, final int available, final Sink sink) {
+    private int consumePreface(final byte[] bytes, final int off, final int available, final SliceSink sink) {
         final int prefaceSize = PREFACE.length;
         int consumed = 0;
         if (matchesPrefacePrefix(bytes, off, available)) {

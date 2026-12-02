@@ -79,6 +79,12 @@ public final class NettyStrandClient {
             return this;
         }
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         void collectMissing(List<String> missing) {}
 

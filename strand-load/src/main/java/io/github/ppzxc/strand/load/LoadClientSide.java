@@ -20,13 +20,6 @@ import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason =
-                "The standalone load client owns and waits on its transport resources; the J2EE web-application restriction does not apply.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class LoadClientSide {
 
@@ -39,13 +32,6 @@ final class LoadClientSide {
                 : new LoadNioClientSide(config, executor, tlsContext);
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Each readiness result is produced by a retry request and consumed before the next retry; keep it inside that iteration.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static void awaitReady(final LoadConnection connection, final ExecutorService executor, final byte[] body)
             throws ExecutionException, InterruptedException, TimeoutException {
         final long limit =
@@ -78,7 +64,6 @@ final class LoadClientSide {
         return LoadSupport.limits(space, config.connections, config.requestLimit(), config.bodyBytes);
     }
 
-    @SuppressWarnings("PMD.CommentRequired")
     @PolicyException(
             rule = "PMD.CommentRequired",
             reason =
@@ -93,7 +78,6 @@ final class LoadClientSide {
         void close();
     }
 
-    @SuppressWarnings("PMD.CommentRequired")
     @PolicyException(
             rule = "PMD.CommentRequired",
             reason =

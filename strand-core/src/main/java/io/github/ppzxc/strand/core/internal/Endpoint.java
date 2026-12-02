@@ -1051,13 +1051,13 @@ public final class Endpoint {
         events.add(Event.localUnavailable(ticket));
     }
 
-    private Outbox.Node send(final byte[] frame) {
+    private Outbox.QueueNode send(final byte[] frame) {
         final OutboundMessage message = OutboundMessage.of(frame);
-        final Outbox.Node node;
+        final Outbox.QueueNode node;
         if (message.isApplication()) {
             node = outbox.addApplication(message);
         } else if (Frames.typeOf(frame, 0) == FrameType.CLOSE) {
-            final Outbox.Node lastRequest = ledger.lastUnwrittenNode();
+            final Outbox.QueueNode lastRequest = ledger.lastUnwrittenNode();
             if (lastRequest != null) {
                 node = outbox.addAfter(lastRequest, message);
             } else {
@@ -1070,12 +1070,12 @@ public final class Endpoint {
     }
 
     private long sendAwaitingAck(final byte[] frame, final LivenessTimers.Kind kind, final byte @Nullable [] payload) {
-        final Outbox.Node node = send(frame);
+        final Outbox.QueueNode node = send(frame);
         node.waitId = timers.await(kind, payload);
         return node.waitId;
     }
 
-    private final class UnitSink implements UnitSlicer.Sink {
+    private final class UnitSink implements UnitSlicer.SliceSink {
 
         private @Nullable CollectionSpace space;
 

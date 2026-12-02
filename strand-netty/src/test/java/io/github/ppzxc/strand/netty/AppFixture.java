@@ -171,7 +171,7 @@ final class AppFixture implements AutoCloseable {
         return new AppFixture(limits(8, 8, 4, client), NettySecurity.tls(TlsTestSupport.server()), client);
     }
 
-    static final class Spec {
+    static final class LimitSpec {
         long requestLimit = 8;
         long owner = 8;
         long connectionLimit = 4;
@@ -193,19 +193,19 @@ final class AppFixture implements AutoCloseable {
         long ownerPrepBytes = 1 << 20;
 
         @CanIgnoreReturnValue
-        Spec perConnection(final long value) {
+        LimitSpec perConnection(final long value) {
             this.requestLimit = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec maxFrameSize(final long value) {
+        LimitSpec maxFrameSize(final long value) {
             this.maximumFrameSize = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec bodyBytes(final long value) {
+        LimitSpec bodyBytes(final long value) {
             this.bodyByteLimit = value;
             this.incomingBytes = value * 8;
             this.outgoingBytes = value * 8;
@@ -214,70 +214,70 @@ final class AppFixture implements AutoCloseable {
         }
 
         @CanIgnoreReturnValue
-        Spec preparationBytes(final long perConnection, final long owner) {
+        LimitSpec preparationBytes(final long perConnection, final long owner) {
             this.connPrepBytes = perConnection;
             this.ownerPrepBytes = owner;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec connections(final long value) {
+        LimitSpec connections(final long value) {
             this.connectionLimit = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec preparing(final long value) {
+        LimitSpec preparing(final long value) {
             this.preparingLimit = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec preparationTasks(final long auth, final long factory) {
+        LimitSpec preparationTasks(final long auth, final long factory) {
             this.authTasks = auth;
             this.factoryTasks = factory;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec ownerIncoming(final long count, final long bytes) {
+        LimitSpec ownerIncoming(final long count, final long bytes) {
             this.ownerRequestCount = count;
             this.incomingBytes = bytes;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec ownerHandlerTasks(final long value) {
+        LimitSpec ownerHandlerTasks(final long value) {
             this.ownerHandlerLimit = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec connectionHandlerTasks(final long value) {
+        LimitSpec connectionHandlerTasks(final long value) {
             this.handlerLimit = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec ownerOutgoingBytes(final long value) {
+        LimitSpec ownerOutgoingBytes(final long value) {
             this.outgoingBytes = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec ownerResponseBytes(final long value) {
+        LimitSpec ownerResponseBytes(final long value) {
             this.responseBytes = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec ownerProgressConnections(final long value) {
+        LimitSpec ownerProgressConnections(final long value) {
             this.progressConnLimit = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        Spec observations(final long perConnection, final long owner) {
+        LimitSpec observations(final long perConnection, final long owner) {
             this.connObservations = perConnection;
             this.ownerObservations = owner;
             return this;
@@ -300,6 +300,13 @@ final class AppFixture implements AutoCloseable {
             return fixture;
         }
 
+        private static long defaultTo(final long value, final long fallback) {
+            if (value < 0) {
+                return fallback;
+            }
+            return value;
+        }
+
         ResourceLimits build(final NettySecurity security) {
             final MinimumProgressSpace space =
                     NettyMinimumProgress.of(security, maximumFrameSize, requestLimit, requestLimit);
@@ -311,30 +318,29 @@ final class AppFixture implements AutoCloseable {
                 space.get(Resource.TLS_CIPHERTEXT_BYTES),
                 space.get(Resource.TLS_CONTROL_BYTES)
             };
-            final long progressConnCount = progressConnLimit < 0 ? connectionLimit : progressConnLimit;
+            final long progressConnCount = defaultTo(progressConnLimit, connectionLimit);
             return ResourceLimits.builder()
                     .perConnection(ConnectionLimits.builder()
                             .outgoingRequests(requestLimit, bodyByteLimit)
                             .incomingRequests(requestLimit, bodyByteLimit)
                             .responseBytes(bodyByteLimit)
-                            .handlerTasks(handlerLimit < 0 ? requestLimit : handlerLimit)
+                            .handlerTasks(defaultTo(handlerLimit, requestLimit))
                             .observations(connObservations)
                             .preparationBytes(connPrepBytes)
                             .progressBytes(min[0], min[1], min[2], min[3], min[4], min[5])
                             .build())
                     .perOwner(OwnerLimits.builder()
-                            .preparingConnections(preparingLimit < 0 ? connectionLimit : preparingLimit)
+                            .preparingConnections(defaultTo(preparingLimit, connectionLimit))
                             .totalConnections(connectionLimit)
                             .preparationTasks(
                                     connectionLimit,
-                                    authTasks < 0 ? connectionLimit : authTasks,
-                                    factoryTasks < 0 ? connectionLimit : factoryTasks)
+                                    defaultTo(authTasks, connectionLimit),
+                                    defaultTo(factoryTasks, connectionLimit))
                             .outgoingRequests(owner * connectionLimit, outgoingBytes)
-                            .incomingRequests(
-                                    ownerRequestCount < 0 ? owner * connectionLimit : ownerRequestCount, incomingBytes)
+                            .incomingRequests(defaultTo(ownerRequestCount, owner * connectionLimit), incomingBytes)
                             .responseBytes(responseBytes)
-                            .handlerTasks(ownerHandlerLimit < 0 ? owner * connectionLimit : ownerHandlerLimit)
-                            .observations(ownerObservations < 0 ? 64 * connectionLimit : ownerObservations)
+                            .handlerTasks(defaultTo(ownerHandlerLimit, owner * connectionLimit))
+                            .observations(defaultTo(ownerObservations, 64 * connectionLimit))
                             .preparationBytes(ownerPrepBytes)
                             .progressBytes(
                                     min[0] * progressConnCount,
@@ -350,7 +356,7 @@ final class AppFixture implements AutoCloseable {
 
     static ResourceLimits limits(
             final long perConnection, final long owner, final long connections, final NettySecurity security) {
-        final Spec spec = new Spec().perConnection(perConnection).connections(connections);
+        final LimitSpec spec = new LimitSpec().perConnection(perConnection).connections(connections);
         spec.owner = owner;
         return spec.build(security);
     }

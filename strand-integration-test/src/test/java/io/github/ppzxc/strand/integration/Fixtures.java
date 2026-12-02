@@ -37,7 +37,7 @@ final class Fixtures {
     }
 
     static <T> T await(final Result<T> result) {
-        return await(result.toCompletionStage(Peer.HANDLERS).toCompletableFuture());
+        return await(result.toCompletionStage(WirePeer.HANDLERS).toCompletableFuture());
     }
 
     static <T> T await(final Future<T> future) {

@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
-import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
+import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,33 +45,45 @@ class BlockedWriteUnresponsiveTest {
     @MethodSource("kinds")
     void aConnectionBlockedWritingToAPeerThatStoppedReadingEndsAsUnresponsive(final RigKind kind) throws IOException {
 
-        final Spec spec = frameSized(new Spec().perConnection(40).owner(40).bodyBytes(1L << 27, 1L << 28));
-        run(kind, spec, new Rig.ClientSetup(), 40);
+        final LimitSpec spec =
+                frameSized(new LimitSpec().perConnection(40).owner(40).bodyBytes(1L << 27, 1L << 28));
+        final CloseNotice notice = run(kind, spec, new AppRig.ClientSetup(), 40);
+        SoftAssertions.assertSoftly(softly -> {
+            softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
+            softly.assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void aConnectionThatStoppedReadingAtTheWriteQueueLimitEndsAsUnresponsive(final RigKind kind) throws IOException {
 
-        final Spec spec = frameSized(new Spec().perConnection(100).owner(100).bodyBytes(1L << 27, 1L << 28));
-        run(kind, spec, new Rig.ClientSetup().writeQueueBytes(16_384), 100);
+        final LimitSpec spec =
+                frameSized(new LimitSpec().perConnection(100).owner(100).bodyBytes(1L << 27, 1L << 28));
+        final CloseNotice notice = run(kind, spec, new AppRig.ClientSetup().writeQueueBytes(16_384), 100);
+        SoftAssertions.assertSoftly(softly -> {
+            softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
+            softly.assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE);
+        });
     }
 
     @CanIgnoreReturnValue
-    private static Spec frameSized(final Spec spec) {
+    private static LimitSpec frameSized(final LimitSpec spec) {
         spec.maxFrameSize = 1_048_576;
         return spec;
     }
 
-    private void run(final RigKind kind, final Spec spec, final Rig.ClientSetup clientSetup, final int requests)
+    private CloseNotice run(
+            final RigKind kind, final LimitSpec spec, final AppRig.ClientSetup clientSetup, final int requests)
             throws IOException {
-        final Rig rig = closeables.track(kind.open(spec));
-        final App.Server server = rig.server();
-        final App.Lsn listener = Rig.get(server.listen());
+        final AppRig rig = closeables.track(kind.open(spec));
+        final AppTypes.Server server = rig.server();
+        final AppTypes.Listener listener = AppRig.get(server.listen());
         closeables.track(listener::close);
         final PausableRelay relay = closeables.track(new PausableRelay(listener.address()));
-        final App.Client client = rig.client(clientSetup.liveness(Duration.ofMillis(300), Duration.ofMillis(1000)));
-        final App.Conn connection = Rig.get(client.connect(relay.address()));
+        final AppTypes.Client client =
+                rig.client(clientSetup.liveness(Duration.ofMillis(300), Duration.ofMillis(1000)));
+        final AppTypes.Connection connection = AppRig.get(client.connect(relay.address()));
         closeables.track(connection::abort);
 
         relay.pauseClientToServer();
@@ -82,13 +95,11 @@ class BlockedWriteUnresponsiveTest {
 
         awaitTrue(() -> connection.closed().isDone());
         final CloseNotice notice = rig.result(connection.closed());
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE);
-
         assertThat(notice.sender()).contains(CloseNotice.Sender.LOCAL);
         for (final RequestHandle handle : handles) {
             final RequestResult result = rig.result(handle.result());
             assertThat(result.certainty()).isNotEqualTo(Certainty.RESPONSE);
         }
+        return notice;
     }
 }

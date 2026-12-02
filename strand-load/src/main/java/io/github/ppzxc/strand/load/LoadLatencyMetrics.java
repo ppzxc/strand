@@ -41,12 +41,6 @@ final class LoadLatencyMetrics {
         latency.recordValue(Math.max(0, (completedAt - intended) / 1_000));
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The JSON object is initialized where its response field is emitted.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void addTo(final JsonObject result) {
         final JsonObject latencyMicros = new JsonObject();
         latencyMicros.addProperty("p50", latency.getValueAtPercentile(50.0));

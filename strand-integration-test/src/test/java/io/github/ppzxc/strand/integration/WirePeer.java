@@ -27,7 +27,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-final class Peer implements AutoCloseable {
+final class WirePeer implements AutoCloseable {
 
     static final ExecutorService HANDLERS = NioTestSupport.newExecutor("integration-handler");
 
@@ -37,8 +37,8 @@ final class Peer implements AutoCloseable {
     static final String RESULT = "RESULT";
     static final String CLOSED = "CLOSED";
 
-    private final Wire.Conn connection;
-    private final Wire.@Nullable Client owner;
+    private final TransportWire.Connection connection;
+    private final TransportWire.@Nullable Client owner;
     private final @Nullable ControlledPassage controlledPassage;
     private final Inbox inbox;
     private final CompletableFuture<CloseNotice> closed = new CompletableFuture<>();
@@ -46,23 +46,23 @@ final class Peer implements AutoCloseable {
     private final List<CompletableFuture<@Nullable Void>> resultsLogged = new CopyOnWriteArrayList<>();
 
     static final class Inbox {
-        private final BlockingQueue<Wire.Incoming> requests = new LinkedBlockingQueue<>();
+        private final BlockingQueue<TransportWire.Incoming> requests = new LinkedBlockingQueue<>();
         private final List<String> log = new CopyOnWriteArrayList<>();
 
         void record(final String event) {
             log.add(event);
         }
 
-        Wire.Incoming awaitRequest(final long timeoutMillis) throws InterruptedException {
-            final Wire.Incoming request = requests.poll(timeoutMillis, TimeUnit.MILLISECONDS);
+        TransportWire.Incoming awaitRequest(final long timeoutMillis) throws InterruptedException {
+            final TransportWire.Incoming request = requests.poll(timeoutMillis, TimeUnit.MILLISECONDS);
             if (request == null) {
                 throw new AssertionError("요청을 " + timeoutMillis + "ms 안에 받지 못했다");
             }
             return request;
         }
 
-        List<Wire.Incoming> drainRequests() {
-            final List<Wire.Incoming> drained = new ArrayList<>();
+        List<TransportWire.Incoming> drainRequests() {
+            final List<TransportWire.Incoming> drained = new ArrayList<>();
             requests.drainTo(drained);
             return drained;
         }
@@ -71,7 +71,7 @@ final class Peer implements AutoCloseable {
             return new ArrayList<>(log);
         }
 
-        Wire.Handler handler(final @Nullable IntUnaryOperator statusForType) {
+        TransportWire.Handler handler(final @Nullable IntUnaryOperator statusForType) {
             return request -> {
                 log.add(REQUEST_RECEIVED);
                 requests.add(request);
@@ -82,10 +82,10 @@ final class Peer implements AutoCloseable {
         }
     }
 
-    static final class Sent {
+    static final class SentRequest {
         private final RequestHandle handle;
 
-        private Sent(final RequestHandle handle) {
+        private SentRequest(final RequestHandle handle) {
             this.handle = handle;
         }
 
@@ -106,9 +106,9 @@ final class Peer implements AutoCloseable {
         }
     }
 
-    Peer(
-            final Wire.Conn connection,
-            final Wire.@Nullable Client owner,
+    WirePeer(
+            final TransportWire.Connection connection,
+            final TransportWire.@Nullable Client owner,
             final @Nullable ControlledPassage passage,
             final Inbox inbox) {
         this.connection = connection;
@@ -122,11 +122,11 @@ final class Peer implements AutoCloseable {
         });
     }
 
-    static Peer connect(final Transport transport, final int port, final @Nullable IntUnaryOperator statusForType) {
+    static WirePeer connect(final Transport transport, final int port, final @Nullable IntUnaryOperator statusForType) {
         return Fixtures.await(connectLater(transport, port, statusForType));
     }
 
-    static Peer connect(
+    static WirePeer connect(
             final Transport transport,
             final int port,
             final @Nullable IntUnaryOperator statusForType,
@@ -134,21 +134,22 @@ final class Peer implements AutoCloseable {
         return Fixtures.await(connectLater(transport, port, statusForType, idlePingInterval));
     }
 
-    static CompletableFuture<Peer> connectLater(
+    static CompletableFuture<WirePeer> connectLater(
             final Transport transport, final int port, final @Nullable IntUnaryOperator statusForType) {
         return connectLater(transport, port, statusForType, null);
     }
 
-    private static CompletableFuture<Peer> connectLater(
+    private static CompletableFuture<WirePeer> connectLater(
             final Transport transport,
             final int port,
             final @Nullable IntUnaryOperator statusForType,
             final @Nullable Duration idlePingInterval) {
         final Inbox inbox = new Inbox();
-        final Wire wire = transport.wire();
-        final Wire.Client client = wire.newClient(inbox.handler(statusForType), idlePingInterval);
+        final TransportWire wire = transport.wire();
+        final TransportWire.Client client = wire.newClient(inbox.handler(statusForType), idlePingInterval);
         return client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port))
-                .thenApplyAsync(connection -> new Peer(connection, client, wire.claimPassage(false), inbox), HANDLERS);
+                .thenApplyAsync(
+                        connection -> new WirePeer(connection, client, wire.claimPassage(false), inbox), HANDLERS);
     }
 
     ControlledPassage passage() {
@@ -159,19 +160,19 @@ final class Peer implements AutoCloseable {
         return wrapped;
     }
 
-    Sent request(final int type, final byte[] payload) {
-        return new Sent(connection.request(Request.of(type, payload)));
+    SentRequest request(final int type, final byte[] payload) {
+        return new SentRequest(connection.request(Request.of(type, payload)));
     }
 
     void closeConnection() {
         connection.close();
     }
 
-    Wire.Incoming awaitRequest() throws InterruptedException {
+    TransportWire.Incoming awaitRequest() throws InterruptedException {
         return inbox.awaitRequest(Fixtures.TIMEOUT_MS);
     }
 
-    List<Wire.Incoming> drainRequests() {
+    List<TransportWire.Incoming> drainRequests() {
         return inbox.drainRequests();
     }
 
@@ -191,7 +192,7 @@ final class Peer implements AutoCloseable {
         return inbox.logSnapshot();
     }
 
-    void logResult(final Sent sent) {
+    void logResult(final SentRequest sent) {
         final CompletableFuture<@Nullable Void> logged = new CompletableFuture<>();
         sent.observe(() -> {
             inbox.record(RESULT);

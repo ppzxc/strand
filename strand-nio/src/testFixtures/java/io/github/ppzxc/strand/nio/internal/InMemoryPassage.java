@@ -9,6 +9,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Queue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.LockSupport;
@@ -23,7 +24,7 @@ public final class InMemoryPassage implements Passage {
     private final boolean messageMode;
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition changed = lock.newCondition();
-    private final ArrayDeque<Inbound> inbox = new ArrayDeque<>();
+    private final Queue<Inbound> inbox = new ArrayDeque<>();
     private final List<byte[]> writtenMessages = new ArrayList<>();
     private boolean woken;
     private boolean closed;
@@ -43,11 +44,11 @@ public final class InMemoryPassage implements Passage {
     private long awaitCallCount;
     private InMemoryPassage peer;
 
-    public static final class Pair {
+    public static final class PassagePair {
         private final InMemoryPassage firstPassage;
         private final InMemoryPassage secondPassage;
 
-        private Pair(final InMemoryPassage first, final InMemoryPassage second) {
+        private PassagePair(final InMemoryPassage first, final InMemoryPassage second) {
             this.firstPassage = first;
             this.secondPassage = second;
         }
@@ -77,19 +78,19 @@ public final class InMemoryPassage implements Passage {
         this.messageMode = messages;
     }
 
-    private static Pair connected(final boolean messages) {
+    private static PassagePair connected(final boolean messages) {
         final InMemoryPassage first = new InMemoryPassage(messages);
         final InMemoryPassage second = new InMemoryPassage(messages);
         first.peer = second;
         second.peer = first;
-        return new Pair(first, second);
+        return new PassagePair(first, second);
     }
 
-    public static Pair streams() {
+    public static PassagePair streams() {
         return connected(false);
     }
 
-    public static Pair messages() {
+    public static PassagePair messages() {
         return connected(true);
     }
 

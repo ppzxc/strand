@@ -50,15 +50,12 @@ final class TcpOutputDriver {
     }
 
     void pump() {
-        if (!channel.isOpen()) {
-            return;
-        }
         try {
-            while (true) {
+            while (channel.isOpen()) {
                 final EndpointOutput output = endpoint.nextOutput();
                 if (output == null) {
                     releaseCurrent();
-                    return;
+                    break;
                 }
                 if (output.id() != currentId) {
                     releaseCurrent();
@@ -73,7 +70,7 @@ final class TcpOutputDriver {
                 if (count == 0) {
                     zeroWriteCount++;
                     scheduleRetry();
-                    return;
+                    break;
                 }
                 current.skipBytes(count);
                 if (!current.isReadable()) {
@@ -126,12 +123,14 @@ final class TcpOutputDriver {
     }
 
     boolean allReleased() {
+        boolean released = true;
         for (final ByteBuf buffer : allocated) {
             if (buffer.refCnt() != 0) {
-                return false;
+                released = false;
+                break;
             }
         }
-        return allocator.metric().usedDirectMemory() == 0;
+        return released && allocator.metric().usedDirectMemory() == 0;
     }
 
     int allocatedCount() {

@@ -5,13 +5,13 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 final class Outbox {
-    private @Nullable Node head;
-    private @Nullable Node tail;
-    private @Nullable Node lastControl;
+    private @Nullable QueueNode head;
+    private @Nullable QueueNode tail;
+    private @Nullable QueueNode lastControl;
     private int nodeCount;
     private long queuedBytes;
 
-    static final class Node {
+    static final class QueueNode {
         final OutboundMessage message;
         final boolean application;
 
@@ -20,31 +20,31 @@ final class Outbox {
         OwnRequestLedger.@Nullable Record owner;
 
         @Nullable
-        Node prev;
+        QueueNode prev;
 
         @Nullable
-        Node next;
+        QueueNode next;
 
-        Node(final OutboundMessage message) {
+        QueueNode(final OutboundMessage message) {
             this.message = message;
             this.application = message.isApplication();
         }
 
         @Nullable
-        Node previousNode() {
+        QueueNode previousNode() {
             return prev;
         }
 
-        void setPreviousNode(final @Nullable Node value) {
+        void setPreviousNode(final @Nullable QueueNode value) {
             prev = value;
         }
 
         @Nullable
-        Node nextNode() {
+        QueueNode nextNode() {
             return next;
         }
 
-        void setNextNode(final @Nullable Node value) {
+        void setNextNode(final @Nullable QueueNode value) {
             next = value;
         }
 
@@ -61,21 +61,21 @@ final class Outbox {
         }
     }
 
-    Node addApplication(final OutboundMessage message) {
-        final Node node = new Node(message);
+    QueueNode addApplication(final OutboundMessage message) {
+        final QueueNode node = new QueueNode(message);
         linkAfter(tail, node);
         return node;
     }
 
-    Node addControl(final OutboundMessage message) {
-        final Node node = new Node(message);
+    QueueNode addControl(final OutboundMessage message) {
+        final QueueNode node = new QueueNode(message);
         linkAfter(lastControl, node);
         lastControl = node;
         return node;
     }
 
-    Node addAfter(final Node anchor, final OutboundMessage message) {
-        final Node node = new Node(message);
+    QueueNode addAfter(final QueueNode anchor, final OutboundMessage message) {
+        final QueueNode node = new QueueNode(message);
         linkAfter(anchor, node);
         return node;
     }
@@ -86,12 +86,12 @@ final class Outbox {
             reason = "Outbox nodes are linked by identity; value equality could unlink a different queued node.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    void remove(final Node node) {
+    void remove(final QueueNode node) {
         if (node.waitId != LivenessTimers.NO_WAIT) {
             throw new IllegalStateException("확인 대기가 붙은 노드는 거둘 수 없다: " + node.waitId);
         }
-        final Node before = node.previousNode();
-        final Node after = node.nextNode();
+        final QueueNode before = node.previousNode();
+        final QueueNode after = node.nextNode();
         if (before == null) {
             head = after;
         } else {
@@ -107,8 +107,8 @@ final class Outbox {
         nodeCount--;
         queuedBytes -= node.messageLength();
         if (before == lastControl) {
-            Node cursor = before;
-            Node following = cursor == null ? head : cursor.nextNode();
+            QueueNode cursor = before;
+            QueueNode following = cursor == null ? head : cursor.nextNode();
             while (following != null && !following.application) {
                 cursor = following;
                 following = following.nextNode();
@@ -138,7 +138,7 @@ final class Outbox {
     }
 
     @Nullable
-    Node first() {
+    QueueNode first() {
         return head;
     }
 
@@ -148,7 +148,7 @@ final class Outbox {
             reason = "lastControl must match the exact node removed from the linked queue.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    void removeForWriting(final Node node) {
+    void removeForWriting(final QueueNode node) {
         if (node == lastControl) {
             lastControl = node.previousNode();
         }
@@ -156,8 +156,8 @@ final class Outbox {
         remove(node);
     }
 
-    private void linkAfter(final @Nullable Node anchor, final Node node) {
-        final Node after = anchor == null ? head : anchor.nextNode();
+    private void linkAfter(final @Nullable QueueNode anchor, final QueueNode node) {
+        final QueueNode after = anchor == null ? head : anchor.nextNode();
         node.setPreviousNode(anchor);
         node.setNextNode(after);
         if (anchor == null) {

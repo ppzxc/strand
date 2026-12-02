@@ -29,7 +29,12 @@ final class NioVectorRunner {
 
     static List<String> unsupportedFeatures(final ConformanceVector vector) {
         final List<String> unsupported = new ArrayList<>();
-        final JsonObject setup = vector.setup();
+        inspectSetup(vector.setup(), unsupported);
+        inspectSteps(vector.steps(), unsupported);
+        return Collections.unmodifiableList(unsupported);
+    }
+
+    private static void inspectSetup(final JsonObject setup, final List<String> unsupported) {
         if (!Objects.equals(setup.get(VectorSchema.ROLE_FIELD).getAsString(), "client")) {
             unsupported.add("setup.role");
         }
@@ -46,71 +51,81 @@ final class NioVectorRunner {
         if (setup.has("transport") && !Objects.equals(setup.get("transport").getAsString(), VectorSchema.TCP)) {
             unsupported.add("setup.transport");
         }
+    }
 
-        final List<JsonObject> steps = vector.steps();
+    private static void inspectSteps(final List<JsonObject> steps, final List<String> unsupported) {
         if (steps.size() != REQUIRED_STEPS) {
             unsupported.add("steps: NIO vector requires one request and one cancel");
         }
         if (steps.isEmpty() || !Objects.equals(steps.get(0).get(StepKind.TAG).getAsString(), StepKind.REQUEST_NAME)) {
             unsupported.add("steps[0]: request required");
         } else {
-            final JsonObject request = steps.get(0);
-            for (final String unsupportedPart : StepKind.of(request).unsupportedParts(request)) {
-                if (!Objects.equals(unsupportedPart, "request.write_limit_bytes")) {
-                    unsupported.add(unsupportedPart);
-                }
-            }
-            if (!request.has(StepKind.WRITE_LIMIT_BYTES)) {
-                unsupported.add("request.write_limit_bytes");
-            }
-            final Set<String> supportedRequest = new HashSet<>(Arrays.asList(
-                    StepKind.TAG,
-                    "type",
-                    StepKind.NAME,
-                    StepKind.WRITE_LIMIT_BYTES,
-                    StepKind.PAYLOAD,
-                    StepKind.EXTENSIONS,
-                    StepKind.SEND,
-                    StepKind.EVENTS));
-            for (final String key : request.keySet()) {
-                if (!supportedRequest.contains(key)) {
-                    unsupported.add("request." + key);
-                }
-            }
-            if (!request.has(StepKind.NAME)) {
-                unsupported.add("request.name");
-            }
-            if (!request.getAsJsonArray(StepKind.SEND).isEmpty()
-                    || !request.getAsJsonArray(StepKind.EVENTS).isEmpty()) {
-                unsupported.add("request expectations must be empty until cancel");
-            }
-            if (request.has(StepKind.WRITE_LIMIT_BYTES)
-                    && request.get(StepKind.WRITE_LIMIT_BYTES).getAsLong() >= VectorSchema.requestFrameSize(request)) {
-                unsupported.add("request.write_limit_bytes must stop inside the request frame");
-            }
+            inspectRequest(steps.get(0), unsupported);
         }
         if (steps.size() > REQUEST_STEPS) {
-            final JsonObject cancel = steps.get(1);
-            if (Objects.equals(cancel.get(StepKind.TAG).getAsString(), StepKind.CANCEL_NAME)) {
-                if (cancel.has(VectorSchema.STREAM_ID_FIELD) || !cancel.has(StepKind.REQUEST_NAME)) {
-                    unsupported.add("cancel.request");
-                } else if (!steps.isEmpty()
-                        && steps.get(0).has(StepKind.NAME)
-                        && !steps.get(0).get(StepKind.NAME).equals(cancel.get(StepKind.REQUEST_NAME))) {
-                    unsupported.add("cancel.request must name the request step");
-                }
-                final Set<String> supportedCancel = new HashSet<>(
-                        Arrays.asList(StepKind.TAG, StepKind.REQUEST_NAME, StepKind.SEND, StepKind.EVENTS));
-                for (final String key : cancel.keySet()) {
-                    if (!supportedCancel.contains(key)) {
-                        unsupported.add("cancel." + key);
-                    }
-                }
-            } else {
-                unsupported.add("steps[1]: cancel required");
+            inspectCancel(steps.get(0), steps.get(1), unsupported);
+        }
+    }
+
+    private static void inspectRequest(final JsonObject request, final List<String> unsupported) {
+        inspectUnsupportedRequestParts(request, unsupported);
+        if (!request.has(StepKind.WRITE_LIMIT_BYTES)) {
+            unsupported.add("request.write_limit_bytes");
+        }
+        final Set<String> supportedRequest = new HashSet<>(Arrays.asList(
+                StepKind.TAG,
+                "type",
+                StepKind.NAME_FIELD,
+                StepKind.WRITE_LIMIT_BYTES,
+                StepKind.PAYLOAD,
+                StepKind.EXTENSIONS,
+                StepKind.SEND,
+                StepKind.EVENTS));
+        for (final String key : request.keySet()) {
+            if (!supportedRequest.contains(key)) {
+                unsupported.add("request." + key);
             }
         }
-        return Collections.unmodifiableList(unsupported);
+        if (!request.has(StepKind.NAME_FIELD)) {
+            unsupported.add("request.name");
+        }
+        if (!request.getAsJsonArray(StepKind.SEND).isEmpty()
+                || !request.getAsJsonArray(StepKind.EVENTS).isEmpty()) {
+            unsupported.add("request expectations must be empty until cancel");
+        }
+        if (request.has(StepKind.WRITE_LIMIT_BYTES)
+                && request.get(StepKind.WRITE_LIMIT_BYTES).getAsLong() >= VectorSchema.requestFrameSize(request)) {
+            unsupported.add("request.write_limit_bytes must stop inside the request frame");
+        }
+    }
+
+    private static void inspectUnsupportedRequestParts(final JsonObject request, final List<String> unsupported) {
+        for (final String unsupportedPart : StepKind.of(request).unsupportedParts(request)) {
+            if (!Objects.equals(unsupportedPart, "request.write_limit_bytes")) {
+                unsupported.add(unsupportedPart);
+            }
+        }
+    }
+
+    private static void inspectCancel(
+            final JsonObject request, final JsonObject cancel, final List<String> unsupported) {
+        if (Objects.equals(cancel.get(StepKind.TAG).getAsString(), StepKind.CANCEL_NAME)) {
+            if (cancel.has(VectorSchema.STREAM_ID_FIELD) || !cancel.has(StepKind.REQUEST_NAME)) {
+                unsupported.add("cancel.request");
+            } else if (request.has(StepKind.NAME_FIELD)
+                    && !request.get(StepKind.NAME_FIELD).equals(cancel.get(StepKind.REQUEST_NAME))) {
+                unsupported.add("cancel.request must name the request step");
+            }
+            final Set<String> supportedCancel =
+                    new HashSet<>(Arrays.asList(StepKind.TAG, StepKind.REQUEST_NAME, StepKind.SEND, StepKind.EVENTS));
+            for (final String key : cancel.keySet()) {
+                if (!supportedCancel.contains(key)) {
+                    unsupported.add("cancel." + key);
+                }
+            }
+        } else {
+            unsupported.add("steps[1]: cancel required");
+        }
     }
 
     @SuppressWarnings("PMD.OnlyOneReturn")

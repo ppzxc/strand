@@ -53,7 +53,7 @@ final class VectorLoader {
     private static ConformanceVector parseVector(final String fileName, final int index, final JsonElement element) {
         final Check check = Check.forVector(fileName, index, element);
         final JsonObject vector = check.object(Check.ROOT, element, VectorSchema.VECTOR);
-        VectorSchema.crossCheck(check, vector);
+        VectorCrossCheck.check(check, vector);
 
         final List<String> requirements = new ArrayList<>();
         for (final JsonElement id : vector.getAsJsonArray("requirements")) {

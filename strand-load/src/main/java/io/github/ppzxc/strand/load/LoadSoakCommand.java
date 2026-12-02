@@ -17,12 +17,6 @@ final class LoadSoakCommand {
 
     private LoadSoakCommand() {}
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Soak options and parsed config are initialized after argument parsing completes.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static int run(final List<String> args, final PrintStream out)
             throws IOException, InterruptedException, Orchestrator.RunFailed, RunConfig.Invalid {
         final Options options = new Options();
@@ -37,15 +31,10 @@ final class LoadSoakCommand {
         return 0;
     }
 
-    @SuppressWarnings({"PMD.LawOfDemeter", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
+    @SuppressWarnings({"PMD.LawOfDemeter"})
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason = "RunConfig is an immutable data carrier; the plan output serializes one configuration snapshot.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The plan JSON objects are initialized where this report is assembled.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     private static int plan(final RunConfig config, final PrintStream out) throws IOException {
@@ -71,7 +60,6 @@ final class LoadSoakCommand {
         private @Nullable String duration;
         private String rate = "1000";
 
-        @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
         @PolicyException(
                 rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                 reason = "Each option value is consumed by the matching argument as parsing reaches it.",

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
@@ -123,11 +122,12 @@ public abstract class PassageContract {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         try (final Passage passage = create()) {
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1);
+            final boolean wasWaiting = !waiting.isDone();
 
-            assertThat(waiting).isNotDone();
             passage.wakeup();
 
-            assertThat(within(waiting).kind()).isEqualTo(Inbound.Kind.NONE);
+            final boolean wakeWasNone = within(waiting).kind() == Inbound.Kind.NONE;
+            assertThat(Arrays.asList(wasWaiting, wakeWasNone)).containsExactly(true, true);
         }
     }
 
@@ -182,7 +182,7 @@ public abstract class PassageContract {
         try (final Passage passage = create()) {
             final OutboundMessage message = someMessage();
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1);
-            assertThat(waiting).isNotDone();
+            final boolean wasWaiting = !waiting.isDone();
 
             writeFully(peer(), message);
 
@@ -191,8 +191,10 @@ public abstract class PassageContract {
             final byte[] all = new byte[first.data().length + rest.length];
             System.arraycopy(first.data(), 0, all, 0, first.data().length);
             System.arraycopy(rest, 0, all, first.data().length, rest.length);
-            assertThat(first.kind()).isNotEqualTo(Inbound.Kind.NONE);
-            assertThat(all).isEqualTo(message.bytes());
+            final boolean receivedPeerData = first.kind() != Inbound.Kind.NONE;
+            final boolean receivedAllBytes = Arrays.equals(all, message.bytes());
+            assertThat(Arrays.asList(wasWaiting, receivedPeerData, receivedAllBytes))
+                    .containsExactly(true, true, true);
 
             peer().close();
         }
@@ -240,12 +242,13 @@ public abstract class PassageContract {
     private static int writeUntilBlocked(final Passage passage, final List<OutboundMessage> messages)
             throws IOException {
         int accepted = 0;
+        messagesLoop:
         for (final OutboundMessage message : messages) {
             int offset = 0;
             while (offset < message.length()) {
                 final int count = NioTestMessages.write(passage, message, offset);
                 if (count == 0) {
-                    return accepted;
+                    break messagesLoop;
                 }
                 offset += count;
                 accepted += count;
@@ -336,11 +339,12 @@ public abstract class PassageContract {
                     "passage-contract-await");
             thread.setDaemon(true);
             thread.start();
-            assertThat(waiting).isNotDone();
+            final boolean wasWaiting = !waiting.isDone();
 
             unblockWrites(passage);
 
-            assertThat(within(waiting).kind()).isEqualTo(Inbound.Kind.NONE);
+            final boolean wakeWasNone = within(waiting).kind() == Inbound.Kind.NONE;
+            assertThat(Arrays.asList(wasWaiting, wakeWasNone)).containsExactly(true, true);
 
             peer().close();
         }
@@ -363,11 +367,12 @@ public abstract class PassageContract {
         try (final Passage passage = createBlockable()) {
             writeUntilBlocked(passage, messages);
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
-            assertThat(waiting).isNotDone();
+            final boolean wasWaiting = !waiting.isDone();
 
             passage.wakeup();
 
-            assertThat(within(waiting).kind()).isEqualTo(Inbound.Kind.NONE);
+            final boolean wakeWasNone = within(waiting).kind() == Inbound.Kind.NONE;
+            assertThat(Arrays.asList(wasWaiting, wakeWasNone)).containsExactly(true, true);
 
             peer().close();
         }
@@ -379,15 +384,17 @@ public abstract class PassageContract {
         try (final Passage passage = create()) {
             final OutboundMessage message = someMessage();
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, false);
-            assertThat(waiting).isNotDone();
+            final boolean wasIdle = !waiting.isDone();
 
             writeFully(peer(), message);
 
-            assertThat(waiting).isNotDone();
+            final boolean stayedIdle = !waiting.isDone();
             passage.wakeup();
 
-            assertThat(within(waiting).kind()).isEqualTo(Inbound.Kind.NONE);
-            assertThat(pollBytes(passage, message.bytes().length)).isEqualTo(message.bytes());
+            final boolean wakeWasNone = within(waiting).kind() == Inbound.Kind.NONE;
+            final boolean peerDataRemained = Arrays.equals(pollBytes(passage, message.bytes().length), message.bytes());
+            assertThat(Arrays.asList(wasIdle, stayedIdle, wakeWasNone, peerDataRemained))
+                    .containsExactly(true, true, true, true);
 
             peer().close();
         }
@@ -407,11 +414,17 @@ public abstract class PassageContract {
         try (final Passage passage = createBlockable()) {
             writeUntilBlocked(passage, messages);
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
-            assertThat(waiting).isNotDone();
+            final boolean wasWaiting = !waiting.isDone();
 
             passage.close();
 
-            assertThatThrownBy(() -> within(waiting)).hasCauseInstanceOf(IOException.class);
+            boolean closedWithIoError = false;
+            try {
+                within(waiting);
+            } catch (ExecutionException e) {
+                closedWithIoError = e.getCause() instanceof IOException;
+            }
+            assertThat(Arrays.asList(wasWaiting, closedWithIoError)).containsExactly(true, true);
             peer().close();
         }
     }

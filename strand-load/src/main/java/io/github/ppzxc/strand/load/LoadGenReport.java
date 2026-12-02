@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.PrintStream;
 import java.util.Queue;
 import org.jspecify.annotations.NullMarked;
@@ -12,12 +11,6 @@ import org.jspecify.annotations.Nullable;
 final class LoadGenReport {
     private LoadGenReport() {}
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The JSON report is initialized after measurement and emitted at its use site.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static void write(
             final RunConfig config,
             final LoadMetrics metrics,

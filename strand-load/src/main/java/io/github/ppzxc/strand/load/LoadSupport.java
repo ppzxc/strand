@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.load;
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.OwnerLimits;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import java.nio.charset.StandardCharsets;
@@ -12,13 +11,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.jspecify.annotations.NullMarked;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason =
-                "This standalone load harness owns its worker-thread factory; the J2EE web-application restriction does not apply.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class LoadSupport {
 
@@ -45,13 +37,6 @@ final class LoadSupport {
         return Math.max(65_536L, 2L * bodyBytes);
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static ResourceLimits limits(
             final MinimumProgressSpace space, final int connections, final int inflight, final int bodyBytes) {
         final long[] progress = {
@@ -99,13 +84,6 @@ final class LoadSupport {
                 .build();
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static ExecutorService newExecutor(final String name) {
         return Executors.newCachedThreadPool(runnable -> {
             final Thread thread = new Thread(runnable, name);

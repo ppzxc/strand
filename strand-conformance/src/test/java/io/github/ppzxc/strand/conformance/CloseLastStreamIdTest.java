@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -104,19 +105,25 @@ class CloseLastStreamIdTest {
         assertSoftly(softly -> {
             int seen = 0;
             for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-                for (final JsonObject step : steps(entry.getValue())) {
-                    for (final String hex : receivedHex(step)) {
-                        for (final long close : closeFrames(hex)) {
-                            seen++;
-                            if (!SHORT_CLOSES.contains(entry.getKey())) {
-                                softly.assertThat(close).as(entry.getKey()).isGreaterThanOrEqualTo(12);
-                            }
-                        }
-                    }
-                }
+                seen += checkReceivedCloses(softly, entry.getKey(), entry.getValue());
             }
             softly.assertThat(seen).isGreaterThan(20);
         });
+    }
+
+    private static int checkReceivedCloses(final SoftAssertions softly, final String key, final JsonObject vector) {
+        int seen = 0;
+        for (final JsonObject step : steps(vector)) {
+            for (final String hex : receivedHex(step)) {
+                for (final long close : closeFrames(hex)) {
+                    seen++;
+                    if (!SHORT_CLOSES.contains(key)) {
+                        softly.assertThat(close).as(key).isGreaterThanOrEqualTo(12);
+                    }
+                }
+            }
+        }
+        return seen;
     }
 
     @Test
@@ -213,20 +220,27 @@ class CloseLastStreamIdTest {
                         closeSeen = true;
                     }
                 }
-                for (final JsonElement item : step.getAsJsonArray("send")) {
-                    final JsonObject frame = item.getAsJsonObject();
-                    if (closeSeen
-                            && Objects.equals(frame.get("type").getAsString(), "RESET")
-                            && Objects.equals(frame.get("error_code").getAsString(), "REFUSED")) {
-                        refusals.add(entry.getKey());
-                    }
-                    if (Objects.equals(frame.get("type").getAsString(), "CLOSE")) {
-                        closeSeen = true;
-                    }
-                }
+                closeSeen = collectRefusals(step, entry.getKey(), closeSeen, refusals);
             }
         }
         assertThat(refusals).isEmpty();
+    }
+
+    private static boolean collectRefusals(
+            final JsonObject step, final String key, final boolean alreadyClosed, final List<String> refusals) {
+        boolean closeSeen = alreadyClosed;
+        for (final JsonElement item : step.getAsJsonArray("send")) {
+            final JsonObject frame = item.getAsJsonObject();
+            if (closeSeen
+                    && Objects.equals(frame.get("type").getAsString(), "RESET")
+                    && Objects.equals(frame.get("error_code").getAsString(), "REFUSED")) {
+                refusals.add(key);
+            }
+            if (Objects.equals(frame.get("type").getAsString(), "CLOSE")) {
+                closeSeen = true;
+            }
+        }
+        return closeSeen;
     }
 
     @Test

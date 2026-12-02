@@ -140,6 +140,7 @@ UnnecessaryStaticImport
 UnnecessaryTestMethodPrefix
 UnsafeLocaleUsage
 UnusedException
+UnusedVariable
 UrlInSee
 UseCorrectAssertInTests
 UseEnumSwitch

@@ -8,14 +8,19 @@ enum Transport {
     NIO,
     NETTY;
 
-    Wire wire() {
+    TransportWire wire() {
+        final TransportWire wire;
         switch (this) {
             case NIO:
-                return new NioWire();
+                wire = new NioWire();
+                break;
             case NETTY:
-                return new NettyWire();
+                wire = new NettyWire();
+                break;
+            default:
+                throw new AssertionError(this);
         }
-        throw new AssertionError(this);
+        return wire;
     }
 
     boolean observesPassage() {

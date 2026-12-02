@@ -62,37 +62,76 @@ class EndpointTicketOrderTest {
         return sentStreams.isEmpty() ? 0 : sentStreams.get(random.nextInt(sentStreams.size()));
     }
 
-    @SuppressFBWarnings(
-            value = "DMI_RANDOM_USED_ONLY_ONCE",
-            justification = "SpotBugs flags the seeded generator despite repeated draws in this golden model.")
-    @PolicyException(
-            rule = "DMI_RANDOM_USED_ONLY_ONCE",
-            reason =
-                    "The seeded generator feeds a committed golden trace; changing its draw sequence changes the model digests.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static String scenario(final long seed) {
-        final Random random = new Random(seed);
-        final Endpoint endpoint = Endpoint.client(EndpointConfig.defaults());
-        Drive.receive(endpoint, Frames.hello(EndpointConfig.defaults()));
-        Drive.receive(endpoint, Frames.control(FrameType.HELLO, Flags.ACK, new byte[0]));
-        Drive.drainMessages(endpoint);
+        return new Scenario(seed).run();
+    }
 
-        final int authAtStep = random.nextInt(OPERATIONS);
+    private static final class Scenario {
 
-        final int expireCloseStep = random.nextInt(OPERATIONS * 3);
-        final StringBuilder trace = new StringBuilder();
-        final List<Long> tickets = new ArrayList<>();
-        final List<Long> sentStreams = new ArrayList<>();
-        for (int step = 0; step < OPERATIONS; step++) {
-            if (step == authAtStep) {
-                Drive.receive(endpoint, Frames.control(FrameType.AUTH, Flags.ACK, new byte[0]));
+        private final Random random;
+        private final Endpoint endpoint;
+        private final int authAtStep;
+        private final int expireCloseStep;
+        private final List<Long> tickets = new ArrayList<>();
+        private final List<Long> sentStreams = new ArrayList<>();
+
+        @SuppressFBWarnings(
+                value = "DMI_RANDOM_USED_ONLY_ONCE",
+                justification = "SpotBugs flags the seeded generator despite repeated draws in this golden model.")
+        @PolicyException(
+                rule = "DMI_RANDOM_USED_ONLY_ONCE",
+                reason =
+                        "The seeded generator feeds a committed golden trace; changing its draw sequence changes the model digests.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        Scenario(final long seed) {
+            random = new Random(seed);
+            endpoint = Endpoint.client(EndpointConfig.defaults());
+            Drive.receive(endpoint, Frames.hello(EndpointConfig.defaults()));
+            Drive.receive(endpoint, Frames.control(FrameType.HELLO, Flags.ACK, new byte[0]));
+            Drive.drainMessages(endpoint);
+            authAtStep = random.nextInt(OPERATIONS);
+            expireCloseStep = random.nextInt(OPERATIONS * 3);
+        }
+
+        String run() {
+            final StringBuilder trace = new StringBuilder();
+            final byte[] auth = Frames.control(FrameType.AUTH, Flags.ACK, new byte[0]);
+            for (int step = 0; step < OPERATIONS; step++) {
+                if (step == authAtStep) {
+                    Drive.receive(endpoint, auth);
+                }
+                if (step == expireCloseStep) {
+                    Drive.advance(endpoint, 70);
+                    endpoint.close(random.nextBoolean() ? ErrorCode.NO_ERROR : ErrorCode.PROTOCOL_ERROR);
+                }
+                operation(trace);
             }
-            if (step == expireCloseStep) {
-                Drive.advance(endpoint, 70);
-                endpoint.close(random.nextBoolean() ? ErrorCode.NO_ERROR : ErrorCode.PROTOCOL_ERROR);
+            finish();
+            Drive.advance(endpoint, 1000);
+            append(trace, endpoint, tickets, sentStreams);
+            return trace.toString();
+        }
+
+        private void operation(final StringBuilder trace) {
+            final int choice = random.nextInt(13);
+            switch (choice) {
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                    requestOperation(choice);
+                    break;
+                default:
+                    peerOperation(choice, trace);
+                    break;
             }
-            switch (random.nextInt(13)) {
+        }
+
+        private void requestOperation(final int choice) {
+            switch (choice) {
                 case 0:
                 case 1:
                     tickets.add(endpoint.request(REQUEST_TYPE, new byte[random.nextInt(8)]));
@@ -106,14 +145,16 @@ class EndpointTicketOrderTest {
                         endpoint.cancelRequest(tickets.get(random.nextInt(tickets.size())));
                     }
                     break;
-                case 5:
+                default:
                     endpoint.cancel(streamOf(random, sentStreams));
                     break;
+            }
+        }
+
+        private void peerOperation(final int choice, final StringBuilder trace) {
+            switch (choice) {
                 case 6:
-                    if (!sentStreams.isEmpty()) {
-                        Drive.receive(
-                                endpoint, Frames.response(REQUEST_TYPE, streamOf(random, sentStreams), 0, new byte[0]));
-                    }
+                    receiveResponse();
                     break;
                 case 7:
                     Drive.advance(endpoint, random.nextInt(random.nextBoolean() ? 20 : 150));
@@ -126,11 +167,7 @@ class EndpointTicketOrderTest {
                     Drive.receive(endpoint, Frames.close(ErrorCode.NO_ERROR, streamOf(random, sentStreams)));
                     break;
                 case 10:
-                    try {
-                        tickets.add(endpoint.request(REQUEST_TYPE, new byte[70_000], 1 + random.nextInt(60)));
-                    } catch (IllegalArgumentException expected) {
-                        trace.append("oversize\n");
-                    }
+                    rejectOversize(trace);
                     break;
                 default:
                     if (!sentStreams.isEmpty()) {
@@ -139,22 +176,36 @@ class EndpointTicketOrderTest {
                     break;
             }
         }
-        switch (random.nextInt(4)) {
-            case 0:
-                endpoint.close(ErrorCode.NO_ERROR);
-                break;
-            case 1:
-                endpoint.close(ErrorCode.PROTOCOL_ERROR);
-                break;
-            case 2:
-                endpoint.disconnect();
-                break;
-            default:
-                break;
+
+        private void receiveResponse() {
+            if (!sentStreams.isEmpty()) {
+                Drive.receive(endpoint, Frames.response(REQUEST_TYPE, streamOf(random, sentStreams), 0, new byte[0]));
+            }
         }
-        Drive.advance(endpoint, 1000);
-        append(trace, endpoint, tickets, sentStreams);
-        return trace.toString();
+
+        private void rejectOversize(final StringBuilder trace) {
+            try {
+                tickets.add(endpoint.request(REQUEST_TYPE, new byte[70_000], 1 + random.nextInt(60)));
+            } catch (IllegalArgumentException expected) {
+                trace.append("oversize\n");
+            }
+        }
+
+        private void finish() {
+            switch (random.nextInt(4)) {
+                case 0:
+                    endpoint.close(ErrorCode.NO_ERROR);
+                    break;
+                case 1:
+                    endpoint.close(ErrorCode.PROTOCOL_ERROR);
+                    break;
+                case 2:
+                    endpoint.disconnect();
+                    break;
+                default:
+                    break;
+            }
+        }
     }
 
     private static List<String> digests() {

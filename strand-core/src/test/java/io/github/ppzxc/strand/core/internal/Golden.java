@@ -37,7 +37,8 @@ final class Golden {
     }
 
     static List<String> lines(final String resource, final List<String> actual) {
-        if (Objects.equals(System.getenv("STRAND_GOLDEN_UPDATE"), "1")) {
+        final boolean updating = Objects.equals(System.getenv("STRAND_GOLDEN_UPDATE"), "1");
+        if (updating) {
             if (System.getenv("CI") != null) {
 
                 throw new IllegalStateException("CI에서는 STRAND_GOLDEN_UPDATE를 쓸 수 없다");
@@ -49,21 +50,23 @@ final class Golden {
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
-
-            return actual;
         }
-        try (InputStream input = Golden.class.getResourceAsStream(resource)) {
-            if (input == null) {
-                throw new IllegalStateException("골든 파일이 없다: " + resource);
+        List<String> lines = actual;
+        if (!updating) {
+            try (InputStream input = Golden.class.getResourceAsStream(resource)) {
+                if (input == null) {
+                    throw new IllegalStateException("골든 파일이 없다: " + resource);
+                }
+                final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                final byte[] buffer = new byte[4096];
+                for (int read = input.read(buffer); read >= 0; read = input.read(buffer)) {
+                    bytes.write(buffer, 0, read);
+                }
+                lines = Arrays.asList(new String(bytes.toByteArray(), StandardCharsets.UTF_8).split("\n"));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
             }
-            final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            final byte[] buffer = new byte[4096];
-            for (int read = input.read(buffer); read >= 0; read = input.read(buffer)) {
-                bytes.write(buffer, 0, read);
-            }
-            return Arrays.asList(new String(bytes.toByteArray(), StandardCharsets.UTF_8).split("\n"));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
+        return lines;
     }
 }

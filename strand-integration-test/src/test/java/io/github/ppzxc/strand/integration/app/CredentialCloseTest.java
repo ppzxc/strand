@@ -1,9 +1,9 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
-import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
+import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Request;
@@ -38,23 +38,23 @@ class CredentialCloseTest {
         return RigKind.all();
     }
 
-    private static final class Pair {
-        final Rig rig;
-        final App.Conn client;
-        final App.Conn server;
-        final List<App.In> served = new CopyOnWriteArrayList<>();
+    private static final class ConnectionPair {
+        final AppRig rig;
+        final AppTypes.Connection client;
+        final AppTypes.Connection server;
+        final List<AppTypes.Inbound> served = new CopyOnWriteArrayList<>();
 
-        Pair(final TrackedResources closeables, final RigKind kind) {
+        ConnectionPair(final TrackedResources closeables, final RigKind kind) {
             rig = kind.open();
             closeables.track(rig);
-            final AtomicReference<App.Conn> accepted = new AtomicReference<>();
-            final App.Server serverEndpoint = rig.server(new Rig.ServerSetup().factory(connection -> {
+            final AtomicReference<AppTypes.Connection> accepted = new AtomicReference<>();
+            final AppTypes.Server serverEndpoint = rig.server(new AppRig.ServerSetup().factory(connection -> {
                 accepted.set(connection);
-                return new App.Prepared(served::add, () -> {});
+                return new AppTypes.Prepared(served::add, () -> {});
             }));
-            final App.Lsn listener = Rig.get(serverEndpoint.listen());
+            final AppTypes.Listener listener = AppRig.get(serverEndpoint.listen());
             closeables.track(listener::close);
-            client = Rig.get(rig.client().connect(listener.address()));
+            client = AppRig.get(rig.client().connect(listener.address()));
             closeables.track(client::abort);
             awaitTrue(() -> accepted.get() != null);
             server = accepted.get();
@@ -76,11 +76,11 @@ class CredentialCloseTest {
             return server.closed().isDone();
         }
 
-        void onClient(final Consumer<App.Conn> action) {
+        void onClient(final Consumer<AppTypes.Connection> action) {
             action.accept(client);
         }
 
-        void onServer(final Consumer<App.Conn> action) {
+        void onServer(final Consumer<AppTypes.Connection> action) {
             action.accept(server);
         }
 
@@ -99,119 +99,146 @@ class CredentialCloseTest {
         }
     }
 
-    private void expectErrorClose(final RigKind kind, final Consumer<App.Conn> action, final long errorCode) {
-        final Pair pair = new Pair(closeables, kind);
+    private CloseNotice expectErrorClose(
+            final RigKind kind, final Consumer<AppTypes.Connection> action, final long errorCode) {
+        final ConnectionPair pair = new ConnectionPair(closeables, kind);
         pair.onServer(action);
         final CloseNotice peer = pair.clientNotice();
         assertThat(peer.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        assertThat(peer.errorCode()).isEqualTo(errorCode);
         assertThat(peer.sender()).contains(CloseNotice.Sender.PEER);
         final CloseNotice local = pair.serverNotice();
         assertThat(local.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         assertThat(local.errorCode()).isEqualTo(errorCode);
         assertThat(local.sender()).contains(CloseNotice.Sender.LOCAL);
+        return peer;
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void expiredCredentialClosesWithNoErrorSeenAsPeerClose(final RigKind kind) {
-        final Pair pair = new Pair(closeables, kind);
-        pair.onServer(App.Conn::expireCredential);
+        final ConnectionPair pair = new ConnectionPair(closeables, kind);
+        pair.onServer(AppTypes.Connection::expireCredential);
         final CloseNotice peer = pair.clientNotice();
-        assertThat(peer.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        assertThat(peer.sender()).contains(CloseNotice.Sender.PEER);
         final CloseNotice local = pair.serverNotice();
-        assertThat(local.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        assertThat(local.sender()).contains(CloseNotice.Sender.LOCAL);
+        assertSoftly(softly -> {
+            softly.assertThat(peer.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+            softly.assertThat(peer.sender()).contains(CloseNotice.Sender.PEER);
+            softly.assertThat(local.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+            softly.assertThat(local.sender()).contains(CloseNotice.Sender.LOCAL);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void revokedCredentialClosesWithUnauthenticated(final RigKind kind) {
-        expectErrorClose(kind, App.Conn::revokeCredential, UNAUTHENTICATED);
+        assertThat(expectErrorClose(kind, AppTypes.Connection::revokeCredential, UNAUTHENTICATED)
+                        .errorCode())
+                .isEqualTo(UNAUTHENTICATED);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void excessiveUseClosesWithExcessiveUse(final RigKind kind) {
-        expectErrorClose(kind, App.Conn::closeExcessiveUse, EXCESSIVE_USE);
+        assertThat(expectErrorClose(kind, AppTypes.Connection::closeExcessiveUse, EXCESSIVE_USE)
+                        .errorCode())
+                .isEqualTo(EXCESSIVE_USE);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void expiryClosesOnlyAfterPendingStreamsEnd(final RigKind kind) {
-        final Pair pair = new Pair(closeables, kind);
+        final ConnectionPair pair = new ConnectionPair(closeables, kind);
         pair.sendPending();
-        pair.onServer(App.Conn::expireCredential);
+        pair.onServer(AppTypes.Connection::expireCredential);
 
-        assertThat(pair.clientClosed()).isFalse();
-        assertThat(pair.serverClosed()).isFalse();
+        final boolean clientWasOpen = !pair.clientClosed();
+        final boolean serverWasOpen = !pair.serverClosed();
         pair.respond(0, new byte[0]);
-        assertThat(pair.clientNotice().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        final CloseNotice.Kind kindAfterResponse = pair.clientNotice().kind();
+        assertSoftly(softly -> {
+            softly.assertThat(clientWasOpen).isTrue();
+            softly.assertThat(serverWasOpen).isTrue();
+            softly.assertThat(kindAfterResponse).isEqualTo(CloseNotice.Kind.CLOSE);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void revocationClosesAtOnceEvenWithPendingStream(final RigKind kind) {
-        final Pair pair = new Pair(closeables, kind);
+        final ConnectionPair pair = new ConnectionPair(closeables, kind);
         pair.sendPending();
-        pair.onServer(App.Conn::revokeCredential);
+        pair.onServer(AppTypes.Connection::revokeCredential);
         assertThat(pair.clientNotice().errorCode()).isEqualTo(UNAUTHENTICATED);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void excessiveUseClosesAtOnceEvenWithPendingStream(final RigKind kind) {
-        final Pair pair = new Pair(closeables, kind);
+        final ConnectionPair pair = new ConnectionPair(closeables, kind);
         pair.sendPending();
-        pair.onServer(App.Conn::closeExcessiveUse);
+        pair.onServer(AppTypes.Connection::closeExcessiveUse);
         assertThat(pair.clientNotice().errorCode()).isEqualTo(EXCESSIVE_USE);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void actionsAfterTheConnectionEndedDoNothing(final RigKind kind) {
-        final Pair pair = new Pair(closeables, kind);
-        pair.onServer(App.Conn::revokeCredential);
+        final ConnectionPair pair = new ConnectionPair(closeables, kind);
+        pair.onServer(AppTypes.Connection::revokeCredential);
         pair.clientNotice();
         pair.serverNotice();
-        pair.onServer(App.Conn::expireCredential);
-        pair.onServer(App.Conn::revokeCredential);
-        pair.onServer(App.Conn::closeExcessiveUse);
-        assertThat(pair.serverNotice().errorCode()).isEqualTo(UNAUTHENTICATED);
-        assertThat(pair.clientNotice().errorCode()).isEqualTo(UNAUTHENTICATED);
+        pair.onServer(AppTypes.Connection::expireCredential);
+        pair.onServer(AppTypes.Connection::revokeCredential);
+        pair.onServer(AppTypes.Connection::closeExcessiveUse);
+        final long serverError = pair.serverNotice().errorCode();
+        final long clientError = pair.clientNotice().errorCode();
+        assertSoftly(softly -> {
+            softly.assertThat(serverError).isEqualTo(UNAUTHENTICATED);
+            softly.assertThat(clientError).isEqualTo(UNAUTHENTICATED);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void actionsAfterSendingCloseKeepTheFirstReason(final RigKind kind) {
-        final Pair pair = new Pair(closeables, kind);
-        pair.onServer(App.Conn::close);
-        pair.onServer(App.Conn::revokeCredential);
-        pair.onServer(App.Conn::closeExcessiveUse);
-        assertThat(pair.clientNotice().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        assertThat(pair.serverNotice().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        final ConnectionPair pair = new ConnectionPair(closeables, kind);
+        pair.onServer(AppTypes.Connection::close);
+        pair.onServer(AppTypes.Connection::revokeCredential);
+        pair.onServer(AppTypes.Connection::closeExcessiveUse);
+        final CloseNotice.Kind clientKind = pair.clientNotice().kind();
+        final CloseNotice.Kind serverKind = pair.serverNotice().kind();
+        assertSoftly(softly -> {
+            softly.assertThat(clientKind).isEqualTo(CloseNotice.Kind.CLOSE);
+            softly.assertThat(serverKind).isEqualTo(CloseNotice.Kind.CLOSE);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void actionsAfterReceivingCloseDoNothing(final RigKind kind) {
-        final Pair pair = new Pair(closeables, kind);
-        pair.onClient(App.Conn::close);
-        assertThat(pair.serverNotice().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        pair.onServer(App.Conn::revokeCredential);
-        pair.onServer(App.Conn::closeExcessiveUse);
-        assertThat(pair.clientNotice().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        final ConnectionPair pair = new ConnectionPair(closeables, kind);
+        pair.onClient(AppTypes.Connection::close);
+        final CloseNotice.Kind serverKind = pair.serverNotice().kind();
+        pair.onServer(AppTypes.Connection::revokeCredential);
+        pair.onServer(AppTypes.Connection::closeExcessiveUse);
+        final CloseNotice.Kind clientKind = pair.clientNotice().kind();
+        assertSoftly(softly -> {
+            softly.assertThat(serverKind).isEqualTo(CloseNotice.Kind.CLOSE);
+            softly.assertThat(clientKind).isEqualTo(CloseNotice.Kind.CLOSE);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void clientConnectionRejectsExpiryAndRevocation(final RigKind kind) {
-        final Pair pair = new Pair(closeables, kind);
-        assertThatThrownBy(() -> pair.onClient(App.Conn::expireCredential)).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> pair.onClient(App.Conn::revokeCredential)).isInstanceOf(IllegalStateException.class);
-
-        pair.onClient(App.Conn::closeExcessiveUse);
-        assertThat(pair.serverNotice().errorCode()).isEqualTo(EXCESSIVE_USE);
+        final ConnectionPair pair = new ConnectionPair(closeables, kind);
+        assertSoftly(softly -> {
+            softly.assertThatThrownBy(() -> pair.onClient(AppTypes.Connection::expireCredential))
+                    .isInstanceOf(IllegalStateException.class);
+            softly.assertThatThrownBy(() -> pair.onClient(AppTypes.Connection::revokeCredential))
+                    .isInstanceOf(IllegalStateException.class);
+            pair.onClient(AppTypes.Connection::closeExcessiveUse);
+            softly.assertThat(pair.serverNotice().errorCode()).isEqualTo(EXCESSIVE_USE);
+        });
     }
 }

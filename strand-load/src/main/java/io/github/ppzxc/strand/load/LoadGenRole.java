@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -22,24 +21,11 @@ import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason =
-                "This standalone load generator owns its worker pools; the J2EE web-application restriction does not apply.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class LoadGenRole {
     private final RunConfig config;
     private final ExecutorService executor = LoadSupport.newExecutor("strand-load-client");
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The executor thread factory creates this thread on demand.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private final ScheduledExecutorService retry = Executors.newSingleThreadScheduledExecutor(runnable -> {
         final Thread thread = new Thread(runnable, "strand-load-client-retry");
         thread.setDaemon(true);
@@ -53,25 +39,12 @@ final class LoadGenRole {
         this.body = new byte[config.bodyBytes];
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The role is initialized before its command begins.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static int run(final RunConfig config, final int port, final PrintStream out)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final LoadGenRole role = new LoadGenRole(config);
         return role.execute(port, out);
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "TLS probing and client selection precede connection startup; inline initializers preserve this setup sequence.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private int execute(final int port, final PrintStream out)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         try {
@@ -113,12 +86,6 @@ final class LoadGenRole {
         return 0;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The input buffer is allocated before waiting for the parent to close the pipe.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private int runStalledPeer(final LoadClientSide.LoadConnection connection, final PrintStream out)
             throws ExecutionException, IOException, InterruptedException, TimeoutException {
         connection

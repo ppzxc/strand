@@ -60,11 +60,11 @@ final class Check {
     }
 
     private static String idOrEmpty(final JsonElement element) {
-        String id = "";
+        String identifier = "";
         if (element.isJsonObject() && isString(element.getAsJsonObject().get("id"))) {
-            id = element.getAsJsonObject().get("id").getAsString();
+            identifier = element.getAsJsonObject().get("id").getAsString();
         }
-        return id;
+        return identifier;
     }
 
     InvalidVectorException fail(final String message) {
@@ -93,6 +93,14 @@ final class Check {
             throw failAt(path, "객체여야 한다");
         }
         final JsonObject object = element.getAsJsonObject();
+        checkShape(path, object, shape);
+        for (final String name : object.keySet()) {
+            shape.checkOf(name).check(this, child(path, name), object.get(name));
+        }
+        return object;
+    }
+
+    private void checkShape(final String path, final JsonObject object, final Shape shape) {
         for (final String name : object.keySet()) {
             if (!shape.declares(name)) {
                 throw failAt(path, "알 수 없는 필드: " + name);
@@ -103,10 +111,6 @@ final class Check {
                 throw failAt(path, "필수 필드 누락: " + name);
             }
         }
-        for (final String name : object.keySet()) {
-            shape.checkOf(name).check(this, child(path, name), object.get(name));
-        }
-        return object;
     }
 
     JsonElement tag(final String path, final JsonElement element, final String tagField) {
@@ -285,16 +289,20 @@ final class Check {
             if (character == ' ' || character == '\t' || character == '\n' || character == '\r') {
                 continue;
             }
-            if (character >= 'A' && character <= 'F') {
-                throw failAt(path, "hex에 대문자가 있다(소문자만 허용): " + character);
-            }
-            if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
-                throw failAt(path, "hex가 아닌 문자: " + character);
-            }
+            checkHexDigit(path, character);
             digits++;
         }
         if (digits % 2 != 0) {
             throw failAt(path, "hex 길이가 홀수다: " + digits);
+        }
+    }
+
+    private void checkHexDigit(final String path, final char character) {
+        if (character >= 'A' && character <= 'F') {
+            throw failAt(path, "hex에 대문자가 있다(소문자만 허용): " + character);
+        }
+        if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
+            throw failAt(path, "hex가 아닌 문자: " + character);
         }
     }
 

@@ -12,13 +12,7 @@ import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.AtLeastOneConstructor", "PMD.LooseCoupling"})
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "JUnit 5 constructs this package-private test class through its implicit no-argument constructor; an explicit empty constructor adds no behavior.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
+@SuppressWarnings({"PMD.LooseCoupling"})
 @PolicyException(
         rule = "PMD.LooseCoupling",
         reason = "ArchUnit's JavaClasses type is its required source-set result interface for class-import queries.",
@@ -27,13 +21,6 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 class MatrixDtoTest {
     @Test
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires declaration-site initialization; keep this test value beside its scenario step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void matrixCellIsARecordInTheJava25LoadSourceSet() {
         final JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
 

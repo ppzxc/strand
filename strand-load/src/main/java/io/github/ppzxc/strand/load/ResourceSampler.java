@@ -68,13 +68,6 @@ final class ResourceSampler {
         return sample;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "InitializeInline starts each garbage-collection accumulator at zero before the collector loop updates it.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void addGarbageCollectionMetrics(final JsonObject sample) {
         long gcCount = 0;
         long gcTime = 0;

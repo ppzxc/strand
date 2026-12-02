@@ -8,7 +8,7 @@ import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-final class Spec {
+final class LimitSpec {
     long requestLimit = 8;
     long ownerLimit = 8;
     long connectionLimit = 4;
@@ -24,57 +24,57 @@ final class Spec {
     long ownerBodyBytes = 1 << 24;
 
     @CanIgnoreReturnValue
-    Spec perConnection(final long value) {
+    LimitSpec perConnection(final long value) {
         this.requestLimit = value;
         return this;
     }
 
     @CanIgnoreReturnValue
-    Spec owner(final long value) {
+    LimitSpec owner(final long value) {
         this.ownerLimit = value;
         return this;
     }
 
     @CanIgnoreReturnValue
-    Spec connections(final long value) {
+    LimitSpec connections(final long value) {
         this.connectionLimit = value;
         return this;
     }
 
     @CanIgnoreReturnValue
-    Spec preparing(final long value) {
+    LimitSpec preparing(final long value) {
         this.preparingLimit = value;
         return this;
     }
 
     @CanIgnoreReturnValue
-    Spec ownerOutgoingCount(final long value) {
+    LimitSpec ownerOutgoingCount(final long value) {
         this.ownerOutRequests = value;
         return this;
     }
 
     @CanIgnoreReturnValue
-    Spec ownerIncomingCount(final long value) {
+    LimitSpec ownerIncomingCount(final long value) {
         this.ownerInRequests = value;
         return this;
     }
 
     @CanIgnoreReturnValue
-    Spec observations(final long perConnection, final long owner) {
+    LimitSpec observations(final long perConnection, final long owner) {
         this.connObservations = perConnection;
         this.ownerObservations = owner;
         return this;
     }
 
     @CanIgnoreReturnValue
-    Spec bodyBytes(final long perConnection, final long owner) {
+    LimitSpec bodyBytes(final long perConnection, final long owner) {
         this.bodyByteLimit = perConnection;
         this.ownerBodyBytes = owner;
         return this;
     }
 
     @CanIgnoreReturnValue
-    Spec connectionHandlerTasks(final long value) {
+    LimitSpec connectionHandlerTasks(final long value) {
         this.connHandlerLimit = value;
         return this;
     }

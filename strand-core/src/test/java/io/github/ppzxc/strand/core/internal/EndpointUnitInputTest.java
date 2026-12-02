@@ -45,13 +45,14 @@ class EndpointUnitInputTest {
     }
 
     private static boolean sentClose(final Endpoint endpoint) {
+        boolean found = false;
         for (final OutboundMessage message : Drive.drainMessages(endpoint)) {
             final byte[] bytes = message.bytes();
             if (bytes.length >= Frames.HEADER_SIZE && Frames.typeOf(bytes, 0) == FrameType.CLOSE) {
-                return true;
+                found = true;
             }
         }
-        return false;
+        return found;
     }
 
     private static byte[] withLength(final byte[] frame, final int extra) {

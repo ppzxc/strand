@@ -12,28 +12,15 @@ import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
 /// Command-line entry point for load generation and result reporting.
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason =
-                "This standalone command-line harness is not a J2EE web application; its interruption handling uses the current thread.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 public final class LoadCli {
     private LoadCli() {}
 
     /// Starts the load command with the process streams.
-    @SuppressWarnings({"SystemOut", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
+    @SuppressWarnings({"SystemOut"})
     @PolicyException(
             rule = "SystemOut",
             reason = "The JVM entry point binds injectable command streams to the process standard streams.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     public static void main(final String[] args) {
@@ -75,12 +62,7 @@ public final class LoadCli {
         return status;
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.CyclomaticComplexity"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The command and its arguments are initialized at the point where dispatch selects a route.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.CyclomaticComplexity"})
     @PolicyException(
             rule = "PMD.CyclomaticComplexity",
             reason = "This dispatcher has one branch per public CLI command and delegates each command's work.",

@@ -115,6 +115,7 @@ class NettyEngineSetupBranchTest {
             rig.onLoop(() -> channel.pipeline().fireExceptionCaught(new IOException("전송 오류")));
 
             NettyRig.awaitTrue(() -> connection.closed().isDone());
+            assertThat(connection.closed().isDone()).isTrue();
         }
     }
 

@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.integration;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -13,18 +14,18 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 final class TcpServer implements AutoCloseable {
 
-    private static final ConcurrentHashMap<Integer, TcpServer> BY_PORT = new ConcurrentHashMap<>();
+    private static final ConcurrentMap<Integer, TcpServer> BY_PORT = new ConcurrentHashMap<>();
 
-    private final Wire.Server server;
+    private final TransportWire.Server server;
     private final int boundPort;
-    private final List<Peer> peers = new CopyOnWriteArrayList<>();
-    private final BlockingQueue<Peer> accepted = new LinkedBlockingQueue<>();
+    private final List<WirePeer> peers = new CopyOnWriteArrayList<>();
+    private final BlockingQueue<WirePeer> accepted = new LinkedBlockingQueue<>();
 
     private TcpServer(final Transport transport, final @Nullable IntUnaryOperator statusForType) {
-        final Wire wire = transport.wire();
+        final TransportWire wire = transport.wire();
         this.server = wire.startServer(connection -> {
-            final Peer.Inbox inbox = new Peer.Inbox();
-            final Peer peer = new Peer(connection, null, wire.claimPassage(true), inbox);
+            final WirePeer.Inbox inbox = new WirePeer.Inbox();
+            final WirePeer peer = new WirePeer(connection, null, wire.claimPassage(true), inbox);
             peers.add(peer);
             accepted.add(peer);
             return inbox.handler(statusForType);
@@ -49,8 +50,8 @@ final class TcpServer implements AutoCloseable {
         return boundPort;
     }
 
-    Peer awaitPeer() throws InterruptedException {
-        final Peer peer = accepted.poll(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+    WirePeer awaitPeer() throws InterruptedException {
+        final WirePeer peer = accepted.poll(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
         if (peer == null) {
             throw new AssertionError("서버에 연결이 " + Fixtures.TIMEOUT_MS + "ms 안에 들어오지 않았다");
         }
@@ -58,7 +59,7 @@ final class TcpServer implements AutoCloseable {
     }
 
     @Nullable
-    Peer pollPeer() {
+    WirePeer pollPeer() {
         return accepted.poll();
     }
 
@@ -66,7 +67,7 @@ final class TcpServer implements AutoCloseable {
     public void close() {
         BY_PORT.remove(boundPort);
         server.closeListener();
-        peers.forEach(Peer::close);
+        peers.forEach(WirePeer::close);
         try {
             server.shutdown().get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {

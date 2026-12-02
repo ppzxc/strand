@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -196,33 +197,33 @@ class SpecFinalizationTest {
                         if (!stepObject.has("hex")) {
                             continue;
                         }
-                        final byte[] bytes = Bytes.fromHex(stepObject.get("hex").getAsString());
-                        int offset = 0;
-                        if (bytes.length >= 8 && Objects.equals(Bytes.toHex(Arrays.copyOf(bytes, 6)), "c0de53545230")) {
-                            offset = 8;
-                        }
-                        while (offset < bytes.length) {
-                            softly.assertThat(bytes.length - offset)
-                                    .as("헤더 20바이트 이상: %s", stepObject)
-                                    .isGreaterThanOrEqualTo(20);
-                            final long length = Bytes.readUnsignedInt(bytes, offset);
-                            softly.assertThat(length)
-                                    .as("length는 16 이상: %s", stepObject)
-                                    .isGreaterThanOrEqualTo(16);
-                            softly.assertThat(offset + 4L + length)
-                                    .as("프레임 경계가 hex 끝과 맞는다: %s", stepObject)
-                                    .isLessThanOrEqualTo(bytes.length);
-                            offset = (int) (offset + 4L + length);
-                            frames++;
-                        }
-                        softly.assertThat(offset)
-                                .as("남는 바이트가 없다: %s", stepObject)
-                                .isEqualTo(bytes.length);
+                        frames += checkExampleFrames(softly, stepObject);
                     }
                 }
             }
             softly.assertThat(frames).isGreaterThanOrEqualTo(8);
         });
+    }
+
+    private static int checkExampleFrames(final SoftAssertions softly, final JsonObject step) {
+        final byte[] bytes = Bytes.fromHex(step.get("hex").getAsString());
+        int offset = 0;
+        if (bytes.length >= 8 && Objects.equals(Bytes.toHex(Arrays.copyOf(bytes, 6)), "c0de53545230")) {
+            offset = 8;
+        }
+        int frames = 0;
+        while (offset < bytes.length) {
+            softly.assertThat(bytes.length - offset).as("헤더 20바이트 이상: %s", step).isGreaterThanOrEqualTo(20);
+            final long length = Bytes.readUnsignedInt(bytes, offset);
+            softly.assertThat(length).as("length는 16 이상: %s", step).isGreaterThanOrEqualTo(16);
+            softly.assertThat(offset + 4L + length)
+                    .as("프레임 경계가 hex 끝과 맞는다: %s", step)
+                    .isLessThanOrEqualTo(bytes.length);
+            offset = (int) (offset + 4L + length);
+            frames++;
+        }
+        softly.assertThat(offset).as("남는 바이트가 없다: %s", step).isEqualTo(bytes.length);
+        return frames;
     }
 
     @Test
@@ -236,29 +237,40 @@ class SpecFinalizationTest {
                         JsonParser.parseString(block).getAsJsonObject().getAsJsonArray("vectors")) {
                     for (final JsonElement step : vector.getAsJsonObject().getAsJsonArray("steps")) {
                         final JsonObject stepObject = step.getAsJsonObject();
-                        for (final JsonElement ev : array(stepObject, "events")) {
-                            if (Objects.equals(ev.getAsJsonObject().get("event").getAsString(), "result")) {
-                                results++;
-                                softly.assertThat(ev.getAsJsonObject().has("certainty"))
-                                        .as("%s", ev)
-                                        .isTrue();
-                            }
-                        }
-                        for (final JsonElement frame : array(stepObject, "send")) {
-                            if (Objects.equals(
-                                    frame.getAsJsonObject().get("type").getAsString(), "CLOSE")) {
-                                closes++;
-                                softly.assertThat(frame.getAsJsonObject().has("last_stream_id"))
-                                        .as("%s", frame)
-                                        .isTrue();
-                            }
-                        }
+                        results += checkResultCertainty(softly, stepObject);
+                        closes += checkCloseStreamId(softly, stepObject);
                     }
                 }
             }
             softly.assertThat(results).isGreaterThanOrEqualTo(1);
             softly.assertThat(closes).isGreaterThanOrEqualTo(1);
         });
+    }
+
+    private static int checkResultCertainty(final SoftAssertions softly, final JsonObject step) {
+        int results = 0;
+        for (final JsonElement event : array(step, "events")) {
+            if (Objects.equals(event.getAsJsonObject().get("event").getAsString(), "result")) {
+                results++;
+                softly.assertThat(event.getAsJsonObject().has("certainty"))
+                        .as("%s", event)
+                        .isTrue();
+            }
+        }
+        return results;
+    }
+
+    private static int checkCloseStreamId(final SoftAssertions softly, final JsonObject step) {
+        int closes = 0;
+        for (final JsonElement frame : array(step, "send")) {
+            if (Objects.equals(frame.getAsJsonObject().get("type").getAsString(), "CLOSE")) {
+                closes++;
+                softly.assertThat(frame.getAsJsonObject().has("last_stream_id"))
+                        .as("%s", frame)
+                        .isTrue();
+            }
+        }
+        return closes;
     }
 
     private static JsonArray array(final JsonObject object, final String key) {

@@ -24,12 +24,7 @@ final class LoadRunReport {
 
     private LoadRunReport() {}
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.AvoidInstantiatingObjectsInLoops"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Report rows are initialized beside each source sample.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.AvoidInstantiatingObjectsInLoops"})
     @PolicyException(
             rule = "PMD.AvoidInstantiatingObjectsInLoops",
             reason = "Each sample row needs its own mutable JsonObject before it is appended to the result array.",
@@ -64,12 +59,6 @@ final class LoadRunReport {
         return array;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Trend values are derived from the first and last source samples.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static JsonObject trendJson(final List<JsonObject> samples) {
         final JsonObject trend = new JsonObject();
         if (samples.size() >= MIN_TREND_SAMPLES) {
@@ -94,12 +83,6 @@ final class LoadRunReport {
         return trend;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Run metrics are converted from the completed child result.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static JsonObject runJson(
             final JsonObject raw, final JsonObject serverResources, final long serverPid, final long loadgenPid)
             throws Orchestrator.RunFailed {
@@ -137,12 +120,7 @@ final class LoadRunReport {
         return run;
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Result metadata and summary are assembled from completed runs.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.LawOfDemeter"})
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason = "RunConfig is immutable input to this result serializer.",
@@ -198,12 +176,6 @@ final class LoadRunReport {
         return result;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Summary values are built from completed measurements.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static JsonObject summary(final List<JsonObject> runs) {
         final JsonObject summary = new JsonObject();
         summary.add(THROUGHPUT, stats(runs, m -> m.get(THROUGHPUT).getAsDouble()));
@@ -217,12 +189,6 @@ final class LoadRunReport {
         return summary;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Statistics values are initialized beside the completed run stream.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static JsonObject stats(final List<JsonObject> runs, final ToDoubleFunction<JsonObject> value) {
         final double[] values = runs.stream()
                 .mapToDouble(run -> value.applyAsDouble(run.getAsJsonObject(MEASUREMENT)))
@@ -239,12 +205,6 @@ final class LoadRunReport {
         return stats;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Environment metadata is initialized as each value is read.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static JsonObject environmentMetadata() {
         final JsonObject metadata = new JsonObject();
         metadata.addProperty("jdk", System.getProperty("java.vm.name") + " " + System.getProperty("java.version"));
@@ -254,12 +214,6 @@ final class LoadRunReport {
         return metadata;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Stall metadata is assembled from the validated run configuration.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static JsonObject stallMetadata(final RunConfig runConfig) {
         final JsonObject config = new JsonObject();
         config.addProperty("transport", runConfig.transport);
@@ -280,20 +234,10 @@ final class LoadRunReport {
         return GitSha.VALUE;
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.LawOfDemeter", "PMD.DoNotUseThreads"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The git process output is read only after the process starts.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.LawOfDemeter"})
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason = "Process exposes command output through getInputStream; this method reads the git revision text.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.DoNotUseThreads",
-            reason = "Preserve the caller's interrupt status when git revision lookup is interrupted.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     private static String readGitSha() {

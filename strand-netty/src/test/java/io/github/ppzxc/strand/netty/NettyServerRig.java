@@ -35,9 +35,21 @@ final class NettyServerRig implements AutoCloseable {
     private enum IgnoredPreparationObserver implements ConnectionParams.PreparationObserver {
         INSTANCE;
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void ready(final NettyStrandConnection value) {}
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void failed(final PreparationFailure failure) {}
     }

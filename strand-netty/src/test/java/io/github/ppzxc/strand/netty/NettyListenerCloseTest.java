@@ -124,6 +124,7 @@ class NettyListenerCloseTest {
         listener.close();
 
         AppFixture.get(listener.closed());
+        assertThat(listener.closed().isSuccess()).isTrue();
     }
 
     @Test

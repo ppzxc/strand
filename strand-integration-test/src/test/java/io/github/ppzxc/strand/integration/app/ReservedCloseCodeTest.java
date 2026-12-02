@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
@@ -36,13 +36,13 @@ class ReservedCloseCodeTest {
 
     @Test
     void reservedErrorCodeInReceivedCloseReachesTheNoticeAsInternalError() throws IOException {
-        final Rig rig = closeables.track(new NioRig(false, new Spec()));
-        final AtomicReference<App.Conn> accepted = new AtomicReference<>();
-        final App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
+        final AppRig rig = closeables.track(new NioRig(false, new LimitSpec()));
+        final AtomicReference<AppTypes.Connection> accepted = new AtomicReference<>();
+        final AppTypes.Server server = rig.server(new AppRig.ServerSetup().factory(connection -> {
             accepted.set(connection);
-            return new App.Prepared(request -> {}, () -> {});
+            return new AppTypes.Prepared(request -> {}, () -> {});
         }));
-        final App.Lsn listener = Rig.get(server.listen());
+        final AppTypes.Listener listener = AppRig.get(server.listen());
         closeables.track(listener::close);
         final Socket socket = closeables.track(
                 new Socket(listener.address().getAddress(), listener.address().getPort()));

@@ -242,7 +242,7 @@ class NettyResultsTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture =
-                closeables.track(new AppFixture.Spec().observations(1, 64).plain());
+                closeables.track(new AppFixture.LimitSpec().observations(1, 64).plain());
         final NettyStrandConnection connection = connect(fixture, request -> {});
         final RequestHandle handle = connection.request(Request.of(TYPE, bytes("slow")));
         final Future<RequestResult> first = NettyResults.toFuture(handle.result());

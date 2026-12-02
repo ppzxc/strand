@@ -1,8 +1,8 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
-import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
-import static org.assertj.core.api.Assertions.assertThat;
+import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
+import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
@@ -41,15 +41,15 @@ class IdlePingUnresponsiveTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void anIdleConnectionToAPeerThatStoppedReadingEndsAsUnresponsive(final RigKind kind) throws IOException {
-        final Rig rig = closeables.track(kind.open());
-        final List<App.In> held = new CopyOnWriteArrayList<>();
-        final App.Server server = rig.server(new Rig.ServerSetup().handler(held::add));
-        final App.Lsn listener = Rig.get(server.listen());
+        final AppRig rig = closeables.track(kind.open());
+        final List<AppTypes.Inbound> held = new CopyOnWriteArrayList<>();
+        final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(held::add));
+        final AppTypes.Listener listener = AppRig.get(server.listen());
         closeables.track(listener::close);
         final PausableRelay relay = closeables.track(new PausableRelay(listener.address()));
-        final App.Client client =
-                rig.client(new Rig.ClientSetup().liveness(Duration.ofMillis(20), Duration.ofMillis(200)));
-        final App.Conn connection = Rig.get(client.connect(relay.address()));
+        final AppTypes.Client client =
+                rig.client(new AppRig.ClientSetup().liveness(Duration.ofMillis(20), Duration.ofMillis(200)));
+        final AppTypes.Connection connection = AppRig.get(client.connect(relay.address()));
         closeables.track(connection::abort);
         final RequestHandle pending = connection.request(
                 Request.of(TYPE, "idle".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline());
@@ -59,9 +59,11 @@ class IdlePingUnresponsiveTest {
 
         awaitTrue(() -> connection.closed().isDone());
         final CloseNotice notice = rig.result(connection.closed());
-        assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE);
         final RequestResult result = rig.result(pending.result());
-        assertThat(result.certainty()).isEqualTo(Certainty.UNKNOWN);
+        assertSoftly(softly -> {
+            softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
+            softly.assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE);
+            softly.assertThat(result.certainty()).isEqualTo(Certainty.UNKNOWN);
+        });
     }
 }

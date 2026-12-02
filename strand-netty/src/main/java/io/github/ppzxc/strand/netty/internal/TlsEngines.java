@@ -18,27 +18,27 @@ public final class TlsEngines {
     public static final String ALPN_IDENTIFIER = "strand";
 
     private static final List<String> PROTOCOL_ORDER = Arrays.asList("TLSv1.3", "TLSv1.2");
-    private static final Alpn SYSTEM = Alpn.detect();
+    private static final AlpnHooks SYSTEM = AlpnHooks.detect();
 
     private TlsEngines() {}
 
-    static final class Alpn {
+    static final class AlpnHooks {
         private final @Nullable Method setter;
         private final @Nullable Method getter;
 
-        Alpn(final @Nullable Method setter, final @Nullable Method getter) {
+        AlpnHooks(final @Nullable Method setter, final @Nullable Method getter) {
             this.setter = setter;
             this.getter = getter;
         }
 
-        static Alpn detect() {
-            return new Alpn(
+        static AlpnHooks detect() {
+            return new AlpnHooks(
                     method(SSLParameters.class, "setApplicationProtocols", String[].class),
                     method(SSLEngine.class, "getApplicationProtocol"));
         }
 
-        static Alpn unsupported() {
-            return new Alpn(null, null);
+        static AlpnHooks unsupported() {
+            return new AlpnHooks(null, null);
         }
 
         private static @Nullable Method method(final Class<?> type, final String name, final Class<?>... parameters) {
@@ -93,7 +93,8 @@ public final class TlsEngines {
         return client(context, host, port, SYSTEM);
     }
 
-    static SSLEngine client(final SSLContext context, final String host, final int port, final @Nullable Alpn alpn) {
+    static SSLEngine client(
+            final SSLContext context, final String host, final int port, final @Nullable AlpnHooks alpn) {
         final SSLEngine engine = context.createSSLEngine(host, port);
         engine.setUseClientMode(true);
         configure(engine, true, alpn);
@@ -108,7 +109,7 @@ public final class TlsEngines {
         return server(context, SYSTEM);
     }
 
-    static SSLEngine server(final SSLContext context, final @Nullable Alpn alpn) {
+    static SSLEngine server(final SSLContext context, final @Nullable AlpnHooks alpn) {
         final SSLEngine engine = context.createSSLEngine();
         engine.setUseClientMode(false);
         configure(engine, false, alpn);
@@ -119,7 +120,8 @@ public final class TlsEngines {
         return server(context, null);
     }
 
-    private static void configure(final SSLEngine engine, final boolean verifyHostName, final @Nullable Alpn alpn) {
+    private static void configure(
+            final SSLEngine engine, final boolean verifyHostName, final @Nullable AlpnHooks alpn) {
         if (alpn != null && !alpn.supported()) {
             throw new IllegalStateException("이 런타임은 ALPN을 지원하지 않아 strand over TCP의 TLS를 쓸 수 없다");
         }
@@ -148,7 +150,7 @@ public final class TlsEngines {
         return negotiatedProtocol(engine, SYSTEM);
     }
 
-    static @Nullable String negotiatedProtocol(final SSLEngine engine, final Alpn alpn) {
+    static @Nullable String negotiatedProtocol(final SSLEngine engine, final AlpnHooks alpn) {
         return alpn.negotiatedProtocol(engine);
     }
 }

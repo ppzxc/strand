@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.load;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -12,12 +11,6 @@ import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason = "The standalone load runner drains child process stderr on a reader thread.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class StderrCapture {
     private static final System.Logger LOGGER = System.getLogger(StderrCapture.class.getName());
@@ -39,12 +32,6 @@ final class StderrCapture {
         reader.start();
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The reader buffers are initialized when the stderr reader starts.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void read(final InputStream stream) {
         final StringBuilder line = new StringBuilder();
         final StringBuilder marker = new StringBuilder();
@@ -91,13 +78,6 @@ final class StderrCapture {
         reader.join(2_000);
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; this method keeps each value initialized beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void record(final StringBuilder line, final boolean leak) {
         final String text = line.toString();
         lock.lock();
@@ -136,13 +116,6 @@ final class StderrCapture {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; this method keeps each value initialized beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     String text() {
         lock.lock();
         try {

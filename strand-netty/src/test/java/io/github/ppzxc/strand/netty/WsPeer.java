@@ -33,7 +33,7 @@ final class WsPeer implements AutoCloseable {
     private final EndpointDriver driver;
     private final List<Event> receivedEvents = new CopyOnWriteArrayList<>();
     private final List<RawWebSocket.Frame> controlFrames = new CopyOnWriteArrayList<>();
-    private final List<RawWebSocket.Frame> textFrames = new CopyOnWriteArrayList<>();
+    private final List<RawWebSocket.Frame> receivedTexts = new CopyOnWriteArrayList<>();
     private final List<byte[]> binaryPayloads = new CopyOnWriteArrayList<>();
     private final List<String> arrivalLog = new CopyOnWriteArrayList<>();
 
@@ -120,7 +120,7 @@ final class WsPeer implements AutoCloseable {
                         }
                         break;
                     case RawWebSocket.TEXT:
-                        textFrames.add(frame);
+                        receivedTexts.add(frame);
                         break;
                     default:
                         controlFrames.add(frame);
@@ -133,20 +133,28 @@ final class WsPeer implements AutoCloseable {
     }
 
     private static String describe(final RawWebSocket.Frame frame) {
+        final String description;
         switch (frame.opcode) {
             case RawWebSocket.BINARY:
-                return "BINARY";
+                description = "BINARY";
+                break;
             case RawWebSocket.TEXT:
-                return "TEXT";
+                description = "TEXT";
+                break;
             case RawWebSocket.CLOSE:
-                return "CLOSE:" + frame.closeStatus();
+                description = "CLOSE:" + frame.closeStatus();
+                break;
             case RawWebSocket.PING:
-                return "PING";
+                description = "PING";
+                break;
             case RawWebSocket.PONG:
-                return "PONG";
+                description = "PONG";
+                break;
             default:
-                return "OPCODE:" + frame.opcode;
+                description = "OPCODE:" + frame.opcode;
+                break;
         }
+        return description;
     }
 
     void goSilent() {
@@ -245,7 +253,7 @@ final class WsPeer implements AutoCloseable {
     }
 
     List<RawWebSocket.Frame> textFrames() {
-        return new ArrayList<>(textFrames);
+        return new ArrayList<>(receivedTexts);
     }
 
     boolean ended() {

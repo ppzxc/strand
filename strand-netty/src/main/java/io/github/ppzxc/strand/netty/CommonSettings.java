@@ -146,7 +146,7 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
 
     abstract void collectMissing(List<String> missing);
 
-    final Common validate() {
+    private List<String> missingSettings() {
         final List<String> missing = new ArrayList<>();
         if (eventLoops == null) {
             missing.add("eventLoopGroup");
@@ -170,6 +170,11 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
             missing.add("security");
         }
         collectMissing(missing);
+        return missing;
+    }
+
+    final Common validate() {
+        final List<String> missing = missingSettings();
         if (!missing.isEmpty()) {
             throw new IllegalStateException("필수 설정이 없다: " + missing);
         }
@@ -322,11 +327,12 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
                     .ackTimeoutMs(ackTimeoutMs);
         }
 
-        ConnectionParams.@Nullable Tls tls(final @Nullable String clientHost, final int clientPort) {
+        ConnectionParams.@Nullable TlsSettings tls(final @Nullable String clientHost, final int clientPort) {
             final SSLContext context = security.tlsContext();
             return context == null
                     ? null
-                    : new ConnectionParams.Tls(context, Objects.requireNonNull(tlsSizes), clientHost, clientPort);
+                    : new ConnectionParams.TlsSettings(
+                            context, Objects.requireNonNull(tlsSizes), clientHost, clientPort);
         }
 
         long deadlineAt(final long now) {

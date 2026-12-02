@@ -9,6 +9,7 @@ import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Queue;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLEngineResult.HandshakeStatus;
@@ -23,16 +24,16 @@ public final class TlsPipe {
     private static final ByteBuffer NOTHING = ByteBuffer.allocate(0);
 
     private final SSLEngine engine;
-    private final Sink sink;
+    private final WriteSink sink;
     private final ByteBufAllocator allocator;
     private final int packetSize;
     private final ByteBuffer netIn;
     private ByteBuffer appBuffer;
-    private final ArrayDeque<ByteBuf> outQueue = new ArrayDeque<>(2);
+    private final Queue<ByteBuf> outQueue = new ArrayDeque<>(2);
 
     private @Nullable ByteBuf dataOut;
     private @Nullable ByteBuf controlOut;
-    private final ArrayDeque<byte[]> readyPlain = new ArrayDeque<>();
+    private final Queue<byte[]> readyPlain = new ArrayDeque<>();
     private final boolean requireAlpn;
     private boolean handshakeDone;
     private boolean peerEndedState;
@@ -40,11 +41,11 @@ public final class TlsPipe {
 
     /// Writes encrypted bytes to the transport.
     @FunctionalInterface
-    public interface Sink {
+    public interface WriteSink {
         int write(ByteBuffer bytes) throws IOException;
     }
 
-    public TlsPipe(final SSLEngine engine, final TlsSizes sizes, final ByteBufAllocator allocator, final Sink sink)
+    public TlsPipe(final SSLEngine engine, final TlsSizes sizes, final ByteBufAllocator allocator, final WriteSink sink)
             throws SSLException {
         this(engine, sizes, allocator, sink, true);
     }
@@ -63,7 +64,7 @@ public final class TlsPipe {
             final SSLEngine engine,
             final TlsSizes sizes,
             final ByteBufAllocator allocator,
-            final Sink sink,
+            final WriteSink sink,
             final boolean requireAlpn)
             throws SSLException {
         this.requireAlpn = requireAlpn;

@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
-import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
+import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
@@ -35,21 +35,21 @@ class ReservedStatusTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void respondRejectsReservedStatusImmediatelyAndKeepsTheRequestAnswerable(final RigKind kind) {
-        final Rig rig = closeables.track(kind.open());
-        final List<App.In> served = new CopyOnWriteArrayList<>();
-        final AtomicReference<App.Conn> accepted = new AtomicReference<>();
-        final App.Server server = rig.server(new Rig.ServerSetup().factory(connection -> {
+        final AppRig rig = closeables.track(kind.open());
+        final List<AppTypes.Inbound> served = new CopyOnWriteArrayList<>();
+        final AtomicReference<AppTypes.Connection> accepted = new AtomicReference<>();
+        final AppTypes.Server server = rig.server(new AppRig.ServerSetup().factory(connection -> {
             accepted.set(connection);
-            return new App.Prepared(served::add, () -> {});
+            return new AppTypes.Prepared(served::add, () -> {});
         }));
-        final App.Lsn listener = Rig.get(server.listen());
+        final AppTypes.Listener listener = AppRig.get(server.listen());
         closeables.track(listener::close);
-        final App.Conn client = Rig.get(rig.client().connect(listener.address()));
+        final AppTypes.Connection client = AppRig.get(rig.client().connect(listener.address()));
         closeables.track(client::abort);
         awaitTrue(() -> accepted.get() != null);
         client.request(Request.of(TYPE, new byte[] {1}), RequestOptions.noDeadline());
         awaitTrue(() -> served.size() == 1);
-        final App.In request = served.get(0);
+        final AppTypes.Inbound request = served.get(0);
 
         assertSoftly(softly -> {
             for (final int status : new int[] {17, 255, 256, -1}) {

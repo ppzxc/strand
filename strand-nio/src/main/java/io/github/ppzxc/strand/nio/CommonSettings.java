@@ -41,20 +41,8 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 abstract class CommonSettings<B extends CommonSettings<B>> {
 
-    @SuppressWarnings("PMD.LongVariable")
-    @PolicyException(
-            rule = "PMD.LongVariable",
-            reason = "This constant names the default write-queue limit and its byte unit.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static final long QUEUE_DEFAULT = WriteQueueLimit.DEFAULT_LIMIT;
 
-    @SuppressWarnings("PMD.LongVariable")
-    @PolicyException(
-            rule = "PMD.LongVariable",
-            reason = "This constant names the default close-finish deadline and its purpose.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static final Duration FINISH_DEFAULT = Duration.ofSeconds(5);
 
     private @Nullable Executor executorValue;
@@ -162,7 +150,7 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
 
     abstract void collectMissing(List<String> missing);
 
-    final Common validate() {
+    private List<String> missingSettings() {
         final List<String> missing = new ArrayList<>();
         if (executorValue == null) {
             missing.add("executor");
@@ -183,6 +171,11 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
             missing.add("security");
         }
         collectMissing(missing);
+        return missing;
+    }
+
+    final Common validate() {
+        final List<String> missing = missingSettings();
         if (!missing.isEmpty()) {
             throw new IllegalStateException("필수 설정이 없다: " + missing);
         }

@@ -42,7 +42,8 @@ class AuthIntegrationTest {
     @DisplayName("클라이언트의 요청은 AUTH(ACK)를 받은 뒤에야 서버에 도달한다 (규격 3.3)")
     void clientRequestReachesTheServerOnlyAfterAuthAck(final Transport transport) throws IOException {
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            final CompletableFuture<Peer> connecting = Peer.connectLater(transport, listener.getLocalPort(), null);
+            final CompletableFuture<WirePeer> connecting =
+                    WirePeer.connectLater(transport, listener.getLocalPort(), null);
             try (Socket raw = listener.accept();
                     DataInputStream input = new DataInputStream(raw.getInputStream());
                     OutputStream out = raw.getOutputStream()) {
@@ -63,7 +64,7 @@ class AuthIntegrationTest {
                 assertThat(connecting).isNotDone();
 
                 out.write(frame(AUTH, ACK, new byte[0]));
-                try (Peer client = Fixtures.await(connecting)) {
+                try (WirePeer client = Fixtures.await(connecting)) {
                     client.request(APPLICATION_TYPE, Fixtures.payload("hello"));
                     raw.setSoTimeout((int) Fixtures.TIMEOUT_MS);
                     final byte[] request = readFrame(input);
@@ -98,7 +99,7 @@ class AuthIntegrationTest {
             assertThat(server.pollPeer()).isNull();
 
             out.write(frame(AUTH, 0, anonymousAuthPayload()));
-            final Peer serverSide = server.awaitPeer();
+            final WirePeer serverSide = server.awaitPeer();
             serverSide.request(APPLICATION_TYPE, Fixtures.payload("from-server"));
             raw.setSoTimeout((int) Fixtures.TIMEOUT_MS);
             final byte[] authAck = readFrame(input);
@@ -115,7 +116,7 @@ class AuthIntegrationTest {
     @DisplayName("ANONYMOUS로 수립한 연결에서 클라이언트가 AUTH 통과를 알게 되고 요청이 오간다 (규격 3.3.1)")
     void anonymousEstablishmentCompletesBetweenRealEndpoints(final Transport transport) {
         try (TcpServer server = TcpServer.start(transport, type -> Fixtures.STATUS_OK);
-                Peer client = Peer.connect(transport, server.port(), null)) {
+                WirePeer client = WirePeer.connect(transport, server.port(), null)) {
             assertThat(client.authenticated()).isEmpty();
 
             final RequestResult result = Fixtures.await(

@@ -130,8 +130,8 @@ class NettyStrandReservationTest {
     @Test
     void receivedRequestsBeyondTheOwnerLimitAreRefusedBeforeAnyHandlerStarts()
             throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture server =
-                closeables.track(new AppFixture.Spec().ownerIncoming(2, 1 << 20).plain());
+        final AppFixture server = closeables.track(
+                new AppFixture.LimitSpec().ownerIncoming(2, 1 << 20).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final AtomicInteger started = new AtomicInteger();
         final NettyStrandServer app = acceptingServer(server)
@@ -162,7 +162,7 @@ class NettyStrandReservationTest {
     void receivedBytesBeyondTheOwnerLimitAreRefusedAndTheCountReservationIsReturned()
             throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server =
-                closeables.track(new AppFixture.Spec().ownerIncoming(8, 4).plain());
+                closeables.track(new AppFixture.LimitSpec().ownerIncoming(8, 4).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final NettyStrandServer app = acceptingServer(server)
                 .handler(request -> request.respond(Status.OK, new byte[0]))
@@ -192,7 +192,7 @@ class NettyStrandReservationTest {
     void handlerTaskSlotsAreReservedBeforeTheHandlerStartsAndReturnedWhenItReturns()
             throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server =
-                closeables.track(new AppFixture.Spec().ownerHandlerTasks(1).plain());
+                closeables.track(new AppFixture.LimitSpec().ownerHandlerTasks(1).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final AtomicInteger started = new AtomicInteger();
@@ -256,8 +256,8 @@ class NettyStrandReservationTest {
     @Test
     void outgoingBytesBeyondTheOwnerLimitFailLocallyAndReturnTheCountReservation()
             throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture fixture =
-                closeables.track(new AppFixture.Spec().ownerOutgoingBytes(10).plain());
+        final AppFixture fixture = closeables.track(
+                new AppFixture.LimitSpec().ownerOutgoingBytes(10).plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(r -> {}).build();
         final Listener listener = listen(server);
@@ -305,8 +305,8 @@ class NettyStrandReservationTest {
     @Test
     void aResponseWithoutEnoughReservationKeepsNeitherTheBodyNorTheRightToRespond()
             throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture server =
-                closeables.track(new AppFixture.Spec().ownerResponseBytes(4).plain());
+        final AppFixture server = closeables.track(
+                new AppFixture.LimitSpec().ownerResponseBytes(4).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
         final NettyStrandServer app =
@@ -405,7 +405,7 @@ class NettyStrandReservationTest {
     void observationsThatCannotBeRegisteredFailWithoutChangingTheRetainedResult()
             throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture fixture =
-                closeables.track(new AppFixture.Spec().observations(1, 64).plain());
+                closeables.track(new AppFixture.LimitSpec().observations(1, 64).plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(request -> {}).build();
         final Listener listener = listen(server);
@@ -576,8 +576,8 @@ class NettyStrandReservationTest {
     @Test
     void preparationTaskSlotsBoundBlockedAuthenticationsAndFactories()
             throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture server =
-                closeables.track(new AppFixture.Spec().preparationTasks(1, 1).plain());
+        final AppFixture server = closeables.track(
+                new AppFixture.LimitSpec().preparationTasks(1, 1).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
@@ -617,8 +617,8 @@ class NettyStrandReservationTest {
 
     @Test
     void factoryTaskSlotsBoundBlockedFactories() throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture server =
-                closeables.track(new AppFixture.Spec().preparationTasks(2, 1).plain());
+        final AppFixture server = closeables.track(
+                new AppFixture.LimitSpec().preparationTasks(2, 1).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
@@ -653,7 +653,7 @@ class NettyStrandReservationTest {
     void preparingConnectionSlotsAreCountedSeparatelyFromTotalConnections()
             throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server =
-                closeables.track(new AppFixture.Spec().preparing(1).plain());
+                closeables.track(new AppFixture.LimitSpec().preparing(1).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
@@ -698,7 +698,7 @@ class NettyStrandReservationTest {
     void requiredProgressSpaceIsReservedFromTheOwnerBudgetAndRefusesTheConnectionWhenItIsShort()
             throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server = closeables.track(
-                new AppFixture.Spec().ownerProgressConnections(1).plain());
+                new AppFixture.LimitSpec().ownerProgressConnections(1).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
         final NettyStrandServer app = acceptingServer(server)
@@ -740,7 +740,7 @@ class NettyStrandReservationTest {
     void theClientRefusesToStartAnAttemptWhenItsOwnConnectionSlotsAreUsed()
             throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture fixture =
-                closeables.track(new AppFixture.Spec().connections(1).plain());
+                closeables.track(new AppFixture.LimitSpec().connections(1).plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(request -> {}).build();
         final Listener listener = listen(server);

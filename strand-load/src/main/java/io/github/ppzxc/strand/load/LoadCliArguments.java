@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.load;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
@@ -10,12 +9,6 @@ final class LoadCliArguments {
 
     private LoadCliArguments() {}
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The copied command arguments are edited after the option location is found.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static List<String> withoutPort(final List<String> args) {
         final List<String> result = new ArrayList<>(args);
         final int index = result.indexOf("--port");
@@ -30,12 +23,6 @@ final class LoadCliArguments {
         return parsePort(portValue(args));
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The option location is initialized where this parser validates the port value.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static String portValue(final List<String> args) throws RunConfig.Invalid {
         final int index = args.indexOf("--port");
         if (index < 0) {

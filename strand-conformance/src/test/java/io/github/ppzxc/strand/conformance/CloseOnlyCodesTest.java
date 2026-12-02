@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -19,27 +20,37 @@ class CloseOnlyCodesTest {
         assertSoftly(softly -> {
             int seen = 0;
             for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-                for (final JsonElement step : entry.getValue().getAsJsonArray("steps")) {
-                    final JsonObject stepObject = step.getAsJsonObject();
-                    if (!Objects.equals(stepObject.get("kind").getAsString(), "advance")) {
-                        continue;
-                    }
-                    for (final JsonElement f : stepObject.getAsJsonArray("send")) {
-                        final JsonObject frame = f.getAsJsonObject();
-                        if (Objects.equals(frame.get("type").getAsString(), "CLOSE")) {
-                            seen++;
-                            final String expected = declaresAuthTimeout(entry.getValue())
-                                    ? "UNAUTHENTICATED"
-                                    : declaresCredentialExpiry(entry.getValue()) ? "NO_ERROR" : "UNRESPONSIVE";
-                            softly.assertThat(frame.get("error_code").getAsString())
-                                    .as(entry.getKey())
-                                    .isEqualTo(expected);
-                        }
-                    }
-                }
+                seen += checkAdvanceCloses(softly, entry.getKey(), entry.getValue());
             }
             softly.assertThat(seen).isGreaterThanOrEqualTo(6);
         });
+    }
+
+    private static int checkAdvanceCloses(final SoftAssertions softly, final String key, final JsonObject vector) {
+        int seen = 0;
+        for (final JsonElement step : vector.getAsJsonArray("steps")) {
+            final JsonObject stepObject = step.getAsJsonObject();
+            if (!Objects.equals(stepObject.get("kind").getAsString(), "advance")) {
+                continue;
+            }
+            for (final JsonElement item : stepObject.getAsJsonArray("send")) {
+                final JsonObject frame = item.getAsJsonObject();
+                if (Objects.equals(frame.get("type").getAsString(), "CLOSE")) {
+                    seen++;
+                    final String expected = expectedCloseCode(vector);
+                    softly.assertThat(frame.get("error_code").getAsString())
+                            .as(key)
+                            .isEqualTo(expected);
+                }
+            }
+        }
+        return seen;
+    }
+
+    private static String expectedCloseCode(final JsonObject vector) {
+        return declaresAuthTimeout(vector)
+                ? "UNAUTHENTICATED"
+                : declaresCredentialExpiry(vector) ? "NO_ERROR" : "UNRESPONSIVE";
     }
 
     private static boolean declaresAuthTimeout(final JsonObject vector) {

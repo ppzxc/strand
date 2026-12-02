@@ -83,16 +83,18 @@ final class ResourceProbe {
             return null;
         });
         final Iterator<EventExecutor> executors = group.iterator();
+        boolean found = false;
         while (executors.hasNext()) {
             if (hasScheduledTasks(executors.next(), method)) {
-                return true;
+                found = true;
+                break;
             }
         }
-        return false;
+        return found;
     }
 
     private static boolean hasScheduledTasks(final EventExecutor executor, final Method method)
             throws InterruptedException, ExecutionException, TimeoutException {
-        return executor.submit(() -> (Boolean) method.invoke(executor)).get(Rig.WAIT_SECONDS, TimeUnit.SECONDS);
+        return executor.submit(() -> (Boolean) method.invoke(executor)).get(AppRig.WAIT_SECONDS, TimeUnit.SECONDS);
     }
 }

@@ -34,12 +34,12 @@ final class RigKind {
         return tlsEnabled;
     }
 
-    Rig open(final Spec spec) {
+    AppRig open(final LimitSpec spec) {
         return usesNetty ? new NettyRig(tlsEnabled, spec) : new NioRig(tlsEnabled, spec);
     }
 
-    Rig open() {
-        return open(new Spec());
+    AppRig open() {
+        return open(new LimitSpec());
     }
 
     @Override

@@ -40,13 +40,6 @@ final class LoadProcessRunner {
         this.keystorePath = keystorePath;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; this method keeps each value initialized beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     Result runOnce(final double rate, final RunConfig.LoadModelMode loadModelMode)
             throws RunFailed, IOException, InterruptedException {
         serverSeries.clear();
@@ -95,13 +88,7 @@ final class LoadProcessRunner {
         long nextSoakSample;
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; this method keeps each value initialized beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.LawOfDemeter"})
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason =

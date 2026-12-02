@@ -32,7 +32,7 @@ class EndpointStreamSplitTest {
 
     private static final int EXHAUSTIVE_LIMIT = 2000;
 
-    private static final class Case {
+    private static final class SplitCase {
         final Supplier<Endpoint> endpoint;
 
         final byte[] stream;
@@ -43,7 +43,7 @@ class EndpointStreamSplitTest {
                 reason = "Each private fixture case owns its assembled stream, which the test only reads.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
-        Case(final Supplier<Endpoint> endpoint, final byte[] stream) {
+        SplitCase(final Supplier<Endpoint> endpoint, final byte[] stream) {
             this.endpoint = endpoint;
             this.stream = stream;
         }
@@ -67,14 +67,14 @@ class EndpointStreamSplitTest {
             reason = "The ordered cases map preserves stable split-test names in one test fixture.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    private static Map<String, Case> cases() {
+    private static Map<String, SplitCase> cases() {
         final EndpointConfig defaults = EndpointConfig.defaults();
         final EndpointConfig big = EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE);
         final byte[] established = establishing(defaults);
-        final Map<String, Case> cases = new LinkedHashMap<>();
+        final Map<String, SplitCase> cases = new LinkedHashMap<>();
         cases.put(
                 "valid-server",
-                new Case(
+                new SplitCase(
                         server(defaults),
                         join(
                                 established,
@@ -88,40 +88,40 @@ class EndpointStreamSplitTest {
                                 Frames.close(ErrorCode.NO_ERROR, 0))));
         cases.put(
                 "bad-length-then-request",
-                new Case(
+                new SplitCase(
                         server(defaults), join(established, Frames.request(REQUEST_TYPE, 1, filled(40, 3)), new byte[] {
                             0, 0, 0, 5, 0x01, 0x00, 0, 0, 0, 0
                         })));
 
         cases.put(
                 "bad-length-close",
-                new Case(
+                new SplitCase(
                         server(defaults), join(established, Frames.request(REQUEST_TYPE, 1, filled(10, 2)), new byte[] {
                             0, 0, 0, 5, 0x00, 0x03, 0, 0, 0, 0
                         })));
-        cases.put("oversized-length-request", new Case(server(defaults), join(established, new byte[] {
+        cases.put("oversized-length-request", new SplitCase(server(defaults), join(established, new byte[] {
             0, 0x20, 0, 0, 0x01, 0x00, 0, 0, 0, 0
         })));
-        cases.put("oversized-length-close", new Case(server(defaults), join(established, new byte[] {
+        cases.put("oversized-length-close", new SplitCase(server(defaults), join(established, new byte[] {
             0, 0x20, 0, 0, 0x00, 0x03, 0, 0, 0, 0
         })));
         final byte[] badPreface = Frames.preface();
         badPreface[3] = 0x00;
-        cases.put("bad-preface", new Case(server(defaults), join(badPreface, Frames.hello(defaults))));
+        cases.put("bad-preface", new SplitCase(server(defaults), join(badPreface, Frames.hello(defaults))));
         cases.put(
                 "first-frame-not-hello",
-                new Case(
+                new SplitCase(
                         server(defaults),
                         join(
                                 Frames.preface(),
                                 Frames.control(FrameType.PING, 0, new byte[8]),
                                 Frames.hello(defaults))));
-        cases.put("first-frame-tiny-length", new Case(server(defaults), join(Frames.preface(), new byte[] {
+        cases.put("first-frame-tiny-length", new SplitCase(server(defaults), join(Frames.preface(), new byte[] {
             0, 0, 0, 3, 0x00, 0x01, 0, 0
         })));
         cases.put(
                 "client-role",
-                new Case(
+                new SplitCase(
                         () -> Endpoint.client(defaults),
                         join(
                                 Frames.hello(defaults),
@@ -133,7 +133,7 @@ class EndpointStreamSplitTest {
 
         cases.put(
                 "big-frame-then-small",
-                new Case(
+                new SplitCase(
                         server(big),
                         join(
                                 establishing(big),
@@ -178,7 +178,7 @@ class EndpointStreamSplitTest {
         return out.toString();
     }
 
-    private static String receivedAs(final Case testCase, final List<Integer> sizes, final boolean overwriteEach) {
+    private static String receivedAs(final SplitCase testCase, final List<Integer> sizes, final boolean overwriteEach) {
         final Endpoint endpoint = testCase.endpoint.get();
         int offset = 0;
         for (final int size : sizes) {
@@ -192,7 +192,7 @@ class EndpointStreamSplitTest {
         return observe(endpoint);
     }
 
-    private static String receivedWhole(final Case testCase) {
+    private static String receivedWhole(final SplitCase testCase) {
         return receivedAs(testCase, Collections.singletonList(testCase.stream.length), false);
     }
 
@@ -222,23 +222,23 @@ class EndpointStreamSplitTest {
             for (int point = 1; point < length; point++) {
                 points.add(point);
             }
-            return points;
-        }
-        final int[] around = {1, 3, 4, 5, 6, 7, 8, 9, 19, 20, 21, 24, 65_536, 131_072, 131_073};
-        for (final int offset : new int[] {0, 40, 60}) {
-            for (final int k : around) {
-                final int point = offset + k;
-                if (point > 0 && point < length) {
-                    points.add(point);
+        } else {
+            final int[] around = {1, 3, 4, 5, 6, 7, 8, 9, 19, 20, 21, 24, 65_536, 131_072, 131_073};
+            for (final int offset : new int[] {0, 40, 60}) {
+                for (final int k : around) {
+                    final int point = offset + k;
+                    if (point > 0 && point < length) {
+                        points.add(point);
+                    }
                 }
             }
+            points.add(length / 2);
+            points.add(length - 1);
         }
-        points.add(length / 2);
-        points.add(length - 1);
         return points;
     }
 
-    private static void assertSplitInvariant(final Case testCase) {
+    private static void assertSplitInvariant(final SplitCase testCase) {
         final String whole = receivedWhole(testCase);
         final int length = testCase.stream.length;
         for (final int point : splitPoints(length)) {
@@ -265,7 +265,7 @@ class EndpointStreamSplitTest {
 
     @Test
     void everyCaseGivesSameResultWhereverItIsSplit() {
-        for (final Map.Entry<String, Case> entry : cases().entrySet()) {
+        for (final Map.Entry<String, SplitCase> entry : cases().entrySet()) {
             try {
                 assertSplitInvariant(entry.getValue());
             } catch (AssertionError e) {
@@ -277,7 +277,7 @@ class EndpointStreamSplitTest {
     @Test
     void casesReachTheirBranches() {
         final SoftAssertions softly = new SoftAssertions();
-        final Map<String, Case> cases = cases();
+        final Map<String, SplitCase> cases = cases();
         softly.assertThat(receivedWhole(cases.get("valid-server")))
                 .contains("event REQUEST_RECEIVED 1 ")
                 .contains("event REQUEST_RECEIVED 5 ");
@@ -303,7 +303,7 @@ class EndpointStreamSplitTest {
     @Test
     void wholeStreamResultMatchesGoldenMaster() {
         final List<String> actual = new ArrayList<>();
-        for (final Map.Entry<String, Case> entry : cases().entrySet()) {
+        for (final Map.Entry<String, SplitCase> entry : cases().entrySet()) {
             actual.add(entry.getKey() + " " + Golden.sha256(receivedWhole(entry.getValue())));
         }
         assertThat(actual).isEqualTo(Golden.lines(GOLDEN_RESOURCE, actual));

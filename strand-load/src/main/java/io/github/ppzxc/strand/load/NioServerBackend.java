@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.load;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.nio.AuthenticationResult;
@@ -25,24 +24,11 @@ import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason = "The standalone NIO load server runs its server through the supplied executor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class NioServerBackend implements ServerBackend {
     private final NioStrandServer server;
     private @Nullable Listener listener;
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     NioServerBackend(
             final RunConfig config, final ExecutorService executor, final PrintStream out, final PrintStream err)
             throws IOException, GeneralSecurityException {
@@ -92,13 +78,6 @@ final class NioServerBackend implements ServerBackend {
     }
 
     @Override
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public int listen() throws ExecutionException, InterruptedException, TimeoutException {
         final Listener opened = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
                 .toCompletableFuture()

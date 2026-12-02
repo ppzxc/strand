@@ -204,6 +204,12 @@ public final class NettyStrandServer {
             }
         }
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
     }
@@ -240,6 +246,13 @@ public final class NettyStrandServer {
                     common.writeQueueBytes,
                     common.nanoClock,
                     new ConnectionParams.PreparationObserver() {
+                        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                        @PolicyException(
+                                rule = "PMD.UncommentedEmptyMethodBody",
+                                reason =
+                                        "This callback intentionally has no effect; adding behavior would violate its contract.",
+                                approvedBy = "ppzxc (#512)",
+                                reviewBy = "2027-02-23")
                         @Override
                         public void ready(NettyStrandConnection connection) {}
 
@@ -248,6 +261,13 @@ public final class NettyStrandServer {
                             deliver(failure);
                         }
 
+                        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                        @PolicyException(
+                                rule = "PMD.UncommentedEmptyMethodBody",
+                                reason =
+                                        "This callback intentionally has no effect; adding behavior would violate its contract.",
+                                approvedBy = "ppzxc (#512)",
+                                reviewBy = "2027-02-23")
                         @Override
                         public void rejected(PreparationFailure failure) {}
                     },

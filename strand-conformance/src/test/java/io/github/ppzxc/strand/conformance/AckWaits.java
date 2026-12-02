@@ -41,7 +41,7 @@ final class AckWaits {
     static boolean startsAuthWait(final JsonObject vector) {
         final boolean server = isServerSide(vector);
         return anyStep(vector, step -> {
-            for (final Wait wait : startedBy(step, server)) {
+            for (final AckWait wait : startedBy(step, server)) {
                 if (wait.type == Protocol.TYPE_AUTH || wait.type == AUTH_REQUEST) {
                     return true;
                 }
@@ -106,7 +106,7 @@ final class AckWaits {
         final long ackLimit = Protocol.configLimit(setup, Protocol.ACK_TIMEOUT_MS);
         final long authLimit = Protocol.configLimit(setup, Protocol.AUTH_TIMEOUT_MS);
         final boolean server = isServerSide(vector);
-        final List<Wait> running = new ArrayList<>();
+        final List<AckWait> running = new ArrayList<>();
         final List<Sample> result = new ArrayList<>();
         InboundFrames stream = new InboundFrames();
         int index = -1;
@@ -114,21 +114,14 @@ final class AckWaits {
             index++;
             final JsonObject step = element.getAsJsonObject();
 
-            for (final Ack ack : acknowledgedBy(step, stream)) {
+            for (final Acknowledgement ack : acknowledgedBy(step, stream)) {
                 endOldestMatching(running, ack);
             }
             running.addAll(startedBy(step, server));
             if (StepKind.of(step).advancesTime()) {
                 final long stepMillis = step.get("ms").getAsLong();
-                for (final Wait wait : running) {
-                    wait.elapsed += stepMillis;
-                    final boolean authWait = wait.type == AUTH_REQUEST;
-                    result.add(new Sample(
-                            index,
-                            wait.elapsed,
-                            stepMillis,
-                            authWait ? authLimit : ackLimit,
-                            authWait ? "UNAUTHENTICATED" : "UNRESPONSIVE"));
+                for (final AckWait wait : running) {
+                    result.add(wait.advance(stepMillis, index, authLimit, ackLimit));
                 }
             }
             if (Steps.endsConnection(step)) {
@@ -140,24 +133,24 @@ final class AckWaits {
         return result;
     }
 
-    private static List<Ack> acknowledgedBy(final JsonObject step, final InboundFrames stream) {
-        final List<Ack> acks = new ArrayList<>();
+    private static List<Acknowledgement> acknowledgedBy(final JsonObject step, final InboundFrames stream) {
+        final List<Acknowledgement> acks = new ArrayList<>();
         for (final InboundFrames.Frame frame : InboundFrames.receivedBy(step, stream)) {
             final int type = frame.type;
             if (AuthGate.isAuthAck(frame)) {
-                acks.add(new Ack(Protocol.TYPE_AUTH, null));
+                acks.add(new Acknowledgement(Protocol.TYPE_AUTH, null));
             } else if (AuthGate.isAuthRequest(frame)) {
 
-                acks.add(new Ack(AUTH_REQUEST, null));
+                acks.add(new Acknowledgement(AUTH_REQUEST, null));
             } else if (frame.hasAckFlag() && (type == Protocol.TYPE_HELLO || type == Protocol.TYPE_PING)) {
-                acks.add(new Ack(type, frame.pingSizedPayload()));
+                acks.add(new Acknowledgement(type, frame.pingSizedPayload()));
             }
         }
         return acks;
     }
 
-    private static void endOldestMatching(final List<Wait> running, final Ack ack) {
-        for (final Iterator<Wait> it = running.iterator(); it.hasNext(); ) {
+    private static void endOldestMatching(final List<AckWait> running, final Acknowledgement ack) {
+        for (final Iterator<AckWait> it = running.iterator(); it.hasNext(); ) {
             if (ack.endsWait(it.next())) {
                 it.remove();
                 return;
@@ -165,8 +158,8 @@ final class AckWaits {
         }
     }
 
-    private static List<Wait> startedBy(final JsonObject step, final boolean server) {
-        final List<Wait> waits = new ArrayList<>();
+    private static List<AckWait> startedBy(final JsonObject step, final boolean server) {
+        final List<AckWait> waits = new ArrayList<>();
         for (final JsonElement frame : step.getAsJsonArray("send")) {
             final JsonObject sendFrame = frame.getAsJsonObject();
             final String type = VectorSchema.frameType(sendFrame);
@@ -175,16 +168,16 @@ final class AckWaits {
             }
             if (VectorSchema.hasFlag(sendFrame, "ACK")) {
                 if (server && Objects.equals(type, "HELLO")) {
-                    waits.add(new Wait(AUTH_REQUEST, null));
+                    waits.add(new AckWait(AUTH_REQUEST, null));
                 }
                 continue;
             }
             if (Objects.equals(type, "HELLO")) {
-                waits.add(new Wait(Protocol.TYPE_HELLO, null));
+                waits.add(new AckWait(Protocol.TYPE_HELLO, null));
             } else if (Objects.equals(type, "PING")) {
-                waits.add(new Wait(Protocol.TYPE_PING, pingPayload(step, sendFrame)));
+                waits.add(new AckWait(Protocol.TYPE_PING, pingPayload(step, sendFrame)));
             } else if (Objects.equals(type, "AUTH")) {
-                waits.add(new Wait(Protocol.TYPE_AUTH, null));
+                waits.add(new AckWait(Protocol.TYPE_AUTH, null));
             }
         }
         return waits;
@@ -215,27 +208,38 @@ final class AckWaits {
         }
     }
 
-    private static final class Wait {
+    private static final class AckWait {
         final int type;
         final @Nullable String payload;
         long elapsed;
 
-        Wait(final int type, final @Nullable String payload) {
+        AckWait(final int type, final @Nullable String payload) {
             this.type = type;
             this.payload = payload;
+        }
+
+        Sample advance(final long stepMillis, final int index, final long authLimit, final long ackLimit) {
+            elapsed += stepMillis;
+            final boolean authWait = type == AUTH_REQUEST;
+            return new Sample(
+                    index,
+                    elapsed,
+                    stepMillis,
+                    authWait ? authLimit : ackLimit,
+                    authWait ? "UNAUTHENTICATED" : "UNRESPONSIVE");
         }
     }
 
-    private static final class Ack {
+    private static final class Acknowledgement {
         final int type;
         final @Nullable String payload;
 
-        Ack(final int type, final @Nullable String payload) {
+        Acknowledgement(final int type, final @Nullable String payload) {
             this.type = type;
             this.payload = payload;
         }
 
-        boolean endsWait(final Wait wait) {
+        boolean endsWait(final AckWait wait) {
             return wait.type == type
                     && (type != Protocol.TYPE_PING
                             || wait.payload == null

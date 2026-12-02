@@ -10,47 +10,42 @@ Captured 2026-11-28 (Asia/Seoul) from the first full collection. TSVs preserve e
 
 Integrated collection head: `c849768c8c9059083d74714f6089ce45f5ae7021`. The root `./gradlew check --console=plain --no-parallel --rerun-tasks --no-build-cache` passed there: diagnostic findings were collected as warnings, and analysis/report generation had no failures or missing managed reports.
 
-## Latest available inventory — 2026-12-02
+## Latest full inventory — 2026-12-02
 
-A full `./gradlew deployTest --console=plain --no-parallel --rerun-tasks --no-build-cache` completed successfully on 2026-12-01 in 6m17s and refreshed 19 managed source-set reports plus all four Gradle/Maven consumers. That run found 3,190 PMD findings. Follow-up cleanup removed findings across modules. The latest available 21 reports contain 1,068 PMD findings; reports have mixed refresh dates, so a fresh full acceptance rerun remains required. The last complete SpotBugs and Error Prone collections had zero diagnostics. The four consumer warning baselines matched in the last full run.
+At integrated head `caeb574`, `./gradlew deployTest --console=plain --no-parallel --rerun-tasks --no-build-cache` passed in 9m29s. It refreshed 19 managed Java source-set reports and verified all four Gradle/Maven consumers. PMD reports contain 1,164 findings across 23 reports. SpotBugs reports contain 547 findings across 23 reports, with no analysis errors. A separate fresh compile capture collected Error Prone logs for all 19 managed source sets. It found one warning, `RemoveUnusedImports` in `strand-api` test. No report was missing or truncated.
 
 | Tool | Findings | Report coverage | State |
 |---|---:|---:|---|
-| PMD 7.29.0 | 1,068 | 21/21 available | Mixed report dates; warnings remain; full acceptance rerun pending |
-| SpotBugs 4.10.5 | 0 | 21/21 last collected | Final full refresh pending |
-| Error Prone 2.52.0 | 0 | 19/19 last captured | Final per-source log refresh pending |
+| PMD 7.29.0 | 1,164 | 23/23 | Warnings collected; #512 cleanup remains |
+| SpotBugs 4.10.5 | 547 | 23/23 | Warnings collected; #512 cleanup remains |
+| Error Prone 2.52.0 | 1 | 19/19 Gradle source sets | `RemoveUnusedImports` remains in API tests |
 
 ### PMD findings by module and source set
 
 | Module | Source set | Findings |
 |---|---|---:|
-| build-logic | main | 0 |
-| build-logic | test | 0 |
-| gradle-classpath | main | 0 |
-| gradle-modulepath | main | 0 |
-| strand-api | main | 0 |
-| strand-api | test | 0 |
+| build-logic | main / test | 0 / 0 |
+| Gradle classpath consumer | main | 0 |
+| Gradle modulepath consumer | main | 0 |
+| Maven classpath consumer | main | 0 |
+| Maven modulepath consumer | main | 0 |
+| strand-api | main / test | 1 / 6 |
 | strand-benchmark | jmh | 0 |
 | strand-conformance | test | 119 |
-| strand-core | main | 65 |
-| strand-core | test | 75 |
-| strand-core | testFixtures | 2 |
-| strand-examples | main | 0 |
-| strand-examples | test | 0 |
-| strand-integration-test | test | 167 |
-| strand-load | main | 46 |
-| strand-load | test | 4 |
-| strand-netty | main | 250 |
-| strand-netty | test | 188 |
-| strand-nio | main | 116 |
-| strand-nio | test | 0 |
-| strand-nio | testFixtures | 36 |
+| strand-core | main / test / testFixtures | 65 / 74 / 2 |
+| strand-examples | main / test | 0 / 0 |
+| strand-integration-test | test | 165 |
+| strand-load | main / test | 109 / 48 |
+| strand-netty | main / test | 242 / 188 |
+| strand-nio | main / test / testFixtures | 110 / 0 / 35 |
 
-Largest PMD groups: OnlyOneReturn 127, AvoidCatchingGenericException 117, TooManyMethods 116, LoosePackageCoupling 103, AvoidInstantiatingObjectsInLoops 77, CyclomaticComplexity 68, CognitiveComplexity 49, UnitTestContainsTooManyAsserts 49, LooseCoupling 48, AvoidDeeplyNestedIfStmts 40, ShortClassName 38, AvoidSynchronizedAtMethodLevel 38, NullAssignment 31, GodClass 29, AvoidSynchronizedStatement 27, CouplingBetweenObjects 24, ExcessiveImports 23, UncommentedEmptyMethodBody 20, NPathComplexity 10, AvoidFieldNameMatchingMethodName 9, UnitTestShouldIncludeAssert 9, NcssCount 7, ExcessiveParameterList 4, TooManyFields 2, UnnecessaryWarningSuppression 2, ShortVariable 1.
+Largest PMD groups are `UnnecessaryWarningSuppression` 165, `AvoidCatchingGenericException` 116, `TooManyMethods` 112, `OnlyOneReturn` 109, and `LoosePackageCoupling` 103. SpotBugs is led by `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` 254, `BC_UNCONFIRMED_CAST_OF_RETURN_VALUE` 36, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE` 36, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` 35, and `SIC_INNER_SHOULD_BE_STATIC_ANON` 33.
 
-`AtLeastOneConstructor` is active in `main` and excluded only from `test` and `testFixtures` through `pmd-java-test.xml`. `LocalVariableDeclarationShouldBeAtStartOfBlock` remains excluded globally; Error Prone `InitializeInline` remains selected. Javac still prints the approved JSpecify `unknown enum constant ElementType.MODULE` metadata warnings. Exact current PMD locations are in [the PMD TSV](issue-512-pmd-current.tsv).
+`AtLeastOneConstructor` is active in main and excluded only from test, testFixtures, and JMH where their implicit constructors are required. `LocalVariableDeclarationShouldBeAtStartOfBlock` remains excluded globally; Error Prone `InitializeInline` stays active. Javac still emits the approved JSpecify `unknown enum constant ElementType.MODULE` metadata warning. Exact locations are in [the PMD TSV](issue-512-pmd-current.tsv), [the SpotBugs TSV](issue-512-spotbugs-current.tsv), and [the Error Prone TSV](issue-512-error-prone-current.tsv).
 
 ### 2026-12-02 focused PMD cleanup
+
+The API cleanup removed obsolete `AtLeastOneConstructor` and `LocalVariableDeclarationShouldBeAtStartOfBlock` suppressions and their policy exceptions. The API exception test now throws the constructed exception while checking its resource snapshot, clearing its SpotBugs finding. API tests, PMD and SpotBugs report checks, `checkPolicyExceptions`, and Spotless passed. API now has zero PMD, SpotBugs, and Error Prone findings. The current source-set TSVs contain 1,157 PMD and 546 SpotBugs findings across the latest reports; other source sets retain the successful full `deployTest` capture above.
 
 Made 18 branch-assigned locals `final` in core and conformance code. The full core and conformance test suites, both refreshed PMD reports, `checkPolicyExceptions`, and Spotless passed. Core main fell from 90 to 79 findings; conformance test fell from 136 to 129. The 21 available reports then contained 1,103 findings and zero XML parse errors.
 
@@ -690,3 +685,135 @@ Removed the remaining `AtLeastOneConstructor` suppressions and policy entries fr
 ### 2026-12-01 Netty assertion cleanup
 
 Cleared all 192 `UnitTestContainsTooManyAsserts` findings from the Netty test report. Reworked tests to collect related AssertJ checks while retaining their existing cases; converted asynchronous callback checks to capture values and assert on the test thread. Targeted Netty tests, formatting checks, and `verifyPmdReports` passed. The refreshed Netty reports contain 487 main and 772 test findings; repository total is 3,564.
+
+### 2026-12-02 unused suppression cleanup
+
+Removed 158 ineffective PMD suppression annotations from 37 Java files and 148 policy exceptions they had made stale. API PMD and load PMD are now zero; `UnnecessaryWarningSuppression` is zero repository-wide. The refreshed PMD report inventory has 998 findings across 21 reports. `checkPolicyExceptions`, `verifyPmdReports`, and `spotlessCheck` passed; Error Prone and SpotBugs inventories remain 0 and 546 respectively from their latest complete runs. Remaining #512 warnings still block forced enforcement.
+
+### 2026-12-02 PMD name cleanup
+
+Renamed colliding private fields and the test-only step-name constant, then renamed one short local to `identifier`. Conformance, core, integration, and Netty tests passed; affected PMD and Spotless checks passed. PMD is now 993 findings across 21 reports; `AvoidFieldNameMatchingMethodName` and `ShortVariable` are zero. The current PMD TSV was refreshed from every report.
+
+### 2026-12-02 full SpotBugs refresh
+
+Forced every SpotBugs source-set task and report verifier available in the main build. All 17 nonempty module source sets have zero findings, analysis errors, and missing classes. Existing build-logic and consumer reports also show zero, but were not regenerated in this pass; `deployTest` remains the final freshness gate. Replaced the stale SpotBugs TSV with the empty finding ledger. The previously recorded 546 findings were stale after intervening cleanup.
+
+### 2026-12-02 intentional empty callbacks
+
+Kept 20 framework and observer callbacks empty and recorded method-scoped `UncommentedEmptyMethodBody` policy exceptions. This preserves no-op semantics without adding comments forbidden by the package-private policy. Full Netty and integration-test suites passed, as did Netty/integration PMD, Spotless, and `checkPolicyExceptions`. The rule is now zero in all refreshed reports; current PMD locations were regenerated.
+
+
+### 2026-12-02 integration assertion cleanup
+
+Grouped related checks in TCP close-race, transport-failure, TLS-boundary, core TCP/TLS delivery, Netty socket-write, and withdrawal-race tests. Preserved early socket-write failure and the existing allowance for multiple withdrawal events. Reworked the withdrawal helper to report invalid outcomes for one final grouped assertion. Added two method-scoped `PMD.CloseResource` exceptions because each test borrows its channel EventLoop and shuts down the owning group in `finally`. Focused integration tests, integration PMD, `checkPolicyExceptions`, and Spotless passed. Refreshed PMD inventory: 928 findings across 21 reports.
+
+
+### 2026-12-02 integration status-test cleanup
+
+Grouped the final checks in `CompletionBoundaryTest`, the idle-ping failure test, and the one-byte transport-reassembly test. Reused the existing bounded `awaitTrue` helper for handler entry. The focused tests, integration PMD, and Spotless passed. Refreshed PMD inventory: 924 findings across 21 reports.
+
+
+### 2026-12-02 Netty boundary and credential-close assertions
+
+Grouped the related checks in five outbound-buffer boundary tests and six credential-close tests. Kept the backpressure precondition before the blocking socket read, retained shutdown and buffer-release checks, and preserved each connection notice before follow-up actions. The focused suites, integration PMD, and Spotless passed. Refreshed PMD inventory: 913 findings across 21 reports.
+
+
+### 2026-12-02 executor-stall assertions
+
+Captured the result and observation states before grouping checks in the two executor-stall tests. Kept identity checks with AssertJ `isSameAs` and left cancellation, abort, and executor-release order intact. The focused test suite, integration PMD, and Spotless passed. Refreshed PMD inventory: 911 findings across 21 reports.
+
+
+### 2026-12-02 resource-release assertions
+
+Grouped socket-close, owner-shutdown, and TLS accounting checks in `ResourceReleaseTest`. Captured resource results after their original completion boundaries; shutdown-thread and event-loop waits remain in place. Focused tests, integration PMD, and Spotless passed. The compile exposed an Error Prone `NegativeBoolean` warning, fixed by renaming the captured result to `socketsClear`; the rerun emitted no new checker warning. Refreshed PMD inventory: 909 findings across 21 reports.
+
+
+### 2026-12-02 TLS saturation assertions
+
+Kept saturation and pending-request guard failures before cancellation can change their state. Grouped response identity, cancellation outcome, observed certainty, and high-water limit checks after relay cleanup; resource high-water values remain observable after usage returns to zero. Baseline and updated focused tests, integration PMD, and Spotless passed. Refreshed PMD inventory: 908 findings across 21 reports.
+
+### 2026-12-02 saturation cross-flow naming cleanup
+
+Renamed four locals flagged by PMD in `SaturationCrossFlowTest`; test behavior is unchanged. The focused saturation tests, integration PMD, and Spotless passed. Refreshed all 21 PMD reports and the ledger: 905 findings remain. Error Prone and SpotBugs ledgers are unchanged.
+
+### 2026-12-02 preparation overlap test split
+Split preparation saturation/cancellation from shutdown deadline and prepared-resource claim into separate parameterized tests. Kept the wait guards, cancellation error type, resource accounting, disposal count, and shutdown-result identity checks. Both focused suites, integration PMD, and Spotless passed; the new helper adds no Error Prone diagnostics. `UnitTestContainsTooManyAsserts` is now zero across 21 current PMD reports. Refreshed the PMD ledger: 894 findings remain.
+
+
+### 2026-12-02 refreshed PMD inventory
+
+Split `PreparationOverlapTest` into focused preparation-cancellation and post-shutdown resource-claim tests. Both focused suites passed. `CoreWithdrawalRaceTest` now uses a short frame-count constant and explicit TLS version selection; its focused tests, PMD, and Spotless passed. Integration-test PMD is now 99 findings.
+
+Forced a fresh PMD run across all 21 reports with `./gradlew pmdMain pmdTest pmdTestFixtures pmdJmh --console=plain --no-parallel --rerun-tasks --no-build-cache`. The build passed with zero XML parse errors. Current inventory is 888 findings: conformance test 115; core main/test/testFixtures 64/63/2; integration test 99; Netty main/test 232/176; NIO main/testFixtures 108/29. All other reports are zero. Largest rule groups are `AvoidCatchingGenericException` 116, `TooManyMethods` 112, `OnlyOneReturn` 108, `LoosePackageCoupling` 103, and `AvoidInstantiatingObjectsInLoops` 65. Exact locations are in [the refreshed PMD TSV](issue-512-pmd-current.tsv).
+
+
+The remaining `LongVariable` finding was `pendingNotResponse` in `ResourceReleaseTest`. Replaced the temporary boolean with a guarded certainty assertion, avoiding a new Error Prone `NegativeBoolean` warning. The focused test, PMD, Error Prone compilation, and Spotless passed. Integration-test PMD is now 98; refreshed reports contain 887 PMD findings in total, with exact locations in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+
+Removed the two `OnlyOneReturn` findings in `EndpointTest` exception-probe helpers by recording the caught outcome and returning once. The complete `EndpointTest` suite, PMD, Error Prone compilation, policy-exception check, and Spotless passed. Core test PMD fell from 63 to 61; current reports contain 885 findings across 21 reports, with locations in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+
+Cleared the three remaining core-test `OnlyOneReturn` findings in `splitPoints`, `sentClose`, and `Golden.lines` without changing their generated split points, close detection, or golden-file update/read paths. The full core suite, PMD, Error Prone compilation, policy-exception check, and Spotless passed. Core test PMD is 58; current reports contain 882 findings across 21 reports. [The PMD TSV](issue-512-pmd-current.tsv) contains the refreshed exact locations.
+
+
+Extracted the identical required-field scan from Netty and NIO `CommonSettings.validate()` into `missingSettings()`. Both builder test classes, PMD, Error Prone compilation, policy-exception check, and Spotless passed. `NPathComplexity` is now zero in both `validate()` methods. Fresh Netty/NIO main reports have 231/106 findings; current PMD inventory is 879 across all 21 reports. Exact locations are in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+
+Split NIO vector preflight checks into setup, request, and cancel validation helpers while preserving diagnostic order and text. The full conformance suite, PMD, Error Prone compilation, policy-exception check, and Spotless passed. Conformance test PMD fell from 115 to 112. Current PMD inventory is 876 across 21 reports; exact locations are in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+
+Replaced repeated negative-sentinel ternaries in `AppFixture.Spec.build()` with one `defaultTo` helper. The full Netty suite, PMD, Error Prone compilation, policy-exception check, and Spotless passed. Netty test PMD fell from 176 to 175, and `NPathComplexity` is zero in this fixture. The NIO preflight refactor also cleared its request-helper NPath warning. Current PMD inventory is 873 across 21 reports; exact locations are in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+
+Moved vector cross-validation out of `VectorSchema` into `VectorCrossCheck`, keeping check order, error paths, and diagnostic text. The full conformance suite, PMD, Error Prone compilation, policy-exception check, and Spotless passed. Conformance test PMD fell from 110 to 107; the `VectorSchema.crossCheck` complexity findings cleared. Current PMD inventory is 870 across 21 reports; exact locations are in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+
+### 2026-12-02 integration disconnect-scenario extraction
+
+Split the multi-client abrupt-disconnect test into scenario phases while preserving all 16-client response, close-notice, request-count, and event-log assertions. The focused test, integration PMD, policy-exception check, and Spotless passed. The method's cognitive, cyclomatic, and NPath findings cleared without adding helper-class warnings. Integration-test PMD is now 95; the refreshed ledger contains 867 findings across 21 reports. Exact locations are in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+
+### 2026-12-02 integration single-return cleanup
+
+Changed `Transport.wire()` to assign by enum branch and return once. Changed `ResourceProbe.hasScheduledTasks()` to record the first match and return once. The full integration-test suite, PMD, policy-exception check, and Spotless passed. Integration-test PMD is now 93; the refreshed ledger contains 865 findings across 21 reports. Exact locations are in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+
+### 2026-12-02 integration OnlyOneReturn cleanup
+
+Removed the nine remaining integration-test `OnlyOneReturn` findings in `ProgressChannel`, the output drivers, and `TlsProbe`. Extracted socket-write phases to helpers and kept zero-write retry, byte-progress, and buffer-release behavior. The full integration-test suite, PMD, policy-exception check, and Spotless passed. Integration-test PMD is now 82; the refreshed ledger contains 854 findings across 21 reports. Exact locations are in [the current PMD TSV](issue-512-pmd-current.tsv).
+
+### 2026-12-02 collection interface cleanup
+
+Declared collection fields and locals by the interfaces their callers use while retaining the existing implementations, ordering, and concurrency behavior. The integration, conformance, core, and NIO test suites, focused PMD reports, policy-exception check, and Spotless passed. Integration-test PMD fell from 82 to 78, conformance test from 107 to 105, core main from 64 to 63, and NIO test fixtures from 29 to 28. The latest available reports contain 846 findings; other source-set reports have not been freshly rerun after these changes. The existing JSpecify metadata and PMD auxiliary-classpath warnings remain.
+
+Declared eight Netty queue fields by the `Queue` interface while retaining their `ArrayDeque` implementations and operation order. The full Netty and integration-test suites, Netty main PMD, policy-exception check, and Spotless passed. Netty main PMD fell from 231 to 223; the latest available reports contain 838 findings. A separate `IdentityHashMap` declaration remains concrete: declaring it as `Map` produced the Error Prone `IdentityHashMapUsage` warning, so that attempted change was reverted. The remaining reports still require a fresh complete run.
+
+Replaced the Throwable cycle detectors in Netty and NIO with sets backed by `IdentityHashMap`. Identity-based membership and cause traversal order remain the same. This clears the Netty `LooseCoupling` warning without triggering Error Prone `IdentityHashMapUsage`, and removes the corresponding NIO policy exception. Both handler-failure log tests, main PMD reports, policy-exception check, and Spotless passed. Netty main PMD is 222, NIO main remains 106, and the latest available reports contain 837 findings. Other source-set reports still require a fresh complete run.
+
+Changed the WebSocket test helpers' switch statements to assign each existing result before a single return. The full Netty test suite, test PMD, policy-exception check, and Spotless passed. Netty test PMD fell from 175 to 166; the latest available reports contain 828 findings. Other source-set reports still require a fresh complete run.
+
+Refactored `ControlledPassage` write and blocked-write wait paths to return once while preserving lock ownership, deferred writes, write limits, and the timeout result. The full NIO, conformance, and integration suites passed before extracting the limited-write helper. After extraction, the full conformance suite, `CloseRaceIntegrationTest`, fixture PMD, policy-exception check, and Spotless passed. NIO fixture PMD fell from 28 to 24 without adding a nesting warning. The latest available reports contain 824 findings; other source sets still require a fresh complete run.
+
+Changed the partial-write observation and passage-contract loops to return once, preserving the matching-frame and first-blocked-write exit points. Passage contract tests, the full conformance suite, fixture PMD, policy-exception check, and Spotless passed. NIO fixture PMD fell from 24 to 22. Renamed four private conformance helper types to describe their roles; the full conformance suite, test PMD, policy-exception check, and Spotless passed. Conformance PMD fell from 105 to 101. The latest available reports contain 818 findings; other source sets still require a fresh complete run.
+
+Renamed the integration transport interface, its connection and request adapters, and the sent-request helper to describe their roles. The full integration suite, test PMD, policy-exception check, and Spotless passed. Integration PMD fell from 78 to 71; the latest available reports contain 811 findings. Other source sets still require a fresh complete run.
+
+Separated buffered frame extraction from input setup and moved elapsed-time updates into the corresponding ACK-wait value. Existing partial-frame, preface, malformed-length, binary-message, and ACK deadline checks passed as part of the full conformance suite. Test PMD, policy-exception check, and Spotless passed; conformance PMD fell from 101 to 97. The latest available reports contain 807 findings. Other source sets still require a fresh complete run.
+
+Simplified outcome-status aggregation and consolidated the duplicate orphan-anchor reporting in `RequirementIndex`. The full conformance suite, test PMD, policy-exception check, and Spotless passed. Conformance PMD fell from 97 to 95; the latest available reports contain 805 findings. Other source sets still require a fresh complete run.
+
+Separated sent-frame description and per-vector server authentication-gate checks in `AuthVectorsTest`. The tests retain their ordering, minimum observed counts, and soft assertions. The full conformance suite, test PMD, policy-exception check, and Spotless passed. Conformance PMD fell from 95 to 92; the latest available reports contain 802 findings. Other source sets still require a fresh complete run.
+
+Separated per-vector close checks and extracted the per-step unsupported-feature scan. The close tests retain their frame ordering, exception cases, soft assertions, and minimum observed counts; the runner retains diagnostic order and deduplication. The full conformance suite, test PMD, policy-exception check, and Spotless passed. Conformance PMD fell from 92 to 88; the latest available reports contain 798 findings. Other source sets still require a fresh complete run.
+
+Extracted the expected close-code selection from the per-vector assertion, retaining its evaluation before the error-code assertion. The full conformance suite, test PMD, policy-exception check, and Spotless passed. Conformance PMD is 87; the latest available reports contain 797 findings. Other source sets still require a fresh complete run.
+
+Separated example frame, result, and close checks into per-step operations, and separated timeout-vector validation from the count of declared vectors. The assertions, diagnostics, and minimum counts remain in place. The full conformance suite, test PMD, policy-exception check, and Spotless passed. Conformance PMD fell from 87 to 84, with no remaining `CognitiveComplexity` findings in that report. The latest available reports contain 794 findings; other source sets still require a fresh complete run.
+
+Separated JSON object and array reading, server-auth and stream-number validation, request write-limit checks, shape checks, and hexadecimal digit checks into focused methods. The validation order, duplicate-key detection, and error messages remain unchanged. The full conformance suite, test PMD, policy-exception check, and Spotless passed. Conformance PMD fell from 84 to 79; the latest available reports contain 789 findings. Other source sets still require a fresh complete run.
+
+### 2026-12-02 short class name cleanup
+
+Renamed the 20 remaining `ShortClassName` types to role names of at least five characters. Integration types are now `AppTypes`, `AppTypes.Connection`, `AppTypes.Inbound`, `AppTypes.Listener`, `LimitSpec`, `AppRig`, and `WirePeer`. Core types are `Outbox.QueueNode`, `UnitSlicer.SliceSink`, `LivenessTimers.PendingWait`, and the stream-split test's `SplitCase`. Netty and NIO types are `EngineLoop`, `ConnectionParams.TlsSettings`, `TlsEngines.AlpnHooks`, `TlsPipe.WriteSink`, `AppFixture.LimitSpec`, `TlsPipeTest.CapturedWire`, and `InMemoryPassage.PassagePair`. The test CloseResource allowlist now names `WirePeer#passage()`. Qualified `@Nullable` type uses were updated with the class names. Behavior is unchanged.
+
+Core, Netty, NIO, and integration-test suites passed, along with their refreshed PMD reports, `checkPolicyExceptions`, and Spotless. Those reports have zero processing errors and zero `ShortClassName` findings. Counts are core 119 (main 60, test 57, testFixtures 2), integration test 57, Netty 382 (main 218, test 164), and NIO 125 (main 104, test 0, testFixtures 21). Conformance remains 79 from its latest report. The ledger contains 762 findings. The full `deployTest` gate, forced failure switch, review, and PR/CI confirmation remain outstanding.

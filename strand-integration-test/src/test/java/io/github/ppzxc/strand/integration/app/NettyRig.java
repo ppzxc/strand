@@ -45,13 +45,13 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-final class NettyRig extends Rig {
+final class NettyRig extends AppRig {
     final EventLoopGroup group = new NioEventLoopGroup(2);
     private final NettySecurity serverSecurity;
     private final NettySecurity clientSecurity;
     private final ResourceLimits limits;
 
-    NettyRig(final boolean tls, final Spec spec) {
+    NettyRig(final boolean tls, final LimitSpec spec) {
         super(spec);
         this.serverSecurity = tls ? NettySecurity.tls(TlsTestSupport.server()) : NettySecurity.externallySecured();
         this.clientSecurity = tls ? NettySecurity.tls(TlsTestSupport.client()) : NettySecurity.externallySecured();
@@ -83,10 +83,10 @@ final class NettyRig extends Rig {
         return result;
     }
 
-    private static final class Conn implements App.Conn {
+    private static final class ConnectionAdapter implements AppTypes.Connection {
         final NettyStrandConnection connection;
 
-        Conn(final NettyStrandConnection connection) {
+        ConnectionAdapter(final NettyStrandConnection connection) {
             this.connection = connection;
         }
 
@@ -141,10 +141,10 @@ final class NettyRig extends Rig {
         }
     }
 
-    private static final class In implements App.In {
+    private static final class RequestAdapter implements AppTypes.Inbound {
         final IncomingRequest request;
 
-        In(final IncomingRequest request) {
+        RequestAdapter(final IncomingRequest request) {
             this.request = request;
         }
 
@@ -169,24 +169,24 @@ final class NettyRig extends Rig {
         }
 
         @Override
-        public App.Conn connection() {
-            return new Conn(request.connection());
+        public AppTypes.Connection connection() {
+            return new ConnectionAdapter(request.connection());
         }
     }
 
-    private static RequestHandler handler(final App.Handler handler) {
-        return request -> handler.handle(new In(request));
+    private static RequestHandler handler(final AppTypes.Handler handler) {
+        return request -> handler.handle(new RequestAdapter(request));
     }
 
-    private static PreparedHandler prepared(final App.Prepared prepared) {
+    private static PreparedHandler prepared(final AppTypes.Prepared prepared) {
         return PreparedHandler.of(handler(prepared.handler), prepared::dispose);
     }
 
-    private static App.Prepared neutral(final PreparedHandler prepared) {
-        return new App.Prepared(
+    private static AppTypes.Prepared neutral(final PreparedHandler prepared) {
+        return new AppTypes.Prepared(
                 request -> {
                     try {
-                        prepared.handler().handle(((In) request).request);
+                        prepared.handler().handle(((RequestAdapter) request).request);
                     } catch (final InterruptedException failure) {
                         Thread.currentThread().interrupt();
                         throw failure;
@@ -205,7 +205,7 @@ final class NettyRig extends Rig {
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     @Override
-    App.Server server(final ServerSetup setup) {
+    AppTypes.Server server(final ServerSetup setup) {
         final NettyStrandServer.Builder builder = NettyStrandServer.builder()
                 .eventLoopGroup(group)
                 .executor(executor)
@@ -224,7 +224,8 @@ final class NettyRig extends Rig {
                                     : AuthenticationResult.accepted(principal);
                 });
         if (setup.handlerFactory != null) {
-            builder.handlerFactory(connection -> prepared(setup.handlerFactory.create(new Conn(connection))));
+            builder.handlerFactory(
+                    connection -> prepared(setup.handlerFactory.create(new ConnectionAdapter(connection))));
         } else {
             builder.handler(handler(setup.requestHandler));
         }
@@ -232,7 +233,7 @@ final class NettyRig extends Rig {
         return new ServerAdapter(server);
     }
 
-    private static final class ServerAdapter implements App.Server {
+    private static final class ServerAdapter implements AppTypes.Server {
         private final NettyStrandServer server;
 
         ServerAdapter(final NettyStrandServer server) {
@@ -240,8 +241,8 @@ final class NettyRig extends Rig {
         }
 
         @Override
-        public CompletableFuture<App.Lsn> listen() {
-            return completionOf(server.listen(anyLoopback())).thenApply(listener -> new Lsn(listener));
+        public CompletableFuture<AppTypes.Listener> listen() {
+            return completionOf(server.listen(anyLoopback())).thenApply(listener -> new ListenerAdapter(listener));
         }
 
         @Override
@@ -260,8 +261,8 @@ final class NettyRig extends Rig {
         }
 
         @Override
-        public List<App.Unreleased> unreleased() {
-            final List<App.Unreleased> list = new ArrayList<>();
+        public List<AppTypes.Unreleased> unreleased() {
+            final List<AppTypes.Unreleased> list = new ArrayList<>();
             for (final UnreleasedHandler item : server.unreleasedHandlers()) {
                 list.add(() -> {
                     final Optional<PreparedHandler> claimed = item.claim();
@@ -277,10 +278,10 @@ final class NettyRig extends Rig {
         }
     }
 
-    private static final class Lsn implements App.Lsn {
+    private static final class ListenerAdapter implements AppTypes.Listener {
         final Listener listener;
 
-        Lsn(final Listener listener) {
+        ListenerAdapter(final Listener listener) {
             this.listener = listener;
         }
 
@@ -309,7 +310,7 @@ final class NettyRig extends Rig {
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     @Override
-    App.Client client(final ClientSetup setup) {
+    AppTypes.Client client(final ClientSetup setup) {
         final NettyStrandClient.Builder clientBuilder = NettyStrandClient.builder()
                 .eventLoopGroup(group)
                 .executor(executor)
@@ -333,7 +334,7 @@ final class NettyRig extends Rig {
         return new ClientAdapter(client);
     }
 
-    private static final class ClientAdapter implements App.Client {
+    private static final class ClientAdapter implements AppTypes.Client {
         private final NettyStrandClient client;
 
         ClientAdapter(final NettyStrandClient client) {
@@ -341,14 +342,14 @@ final class NettyRig extends Rig {
         }
 
         @Override
-        public App.Attempt connectAttempt(final InetSocketAddress address) {
+        public AppTypes.Attempt connectAttempt(final InetSocketAddress address) {
             final NettyConnectAttempt attempt = client.connectAttempt(address);
             return new AttemptAdapter(attempt);
         }
 
         @Override
-        public CompletableFuture<App.Conn> connect(final InetSocketAddress address) {
-            return completionOf(client.connect(address)).thenApply(Conn::new);
+        public CompletableFuture<AppTypes.Connection> connect(final InetSocketAddress address) {
+            return completionOf(client.connect(address)).thenApply(ConnectionAdapter::new);
         }
 
         @Override
@@ -372,7 +373,7 @@ final class NettyRig extends Rig {
         }
     }
 
-    private static final class AttemptAdapter implements App.Attempt {
+    private static final class AttemptAdapter implements AppTypes.Attempt {
         private final NettyConnectAttempt attempt;
 
         AttemptAdapter(final NettyConnectAttempt attempt) {
@@ -380,8 +381,8 @@ final class NettyRig extends Rig {
         }
 
         @Override
-        public CompletableFuture<App.Conn> result() {
-            return completionOf(attempt.result()).thenApply(Conn::new);
+        public CompletableFuture<AppTypes.Connection> result() {
+            return completionOf(attempt.result()).thenApply(ConnectionAdapter::new);
         }
 
         @Override

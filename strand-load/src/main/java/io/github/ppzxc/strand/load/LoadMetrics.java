@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
 import java.util.concurrent.atomic.AtomicLong;
@@ -40,12 +39,6 @@ final class LoadMetrics {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The success predicate must be initialized before updating mutually exclusive response counters.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     boolean measurementResponse(
             final RequestResult result, final int expectedLength, final long completedAt, final long intended) {
         final boolean successful = result.certainty() == Certainty.RESPONSE

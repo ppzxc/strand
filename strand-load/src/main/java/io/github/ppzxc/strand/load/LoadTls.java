@@ -56,13 +56,6 @@ final class LoadTls {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "TLS parameters must be applied and the handshake completed before session details are read; keep each value at that protocol step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static JsonObject tlsDetails(final Socket connected) throws IOException {
         if (!(connected instanceof SSLSocket socket)) {
             throw new IOException("TLS socket factory returned a non-TLS socket");
@@ -80,13 +73,6 @@ final class LoadTls {
         return tls;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Path createKeystore(final Path dir) throws IOException, InterruptedException {
         final Path store = dir.resolve("load-ks.p12");
         final String keytool =
@@ -133,13 +119,6 @@ final class LoadTls {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static SSLContext serverContext(final Path store) throws IOException, GeneralSecurityException {
         final KeyStore keyStore = load(store);
         final KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
@@ -149,13 +128,6 @@ final class LoadTls {
         return context;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static SSLContext clientContext(final Path store) throws IOException, GeneralSecurityException {
         final TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         trust.init(load(store));
@@ -164,13 +136,6 @@ final class LoadTls {
         return context;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static KeyStore load(final Path store) throws IOException, GeneralSecurityException {
         final KeyStore keyStore = KeyStore.getInstance("PKCS12");
         try (InputStream input = Files.newInputStream(store)) {

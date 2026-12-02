@@ -2,6 +2,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Files
+import javax.xml.parsers.DocumentBuilderFactory
 
 class PmdWarningsTest {
   @Test
@@ -38,10 +39,16 @@ class PmdWarningsTest {
 
     fixture.run("pmdMain")
 
-    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
-    assertThat(report)
-      .doesNotContain("method=\"guardExit\"")
-      .contains("rule=\"OnlyOneReturn\"", "method=\"laterExit\"")
+    val report = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+      .newDocumentBuilder()
+      .parse(File(fixture.dir, "build/reports/pmd/main.xml"))
+    val violations = report.getElementsByTagNameNS("http://pmd.sourceforge.net/report/2.0.0", "violation")
+    val methods = (0 until violations.length)
+      .map { violations.item(it) }
+      .filter { it.attributes.getNamedItem("rule").nodeValue == "OnlyOneReturn" }
+      .map { it.attributes.getNamedItem("method").nodeValue }
+
+    assertThat(methods).containsExactly("laterExit")
   }
 
   @Test

@@ -37,8 +37,9 @@ class BidirectionalIntegrationTest {
     @DisplayName("서버와 클라이언트가 번갈아 요청을 내도 홀수·짝수 stream_id가 섞이지 않는다 (규격 4.2)")
     void bothSidesRequestWithoutMixingStreamNumbers(final Transport transport) throws InterruptedException {
         try (TcpServer server = TcpServer.start(transport, type -> type - APPLICATION_TYPE);
-                Peer client = Peer.connect(transport, server.port(), type -> type - APPLICATION_TYPE + CLIENT_OFFSET)) {
-            final Peer serverSide = server.awaitPeer();
+                WirePeer client =
+                        WirePeer.connect(transport, server.port(), type -> type - APPLICATION_TYPE + CLIENT_OFFSET)) {
+            final WirePeer serverSide = server.awaitPeer();
             final List<CompletableFuture<RequestResult>> fromClient = new ArrayList<>();
             final List<CompletableFuture<RequestResult>> fromServer = new ArrayList<>();
             for (int i = 0; i < REQUESTS_PER_SIDE; i++) {

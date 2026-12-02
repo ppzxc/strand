@@ -213,7 +213,8 @@ final class NettyEngineRig implements AutoCloseable {
             final ConnectionParams.Role role, final @Nullable RequestHandler handler, final Tuning tuning)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         this.role = role;
-        this.fixture = new AppFixture.Spec().perConnection(tuning.requestLimit).plain();
+        this.fixture =
+                new AppFixture.LimitSpec().perConnection(tuning.requestLimit).plain();
         this.loop = fixture.nextEventLoop();
         final EndpointConfig config = tuning.configure(EndpointConfig.defaults()
                 .knownTypes(Collections.singleton(TYPE))

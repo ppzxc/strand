@@ -22,13 +22,6 @@ import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason =
-                "This standalone load generator owns a sampler thread and pacing waits; the J2EE web-application restriction does not apply.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class LoadPacer {
     private static final int WARMUP = 0;
@@ -67,12 +60,6 @@ final class LoadPacer {
         this.control = control;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Measurement result and resource delta are initialized after the scheduler completes.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void run(final List<LoadClientSide.LoadConnection> connections, final @Nullable JsonObject negotiated)
             throws IOException, InterruptedException {
         latency.warm();
@@ -84,12 +71,6 @@ final class LoadPacer {
         LoadGenReport.write(config, metrics, latency, measurement, resources, negotiated, soakSamples, control);
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The soak sampler thread is created when the measurement window opens.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void markMeasureStart() throws IOException {
         resourceStart = ResourceSampler.sample();
         if (config.soak) {
@@ -118,12 +99,6 @@ final class LoadPacer {
         control.flush();
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The measured interval starts after warmup and ends after the configured wait.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private long runClosed(final List<LoadClientSide.LoadConnection> connections)
             throws IOException, InterruptedException {
         for (final LoadClientSide.LoadConnection connection : connections) {
@@ -147,12 +122,7 @@ final class LoadPacer {
         return measureNanos;
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Open-loop timestamps and lag checks advance inside the scheduling loop.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.LawOfDemeter"})
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason =
@@ -196,12 +166,6 @@ final class LoadPacer {
                 gaveUp ? MeasurementCompletion.GAVE_UP : MeasurementCompletion.COMPLETED);
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The clock value must be refreshed after each park or spin.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void awaitIntended(final long intended) {
         long now = System.nanoTime();
         while (now < intended) {
@@ -221,12 +185,6 @@ final class LoadPacer {
         phase.set(intended < warmupEnd ? WARMUP : MEASURE);
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The phase tag and completion guard are captured before the asynchronous callback.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void send(final LoadClientSide.LoadConnection connection, final long intended) {
         if (stopped.get()) {
             return;
@@ -265,12 +223,6 @@ final class LoadPacer {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The drain deadline starts when the measurement has completed.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void drain() throws InterruptedException {
         final long limit =
                 System.nanoTime() + Duration.ofSeconds(LoadSupport.WAIT_SECONDS).toNanos();

@@ -1,8 +1,8 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.Rig.TYPE;
-import static io.github.ppzxc.strand.integration.app.Rig.awaitTrue;
-import static org.assertj.core.api.Assertions.assertThat;
+import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
+import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Observation;
@@ -51,17 +51,17 @@ class ExecutorStallTest {
     }
 
     private static final class Stalled {
-        final Rig rig;
-        final App.Conn connection;
-        final List<App.In> served = new CopyOnWriteArrayList<>();
+        final AppRig rig;
+        final AppTypes.Connection connection;
+        final List<AppTypes.Inbound> served = new CopyOnWriteArrayList<>();
 
         Stalled(final TrackedResources closeables, final RigKind kind) {
             rig = kind.open();
             closeables.track(rig);
-            final App.Server server = rig.server(new Rig.ServerSetup().handler(served::add));
-            final App.Lsn listener = Rig.get(server.listen());
+            final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(served::add));
+            final AppTypes.Listener listener = AppRig.get(server.listen());
             closeables.track(listener::close);
-            connection = Rig.get(rig.client().connect(listener.address()));
+            connection = AppRig.get(rig.client().connect(listener.address()));
             closeables.track(connection::abort);
 
             final RequestHandle probe = connection.request(request("probe"), RequestOptions.noDeadline());
@@ -91,7 +91,7 @@ class ExecutorStallTest {
             reviewBy = "2027-02-23")
     void resultsStayReadableAndCancelAndAbortProgressWhileTheAppExecutorNeverRunsAnything(final RigKind kind) {
         final Stalled stalled = new Stalled(closeables, kind);
-        final App.Conn connection = stalled.connection;
+        final AppTypes.Connection connection = stalled.connection;
         final RequestHandle first = connection.request(request("first"), RequestOptions.noDeadline());
         final RequestHandle second = connection.request(request("second"), RequestOptions.noDeadline());
 
@@ -106,29 +106,43 @@ class ExecutorStallTest {
         awaitTrue(() -> first.result().isDone());
         final RequestResult cancelled = first.result().resultNow();
 
-        assertThat(cancelled.status()).isEqualTo(Status.CANCELLED);
+        final int cancelledStatus = cancelled.status();
         awaitTrue(observedElsewhere::get);
-        assertThat(observed).isFalse();
-        assertThat(stuck.isDone()).isFalse();
-
-        assertThat(second.result().isDone()).isFalse();
+        final boolean observerBlocked = !observed.get();
+        final boolean stuckIncomplete = !stuck.isDone();
+        final boolean secondPending = !second.result().isDone();
 
         connection.abort();
         awaitTrue(() -> connection.closed().isDone());
 
-        assertThat(second.result().isDone()).isTrue();
+        final boolean secondDone = second.result().isDone();
         final RequestResult disconnected = second.result().resultNow();
-        assertThat(disconnected.certainty()).isEqualTo(Certainty.UNKNOWN);
-        assertThat(first.result().resultNow()).isSameAs(cancelled);
-        assertThat(connection.closed().resultNow()).isNotNull();
+        final Certainty certainty = disconnected.certainty();
+        final RequestResult firstAtAbort = first.result().resultNow();
+        final boolean hasClosedResult = connection.closed().resultNow() != null;
 
         stalled.releaseAppExecutor();
         awaitTrue(observed::get);
         awaitTrue(stuck::isDone);
-        assertThat(stuck.failureNow()).isEmpty();
+        final boolean observerSucceeded = !stuck.failureNow().isPresent();
         awaitTrue(() -> connection.usage(Resource.OBSERVATIONS).current() == 0);
-        assertThat(first.result().resultNow()).isSameAs(cancelled);
-        assertThat(second.result().resultNow()).isSameAs(disconnected);
+        final long observationCount = connection.usage(Resource.OBSERVATIONS).current();
+        final RequestResult firstAtEnd = first.result().resultNow();
+        final RequestResult secondAtEnd = second.result().resultNow();
+        assertSoftly(softly -> {
+            softly.assertThat(cancelledStatus).isEqualTo(Status.CANCELLED);
+            softly.assertThat(observerBlocked).isTrue();
+            softly.assertThat(stuckIncomplete).isTrue();
+            softly.assertThat(secondPending).isTrue();
+            softly.assertThat(secondDone).isTrue();
+            softly.assertThat(certainty).isEqualTo(Certainty.UNKNOWN);
+            softly.assertThat(firstAtAbort).isSameAs(cancelled);
+            softly.assertThat(hasClosedResult).isTrue();
+            softly.assertThat(observerSucceeded).isTrue();
+            softly.assertThat(observationCount).isZero();
+            softly.assertThat(firstAtEnd).isSameAs(cancelled);
+            softly.assertThat(secondAtEnd).isSameAs(disconnected);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
@@ -143,33 +157,47 @@ class ExecutorStallTest {
     void nettyConversionsCompleteWithoutTheAppExecutorAndCancellingOneChangesNeitherTheOthersNorTheRequest(
             final RigKind kind) {
         final Stalled stalled = new Stalled(closeables, kind);
-        final App.Conn connection = stalled.connection;
+        final AppTypes.Connection connection = stalled.connection;
         final RequestHandle first = connection.request(request("first"), RequestOptions.noDeadline());
         final RequestHandle second = connection.request(request("second"), RequestOptions.noDeadline());
         final Future<RequestResult> cancelled = NettyResults.toFuture(first.result());
         final Future<RequestResult> firstConversion = NettyResults.toFuture(first.result());
         final Future<RequestResult> secondConversion = NettyResults.toFuture(second.result());
 
-        assertThat(cancelled.cancel(false)).isTrue();
-        assertThat(cancelled.isCancelled()).isTrue();
-        assertThat(firstConversion.isDone()).isFalse();
-        assertThat(first.result().isDone()).isFalse();
-        assertThat(secondConversion.isDone()).isFalse();
+        final boolean cancelAccepted = cancelled.cancel(false);
+        final boolean cancelledFlag = cancelled.isCancelled();
+        final boolean firstPending = !firstConversion.isDone();
+        final boolean requestPending = !first.result().isDone();
+        final boolean secondPending = !secondConversion.isDone();
 
         first.cancel();
-        final RequestResult converted = Rig.get(firstConversion, Rig.WAIT_SECONDS, TimeUnit.SECONDS);
-        assertThat(converted.status()).isEqualTo(Status.CANCELLED);
-        assertThat(converted).isSameAs(first.result().resultNow());
-        assertThat(cancelled.isCancelled()).isTrue();
-
-        assertThat(secondConversion.isDone()).isFalse();
-        assertThat(second.result().isDone()).isFalse();
+        final RequestResult converted = AppRig.get(firstConversion, AppRig.WAIT_SECONDS, TimeUnit.SECONDS);
+        final int convertedStatus = converted.status();
+        final RequestResult convertedResult = first.result().resultNow();
+        final boolean stillCancelled = cancelled.isCancelled();
+        final boolean stillPending = !secondConversion.isDone();
+        final boolean secondPendingReq = !second.result().isDone();
 
         connection.abort();
-        final RequestResult disconnected = Rig.get(secondConversion, Rig.WAIT_SECONDS, TimeUnit.SECONDS);
-        assertThat(disconnected.certainty()).isEqualTo(Certainty.UNKNOWN);
+        final RequestResult disconnected = AppRig.get(secondConversion, AppRig.WAIT_SECONDS, TimeUnit.SECONDS);
+        final Certainty certaintyAfter = disconnected.certainty();
         awaitTrue(() -> connection.closed().isDone());
-        assertThat(second.result().resultNow()).isSameAs(disconnected);
-        assertThat(cancelled.isCancelled()).isTrue();
+        final RequestResult secondResult = second.result().resultNow();
+        final boolean remainsCancelled = cancelled.isCancelled();
+        assertSoftly(softly -> {
+            softly.assertThat(cancelAccepted).isTrue();
+            softly.assertThat(cancelledFlag).isTrue();
+            softly.assertThat(firstPending).isTrue();
+            softly.assertThat(requestPending).isTrue();
+            softly.assertThat(secondPending).isTrue();
+            softly.assertThat(convertedStatus).isEqualTo(Status.CANCELLED);
+            softly.assertThat(convertedResult).isSameAs(converted);
+            softly.assertThat(stillCancelled).isTrue();
+            softly.assertThat(stillPending).isTrue();
+            softly.assertThat(secondPendingReq).isTrue();
+            softly.assertThat(certaintyAfter).isEqualTo(Certainty.UNKNOWN);
+            softly.assertThat(secondResult).isSameAs(disconnected);
+            softly.assertThat(remainsCancelled).isTrue();
+        });
     }
 }

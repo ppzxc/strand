@@ -413,7 +413,7 @@ class TlsPassageTest {
         void pendingCiphertextBlocksFurtherPlaintextConsumption()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
             final SoftAssertions softly = new SoftAssertions();
-            final InMemoryPassage.Pair pair = InMemoryPassage.streams();
+            final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
             final TlsSizes passageSizes = TlsSizes.of(TlsTestSupport.client());
             try (final InMemoryPassage clientTransport = pair.first();
                     final InMemoryPassage serverTransport = pair.second();

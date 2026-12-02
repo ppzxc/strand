@@ -18,6 +18,8 @@ class EndpointOutboxOrderTest {
     private static final int SCENARIOS = 400;
     private static final int OPERATIONS = 45;
     private static final int REQUEST_TYPE = 0x0100;
+    private static final int REQUEST_COUNT = 4;
+    private static final int PING_OPERATION = 4;
 
     private enum Variant {
         STREAM,
@@ -77,29 +79,90 @@ class EndpointOutboxOrderTest {
         return bytes;
     }
 
-    @SuppressFBWarnings(
-            value = "DMI_RANDOM_USED_ONLY_ONCE",
-            justification = "SpotBugs flags the seeded generator despite repeated draws in this golden model.")
-    @PolicyException(
-            rule = "DMI_RANDOM_USED_ONLY_ONCE",
-            reason =
-                    "The seeded generator feeds a committed golden trace; changing its draw sequence changes the model digests.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private static String scenario(final long seed) {
-        final Random random = new Random(seed);
-        final Variant variant = Variant.values()[(int) (seed % Variant.values().length)];
-        final Endpoint endpoint = established(variant);
+    private static Variant variantFor(final long seed) {
+        final int index = (int) (seed % Variant.values().length);
+        Variant variant = Variant.STREAM;
+        switch (index) {
+            case 1:
+                variant = Variant.SHORT_TIMERS;
+                break;
+            case 2:
+                variant = Variant.UNIT;
+                break;
+            default:
+                break;
+        }
+        return variant;
+    }
 
-        final int closeAtStep = random.nextInt(OPERATIONS * 2);
-        final StringBuilder trace = new StringBuilder();
-        final List<Long> tickets = new ArrayList<>();
-        long peerStream = 1;
-        for (int step = 0; step < OPERATIONS; step++) {
-            if (step == closeAtStep) {
-                endpoint.close(ErrorCode.NO_ERROR);
+    private static String scenario(final long seed) {
+        return new Scenario(seed).run();
+    }
+
+    private static final class Scenario {
+
+        private final Random random;
+        private final Variant variant;
+        private final Endpoint endpoint;
+        private final int closeAtStep;
+        private final List<Long> tickets = new ArrayList<>();
+        private long peerStream = 1;
+
+        @SuppressFBWarnings(
+                value = "DMI_RANDOM_USED_ONLY_ONCE",
+                justification = "SpotBugs flags the seeded generator despite repeated draws in this golden model.")
+        @PolicyException(
+                rule = "DMI_RANDOM_USED_ONLY_ONCE",
+                reason =
+                        "The seeded generator feeds a committed golden trace; changing its draw sequence changes the model digests.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        Scenario(final long seed) {
+            random = new Random(seed);
+            variant = variantFor(seed);
+            endpoint = established(variant);
+            closeAtStep = random.nextInt(OPERATIONS * 2);
+        }
+
+        @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
+        @PolicyException(
+                rule = "PMD.AvoidInstantiatingObjectsInLoops",
+                reason =
+                        "Each seeded PING operation needs a fresh payload with one random draw to preserve the golden trace.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        String run() {
+            final StringBuilder trace = new StringBuilder();
+            final byte[] zeroPingPayload = new byte[8];
+            for (int step = 0; step < OPERATIONS; step++) {
+                if (step == closeAtStep) {
+                    endpoint.close(ErrorCode.NO_ERROR);
+                }
+                final int choice = random.nextInt(12);
+                if (choice == PING_OPERATION) {
+                    endpoint.ping(new byte[] {1, 2, 3, 4, 5, 6, 7, (byte) random.nextInt(256)});
+                } else {
+                    operation(choice, trace, zeroPingPayload);
+                }
             }
-            switch (random.nextInt(12)) {
+            finish();
+            endpoint.ping(new byte[8]);
+            endpoint.request(REQUEST_TYPE, payload(random));
+            feed(variant, endpoint, Frames.control(FrameType.PING, 0, new byte[8]));
+            append(trace, endpoint);
+            return trace.toString();
+        }
+
+        private void operation(final int choice, final StringBuilder trace, final byte[] zeroPingPayload) {
+            if (choice < REQUEST_COUNT) {
+                requestOperation(choice);
+            } else {
+                peerOperation(choice, trace, zeroPingPayload);
+            }
+        }
+
+        private void requestOperation(final int choice) {
+            switch (choice) {
                 case 0:
                 case 1:
                     tickets.add(endpoint.request(REQUEST_TYPE, payload(random)));
@@ -107,14 +170,16 @@ class EndpointOutboxOrderTest {
                 case 2:
                     tickets.add(endpoint.request(REQUEST_TYPE, payload(random), 1 + random.nextInt(100)));
                     break;
-                case 3:
+                default:
                     if (!tickets.isEmpty()) {
                         endpoint.cancelRequest(tickets.get(random.nextInt(tickets.size())));
                     }
                     break;
-                case 4:
-                    endpoint.ping(new byte[] {1, 2, 3, 4, 5, 6, 7, (byte) random.nextInt(256)});
-                    break;
+            }
+        }
+
+        private void peerOperation(final int choice, final StringBuilder trace, final byte[] zeroPingPayload) {
+            switch (choice) {
                 case 5:
                     feed(variant, endpoint, Frames.request(REQUEST_TYPE, peerStream, payload(random)));
                     peerStream += 2;
@@ -129,7 +194,7 @@ class EndpointOutboxOrderTest {
                     Drive.advance(endpoint, random.nextInt(80));
                     break;
                 case 9:
-                    feed(variant, endpoint, Frames.control(FrameType.PING, 0, new byte[8]));
+                    feed(variant, endpoint, Frames.control(FrameType.PING, 0, zeroPingPayload));
                     break;
                 case 10:
                     append(trace, endpoint);
@@ -139,28 +204,25 @@ class EndpointOutboxOrderTest {
                     break;
             }
         }
-        switch (random.nextInt(5)) {
-            case 0:
-                endpoint.close(ErrorCode.NO_ERROR);
-                break;
-            case 1:
-                endpoint.close(ErrorCode.PROTOCOL_ERROR);
-                break;
-            case 2:
-                feed(variant, endpoint, Frames.close(ErrorCode.NO_ERROR, 0));
-                break;
-            case 3:
-                endpoint.disconnect();
-                break;
-            default:
-                break;
-        }
 
-        endpoint.ping(new byte[8]);
-        endpoint.request(REQUEST_TYPE, payload(random));
-        feed(variant, endpoint, Frames.control(FrameType.PING, 0, new byte[8]));
-        append(trace, endpoint);
-        return trace.toString();
+        private void finish() {
+            switch (random.nextInt(5)) {
+                case 0:
+                    endpoint.close(ErrorCode.NO_ERROR);
+                    break;
+                case 1:
+                    endpoint.close(ErrorCode.PROTOCOL_ERROR);
+                    break;
+                case 2:
+                    feed(variant, endpoint, Frames.close(ErrorCode.NO_ERROR, 0));
+                    break;
+                case 3:
+                    endpoint.disconnect();
+                    break;
+                default:
+                    break;
+            }
+        }
     }
 
     private static List<String> digests() {

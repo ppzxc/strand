@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelOutboundBuffer;
 import io.netty.channel.ChannelPromise;
-import java.nio.ByteBuffer;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -82,30 +82,39 @@ public final class ProgressChannel extends BoundaryChannel {
 
     @Override
     protected void doWrite(final ChannelOutboundBuffer outbound) throws Exception {
-        for (int attempts = 0; attempts < 16; attempts++) {
-            final Object current = outbound.current();
-            if (current == null) {
-                return;
-            }
-            if (!(current instanceof ByteBuf)) {
-                throw new IllegalArgumentException("only ByteBuf is supported");
-            }
+        boolean continueWriting = true;
+        for (int attempts = 0; attempts < 16 && continueWriting; attempts++) {
+            continueWriting = writeCurrent(outbound);
+        }
+        if (continueWriting) {
+            incompleteWrite(false);
+        }
+    }
+
+    private boolean writeCurrent(final ChannelOutboundBuffer outbound) throws IOException {
+        final Object current = outbound.current();
+        boolean continueWriting = current != null;
+        if (current instanceof ByteBuf) {
             final ByteBuf frame = (ByteBuf) current;
             if (withdrawn.remove(frame)) {
                 outbound.remove();
-                continue;
-            }
-            if (!frame.isReadable()) {
+            } else if (frame.isReadable()) {
+                continueWriting = writeFrame(outbound, frame);
+            } else {
                 outbound.remove();
-                continue;
             }
-            final ByteBuffer bytes = frame.nioBuffer();
-            final int count = javaChannel().write(bytes);
-            if (count == 0) {
-                zeroWriteCount++;
-                incompleteWrite(true);
-                return;
-            }
+        } else if (current != null) {
+            throw new IllegalArgumentException("only ByteBuf is supported");
+        }
+        return continueWriting;
+    }
+
+    private boolean writeFrame(final ChannelOutboundBuffer outbound, final ByteBuf frame) throws IOException {
+        final int count = javaChannel().write(frame.nioBuffer());
+        if (count == 0) {
+            zeroWriteCount++;
+            incompleteWrite(true);
+        } else {
             started.add(frame);
             progressCounts.add(count);
             referenceCounts.add(frame.refCnt());
@@ -115,7 +124,7 @@ public final class ProgressChannel extends BoundaryChannel {
                 started.remove(frame);
             }
         }
-        incompleteWrite(false);
+        return count != 0;
     }
 
     List<Integer> progress() {

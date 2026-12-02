@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.load;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -21,24 +20,10 @@ import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason =
-                "The standalone load client owns its NIO transport resources; the J2EE web-application restriction does not apply.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class LoadNioClientSide implements LoadClientSide.ClientSide {
     private final NioStrandClient client;
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     LoadNioClientSide(final RunConfig config, final ExecutorService executor, final @Nullable SSLContext tlsContext) {
         final NioSecurity security =
                 config.tls ? NioSecurity.tls(Objects.requireNonNull(tlsContext)) : NioSecurity.externallySecured();
@@ -60,13 +45,6 @@ final class LoadNioClientSide implements LoadClientSide.ClientSide {
     }
 
     @Override
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public LoadClientSide.LoadConnection connect(final InetSocketAddress address)
             throws ExecutionException, InterruptedException, TimeoutException {
         final NioStrandConnection connection = client.connectAttempt(address)

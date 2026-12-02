@@ -13,7 +13,7 @@
   <rule ref="category/java/codestyle.xml/OnlyOneReturn">
     <description>Require one method exit while allowing guard clauses at method start.</description>
     <properties>
-      <property name="allowGuardIfs" value="false"/>
+      <property name="allowGuardIfs" value="true"/>
     </properties>
   </rule>
   <rule ref="category/java/design.xml">

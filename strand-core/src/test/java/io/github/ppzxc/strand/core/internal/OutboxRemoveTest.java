@@ -15,7 +15,7 @@ class OutboxRemoveTest {
 
     @Test
     void aNodeWithoutAWaitCanBeRemoved() {
-        final Outbox.Node node = outbox.addControl(OutboundMessage.of(CONTROL_FRAME));
+        final Outbox.QueueNode node = outbox.addControl(OutboundMessage.of(CONTROL_FRAME));
 
         outbox.remove(node);
 
@@ -25,7 +25,7 @@ class OutboxRemoveTest {
     @Test
     void aNodeCarryingAWaitCannotBeRemoved() {
         final SoftAssertions softly = new SoftAssertions();
-        final Outbox.Node node = outbox.addControl(OutboundMessage.of(CONTROL_FRAME));
+        final Outbox.QueueNode node = outbox.addControl(OutboundMessage.of(CONTROL_FRAME));
         node.waitId = 1;
 
         softly.assertThatThrownBy(() -> outbox.remove(node)).isInstanceOf(IllegalStateException.class);

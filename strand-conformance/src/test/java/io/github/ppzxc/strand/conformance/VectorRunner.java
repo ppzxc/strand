@@ -296,32 +296,35 @@ final class VectorRunner {
             }
         }
         for (final JsonObject step : vector.steps()) {
-
-            addIfUnsupported(
-                    unsupported, !(step.has("write_limit_bytes") && isWebSocket(setup)), "request.write_limit_bytes");
-            final String kindName = step.get(StepKind.TAG).getAsString();
-            final StepKind kind = StepKind.named(kindName);
-            addIfUnsupported(unsupported, kind != null, "단계 " + kindName);
-            if (kind != null) {
-                for (final String unsupportedPart : kind.unsupportedParts(step)) {
-                    addIfUnsupported(unsupported, false, unsupportedPart);
-                }
-            }
-            for (final JsonElement element : step.getAsJsonArray("send")) {
-                final JsonObject frame = element.getAsJsonObject();
-                addIfUnsupported(unsupported, FrameKind.isSupported(frame), "프레임 " + frame.get("type"));
-                addIfUnsupported(unsupported, medium.carriesFrame(frame), "프레임 " + frame.get("type"));
-                addIfUnsupported(unsupported, FrameKind.hasSupportedFlags(frame), "프레임 flags");
-            }
-            for (final JsonElement event : step.getAsJsonArray("events")) {
-                addIfUnsupported(
-                        unsupported,
-                        EventKind.isSupported(
-                                event.getAsJsonObject().get("event").getAsString()),
-                        "이벤트 " + event);
-            }
+            collectUnsupportedStep(unsupported, step, setup, medium);
         }
         return Collections.unmodifiableList(new ArrayList<>(unsupported));
+    }
+
+    private static void collectUnsupportedStep(
+            final List<String> unsupported, final JsonObject step, final JsonObject setup, final Medium medium) {
+        addIfUnsupported(
+                unsupported, !(step.has("write_limit_bytes") && isWebSocket(setup)), "request.write_limit_bytes");
+        final String kindName = step.get(StepKind.TAG).getAsString();
+        final StepKind kind = StepKind.named(kindName);
+        addIfUnsupported(unsupported, kind != null, "단계 " + kindName);
+        if (kind != null) {
+            for (final String unsupportedPart : kind.unsupportedParts(step)) {
+                addIfUnsupported(unsupported, false, unsupportedPart);
+            }
+        }
+        for (final JsonElement element : step.getAsJsonArray("send")) {
+            final JsonObject frame = element.getAsJsonObject();
+            addIfUnsupported(unsupported, FrameKind.isSupported(frame), "프레임 " + frame.get("type"));
+            addIfUnsupported(unsupported, medium.carriesFrame(frame), "프레임 " + frame.get("type"));
+            addIfUnsupported(unsupported, FrameKind.hasSupportedFlags(frame), "프레임 flags");
+        }
+        for (final JsonElement event : step.getAsJsonArray("events")) {
+            addIfUnsupported(
+                    unsupported,
+                    EventKind.isSupported(event.getAsJsonObject().get("event").getAsString()),
+                    "이벤트 " + event);
+        }
     }
 
     private static void addIfUnsupported(final List<String> unsupported, final boolean supported, final String what) {

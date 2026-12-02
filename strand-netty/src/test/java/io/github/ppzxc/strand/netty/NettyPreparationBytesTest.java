@@ -95,8 +95,8 @@ class NettyPreparationBytesTest {
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture =
-                closeables.track(new AppFixture.Spec().preparationBytes(4, 4).plain());
+        final AppFixture fixture = closeables.track(
+                new AppFixture.LimitSpec().preparationBytes(4, 4).plain());
         final NettyStrandClient client = fixture.clientBuilder()
                 .credentials(Credentials.of(MECHANISM, "far-too-long-for-four-bytes".getBytes(StandardCharsets.UTF_8)))
                 .build();
@@ -124,8 +124,8 @@ class NettyPreparationBytesTest {
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture =
-                closeables.track(new AppFixture.Spec().preparationBytes(4, 4).plain());
+        final AppFixture fixture = closeables.track(
+                new AppFixture.LimitSpec().preparationBytes(4, 4).plain());
         final NettyStrandClient client = fixture.clientBuilder()
                 .resolver(host -> new InetAddress[] {InetAddress.getLoopbackAddress()})
                 .build();
@@ -168,6 +168,7 @@ class NettyPreparationBytesTest {
         awaitTrue(() -> client.resourceUsage(Resource.PREPARATION_BYTES).current() == 4 + 5 + secret.length);
         connection.abort();
         awaitTrue(() -> client.resourceUsage(Resource.PREPARATION_BYTES).current() == 0);
+        assertThat(client.resourceUsage(Resource.PREPARATION_BYTES).current()).isZero();
     }
 
     @Test
@@ -211,8 +212,8 @@ class NettyPreparationBytesTest {
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture server =
-                closeables.track(new AppFixture.Spec().preparationBytes(4, 4).plain());
+        final AppFixture server = closeables.track(
+                new AppFixture.LimitSpec().preparationBytes(4, 4).plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
         final AtomicInteger verified = new AtomicInteger();

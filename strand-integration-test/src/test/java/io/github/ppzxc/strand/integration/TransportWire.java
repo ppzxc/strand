@@ -18,9 +18,9 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-interface Wire {
+interface TransportWire {
 
-    Server startServer(Function<Conn, Handler> handlers);
+    Server startServer(Function<Connection, Handler> handlers);
 
     Client newClient(Handler handler, @Nullable Duration idlePingInterval);
 
@@ -40,7 +40,7 @@ interface Wire {
         void handle(Incoming request);
     }
 
-    interface Conn {
+    interface Connection {
         RequestHandle request(Request request);
 
         RequestHandle request(Request request, RequestOptions options);
@@ -65,7 +65,7 @@ interface Wire {
     }
 
     interface Client {
-        CompletableFuture<Conn> connect(InetSocketAddress address);
+        CompletableFuture<Connection> connect(InetSocketAddress address);
 
         CompletableFuture<@Nullable Void> shutdown();
     }

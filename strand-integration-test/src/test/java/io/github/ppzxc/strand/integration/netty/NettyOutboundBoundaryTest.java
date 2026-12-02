@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
@@ -17,6 +17,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -39,16 +40,21 @@ class NettyOutboundBoundaryTest {
                 channel.send(frame).sync();
                 final byte[] received = new byte[3];
                 new DataInputStream(peer.getInputStream()).readFully(received);
-                assertThat(received).containsExactly(1, 2, 3);
-                assertThat(channel.progress()).isEqualTo(Arrays.asList(3));
-                assertThat(channel.bufferReferenceCountsAtReport()).isEqualTo(Arrays.asList(1));
-                assertThat(frame.refCnt()).isZero();
+                final List<Integer> progress = channel.progress();
+                final List<Integer> reportedRefs = channel.bufferReferenceCountsAtReport();
+                final int frameRefs = frame.refCnt();
                 channel.eventLoop().submit(() -> channel.withdraw(frame)).sync();
-                assertThat(channel.eventLoop()
-                                .submit(channel::retainedCount)
-                                .sync()
-                                .getNow())
-                        .isZero();
+                final int retainedBuffers = channel.eventLoop()
+                        .submit(channel::retainedCount)
+                        .sync()
+                        .getNow();
+                assertSoftly(softly -> {
+                    softly.assertThat(received).containsExactly(1, 2, 3);
+                    softly.assertThat(progress).isEqualTo(Arrays.asList(3));
+                    softly.assertThat(reportedRefs).isEqualTo(Arrays.asList(1));
+                    softly.assertThat(frameRefs).isZero();
+                    softly.assertThat(retainedBuffers).isZero();
+                });
             } finally {
                 channel.close().sync();
             }
@@ -97,14 +103,20 @@ class NettyOutboundBoundaryTest {
                         })
                         .sync()
                         .getNow();
-                assertThat(fillerSize).isPositive();
+                if (fillerSize <= 0) {
+                    throw new AssertionError("Expected socket backpressure after a positive filler write");
+                }
                 final ChannelFuture sentinelWrite = channel.send(sentinel);
                 final byte[] actual = new byte[fillerSize];
                 new DataInputStream(peer.getInputStream()).readFully(actual);
-                assertThat(actual).containsOnly((byte) 0);
-                assertThat(peer.getInputStream().read()).isEqualTo(99);
+                final int sentinelByte = peer.getInputStream().read();
                 sentinelWrite.sync();
-                assertThat(withdrawn.refCnt()).isZero();
+                final int withdrawnRefs = withdrawn.refCnt();
+                assertSoftly(softly -> {
+                    softly.assertThat(actual).containsOnly((byte) 0);
+                    softly.assertThat(sentinelByte).isEqualTo(99);
+                    softly.assertThat(withdrawnRefs).isZero();
+                });
             } finally {
                 channel.close().sync();
             }
@@ -148,25 +160,27 @@ class NettyOutboundBoundaryTest {
                         .array();
                 final ByteBuf frame = Unpooled.directBuffer(payload.length).writeBytes(payload);
                 final ChannelFuture frameWrite = channel.send(frame);
-                assertThat(channel.eventLoop()
-                                .submit(channel::zeroWrites)
-                                .sync()
-                                .getNow())
-                        .isPositive();
-                assertThat(channel.eventLoop().submit(channel::progress).sync().getNow())
-                        .isNotEmpty();
+                final int zeroWrites =
+                        channel.eventLoop().submit(channel::zeroWrites).sync().getNow();
+                final List<Integer> progress =
+                        channel.eventLoop().submit(channel::progress).sync().getNow();
                 channel.eventLoop().submit(() -> channel.withdraw(frame)).sync();
                 final ChannelFuture resetWrite =
                         channel.send(Unpooled.directBuffer(reset.length).writeBytes(reset));
                 final byte[] actual = new byte[payload.length];
                 new DataInputStream(peer.getInputStream()).readFully(actual);
-                assertThat(actual).containsExactly(payload);
                 final byte[] actualReset = new byte[reset.length];
                 new DataInputStream(peer.getInputStream()).readFully(actualReset);
-                assertThat(actualReset).containsExactly(reset);
                 frameWrite.sync();
                 resetWrite.sync();
-                assertThat(frame.refCnt()).isZero();
+                final int frameReferences = frame.refCnt();
+                assertSoftly(softly -> {
+                    softly.assertThat(zeroWrites).isPositive();
+                    softly.assertThat(progress).isNotEmpty();
+                    softly.assertThat(actual).containsExactly(payload);
+                    softly.assertThat(actualReset).containsExactly(reset);
+                    softly.assertThat(frameReferences).isZero();
+                });
             } finally {
                 channel.close().sync();
             }
@@ -189,24 +203,30 @@ class NettyOutboundBoundaryTest {
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
-                assertThat(peer.isConnected()).isTrue();
+                if (!peer.isConnected()) {
+                    throw new AssertionError("The accepted peer socket must be connected before writes begin");
+                }
                 final ByteBuf pending = Unpooled.directBuffer(1024 * 1024).writeZero(1024 * 1024);
                 final ChannelFuture pendingWrite = channel.send(pending);
-                assertThat(channel.eventLoop()
-                                .submit(channel::zeroWrites)
-                                .sync()
-                                .getNow())
-                        .isPositive();
+                final int zeroWrites =
+                        channel.eventLoop().submit(channel::zeroWrites).sync().getNow();
                 channel.close().sync();
-                assertThat(pendingWrite.awaitUninterruptibly().isSuccess()).isFalse();
-                assertThat(pendingWrite.cause()).isNotNull();
+                final boolean writeSucceeded =
+                        pendingWrite.awaitUninterruptibly().isSuccess();
+                final boolean writeHasCause = pendingWrite.cause() != null;
                 channel.eventLoop().submit(() -> {}).sync();
-                assertThat(pending.refCnt()).isZero();
-                assertThat(channel.eventLoop()
-                                .submit(channel::retainedCount)
-                                .sync()
-                                .getNow())
-                        .isZero();
+                final int pendingReferences = pending.refCnt();
+                final int retainedBuffers = channel.eventLoop()
+                        .submit(channel::retainedCount)
+                        .sync()
+                        .getNow();
+                assertSoftly(softly -> {
+                    softly.assertThat(zeroWrites).isPositive();
+                    softly.assertThat(writeSucceeded).isFalse();
+                    softly.assertThat(writeHasCause).isTrue();
+                    softly.assertThat(pendingReferences).isZero();
+                    softly.assertThat(retainedBuffers).isZero();
+                });
             } finally {
                 channel.close().sync();
             }
@@ -227,13 +247,19 @@ class NettyOutboundBoundaryTest {
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
-                assertThat(peer.isConnected()).isTrue();
+                if (!peer.isConnected()) {
+                    throw new AssertionError("The accepted peer socket must be connected before writes begin");
+                }
                 channel.close().sync();
                 group.shutdownGracefully(0, 0, TimeUnit.SECONDS).sync();
                 final ByteBuf frame = Unpooled.directBuffer(1).writeByte(1);
                 final ChannelFuture result = channel.send(frame);
-                assertThat(result.awaitUninterruptibly().isSuccess()).isFalse();
-                assertThat(frame.refCnt()).isZero();
+                final boolean writeSucceeded = result.awaitUninterruptibly().isSuccess();
+                final int frameRefs = frame.refCnt();
+                assertSoftly(softly -> {
+                    softly.assertThat(writeSucceeded).isFalse();
+                    softly.assertThat(frameRefs).isZero();
+                });
             }
         } finally {
             group.shutdownGracefully(0, 0, TimeUnit.SECONDS).sync();

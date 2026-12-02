@@ -198,30 +198,37 @@ public final class ControlledPassage implements Passage {
     public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
         lock.lock();
         try {
+            final int count;
             if (writesDeferred) {
-
                 deferred.add(Arrays.copyOfRange(bytes, offset, offset + length));
                 written.append(bytes, offset, length);
-                return length;
+                count = length;
+            } else {
+                final int allowed = (int) Math.min(length, writeLimitBytes);
+                if (allowed < length) {
+                    blockedWriteCount++;
+                    changed.signalAll();
+                }
+                if (allowed == 0) {
+                    count = 0;
+                } else {
+                    count = writeAllowed(bytes, offset, allowed);
+                }
             }
-            final int allowed = (int) Math.min(length, writeLimitBytes);
-            if (allowed < length) {
-                blockedWriteCount++;
-                changed.signalAll();
-            }
-            if (allowed == 0) {
-                return 0;
-            }
-            final int count = delegate.writeBytes(bytes, offset, allowed);
-            if (writeLimitBytes != UNLIMITED) {
-                writeLimitBytes -= count;
-            }
-            written.append(bytes, offset, count);
             return count;
 
         } finally {
             lock.unlock();
         }
+    }
+
+    private int writeAllowed(final byte[] bytes, final int offset, final int allowed) throws IOException {
+        final int count = delegate.writeBytes(bytes, offset, allowed);
+        if (writeLimitBytes != UNLIMITED) {
+            writeLimitBytes -= count;
+        }
+        written.append(bytes, offset, count);
+        return count;
     }
 
     @Override
@@ -438,16 +445,15 @@ public final class ControlledPassage implements Passage {
         final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         lock.lock();
         try {
+            boolean reached = true;
             while (blockedWriteCount < atLeast) {
                 final long remainingMs = TimeUnit.NANOSECONDS.toMillis(limit - System.nanoTime());
-                if (remainingMs <= 0) {
-                    return false;
-                }
-                if (!changed.await(remainingMs, TimeUnit.MILLISECONDS)) {
-                    return false;
+                if (remainingMs <= 0 || !changed.await(remainingMs, TimeUnit.MILLISECONDS)) {
+                    reached = false;
+                    break;
                 }
             }
-            return true;
+            return reached;
 
         } finally {
             lock.unlock();

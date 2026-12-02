@@ -95,13 +95,7 @@ final class Orchestrator {
         }
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The soak result is assembled only after the measured child run completes; keeping each value beside its source preserves measurement and leak-snapshot order.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.LawOfDemeter"})
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason =
@@ -180,13 +174,6 @@ final class Orchestrator {
         emit(executeStall());
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; this method keeps each value initialized beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private JsonObject runAll() throws RunFailed, IOException, InterruptedException {
         double rate = config.ratePerSecond();
         @Nullable Double saturation = null;
@@ -224,12 +211,6 @@ final class Orchestrator {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "Output paths are derived only when a file output was configured.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void emit(final JsonObject result) throws IOException {
         final String json = GSON.toJson(result);
         if (this.config.output == null) {

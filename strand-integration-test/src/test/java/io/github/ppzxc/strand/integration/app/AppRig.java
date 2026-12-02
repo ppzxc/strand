@@ -21,26 +21,26 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-abstract class Rig implements AutoCloseable {
+abstract class AppRig implements AutoCloseable {
     static final int TYPE = 0x0100;
     static final long WAIT_SECONDS = 15;
 
-    final Spec spec;
+    final LimitSpec spec;
     final ExecutorService pool;
     final ToggleExecutor executor;
 
     static final class ServerSetup {
-        App.AuthCheck authCheck = mechanism -> "peer";
+        AppTypes.AuthCheck authCheck = mechanism -> "peer";
         OptionalLong lifetime = OptionalLong.empty();
 
-        App.@Nullable Factory handlerFactory;
+        AppTypes.@Nullable Factory handlerFactory;
 
-        App.Handler requestHandler = request -> {};
+        AppTypes.Handler requestHandler = request -> {};
         Duration grace = Duration.ofSeconds(1);
         Duration deadline = Duration.ofSeconds(5);
 
         @CanIgnoreReturnValue
-        ServerSetup auth(final App.AuthCheck value) {
+        ServerSetup auth(final AppTypes.AuthCheck value) {
             this.authCheck = value;
             return this;
         }
@@ -52,13 +52,13 @@ abstract class Rig implements AutoCloseable {
         }
 
         @CanIgnoreReturnValue
-        ServerSetup factory(final App.Factory value) {
+        ServerSetup factory(final AppTypes.Factory value) {
             this.handlerFactory = value;
             return this;
         }
 
         @CanIgnoreReturnValue
-        ServerSetup handler(final App.Handler value) {
+        ServerSetup handler(final AppTypes.Handler value) {
             this.requestHandler = value;
             return this;
         }
@@ -72,7 +72,7 @@ abstract class Rig implements AutoCloseable {
     }
 
     static final class ClientSetup {
-        App.Handler requestHandler = request -> {};
+        AppTypes.Handler requestHandler = request -> {};
         Duration grace = Duration.ofSeconds(1);
         Duration deadline = Duration.ofSeconds(5);
 
@@ -98,7 +98,7 @@ abstract class Rig implements AutoCloseable {
         }
 
         @CanIgnoreReturnValue
-        ClientSetup handler(final App.Handler value) {
+        ClientSetup handler(final AppTypes.Handler value) {
             this.requestHandler = value;
             return this;
         }
@@ -111,7 +111,7 @@ abstract class Rig implements AutoCloseable {
         }
     }
 
-    Rig(final Spec spec) {
+    AppRig(final LimitSpec spec) {
         this.spec = spec;
         final AtomicInteger count = new AtomicInteger();
         final ThreadFactory factory = task -> {
@@ -125,15 +125,15 @@ abstract class Rig implements AutoCloseable {
 
     abstract String name();
 
-    abstract App.Server server(ServerSetup setup);
+    abstract AppTypes.Server server(ServerSetup setup);
 
-    final App.Server server() {
+    final AppTypes.Server server() {
         return server(new ServerSetup());
     }
 
-    abstract App.Client client(ClientSetup setup);
+    abstract AppTypes.Client client(ClientSetup setup);
 
-    final App.Client client() {
+    final AppTypes.Client client() {
         return client(new ClientSetup());
     }
 
@@ -194,7 +194,7 @@ abstract class Rig implements AutoCloseable {
         }
     }
 
-    static long current(final App.Server server, final Resource resource) {
+    static long current(final AppTypes.Server server, final Resource resource) {
         return server.usage(resource).current();
     }
 

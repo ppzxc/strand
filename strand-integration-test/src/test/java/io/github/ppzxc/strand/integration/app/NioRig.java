@@ -42,12 +42,12 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-final class NioRig extends Rig {
+final class NioRig extends AppRig {
     private final NioSecurity serverSecurity;
     private final NioSecurity clientSecurity;
     private final ResourceLimits limits;
 
-    NioRig(final boolean tls, final Spec spec) {
+    NioRig(final boolean tls, final LimitSpec spec) {
         super(spec);
         this.serverSecurity = tls ? NioSecurity.tls(TlsTestSupport.server()) : NioSecurity.externallySecured();
         this.clientSecurity = tls ? NioSecurity.tls(TlsTestSupport.client()) : NioSecurity.externallySecured();
@@ -71,10 +71,10 @@ final class NioRig extends Rig {
         return stage.toCompletableFuture();
     }
 
-    private static final class Conn implements App.Conn {
+    private static final class ConnectionAdapter implements AppTypes.Connection {
         final NioStrandConnection connection;
 
-        Conn(final NioStrandConnection connection) {
+        ConnectionAdapter(final NioStrandConnection connection) {
             this.connection = connection;
         }
 
@@ -129,10 +129,10 @@ final class NioRig extends Rig {
         }
     }
 
-    private static final class In implements App.In {
+    private static final class RequestAdapter implements AppTypes.Inbound {
         final IncomingRequest request;
 
-        In(final IncomingRequest request) {
+        RequestAdapter(final IncomingRequest request) {
             this.request = request;
         }
 
@@ -157,24 +157,24 @@ final class NioRig extends Rig {
         }
 
         @Override
-        public App.Conn connection() {
-            return new Conn(request.connection());
+        public AppTypes.Connection connection() {
+            return new ConnectionAdapter(request.connection());
         }
     }
 
-    private static RequestHandler handler(final App.Handler handler) {
-        return request -> handler.handle(new In(request));
+    private static RequestHandler handler(final AppTypes.Handler handler) {
+        return request -> handler.handle(new RequestAdapter(request));
     }
 
-    private static PreparedHandler prepared(final App.Prepared prepared) {
+    private static PreparedHandler prepared(final AppTypes.Prepared prepared) {
         return PreparedHandler.of(handler(prepared.handler), prepared::dispose);
     }
 
-    private static App.Prepared neutral(final PreparedHandler prepared) {
-        return new App.Prepared(
+    private static AppTypes.Prepared neutral(final PreparedHandler prepared) {
+        return new AppTypes.Prepared(
                 request -> {
                     try {
-                        prepared.handler().handle(((In) request).request);
+                        prepared.handler().handle(((RequestAdapter) request).request);
                     } catch (final InterruptedException failure) {
                         Thread.currentThread().interrupt();
                         throw failure;
@@ -193,7 +193,7 @@ final class NioRig extends Rig {
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     @Override
-    App.Server server(final ServerSetup setup) {
+    AppTypes.Server server(final ServerSetup setup) {
         final NioStrandServer.Builder builder = NioStrandServer.builder()
                 .executor(executor)
                 .resourceLimits(limits)
@@ -211,7 +211,8 @@ final class NioRig extends Rig {
                                     : AuthenticationResult.accepted(principal);
                 });
         if (setup.handlerFactory != null) {
-            builder.handlerFactory(connection -> prepared(setup.handlerFactory.create(new Conn(connection))));
+            builder.handlerFactory(
+                    connection -> prepared(setup.handlerFactory.create(new ConnectionAdapter(connection))));
         } else {
             builder.handler(handler(setup.requestHandler));
         }
@@ -219,7 +220,7 @@ final class NioRig extends Rig {
         return new ServerAdapter(server);
     }
 
-    private static final class ServerAdapter implements App.Server {
+    private static final class ServerAdapter implements AppTypes.Server {
         private final NioStrandServer server;
 
         ServerAdapter(final NioStrandServer server) {
@@ -227,8 +228,8 @@ final class NioRig extends Rig {
         }
 
         @Override
-        public CompletableFuture<App.Lsn> listen() {
-            return completionOf(server.listen(anyLoopback())).thenApply(listener -> new Lsn(listener));
+        public CompletableFuture<AppTypes.Listener> listen() {
+            return completionOf(server.listen(anyLoopback())).thenApply(listener -> new ListenerAdapter(listener));
         }
 
         @Override
@@ -247,8 +248,8 @@ final class NioRig extends Rig {
         }
 
         @Override
-        public List<App.Unreleased> unreleased() {
-            final List<App.Unreleased> list = new ArrayList<>();
+        public List<AppTypes.Unreleased> unreleased() {
+            final List<AppTypes.Unreleased> list = new ArrayList<>();
             for (final UnreleasedHandler item : server.unreleasedHandlers()) {
                 list.add(() -> {
                     final Optional<PreparedHandler> claimed = item.claim();
@@ -264,10 +265,10 @@ final class NioRig extends Rig {
         }
     }
 
-    private static final class Lsn implements App.Lsn {
+    private static final class ListenerAdapter implements AppTypes.Listener {
         final Listener listener;
 
-        Lsn(final Listener listener) {
+        ListenerAdapter(final Listener listener) {
             this.listener = listener;
         }
 
@@ -296,7 +297,7 @@ final class NioRig extends Rig {
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     @Override
-    App.Client client(final ClientSetup setup) {
+    AppTypes.Client client(final ClientSetup setup) {
         final NioStrandClient.Builder clientBuilder = NioStrandClient.builder()
                 .executor(executor)
                 .resourceLimits(limits)
@@ -319,7 +320,7 @@ final class NioRig extends Rig {
         return new ClientAdapter(client);
     }
 
-    private static final class ClientAdapter implements App.Client {
+    private static final class ClientAdapter implements AppTypes.Client {
         private final NioStrandClient client;
 
         ClientAdapter(final NioStrandClient client) {
@@ -327,14 +328,14 @@ final class NioRig extends Rig {
         }
 
         @Override
-        public App.Attempt connectAttempt(final InetSocketAddress address) {
+        public AppTypes.Attempt connectAttempt(final InetSocketAddress address) {
             final NioConnectAttempt attempt = client.connectAttempt(address);
             return new AttemptAdapter(attempt);
         }
 
         @Override
-        public CompletableFuture<App.Conn> connect(final InetSocketAddress address) {
-            return completionOf(client.connect(address)).thenApply(Conn::new);
+        public CompletableFuture<AppTypes.Connection> connect(final InetSocketAddress address) {
+            return completionOf(client.connect(address)).thenApply(ConnectionAdapter::new);
         }
 
         @Override
@@ -358,7 +359,7 @@ final class NioRig extends Rig {
         }
     }
 
-    private static final class AttemptAdapter implements App.Attempt {
+    private static final class AttemptAdapter implements AppTypes.Attempt {
         private final NioConnectAttempt attempt;
 
         AttemptAdapter(final NioConnectAttempt attempt) {
@@ -366,8 +367,8 @@ final class NioRig extends Rig {
         }
 
         @Override
-        public CompletableFuture<App.Conn> result() {
-            return completionOf(attempt.result()).thenApply(Conn::new);
+        public CompletableFuture<AppTypes.Connection> result() {
+            return completionOf(attempt.result()).thenApply(ConnectionAdapter::new);
         }
 
         @Override

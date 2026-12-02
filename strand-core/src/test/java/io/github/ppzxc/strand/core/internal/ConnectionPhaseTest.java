@@ -456,9 +456,14 @@ class ConnectionPhaseTest {
 
     @Test
     void errorEndStaysErrorEnd() {
+        final SoftAssertions softly = new SoftAssertions();
         final ConnectionPhase subject = server(Phase.OPEN);
         subject.connectionFailed();
         subject.closeReceived(NO_ERROR);
+
+        softly.assertThat(subject.closeReason().kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
+        softly.assertThat(subject.closeReason().errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
+        softly.assertAll();
     }
 
     @Test

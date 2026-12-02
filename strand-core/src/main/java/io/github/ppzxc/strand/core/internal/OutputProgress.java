@@ -11,7 +11,7 @@ final class OutputProgress {
     private final LivenessTimers timers;
     private final OwnRequestLedger ledger;
 
-    private Outbox.@Nullable Node selected;
+    private Outbox.@Nullable QueueNode selected;
     private @Nullable EndpointOutput current;
     private long nextOutputId;
     private int written;
@@ -33,7 +33,7 @@ final class OutputProgress {
     @Nullable
     EndpointOutput next() {
         if (!disconnected) {
-            final Outbox.Node head = outbox.first();
+            final Outbox.QueueNode head = outbox.first();
             if (written == 0 && selected != head) {
                 selected = head;
                 if (head == null) {
@@ -83,7 +83,7 @@ final class OutputProgress {
     }
 
     private void start() {
-        final Outbox.Node node = Objects.requireNonNull(selected);
+        final Outbox.QueueNode node = Objects.requireNonNull(selected);
         waitId = node.waitId;
         ledger.onWriteStarted(node);
         outbox.removeForWriting(node);

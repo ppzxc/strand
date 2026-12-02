@@ -35,13 +35,6 @@ final class Matrix {
     private final @Nullable String output;
     private final PrintStream out;
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private Matrix(final Map<String, String> options, final PrintStream out) throws RunConfig.Invalid {
         this.extended = options.containsKey("--extended");
         this.planOnly = options.containsKey("--plan");
@@ -65,13 +58,7 @@ final class Matrix {
         RunConfig.parse(List.of(WARMUP_OPTION, warmup, MEASURE_OPTION, measure, REPEAT_OPTION, repetitions));
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.UseConcurrentHashMap"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.UseConcurrentHashMap"})
     @PolicyException(
             rule = "PMD.UseConcurrentHashMap",
             reason = "The options map is confined to this parse call and is never shared across threads.",
@@ -117,13 +104,6 @@ final class Matrix {
         return raw == null ? fallback : parseIntList(name, raw);
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "Error Prone InitializeInline requires the list accumulator at declaration before comma-separated values are validated.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static List<Integer> parseIntList(final String name, final String raw) throws RunConfig.Invalid {
         final List<Integer> values = new ArrayList<>();
         for (final String part : raw.split(",", -1)) {

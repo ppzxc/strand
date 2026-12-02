@@ -121,12 +121,12 @@ final class RequirementIndex {
     static final class Requirement {
         private final String requirementId;
         private final String sectionName;
-        private final Keyword keyword;
+        private final Keyword parsedKeyword;
 
         Requirement(final String requirementId, final String section, final Keyword keyword) {
             this.requirementId = requirementId;
             this.sectionName = section;
-            this.keyword = keyword;
+            this.parsedKeyword = keyword;
         }
 
         @SuppressWarnings("PMD.ShortMethodName")
@@ -144,7 +144,7 @@ final class RequirementIndex {
         }
 
         Keyword keyword() {
-            return keyword;
+            return parsedKeyword;
         }
     }
 
@@ -256,7 +256,7 @@ final class RequirementIndex {
         return Collections.unmodifiableList(problemList);
     }
 
-    private static final class Scan {
+    private static final class ScanState {
 
         final List<Bracket> brackets = new ArrayList<>();
 
@@ -391,14 +391,12 @@ final class RequirementIndex {
     }
 
     private @Nullable Keyword scanPlain(final String line, final int index) {
-        final Scan scan = scanLine(line);
+        final ScanState scan = scanLine(line);
         Keyword lead = null;
         for (final Bracket bracket : scan.brackets) {
             if (bracket.lead) {
                 lead = bracket.keyword;
-                for (final String anchor : bracket.anchors) {
-                    problem(ProblemKind.ORPHAN_ANCHOR, index, "열거 줄 뒤에는 앵커를 두지 않는다: " + anchor);
-                }
+                reportLeadAnchors(bracket, index);
             } else {
                 acceptBracket(bracket, index);
             }
@@ -415,12 +413,10 @@ final class RequirementIndex {
         boolean reported = false;
         for (int k = 0; k < itemLines.length; k++) {
             final int index = firstIndex + k;
-            final Scan scan = scanLine(itemLines[k]);
+            final ScanState scan = scanLine(itemLines[k]);
             for (final Bracket bracket : scan.brackets) {
                 if (bracket.lead) {
-                    for (final String anchor : bracket.anchors) {
-                        problem(ProblemKind.ORPHAN_ANCHOR, index, "열거 줄 뒤에는 앵커를 두지 않는다: " + anchor);
-                    }
+                    reportLeadAnchors(bracket, index);
                 } else {
                     acceptBracket(bracket, index);
                     anchors += bracket.anchors.size();
@@ -438,6 +434,12 @@ final class RequirementIndex {
         }
     }
 
+    private void reportLeadAnchors(final Bracket bracket, final int index) {
+        for (final String anchor : bracket.anchors) {
+            problem(ProblemKind.ORPHAN_ANCHOR, index, "열거 줄 뒤에는 앵커를 두지 않는다: " + anchor);
+        }
+    }
+
     private void acceptBracket(final Bracket bracket, final int index) {
         if (bracket.anchors.isEmpty()) {
             problem(ProblemKind.KEYWORD_NO_ANCHOR, index, "키워드 괄호 뒤에 앵커가 없다: " + bracket.keyword);
@@ -447,7 +449,7 @@ final class RequirementIndex {
         }
     }
 
-    private void record(final Scan scan, final int index) {
+    private void record(final ScanState scan, final int index) {
         for (int k = 0; k < scan.outsideKeywords; k++) {
             problem(ProblemKind.KEYWORD_OUTSIDE, index, "키워드가 괄호 밖에 있다");
         }
@@ -471,8 +473,8 @@ final class RequirementIndex {
         problemList.add(new Problem(kind, index + 1, detail));
     }
 
-    private static Scan scanLine(final String line) {
-        final Scan scan = new Scan();
+    private static ScanState scanLine(final String line) {
+        final ScanState scan = new ScanState();
         final StringBuilder rest = new StringBuilder(line);
         final boolean[] claimed = new boolean[line.length()];
         final Matcher parenthesis = PARENTHESIS.matcher(line);

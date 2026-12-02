@@ -263,8 +263,8 @@ final class NettyRealRig implements AutoCloseable {
 
     private void start(final boolean tls)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture.Spec spec =
-                new AppFixture.Spec().maxFrameSize(1L << 20).bodyBytes(1 << 20);
+        final AppFixture.LimitSpec spec =
+                new AppFixture.LimitSpec().maxFrameSize(1L << 20).bodyBytes(1 << 20);
         fixture = tls ? spec.tls() : spec.plain();
         server = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
@@ -280,8 +280,9 @@ final class NettyRealRig implements AutoCloseable {
         if (ConnectionEngine.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
-        final ConnectionParams.Tls security = tls
-                ? new ConnectionParams.Tls(TlsTestSupport.client(), sizes, relayAddress.getHostString(), relay.port())
+        final ConnectionParams.TlsSettings security = tls
+                ? new ConnectionParams.TlsSettings(
+                        TlsTestSupport.client(), sizes, relayAddress.getHostString(), relay.port())
                 : null;
         final CompletableFuture<NettyStrandConnection> ready = new CompletableFuture<>();
         final ConnectionParams params = new ConnectionParams(

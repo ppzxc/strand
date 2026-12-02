@@ -38,6 +38,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -47,6 +48,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -448,7 +450,7 @@ final class ConnectionEngine {
     }
 
     private interface Command {
-        void execute(Loop loop);
+        void execute(EngineLoop loop);
 
         void abandon();
     }
@@ -461,7 +463,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             call.accept(loop.endpoint());
         }
 
@@ -483,7 +485,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             loop.advanceClock();
             long remainingMs = 0;
             if (entry.deadlineAtNanos != NO_DEADLINE) {
@@ -521,7 +523,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
 
             loop.endpoint().cancelRequest(entry.ticket);
         }
@@ -560,7 +562,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             ResponseAcceptance acceptance;
             boolean accepted = false;
             try {
@@ -606,7 +608,7 @@ final class ConnectionEngine {
 
     private static final class CancelAttemptCommand implements Command {
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             loop.cancelAttempt();
         }
 
@@ -635,7 +637,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             if (failure != null) {
                 loop.endpoint().completeAuthentication(authenticationId, AuthDecision.TRANSIENT_FAILURE);
                 failPreparation(PreparationStage.AUTHENTICATION, failure);
@@ -679,7 +681,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             final PreparedHandler handler = prepared;
             if (handler == null) {
                 params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
@@ -779,7 +781,7 @@ final class ConnectionEngine {
         releasedNotified = params.completeReleased();
     }
 
-    private void notifyReady(final Loop loop) {
+    private void notifyReady(final EngineLoop loop) {
         try {
             params.executeApplication(() -> params.notifyReady(facade));
         } catch (RuntimeException | Error e) {
@@ -800,13 +802,13 @@ final class ConnectionEngine {
         }
     }
 
-    private void activate(final Loop loop, final @Nullable RequestHandler handler) {
+    private void activate(final EngineLoop loop, final @Nullable RequestHandler handler) {
         if (preparation.finish()) {
             publishReady(loop, handler);
         }
     }
 
-    private void publishReady(final Loop loop, final @Nullable RequestHandler handler) {
+    private void publishReady(final EngineLoop loop, final @Nullable RequestHandler handler) {
         activeHandler.set(handler);
         handlerPrepared.set(true);
         confirmAttempt();
@@ -841,7 +843,7 @@ final class ConnectionEngine {
         }
     }
 
-    private void startFactory(final Loop loop) {
+    private void startFactory(final EngineLoop loop) {
         if (!preparation.isPreparing()) {
 
             return;
@@ -895,7 +897,7 @@ final class ConnectionEngine {
         submit(new AuthenticationCompleteCommand(authenticationId, result, failure));
     }
 
-    private void onRequestReceived(final Loop loop, final Event event) {
+    private void onRequestReceived(final EngineLoop loop, final Event event) {
         final long streamId = event.streamId();
         final byte[] body = event.body();
         final byte[] wireExtensions = event.extensions();
@@ -1023,12 +1025,7 @@ final class ConnectionEngine {
         }
     }
 
-    @SuppressWarnings({"PMD.LooseCoupling", "PMD.AvoidInstantiatingObjectsInLoops"})
-    @PolicyException(
-            rule = "PMD.LooseCoupling",
-            reason = "The cycle detector needs identity-map semantics while traversing Throwable causes.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
     @PolicyException(
             rule = "PMD.AvoidInstantiatingObjectsInLoops",
             reason = "Each Throwable cause needs an independent sanitized copy to preserve the cause chain.",
@@ -1037,13 +1034,11 @@ final class ConnectionEngine {
     private static Throwable sanitizedFailure(final Throwable failure) {
         final Throwable copy = new Throwable(failure.getClass().getName());
         copy.setStackTrace(failure.getStackTrace());
-        final IdentityHashMap<Throwable, Boolean> seen = new IdentityHashMap<>();
-        seen.put(failure, Boolean.TRUE);
+        final Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        seen.add(failure);
         Throwable tail = copy;
-        for (Throwable cause = failure.getCause();
-                cause != null && !seen.containsKey(cause);
-                cause = cause.getCause()) {
-            seen.put(cause, Boolean.TRUE);
+        for (Throwable cause = failure.getCause(); cause != null && !seen.contains(cause); cause = cause.getCause()) {
+            seen.add(cause);
             final Throwable causeCopy = new Throwable(cause.getClass().getName());
             causeCopy.setStackTrace(cause.getStackTrace());
             tail.initCause(causeCopy);
@@ -1061,11 +1056,11 @@ final class ConnectionEngine {
             reviewBy = "2027-02-23")
     private void run() {
         Throwable fatal = null;
-        Loop loop = null;
+        EngineLoop loop = null;
         try {
             final Passage passage = open();
             openedPassage.set(passage);
-            loop = new Loop(passage);
+            loop = new EngineLoop(passage);
             loop.drive();
         } catch (IOException e) {
             failedToOpen(e);
@@ -1122,7 +1117,7 @@ final class ConnectionEngine {
                 .forEach(request -> finishIncoming(request.state(), RequestEnd.connectionEnd()));
     }
 
-    private final class Loop {
+    private final class EngineLoop {
         private final Endpoint coreEndpoint;
         final Passage passage;
         final long origin;
@@ -1131,11 +1126,11 @@ final class ConnectionEngine {
         @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
-                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
+                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 reason =
-                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
+                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         boolean finished;
@@ -1143,11 +1138,11 @@ final class ConnectionEngine {
         @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
-                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
+                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 reason =
-                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
+                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         private boolean abandoned;
@@ -1155,11 +1150,11 @@ final class ConnectionEngine {
         @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
-                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
+                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 reason =
-                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
+                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         boolean closedSeen;
@@ -1167,11 +1162,11 @@ final class ConnectionEngine {
         @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
-                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
+                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 reason =
-                        "Loop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
+                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         private boolean transportGone;
@@ -1239,7 +1234,7 @@ final class ConnectionEngine {
                 reviewBy = "2027-02-23")
         private int writingOffset;
 
-        Loop(final Passage passage) {
+        EngineLoop(final Passage passage) {
             this.passage = passage;
             this.origin = params.nanoTime();
             this.coreEndpoint = params.role() == ConnectionParams.Role.CLIENT

@@ -25,8 +25,8 @@ class FrameSizeIntegrationTest {
     void pingIssuedBehindLargeRequestIsWrittenFirst() throws InterruptedException {
         final Transport transport = Transport.NIO;
         try (TcpServer server = TcpServer.start(transport);
-                Peer client = Peer.connect(transport, server.port(), null, PING_INTERVAL)) {
-            final Peer serverSide = server.awaitPeer();
+                WirePeer client = WirePeer.connect(transport, server.port(), null, PING_INTERVAL)) {
+            final WirePeer serverSide = server.awaitPeer();
             final ControlledPassage passage = client.passage();
             final SoftAssertions softly = new SoftAssertions();
             passage.holdWakeups();
@@ -34,12 +34,12 @@ class FrameSizeIntegrationTest {
 
             client.request(APPLICATION_TYPE, new byte[PAYLOAD_SIZE]);
 
-            Peer.awaitUntil(
+            WirePeer.awaitUntil(
                     () -> passage.writtenFrameTypes().size() >= writtenBefore + 2,
                     "PING과 요청 프레임이 통로에 쓰이지 않았다: " + passage.writtenFrameTypes());
             passage.release();
 
-            final Wire.Incoming received = serverSide.awaitRequest();
+            final TransportWire.Incoming received = serverSide.awaitRequest();
             softly.assertThat(received.type()).isEqualTo(APPLICATION_TYPE);
             softly.assertThat(received.payload()).hasSize(PAYLOAD_SIZE);
             final List<Integer> types = passage.writtenFrameTypes();

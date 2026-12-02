@@ -271,7 +271,7 @@ final class FrameKind {
     private final Shape shape;
     private final Function<JsonObject, Fields> expectedFields;
     private final @Nullable Function<JsonObject, byte[]> encoder;
-    private final BiFunction<Wire, Boolean, Fields> decoder;
+    private final BiFunction<DecodedFrame, Boolean, Fields> decoder;
 
     private static final Pattern REASON_FIELD = Pattern.compile(" reason=[0-9a-f]*");
 
@@ -296,7 +296,7 @@ final class FrameKind {
         }
     }
 
-    private static final class Wire {
+    private static final class DecodedFrame {
         final int type;
         final int flags;
         final int status;
@@ -305,7 +305,7 @@ final class FrameKind {
         final int extensions;
         final byte[] payload;
 
-        Wire(final byte[] frame) {
+        DecodedFrame(final byte[] frame) {
             this.type = Bytes.readUnsignedShort(frame, Protocol.TYPE_AT);
             this.flags = frame[Protocol.FLAGS_AT] & 0xFF;
             this.status = frame[Protocol.STATUS_AT] & 0xFF;
@@ -339,7 +339,7 @@ final class FrameKind {
             final Shape shape,
             final Function<JsonObject, Fields> expected,
             final @Nullable Function<JsonObject, byte[]> encoder,
-            final BiFunction<Wire, Boolean, Fields> decoder) {
+            final BiFunction<DecodedFrame, Boolean, Fields> decoder) {
         this.name = name;
         this.onWire = onWire;
         this.shape = shape;
@@ -453,17 +453,17 @@ final class FrameKind {
             rest = Arrays.copyOfRange(rest, preface.length, rest.length);
         }
         for (final byte[] frame : split(rest)) {
-            final Wire wire = new Wire(frame);
+            final DecodedFrame wire = new DecodedFrame(frame);
             result.add(describeFrame(wire, client));
         }
         return result;
     }
 
-    private static boolean isResponse(final Wire wire, final boolean client) {
+    private static boolean isResponse(final DecodedFrame wire, final boolean client) {
         return (wire.streamId & 1) != (client ? 1 : 0);
     }
 
-    private static void markNonZero(final Fields fields, final Wire wire, final boolean response) {
+    private static void markNonZero(final Fields fields, final DecodedFrame wire, final boolean response) {
         if (wire.reserved != 0) {
             fields.with("reserved", String.format(Locale.ROOT, "0x%04x", wire.reserved));
         }
@@ -478,7 +478,7 @@ final class FrameKind {
                 : new byte[0];
     }
 
-    private static String describeFrame(final Wire wire, final boolean client) {
+    private static String describeFrame(final DecodedFrame wire, final boolean client) {
         String description = "";
         boolean decoded = false;
         for (final FrameKind kind : DECODING) {

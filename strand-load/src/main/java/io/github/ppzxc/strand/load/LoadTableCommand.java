@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -38,13 +37,6 @@ final class LoadTableCommand {
         return status;
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The parsed document must be initialized after reading the validated input path; status is initialized beside the successful-output branch.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static int render(final String file, final PrintStream out, final PrintStream err) throws IOException {
         final JsonObject json =
                 JsonParser.parseString(Files.readString(Paths.get(file))).getAsJsonObject();

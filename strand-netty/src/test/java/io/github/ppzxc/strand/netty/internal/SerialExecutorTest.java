@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
@@ -150,7 +151,7 @@ class SerialExecutorTest {
     void acceptsAsynchronousExecutors() {
         final ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
-            SerialExecutor.requireNotDirect(pool);
+            assertThatCode(() -> SerialExecutor.requireNotDirect(pool)).doesNotThrowAnyException();
         } finally {
             pool.shutdownNow();
         }

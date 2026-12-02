@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.integration.netty;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.core.internal.Certainty;
 import io.github.ppzxc.strand.core.internal.Event;
@@ -48,16 +49,22 @@ class CoreTlsDeliveryTest {
             final int frameLength = 4 + 16 + payload.length;
             fixture.request(payload);
             final byte[] wire = fixture.read(frameLength);
-            assertThat(OpenEndpoint.typeOf(wire)).isEqualTo(OpenEndpoint.REQUEST_TYPE);
+            final int type = OpenEndpoint.typeOf(wire);
             final List<Integer> plain = fixture.plaintextReports();
-            assertThat(plain).as("프레임 하나가 여러 wrap에 나뉘어 소비된다").hasSizeGreaterThan(1);
-            assertThat(plain.get(0) > 0 && plain.get(0) < frameLength).isTrue();
-            assertThat(sum(plain)).isEqualTo(frameLength);
-            assertThat(sum(fixture.ciphertextWrites()))
-                    .as("암호문 쓰기량은 평문 소비량과 같은 값이 아니다")
-                    .isGreaterThan(frameLength);
+            final boolean firstWritePartial = !plain.isEmpty() && plain.get(0) > 0 && plain.get(0) < frameLength;
+            final List<Integer> ciphertextWrites = fixture.ciphertextWrites();
             fixture.closeAndSettle();
-            assertThat(fixture.allReleased()).isTrue();
+            final boolean allReleased = fixture.allReleased();
+            assertSoftly(softly -> {
+                softly.assertThat(type).isEqualTo(OpenEndpoint.REQUEST_TYPE);
+                softly.assertThat(plain).as("프레임 하나가 여러 wrap에 나뉘어 소비된다").hasSizeGreaterThan(1);
+                softly.assertThat(firstWritePartial).isTrue();
+                softly.assertThat(sum(plain)).isEqualTo(frameLength);
+                softly.assertThat(sum(ciphertextWrites))
+                        .as("암호문 쓰기량은 평문 소비량과 같은 값이 아니다")
+                        .isGreaterThan(frameLength);
+                softly.assertThat(allReleased).isTrue();
+            });
         }
     }
 
@@ -75,24 +82,30 @@ class CoreTlsDeliveryTest {
                 Thread.sleep(2);
             }
             final List<Integer> plain = fixture.plaintextReports();
-            assertThat(fixture.budgetBlocks()).isPositive();
-            assertThat(fixture.zeroCiphertextWrites()).isPositive();
-            assertThat(fixture.partialCiphertextWrites())
-                    .as("암호문이 일부만 실제로 쓰인 적이 있다")
-                    .isPositive();
-            assertThat(sum(plain) > 0 && sum(plain) < frameLength).isTrue();
+            final int budgetBlocks = fixture.budgetBlocks();
+            final int zeroWrites = fixture.zeroCiphertextWrites();
+            final int partialWrites = fixture.partialCiphertextWrites();
+            final boolean partialPlaintext = sum(plain) > 0 && sum(plain) < frameLength;
 
             fixture.cancel(ticket);
             final List<Event> events = fixture.drainEvents();
-            assertThat(events.get(0).certainty()).hasValue(Certainty.UNKNOWN);
+            final Certainty certainty = events.get(0).certainty().get();
 
             final byte[] wire = fixture.read(frameLength + 24);
             final List<byte[]> frames = OpenEndpoint.frames(wire);
-            assertThat(frames).hasSize(2);
-            assertThat(frames.get(0)).hasSize(frameLength);
-            assertThat(OpenEndpoint.typeOf(frames.get(1))).isEqualTo(OpenEndpoint.FRAME_TYPE_RESET);
             fixture.closeAndSettle();
-            assertThat(fixture.allReleased()).isTrue();
+            final boolean allReleased = fixture.allReleased();
+            assertSoftly(softly -> {
+                softly.assertThat(budgetBlocks).isPositive();
+                softly.assertThat(zeroWrites).isPositive();
+                softly.assertThat(partialWrites).as("암호문이 일부만 실제로 쓰인 적이 있다").isPositive();
+                softly.assertThat(partialPlaintext).isTrue();
+                softly.assertThat(certainty).isEqualTo(Certainty.UNKNOWN);
+                softly.assertThat(frames).hasSize(2);
+                softly.assertThat(frames.get(0)).hasSize(frameLength);
+                softly.assertThat(OpenEndpoint.typeOf(frames.get(1))).isEqualTo(OpenEndpoint.FRAME_TYPE_RESET);
+                softly.assertThat(allReleased).isTrue();
+            });
         }
     }
 

@@ -20,12 +20,6 @@ import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason = "The load runner reads child output and schedules forced shutdown on helper threads.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class ChildProcess {
     private static final System.Logger LOGGER = System.getLogger(ChildProcess.class.getName());
@@ -37,12 +31,6 @@ final class ChildProcess {
 
     record ServerSample(JsonObject resources, String closedJson) {}
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The command list is built after role and run configuration are available.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Process start(final RunConfig config, final List<String> role, final List<String> args) throws IOException {
         final List<String> command = new ArrayList<>();
         command.add(Paths.get(System.getProperty("java.home"), "bin", "java").toString());
@@ -74,13 +62,6 @@ final class ChildProcess {
                 .start();
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The PMD block-start declaration conflicts with Error Prone InitializeInline; this method keeps each value initialized beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static int awaitReady(final Process server, final Lines serverLines, final StderrCapture serverErr)
             throws RunFailed, InterruptedException {
         final long limit = System.nanoTime() + STARTUP_LIMIT.toNanos();
@@ -99,12 +80,7 @@ final class ChildProcess {
         throw new RunFailed("서버 프로세스가 준비되지 않았다(종료 코드 " + exitCode(server) + ERROR_DETAILS + serverErr.text());
     }
 
-    @SuppressWarnings({"PMD.LocalVariableDeclarationShouldBeAtStartOfBlock", "PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "A server sample response is parsed after its process writes the response line.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings({"PMD.LawOfDemeter"})
     @PolicyException(
             rule = "PMD.LawOfDemeter",
             reason =
@@ -146,7 +122,6 @@ final class ChildProcess {
         static final String EOF = "\u0000EOF";
         private final BlockingQueue<String> queue = new LinkedBlockingQueue<>();
 
-        @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
         @PolicyException(
                 rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
                 reason =
@@ -177,12 +152,6 @@ final class ChildProcess {
         }
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "The timer thread is initialized when its delayed action is created.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static void scheduleKill(final Process server, final Duration after) {
         final Thread killer = new Thread(() -> {
             try {

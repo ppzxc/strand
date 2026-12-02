@@ -40,7 +40,7 @@ final class LivenessTimers {
             reason = "Timer waits are connection-owned ordered state on Endpoint's serialized command stream.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    private final Map<Long, Wait> waits = new LinkedHashMap<>();
+    private final Map<Long, PendingWait> waits = new LinkedHashMap<>();
 
     private int pingCount;
     private long lastId = NO_WAIT;
@@ -51,7 +51,7 @@ final class LivenessTimers {
     private long lastReceivedAt;
     private long idlePingCount;
 
-    private static final class Wait {
+    private static final class PendingWait {
         final Kind kind;
 
         final byte @Nullable [] payload;
@@ -69,7 +69,7 @@ final class LivenessTimers {
                 reason = "The timer retains Endpoint.ping()'s owned copy only to match its acknowledgement.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
-        Wait(final Kind kind, final byte @Nullable [] payload) {
+        PendingWait(final Kind kind, final byte @Nullable [] payload) {
             this.kind = kind;
             this.payload = payload;
         }
@@ -96,7 +96,7 @@ final class LivenessTimers {
     long await(final Kind kind, final byte @Nullable [] payload) {
         lastId++;
         final long waitId = lastId;
-        waits.put(waitId, new Wait(kind, payload));
+        waits.put(waitId, new PendingWait(kind, payload));
         if (kind == Kind.PING) {
             pingCount++;
         }
@@ -118,7 +118,7 @@ final class LivenessTimers {
         if (waitId == unsentIdleId) {
             unsentIdleId = NO_WAIT;
         }
-        final Wait wait = waits.get(waitId);
+        final PendingWait wait = waits.get(waitId);
         if (wait != null && !wait.started) {
             wait.started = true;
             wait.deadline = now + ackTimeoutMs;
@@ -126,9 +126,9 @@ final class LivenessTimers {
     }
 
     void ackReceived(final Kind kind, final byte @Nullable [] payload) {
-        for (final Iterator<Map.Entry<Long, Wait>> it = waits.entrySet().iterator(); it.hasNext(); ) {
-            final Map.Entry<Long, Wait> entry = it.next();
-            final Wait wait = entry.getValue();
+        for (final Iterator<Map.Entry<Long, PendingWait>> it = waits.entrySet().iterator(); it.hasNext(); ) {
+            final Map.Entry<Long, PendingWait> entry = it.next();
+            final PendingWait wait = entry.getValue();
             if (wait.matches(kind, payload)) {
                 it.remove();
                 if (entry.getKey() == unsentIdleId) {
@@ -152,7 +152,7 @@ final class LivenessTimers {
             if (authDeadline != null && now > authDeadline) {
                 expiry = Expiry.UNAUTHENTICATED;
             } else {
-                for (final Wait wait : waits.values()) {
+                for (final PendingWait wait : waits.values()) {
                     if (wait.started && now > wait.deadline) {
                         expiry = Expiry.UNRESPONSIVE;
                         break;
@@ -176,7 +176,7 @@ final class LivenessTimers {
                 earliest = Deadlines.after(authDeadline);
                 found = true;
             }
-            for (final Wait wait : waits.values()) {
+            for (final PendingWait wait : waits.values()) {
                 if (wait.started) {
                     earliest = Math.min(earliest, Deadlines.after(wait.deadline));
                     found = true;

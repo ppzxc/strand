@@ -66,6 +66,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledFuture;
@@ -109,17 +110,17 @@ final class ConnectionEngine {
 
     private final AtomicBoolean handlerPrepared = new AtomicBoolean();
 
-    private @Nullable Loop active;
+    private @Nullable EngineLoop active;
     private PreparationStage stage;
     private final PreparationState preparation = new PreparationState();
     private static final long REQUEST_OVERHEAD = 64;
 
-    private final ArrayDeque<Event> earlyRequests = new ArrayDeque<>();
+    private final Queue<Event> earlyRequests = new ArrayDeque<>();
     private @Nullable Endpoint loopEndpoint;
 
     private boolean releasedNotified;
     private long resolvedBytes;
-    private final ArrayDeque<InetSocketAddress> pendingTargets = new ArrayDeque<>();
+    private final Queue<InetSocketAddress> pendingTargets = new ArrayDeque<>();
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
     @PolicyException(
@@ -429,7 +430,7 @@ final class ConnectionEngine {
             stage = connectionParams.hasTls()
                     ? PreparationStage.SECURITY
                     : connectionParams.isWebSocketTransport() ? PreparationStage.UPGRADE : PreparationStage.HELLO;
-            final Loop created = new Loop();
+            final EngineLoop created = new EngineLoop();
             active = created;
             created.drive();
         } catch (IOException | RuntimeException e) {
@@ -440,7 +441,7 @@ final class ConnectionEngine {
     }
 
     private void onRead(final ByteBuf buffer) {
-        final Loop current = active;
+        final EngineLoop current = active;
         if (current == null || stopped.get()) {
             return;
         }
@@ -450,7 +451,7 @@ final class ConnectionEngine {
     }
 
     private void onException(final Throwable cause) {
-        final Loop current = active;
+        final EngineLoop current = active;
         if (current == null) {
             setupFailed(cause);
             return;
@@ -466,7 +467,7 @@ final class ConnectionEngine {
         }
         Throwable fatal = null;
         try {
-            final Loop current = active;
+            final EngineLoop current = active;
             if (current != null) {
                 current.channelClosed();
             }
@@ -806,7 +807,7 @@ final class ConnectionEngine {
     }
 
     private interface Command {
-        void execute(Loop loop);
+        void execute(EngineLoop loop);
 
         void abandon();
     }
@@ -819,10 +820,16 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             call.accept(loop.endpoint());
         }
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void abandon() {}
     }
@@ -835,7 +842,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             loop.advanceClock();
             long remainingMs = 0;
             if (entry.deadlineAtNanos != NO_DEADLINE) {
@@ -870,10 +877,16 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             loop.endpoint().cancelRequest(entry.ticket);
         }
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void abandon() {}
     }
@@ -904,7 +917,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             ResponseAcceptance acceptance;
             boolean accepted = false;
             try {
@@ -944,10 +957,16 @@ final class ConnectionEngine {
 
     private static final class CancelAttemptCommand implements Command {
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             loop.cancelAttempt();
         }
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void abandon() {}
     }
@@ -967,7 +986,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             if (failure != null) {
                 loop.endpoint().completeAuthentication(authenticationId, AuthDecision.TRANSIENT_FAILURE);
                 failPreparation(PreparationStage.AUTHENTICATION, failure);
@@ -991,6 +1010,12 @@ final class ConnectionEngine {
             }
         }
 
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @PolicyException(
+                rule = "PMD.UncommentedEmptyMethodBody",
+                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         @Override
         public void abandon() {}
     }
@@ -1005,7 +1030,7 @@ final class ConnectionEngine {
         }
 
         @Override
-        public void execute(final Loop loop) {
+        public void execute(final EngineLoop loop) {
             final PreparedHandler handler = prepared;
             if (handler == null) {
                 connectionParams.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
@@ -1076,7 +1101,7 @@ final class ConnectionEngine {
         try {
             loop.execute(() -> {
                 wakeQueued.set(false);
-                final Loop current = active;
+                final EngineLoop current = active;
                 if (current != null) {
                     current.drive();
                 }
@@ -1109,7 +1134,7 @@ final class ConnectionEngine {
         releasedNotified = connectionParams.completeReleased();
     }
 
-    private void notifyReady(final Loop loop) {
+    private void notifyReady(final EngineLoop loop) {
         try {
             connectionParams.executeApplication(() -> connectionParams.notifyReady(facade));
         } catch (RuntimeException | Error e) {
@@ -1145,13 +1170,13 @@ final class ConnectionEngine {
         }
     }
 
-    private void activate(final Loop loop, final @Nullable RequestHandler handler) {
+    private void activate(final EngineLoop loop, final @Nullable RequestHandler handler) {
         if (preparation.finish()) {
             publishReady(loop, handler);
         }
     }
 
-    private void publishReady(final Loop loop, final @Nullable RequestHandler handler) {
+    private void publishReady(final EngineLoop loop, final @Nullable RequestHandler handler) {
         activeHandler.set(handler);
         handlerPrepared.set(true);
         confirmAttempt();
@@ -1187,7 +1212,7 @@ final class ConnectionEngine {
         }
     }
 
-    private void startFactory(final Loop loop) {
+    private void startFactory(final EngineLoop loop) {
         final ConnectionHandlerFactory factory = connectionParams.factory;
         if (factory == null) {
             activate(loop, connectionParams.handler);
@@ -1237,7 +1262,7 @@ final class ConnectionEngine {
         submit(new AuthenticationCompleteCommand(authenticationId, result, failure));
     }
 
-    private void onRequestReceived(final Loop loop, final Event event) {
+    private void onRequestReceived(final EngineLoop loop, final Event event) {
         final long streamId = event.streamId();
         final byte[] body = event.body();
         final byte[] wireExtensions = event.extensions();
@@ -1363,13 +1388,11 @@ final class ConnectionEngine {
     private static Throwable sanitizedFailure(final Throwable failure) {
         final Throwable copy = new Throwable(failure.getClass().getName());
         copy.setStackTrace(failure.getStackTrace());
-        final IdentityHashMap<Throwable, Boolean> seen = new IdentityHashMap<>();
-        seen.put(failure, Boolean.TRUE);
+        final Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        seen.add(failure);
         Throwable tail = copy;
-        for (Throwable cause = failure.getCause();
-                cause != null && !seen.containsKey(cause);
-                cause = cause.getCause()) {
-            seen.put(cause, Boolean.TRUE);
+        for (Throwable cause = failure.getCause(); cause != null && !seen.contains(cause); cause = cause.getCause()) {
+            seen.add(cause);
             final Throwable causeCopy = new Throwable(cause.getClass().getName());
             causeCopy.setStackTrace(cause.getStackTrace());
             tail.initCause(causeCopy);
@@ -1408,7 +1431,7 @@ final class ConnectionEngine {
         void release();
     }
 
-    private final class Loop {
+    private final class EngineLoop {
         private final Endpoint coreEndpoint;
         final @Nullable TlsPipe tls;
         final Inbound inbound;
@@ -1420,11 +1443,11 @@ final class ConnectionEngine {
         @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 reason =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         boolean finished;
@@ -1432,11 +1455,11 @@ final class ConnectionEngine {
         @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 reason =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         private boolean abandoned;
@@ -1444,11 +1467,11 @@ final class ConnectionEngine {
         @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 reason =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         boolean closedSeen;
@@ -1456,11 +1479,11 @@ final class ConnectionEngine {
         @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 reason =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         private boolean transportGone;
@@ -1481,11 +1504,11 @@ final class ConnectionEngine {
         @SuppressFBWarnings(
                 value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 justification =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
         @PolicyException(
                 rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
                 reason =
-                        "Loop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
+                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         private boolean blocked;
@@ -1497,13 +1520,13 @@ final class ConnectionEngine {
         private long timerAtNanos;
         private @Nullable CloseReason closeReason;
 
-        Loop() throws IOException {
+        EngineLoop() throws IOException {
             this.origin = connectionParams.nanoTime();
             this.coreEndpoint = connectionParams.role() == ConnectionParams.Role.CLIENT
                     ? Endpoint.client(connectionParams.config)
                     : Endpoint.server(connectionParams.config);
             loopEndpoint = this.coreEndpoint;
-            final ConnectionParams.Tls security = connectionParams.tlsSettings();
+            final ConnectionParams.TlsSettings security = connectionParams.tlsSettings();
             if (security == null) {
                 this.tls = null;
             } else {
@@ -1731,7 +1754,7 @@ final class ConnectionEngine {
 
         private final class StreamInbound implements Inbound {
 
-            private final ArrayDeque<byte[]> inputQueue;
+            private final Queue<byte[]> inputQueue;
             private byte[] input;
 
             @SuppressFBWarnings(
@@ -1779,6 +1802,12 @@ final class ConnectionEngine {
                 return true;
             }
 
+            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+            @PolicyException(
+                    rule = "PMD.UncommentedEmptyMethodBody",
+                    reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                    approvedBy = "ppzxc (#512)",
+                    reviewBy = "2027-02-23")
             @Override
             public void release() {}
 
@@ -1817,7 +1846,7 @@ final class ConnectionEngine {
 
         private final class MessageInbound implements Inbound {
             private final MessageWire messages;
-            private final ArrayDeque<byte[]> inputQueue = new ArrayDeque<>();
+            private final Queue<byte[]> inputQueue = new ArrayDeque<>();
             private @Nullable WireMessage pendingMessage;
 
             private MessageInbound(final MessageWire messages) {
@@ -2098,6 +2127,12 @@ final class ConnectionEngine {
                 return true;
             }
 
+            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+            @PolicyException(
+                    rule = "PMD.UncommentedEmptyMethodBody",
+                    reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                    approvedBy = "ppzxc (#512)",
+                    reviewBy = "2027-02-23")
             @Override
             public void release() {}
         }

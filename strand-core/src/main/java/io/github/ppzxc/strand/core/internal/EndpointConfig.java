@@ -48,7 +48,7 @@ public final class EndpointConfig {
 
     private final @Nullable Set<Integer> typeSet;
 
-    private final @Nullable Long firstStreamId;
+    private final @Nullable Long nextStreamIdValue;
 
     private final String mechanismName;
 
@@ -64,7 +64,7 @@ public final class EndpointConfig {
         this.idleMillis = draft.idleIntervalMs;
         this.authMillis = draft.authTimeoutMs;
         this.typeSet = draft.knownTypesValue();
-        this.firstStreamId = draft.nextStreamId;
+        this.nextStreamIdValue = draft.nextStreamId;
         this.mechanismName = draft.authMechanism;
         this.credentialBytes = draft.credentialsValue();
         this.credentialTtl = draft.credentialLifetimeValue();
@@ -123,7 +123,7 @@ public final class EndpointConfig {
         draft.idleIntervalMs = idleMillis;
         draft.authTimeoutMs = authMillis;
         draft.setKnownTypes(typeSet);
-        draft.nextStreamId = firstStreamId;
+        draft.nextStreamId = nextStreamIdValue;
         draft.authMechanism = mechanismName;
         draft.setAuthCredentials(credentialBytes);
         draft.setCredentialLifetime(credentialTtl);
@@ -284,6 +284,6 @@ public final class EndpointConfig {
     }
 
     long firstStreamId(final long roleDefault) {
-        return firstStreamId == null ? roleDefault : firstStreamId;
+        return nextStreamIdValue == null ? roleDefault : nextStreamIdValue;
     }
 }

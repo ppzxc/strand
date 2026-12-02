@@ -23,25 +23,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
-@SuppressWarnings("PMD.DoNotUseThreads")
-@PolicyException(
-        rule = "PMD.DoNotUseThreads",
-        reason =
-                "This standalone load server owns transport and executor threads; the J2EE web-application restriction does not apply.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class ServerRole {
 
     static final int NETTY_EVENT_LOOPS = 2;
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "The executor thread factory creates this thread on demand; keep thread creation inside the factory callback.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static final ScheduledExecutorService DELAYS = Executors.newSingleThreadScheduledExecutor(runnable -> {
         final Thread thread = new Thread(runnable, "strand-load-server-delay");
         thread.setDaemon(true);
@@ -72,13 +58,6 @@ final class ServerRole {
                 });
     }
 
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static void announceClosed(final PrintStream out, final CloseNotice notice) {
         final JsonObject json = new JsonObject();
         json.addProperty("kind", notice.kind().name());
@@ -109,17 +88,11 @@ final class ServerRole {
         }
     }
 
-    @SuppressWarnings({"PMD.CloseResource", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
+    @SuppressWarnings({"PMD.CloseResource"})
     @PolicyException(
             rule = "PMD.CloseResource",
             reason =
                     "The owned executor is force-stopped in finally so a stuck server task cannot block process shutdown.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     static int run(final RunConfig config, final PrintStream out, final PrintStream err)
@@ -140,16 +113,10 @@ final class ServerRole {
         return 0;
     }
 
-    @SuppressWarnings({"PMD.CloseResource", "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock"})
+    @SuppressWarnings({"PMD.CloseResource"})
     @PolicyException(
             rule = "PMD.CloseResource",
             reason = "The reader wraps process-owned System.in; closing it would close the process-wide input stream.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason =
-                    "PMD block-start declarations conflict with Error Prone InitializeInline; keep this method value beside its source operation.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     private static void serveControl(final PrintStream out) throws IOException {

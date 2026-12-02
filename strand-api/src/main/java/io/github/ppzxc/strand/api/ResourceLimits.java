@@ -27,12 +27,6 @@ public final class ResourceLimits {
     }
 
     /// Validates that the configured scopes can make progress on every resource.
-    @SuppressWarnings("PMD.LocalVariableDeclarationShouldBeAtStartOfBlock")
-    @PolicyException(
-            rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-            reason = "PMD requires uninitialized locals at block start, conflicting with Error Prone InitializeInline.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void requireProgress(
             final long frame,
             final long control,
