@@ -19,6 +19,12 @@ import org.jspecify.annotations.Nullable;
 
 /// Accepts connections on a bound Netty server socket.
 @NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "The listener adapts the netty.internal server channel for the public bind API.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 public final class Listener {
     private final StrandServerChannel channel;
     private final EventLoop loop;

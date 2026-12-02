@@ -28,33 +28,22 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-@SuppressWarnings("PMD.PublicMemberInNonPublicType")
+@SuppressWarnings("PMD.LoosePackageCoupling")
 @PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason = "Public transport builders inherit these fluent methods from this package-private base type.",
+        rule = "PMD.LoosePackageCoupling",
+        reason = "Validated transport settings construct netty.internal budgets, progress space, and TLS sizes.",
         approvedBy = "ppzxc (#512)",
         reviewBy = "2027-02-23")
-abstract class CommonSettings<B extends CommonSettings<B>> {
+abstract class CommonSettings<B extends CommonSettings<B>> extends DeadlineSettings<B> {
     static final long QUEUE_DEFAULT = WriteQueueLimit.DEFAULT_LIMIT;
 
     static final Duration FINISH_DEFAULT = Duration.ofSeconds(5);
 
-    private @Nullable EventLoopGroup eventLoops;
-    private @Nullable Executor executorValue;
-    private @Nullable ResourceLimits limits;
-    private @Nullable Duration prepareDeadline;
-    private @Nullable Duration gracePeriod;
-    private @Nullable Duration shutdownLimit;
-    private long queueLimit;
-    private Duration finishLimit;
-    private @Nullable NettySecurity securityValue;
-    private long maxFrameSizeValue;
-    private Duration pingInterval;
-    private Duration ackTimeoutValue;
     private final LongSupplier nanoClock;
     private ByteBufAllocator allocatorValue;
 
     CommonSettings() {
+        super();
         queueLimit = QUEUE_DEFAULT;
         finishLimit = FINISH_DEFAULT;
         maxFrameSizeValue = EndpointConfig.DEFAULT_FRAME_SIZE;
@@ -62,80 +51,6 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
         ackTimeoutValue = Duration.ofMillis(EndpointConfig.DEFAULT_ACK_MS);
         nanoClock = System::nanoTime;
         allocatorValue = ByteBufAllocator.DEFAULT;
-    }
-
-    abstract B self();
-
-    @CanIgnoreReturnValue
-    public B eventLoopGroup(final EventLoopGroup value) {
-        this.eventLoops = Objects.requireNonNull(value, "eventLoopGroup");
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B executor(final Executor value) {
-        this.executorValue = Objects.requireNonNull(value, "executor");
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B resourceLimits(final ResourceLimits value) {
-        this.limits = Objects.requireNonNull(value, "resourceLimits");
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B preparationDeadline(final Duration value) {
-        this.prepareDeadline = Objects.requireNonNull(value, "preparationDeadline");
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B shutdownGrace(final Duration value) {
-        this.gracePeriod = Objects.requireNonNull(value, "shutdownGrace");
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B shutdownDeadline(final Duration value) {
-        this.shutdownLimit = Objects.requireNonNull(value, "shutdownDeadline");
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B writeQueueBytes(final long value) {
-        this.queueLimit = value;
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B closeFinishDeadline(final Duration value) {
-        this.finishLimit = Objects.requireNonNull(value, "closeFinishDeadline");
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B security(final NettySecurity value) {
-        this.securityValue = Objects.requireNonNull(value, "security");
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B maxFrameSize(final long value) {
-        this.maxFrameSizeValue = value;
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B idlePingInterval(final Duration value) {
-        this.pingInterval = Objects.requireNonNull(value, "idlePingInterval");
-        return self();
-    }
-
-    @CanIgnoreReturnValue
-    public B ackTimeout(final Duration value) {
-        this.ackTimeoutValue = Objects.requireNonNull(value, "ackTimeout");
-        return self();
     }
 
     @CanIgnoreReturnValue
@@ -183,30 +98,14 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
         final ResourceLimits resourceLimits = Objects.requireNonNull(limits);
         final long preparationNanos = positiveNanos("preparationDeadline", Objects.requireNonNull(prepareDeadline));
         final Duration grace = Objects.requireNonNull(gracePeriod);
-        if (grace.isNegative()) {
-            throw new IllegalArgumentException("shutdownGrace는 0 이상이어야 한다: " + grace);
-        }
         final Duration deadline = Objects.requireNonNull(shutdownLimit);
-        positiveNanos("shutdownDeadline", deadline);
-        if (deadline.compareTo(grace) <= 0) {
-            throw new IllegalArgumentException("shutdownDeadline은 shutdownGrace보다 커야 한다");
-        }
-        if (queueLimit < EndpointConfig.MIN_FRAME_SIZE) {
-            throw new IllegalArgumentException(
-                    "writeQueueBytes는 " + EndpointConfig.MIN_FRAME_SIZE + " 이상이어야 한다: " + queueLimit);
-        }
+        requireDeadlinesAndQueue(grace, deadline);
         final long closeFinishNanos = positiveNanos("closeFinishDeadline", finishLimit);
         EndpointConfig.validateMaxFrameSize(maxFrameSizeValue);
         final long idleIntervalMs = coreMillis("idlePingInterval", pingInterval, EndpointConfig::isValidIdleIntervalMs);
         final long ackTimeoutMs = coreMillis("ackTimeout", ackTimeoutValue, EndpointConfig::isPositiveTimeoutMs);
         final NettySecurity channelSecurity = Objects.requireNonNull(securityValue);
-        TlsSizes tlsSizes = null;
-        if (channelSecurity.tlsContext() != null) {
-            if (!TlsEngines.alpnSupported()) {
-                throw new IllegalStateException("이 런타임은 ALPN을 지원하지 않아 strand over TCP의 TLS를 쓸 수 없다");
-            }
-            tlsSizes = TlsSizes.of(Objects.requireNonNull(channelSecurity.tlsContext()));
-        }
+        final TlsSizes tlsSizes = tlsSizes(channelSecurity);
         final long outgoing = resourceLimits.perConnection().get(Resource.OUTGOING_REQUESTS);
         final long incoming = resourceLimits.perConnection().get(Resource.INCOMING_REQUESTS);
         final ProgressSpace space = ProgressSpace.derive(outgoing, incoming, maxFrameSizeValue, tlsSizes);
@@ -216,21 +115,43 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
                 group,
                 appExecutor,
                 resourceLimits,
-                new OwnerBudgets(resourceLimits),
                 space,
                 channelSecurity,
-                preparationNanos,
-                closeFinishNanos,
-                queueLimit,
-                maxFrameSizeValue,
-                incoming,
-                grace,
-                deadline,
+                new CommonParts(
+                        preparationNanos,
+                        closeFinishNanos,
+                        queueLimit,
+                        maxFrameSizeValue,
+                        incoming,
+                        idleIntervalMs,
+                        ackTimeoutMs,
+                        grace,
+                        deadline),
                 nanoClock,
                 allocatorValue,
-                tlsSizes,
-                idleIntervalMs,
-                ackTimeoutMs);
+                tlsSizes);
+    }
+
+    private void requireDeadlinesAndQueue(final Duration grace, final Duration deadline) {
+        if (grace.isNegative()) {
+            throw new IllegalArgumentException("shutdownGrace는 0 이상이어야 한다: " + grace);
+        }
+        positiveNanos("shutdownDeadline", deadline);
+        if (deadline.compareTo(grace) <= 0) {
+            throw new IllegalArgumentException("shutdownDeadline은 shutdownGrace보다 커야 한다");
+        }
+        if (queueLimit < EndpointConfig.MIN_FRAME_SIZE) {
+            throw new IllegalArgumentException(
+                    "writeQueueBytes는 " + EndpointConfig.MIN_FRAME_SIZE + " 이상이어야 한다: " + queueLimit);
+        }
+    }
+
+    private static @Nullable TlsSizes tlsSizes(final NettySecurity channelSecurity) {
+        final SSLContext context = channelSecurity.tlsContext();
+        if (context != null && !TlsEngines.alpnSupported()) {
+            throw new IllegalStateException("이 런타임은 ALPN을 지원하지 않아 strand over TCP의 TLS를 쓸 수 없다");
+        }
+        return context == null ? null : TlsSizes.of(Objects.requireNonNull(context));
     }
 
     private static long coreMillis(final String name, final Duration value, final LongPredicate inRange) {
@@ -284,38 +205,30 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
                 final EventLoopGroup group,
                 final Executor executor,
                 final ResourceLimits limits,
-                final OwnerBudgets owner,
                 final ProgressSpace space,
                 final NettySecurity security,
-                final long preparationNanos,
-                final long closeFinishNanos,
-                final long writeQueueBytes,
-                final long maxFrameSize,
-                final long incomingRequests,
-                final Duration shutdownGrace,
-                final Duration shutdownDeadline,
+                final CommonParts parts,
                 final LongSupplier nanoClock,
                 final ByteBufAllocator allocator,
-                final @Nullable TlsSizes tlsSizes,
-                final long idleIntervalMs,
-                final long ackTimeoutMs) {
+                final @Nullable TlsSizes tlsSizes) {
+            final long[] numbers = parts.numbers();
             this.tlsSizes = tlsSizes;
             this.group = group;
             this.executor = executor;
             this.limits = limits;
-            this.owner = owner;
+            this.owner = new OwnerBudgets(limits);
             this.space = space;
             this.security = security;
-            this.preparationNanos = preparationNanos;
-            this.closeFinishNanos = closeFinishNanos;
-            this.writeQueueBytes = writeQueueBytes;
-            this.maxFrameSize = maxFrameSize;
-            this.incomingRequests = incomingRequests;
-            this.shutdownGrace = shutdownGrace;
-            this.shutdownDeadline = shutdownDeadline;
+            this.preparationNanos = numbers[0];
+            this.closeFinishNanos = numbers[1];
+            this.writeQueueBytes = numbers[2];
+            this.maxFrameSize = numbers[3];
+            this.incomingRequests = numbers[4];
+            this.idleIntervalMs = numbers[5];
+            this.ackTimeoutMs = numbers[6];
+            this.shutdownGrace = parts.grace();
+            this.shutdownDeadline = parts.deadline();
             this.nanoClock = nanoClock;
-            this.idleIntervalMs = idleIntervalMs;
-            this.ackTimeoutMs = ackTimeoutMs;
             this.allocator = allocator;
         }
 
@@ -370,6 +283,51 @@ abstract class CommonSettings<B extends CommonSettings<B>> {
                     owner.newObservationBudget(),
                     owner.observationBudget(),
                     group.next());
+        }
+    }
+
+    static final class CommonParts {
+        private final long prepNanos;
+        private final long closeNanos;
+        private final long queueBytes;
+        private final long frameSize;
+        private final long inRequests;
+        private final long idleMs;
+        private final long ackMs;
+        private final Duration storedGrace;
+        private final Duration storedDeadline;
+
+        CommonParts(
+                final long prepNanos,
+                final long closeNanos,
+                final long queueBytes,
+                final long frameSize,
+                final long inRequests,
+                final long idleMs,
+                final long ackMs,
+                final Duration storedGrace,
+                final Duration storedDeadline) {
+            this.prepNanos = prepNanos;
+            this.closeNanos = closeNanos;
+            this.queueBytes = queueBytes;
+            this.frameSize = frameSize;
+            this.inRequests = inRequests;
+            this.idleMs = idleMs;
+            this.ackMs = ackMs;
+            this.storedGrace = storedGrace;
+            this.storedDeadline = storedDeadline;
+        }
+
+        long[] numbers() {
+            return new long[] {prepNanos, closeNanos, queueBytes, frameSize, inRequests, idleMs, ackMs};
+        }
+
+        Duration grace() {
+            return storedGrace;
+        }
+
+        Duration deadline() {
+            return storedDeadline;
         }
     }
 }

@@ -29,6 +29,12 @@ import org.jspecify.annotations.Nullable;
 
 /// Accepts Strand connections over Netty transports.
 @NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "The server accepts sockets through netty.internal server channels, budgets, and the serial executor.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 public final class NettyStrandServer {
     private final CommonSettings.Common common;
     private final CredentialVerifier verifier;
@@ -123,208 +129,259 @@ public final class NettyStrandServer {
     }
 
     /// Starts listening at an address with the selected transport.
-    @SuppressWarnings({"FutureReturnValueIgnored", "PMD.CloseResource"})
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason = "The EventLoop belongs to the caller-supplied group and is borrowed for listener registration.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "FutureReturnValueIgnored",
-            reason =
-                    "Registration and bind completion are handled by their listeners, which settle the returned promise.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public Future<Listener> listen(final SocketAddress address, final Transport transport) {
-        Objects.requireNonNull(address, "address");
-        Objects.requireNonNull(transport, "transport");
-        if (transport.isWebSocket()) {
-            WireFactory.requireCodec();
-        }
-        final EventLoop loop = common.nextEventLoop();
-        final Promise<Listener> promise = new DefaultPromise<>(loop);
-        final StrandServerChannel server = new StrandServerChannel();
-        final Listener listener = new Listener(server, loop);
-        final boolean didRegister = lifecycle.register(listener);
-        if (!didRegister) {
-            listener.close();
-            promise.tryFailure(new IllegalStateException("전체 종료를 시작해 새 리스닝을 받지 않는다"));
-        }
-        if (didRegister) {
-            try {
-                server.config().setOption(ChannelOption.SO_REUSEADDR, true);
-                server.pipeline().addLast(new Acceptor(transport));
-                loop.register(server).addListener((ChannelFutureListener) registered -> {
-                    if (!registered.isSuccess()) {
-                        listener.close();
-                        promise.tryFailure(registered.cause());
-                        return;
-                    }
-                    server.bind(address).addListener((ChannelFutureListener) bound -> {
-                        if (bound.isSuccess()) {
-                            listener.bound();
-                            promise.trySuccess(listener);
-                        } else {
-                            server.close();
-                            promise.tryFailure(bound.cause());
-                        }
-                    });
-                });
-            } catch (RuntimeException e) {
-                listener.close();
-                promise.tryFailure(e);
-            }
-        }
-        return promise;
+        return new Admission(address, transport).listen();
     }
 
-    final class Acceptor extends ChannelInboundHandlerAdapter {
+    final class Admission {
+        private final SocketAddress address;
         private final Transport transport;
 
-        Acceptor() {
-            this(Transport.tcp());
-        }
-
-        Acceptor(final Transport transport) {
-            super();
+        Admission(final SocketAddress address, final Transport transport) {
+            this.address = address;
             this.transport = transport;
         }
 
-        @Override
-        public void channelRead(final ChannelHandlerContext ctx, final Object message) {
-            final StrandChannel accepted = (StrandChannel) message;
-            if (!ctx.channel().isOpen()) {
-                accepted.unsafe().closeForcibly();
-                return;
-            }
-            try {
-                admit(accepted, transport);
-            } catch (RuntimeException e) {
-                accepted.unsafe().closeForcibly();
-            }
-        }
-
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        @SuppressWarnings({"FutureReturnValueIgnored", "PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
         @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                rule = "PMD.AvoidCatchingGenericException",
+                reason =
+                        "Any failure while binding the server socket must close the listener and fail the bind promise.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
-        @Override
-        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
-    }
-
-    @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason = "The EventLoop belongs to the caller-supplied group and is borrowed for connection setup.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private void admit(final StrandChannel channel, final Transport transport) {
-        final long now = common.nanoTime();
-        final SocketAddress remote = Objects.requireNonNull(channel.remoteAddress());
-        final ConnectionBudgets budgets = common.newConnectionBudgets();
-        final Resource denied = ConnectionEngine.admit(budgets, common.space);
-        if (denied != null) {
-            channel.unsafe().closeForcibly();
-            report(new PreparationFailure(remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied)));
-        }
-        if (denied == null) {
-            final EventLoop loop = common.nextEventLoop();
-            final ConnectionParams params = new ConnectionParams(
-                    ConnectionParams.Role.SERVER,
-                    common.endpointConfig(),
-                    remote,
-                    loop,
-                    new SerialExecutor(common.executor),
-                    common.executor,
-                    budgets,
-                    common.space,
-                    common.maxFrameSize,
-                    common.deadlineAt(now),
-                    common.closeFinishNanos,
-                    common.writeQueueBytes,
-                    common.nanoClock,
-                    new ConnectionParams.PreparationObserver() {
-                        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                        @PolicyException(
-                                rule = "PMD.UncommentedEmptyMethodBody",
-                                reason =
-                                        "This callback intentionally has no effect; adding behavior would violate its contract.",
-                                approvedBy = "ppzxc (#512)",
-                                reviewBy = "2027-02-23")
-                        @Override
-                        public void ready(NettyStrandConnection connection) {}
-
-                        @Override
-                        public void failed(final PreparationFailure failure) {
-                            deliver(failure);
-                        }
-
-                        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                        @PolicyException(
-                                rule = "PMD.UncommentedEmptyMethodBody",
-                                reason =
-                                        "This callback intentionally has no effect; adding behavior would violate its contract.",
-                                approvedBy = "ppzxc (#512)",
-                                reviewBy = "2027-02-23")
-                        @Override
-                        public void rejected(PreparationFailure failure) {}
-                    },
-                    handler,
-                    factory,
-                    verifier,
-                    common.tls(null, 0),
-                    common.allocator);
-            params.configureServer(unreleased, transport);
-            final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
-            params.onTerminated(() -> lifecycle.unregister(connection));
-            final boolean registered = lifecycle.register(connection);
-            if (!registered) {
-                ConnectionEngine.cancelAdmission(budgets, common.space);
-                channel.unsafe().closeForcibly();
+        @PolicyException(
+                rule = "PMD.CloseResource",
+                reason =
+                        "The EventLoop belongs to the caller-supplied group and is borrowed for listener registration.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        @PolicyException(
+                rule = "FutureReturnValueIgnored",
+                reason =
+                        "Registration and bind completion are handled by their listeners, which settle the returned promise.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private Future<Listener> listen() {
+            final SocketAddress address = this.address;
+            final Transport transport = this.transport;
+            Objects.requireNonNull(address, "address");
+            Objects.requireNonNull(transport, "transport");
+            if (transport.isWebSocket()) {
+                WireFactory.requireCodec();
             }
-            if (registered) {
+            final EventLoop loop = common.nextEventLoop();
+            final Promise<Listener> promise = new DefaultPromise<>(loop);
+            final StrandServerChannel server = new StrandServerChannel();
+            final Listener listener = new Listener(server, loop);
+            final boolean didRegister = lifecycle.register(listener);
+            if (!didRegister) {
+                listener.close();
+                promise.tryFailure(new IllegalStateException("전체 종료를 시작해 새 리스닝을 받지 않는다"));
+            }
+            if (didRegister) {
                 try {
-                    channel.config().setTcpNoDelay(true);
-                    connection.startServer();
-                } catch (RuntimeException | Error e) {
-                    lifecycle.unregister(connection);
+                    server.config().setOption(ChannelOption.SO_REUSEADDR, true);
+                    server.pipeline().addLast(new Acceptor(transport));
+                    loop.register(server).addListener((ChannelFutureListener) registered -> {
+                        if (!registered.isSuccess()) {
+                            listener.close();
+                            promise.tryFailure(registered.cause());
+                            return;
+                        }
+                        server.bind(address).addListener((ChannelFutureListener) bound -> {
+                            if (bound.isSuccess()) {
+                                listener.bound();
+                                promise.trySuccess(listener);
+                            } else {
+                                server.close();
+                                promise.tryFailure(bound.cause());
+                            }
+                        });
+                    });
+                } catch (RuntimeException e) {
+                    listener.close();
+                    promise.tryFailure(e);
+                }
+            }
+            return promise;
+        }
+
+        final class Acceptor extends ChannelInboundHandlerAdapter {
+            private final Transport transport;
+
+            Acceptor() {
+                this(Transport.tcp());
+            }
+
+            Acceptor(final Transport transport) {
+                super();
+                this.transport = transport;
+            }
+
+            @SuppressWarnings("PMD.AvoidCatchingGenericException")
+            @PolicyException(
+                    rule = "PMD.AvoidCatchingGenericException",
+                    reason =
+                            "Any failure while accepting a socket must close that socket before the event loop continues.",
+                    approvedBy = "ppzxc (#512)",
+                    reviewBy = "2027-02-23")
+            @Override
+            public void channelRead(final ChannelHandlerContext ctx, final Object message) {
+                final StrandChannel accepted = (StrandChannel) message;
+                if (!ctx.channel().isOpen()) {
+                    accepted.unsafe().closeForcibly();
+                    return;
+                }
+                try {
+                    admit(accepted, transport);
+                } catch (RuntimeException e) {
+                    accepted.unsafe().closeForcibly();
+                }
+            }
+
+            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+            @PolicyException(
+                    rule = "PMD.UncommentedEmptyMethodBody",
+                    reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
+                    approvedBy = "ppzxc (#512)",
+                    reviewBy = "2027-02-23")
+            @Override
+            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
+        }
+
+        @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
+        @PolicyException(
+                rule = "PMD.AvoidCatchingGenericException",
+                reason =
+                        "Any failure while starting an accepted socket must drop its admission before the failure propagates.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        @PolicyException(
+                rule = "PMD.CloseResource",
+                reason = "The EventLoop belongs to the caller-supplied group and is borrowed for connection setup.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private void admit(final StrandChannel channel, final Transport transport) {
+            final long now = common.nanoTime();
+            final SocketAddress remote = Objects.requireNonNull(channel.remoteAddress());
+            final ConnectionBudgets budgets = common.newConnectionBudgets();
+            final Resource denied = ConnectionEngine.admit(budgets, common.space);
+            if (denied != null) {
+                channel.unsafe().closeForcibly();
+                report(new PreparationFailure(
+                        remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied)));
+            }
+            if (denied == null) {
+                final EventLoop loop = common.nextEventLoop();
+                final ConnectionParams params = new ConnectionParams(
+                        ConnectionAssemblies.join(
+                                ConnectionAssemblies.core(
+                                        ConnectionParams.Role.SERVER,
+                                        common.endpointConfig(),
+                                        remote,
+                                        loop,
+                                        new SerialExecutor(common.executor),
+                                        common.executor,
+                                        budgets,
+                                        common.space,
+                                        common.nanoClock),
+                                ConnectionAssemblies.tail(
+                                        new ConnectionParams.PreparationObserver() {
+                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                                            @PolicyException(
+                                                    rule = "PMD.UncommentedEmptyMethodBody",
+                                                    reason =
+                                                            "This callback intentionally has no effect; adding behavior would violate its contract.",
+                                                    approvedBy = "ppzxc (#512)",
+                                                    reviewBy = "2027-02-23")
+                                            @Override
+                                            public void ready(NettyStrandConnection connection) {}
+
+                                            @Override
+                                            public void failed(final PreparationFailure failure) {
+                                                deliver(failure);
+                                            }
+
+                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                                            @PolicyException(
+                                                    rule = "PMD.UncommentedEmptyMethodBody",
+                                                    reason =
+                                                            "This callback intentionally has no effect; adding behavior would violate its contract.",
+                                                    approvedBy = "ppzxc (#512)",
+                                                    reviewBy = "2027-02-23")
+                                            @Override
+                                            public void rejected(PreparationFailure failure) {}
+                                        },
+                                        handler,
+                                        factory,
+                                        verifier,
+                                        common.tls(null, 0),
+                                        common.allocator)),
+                        common.maxFrameSize,
+                        common.deadlineAt(now),
+                        common.closeFinishNanos,
+                        common.writeQueueBytes);
+                params.configureServer(unreleased, transport);
+                final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
+                params.onTerminated(() -> lifecycle.unregister(connection));
+                final boolean registered = lifecycle.register(connection);
+                if (!registered) {
                     ConnectionEngine.cancelAdmission(budgets, common.space);
-                    throw e;
+                    channel.unsafe().closeForcibly();
+                }
+                if (registered) {
+                    try {
+                        channel.config().setTcpNoDelay(true);
+                        connection.startServer();
+                    } catch (RuntimeException | Error e) {
+                        lifecycle.unregister(connection);
+                        ConnectionEngine.cancelAdmission(budgets, common.space);
+                        throw e;
+                    }
                 }
             }
         }
-    }
 
-    @SuppressWarnings("EmptyCatch")
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason =
-                    "A rejected application executor cannot deliver the best-effort connection failure callback; channel cleanup is independent.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private void report(final PreparationFailure failure) {
-        try {
-            common.execute(() -> deliver(failure));
-        } catch (RuntimeException ignored) {
+        @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+        @PolicyException(
+                rule = "PMD.AvoidCatchingGenericException",
+                reason =
+                        "A rejected application executor cannot deliver the best-effort connection failure callback; channel cleanup is independent.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        @PolicyException(
+                rule = "EmptyCatch",
+                reason =
+                        "A rejected application executor cannot deliver the best-effort connection failure callback; channel cleanup is independent.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private void report(final PreparationFailure failure) {
+            try {
+                common.execute(() -> deliver(failure));
+            } catch (RuntimeException ignored) {
+            }
         }
-    }
 
-    @SuppressWarnings("EmptyCatch")
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "Exceptions from the user failure callback must not escape onto the connection event loop.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    private void deliver(final PreparationFailure failure) {
-        final Consumer<PreparationFailure> listener = failureListener;
-        if (listener == null) {
-            return;
-        }
-        try {
-            listener.accept(failure);
-        } catch (RuntimeException ignored) {
+        @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+        @PolicyException(
+                rule = "PMD.AvoidCatchingGenericException",
+                reason = "Exceptions from the user failure callback must not escape onto the connection event loop.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        @PolicyException(
+                rule = "EmptyCatch",
+                reason = "Exceptions from the user failure callback must not escape onto the connection event loop.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        private void deliver(final PreparationFailure failure) {
+            final Consumer<PreparationFailure> listener = failureListener;
+            if (listener == null) {
+                return;
+            }
+            try {
+                listener.accept(failure);
+            } catch (RuntimeException ignored) {
+            }
         }
     }
 

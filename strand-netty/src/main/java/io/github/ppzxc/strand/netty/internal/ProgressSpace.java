@@ -84,13 +84,4 @@ public final class ProgressSpace {
         final long[] minimum = minimums();
         limits.requireProgress(minimum[0], minimum[1], minimum[2], minimum[3], minimum[4], minimum[5]);
     }
-
-    public static int eventSlots(final long resultEventBytes, final long maxFrameSize) {
-        final long slots = 1 + Math.max(0, resultEventBytes - maxFrameSize) / Endpoint.FRAME_HEADER_SIZE;
-        return (int) Math.min(Integer.MAX_VALUE, slots);
-    }
-
-    public static int outputSlots(final long controlBytes) {
-        return (int) Math.min(Integer.MAX_VALUE, controlBytes / CONTROL_UNIT);
-    }
 }

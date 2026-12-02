@@ -6,9 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Defines the message operations used by the Netty transport.
 @NullMarked
-public interface MessageWire {
-    void start() throws IOException;
-
+public interface MessageWire extends WireSession {
     void feed(byte[] bytes) throws IOException;
 
     boolean established();
@@ -23,10 +21,4 @@ public interface MessageWire {
     boolean wirePending();
 
     void sendMessage(byte[] bytes) throws IOException;
-
-    void sendClose(int status);
-
-    boolean closeSent();
-
-    void release();
 }

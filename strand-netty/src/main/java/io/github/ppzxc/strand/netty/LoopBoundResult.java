@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Observation;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
@@ -24,6 +25,13 @@ final class LoopBoundResult implements Result<RequestResult> {
         this.loop = loop;
     }
 
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason =
+                    "Any failure while attaching the loop promise must fail that promise instead of escaping the event loop.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
     Future<RequestResult> toFuture() {
         final ConversionPromise promise = new ConversionPromise(loop);
         try {

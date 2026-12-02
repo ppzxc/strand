@@ -190,7 +190,8 @@ class NettyListenerCloseTest extends NettyListenerCloseWork2 {
         final AppFixture fixture = closeables.track(AppFixture.plain());
         final NettyStrandServer server =
                 acceptingServer(fixture).handler(r -> {}).build();
-        final NettyStrandServer.Acceptor acceptor = server.new Acceptor();
+        final NettyStrandServer.Admission.Acceptor acceptor =
+                server.new Admission(new InetSocketAddress(0), Transport.tcp()).new Acceptor();
         final EmbeddedChannel listening = new EmbeddedChannel(acceptor);
         closeables.track(listening::finishAndReleaseAll);
         final ChannelHandlerContext context = listening.pipeline().context(acceptor);

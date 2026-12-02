@@ -8,9 +8,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
+import org.junit.jupiter.api.Test;
 
 @NullMarked
-class NettyWebSocketCloseWork4 extends NettyWebSocketCloseWork3 {
+class NettyWebSocketIdlePingTest extends NettyWebSocketCloseWork3 {
+    @Test
     void webSocketPingsDoNotReplaceTheIdleStrandPing()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();

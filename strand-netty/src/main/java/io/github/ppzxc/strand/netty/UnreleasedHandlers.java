@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class UnreleasedHandlers {
+    private final ReentrantLock lock = new ReentrantLock();
     private final Set<UnreleasedHandler> entries;
     private final AtomicReference<Runnable> changeObserver;
 
@@ -22,22 +24,40 @@ final class UnreleasedHandlers {
         changeObserver.set(observer);
     }
 
-    synchronized void add(final UnreleasedHandler handler) {
-        entries.add(handler);
+    void add(final UnreleasedHandler handler) {
+        lock.lock();
+        try {
+            entries.add(handler);
+        } finally {
+            lock.unlock();
+        }
     }
 
     void remove(final UnreleasedHandler handler) {
-        synchronized (this) {
+        lock.lock();
+        try {
             entries.remove(handler);
+        } finally {
+            lock.unlock();
         }
         Objects.requireNonNull(changeObserver.get()).run();
     }
 
-    synchronized int size() {
-        return entries.size();
+    int size() {
+        lock.lock();
+        try {
+            return entries.size();
+        } finally {
+            lock.unlock();
+        }
     }
 
-    synchronized List<UnreleasedHandler> snapshot() {
-        return new ArrayList<>(entries);
+    List<UnreleasedHandler> snapshot() {
+        lock.lock();
+        try {
+            return new ArrayList<>(entries);
+        } finally {
+            lock.unlock();
+        }
     }
 }

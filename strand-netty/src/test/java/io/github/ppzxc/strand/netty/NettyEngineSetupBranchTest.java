@@ -74,7 +74,7 @@ class NettyEngineSetupBranchTest {
                     ReflectiveOperationException {
         try (NettyRig rig = NettyRig.client()) {
             final NettyStrandConnection connection = Objects.requireNonNull(rig.connection);
-            final Field field = NettyStrandConnection.class.getDeclaredField("engine");
+            final Field field = ConnectionFacade.class.getDeclaredField("engine");
             AccessController.doPrivileged((PrivilegedAction<@Nullable Void>) () -> {
                 field.setAccessible(true);
                 return null;

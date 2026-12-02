@@ -34,13 +34,17 @@ public final class Transport {
         if (path.isEmpty() || path.charAt(0) != '/') {
             throw new IllegalArgumentException("WebSocket 경로는 /로 시작해야 한다: " + path);
         }
+        rejectIllegalCharacters(path);
+        return new Transport(path);
+    }
+
+    private static void rejectIllegalCharacters(final String path) {
         for (int i = 0; i < path.length(); i++) {
             final char character = path.charAt(i);
             if (character <= ' ' || character == 0x7f || character == '?' || character == '#' || character > 0x7e) {
                 throw new IllegalArgumentException("WebSocket 경로에 쓸 수 없는 문자가 있다: " + path);
             }
         }
-        return new Transport(path);
     }
 
     /// Returns whether this transport uses WebSocket.

@@ -55,6 +55,10 @@ public final class TlsEngines {
             return setter != null && getter != null;
         }
 
+        static void identifyHost(final SSLParameters parameters) {
+            parameters.setEndpointIdentificationAlgorithm("HTTPS");
+        }
+
         void configure(final SSLParameters parameters) {
             final Method protocolSetter = setter;
             if (protocolSetter == null) {
@@ -134,16 +138,12 @@ public final class TlsEngines {
         engine.setEnabledProtocols(enabled.toArray(new String[0]));
         final SSLParameters parameters = engine.getSSLParameters();
         if (verifyHostName) {
-            endpointIdentification(parameters);
+            AlpnHooks.identifyHost(parameters);
         }
         if (alpn != null) {
             alpn.configure(parameters);
         }
         engine.setSSLParameters(parameters);
-    }
-
-    private static void endpointIdentification(final SSLParameters parameters) {
-        parameters.setEndpointIdentificationAlgorithm("HTTPS");
     }
 
     public static @Nullable String negotiatedProtocol(final SSLEngine engine) {

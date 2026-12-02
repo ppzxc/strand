@@ -36,13 +36,17 @@ public final class OwnerBudgets {
 
     public OwnerBudgets(final ResourceLimits limits) {
         for (final Resource resource : ConnectionBudgets.SHARED) {
-            budgets.put(resource, new Budget(resource, limits.perOwner().get(resource)));
+            budgets.put(resource, ownerBudget(resource, limits));
         }
         for (final Resource resource : OWNER_ONLY) {
-            budgets.put(resource, new Budget(resource, limits.perOwner().get(resource)));
+            budgets.put(resource, ownerBudget(resource, limits));
         }
         this.observationLimit = limits.perOwner().get(Resource.OBSERVATIONS);
         this.observations = new ObservationBudget(observationLimit);
+    }
+
+    private static Budget ownerBudget(final Resource resource, final ResourceLimits limits) {
+        return new Budget(resource, limits.perOwner().get(resource));
     }
 
     public ConnectionBudgets newConnection(final ResourceLimits limits) {

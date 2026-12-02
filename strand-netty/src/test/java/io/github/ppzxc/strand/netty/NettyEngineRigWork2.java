@@ -79,35 +79,40 @@ class NettyEngineRigWork2 extends NettyEngineRigWork {
         }
         channel.config().setTcpNoDelay(true);
         final ConnectionParams params = new ConnectionParams(
-                role,
-                config,
-                target,
-                loop,
-                new SerialExecutor(fixture.executor),
-                fixture.executor,
-                budgets,
-                space,
+                ConnectionAssemblies.join(
+                        ConnectionAssemblies.core(
+                                role,
+                                config,
+                                target,
+                                loop,
+                                new SerialExecutor(fixture.executor),
+                                fixture.executor,
+                                budgets,
+                                space,
+                                clock::get),
+                        ConnectionAssemblies.tail(
+                                new ConnectionParams.PreparationObserver() {
+                                    @Override
+                                    public void ready(final NettyStrandConnection value) {
+                                        ready.complete(value);
+                                    }
+
+                                    @Override
+                                    public void failed(final PreparationFailure failure) {
+                                        ready.completeExceptionally(failure.cause());
+                                    }
+                                },
+                                handler,
+                                null,
+                                role == ConnectionParams.Role.SERVER
+                                        ? credentials -> AuthenticationResult.accepted("peer")
+                                        : null,
+                                null,
+                                ByteBufAllocator.DEFAULT)),
                 EndpointConfig.DEFAULT_FRAME_SIZE,
                 clock.get() + TimeUnit.HOURS.toNanos(1),
                 tuning.closeFinishNanos,
-                tuning.writeQueueLimit,
-                clock::get,
-                new ConnectionParams.PreparationObserver() {
-                    @Override
-                    public void ready(final NettyStrandConnection value) {
-                        ready.complete(value);
-                    }
-
-                    @Override
-                    public void failed(final PreparationFailure failure) {
-                        ready.completeExceptionally(failure.cause());
-                    }
-                },
-                handler,
-                null,
-                role == ConnectionParams.Role.SERVER ? credentials -> AuthenticationResult.accepted("peer") : null,
-                null,
-                ByteBufAllocator.DEFAULT);
+                tuning.writeQueueLimit);
         this.connection = new NettyStrandConnection(params, channel);
     }
 

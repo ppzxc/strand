@@ -1,11 +1,13 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.PolicyException;
+import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
 final class ConnectAttemptState {
+    private final ReentrantLock lock = new ReentrantLock();
     private boolean cancelRequested;
     private boolean confirmed;
     private @Nullable ConnectionEngine engine;
@@ -19,7 +21,8 @@ final class ConnectAttemptState {
             reviewBy = "2027-02-23")
     boolean cancel() {
         final ConnectionEngine target;
-        synchronized (this) {
+        lock.lock();
+        try {
             if (confirmed) {
                 return false;
             }
@@ -28,6 +31,8 @@ final class ConnectAttemptState {
             }
             cancelRequested = true;
             target = engine;
+        } finally {
+            lock.unlock();
         }
         if (target != null) {
             target.cancelAttempt();
@@ -37,16 +42,24 @@ final class ConnectAttemptState {
 
     void bind(final ConnectionEngine value) {
         final boolean pending;
-        synchronized (this) {
+        lock.lock();
+        try {
             engine = value;
             pending = cancelRequested;
+        } finally {
+            lock.unlock();
         }
         if (pending) {
             value.cancelAttempt();
         }
     }
 
-    synchronized void confirm() {
-        confirmed = true;
+    void confirm() {
+        lock.lock();
+        try {
+            confirmed = true;
+        } finally {
+            lock.unlock();
+        }
     }
 }

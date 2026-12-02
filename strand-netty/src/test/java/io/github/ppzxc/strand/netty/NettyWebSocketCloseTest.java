@@ -21,7 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 @NullMarked
-class NettyWebSocketCloseTest extends NettyWebSocketCloseWork4 {
+class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
     @Test
     void normalCloseEndsWithConnectionCloseThenWebSocketClose1000()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {

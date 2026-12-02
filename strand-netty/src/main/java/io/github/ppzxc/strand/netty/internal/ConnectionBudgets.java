@@ -43,9 +43,13 @@ public final class ConnectionBudgets {
     ConnectionBudgets(final OwnerBudgets owner, final ResourceLimits limits) {
         this.ownerBudgets = owner;
         for (final Resource resource : SHARED) {
-            budgets.put(resource, new Budget(resource, limits.perConnection().get(resource)));
+            budgets.put(resource, budgetFor(resource, limits));
         }
         this.observations = new ObservationBudget(limits.perConnection().get(Resource.OBSERVATIONS));
+    }
+
+    private static Budget budgetFor(final Resource resource, final ResourceLimits limits) {
+        return new Budget(resource, limits.perConnection().get(resource));
     }
 
     public boolean tryReserve(final Resource resource, final long amount) {

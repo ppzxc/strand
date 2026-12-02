@@ -51,25 +51,30 @@ class NettyRealRigWork5 extends NettyRealRigWork4 {
                 : null;
         final CompletableFuture<NettyStrandConnection> ready = new CompletableFuture<>();
         final ConnectionParams params = new ConnectionParams(
-                ConnectionParams.Role.CLIENT,
-                EndpointConfig.defaults().maxFrameSize(fixture.maxFrameSize).maxConcurrentStreams(8),
-                relayAddress,
-                fixture.nextEventLoop(),
-                new SerialExecutor(fixture.executor),
-                fixture.executor,
-                budgets,
-                space,
+                ConnectionAssemblies.join(
+                        ConnectionAssemblies.core(
+                                ConnectionParams.Role.CLIENT,
+                                EndpointConfig.defaults()
+                                        .maxFrameSize(fixture.maxFrameSize)
+                                        .maxConcurrentStreams(8),
+                                relayAddress,
+                                fixture.nextEventLoop(),
+                                new SerialExecutor(fixture.executor),
+                                fixture.executor,
+                                budgets,
+                                space,
+                                System::nanoTime),
+                        ConnectionAssemblies.tail(
+                                new NettyRealRig.ReadinessObserver(ready),
+                                null,
+                                null,
+                                null,
+                                security,
+                                ByteBufAllocator.DEFAULT)),
                 fixture.maxFrameSize,
                 System.nanoTime() + TimeUnit.SECONDS.toNanos(10),
                 TimeUnit.SECONDS.toNanos(5),
-                64L << 20,
-                System::nanoTime,
-                new NettyRealRig.ReadinessObserver(ready),
-                null,
-                null,
-                null,
-                security,
-                ByteBufAllocator.DEFAULT);
+                64L << 20);
         recording.config().setOption(ChannelOption.SO_SNDBUF, 4096);
         recording.config().setTcpNoDelay(true);
         final NettyStrandConnection created = new NettyStrandConnection(params, recording);

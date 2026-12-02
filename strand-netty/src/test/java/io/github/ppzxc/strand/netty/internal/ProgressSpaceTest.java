@@ -32,7 +32,7 @@ class ProgressSpaceTest {
 
         softly.assertThat(ProgressSpace.CONTROL_UNIT).isEqualTo(32);
         softly.assertThat(space.controlOutput()).isEqualTo(Endpoint.outputsNeeded(10, 0, 5) * 32);
-        softly.assertThat(ProgressSpace.outputSlots(space.controlOutput())).isEqualTo(Endpoint.outputsNeeded(10, 0, 5));
+        softly.assertThat(ProgressSlots.outputSlots(space.controlOutput())).isEqualTo(Endpoint.outputsNeeded(10, 0, 5));
         softly.assertAll();
     }
 
@@ -43,7 +43,7 @@ class ProgressSpaceTest {
         final ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
 
         softly.assertThat(space.resultEvent()).isEqualTo(MAX_FRAME + (10 + 1) * Endpoint.FRAME_HEADER_SIZE);
-        softly.assertThat(ProgressSpace.eventSlots(space.resultEvent(), MAX_FRAME))
+        softly.assertThat(ProgressSlots.eventSlots(space.resultEvent(), MAX_FRAME))
                 .isEqualTo(Endpoint.eventsNeeded(10));
         softly.assertAll();
     }
@@ -52,9 +52,9 @@ class ProgressSpaceTest {
     void largerConfiguredSpaceGivesMoreSlots() {
         final SoftAssertions softly = new SoftAssertions();
 
-        softly.assertThat(ProgressSpace.eventSlots(MAX_FRAME + 20 * 100, MAX_FRAME))
+        softly.assertThat(ProgressSlots.eventSlots(MAX_FRAME + 20 * 100, MAX_FRAME))
                 .isEqualTo(101);
-        softly.assertThat(ProgressSpace.outputSlots(32 * 100)).isEqualTo(100);
+        softly.assertThat(ProgressSlots.outputSlots(32 * 100)).isEqualTo(100);
         softly.assertAll();
     }
 
@@ -62,14 +62,14 @@ class ProgressSpaceTest {
     void slotCountsSaturateInsteadOfOverflowing() {
         final SoftAssertions softly = new SoftAssertions();
 
-        softly.assertThat(ProgressSpace.eventSlots(Long.MAX_VALUE, MAX_FRAME)).isEqualTo(Integer.MAX_VALUE);
-        softly.assertThat(ProgressSpace.outputSlots(Long.MAX_VALUE)).isEqualTo(Integer.MAX_VALUE);
+        softly.assertThat(ProgressSlots.eventSlots(Long.MAX_VALUE, MAX_FRAME)).isEqualTo(Integer.MAX_VALUE);
+        softly.assertThat(ProgressSlots.outputSlots(Long.MAX_VALUE)).isEqualTo(Integer.MAX_VALUE);
         softly.assertAll();
     }
 
     @Test
     void spaceBelowOneFrameStillGivesOneEventSlot() {
-        assertThat(ProgressSpace.eventSlots(10, MAX_FRAME)).isEqualTo(1);
+        assertThat(ProgressSlots.eventSlots(10, MAX_FRAME)).isEqualTo(1);
     }
 
     @Test

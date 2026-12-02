@@ -16,7 +16,12 @@ public final class StrandServerChannel extends NioServerSocketChannel {
     }
 
     @Override
-    @SuppressWarnings({"THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", "PMD.CloseResource", "PMD.OnlyOneReturn"})
+    @SuppressWarnings({
+        "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
+        "PMD.CloseResource",
+        "PMD.OnlyOneReturn",
+        "PMD.AvoidCatchingGenericException"
+    })
     @PolicyException(
             rule = "PMD.OnlyOneReturn",
             reason =
@@ -32,6 +37,12 @@ public final class StrandServerChannel extends NioServerSocketChannel {
             rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
             reason =
                     "After closing an accepted socket, the channel rethrows the original runtime failure so Netty preserves its event-loop failure semantics; wrapping or swallowing it changes behavior.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason =
+                    "Any runtime failure while transferring the accepted socket must close it before the same failure reaches Netty.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     protected int doReadMessages(final List<Object> buf) throws IOException {

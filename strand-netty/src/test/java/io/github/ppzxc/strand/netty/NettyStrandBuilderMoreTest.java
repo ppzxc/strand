@@ -25,6 +25,22 @@ import org.junit.jupiter.api.Test;
         reviewBy = "2027-02-23")
 class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
     @Test
+    void tlsMinimumProgressSpaceIsPositiveAndPlainIsZero()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final MinimumProgressSpace plain =
+                NettyMinimumProgress.of(NettySecurity.externallySecured(), EndpointConfig.DEFAULT_FRAME_SIZE, 8, 8);
+        final MinimumProgressSpace tls = NettyMinimumProgress.of(
+                NettySecurity.tls(TlsTestSupport.client()), EndpointConfig.DEFAULT_FRAME_SIZE, 8, 8);
+        softly.assertThat(plain.get(Resource.TLS_CIPHERTEXT_BYTES)).isZero();
+        softly.assertThat(tls.get(Resource.TLS_CIPHERTEXT_BYTES)).isPositive();
+        softly.assertThat(tls.get(Resource.TLS_PLAINTEXT_BYTES)).isPositive();
+        softly.assertThat(tls.get(Resource.TLS_CONTROL_BYTES)).isPositive();
+        softly.assertAll();
+    }
+
+    @Test
     void maxFrameSizeIsCheckedByTheCore() {
         assertThatThrownBy(() -> complete().maxFrameSize(10).build()).isInstanceOf(IllegalArgumentException.class);
     }

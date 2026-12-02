@@ -3,28 +3,16 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.OwnerLimits;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
-import io.github.ppzxc.strand.core.internal.EndpointConfig;
-import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
 import java.time.Duration;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeoutException;
-import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
 @NullMarked
-@SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NettyStrandBuilderWork2 extends NettyStrandBuilderWork {
     @BeforeEach
     void setUp() {
@@ -133,20 +121,5 @@ class NettyStrandBuilderWork2 extends NettyStrandBuilderWork {
                         .progressBytes(perOwner[0], perOwner[1], perOwner[2], perOwner[3], perOwner[4], perOwner[5])
                         .build())
                 .build();
-    }
-
-    void tlsMinimumProgressSpaceIsPositiveAndPlainIsZero()
-            throws InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
-
-        final MinimumProgressSpace plain =
-                NettyMinimumProgress.of(NettySecurity.externallySecured(), EndpointConfig.DEFAULT_FRAME_SIZE, 8, 8);
-        final MinimumProgressSpace tls = NettyMinimumProgress.of(
-                NettySecurity.tls(TlsTestSupport.client()), EndpointConfig.DEFAULT_FRAME_SIZE, 8, 8);
-        softly.assertThat(plain.get(Resource.TLS_CIPHERTEXT_BYTES)).isZero();
-        softly.assertThat(tls.get(Resource.TLS_CIPHERTEXT_BYTES)).isPositive();
-        softly.assertThat(tls.get(Resource.TLS_PLAINTEXT_BYTES)).isPositive();
-        softly.assertThat(tls.get(Resource.TLS_CONTROL_BYTES)).isPositive();
-        softly.assertAll();
     }
 }

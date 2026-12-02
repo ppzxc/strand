@@ -1,0 +1,81 @@
+package io.github.ppzxc.strand.netty;
+
+import io.netty.util.concurrent.Promise;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+@NullMarked
+class ConnectionAttempt extends ConnectionSignals {
+    @Nullable
+    ConnectAttemptState attempt;
+
+    @Nullable
+    PreparationBytes preparationBytes;
+
+    @Nullable
+    UnreleasedHandlers unreleased;
+
+    ConnectionAttempt(final Object... supplied) {
+        super(supplied);
+    }
+
+    final void bindAttemptState(final ConnectAttemptState state) {
+        attempt = state;
+    }
+
+    final void configureClientAttempt(
+            final ConnectAttemptState state,
+            final Promise<@Nullable Void> completion,
+            final PreparationBytes bytes,
+            final HostResolver hostResolver,
+            final Transport selectedTransport) {
+        bindAttemptState(state);
+        this.released = completion;
+        this.preparationBytes = bytes;
+        this.resolver = hostResolver;
+        this.transport = selectedTransport;
+    }
+
+    final void configureServer(final @Nullable UnreleasedHandlers handlers, final Transport selectedTransport) {
+        this.unreleased = handlers;
+        this.transport = selectedTransport;
+    }
+
+    final void bindAttempt(final ConnectionEngine engine) {
+        if (attempt != null) {
+            attempt.bind(engine);
+        }
+    }
+
+    final void cancelAttempt() {
+        if (attempt != null) {
+            attempt.cancel();
+        }
+    }
+
+    final void confirmAttempt() {
+        if (attempt != null) {
+            attempt.confirm();
+        }
+    }
+
+    final boolean hasPreparationBytes() {
+        return preparationBytes != null;
+    }
+
+    final boolean tryReservePreparationBytes(final long bytes) {
+        return preparationBytes == null || preparationBytes.tryReserve(bytes);
+    }
+
+    final void releasePreparationBytes(final long bytes) {
+        if (preparationBytes != null) {
+            preparationBytes.release(bytes);
+        }
+    }
+
+    final void releaseAllPreparationBytes() {
+        if (preparationBytes != null) {
+            preparationBytes.releaseAll();
+        }
+    }
+}

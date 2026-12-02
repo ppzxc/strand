@@ -3,12 +3,14 @@ package io.github.ppzxc.strand.netty.internal;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class Budget {
     private final Resource resourceValue;
     private final long limit;
+    private final ReentrantLock lock = new ReentrantLock();
     private long current;
     private long highWater;
     private long rejections;
@@ -28,33 +30,48 @@ final class Budget {
         return resourceValue;
     }
 
-    synchronized boolean tryAcquire(final long amount) {
-        if (amount < 0) {
-            throw new IllegalArgumentException("예약량은 음수일 수 없다: " + amount);
-        }
-        final boolean acquired = amount == 0 || amount <= limit - current;
-        if (amount > 0) {
-            if (acquired) {
-                current += amount;
-                highWater = Math.max(highWater, current);
-            } else {
-                rejections++;
+    boolean tryAcquire(final long amount) {
+        lock.lock();
+        try {
+            if (amount < 0) {
+                throw new IllegalArgumentException("예약량은 음수일 수 없다: " + amount);
             }
+            final boolean acquired = amount == 0 || amount <= limit - current;
+            if (amount > 0) {
+                if (acquired) {
+                    current += amount;
+                    highWater = Math.max(highWater, current);
+                } else {
+                    rejections++;
+                }
+            }
+            return acquired;
+        } finally {
+            lock.unlock();
         }
-        return acquired;
     }
 
-    synchronized void release(final long amount) {
-        if (amount < 0) {
-            throw new IllegalArgumentException("반환량은 음수일 수 없다: " + amount);
+    void release(final long amount) {
+        lock.lock();
+        try {
+            if (amount < 0) {
+                throw new IllegalArgumentException("반환량은 음수일 수 없다: " + amount);
+            }
+            if (amount > current) {
+                throw new IllegalStateException(resourceValue + " 예약보다 많이 반환했다: " + amount + " > " + current);
+            }
+            current -= amount;
+        } finally {
+            lock.unlock();
         }
-        if (amount > current) {
-            throw new IllegalStateException(resourceValue + " 예약보다 많이 반환했다: " + amount + " > " + current);
-        }
-        current -= amount;
     }
 
-    synchronized ResourceUsage usage() {
-        return ResourceUsage.of(resourceValue, limit, current, highWater, rejections);
+    ResourceUsage usage() {
+        lock.lock();
+        try {
+            return ResourceUsage.of(resourceValue, limit, current, highWater, rejections);
+        } finally {
+            lock.unlock();
+        }
     }
 }

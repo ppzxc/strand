@@ -106,25 +106,28 @@ final class NettyServerRig implements AutoCloseable {
         final Executor appExecutor = fixture.applicationExecutor();
         final Executor executor = wrapExecutor == null ? appExecutor : wrapExecutor.apply(appExecutor);
         final ConnectionParams params = new ConnectionParams(
-                ConnectionParams.Role.SERVER,
-                config,
-                new InetSocketAddress(InetAddress.getLoopbackAddress(), socket.getLocalPort()),
-                loop,
-                new SerialExecutor(executor),
-                executor,
-                budgets,
-                space,
+                ConnectionAssemblies.join(
+                        ConnectionAssemblies.core(
+                                ConnectionParams.Role.SERVER,
+                                config,
+                                new InetSocketAddress(InetAddress.getLoopbackAddress(), socket.getLocalPort()),
+                                loop,
+                                new SerialExecutor(executor),
+                                executor,
+                                budgets,
+                                space,
+                                clock::get),
+                        ConnectionAssemblies.tail(
+                                IgnoredPreparationObserver.INSTANCE,
+                                handler,
+                                null,
+                                credentials -> AuthenticationResult.accepted("peer"),
+                                null,
+                                ByteBufAllocator.DEFAULT)),
                 EndpointConfig.DEFAULT_FRAME_SIZE,
                 clock.get() + TimeUnit.HOURS.toNanos(1),
                 TimeUnit.SECONDS.toNanos(5),
-                64L << 20,
-                clock::get,
-                IgnoredPreparationObserver.INSTANCE,
-                handler,
-                null,
-                credentials -> AuthenticationResult.accepted("peer"),
-                null,
-                ByteBufAllocator.DEFAULT);
+                64L << 20);
         connection = new NettyStrandConnection(params, channel);
         connection.startServer();
         peer = new PeerLink(Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(8)), socket);
