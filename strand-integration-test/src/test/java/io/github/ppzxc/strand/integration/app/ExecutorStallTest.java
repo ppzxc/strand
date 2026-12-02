@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
-import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.Certainty;
@@ -59,9 +59,9 @@ class ExecutorStallTest {
             rig = kind.open();
             closeables.track(rig);
             final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(served::add));
-            final AppTypes.Listener listener = AppRig.get(server.listen());
+            final AppTypes.Listener listener = AppWait.get(server.listen());
             closeables.track(listener::close);
-            connection = AppRig.get(rig.client().connect(listener.address()));
+            connection = AppWait.get(rig.client().connect(listener.address()));
             closeables.track(connection::abort);
 
             final RequestHandle probe = connection.request(request("probe"), RequestOptions.noDeadline());
@@ -171,7 +171,7 @@ class ExecutorStallTest {
         final boolean secondPending = !secondConversion.isDone();
 
         first.cancel();
-        final RequestResult converted = AppRig.get(firstConversion, AppRig.WAIT_SECONDS, TimeUnit.SECONDS);
+        final RequestResult converted = AppWait.get(firstConversion, AppRig.WAIT_SECONDS, TimeUnit.SECONDS);
         final int convertedStatus = converted.status();
         final RequestResult convertedResult = first.result().resultNow();
         final boolean stillCancelled = cancelled.isCancelled();
@@ -179,7 +179,7 @@ class ExecutorStallTest {
         final boolean secondPendingReq = !second.result().isDone();
 
         connection.abort();
-        final RequestResult disconnected = AppRig.get(secondConversion, AppRig.WAIT_SECONDS, TimeUnit.SECONDS);
+        final RequestResult disconnected = AppWait.get(secondConversion, AppRig.WAIT_SECONDS, TimeUnit.SECONDS);
         final Certainty certaintyAfter = disconnected.certainty();
         awaitTrue(() -> connection.closed().isDone());
         final RequestResult secondResult = second.result().resultNow();

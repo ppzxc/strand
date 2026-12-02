@@ -53,6 +53,10 @@ final class PausableRelay implements AutoCloseable {
         }
     }
 
+    private Socket openUpstream() throws IOException {
+        return new Socket(target.getAddress(), target.getPort());
+    }
+
     @SuppressWarnings("PMD.CloseResource")
     @PolicyException(
             rule = "PMD.CloseResource",
@@ -63,7 +67,7 @@ final class PausableRelay implements AutoCloseable {
         try {
             while (!server.isClosed()) {
                 final Socket client = server.accept();
-                final Socket upstream = new Socket(target.getAddress(), target.getPort());
+                final Socket upstream = openUpstream();
                 sockets.add(client);
                 sockets.add(upstream);
                 pump(Direction.CLIENT_TO_SERVER, client, upstream);

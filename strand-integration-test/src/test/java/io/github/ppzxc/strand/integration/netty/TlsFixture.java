@@ -4,6 +4,7 @@ import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.netty.bootstrap.Bootstrap;
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.nio.NioEventLoopGroup;
 import java.io.ByteArrayOutputStream;
@@ -12,6 +13,8 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.security.GeneralSecurityException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -42,12 +45,13 @@ final class TlsFixture implements AutoCloseable {
     final BoundaryChannel channel;
     final SSLSocket peer;
     final Endpoint endpoint = OpenEndpoint.server();
+    final TlsOutputStats stats;
     final TlsOutputDriver driver;
 
     TlsFixture(final String protocol, final int reservedPackets)
             throws IOException, GeneralSecurityException, InterruptedException {
-        final SSLContext context = TlsProbe.context();
-        server = TlsProbe.createServerSocket(context);
+        final SSLContext context = TlsProbeKeys.context();
+        server = TlsProbeKeys.createServerSocket(context);
         server.setReceiveBufferSize(4096);
         server.setEnabledProtocols(new String[] {protocol});
         final Future<SSLSocket> accepted = serverThread.submit(() -> {
@@ -64,34 +68,37 @@ final class TlsFixture implements AutoCloseable {
                 .connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()))
                 .sync()
                 .channel();
-        final SSLEngine engine = onLoop(() -> TlsOutputDriver.handshakeClient(context, channel, protocol));
+        final SSLEngine engine = onLoop(() -> TlsHandshake.handshakeClient(context, channel, protocol));
         try {
             peer = accepted.get(10, TimeUnit.SECONDS);
         } catch (final ExecutionException | TimeoutException failure) {
             throw new AssertionError("TLS peer did not complete the handshake", failure);
         }
-        driver = onLoop(() -> new TlsOutputDriver(channel, endpoint, engine, reservedPackets));
+        final Deque<ByteBuf> ciphertext = new ArrayDeque<>();
+        final TlsOutputBook book = new TlsOutputBook();
+        stats = new TlsOutputStats(engine, ciphertext, endpoint, book);
+        driver = onLoop(() -> new TlsOutputDriver(channel, endpoint, engine, reservedPackets, ciphertext, book));
     }
 
     void blockSocket(final byte[] ping) throws InterruptedException {
         for (int i = 0; i < 100_000; i++) {
-            final int zerosBefore = onLoop(driver::zeroCiphertextWrites);
+            final int zerosBefore = onLoop(stats::zeroCiphertextWrites);
             onLoop(() -> {
                 endpoint.ping(ping);
                 driver.pump();
                 return null;
             });
-            final boolean stuck = onLoop(() -> driver.zeroCiphertextWrites() > zerosBefore
-                    && driver.queuedCiphertextBytes() > 0
-                    && !driver.hasPendingOutput());
+            final boolean stuck = onLoop(() -> stats.zeroCiphertextWrites() > zerosBefore
+                    && stats.queuedCiphertextBytes() > 0
+                    && !stats.hasPendingOutput());
             if (!stuck) {
                 continue;
             }
-            final int written = sum(onLoop(driver::ciphertextWrites));
+            final int written = sum(onLoop(stats::ciphertextWrites));
             Thread.sleep(30);
-            if (sum(onLoop(driver::ciphertextWrites)) == written
-                    && onLoop(driver::queuedCiphertextBytes) > 0
-                    && !onLoop(driver::hasPendingOutput)) {
+            if (sum(onLoop(stats::ciphertextWrites)) == written
+                    && onLoop(stats::queuedCiphertextBytes) > 0
+                    && !onLoop(stats::hasPendingOutput)) {
                 return;
             }
         }
@@ -102,8 +109,8 @@ final class TlsFixture implements AutoCloseable {
         return onLoop(() -> {
             final long ticket = endpoint.request(OpenEndpoint.REQUEST_TYPE, payload);
             driver.pump();
-            final List<Integer> reports = driver.plaintextReports();
-            if (reports.get(reports.size() - 1) != 0 || driver.budgetBlocks() == 0) {
+            final List<Integer> reports = stats.plaintextReports();
+            if (reports.get(reports.size() - 1) != 0 || stats.budgetBlocks() == 0) {
                 return false;
             }
             endpoint.cancelRequest(ticket);
@@ -113,16 +120,16 @@ final class TlsFixture implements AutoCloseable {
 
     int[] finalPlaintextState(final byte[] payload) throws InterruptedException {
         return onLoop(() -> {
-            final int writtenBefore = sum(driver.ciphertextWrites());
+            final int writtenBefore = sum(stats.ciphertextWrites());
             endpoint.request(OpenEndpoint.REQUEST_TYPE, payload);
             driver.pump();
-            final List<Integer> reports = driver.plaintextReports();
-            final int written = sum(driver.ciphertextWrites());
+            final List<Integer> reports = stats.plaintextReports();
+            final int written = sum(stats.ciphertextWrites());
             return new int[] {
                 reports.get(reports.size() - 1),
                 written - writtenBefore,
-                driver.queuedCiphertextBytes(),
-                driver.tlsOutboundOpen() ? 1 : 0,
+                stats.queuedCiphertextBytes(),
+                stats.tlsOutboundOpen() ? 1 : 0,
                 channel.isOpen() ? 1 : 0
             };
         });
@@ -141,11 +148,11 @@ final class TlsFixture implements AutoCloseable {
     }
 
     List<Integer> plaintextReports() throws InterruptedException {
-        return onLoop(driver::plaintextReports);
+        return onLoop(stats::plaintextReports);
     }
 
     List<Integer> ciphertextWrites() throws InterruptedException {
-        return onLoop(driver::ciphertextWrites);
+        return onLoop(stats::ciphertextWrites);
     }
 
     void cancel(final long ticket) throws InterruptedException {
@@ -161,19 +168,19 @@ final class TlsFixture implements AutoCloseable {
     }
 
     int budgetBlocks() throws InterruptedException {
-        return onLoop(driver::budgetBlocks);
+        return onLoop(stats::budgetBlocks);
     }
 
     int zeroCiphertextWrites() throws InterruptedException {
-        return onLoop(driver::zeroCiphertextWrites);
+        return onLoop(stats::zeroCiphertextWrites);
     }
 
     int partialCiphertextWrites() throws InterruptedException {
-        return onLoop(driver::partialCiphertextWrites);
+        return onLoop(stats::partialCiphertextWrites);
     }
 
     boolean allReleased() throws InterruptedException {
-        return onLoop(driver::allReleased);
+        return onLoop(stats::allReleased);
     }
 
     void closeGracefully() {
@@ -189,7 +196,7 @@ final class TlsFixture implements AutoCloseable {
     }
 
     boolean tlsOutboundDone() throws InterruptedException {
-        return onLoop(driver::tlsOutboundDone);
+        return onLoop(stats::tlsOutboundDone);
     }
 
     boolean channelOpen() {
@@ -197,7 +204,7 @@ final class TlsFixture implements AutoCloseable {
     }
 
     boolean hasPendingOutputOrCiphertext() throws InterruptedException {
-        return onLoop(() -> driver.hasPendingOutput() || driver.queuedCiphertextBytes() > 0);
+        return onLoop(() -> stats.hasPendingOutput() || stats.queuedCiphertextBytes() > 0);
     }
 
     void issueAndCancel(final int iteration, final byte[] payload, final BooleanSupplier pending)

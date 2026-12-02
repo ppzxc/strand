@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.integration;
 import static io.github.ppzxc.strand.integration.Fixtures.APPLICATION_TYPE;
 import static io.github.ppzxc.strand.integration.Fixtures.PING_TYPE;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import java.time.Duration;
 import java.util.List;
@@ -14,6 +15,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 @NullMarked
 @ExtendWith(PassageObservation.class)
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "Frame-size assertions read ControlledPassage from nio.internal to see write order.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class FrameSizeIntegrationTest {
 
     private static final int PAYLOAD_SIZE = 60_000;
@@ -34,12 +41,13 @@ class FrameSizeIntegrationTest {
 
             client.request(APPLICATION_TYPE, new byte[PAYLOAD_SIZE]);
 
-            WirePeer.awaitUntil(
+            Fixtures.awaitUntil(
                     () -> passage.writtenFrameTypes().size() >= writtenBefore + 2,
                     "PING과 요청 프레임이 통로에 쓰이지 않았다: " + passage.writtenFrameTypes());
             passage.release();
 
-            final TransportWire.Incoming received = serverSide.awaitRequest();
+            final TransportWire.Incoming received =
+                    WirePeerEvents.observe(serverSide).awaitRequest();
             softly.assertThat(received.type()).isEqualTo(APPLICATION_TYPE);
             softly.assertThat(received.payload()).hasSize(PAYLOAD_SIZE);
             final List<Integer> types = passage.writtenFrameTypes();

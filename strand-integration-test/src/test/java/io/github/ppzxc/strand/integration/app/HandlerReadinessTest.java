@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
-import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
@@ -53,8 +53,8 @@ class HandlerReadinessTest {
                     () -> {});
         }));
         final AppTypes.Client client = rig.client();
-        final AppTypes.Listener listener = AppRig.get(server.listen());
-        final AppTypes.Connection conn = AppRig.get(client.connect(listener.address()));
+        final AppTypes.Listener listener = AppWait.get(server.listen());
+        final AppTypes.Connection conn = AppWait.get(client.connect(listener.address()));
         awaitTrue(() -> factoryEntered.getCount() == 0);
         final SoftAssertions softly = new SoftAssertions();
 

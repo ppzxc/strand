@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
-import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
@@ -69,11 +69,11 @@ class TlsSaturationCrossFlowTest {
                 new LimitSpec().perConnection(SENT + 8).owner(SENT + 8).bodyBytes(1L << 30, 1L << 31)));
         final List<AppTypes.Inbound> held = new CopyOnWriteArrayList<>();
         final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(held::add));
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         closeables.track(listener::close);
         final PausableRelay relay = closeables.track(new PausableRelay(listener.address()));
         final AppTypes.Client client = rig.client();
-        final AppTypes.Connection connection = AppRig.get(client.connect(relay.address()));
+        final AppTypes.Connection connection = AppWait.get(client.connect(relay.address()));
         closeables.track(connection::abort);
 
         final RequestHandle answeredHandle =

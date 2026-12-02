@@ -36,8 +36,8 @@ class CredentialLifetimeTest {
         closeables.track(rig);
         final AppTypes.Server server = rig.server(setup.handler(in -> in.respond(Status.OK, in.payload())));
         final AppTypes.Client client = rig.client();
-        final AppTypes.Listener listener = AppRig.get(server.listen());
-        return AppRig.get(client.connect(listener.address()));
+        final AppTypes.Listener listener = AppWait.get(server.listen());
+        return AppWait.get(client.connect(listener.address()));
     }
 
     @ParameterizedTest(name = "{0}")

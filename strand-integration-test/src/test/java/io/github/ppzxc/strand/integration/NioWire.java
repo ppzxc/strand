@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.integration;
 
 import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -29,6 +30,12 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "NIO wiring uses ControlledPassage, NioTestSupport, and PassageWrapping from nio.internal.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class NioWire implements TransportWire {
 
     @Override

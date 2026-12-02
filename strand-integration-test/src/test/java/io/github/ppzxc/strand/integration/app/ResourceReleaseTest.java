@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
-import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -65,14 +65,14 @@ class ResourceReleaseTest {
             request.respond(Status.OK, request.payload());
         }));
         final AppTypes.Client client = rig.client();
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         closeables.track(listener::close);
 
         final Set<String> baseline = ResourceProbe.sockets();
 
         for (int i = 0; i < 10; i++) {
             final int attempt = i;
-            final AppTypes.Connection connection = AppRig.get(client.connect(listener.address()));
+            final AppTypes.Connection connection = AppWait.get(client.connect(listener.address()));
             final RequestResult echoed = rig.result(connection
                     .request(Request.of(TYPE, "ping".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline())
                     .result());
@@ -109,22 +109,22 @@ class ResourceReleaseTest {
                 .shutdown(Duration.ofMillis(100), Duration.ofSeconds(5))
                 .handler(held::add));
         final AppTypes.Client client = rig.client();
-        final AppTypes.Listener listener = AppRig.get(server.listen());
-        final AppTypes.Connection closedEarly = AppRig.get(client.connect(listener.address()));
+        final AppTypes.Listener listener = AppWait.get(server.listen());
+        final AppTypes.Connection closedEarly = AppWait.get(client.connect(listener.address()));
         closedEarly.close();
         awaitTrue(() -> closedEarly.closed().isDone());
 
-        final AppTypes.Connection busy = AppRig.get(client.connect(listener.address()));
+        final AppTypes.Connection busy = AppWait.get(client.connect(listener.address()));
         final RequestHandle pending =
                 busy.request(Request.of(TYPE, "hold".getBytes(StandardCharsets.UTF_8)), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 1);
 
         listener.close();
-        AppRig.get(listener.closed());
-        AppRig.get(client.shutdown());
-        AppRig.get(server.shutdown());
-        AppRig.get(client.resourcesTerminated());
-        AppRig.get(server.resourcesTerminated());
+        AppWait.get(listener.closed());
+        AppWait.get(client.shutdown());
+        AppWait.get(server.shutdown());
+        AppWait.get(client.resourcesTerminated());
+        AppWait.get(server.resourcesTerminated());
 
         final boolean pendingDone = pending.result().isDone();
         final ShutdownKind clientKind = client.shutdownResult().resultNow().kind();
@@ -167,9 +167,9 @@ class ResourceReleaseTest {
         final List<AppTypes.Inbound> served = new CopyOnWriteArrayList<>();
         final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(served::add));
         final AppTypes.Client client = rig.client();
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         closeables.track(listener::close);
-        final AppTypes.Connection connection = AppRig.get(client.connect(listener.address()));
+        final AppTypes.Connection connection = AppWait.get(client.connect(listener.address()));
         connection.request(Request.of(TYPE, new byte[1]), RequestOptions.noDeadline());
         awaitTrue(() -> served.size() == 1);
 

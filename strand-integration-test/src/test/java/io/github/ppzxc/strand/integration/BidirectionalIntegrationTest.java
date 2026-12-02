@@ -64,8 +64,8 @@ class BidirectionalIntegrationTest {
             }
 
             for (int i = 0; i < REQUESTS_PER_SIDE; i++) {
-                serverSide.awaitRequest();
-                client.awaitRequest();
+                WirePeerEvents.observe(serverSide).awaitRequest();
+                WirePeerEvents.observe(client).awaitRequest();
             }
             final Map<Long, Integer> serverTypes =
                     Fixtures.requestTypeByStream(serverSide.passage().readFrames(), true);

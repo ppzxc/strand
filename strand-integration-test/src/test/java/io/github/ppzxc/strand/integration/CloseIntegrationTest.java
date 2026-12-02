@@ -28,13 +28,13 @@ class CloseIntegrationTest {
                     client.request(APPLICATION_TYPE, Fixtures.payload("hello")).result());
 
             client.closeConnection();
-            final CloseNotice atClient = client.awaitClosed();
-            final CloseNotice atServer = serverSide.awaitClosed();
+            final CloseNotice atClient = WirePeerEvents.observe(client).awaitClosed();
+            final CloseNotice atServer = WirePeerEvents.observe(serverSide).awaitClosed();
             client.stop();
             serverSide.stop();
 
-            assertThat(client.closedNotices()).hasSize(1);
-            assertThat(serverSide.closedNotices()).hasSize(1);
+            assertThat(WirePeerEvents.observe(client).closedNotices()).hasSize(1);
+            assertThat(WirePeerEvents.observe(serverSide).closedNotices()).hasSize(1);
             assertThat(atClient.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
             assertThat(atClient.sender()).contains(CloseNotice.Sender.LOCAL);
             assertThat(atServer.kind()).isEqualTo(CloseNotice.Kind.CLOSE);

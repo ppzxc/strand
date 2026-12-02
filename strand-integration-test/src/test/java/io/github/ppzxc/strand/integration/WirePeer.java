@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.integration;
 
-import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -20,18 +20,20 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.locks.LockSupport;
-import java.util.function.BooleanSupplier;
 import java.util.function.IntUnaryOperator;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "Peers observe bytes through ControlledPassage and share NioTestSupport executors from nio.internal.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class WirePeer implements AutoCloseable {
 
     static final ExecutorService HANDLERS = NioTestSupport.newExecutor("integration-handler");
-
-    private static final long POLL_NANOS = TimeUnit.MICROSECONDS.toNanos(200);
 
     static final String REQUEST_RECEIVED = "REQUEST_RECEIVED";
     static final String RESULT = "RESULT";
@@ -40,10 +42,7 @@ final class WirePeer implements AutoCloseable {
     private final TransportWire.Connection connection;
     private final TransportWire.@Nullable Client owner;
     private final @Nullable ControlledPassage controlledPassage;
-    private final Inbox inbox;
-    private final CompletableFuture<CloseNotice> closed = new CompletableFuture<>();
-    private final List<CloseNotice> closeHistory = new CopyOnWriteArrayList<>();
-    private final List<CompletableFuture<@Nullable Void>> resultsLogged = new CopyOnWriteArrayList<>();
+    final WirePeerEvents events;
 
     static final class Inbox {
         private final BlockingQueue<TransportWire.Incoming> requests = new LinkedBlockingQueue<>();
@@ -114,12 +113,8 @@ final class WirePeer implements AutoCloseable {
         this.connection = connection;
         this.owner = owner;
         this.controlledPassage = passage;
-        this.inbox = inbox;
-        connection.closed().observe(notice -> {
-            inbox.record(CLOSED);
-            closeHistory.add(notice);
-            closed.complete(notice);
-        });
+        this.events = new WirePeerEvents(this, inbox);
+        connection.closed().observe(events::onClosed);
     }
 
     static WirePeer connect(final Transport transport, final int port, final @Nullable IntUnaryOperator statusForType) {
@@ -168,64 +163,8 @@ final class WirePeer implements AutoCloseable {
         connection.close();
     }
 
-    TransportWire.Incoming awaitRequest() throws InterruptedException {
-        return inbox.awaitRequest(Fixtures.TIMEOUT_MS);
-    }
-
-    List<TransportWire.Incoming> drainRequests() {
-        return inbox.drainRequests();
-    }
-
     OptionalLong authenticated() {
         return connection.credentialLifetime();
-    }
-
-    CloseNotice awaitClosed() throws InterruptedException {
-        try {
-            return closed.get(Fixtures.TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        } catch (ExecutionException | TimeoutException e) {
-            throw new AssertionError("연결 종료 알림을 " + Fixtures.TIMEOUT_MS + "ms 안에 받지 못했다", e);
-        }
-    }
-
-    List<String> log() {
-        return inbox.logSnapshot();
-    }
-
-    void logResult(final SentRequest sent) {
-        final CompletableFuture<@Nullable Void> logged = new CompletableFuture<>();
-        sent.observe(() -> {
-            inbox.record(RESULT);
-            logged.complete(null);
-        });
-        resultsLogged.add(logged);
-    }
-
-    void awaitResultsLogged() {
-        for (final CompletableFuture<@Nullable Void> logged : resultsLogged) {
-            Fixtures.await(logged);
-        }
-    }
-
-    List<CloseNotice> closedNotices() {
-        return new ArrayList<>(closeHistory);
-    }
-
-    void awaitReceivedBytes(final long atLeast) {
-        awaitUntil(
-                () -> passage().readBytes() >= atLeast,
-                "받은 바이트가 " + atLeast + "에 이르지 못했다: " + passage().readBytes());
-    }
-
-    static void awaitUntil(final BooleanSupplier condition, final String failure) {
-        final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(Fixtures.TIMEOUT_MS);
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > limit) {
-                throw new AssertionError(failure);
-            }
-
-            LockSupport.parkNanos(POLL_NANOS);
-        }
     }
 
     void stop() {

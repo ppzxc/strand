@@ -26,11 +26,16 @@ class CoreTlsDeliveryTest {
         boolean run(TlsFixture fixture) throws IOException, InterruptedException, GeneralSecurityException;
     }
 
+    private static TlsFixture open(final String protocol, final int reservedPackets)
+            throws IOException, GeneralSecurityException, InterruptedException {
+        return new TlsFixture(protocol, reservedPackets);
+    }
+
     private static void whenSocketStaysBlocked(
             final String protocol, final int reservedPackets, final Scenario scenario)
             throws IOException, InterruptedException, GeneralSecurityException {
         for (int attempt = 0; attempt < 10; attempt++) {
-            try (TlsFixture fixture = new TlsFixture(protocol, reservedPackets)) {
+            try (TlsFixture fixture = open(protocol, reservedPackets)) {
                 if (scenario.run(fixture)) {
                     return;
                 }

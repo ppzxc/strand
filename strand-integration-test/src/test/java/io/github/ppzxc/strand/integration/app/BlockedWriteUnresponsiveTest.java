@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
-import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
@@ -78,12 +78,12 @@ class BlockedWriteUnresponsiveTest {
             throws IOException {
         final AppRig rig = closeables.track(kind.open(spec));
         final AppTypes.Server server = rig.server();
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         closeables.track(listener::close);
         final PausableRelay relay = closeables.track(new PausableRelay(listener.address()));
         final AppTypes.Client client =
                 rig.client(clientSetup.liveness(Duration.ofMillis(300), Duration.ofMillis(1000)));
-        final AppTypes.Connection connection = AppRig.get(client.connect(relay.address()));
+        final AppTypes.Connection connection = AppWait.get(client.connect(relay.address()));
         closeables.track(connection::abort);
 
         relay.pauseClientToServer();

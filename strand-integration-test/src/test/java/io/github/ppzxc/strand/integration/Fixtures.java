@@ -11,9 +11,17 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "Frame indexing reads ControlledPassage frames from nio.internal.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class Fixtures {
 
     static final long TIMEOUT_MS = 5000L;
@@ -71,5 +79,15 @@ final class Fixtures {
             }
         }
         return typeByStream;
+    }
+
+    static void awaitUntil(final BooleanSupplier condition, final String failure) {
+        final long limit = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS);
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() > limit) {
+                throw new AssertionError(failure);
+            }
+            LockSupport.parkNanos(TimeUnit.MICROSECONDS.toNanos(200));
+        }
     }
 }

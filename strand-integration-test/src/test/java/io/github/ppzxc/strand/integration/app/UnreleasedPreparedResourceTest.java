@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Resource;
@@ -86,10 +86,10 @@ class UnreleasedPreparedResourceTest {
                     }
                     return new AppTypes.Prepared(request -> {}, disposals::incrementAndGet);
                 }));
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         final AppTypes.Client client = clientRig.client();
 
-        final AppTypes.Connection doomed = AppRig.get(client.connect(listener.address()));
+        final AppTypes.Connection doomed = AppWait.get(client.connect(listener.address()));
         awaitTrue(() -> factoryEntered.getCount() == 0);
         doomed.abort();
         awaitTrue(() -> server.usage(Resource.TOTAL_CONNECTIONS).current() == 0);
@@ -129,12 +129,12 @@ class UnreleasedPreparedResourceTest {
         owned.forEach(AppTypes.Prepared::dispose);
         observe(failures, disposals.get() == 1, "claimed resource was disposed once");
 
-        AppRig.get(server.resourcesTerminated());
+        AppWait.get(server.resourcesTerminated());
         observe(
                 failures,
-                hasCause(captureFailure(() -> AppRig.get(stopped)), ExecutionException.class),
+                hasCause(captureFailure(() -> AppWait.get(stopped)), ExecutionException.class),
                 "shutdown future reported its deadline failure");
-        AppRig.get(listener.closed());
+        AppWait.get(listener.closed());
         for (final Resource resource : TRACKED_RESOURCES) {
             observe(failures, server.usage(resource).current() == 0, resource.name() + " usage returned to zero");
         }

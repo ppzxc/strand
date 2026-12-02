@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
-import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
@@ -63,10 +63,10 @@ class SaturationCrossFlowTest {
         final AppRig rig = closeables.track(kind.open(new LimitSpec().perConnection(2)));
         final List<AppTypes.Inbound> held = new CopyOnWriteArrayList<>();
         final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(held::add));
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         closeables.track(listener::close);
         final AppTypes.Client client = rig.client();
-        final AppTypes.Connection connection = AppRig.get(client.connect(listener.address()));
+        final AppTypes.Connection connection = AppWait.get(client.connect(listener.address()));
         closeables.track(connection::abort);
 
         final RequestHandle first = connection.request(request("one"), RequestOptions.noDeadline());
@@ -151,12 +151,12 @@ class SaturationCrossFlowTest {
                 kind.open(new LimitSpec().perConnection(4).connections(2).ownerOutgoingCount(2)));
         final List<AppTypes.Inbound> held = new CopyOnWriteArrayList<>();
         final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(held::add));
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         closeables.track(listener::close);
         final AppTypes.Client client = rig.client();
-        final AppTypes.Connection firstConnection = AppRig.get(client.connect(listener.address()));
+        final AppTypes.Connection firstConnection = AppWait.get(client.connect(listener.address()));
         closeables.track(firstConnection::abort);
-        final AppTypes.Connection secondConnection = AppRig.get(client.connect(listener.address()));
+        final AppTypes.Connection secondConnection = AppWait.get(client.connect(listener.address()));
         closeables.track(secondConnection::abort);
 
         final RequestHandle firstRequest = firstConnection.request(request("a1"), RequestOptions.noDeadline());
@@ -218,10 +218,10 @@ class SaturationCrossFlowTest {
                 new LimitSpec().perConnection(4).bodyBytes(16, 1 << 20).observations(1, 64)));
         final List<AppTypes.Inbound> held = new CopyOnWriteArrayList<>();
         final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(held::add));
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         closeables.track(listener::close);
         final AppTypes.Client client = rig.client();
-        final AppTypes.Connection connection = AppRig.get(client.connect(listener.address()));
+        final AppTypes.Connection connection = AppWait.get(client.connect(listener.address()));
         closeables.track(connection::abort);
         final RequestHandle handle = connection.request(request("hold"), RequestOptions.noDeadline());
         awaitTrue(() -> held.size() == 1);

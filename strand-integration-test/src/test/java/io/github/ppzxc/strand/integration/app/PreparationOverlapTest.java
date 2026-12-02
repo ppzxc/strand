@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
-import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Resource;
@@ -85,7 +85,7 @@ class PreparationOverlapTest {
                     factoryCalls.incrementAndGet();
                     return new AppTypes.Prepared(request -> {}, () -> {});
                 }));
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         final AppTypes.Client client = clientRig.client();
 
         final AppTypes.Attempt held = client.connectAttempt(listener.address());
@@ -94,7 +94,7 @@ class PreparationOverlapTest {
             throw new AssertionError("인증 단계가 제한 시간 안에 시작되지 않았다");
         }
         final AppTypes.Attempt refused = client.connectAttempt(listener.address());
-        final Optional<Throwable> refusalFailure = captureFailure(() -> AppRig.get(refused.result()));
+        final Optional<Throwable> refusalFailure = captureFailure(() -> AppWait.get(refused.result()));
         observe(failures, hasCause(refusalFailure, ExecutionException.class), "saturated attempt was rejected");
         observe(
                 failures,
@@ -105,7 +105,7 @@ class PreparationOverlapTest {
         if (!held.cancel()) {
             throw new AssertionError("보류 중인 연결 시도를 취소하지 못했다");
         }
-        final Optional<Throwable> cancelError = captureFailure(() -> AppRig.get(heldResult));
+        final Optional<Throwable> cancelError = captureFailure(() -> AppWait.get(heldResult));
         observe(
                 failures,
                 cancelError.isPresent()
@@ -114,7 +114,7 @@ class PreparationOverlapTest {
                                 rootCause(cancelError.get()).getClass().getSimpleName(),
                                 "ConnectionAttemptCancelledException"),
                 "cancelled attempt failed with its cancellation cause");
-        AppRig.get(held.transportReleased());
+        AppWait.get(held.transportReleased());
         awaitTrue(() -> server.usage(Resource.PREPARING_CONNECTIONS).current() == 0);
         observe(
                 failures,

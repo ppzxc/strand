@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
-import static io.github.ppzxc.strand.integration.app.AppRig.awaitTrue;
+import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
@@ -23,6 +23,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 class ReservedStatusTest {
     private final TrackedResources closeables = new TrackedResources();
 
+    private static byte[] emptyBody() {
+        return new byte[0];
+    }
+
     @AfterEach
     void cleanUp() throws IOException {
         closeables.close();
@@ -42,9 +46,9 @@ class ReservedStatusTest {
             accepted.set(connection);
             return new AppTypes.Prepared(served::add, () -> {});
         }));
-        final AppTypes.Listener listener = AppRig.get(server.listen());
+        final AppTypes.Listener listener = AppWait.get(server.listen());
         closeables.track(listener::close);
-        final AppTypes.Connection client = AppRig.get(rig.client().connect(listener.address()));
+        final AppTypes.Connection client = AppWait.get(rig.client().connect(listener.address()));
         closeables.track(client::abort);
         awaitTrue(() -> accepted.get() != null);
         client.request(Request.of(TYPE, new byte[] {1}), RequestOptions.noDeadline());
@@ -53,7 +57,7 @@ class ReservedStatusTest {
 
         assertSoftly(softly -> {
             for (final int status : new int[] {17, 255, 256, -1}) {
-                softly.assertThatThrownBy(() -> request.respond(status, new byte[0]))
+                softly.assertThatThrownBy(() -> request.respond(status, emptyBody()))
                         .isInstanceOf(IllegalArgumentException.class);
             }
 

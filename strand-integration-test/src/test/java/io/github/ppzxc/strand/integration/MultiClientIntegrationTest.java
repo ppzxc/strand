@@ -21,10 +21,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 @NullMarked
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings("PMD.TestClassWithoutTestCases")
+@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling"})
 @PolicyException(
         rule = "PMD.TestClassWithoutTestCases",
         reason = "@TransportTest is a JUnit @ParameterizedTest composed annotation that PMD does not recognize.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "Multi-client assertions read ControlledPassage frames from nio.internal.",
         approvedBy = "ppzxc (#512)",
         reviewBy = "2027-02-23")
 class MultiClientIntegrationTest {
@@ -69,7 +74,7 @@ class MultiClientIntegrationTest {
             final Map<Integer, Long> streamByType = new HashMap<>();
             for (int i = 0; i < CLIENT_COUNT; i++) {
                 final WirePeer serverSide = server.awaitPeer();
-                serverSide.awaitRequest();
+                WirePeerEvents.observe(serverSide).awaitRequest();
                 for (final ControlledPassage.Frame frame : serverSide.passage().readFrames()) {
                     if (frame.type() >= APPLICATION_TYPE) {
                         streamByType.put(frame.type(), frame.streamId());

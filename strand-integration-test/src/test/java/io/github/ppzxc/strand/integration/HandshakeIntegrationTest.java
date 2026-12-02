@@ -24,7 +24,8 @@ class HandshakeIntegrationTest {
             final WirePeer serverSide = server.awaitPeer();
             client.request(APPLICATION_TYPE, Fixtures.payload("hello"));
 
-            final TransportWire.Incoming received = serverSide.awaitRequest();
+            final TransportWire.Incoming received =
+                    WirePeerEvents.observe(serverSide).awaitRequest();
 
             assertThat(received.type()).isEqualTo(APPLICATION_TYPE);
             assertThat(received.payload()).isEqualTo(Fixtures.payload("hello"));

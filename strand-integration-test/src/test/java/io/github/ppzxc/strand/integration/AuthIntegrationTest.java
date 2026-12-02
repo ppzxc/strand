@@ -108,7 +108,7 @@ class AuthIntegrationTest {
             assertThat(flagsOf(authAck)).isEqualTo(ACK);
             assertThat(typeOf(request)).isEqualTo(APPLICATION_TYPE);
             assertThat(ByteBuffer.wrap(request, 8, 8).getLong()).isEqualTo(2L);
-            assertThat(serverSide.closedNotices()).isEmpty();
+            assertThat(WirePeerEvents.observe(serverSide).closedNotices()).isEmpty();
         }
     }
 

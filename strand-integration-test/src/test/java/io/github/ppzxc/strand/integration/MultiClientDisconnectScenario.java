@@ -19,7 +19,7 @@ final class MultiClientDisconnectScenario {
     static CompletableFuture<RequestResult> requestFor(final WirePeer client, final int index) {
         final WirePeer.SentRequest sent =
                 client.request(Fixtures.APPLICATION_TYPE + index, Fixtures.payload("client-" + index));
-        client.logResult(sent);
+        WirePeerEvents.observe(client).logResult(sent);
         return sent.result();
     }
 
@@ -75,7 +75,8 @@ final class MultiClientDisconnectScenario {
             }
         }
         clients.get(aborted).stop();
-        final CloseNotice abortedNotice = serverSides.get(aborted).awaitClosed();
+        final CloseNotice abortedNotice =
+                WirePeerEvents.observe(serverSides.get(aborted)).awaitClosed();
         for (int i = 0; i < results.size(); i++) {
             final int client = i < aborted ? i : i + 1;
             assertThat(await(results.get(i)).status()).isEqualTo(client);
@@ -89,12 +90,12 @@ final class MultiClientDisconnectScenario {
         for (int i = 0; i < CLIENT_COUNT; i++) {
             if (i != aborted) {
                 clients.get(i).closeConnection();
-                clients.get(i).awaitClosed();
+                WirePeerEvents.observe(clients.get(i)).awaitClosed();
             }
-            serverSides.get(i).awaitClosed();
+            WirePeerEvents.observe(serverSides.get(i)).awaitClosed();
         }
         clients.forEach(peer -> {
-            peer.awaitResultsLogged();
+            WirePeerEvents.observe(peer).awaitResultsLogged();
             peer.close();
         });
         serverSides.forEach(WirePeer::close);
@@ -106,9 +107,12 @@ final class MultiClientDisconnectScenario {
             final int aborted,
             final CloseNotice abortedNotice) {
         assertThat(abortedNotice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        assertThat(serverSides.get(aborted).closedNotices()).hasSize(1);
-        assertThat(serverSides.get(aborted).drainRequests()).hasSize(1);
-        assertThat(serverSides.get(aborted).log()).containsExactly(WirePeer.REQUEST_RECEIVED, WirePeer.CLOSED);
+        assertThat(WirePeerEvents.observe(serverSides.get(aborted)).closedNotices())
+                .hasSize(1);
+        assertThat(WirePeerEvents.observe(serverSides.get(aborted)).drainRequests())
+                .hasSize(1);
+        assertThat(WirePeerEvents.observe(serverSides.get(aborted)).log())
+                .containsExactly(WirePeer.REQUEST_RECEIVED, WirePeer.CLOSED);
         for (int i = 0; i < CLIENT_COUNT; i++) {
             if (i != aborted) {
                 assertSurvivingConnectionClosed(clients.get(i), serverSides.get(i), i);
@@ -118,15 +122,22 @@ final class MultiClientDisconnectScenario {
 
     private static void assertSurvivingConnectionClosed(
             final WirePeer client, final WirePeer serverSide, final int index) {
-        assertThat(client.closedNotices()).as("클라이언트 %d의 종료 알림", index).hasSize(1);
-        assertThat(client.closedNotices().get(0).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        assertThat(serverSide.closedNotices()).as("서버 쪽 연결 %d의 종료 알림", index).hasSize(1);
-        assertThat(serverSide.closedNotices().get(0).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        assertThat(serverSide.drainRequests()).as("서버 쪽 연결 %d의 받은 요청", index).hasSize(2);
-        assertThat(client.log())
+        assertThat(WirePeerEvents.observe(client).closedNotices())
+                .as("클라이언트 %d의 종료 알림", index)
+                .hasSize(1);
+        assertThat(WirePeerEvents.observe(client).closedNotices().get(0).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        assertThat(WirePeerEvents.observe(serverSide).closedNotices())
+                .as("서버 쪽 연결 %d의 종료 알림", index)
+                .hasSize(1);
+        assertThat(WirePeerEvents.observe(serverSide).closedNotices().get(0).kind())
+                .isEqualTo(CloseNotice.Kind.CLOSE);
+        assertThat(WirePeerEvents.observe(serverSide).drainRequests())
+                .as("서버 쪽 연결 %d의 받은 요청", index)
+                .hasSize(2);
+        assertThat(WirePeerEvents.observe(client).log())
                 .as("클라이언트 %d의 기록", index)
                 .containsExactly(WirePeer.RESULT, WirePeer.RESULT, WirePeer.CLOSED);
-        assertThat(serverSide.log())
+        assertThat(WirePeerEvents.observe(serverSide).log())
                 .as("서버 쪽 연결 %d의 기록", index)
                 .containsExactly(WirePeer.REQUEST_RECEIVED, WirePeer.REQUEST_RECEIVED, WirePeer.CLOSED);
     }

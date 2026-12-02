@@ -19,10 +19,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 @NullMarked
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings("PMD.TestClassWithoutTestCases")
+@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling"})
 @PolicyException(
         rule = "PMD.TestClassWithoutTestCases",
         reason = "@TransportTest is a JUnit @ParameterizedTest composed annotation that PMD does not recognize.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "Volume assertions read ControlledPassage frames from nio.internal.",
         approvedBy = "ppzxc (#512)",
         reviewBy = "2027-02-23")
 class RequestVolumeIntegrationTest {
@@ -32,6 +37,10 @@ class RequestVolumeIntegrationTest {
     private static final int MAX_OUTSTANDING = 50;
 
     private static final int STATUS_CYCLE = 8;
+
+    private static String payloadText(final ControlledPassage.Frame frame) {
+        return new String(frame.payload(), StandardCharsets.UTF_8);
+    }
 
     @TransportTest
     @DisplayName("요청 1,000개를 이어 보내도 각 stream_id의 응답이 자기 요청에 매핑된다 (규격 4.2)")
@@ -67,7 +76,7 @@ class RequestVolumeIntegrationTest {
 
             for (final ControlledPassage.Frame frame : serverSide.passage().readFrames()) {
                 if (frame.type() >= APPLICATION_TYPE) {
-                    streamByBody.put(new String(frame.payload(), StandardCharsets.UTF_8), frame.streamId());
+                    streamByBody.put(payloadText(frame), frame.streamId());
                 }
             }
             assertThat(streamByBody).hasSize(TOTAL_REQUESTS);

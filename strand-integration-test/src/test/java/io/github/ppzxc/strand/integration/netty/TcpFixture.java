@@ -34,6 +34,7 @@ final class TcpFixture implements AutoCloseable {
     final BoundaryChannel channel;
     final Socket peer;
     final Endpoint endpoint = OpenEndpoint.server();
+    final TcpBufferLedger ledger = new TcpBufferLedger();
     final TcpOutputDriver driver;
 
     TcpFixture() throws IOException, InterruptedException {
@@ -49,7 +50,7 @@ final class TcpFixture implements AutoCloseable {
                 .channel();
         peer = listener.accept();
         peer.setSoTimeout(10_000);
-        driver = new TcpOutputDriver(channel, endpoint);
+        driver = new TcpOutputDriver(channel, endpoint, ledger);
     }
 
     <T> T onLoop(final Callable<T> task) throws InterruptedException {
@@ -93,7 +94,7 @@ final class TcpFixture implements AutoCloseable {
     }
 
     boolean allReleased() throws InterruptedException {
-        return onLoop(driver::allReleased);
+        return onLoop(ledger::allReleased);
     }
 
     int allocatedCount() throws InterruptedException {

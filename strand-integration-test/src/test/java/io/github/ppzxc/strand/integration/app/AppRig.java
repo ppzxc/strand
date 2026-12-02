@@ -1,22 +1,16 @@
 package io.github.ppzxc.strand.integration.app;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.OptionalLong;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -149,25 +143,6 @@ abstract class AppRig implements AutoCloseable {
         executor.rejecting(true);
     }
 
-    static InetSocketAddress anyLoopback() {
-        return new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
-    }
-
-    static <T> T get(final CompletableFuture<T> future) {
-        return get(future, WAIT_SECONDS, TimeUnit.SECONDS);
-    }
-
-    static <T> T get(final Future<T> future, final long timeout, final TimeUnit unit) {
-        try {
-            return future.get(timeout, unit);
-        } catch (final InterruptedException failure) {
-            Thread.currentThread().interrupt();
-            throw new AssertionError("future wait was interrupted", failure);
-        } catch (final ExecutionException | TimeoutException failure) {
-            throw new AssertionError("future did not complete successfully", failure);
-        }
-    }
-
     <T> T result(final Result<T> result) {
         try {
             return result.toCompletionStage(pool).toCompletableFuture().get(WAIT_SECONDS, TimeUnit.SECONDS);
@@ -177,25 +152,6 @@ abstract class AppRig implements AutoCloseable {
         } catch (final ExecutionException | TimeoutException failure) {
             throw new AssertionError("result did not complete successfully", failure);
         }
-    }
-
-    static void awaitTrue(final BooleanSupplier condition) {
-        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > limit) {
-                throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
-            }
-            try {
-                Thread.sleep(5);
-            } catch (final InterruptedException failure) {
-                Thread.currentThread().interrupt();
-                throw new AssertionError("condition wait was interrupted", failure);
-            }
-        }
-    }
-
-    static long current(final AppTypes.Server server, final Resource resource) {
-        return server.usage(resource).current();
     }
 
     @Override
