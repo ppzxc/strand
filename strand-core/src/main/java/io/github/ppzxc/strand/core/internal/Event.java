@@ -1,13 +1,12 @@
 package io.github.ppzxc.strand.core.internal;
 
-import java.util.Optional;
 import java.util.OptionalLong;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /** Protocol event emitted by an endpoint. */
 @NullMarked
-public final class Event {
+public final class Event extends EventView {
 
     static final int RESPONSE_MISMATCH = Status.INTERNAL;
 
@@ -31,27 +30,6 @@ public final class Event {
 
         REQUEST_RESET
     }
-
-    private static final long NO_CREDENTIAL_TTL = -1;
-
-    private static final long NO_TICKET = -1;
-
-    private static final long NO_RESET_CODE = -1;
-
-    private static final byte[] NO_BODY = new byte[0];
-
-    private final Kind eventKind;
-    private final long streamIdentifier;
-    private final int responseStatus;
-    private final int messageType;
-    private final long credentialTtl;
-    private final @Nullable Certainty resultCertainty;
-    private final @Nullable CloseReason closeDetails;
-    private final long requestTicket;
-    private final byte[] payload;
-    private final byte[] extensionBytes;
-    private final @Nullable String mechanismName;
-    private final long resetCode;
 
     private Event(
             final Kind kind,
@@ -120,18 +98,14 @@ public final class Event {
             final @Nullable String authMechanism,
             final byte[] extensions,
             final long resetErrorCode) {
-        this.resetCode = resetErrorCode;
-        this.closeDetails = closeReason;
-        this.resultCertainty = certainty;
-        this.eventKind = kind;
-        this.streamIdentifier = streamId;
-        this.responseStatus = status;
-        this.messageType = type;
-        this.credentialTtl = credentialTtl;
-        this.requestTicket = ticket;
-        this.payload = body;
-        this.extensionBytes = extensions;
-        this.mechanismName = authMechanism;
+        super(
+                kind,
+                streamId,
+                status,
+                type,
+                ticket,
+                EventMaterial.compose(
+                        credentialTtl, certainty, closeReason, body, authMechanism, extensions, resetErrorCode));
     }
 
     static Event authenticated(final OptionalLong credentialTtl) {
@@ -159,17 +133,6 @@ public final class Event {
                 NO_TICKET,
                 credentials,
                 mechanism);
-    }
-
-    public Optional<String> authenticationMechanism() {
-        return Optional.ofNullable(mechanismName);
-    }
-
-    public long authenticationId() {
-        if (eventKind != Kind.AUTHENTICATION_REQUIRED) {
-            throw new IllegalStateException("인증 판단 사건이 아니다");
-        }
-        return Endpoint.AUTHENTICATION_ID;
     }
 
     static Event requestReset(final long streamId, final long errorCode) {
@@ -227,49 +190,5 @@ public final class Event {
                 body,
                 null,
                 extensions);
-    }
-
-    public Kind kind() {
-        return eventKind;
-    }
-
-    public OptionalLong resetErrorCode() {
-        return resetCode == NO_RESET_CODE ? OptionalLong.empty() : OptionalLong.of(resetCode);
-    }
-
-    public long streamId() {
-        return streamIdentifier;
-    }
-
-    public int status() {
-        return responseStatus;
-    }
-
-    public Optional<Certainty> certainty() {
-        return Optional.ofNullable(resultCertainty);
-    }
-
-    public Optional<CloseReason> closeReason() {
-        return Optional.ofNullable(closeDetails);
-    }
-
-    public int type() {
-        return messageType;
-    }
-
-    public OptionalLong credentialLifetime() {
-        return credentialTtl == NO_CREDENTIAL_TTL ? OptionalLong.empty() : OptionalLong.of(credentialTtl);
-    }
-
-    public OptionalLong ticket() {
-        return requestTicket == NO_TICKET ? OptionalLong.empty() : OptionalLong.of(requestTicket);
-    }
-
-    public byte[] body() {
-        return payload.clone();
-    }
-
-    public byte[] extensions() {
-        return extensionBytes.clone();
     }
 }

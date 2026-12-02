@@ -39,34 +39,41 @@ final class Golden {
     static List<String> lines(final String resource, final List<String> actual) {
         final boolean updating = Objects.equals(System.getenv("STRAND_GOLDEN_UPDATE"), "1");
         if (updating) {
-            if (System.getenv("CI") != null) {
+            writeGolden(resource, actual);
+        }
+        return updating ? actual : readGolden(resource);
+    }
 
-                throw new IllegalStateException("CI에서는 STRAND_GOLDEN_UPDATE를 쓸 수 없다");
-            }
-            try {
-                Files.write(
-                        RESOURCE_DIR.resolve(resource),
-                        (String.join("\n", actual) + "\n").getBytes(StandardCharsets.UTF_8));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+    private static void writeGolden(final String resource, final List<String> actual) {
+        if (System.getenv("CI") != null) {
+            throw new IllegalStateException("CI에서는 STRAND_GOLDEN_UPDATE를 쓸 수 없다");
         }
-        List<String> lines = actual;
-        if (!updating) {
-            try (InputStream input = Golden.class.getResourceAsStream(resource)) {
-                if (input == null) {
-                    throw new IllegalStateException("골든 파일이 없다: " + resource);
-                }
-                final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                final byte[] buffer = new byte[4096];
-                for (int read = input.read(buffer); read >= 0; read = input.read(buffer)) {
-                    bytes.write(buffer, 0, read);
-                }
-                lines = Arrays.asList(new String(bytes.toByteArray(), StandardCharsets.UTF_8).split("\n"));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+        try {
+            Files.write(
+                    RESOURCE_DIR.resolve(resource),
+                    (String.join("\n", actual) + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        return lines;
+    }
+
+    private static List<String> readGolden(final String resource) {
+        try (InputStream input = Golden.class.getResourceAsStream(resource)) {
+            if (input == null) {
+                throw new IllegalStateException("골든 파일이 없다: " + resource);
+            }
+            return Arrays.asList(readStream(input).split("\n"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String readStream(final InputStream input) throws IOException {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        final byte[] buffer = new byte[4096];
+        for (int read = input.read(buffer); read >= 0; read = input.read(buffer)) {
+            bytes.write(buffer, 0, read);
+        }
+        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
     }
 }

@@ -62,26 +62,26 @@ class EndpointInputValidationTest {
         final SoftAssertions softly = new SoftAssertions();
         for (final int status : new int[] {0, 16}) {
             final Endpoint server = openServer();
-            Drive.receive(server, Frames.request(REQUEST_TYPE, 1, new byte[0]));
+            Drive.receive(server, Frames.request(REQUEST_TYPE, 1, emptyBody()));
             Drive.drainEvents(server);
 
-            softly.assertThat(server.respond(1, status, new byte[0]))
+            softly.assertThat(server.respond(1, status, emptyBody()))
                     .as("status %d", status)
                     .isTrue();
         }
         for (final int status : new int[] {17, 255, 256, -1}) {
             final Endpoint server = openServer();
-            Drive.receive(server, Frames.request(REQUEST_TYPE, 1, new byte[0]));
+            Drive.receive(server, Frames.request(REQUEST_TYPE, 1, emptyBody()));
             Drive.drainEvents(server);
             Drive.drainMessages(server);
 
-            softly.assertThatThrownBy(() -> server.respond(1, status, new byte[0]))
+            softly.assertThatThrownBy(() -> server.respond(1, status, emptyBody()))
                     .isInstanceOf(IllegalArgumentException.class);
             softly.assertThat(Drive.drainMessages(server))
                     .as("status %d", status)
                     .isEmpty();
 
-            softly.assertThat(server.respond(1, 0, new byte[0])).isTrue();
+            softly.assertThat(server.respond(1, 0, emptyBody())).isTrue();
         }
         softly.assertAll();
     }
@@ -103,5 +103,9 @@ class EndpointInputValidationTest {
             softly.assertThat(reason.sender()).contains(CloseReason.Sender.PEER);
         }
         softly.assertAll();
+    }
+
+    private static byte[] emptyBody() {
+        return new byte[0];
     }
 }

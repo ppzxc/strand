@@ -11,12 +11,13 @@ class EndpointConfigTest {
 
     @Test
     void idlePingIsOnByDefaultWithA30SecondInterval() {
-        assertThat(EndpointConfig.defaults().idleIntervalMs()).isEqualTo(30_000L);
+        assertThat(EndpointConfig.defaults().getIdleIntervalMs()).isEqualTo(30_000L);
     }
 
     @Test
     void anIdleIntervalOfZeroTurnsIdlePingOff() {
-        assertThat(EndpointConfig.defaults().idleIntervalMs(0).idleIntervalMs()).isZero();
+        assertThat(EndpointConfig.defaults().idleIntervalMs(0).getIdleIntervalMs())
+                .isZero();
     }
 
     @Test

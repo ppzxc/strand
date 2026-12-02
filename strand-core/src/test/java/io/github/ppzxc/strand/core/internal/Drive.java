@@ -20,13 +20,13 @@ final class Drive {
 
     static Endpoint server(final EndpointConfig config) {
         final Endpoint endpoint = Endpoint.server(config);
-        DRIVERS.put(endpoint, newDriver(endpoint).anonymousOnly(config.credentialLifetimeSeconds()));
+        DRIVERS.put(endpoint, newDriver(endpoint).anonymousOnly(config.getCredentialLifetimeSeconds()));
         return endpoint;
     }
 
     static Endpoint server(final EndpointConfig config, final EndpointDriver.Authentication authentication) {
         final Endpoint endpoint = Endpoint.server(config);
-        final OptionalLong lifetime = config.credentialLifetimeSeconds();
+        final OptionalLong lifetime = config.getCredentialLifetimeSeconds();
         DRIVERS.put(endpoint, newDriver(endpoint).authentication(new EndpointDriver.Authentication() {
             @Override
             public AuthDecision decide(final String mechanism, final byte[] credentials) {

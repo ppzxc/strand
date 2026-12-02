@@ -32,7 +32,7 @@ class EndpointPeerResetEventTest {
     }
 
     private static List<Event.Kind> kinds(final List<Event> events) {
-        final ArrayList<Event.Kind> kinds = new ArrayList<>();
+        final List<Event.Kind> kinds = new ArrayList<>();
         events.forEach(event -> kinds.add(event.kind()));
         return kinds;
     }

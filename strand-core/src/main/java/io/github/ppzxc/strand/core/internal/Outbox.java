@@ -5,11 +5,117 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 final class Outbox {
-    private @Nullable QueueNode head;
-    private @Nullable QueueNode tail;
-    private @Nullable QueueNode lastControl;
-    private int nodeCount;
-    private long queuedBytes;
+    private Links links = new Links();
+
+    private static final class Links {
+        @Nullable
+        QueueNode head;
+
+        @Nullable
+        QueueNode tail;
+
+        @Nullable
+        QueueNode lastControl;
+
+        int nodeCount;
+
+        long queuedBytes;
+
+        Links() {
+            // A new queue has no nodes.
+        }
+
+        @Nullable
+        QueueNode getHead() {
+            return head;
+        }
+
+        @Nullable
+        QueueNode getTail() {
+            return tail;
+        }
+
+        @Nullable
+        QueueNode getLastControl() {
+            return lastControl;
+        }
+
+        int getNodeCount() {
+            return nodeCount;
+        }
+
+        long getQueuedBytes() {
+            return queuedBytes;
+        }
+
+        void setLastControl(final @Nullable QueueNode node) {
+            lastControl = node;
+        }
+
+        void linkAfter(final @Nullable QueueNode anchor, final QueueNode node) {
+            final QueueNode after = anchor == null ? head : anchor.nextNode();
+            node.setPreviousNode(anchor);
+            node.setNextNode(after);
+            if (anchor == null) {
+                head = node;
+            } else {
+                anchor.setNextNode(node);
+            }
+            if (after == null) {
+                tail = node;
+            } else {
+                after.setPreviousNode(node);
+            }
+            nodeCount++;
+            queuedBytes += node.messageLength();
+        }
+
+        @SuppressWarnings("PMD.CompareObjectsWithEquals")
+        @PolicyException(
+                rule = "PMD.CompareObjectsWithEquals",
+                reason = "Outbox nodes are linked by identity; value equality could unlink a different queued node.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        void unlink(final QueueNode node) {
+            final QueueNode before = node.previousNode();
+            final QueueNode after = node.nextNode();
+            if (before == null) {
+                head = after;
+            } else {
+                before.setNextNode(after);
+            }
+            if (after == null) {
+                tail = before;
+            } else {
+                after.setPreviousNode(before);
+            }
+            node.setPreviousNode(null);
+            node.setNextNode(null);
+            nodeCount--;
+            queuedBytes -= node.messageLength();
+            if (before == lastControl) {
+                QueueNode cursor = before;
+                QueueNode following = cursor == null ? head : cursor.nextNode();
+                while (following != null && !following.application) {
+                    cursor = following;
+                    following = following.nextNode();
+                }
+                lastControl = cursor;
+            }
+        }
+
+        @SuppressWarnings("PMD.CompareObjectsWithEquals")
+        @PolicyException(
+                rule = "PMD.CompareObjectsWithEquals",
+                reason = "lastControl must match the exact node removed from the linked queue.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
+        void forgetControl(final QueueNode node) {
+            if (node == lastControl) {
+                lastControl = node.previousNode();
+            }
+        }
+    }
 
     static final class QueueNode {
         final OutboundMessage message;
@@ -63,114 +169,54 @@ final class Outbox {
 
     QueueNode addApplication(final OutboundMessage message) {
         final QueueNode node = new QueueNode(message);
-        linkAfter(tail, node);
+        links.linkAfter(links.getTail(), node);
         return node;
     }
 
     QueueNode addControl(final OutboundMessage message) {
         final QueueNode node = new QueueNode(message);
-        linkAfter(lastControl, node);
-        lastControl = node;
+        links.linkAfter(links.getLastControl(), node);
+        links.setLastControl(node);
         return node;
     }
 
     QueueNode addAfter(final QueueNode anchor, final OutboundMessage message) {
         final QueueNode node = new QueueNode(message);
-        linkAfter(anchor, node);
+        links.linkAfter(anchor, node);
         return node;
     }
 
-    @SuppressWarnings("PMD.CompareObjectsWithEquals")
-    @PolicyException(
-            rule = "PMD.CompareObjectsWithEquals",
-            reason = "Outbox nodes are linked by identity; value equality could unlink a different queued node.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void remove(final QueueNode node) {
         if (node.waitId != LivenessTimers.NO_WAIT) {
             throw new IllegalStateException("확인 대기가 붙은 노드는 거둘 수 없다: " + node.waitId);
         }
-        final QueueNode before = node.previousNode();
-        final QueueNode after = node.nextNode();
-        if (before == null) {
-            head = after;
-        } else {
-            before.setNextNode(after);
-        }
-        if (after == null) {
-            tail = before;
-        } else {
-            after.setPreviousNode(before);
-        }
-        node.setPreviousNode(null);
-        node.setNextNode(null);
-        nodeCount--;
-        queuedBytes -= node.messageLength();
-        if (before == lastControl) {
-            QueueNode cursor = before;
-            QueueNode following = cursor == null ? head : cursor.nextNode();
-            while (following != null && !following.application) {
-                cursor = following;
-                following = following.nextNode();
-            }
-            lastControl = cursor;
-        }
+        links.unlink(node);
     }
 
     int size() {
-        return nodeCount;
+        return links.getNodeCount();
     }
 
     long bytes() {
-        return queuedBytes;
+        return links.getQueuedBytes();
     }
 
     boolean isEmpty() {
-        return nodeCount == 0;
+        return links.getNodeCount() == 0;
     }
 
     void discard() {
-        head = null;
-        tail = null;
-        lastControl = null;
-        nodeCount = 0;
-        queuedBytes = 0;
+        links = new Links();
     }
 
     @Nullable
     QueueNode first() {
-        return head;
+        return links.getHead();
     }
 
-    @SuppressWarnings("PMD.CompareObjectsWithEquals")
-    @PolicyException(
-            rule = "PMD.CompareObjectsWithEquals",
-            reason = "lastControl must match the exact node removed from the linked queue.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void removeForWriting(final QueueNode node) {
-        if (node == lastControl) {
-            lastControl = node.previousNode();
-        }
+        links.forgetControl(node);
         node.waitId = LivenessTimers.NO_WAIT;
         remove(node);
-    }
-
-    private void linkAfter(final @Nullable QueueNode anchor, final QueueNode node) {
-        final QueueNode after = anchor == null ? head : anchor.nextNode();
-        node.setPreviousNode(anchor);
-        node.setNextNode(after);
-        if (anchor == null) {
-            head = node;
-        } else {
-            anchor.setNextNode(node);
-        }
-        if (after == null) {
-            tail = node;
-        } else {
-            after.setPreviousNode(node);
-        }
-        nodeCount++;
-        queuedBytes += node.messageLength();
     }
 }
