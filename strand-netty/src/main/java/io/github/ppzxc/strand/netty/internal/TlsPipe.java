@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty.internal;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
@@ -21,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 public final class TlsPipe extends TlsHandshake {
     private static final ByteBuffer NOTHING = ByteBuffer.allocate(0);
 
-    private final TlsStatus status = new TlsStatus();
+    private final TlsStatus status = new TlsStatus(engine);
     private final TlsWork work = new TlsWork();
     private final TlsUnwrap unwrap = new TlsUnwrap();
 
@@ -36,16 +35,6 @@ public final class TlsPipe extends TlsHandshake {
         this(engine, sizes, allocator, sink, true);
     }
 
-    @SuppressFBWarnings(
-            value = "EI_EXPOSE_REP2",
-            justification =
-                    "ConnectionEngine transfers this connection's engine and channel write sink to its private TLS pipe; neither reference is returned.")
-    @PolicyException(
-            rule = "EI_EXPOSE_REP2",
-            reason =
-                    "ConnectionEngine transfers this connection's engine and channel write sink to its private TLS pipe; neither reference is returned.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public TlsPipe(
             final SSLEngine engine,
             final TlsSizes sizes,
@@ -54,6 +43,7 @@ public final class TlsPipe extends TlsHandshake {
             final boolean requireAlpn)
             throws SSLException {
         super(engine, sizes, allocator, sink, requireAlpn);
+        engine.beginHandshake();
     }
 
     public boolean canAcceptRead() {
@@ -155,11 +145,11 @@ public final class TlsPipe extends TlsHandshake {
         controlOut = Optional.empty();
     }
 
-    private final class TlsStatus {
+    private static final class TlsStatus {
         private final SSLEngine ssl;
 
-        private TlsStatus() {
-            this.ssl = engine;
+        private TlsStatus(final SSLEngine ssl) {
+            this.ssl = ssl;
         }
 
         private SSLSession session() {
@@ -174,11 +164,11 @@ public final class TlsPipe extends TlsHandshake {
             return ssl.getDelegatedTask();
         }
 
-        private HandshakeStatus resultHandshakeStatus(final SSLEngineResult result) {
+        private static HandshakeStatus resultHandshakeStatus(final SSLEngineResult result) {
             return result.getHandshakeStatus();
         }
 
-        private SSLEngineResult.Status resultStatus(final SSLEngineResult result) {
+        private static SSLEngineResult.Status resultStatus(final SSLEngineResult result) {
             return result.getStatus();
         }
     }
@@ -218,8 +208,8 @@ public final class TlsPipe extends TlsHandshake {
                 controlOut = Optional.of(slot);
                 outQueue.add(slot);
                 afterResult(result);
-                progress =
-                        result.bytesProduced() > 0 || status.resultHandshakeStatus(result) != HandshakeStatus.NEED_WRAP;
+                progress = result.bytesProduced() > 0
+                        || TlsStatus.resultHandshakeStatus(result) != HandshakeStatus.NEED_WRAP;
             }
             return progress;
         }
@@ -238,7 +228,7 @@ public final class TlsPipe extends TlsHandshake {
         }
 
         private void afterResult(final SSLEngineResult result) throws SSLException {
-            if (!handshakeDone && status.resultHandshakeStatus(result) == HandshakeStatus.FINISHED) {
+            if (!handshakeDone && TlsStatus.resultHandshakeStatus(result) == HandshakeStatus.FINISHED) {
                 handshakeDone = true;
                 final String protocol = TlsEngines.negotiatedProtocol(engine);
                 if (requireAlpn && !Objects.equals(protocol, TlsEngines.ALPN_IDENTIFIER)) {
@@ -257,6 +247,26 @@ public final class TlsPipe extends TlsHandshake {
             }
         }
 
+        private void flush() throws IOException {
+            ByteBuf head = outQueue.peek();
+            while (head != null && writeAll(head)) {
+                retire();
+                head = outQueue.peek();
+            }
+        }
+
+        private boolean writeAll(final ByteBuf head) throws IOException {
+            boolean blocked = false;
+            while (!blocked && head.isReadable()) {
+                final int accepted = sink.write(head.nioBuffer());
+                blocked = accepted == 0;
+                if (!blocked) {
+                    head.skipBytes(accepted);
+                }
+            }
+            return !blocked;
+        }
+
         @SuppressWarnings({"ReferenceEquality", "PMD.CompareObjectsWithEquals"})
         @PolicyException(
                 rule = "ReferenceEquality",
@@ -269,24 +279,15 @@ public final class TlsPipe extends TlsHandshake {
                 reason = "ByteBuf identity distinguishes data and control slots so the correct buffer is released.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
-        private void flush() throws IOException {
-            ByteBuf head = outQueue.peek();
-            while (head != null) {
-                while (head.isReadable()) {
-                    final int accepted = sink.write(head.nioBuffer());
-                    if (accepted == 0) {
-                        return;
-                    }
-                    head.skipBytes(accepted);
-                }
-                outQueue.poll();
-                if (dataOut.isPresent() && head == dataOut.get()) {
+        private void retire() {
+            final ByteBuf removed = outQueue.poll();
+            if (removed != null) {
+                if (dataOut.isPresent() && removed == dataOut.get()) {
                     dataOut = Optional.empty();
                 } else {
                     controlOut = Optional.empty();
                 }
-                head.release();
-                head = outQueue.peek();
+                removed.release();
             }
         }
     }
@@ -341,10 +342,10 @@ public final class TlsPipe extends TlsHandshake {
 
         private boolean noteProgress(final SSLEngineResult result) {
             boolean progress = false;
-            if (status.resultStatus(result) == SSLEngineResult.Status.CLOSED) {
+            if (TlsStatus.resultStatus(result) == SSLEngineResult.Status.CLOSED) {
                 peerEndedState = true;
                 progress = true;
-            } else if (status.resultStatus(result) == SSLEngineResult.Status.OK && result.bytesConsumed() != 0) {
+            } else if (TlsStatus.resultStatus(result) == SSLEngineResult.Status.OK && result.bytesConsumed() != 0) {
                 progress = true;
             }
             return progress;
@@ -352,7 +353,7 @@ public final class TlsPipe extends TlsHandshake {
 
         private boolean noteFinished(final SSLEngineResult result) {
             boolean finished = false;
-            final SSLEngineResult.Status resultStatus = status.resultStatus(result);
+            final SSLEngineResult.Status resultStatus = TlsStatus.resultStatus(result);
             if (resultStatus == SSLEngineResult.Status.BUFFER_UNDERFLOW
                     || resultStatus == SSLEngineResult.Status.CLOSED) {
                 finished = true;

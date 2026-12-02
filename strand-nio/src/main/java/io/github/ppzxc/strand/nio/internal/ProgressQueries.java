@@ -16,9 +16,6 @@ class ProgressQueries {
     private final long span;
 
     ProgressQueries(final long unit) {
-        if (unit <= 0) {
-            throw new IllegalArgumentException("progress unit");
-        }
         this.span = unit;
     }
 

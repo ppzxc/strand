@@ -14,6 +14,7 @@ import org.jspecify.annotations.NullMarked;
 public final class TlsPassage extends TlsPump implements Passage {
     public TlsPassage(final Passage transport, final SSLEngine engine, final TlsSizes sizes) throws SSLException {
         super(transport, engine, sizes);
+        engine.beginHandshake();
     }
 
     public boolean handshakeComplete() {
@@ -66,7 +67,7 @@ public final class TlsPassage extends TlsPump implements Passage {
 
     @Override
     public boolean pendingOutput() {
-        return !outQueue.isEmpty();
+        return hasQueuedOutput();
     }
 
     @Override

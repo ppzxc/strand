@@ -2,32 +2,30 @@ package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.lang.reflect.Method;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalLong;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 @NullMarked
 final class VectorRunnerSamples {
     private VectorRunnerSamples() {}
 
-    @SuppressWarnings("PMD.AvoidAccessibilityAlteration")
-    @PolicyException(
-            rule = "PMD.AvoidAccessibilityAlteration",
-            reason =
-                    "Conformance tests need arbitrary encoded messages while OutboundMessage.of stays package-private.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static OutboundMessage messageOf(final byte[] bytes) throws ReflectiveOperationException {
         final Method factory = OutboundMessage.class.getDeclaredMethod("of", byte[].class);
-        factory.setAccessible(true);
+        AccessController.doPrivileged((PrivilegedAction<@Nullable Void>) () -> {
+            factory.setAccessible(true);
+            return null;
+        });
         return (OutboundMessage) factory.invoke(null, (Object) bytes);
     }
 

@@ -22,7 +22,7 @@ abstract class PassageContractCore {
 
     protected abstract byte[] unblockWrites(Passage blocked) throws IOException;
 
-    static void writeFully(final Passage passage, final OutboundMessage message) throws IOException {
+    static void writeAll(final Passage passage, final OutboundMessage message) throws IOException {
         if (message.length() == 0) {
             NioTestMessages.write(passage, message, 0);
             return;

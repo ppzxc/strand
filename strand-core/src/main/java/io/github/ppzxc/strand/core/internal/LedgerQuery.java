@@ -80,10 +80,6 @@ class LedgerQuery {
         @Nullable
         Record last;
 
-        QueueEnds() {
-            last = first;
-        }
-
         void append(final Record record) {
             record.setQueuedPrevious(last);
             if (last == null) {

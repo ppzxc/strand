@@ -90,7 +90,7 @@ abstract class PassageContractReads extends PassageContractCore {
         try (final Passage passage = create()) {
             final OutboundMessage message = someMessage();
 
-            writeFully(peer(), message);
+            writeAll(peer(), message);
 
             assertThat(pollBytes(passage, message.bytes().length)).isEqualTo(message.bytes());
 
@@ -106,7 +106,7 @@ abstract class PassageContractReads extends PassageContractCore {
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1);
             final boolean wasWaiting = !waiting.isDone();
 
-            writeFully(peer(), message);
+            writeAll(peer(), message);
 
             final Inbound first = within(waiting);
             final byte[] rest = pollBytes(passage, message.bytes().length - first.data().length);
@@ -128,11 +128,11 @@ abstract class PassageContractReads extends PassageContractCore {
         try (final Passage passage = create()) {
             final OutboundMessage message = someMessage();
             final int length = message.bytes().length;
-            writeFully(peer(), message);
+            writeAll(peer(), message);
             final byte[] firstRead = pollBytes(passage, length);
             final byte[] snapshot = Arrays.copyOf(firstRead, firstRead.length);
 
-            writeFully(peer(), message);
+            writeAll(peer(), message);
             pollBytes(passage, length);
 
             assertThat(firstRead).isEqualTo(snapshot);

@@ -32,11 +32,10 @@ final class NettyEngineRig extends NettyEngineRigWork8 {
         private final AtomicLong capacityBytes = new AtomicLong(Long.MAX_VALUE);
         private final AtomicLong totalWrittenBytes = new AtomicLong();
         private final AtomicLong stalledWriteCount = new AtomicLong();
-        private final ByteArrayOutputStream swallowed = new ByteArrayOutputStream();
+        private final SwallowedBytes swallowed = new SwallowedBytes();
         private final AtomicBoolean failing = new AtomicBoolean();
         private final AtomicBoolean muted = new AtomicBoolean();
         private final AtomicReference<@Nullable UnsupportedOperationException> unexpected = new AtomicReference<>();
-        private final ReentrantLock swallowedLock = new ReentrantLock();
 
         StubChannel() {
             super();
@@ -75,15 +74,7 @@ final class NettyEngineRig extends NettyEngineRigWork8 {
         }
 
         byte[] swallowedBytes() {
-            swallowedLock.lock();
-            final byte[] bytes;
-            try {
-                bytes = swallowed.toByteArray();
-                swallowed.reset();
-            } finally {
-                swallowedLock.unlock();
-            }
-            return bytes;
+            return swallowed.drain();
         }
 
         @Override
@@ -95,36 +86,62 @@ final class NettyEngineRig extends NettyEngineRigWork8 {
             if (failing.get()) {
                 throw new IOException("시험이 쓰기를 실패시킨다");
             }
-            final int wanted = bytes.remaining();
             final int written;
             if (muted.get()) {
-                swallowedLock.lock();
-                try {
-                    final byte[] copy = new byte[wanted];
-                    bytes.get(copy);
-                    swallowed.write(copy, 0, copy.length);
-                } finally {
-                    swallowedLock.unlock();
-                }
-                totalWrittenBytes.addAndGet(wanted);
-                written = wanted;
+                written = swallowed.take(bytes);
+                totalWrittenBytes.addAndGet(written);
             } else {
-                final int allowed = (int) Math.min(capacityBytes.get(), wanted);
-                int count = 0;
-                if (allowed > 0) {
-                    final ByteBuffer limited = bytes.duplicate();
-                    limited.limit(bytes.position() + allowed);
-                    count = super.writeAttempt(limited);
-                    bytes.position(bytes.position() + count);
-                    capacityBytes.addAndGet(-count);
-                    totalWrittenBytes.addAndGet(count);
-                }
-                if (wanted > 0 && count < wanted) {
-                    stalledWriteCount.incrementAndGet();
-                }
-                written = count;
+                written = writeLimited(bytes);
             }
             return written;
+        }
+
+        private int writeLimited(final ByteBuffer bytes) throws IOException {
+            final int wanted = bytes.remaining();
+            final int allowed = (int) Math.min(capacityBytes.get(), wanted);
+            int count = 0;
+            if (allowed > 0) {
+                final ByteBuffer limited = bytes.duplicate();
+                limited.limit(bytes.position() + allowed);
+                count = super.writeAttempt(limited);
+                bytes.position(bytes.position() + count);
+                capacityBytes.addAndGet(-count);
+                totalWrittenBytes.addAndGet(count);
+            }
+            if (wanted > 0 && count < wanted) {
+                stalledWriteCount.incrementAndGet();
+            }
+            return count;
+        }
+    }
+
+    private static final class SwallowedBytes {
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private final ReentrantLock lock = new ReentrantLock();
+
+        int take(final ByteBuffer source) {
+            final int wanted = source.remaining();
+            final byte[] copy = new byte[wanted];
+            source.get(copy);
+            lock.lock();
+            try {
+                bytes.write(copy, 0, copy.length);
+            } finally {
+                lock.unlock();
+            }
+            return wanted;
+        }
+
+        byte[] drain() {
+            final byte[] drained;
+            lock.lock();
+            try {
+                drained = bytes.toByteArray();
+                bytes.reset();
+            } finally {
+                lock.unlock();
+            }
+            return drained;
         }
     }
 

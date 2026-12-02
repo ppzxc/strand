@@ -22,7 +22,10 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
             this.secondPassage = second;
         }
 
-        @SuppressWarnings("EI_EXPOSE_REP")
+        @SuppressFBWarnings(
+                value = "EI_EXPOSE_REP",
+                justification =
+                        "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.")
         @PolicyException(
                 rule = "EI_EXPOSE_REP",
                 reason = "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.",
@@ -32,7 +35,10 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
             return firstPassage;
         }
 
-        @SuppressWarnings("EI_EXPOSE_REP")
+        @SuppressFBWarnings(
+                value = "EI_EXPOSE_REP",
+                justification =
+                        "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.")
         @PolicyException(
                 rule = "EI_EXPOSE_REP",
                 reason = "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.",
@@ -193,115 +199,58 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
             return result;
         }
 
+        @SuppressFBWarnings(
+                value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+                justification =
+                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.")
+        @PolicyException(
+                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+                reason =
+                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private @Nullable Inbound waitWhile(
                 final long timeoutMs, final boolean waitForRead, final boolean waitForWrite, final long deadline)
                 throws IOException {
             Inbound early = null;
-            while (early == null && stillBlocked(waitForRead, waitForWrite)) {
-                early = waitOnce(timeoutMs, waitForRead, waitForWrite, deadline);
-            }
-            return early;
-        }
-
-        private boolean stillBlocked(final boolean waitForRead, final boolean waitForWrite) {
-            return !(waitForRead && readable()) && !(waitForWrite && writeLimitBytes > 0) && !woken;
-        }
-
-        private @Nullable Inbound waitOnce(
-                final long timeoutMs, final boolean waitForRead, final boolean waitForWrite, final long deadline)
-                throws IOException {
-            if (closed) {
-                throw new IOException("닫힌 통로");
-            }
             try {
-                return oneWait(timeoutMs, waitForRead, waitForWrite, deadline);
+                while (early == null && stillBlocked(waitForRead, waitForWrite)) {
+                    if (closed) {
+                        throw new IOException("닫힌 통로");
+                    }
+                    final long nanos = nanosToWait(timeoutMs, deadline);
+                    if (nanos <= 0) {
+                        early = Inbound.none();
+                    } else {
+                        park.waiting = manualClock;
+                        park.read = waitForRead;
+                        park.write = waitForWrite;
+                        changed.awaitNanos(nanos);
+                        park.waiting = false;
+                    }
+                }
             } catch (InterruptedException e) {
                 park.waiting = false;
                 Thread.currentThread().interrupt();
                 throw new IOException("기다리다 중단됨", e);
             }
+            return early;
         }
 
-        private @Nullable Inbound oneWait(
-                final long timeoutMs, final boolean waitForRead, final boolean waitForWrite, final long deadline)
-                throws InterruptedException {
-            if (manualClock && timeoutMs == 0) {
-                return Inbound.none();
-            }
+        private long nanosToWait(final long timeoutMs, final long deadline) {
+            final long nanos;
             if (manualClock) {
-                return parkManual(waitForRead, waitForWrite);
+                nanos = timeoutMs == 0 ? 0 : Long.MAX_VALUE;
+            } else if (timeoutMs < 0) {
+                nanos = Long.MAX_VALUE;
+            } else {
+                nanos = deadline - System.nanoTime();
             }
-            if (timeoutMs < 0) {
-                return waitIndefinitely();
-            }
-            return waitDeadline(deadline);
+            return nanos;
         }
 
-        @SuppressFBWarnings(
-                value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                justification =
-                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.")
-        @PolicyException(
-                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                reason =
-                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        private @Nullable Inbound parkManual(final boolean waitForRead, final boolean waitForWrite)
-                throws InterruptedException {
-            park.waiting = true;
-            park.read = waitForRead;
-            park.write = waitForWrite;
-            changed.await();
-            park.waiting = false;
-            return null;
-        }
-
-        @SuppressFBWarnings(
-                value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                justification =
-                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.")
-        @PolicyException(
-                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                reason =
-                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        private @Nullable Inbound waitIndefinitely() throws InterruptedException {
-            changed.await();
-            return null;
-        }
-
-        @SuppressFBWarnings(
-                value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                justification =
-                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.")
-        @PolicyException(
-                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                reason =
-                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        private @Nullable Inbound waitDeadline(final long deadline) throws InterruptedException {
-            return waitRemaining(deadline - System.nanoTime());
-        }
-
-        @SuppressFBWarnings(
-                value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                justification =
-                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.")
-        @PolicyException(
-                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                reason =
-                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        private @Nullable Inbound waitRemaining(final long remainingNanos) throws InterruptedException {
-            if (remainingNanos <= 0) {
-                return Inbound.none();
-            }
-            changed.awaitNanos(remainingNanos);
-            return null;
+        private boolean stillBlocked(final boolean waitForRead, final boolean waitForWrite) {
+            return !(waitForRead && readable()) && !(waitForWrite && writeLimitBytes > 0) && !woken;
         }
     }
 

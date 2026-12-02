@@ -56,13 +56,31 @@ class ConnectionSignals {
     Transport transport = Transport.tcp();
 
     ConnectionSignals(final Object... supplied) {
-        this.executor = (SerialExecutor) Objects.requireNonNull(supplied[EXECUTOR]);
-        this.appExecutor = (Executor) Objects.requireNonNull(supplied[APP_EXECUTOR]);
-        this.nanoClock = (LongSupplier) Objects.requireNonNull(supplied[CLOCK]);
-        this.observer = (ConnectionParams.PreparationObserver) Objects.requireNonNull(supplied[OBSERVER]);
-        this.handler = (RequestHandler) supplied[HANDLER];
-        this.factory = (ConnectionHandlerFactory) supplied[FACTORY];
-        this.verifier = (CredentialVerifier) supplied[VERIFIER];
+        this(
+                (SerialExecutor) Objects.requireNonNull(supplied[EXECUTOR]),
+                (Executor) Objects.requireNonNull(supplied[APP_EXECUTOR]),
+                (LongSupplier) Objects.requireNonNull(supplied[CLOCK]),
+                (ConnectionParams.PreparationObserver) Objects.requireNonNull(supplied[OBSERVER]),
+                (RequestHandler) supplied[HANDLER],
+                (ConnectionHandlerFactory) supplied[FACTORY],
+                (CredentialVerifier) supplied[VERIFIER]);
+    }
+
+    private ConnectionSignals(
+            final SerialExecutor executor,
+            final Executor appExecutor,
+            final LongSupplier nanoClock,
+            final ConnectionParams.PreparationObserver observer,
+            final @Nullable RequestHandler handler,
+            final @Nullable ConnectionHandlerFactory factory,
+            final @Nullable CredentialVerifier verifier) {
+        this.executor = executor;
+        this.appExecutor = appExecutor;
+        this.nanoClock = nanoClock;
+        this.observer = observer;
+        this.handler = handler;
+        this.factory = factory;
+        this.verifier = verifier;
     }
 
     final void notifyReady(final NettyStrandConnection connection) {

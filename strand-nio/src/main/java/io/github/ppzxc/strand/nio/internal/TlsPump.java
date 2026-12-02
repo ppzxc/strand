@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 class TlsPump extends TlsIo {
     private boolean unwrapProgress;
 
-    TlsPump(final Passage transport, final SSLEngine engine, final TlsSizes sizes) throws SSLException {
+    TlsPump(final Passage transport, final SSLEngine engine, final TlsSizes sizes) {
         super(transport, engine, sizes);
     }
 
@@ -155,20 +155,20 @@ class TlsPump extends TlsIo {
 
     final Inbound waitInbound(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
             throws IOException {
-        final boolean writeBlocked = pendingOutput() || (waitForWrite && !canWrapData());
+        final boolean writeBlocked = hasQueuedOutput() || (waitForWrite && !canWrapData());
         final Inbound inbound;
         if (waitForWrite && !writeBlocked && !waitForRead) {
             inbound = Inbound.none();
         } else if (waitForWrite && !writeBlocked) {
             inbound = accept(transport.await(0, true, false));
         } else {
-            final Inbound received = transport.await(timeoutMs, waitForRead, pendingOutput());
+            final Inbound received = transport.await(timeoutMs, waitForRead, hasQueuedOutput());
             inbound = accept(received);
         }
         return inbound;
     }
 
-    boolean pendingOutput() {
+    boolean hasQueuedOutput() {
         return !outQueue.isEmpty();
     }
 }

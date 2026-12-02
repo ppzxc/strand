@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.integration.netty;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFutureListener;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ final class TcpOutputDriver {
     private final Endpoint endpoint;
     private final TcpBufferLedger ledger;
     private final List<Integer> writeCounts = new ArrayList<>();
-    private ByteBuf current;
+    private ByteBuf current = Unpooled.EMPTY_BUFFER;
     private long currentId = -1;
     private int zeroWriteCount;
     private boolean retryScheduled;

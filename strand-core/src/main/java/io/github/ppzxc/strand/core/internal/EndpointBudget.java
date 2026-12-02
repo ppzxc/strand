@@ -127,15 +127,14 @@ public class EndpointBudget {
     }
 
     protected EndpointBudget(final boolean server, final EndpointConfig config) {
+        this(server, config, FirstStream.checked(server, config));
+    }
+
+    private EndpointBudget(final boolean server, final EndpointConfig config, final long firstStreamId) {
         this.config = config;
         this.timers =
                 new LivenessTimers(config.getAckTimeoutMs(), config.getAuthTimeoutMs(), config.getIdleIntervalMs());
-        final long firstStreamId = config.getFirstStreamId(server ? SERVER_FIRST_ID : CLIENT_FIRST_ID);
         final int ownParity = server ? 0 : 1;
-        if ((firstStreamId & 1) != ownParity) {
-            throw new IllegalArgumentException(
-                    "nextStreamId " + firstStreamId + "는 " + (server ? "서버(짝수)" : "클라이언트(홀수)") + "의 번호 공간이 아니다");
-        }
         this.ledger = new OwnRequestLedger(outbox, firstStreamId, ownParity);
         this.slicer = new UnitSlicer(config.getMaxFrameSize());
         this.output = new OutputProgress(outbox, timers, ledger);

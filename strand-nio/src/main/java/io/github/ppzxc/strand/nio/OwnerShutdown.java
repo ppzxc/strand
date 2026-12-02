@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
@@ -192,8 +193,8 @@ final class OwnerShutdown {
         private boolean aborted;
         private boolean resultFixed;
         private boolean interrupted;
-        private boolean done;
-        private boolean again;
+        private final AtomicBoolean done = new AtomicBoolean();
+        private final AtomicBoolean again = new AtomicBoolean();
         private Optional<ShutdownResult> fix = Optional.empty();
 
         private ShutdownLoop() {
@@ -208,7 +209,7 @@ final class OwnerShutdown {
             while (running) {
                 toAbort.clear();
                 observe(toAbort, graceAt, deadlineAt);
-                if (!again) {
+                if (!again.get()) {
                     if (!toAbort.isEmpty()) {
                         toAbort.forEach(NioStrandConnection::shutdownAbort);
                     }
@@ -216,7 +217,7 @@ final class OwnerShutdown {
                         resultFixed = true;
                         publish(fix.get());
                     }
-                    if (done) {
+                    if (done.get()) {
                         dispatch(() -> terminationFuture.complete(null));
                         running = false;
                     }
@@ -229,13 +230,13 @@ final class OwnerShutdown {
 
         private void observe(final List<NioStrandConnection> toAbort, final long graceAt, final long deadlineAt) {
             fix = Optional.empty();
-            done = false;
-            again = false;
+            done.set(false);
+            again.set(false);
             lock.lock();
             try {
                 final long observedChange = changeVersion;
                 if (isTerminated()) {
-                    done = true;
+                    done.set(true);
                     if (!resultFixed) {
                         fix = Optional.of(ShutdownResult.completed());
                     }
@@ -263,7 +264,7 @@ final class OwnerShutdown {
                 final long wakeAt =
                         Math.min(aborted ? Long.MAX_VALUE : graceAt, resultFixed ? Long.MAX_VALUE : deadlineAt);
                 interrupted |= await(observedChange, hasDeadline, wakeAt);
-                again = true;
+                again.set(true);
             }
         }
 

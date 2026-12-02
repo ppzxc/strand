@@ -8,7 +8,6 @@ import java.util.ArrayDeque;
 import java.util.Optional;
 import java.util.Queue;
 import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLException;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -40,8 +39,7 @@ class TlsHandshake {
             final TlsSizes sizes,
             final ByteBufAllocator allocator,
             final TlsPipe.WriteSink sink,
-            final boolean requireAlpn)
-            throws SSLException {
+            final boolean requireAlpn) {
         this.requireAlpn = requireAlpn;
         this.engine = engine;
         this.sink = sink;
@@ -50,7 +48,6 @@ class TlsHandshake {
         this.netIn = ByteBuffer.allocate(2 * packetSize);
         this.netIn.flip();
         this.appBuffer = ByteBuffer.allocate(sizes.applicationBufferSize());
-        engine.beginHandshake();
     }
 
     public boolean handshakeComplete() {

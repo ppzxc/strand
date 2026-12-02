@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.ObservationBudget;
 import io.github.ppzxc.strand.api.PolicyException;
@@ -185,64 +184,16 @@ class EngineState {
         final long origin;
         long lastElapsed;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean finished;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean abandoned;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean closedSeen;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "EngineLoop state is confined to the dedicated connection-owner thread; external callers enqueue commands and never read these fields.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean transportGone;
 
         boolean outputShutdown;
 
-        @SuppressFBWarnings(
-                value = "AT_NONATOMIC_64BIT_PRIMITIVE",
-                justification = "The connection-owner thread alone writes and reads finishDeadline.")
-        @PolicyException(
-                rule = "AT_NONATOMIC_64BIT_PRIMITIVE",
-                reason = "The connection-owner thread alone writes and reads finishDeadline.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         long finishDeadline;
 
         @Nullable
@@ -253,30 +204,8 @@ class EngineState {
 
         byte[] input = EMPTY;
 
-        @SuppressFBWarnings(
-                value = {"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"},
-                justification = "The connection-owner thread alone receives input and updates its position.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason = "The connection-owner thread alone receives input and updates its position.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE",
-                reason = "The connection-owner thread alone receives input and updates its position.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         int inputPos;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification = "The connection-owner thread alone receives input and updates its position.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "processInput alone updates inputStalled while the connection-owner thread drives the passage.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean inputStalled;
 
         @Nullable
@@ -284,22 +213,6 @@ class EngineState {
 
         byte[] writingBytes = EMPTY;
 
-        @SuppressFBWarnings(
-                value = {"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"},
-                justification =
-                        "writeOutputs alone updates writingOffset while the connection-owner thread drives the passage.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "writeOutputs alone updates writingOffset while the connection-owner thread drives the passage.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE",
-                reason =
-                        "writeOutputs alone updates writingOffset while the connection-owner thread drives the passage.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         int writingOffset;
 
         LoopIo(final Passage passage) {

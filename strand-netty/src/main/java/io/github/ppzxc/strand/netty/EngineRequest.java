@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestEnd;
@@ -155,16 +154,6 @@ class EngineRequest extends EnginePart3 {
         final long deadlineAtNanos;
         long ticket = NO_TICKET;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "The API thread sets reserved before publishing RequestCommand; only its single queue consumer reads or clears it, and callers do not access this field.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "The API thread sets reserved before publishing RequestCommand; only its single queue consumer reads or clears it, and callers do not access this field.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean reserved;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")

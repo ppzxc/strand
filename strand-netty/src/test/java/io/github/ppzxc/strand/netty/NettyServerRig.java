@@ -70,8 +70,7 @@ final class NettyServerRig implements AutoCloseable {
     private final ServerSocketChannel listener;
     private final Socket socket;
 
-    private @Nullable CountDownLatch gateRelease;
-    private boolean gateHeld;
+    private CountDownLatch gateRelease = new CountDownLatch(0);
 
     NettyServerRig(final RequestHandler handler)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -157,7 +156,6 @@ final class NettyServerRig implements AutoCloseable {
         final CountDownLatch entered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         gateRelease = release;
-        gateHeld = true;
         loop.execute(() -> {
             entered.countDown();
             try {
@@ -172,12 +170,7 @@ final class NettyServerRig implements AutoCloseable {
     }
 
     void openGate() {
-        final CountDownLatch release = gateRelease;
-        final boolean held = gateHeld;
-        gateHeld = false;
-        if (held && release != null) {
-            release.countDown();
-        }
+        gateRelease.countDown();
     }
 
     long used(final Resource resource) {

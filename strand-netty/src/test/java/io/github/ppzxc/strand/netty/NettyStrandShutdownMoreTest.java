@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Certainty;

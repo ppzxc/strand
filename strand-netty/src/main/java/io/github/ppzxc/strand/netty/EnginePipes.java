@@ -81,77 +81,19 @@ class EnginePipes extends EnginePart5 {
         final long origin;
         long lastElapsed;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean finished;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean abandoned;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean closedSeen;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean transportGone;
 
         boolean outputShutdown;
         boolean closeStarted;
 
-        @SuppressFBWarnings(
-                value = "AT_NONATOMIC_64BIT_PRIMITIVE",
-                justification = "The Netty EventLoop alone writes and reads finishDeadline.")
-        @PolicyException(
-                rule = "AT_NONATOMIC_64BIT_PRIMITIVE",
-                reason = "The Netty EventLoop alone writes and reads finishDeadline.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         long finishDeadline;
 
-        @SuppressFBWarnings(
-                value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                justification =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.")
-        @PolicyException(
-                rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                reason =
-                        "EngineLoop state is confined to its owning Netty EventLoop; external callers schedule commands instead of reading it.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean blocked;
 
         boolean reading = true;
@@ -168,6 +110,16 @@ class EnginePipes extends EnginePart5 {
         @Nullable
         CloseReason closeReason;
 
+        @SuppressFBWarnings(
+                value = "CT_CONSTRUCTOR_THROW",
+                justification =
+                        "Endpoint, TLS, and WebSocket setup throw IOException before this loop is published, and LoopA must extend this type.")
+        @PolicyException(
+                rule = "CT_CONSTRUCTOR_THROW",
+                reason =
+                        "Opening the endpoint throws IOException before the loop is published. LoopA extends this type, so it cannot be final.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         LoopCore() throws IOException {
             this.origin = connectionParams.nanoTime();
             this.coreEndpoint = openEndpoint();
@@ -194,17 +146,22 @@ class EnginePipes extends EnginePart5 {
         }
 
         private @Nullable TlsPipe openTls() throws IOException {
-            if (connectionParams.tlsSettings() == null) {
-                return null;
-            }
             final ConnectionParams.TlsSettings security = connectionParams.tlsSettings();
-            final boolean alpn = !connectionParams.isWebSocketTransport();
-            return new TlsPipe(
-                    newEngine(security, alpn),
-                    security.sizes,
-                    connectionParams.allocator,
-                    Objects.requireNonNull(channel.get())::writeAttempt,
-                    alpn);
+            TlsPipe opened = null;
+            if (security != null) {
+                final StrandChannel transport = channel.get();
+                if (transport == null) {
+                    throw new IOException("연결 채널이 없다");
+                }
+                final boolean alpn = !connectionParams.isWebSocketTransport();
+                opened = new TlsPipe(
+                        newEngine(security, alpn),
+                        security.sizes,
+                        connectionParams.allocator,
+                        transport::writeAttempt,
+                        alpn);
+            }
+            return opened;
         }
 
         private SSLEngine newEngine(final ConnectionParams.TlsSettings security, final boolean alpn) {
@@ -283,19 +240,6 @@ class EnginePipes extends EnginePart5 {
             private final Queue<byte[]> inputQueue;
             private byte[] input;
 
-            @SuppressFBWarnings(
-                    value = {"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"},
-                    justification = "StreamInbound.offer and process run on the same owning Netty EventLoop.")
-            @PolicyException(
-                    rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                    reason = "StreamInbound.offer and process run on the same owning Netty EventLoop.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
-            @PolicyException(
-                    rule = "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE",
-                    reason = "StreamInbound.offer and process run on the same owning Netty EventLoop.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             private int inputPos;
 
             StreamInbound() {
@@ -510,19 +454,6 @@ class EnginePipes extends EnginePart5 {
             private byte[] writingBytes;
             private int stepRemaining;
 
-            @SuppressFBWarnings(
-                    value = {"AT_STALE_THREAD_WRITE_OF_PRIMITIVE", "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"},
-                    justification = "StreamOutbound.write runs only as part of the owning Netty EventLoop drive step.")
-            @PolicyException(
-                    rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                    reason = "StreamOutbound.write runs only as part of the owning Netty EventLoop drive step.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
-            @PolicyException(
-                    rule = "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE",
-                    reason = "StreamOutbound.write runs only as part of the owning Netty EventLoop drive step.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             private int writingOffset;
 
             private Optional<ByteBuf> writingBuffer = Optional.empty();

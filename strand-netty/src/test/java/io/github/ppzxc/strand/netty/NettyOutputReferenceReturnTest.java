@@ -39,14 +39,18 @@ class NettyOutputReferenceReturnTest extends NettyOutputReferenceReturnWork2 {
         @Override
         public void execute(final Runnable task) {
             if (holding.get()) {
-                heldLock.lock();
-                try {
-                    held.add(task);
-                } finally {
-                    heldLock.unlock();
-                }
+                retain(task);
             } else {
                 delegate.execute(task);
+            }
+        }
+
+        private void retain(final Runnable task) {
+            heldLock.lock();
+            try {
+                held.add(task);
+            } finally {
+                heldLock.unlock();
             }
         }
 

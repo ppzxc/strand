@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.ObservationBudget;
 import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
@@ -266,6 +267,14 @@ final class OwnerShutdown {
             return observation;
         }
 
+        @SuppressFBWarnings(
+                value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+                justification = "The injected clock and change version decide expiry after each condition wakeup.")
+        @PolicyException(
+                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
+                reason = "System-clock wait remainder must not replace expiry checks against the injected clock.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private boolean await(final long observedChange, final boolean hasDeadline, final long wakeAt) {
             boolean interrupted = false;
             while (changeVersion == observedChange) {

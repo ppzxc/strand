@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
 public abstract class PassageContract extends PassageContractReads {
 
     public static void writeFully(final Passage passage, final OutboundMessage message) throws IOException {
-        PassageContractCore.writeFully(passage, message);
+        writeAll(passage, message);
     }
 
     static int writeUntilBlocked(final Passage passage, final List<OutboundMessage> messages) throws IOException {

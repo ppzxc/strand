@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
@@ -206,13 +207,7 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
             throw new IllegalStateException("utility");
         }
 
-        @SuppressWarnings({"THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", "PMD.PreserveStackTrace"})
-        @PolicyException(
-                rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
-                reason =
-                        "Resolver failures preserve the original unchecked cause's type and identity, while checked causes become IO failures; wrapping the unchecked cause changes connection failure behavior.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
+        @SuppressWarnings("PMD.PreserveStackTrace")
         @PolicyException(
                 rule = "PMD.PreserveStackTrace",
                 reason = "ExecutionException is only a wrapper; this branch preserves its original cause and type.",
@@ -233,6 +228,16 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
             }
         }
 
+        @SuppressFBWarnings(
+                value = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
+                justification =
+                        "Resolver failures preserve the original unchecked cause's type and identity, while checked causes become IO failures.")
+        @PolicyException(
+                rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
+                reason =
+                        "Resolver failures preserve the original unchecked cause's type and identity, while checked causes become IO failures; wrapping the unchecked cause changes connection failure behavior.",
+                approvedBy = "ppzxc (#512)",
+                reviewBy = "2027-02-23")
         private static void rethrow(final ExecutionException failure) throws IOException {
             final Throwable cause = failure.getCause();
             if (cause instanceof IOException) {

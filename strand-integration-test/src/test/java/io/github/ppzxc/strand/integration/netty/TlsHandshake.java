@@ -51,14 +51,18 @@ final class TlsHandshake {
             throw new IllegalStateException("TLS handshake timed out");
         }
         final SSLEngineResult.HandshakeStatus status = engine.getHandshakeStatus();
-        if (status == SSLEngineResult.HandshakeStatus.NEED_TASK) {
-            runTasks(engine);
-        } else if (status == SSLEngineResult.HandshakeStatus.NEED_WRAP) {
-            wrapHandshake(engine, channel, outgoing, empty);
-        } else if (status == SSLEngineResult.HandshakeStatus.NEED_UNWRAP) {
-            unwrapHandshake(engine, channel, incoming, application);
-        } else {
-            throw new IllegalStateException(status.toString());
+        switch (status) {
+            case NEED_TASK:
+                runTasks(engine);
+                break;
+            case NEED_WRAP:
+                wrapHandshake(engine, channel, outgoing, empty);
+                break;
+            case NEED_UNWRAP:
+                unwrapHandshake(engine, channel, incoming, application);
+                break;
+            default:
+                throw new IllegalStateException(status.toString());
         }
     }
 

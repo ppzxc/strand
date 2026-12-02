@@ -30,8 +30,8 @@ class PeerLinkWork2 extends PeerLinkWork {
     }
 
     List<Event> events() {
-        lock.lock();
         final List<Event> copy;
+        lock.lock();
         try {
             copy = new ArrayList<>(receivedEvents);
         } finally {
@@ -42,29 +42,29 @@ class PeerLinkWork2 extends PeerLinkWork {
 
     List<Long> requestStreams() {
         lock.lock();
-        final List<Long> streams = new ArrayList<>();
         try {
+            final List<Long> streams = new ArrayList<>();
             receivedEvents.stream()
                     .filter(event -> event.kind() == Event.Kind.REQUEST_RECEIVED)
                     .forEach(event -> streams.add(event.streamId()));
+            return streams;
         } finally {
             lock.unlock();
         }
-        return streams;
     }
 
     List<long[]> resets() {
         lock.lock();
-        final List<long[]> found = new ArrayList<>();
         try {
+            final List<long[]> found = new ArrayList<>();
             receivedEvents.stream()
                     .filter(event -> event.kind() == Event.Kind.REQUEST_RESET)
                     .forEach(event -> found.add(
                             new long[] {event.streamId(), event.resetErrorCode().getAsLong()}));
+            return found;
         } finally {
             lock.unlock();
         }
-        return found;
     }
 
     boolean ended() {

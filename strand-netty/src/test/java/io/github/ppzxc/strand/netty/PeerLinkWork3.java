@@ -11,8 +11,8 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 class PeerLinkWork3 extends PeerLinkWork2 implements AutoCloseable {
     byte[] runDetached(final Consumer<Endpoint> action) {
-        lock.lock();
         final byte[] detached;
+        lock.lock();
         try {
             action.accept(peer);
             final ByteArrayOutputStream collected = new ByteArrayOutputStream();

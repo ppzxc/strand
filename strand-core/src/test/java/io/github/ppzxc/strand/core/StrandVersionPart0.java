@@ -9,7 +9,9 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.AccessController;
 import java.security.CodeSource;
+import java.security.PrivilegedAction;
 import java.security.cert.Certificate;
 import java.util.jar.Attributes;
 import java.util.jar.JarOutputStream;
@@ -65,7 +67,8 @@ abstract class StrandVersionPart0 {
 
     static String versionLoadedFrom(final Path jar) throws IOException, ReflectiveOperationException {
         final URL[] urls = {jar.toUri().toURL()};
-        try (URLClassLoader loader = new URLClassLoader(urls, null)) {
+        try (URLClassLoader loader = AccessController.doPrivileged(
+                (PrivilegedAction<URLClassLoader>) () -> new URLClassLoader(urls, null))) {
             final Class<?> type = loader.loadClass("io.github.ppzxc.strand.core.StrandVersion");
             return (String) type.getMethod("get").invoke(null);
         }

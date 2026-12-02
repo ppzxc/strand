@@ -115,17 +115,17 @@ class WsPeerWork2 extends WsPeerWork {
 
     List<byte[]> runDetached(final Consumer<Endpoint> action) {
         lock.lock();
-        final List<byte[]> captured = new ArrayList<>();
         try {
+            final List<byte[]> captured = new ArrayList<>();
             action.accept(driver.endpoint());
             for (final OutboundMessage message : driver.flush()) {
                 captured.add(message.bytes());
             }
             receivedEvents.addAll(driver.takeEvents());
+            return captured;
         } finally {
             lock.unlock();
         }
-        return captured;
     }
 
     void sendRaw(final byte[] bytes) throws IOException {
