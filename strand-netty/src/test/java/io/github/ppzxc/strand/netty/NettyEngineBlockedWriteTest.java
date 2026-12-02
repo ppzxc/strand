@@ -20,36 +20,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class NettyEngineBlockedWriteTest {
-    private static final long ACK_TIMEOUT_MS = 1000;
-    private static final long IDLE_INTERVAL_MS = 3000;
-    private static final long FINISH_MS = 100;
-    private static final long UNRESPONSIVE_CODE = 6;
-    private static final long PLENTY = 1_000_000;
-    private static final byte[] BODY = new byte[50];
-
-    private static NettyEngineRig.Tuning tuning() {
-        return new NettyEngineRig.Tuning()
-                .config(config -> config.ackTimeoutMs(ACK_TIMEOUT_MS).idleIntervalMs(IDLE_INTERVAL_MS))
-                .closeFinish(Duration.ofMillis(FINISH_MS));
-    }
-
-    private static RequestHandle send(final NettyStrandConnection connection) {
-        return connection.request(Request.of(NettyEngineRig.TYPE, BODY));
-    }
-
-    private static CloseNotice unresponsiveNoticeAfterTheAckWait(final NettyEngineRig rig)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        final NettyStrandConnection connection = rig.testConnection();
-        rig.tick(IDLE_INTERVAL_MS);
-        rig.tick(ACK_TIMEOUT_MS);
-        rig.tick(1);
-        rig.tick(FINISH_MS - 1);
-        assertThat(rig.closed()).isFalse();
-        rig.tick(1);
-        return rig.result(connection.closed());
-    }
-
+class NettyEngineBlockedWriteTest extends NettyEngineBlockedWriteWork2 {
     @Test
     void aPeerThatDoesNotReadEndsTheConnectionWhenTheAckWaitRunsOut()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
@@ -141,11 +112,11 @@ class NettyEngineBlockedWriteTest {
             channel.capacity(0);
             final RequestHandle handle = send(connection);
             rig.awaitStalls(1);
-            rig.tick(ACK_TIMEOUT_MS - 400);
+            rig.tick(ACK_TIMEOUT_MS - ackSlice.toMillis());
 
             channel.addCapacity(PLENTY);
             final long stream = rig.awaitPeerRequests(1).get(0);
-            rig.tick(ACK_TIMEOUT_MS - 400);
+            rig.tick(ACK_TIMEOUT_MS - ackSlice.toMillis());
 
             softly.assertThat(rig.closed()).isFalse();
             softly.assertThat(rig.peerRequestStreams()).hasSize(1);

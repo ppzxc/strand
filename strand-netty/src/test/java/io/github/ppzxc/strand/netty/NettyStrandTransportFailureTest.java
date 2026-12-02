@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
@@ -24,6 +25,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 class NettyStrandTransportFailureTest {
     private static final Logger LOGGER = Logger.getLogger(NettyStrandTransportFailureTest.class.getName());
     private @Nullable AppFixture fixture;

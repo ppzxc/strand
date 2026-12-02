@@ -34,13 +34,11 @@ class NoCodecTest {
             final NettyStrandConnection connection =
                     AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
             try {
-                RequestResult result = fixture.result(
-                        connection.request(Request.of(TYPE, new byte[] {7})).result());
+                RequestResult result = probe(fixture, connection);
                 final long limit = System.nanoTime() + 15_000_000_000L;
                 while (result.status() == Status.UNAVAILABLE && System.nanoTime() < limit) {
                     Thread.sleep(10);
-                    result = fixture.result(
-                            connection.request(Request.of(TYPE, new byte[] {7})).result());
+                    result = probe(fixture, connection);
                 }
                 final RequestResult completedResult = result;
                 assertSoftly(softly -> {
@@ -76,5 +74,11 @@ class NoCodecTest {
                     .hasMessageContaining("netty-codec-http");
             softly.assertAll();
         }
+    }
+
+    private static RequestResult probe(final AppFixture fixture, final NettyStrandConnection connection)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        return fixture.result(
+                connection.request(Request.of(TYPE, new byte[] {7})).result());
     }
 }

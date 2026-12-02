@@ -1,17 +1,13 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.PolicyException;
-import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.core.testing.TrackedResources;
 import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
 import java.io.IOException;
 import java.net.InetAddress;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
@@ -23,48 +19,16 @@ import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class NettyWebSocketTlsTest {
-    private final TrackedResources closeables = new TrackedResources();
-
-    @AfterEach
-    void cleanUp() throws IOException {
-        closeables.close();
-    }
-
-    private static AppFixture tlsFixture() {
-        return AppFixture.tls();
-    }
-
-    private static AppFixture plainFixture() {
-        return AppFixture.plain();
-    }
-
-    private static SSLSocket requireTlsSocket(final Socket socket) {
-        if (socket instanceof SSLSocket) {
-            return SSLSocket.class.cast(socket);
-        }
-        throw new AssertionError("TLS socket factory returned a non-TLS socket");
-    }
-
-    private Listener listen(final AppFixture fixture, final @Nullable AtomicReference<PreparationFailure> failure)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        final NettyStrandServer.Builder builder = fixture.serverBuilder()
-                .authenticate(credentials -> AuthenticationResult.accepted("peer"))
-                .handler(request -> request.respond(Status.OK, request.payload()));
-        if (failure != null) {
-            builder.onConnectionFailure(failure::set);
-        }
-        final Listener listener =
-                AppFixture.get(builder.build().listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
-        closeables.track(listener::close);
-        return listener;
-    }
-
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
     @Test
     void tlsWebSocketServerAndClientExchangeRequestsWithoutAlpn()
             throws InterruptedException, ExecutionException, TimeoutException {
@@ -76,13 +40,11 @@ class NettyWebSocketTlsTest {
         final NettyStrandConnection connection = AppFixture.get(
                 fixture.clientBuilder().build().connect(AppFixture.loopback(listener), Transport.webSocket("/s")));
         closeables.track(connection::abort);
-        RequestResult result = fixture.result(
-                connection.request(Request.of(TYPE, new byte[] {4, 2})).result());
+        RequestResult result = probe(fixture, connection);
         final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (result.status() == Status.UNAVAILABLE && System.nanoTime() < limit) {
             Thread.sleep(10);
-            result = fixture.result(
-                    connection.request(Request.of(TYPE, new byte[] {4, 2})).result());
+            result = probe(fixture, connection);
         }
 
         softly.assertThat(result.status()).isEqualTo(Status.OK);
@@ -127,15 +89,6 @@ class NettyWebSocketTlsTest {
             softly.assertThat(RawWebSocket.readHeaders(socket.getInputStream())).startsWith("HTTP/1.1 101");
         }
         softly.assertAll();
-    }
-
-    private static void offerAlpn(final SSLParameters parameters) throws ReflectiveOperationException {
-        SSLParameters.class.getMethod("setApplicationProtocols", String[].class).invoke(parameters, (Object)
-                new String[] {"strand"});
-    }
-
-    private static String negotiated(final SSLSocket socket) throws ReflectiveOperationException {
-        return (String) SSLSocket.class.getMethod("getApplicationProtocol").invoke(socket);
     }
 
     @Test

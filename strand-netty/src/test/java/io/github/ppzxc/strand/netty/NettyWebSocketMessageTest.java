@@ -8,7 +8,6 @@ import io.github.ppzxc.strand.core.internal.CloseReason;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
-import io.github.ppzxc.strand.core.testing.TrackedResources;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -17,68 +16,16 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class NettyWebSocketMessageTest {
-    private static final String PATH = "/strand";
-
-    private final TrackedResources closeables = new TrackedResources();
-    private final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
-    private AppFixture fixture;
-
-    @AfterEach
-    void cleanUp() throws IOException {
-        closeables.close();
-    }
-
-    private int startServer() throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        return startServer(closeables.track(AppFixture.plain()));
-    }
-
-    private int startServer(final AppFixture appFixture)
-            throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        fixture = appFixture;
-        closeables.track(fixture);
-        final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(credentials -> AuthenticationResult.accepted("peer"))
-                .handlerFactory(connection -> {
-                    accepted.complete(connection);
-                    return PreparedHandler.of(request -> request.respond(Status.OK, request.payload()));
-                })
-                .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket(PATH)));
-        closeables.track(listener::close);
-        return AppFixture.loopback(listener).getPort();
-    }
-
-    private static WsPeer peer(final int port)
-            throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        return WsPeer.connect(port, PATH);
-    }
-
-    private static void awaitOpen(final WsPeer peer)
-            throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        WsPeer.await(() -> peer.events().stream().anyMatch(event -> event.kind() == Event.Kind.AUTHENTICATED));
-    }
-
-    private static CloseReason closedReason(final WsPeer peer) {
-        return peer.events().stream()
-                .filter(event -> event.kind() == Event.Kind.CLOSED)
-                .findFirst()
-                .get()
-                .closeReason()
-                .get();
-    }
-
+class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
     @Test
     void aTextMessageIsAConnectionError()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {

@@ -4,11 +4,11 @@ import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.core.testing.TrackedResources;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.StrandServerChannel;
 import io.netty.channel.ChannelHandlerContext;
@@ -29,34 +29,16 @@ import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class NettyListenerCloseTest {
-
-    private final TrackedResources closeables = new TrackedResources();
-
-    @AfterEach
-    void cleanUp() throws IOException {
-        closeables.close();
-    }
-
-    private static NettyStrandServer.Builder acceptingServer(final AppFixture fixture) {
-        return fixture.serverBuilder().authenticate(c -> AuthenticationResult.accepted("p"));
-    }
-
-    private Listener listen(final NettyStrandServer server)
-            throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        closeables.track(listener::close);
-        return listener;
-    }
-
-    private static byte[] bytes(final String text) {
-        return text.getBytes(StandardCharsets.UTF_8);
-    }
-
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+class NettyListenerCloseTest extends NettyListenerCloseWork2 {
     @Test
     void closedIsNotDoneBeforeCloseAndCompletesAfterTheListeningSocketIsReleased()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {

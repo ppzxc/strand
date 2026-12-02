@@ -3,36 +3,24 @@ package io.github.ppzxc.strand.netty;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.internal.MessageWire;
 import io.github.ppzxc.strand.netty.internal.WebSocketWire;
 import io.github.ppzxc.strand.netty.internal.WireMessage;
 import io.github.ppzxc.strand.netty.internal.WireUpgradeException;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class WebSocketWireTest {
-    private static final String UPGRADE_HEADERS = "Upgrade: websocket\r\nConnection: Upgrade\r\n"
-            + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Protocol: strand\r\n";
-
-    private static final int MAX = 1024;
-    private final byte[] binarySource = {1, 2, 3};
-    private final WireMessage binaryMessage = WireMessage.binary(binarySource);
-
-    private static byte[] clientFrame(final int opcode, final boolean fin, final byte[] payload) {
-        return RawWebSocket.encode(opcode, fin, payload, true);
-    }
-
-    private static RawWebSocket.Frame onlyFrame(final byte[] wire) throws IOException {
-        assertThat(wire).as("expected websocket wire output").isNotEmpty();
-        return RawWebSocket.read(new ByteArrayInputStream(wire));
-    }
-
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
+class WebSocketWireTest extends WebSocketWireWork2 {
     @Test
     void aBinaryMessageOwnsItsPayloadAndReturnsCopies() {
         binarySource[0] = 9;
@@ -156,14 +144,6 @@ class WebSocketWireTest {
         softly.assertAll();
     }
 
-    private static String upgrade(final String path, final String headers) {
-        return "GET " + path + " HTTP/1.1\r\nHost: h\r\n" + headers + "\r\n";
-    }
-
-    private static byte[] ascii(final String text) {
-        return text.getBytes(StandardCharsets.US_ASCII);
-    }
-
     @Test
     void aServerRejectsAnUnsupportedWebSocketVersionWith426() {
         final MessageWire wire = WebSocketWire.server("/s", MAX);
@@ -195,36 +175,5 @@ class WebSocketWireTest {
                 .isInstanceOfSatisfying(
                         WireUpgradeException.class,
                         e -> assertThat(e.httpStatus()).isEqualTo(404));
-    }
-
-    @Test
-    void aClientRejectsANon101ResponseAndGarbage() throws IOException {
-        final SoftAssertions softly = new SoftAssertions();
-
-        final MessageWire refused = WebSocketWire.client(URI.create("ws://h:1/s"), MAX);
-        refused.start();
-        softly.assertThat(refused.pollWire()).isNotEmpty();
-        final MessageWire garbage = WebSocketWire.client(URI.create("ws://h:1/s"), MAX);
-        garbage.start();
-
-        softly.assertThatThrownBy(() -> refused.feed(ascii("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")))
-                .isInstanceOfSatisfying(
-                        WireUpgradeException.class,
-                        e -> softly.assertThat(e.httpStatus()).isEqualTo(404));
-        softly.assertThatThrownBy(() -> garbage.feed(ascii("XYZ\r\n\r\n"))).isInstanceOf(WireUpgradeException.class);
-        softly.assertAll();
-    }
-
-    @Test
-    void aClientWithoutAnUpgradeRequestIsNotEstablishedAndSendsNothing() {
-        final SoftAssertions softly = new SoftAssertions();
-
-        final MessageWire server = WebSocketWire.server("/s", MAX);
-
-        softly.assertThat(server.established()).isFalse();
-        softly.assertThat(server.wirePending()).isFalse();
-        softly.assertThat(server.pollWire()).isEmpty();
-        softly.assertThat(server.pollMessage()).isNull();
-        softly.assertAll();
     }
 }

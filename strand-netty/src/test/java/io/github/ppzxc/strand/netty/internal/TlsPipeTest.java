@@ -1,15 +1,11 @@
 package io.github.ppzxc.strand.netty.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.PolicyException;
-import io.netty.buffer.ByteBufAllocator;
-import io.netty.buffer.UnpooledByteBufAllocator;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLEngine;
@@ -19,19 +15,8 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class TlsPipeTest {
-
-    private static final String LOCALHOST = "localhost";
-    private static final byte[] HELLO = "hello strand".getBytes(StandardCharsets.UTF_8);
-
-    private final CapturedWire toServer = new CapturedWire();
-    private final CapturedWire toClient = new CapturedWire();
-    private final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
-    private TlsSizes sizes;
-    private TlsPipe client;
-    private TlsPipe server;
-
-    private static final class CapturedWire implements TlsPipe.WriteSink {
+class TlsPipeTest extends TlsPipeWork4 {
+    static final class CapturedWire implements TlsPipe.WriteSink {
         private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         int budget = Integer.MAX_VALUE;
         boolean failing;
@@ -54,42 +39,6 @@ class TlsPipeTest {
             bytes.reset();
             return taken;
         }
-    }
-
-    private void pipes(
-            final SSLEngine clientEngine, final SSLEngine serverEngine, final ByteBufAllocator clientAllocator)
-            throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        sizes = TlsSizes.of(TlsTestSupport.client());
-        client = new TlsPipe(clientEngine, sizes, clientAllocator, toServer);
-        server = new TlsPipe(serverEngine, sizes, allocator, toClient);
-    }
-
-    private void pipes() throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        pipes(
-                TlsEngines.client(TlsTestSupport.client(), LOCALHOST, 1),
-                TlsEngines.server(TlsTestSupport.server()),
-                allocator);
-    }
-
-    private void deliver(final CapturedWire from, final TlsPipe destination) throws IOException {
-        final byte[] all = from.take();
-        for (int offset = 0; offset < all.length; offset += sizes.packetBufferSize()) {
-            final int length = Math.min(sizes.packetBufferSize(), all.length - offset);
-            final byte[] piece = new byte[length];
-            System.arraycopy(all, offset, piece, 0, length);
-            destination.feed(piece);
-        }
-    }
-
-    private void handshake() throws IOException {
-        for (int round = 0; round < 50 && !(client.handshakeComplete() && server.handshakeComplete()); round++) {
-            client.pump();
-            deliver(toServer, server);
-            server.pump();
-            deliver(toClient, client);
-        }
-        assertThat(client.handshakeComplete()).isTrue();
-        assertThat(server.handshakeComplete()).isTrue();
     }
 
     @Test
@@ -264,66 +213,6 @@ class TlsPipeTest {
 
         softly.assertThat(client.peerPrincipalOr(fallback)).isNotSameAs(fallback);
         softly.assertThat(client.peerPrincipalOr(fallback).toString()).contains(LOCALHOST);
-        softly.assertAll();
-    }
-
-    @Test
-    void aFailingChannelDuringTheCloseNotifyIsSwallowedBecauseTheOutputWasAlreadyEnding()
-            throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
-
-        pipes();
-        handshake();
-        toServer.failing = true;
-
-        client.shutdownOutput();
-
-        softly.assertThat(client.pendingOutput()).isTrue();
-        softly.assertThatThrownBy(() -> client.writePlain(HELLO, 0, HELLO.length))
-                .isInstanceOf(IOException.class);
-        softly.assertAll();
-    }
-
-    @Test
-    void readingStopsOnceMoreThanOnePacketOfAnUnfinishedRecordIsHeld()
-            throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
-
-        pipes();
-        softly.assertThat(client.canAcceptRead()).isTrue();
-        final byte[] first = new byte[sizes.packetBufferSize()];
-        first[0] = 22;
-        first[1] = 3;
-        first[2] = 3;
-        first[3] = (byte) (18_000 >> 8);
-        first[4] = (byte) 18_000;
-        client.feed(first);
-        softly.assertThat(client.canAcceptRead()).isTrue();
-
-        client.feed(new byte[100]);
-
-        softly.assertThat(client.canAcceptRead()).isFalse();
-        softly.assertAll();
-    }
-
-    @Test
-    void aHandshakeMessageWaitsWhileTheChannelHoldsTheEarlierOneAndIsSentOnceItDrains()
-            throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SoftAssertions softly = new SoftAssertions();
-
-        pipes();
-        client.pump();
-        toClient.budget = 0;
-
-        deliver(toServer, server);
-        server.pump();
-
-        softly.assertThat(server.pendingOutput()).isTrue();
-        toClient.budget = Integer.MAX_VALUE;
-        server.pump();
-        softly.assertThat(server.pendingOutput()).isFalse();
-        handshake();
-        softly.assertThat(client.handshakeComplete()).isTrue();
         softly.assertAll();
     }
 }

@@ -45,15 +45,9 @@ final class CoalescingPeer implements AutoCloseable {
             final OutputStream out = accepted.getOutputStream();
             final byte[] buffer = new byte[4096];
             for (int count = input.read(buffer); count >= 0; count = input.read(buffer)) {
-                final byte[] received = new byte[count];
-                System.arraycopy(buffer, 0, received, 0, count);
-                EndpointFeed.receive(endpoint, received);
+                EndpointFeed.receive(endpoint, copyPrefix(buffer, count));
                 EndpointFeed.drain(endpoint);
-                final ByteArrayOutputStream burst = new ByteArrayOutputStream();
-                for (EndpointOutput output = endpoint.nextOutput(); output != null; output = endpoint.nextOutput()) {
-                    burst.write(output.bytes());
-                    endpoint.outputProgress(output.id(), output.length());
-                }
+                final ByteArrayOutputStream burst = pendingBurst(endpoint);
                 if (burst.size() > 0) {
                     out.write(burst.toByteArray());
                     out.flush();
@@ -62,6 +56,22 @@ final class CoalescingPeer implements AutoCloseable {
         } catch (IOException e) {
             LOGGER.log(Level.FINE, "coalescing peer socket closed", e);
         }
+    }
+
+    private static byte[] copyPrefix(final byte[] buffer, final int count) {
+        final byte[] received = new byte[count];
+        System.arraycopy(buffer, 0, received, 0, count);
+        return received;
+    }
+
+    private static ByteArrayOutputStream pendingBurst(final Endpoint endpoint) {
+        final ByteArrayOutputStream burst = new ByteArrayOutputStream();
+        for (EndpointOutput output = endpoint.nextOutput(); output != null; output = endpoint.nextOutput()) {
+            final byte[] bytes = output.bytes();
+            burst.write(bytes, 0, bytes.length);
+            endpoint.outputProgress(output.id(), output.length());
+        }
+        return burst;
     }
 
     @Override

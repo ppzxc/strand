@@ -12,9 +12,7 @@ import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.core.testing.TrackedResources;
 import io.netty.util.concurrent.Future;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
@@ -25,50 +23,12 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class NettyResultsTest {
-    private final TrackedResources closeables = new TrackedResources();
-
-    @AfterEach
-    void cleanUp() throws IOException {
-        closeables.close();
-    }
-
-    private static byte[] bytes(final String text) {
-        return text.getBytes(StandardCharsets.UTF_8);
-    }
-
-    private NettyStrandConnection connect(final AppFixture fixture, final RequestHandler handler)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(c -> AuthenticationResult.accepted("p"))
-                .handler(handler)
-                .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        closeables.track(listener::close);
-        final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        closeables.track(connection::abort);
-        return connection;
-    }
-
-    private static void awaitTrue(final BooleanSupplier condition)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) {
-                throw new AssertionError("조건이 충족되지 않았다");
-            }
-            Thread.sleep(5);
-        }
-    }
-
+class NettyResultsTest extends NettyResultsWork2 {
     @Test
     void aResponseIsTheFutureSuccessValueOnTheConnectionEventLoop()
             throws InterruptedException, ExecutionException, TimeoutException {
@@ -329,13 +289,5 @@ class NettyResultsTest {
         softly.assertThatThrownBy(() -> NettyResults.toFuture(result)).isInstanceOf(IllegalArgumentException.class);
         softly.assertThatThrownBy(() -> NettyResults.toFuture(null)).isInstanceOf(NullPointerException.class);
         softly.assertAll();
-    }
-
-    private static void await(final CountDownLatch latch) {
-        try {
-            latch.await();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 }

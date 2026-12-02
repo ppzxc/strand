@@ -107,25 +107,46 @@ class NettyPreparationInputTest {
         }
 
         byte[] readUntil(final int type, final int flags) throws IOException {
-            while (true) {
+            byte[] matched = new byte[0];
+            boolean found = false;
+            while (!found) {
                 final byte[] frame = readFrame();
                 if (frame.length == 0) {
-                    return frame;
-                }
-                final int gotType = ((frame[4] & 0xFF) << 8) | (frame[5] & 0xFF);
-                if (gotType == type && (frame[6] & 0xFF) == flags) {
-                    return frame;
+                    matched = frame;
+                    found = true;
+                } else {
+                    final int gotType = ((frame[4] & 0xFF) << 8) | (frame[5] & 0xFF);
+                    if (gotType == type && (frame[6] & 0xFF) == flags) {
+                        matched = frame;
+                        found = true;
+                    }
                 }
             }
+            return matched;
         }
 
         byte[] readFrame() throws IOException {
             final byte[] head = new byte[4];
+            final byte[] frame;
+            if (headerOpened(head)) {
+                frame = frameWithPayload(head);
+            } else {
+                frame = new byte[0];
+            }
+            return frame;
+        }
+
+        private boolean headerOpened(final byte[] head) throws IOException {
+            boolean opened = true;
             try {
                 input.readFully(head);
             } catch (EOFException e) {
-                return new byte[0];
+                opened = false;
             }
+            return opened;
+        }
+
+        private byte[] frameWithPayload(final byte[] head) throws IOException {
             final int length =
                     ((head[0] & 0xFF) << 24) | ((head[1] & 0xFF) << 16) | ((head[2] & 0xFF) << 8) | (head[3] & 0xFF);
             final byte[] frame = new byte[4 + length];

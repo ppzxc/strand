@@ -7,45 +7,25 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Resource;
-import io.github.ppzxc.strand.api.ResponseAcceptance;
-import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.core.internal.Endpoint;
-import io.github.ppzxc.strand.core.internal.EndpointConfig;
-import io.github.ppzxc.strand.core.internal.Event;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.Socket;
-import java.nio.ByteBuffer;
 import java.util.Objects;
 import java.util.OptionalLong;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
-class NettyStrandIncomingEndTest {
-    private static final int FIRST_COUNT = 1;
-
-    private @Nullable AppFixture fixture;
-    private @Nullable PeerLink peer;
-    private final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
-
+class NettyStrandIncomingEndTest extends NettyStrandIncomingEndWork2 {
     @Test
     void endedDoesNotExposeItsMutableCompletion()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
@@ -54,54 +34,6 @@ class NettyStrandIncomingEndTest {
         final IncomingRequest request = takeReceived();
 
         assertThat(request.ended()).isNotInstanceOf(ResultCompletion.class);
-    }
-
-    @AfterEach
-    void cleanUp() {
-        if (peer != null) {
-            peer.close();
-        }
-        if (fixture != null) {
-            fixture.close();
-        }
-    }
-
-    private void startServerWithRawClient(final RequestHandler handler)
-            throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        fixture = AppFixture.plain();
-        final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(c -> AuthenticationResult.accepted("p"))
-                .handler(handler)
-                .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        peer = new PeerLink(
-                Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(8)),
-                new Socket(InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort()));
-        peer.run(endpoint -> {});
-        NettyRig.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
-    }
-
-    private IncomingRequest takeReceived() throws InterruptedException {
-        final IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        assertThat(request).as("핸들러가 요청을 받았다").isNotNull();
-        return request;
-    }
-
-    private static AcceptanceKind kindOf(final Result<ResponseAcceptance> result)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        NettyRig.awaitTrue(result::isDone);
-        return result.resultNow().kind();
-    }
-
-    private void sendReset(final long streamId, final long errorCode) throws IOException {
-        final ByteBuffer frame = ByteBuffer.allocate(24);
-        frame.putInt(20).putShort((short) 4).put((byte) 0).put((byte) 0).putLong(streamId);
-        frame.putShort((short) 0).putShort((short) 0).putInt((int) errorCode);
-        peer.writeRaw(frame.array());
-    }
-
-    static Stream<String> transports() {
-        return Stream.of("tcp", "tls");
     }
 
     @ParameterizedTest

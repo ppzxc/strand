@@ -86,6 +86,22 @@ class NettyUnreleasedHandlerTest {
         }
     }
 
+    private static Thread caller(
+            final CountDownLatch start, final UnreleasedHandler unreleased, final AtomicInteger winners) {
+        final Thread thread = new Thread(() -> {
+            try {
+                start.await();
+            } catch (InterruptedException e) {
+                return;
+            }
+            if (claim(unreleased).isPresent()) {
+                winners.incrementAndGet();
+            }
+        });
+        thread.start();
+        return thread;
+    }
+
     private static Optional<PreparedHandler> claim(final UnreleasedHandler handler) {
         return handler.claim();
     }
@@ -148,18 +164,7 @@ class NettyUnreleasedHandlerTest {
         final AtomicInteger winners = new AtomicInteger();
         final List<Thread> threads = new ArrayList<>();
         for (int i = 0; i < callers; i++) {
-            final Thread thread = new Thread(() -> {
-                try {
-                    start.await();
-                } catch (InterruptedException e) {
-                    return;
-                }
-                if (claim(unreleased).isPresent()) {
-                    winners.incrementAndGet();
-                }
-            });
-            thread.start();
-            threads.add(thread);
+            threads.add(caller(start, unreleased, winners));
         }
         start.countDown();
         for (final Thread thread : threads) {

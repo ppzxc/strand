@@ -29,6 +29,12 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This test assembles netty.internal types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class NettyServerRig implements AutoCloseable {
     private static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);
 
@@ -65,6 +71,7 @@ final class NettyServerRig implements AutoCloseable {
     private final Socket socket;
 
     private @Nullable CountDownLatch gateRelease;
+    private boolean gateHeld;
 
     NettyServerRig(final RequestHandler handler)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -147,6 +154,7 @@ final class NettyServerRig implements AutoCloseable {
         final CountDownLatch entered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         gateRelease = release;
+        gateHeld = true;
         loop.execute(() -> {
             entered.countDown();
             try {
@@ -162,8 +170,9 @@ final class NettyServerRig implements AutoCloseable {
 
     void openGate() {
         final CountDownLatch release = gateRelease;
-        gateRelease = null;
-        if (release != null) {
+        final boolean held = gateHeld;
+        gateHeld = false;
+        if (held && release != null) {
             release.countDown();
         }
     }

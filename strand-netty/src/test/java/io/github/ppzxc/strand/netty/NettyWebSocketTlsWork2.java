@@ -1,0 +1,59 @@
+package io.github.ppzxc.strand.netty;
+
+import io.github.ppzxc.strand.api.Status;
+import java.io.IOException;
+import java.net.Socket;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+
+@NullMarked
+class NettyWebSocketTlsWork2 extends NettyWebSocketTlsWork {
+    @AfterEach
+    void cleanUp() throws IOException {
+        closeables.close();
+    }
+
+    static AppFixture tlsFixture() {
+        return AppFixture.tls();
+    }
+
+    static AppFixture plainFixture() {
+        return AppFixture.plain();
+    }
+
+    static SSLSocket requireTlsSocket(final Socket socket) {
+        if (socket instanceof SSLSocket) {
+            return SSLSocket.class.cast(socket);
+        }
+        throw new AssertionError("TLS socket factory returned a non-TLS socket");
+    }
+
+    Listener listen(final AppFixture fixture, final @Nullable AtomicReference<PreparationFailure> failure)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final NettyStrandServer.Builder builder = fixture.serverBuilder()
+                .authenticate(credentials -> AuthenticationResult.accepted("peer"))
+                .handler(request -> request.respond(Status.OK, request.payload()));
+        if (failure != null) {
+            builder.onConnectionFailure(failure::set);
+        }
+        final Listener listener =
+                AppFixture.get(builder.build().listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
+        closeables.track(listener::close);
+        return listener;
+    }
+
+    static void offerAlpn(final SSLParameters parameters) throws ReflectiveOperationException {
+        SSLParameters.class.getMethod("setApplicationProtocols", String[].class).invoke(parameters, (Object)
+                new String[] {"strand"});
+    }
+
+    static String negotiated(final SSLSocket socket) throws ReflectiveOperationException {
+        return (String) SSLSocket.class.getMethod("getApplicationProtocol").invoke(socket);
+    }
+}

@@ -1,7 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Request;
@@ -18,27 +16,90 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class NettyOutputReferenceReturnTest {
-    private static final byte[] BODY = new byte[200];
+class NettyOutputReferenceReturnTest extends NettyOutputReferenceReturnWork2 {
+    static final class HeldExecutor implements Executor {
+        private final Executor delegate;
+        private final Queue<Runnable> held = new ArrayDeque<>();
+        private final AtomicBoolean holding = new AtomicBoolean();
+        private final ReentrantLock heldLock = new ReentrantLock();
 
-    private @Nullable NettyServerRig server;
-
-    @AfterEach
-    void tearDown() throws IOException {
-        if (server != null) {
-            server.close();
+        HeldExecutor(final Executor delegate) {
+            this.delegate = delegate;
         }
+
+        @Override
+        public void execute(final Runnable task) {
+            if (holding.get()) {
+                heldLock.lock();
+                try {
+                    held.add(task);
+                } finally {
+                    heldLock.unlock();
+                }
+            } else {
+                delegate.execute(task);
+            }
+        }
+
+        void hold() {
+            holding.set(true);
+        }
+
+        void runHeld() {
+            holding.set(false);
+            Runnable task;
+            do {
+                heldLock.lock();
+                try {
+                    task = held.poll();
+                } finally {
+                    heldLock.unlock();
+                }
+                if (task != null) {
+                    delegate.execute(task);
+                }
+            } while (task != null);
+        }
+    }
+
+    @Test
+    void receivedBytesStayReservedWhileAQueuedHandlerTaskStillHoldsTheBodyEvenAfterTheRequestEnded()
+            throws InterruptedException, ExecutionException, TimeoutException, IOException {
+        final SoftAssertions softly = new SoftAssertions();
+
+        final AtomicInteger started = new AtomicInteger();
+        final HeldExecutor[] executor = new HeldExecutor[1];
+        server = new NettyServerRig(request -> started.incrementAndGet(), delegate -> {
+            executor[0] = new HeldExecutor(delegate);
+            return executor[0];
+        });
+        executor[0].hold();
+        final long ticket = server.peerRequest(new byte[] {1, 2, 3});
+        NettyRig.awaitTrue(() -> server.used(Resource.INCOMING_BYTES) == 3);
+        softly.assertThat(server.used(Resource.HANDLER_TASKS)).isEqualTo(1);
+
+        server.peerCancel(ticket);
+        NettyRig.awaitTrue(() -> server.used(Resource.INCOMING_REQUESTS) == 0);
+
+        softly.assertThat(server.used(Resource.INCOMING_BYTES)).isEqualTo(3);
+        softly.assertThat(server.used(Resource.HANDLER_TASKS)).isEqualTo(1);
+
+        executor[0].runHeld();
+        NettyRig.awaitTrue(() -> server.used(Resource.HANDLER_TASKS) == 0);
+
+        softly.assertThat(server.used(Resource.INCOMING_BYTES)).isZero();
+        softly.assertThat(server.ownerUsed(Resource.INCOMING_BYTES)).isZero();
+        softly.assertThat(started.get()).isZero();
+        softly.assertAll();
     }
 
     @Test
@@ -148,14 +209,6 @@ class NettyOutputReferenceReturnTest {
         softly.assertAll();
     }
 
-    private IncomingRequest receiveOne(final BlockingQueue<IncomingRequest> received)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        server.peerRequest(new byte[] {1});
-        final IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        assertThat(request).isNotNull();
-        return request;
-    }
-
     @Test
     void responseBytesStayReservedUntilTheAcceptedResponseFrameIsFullyWritten()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
@@ -225,75 +278,6 @@ class NettyOutputReferenceReturnTest {
 
         softly.assertThat(server.used(Resource.RESPONSE_BYTES)).isZero();
         softly.assertThat(server.ownerUsed(Resource.RESPONSE_BYTES)).isZero();
-        softly.assertAll();
-    }
-
-    private static final class HeldExecutor implements Executor {
-        private final Executor delegate;
-        private final Queue<Runnable> held = new ArrayDeque<>();
-        private final AtomicBoolean holding = new AtomicBoolean();
-
-        HeldExecutor(final Executor delegate) {
-            this.delegate = delegate;
-        }
-
-        @Override
-        public void execute(final Runnable task) {
-            if (holding.get()) {
-                synchronized (held) {
-                    held.add(task);
-                }
-            } else {
-                delegate.execute(task);
-            }
-        }
-
-        void hold() {
-            holding.set(true);
-        }
-
-        void runHeld() {
-            holding.set(false);
-            Runnable task;
-            do {
-                synchronized (held) {
-                    task = held.poll();
-                }
-                if (task != null) {
-                    delegate.execute(task);
-                }
-            } while (task != null);
-        }
-    }
-
-    @Test
-    void receivedBytesStayReservedWhileAQueuedHandlerTaskStillHoldsTheBodyEvenAfterTheRequestEnded()
-            throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final SoftAssertions softly = new SoftAssertions();
-
-        final AtomicInteger started = new AtomicInteger();
-        final HeldExecutor[] executor = new HeldExecutor[1];
-        server = new NettyServerRig(request -> started.incrementAndGet(), delegate -> {
-            executor[0] = new HeldExecutor(delegate);
-            return executor[0];
-        });
-        executor[0].hold();
-        final long ticket = server.peerRequest(new byte[] {1, 2, 3});
-        NettyRig.awaitTrue(() -> server.used(Resource.INCOMING_BYTES) == 3);
-        softly.assertThat(server.used(Resource.HANDLER_TASKS)).isEqualTo(1);
-
-        server.peerCancel(ticket);
-        NettyRig.awaitTrue(() -> server.used(Resource.INCOMING_REQUESTS) == 0);
-
-        softly.assertThat(server.used(Resource.INCOMING_BYTES)).isEqualTo(3);
-        softly.assertThat(server.used(Resource.HANDLER_TASKS)).isEqualTo(1);
-
-        executor[0].runHeld();
-        NettyRig.awaitTrue(() -> server.used(Resource.HANDLER_TASKS) == 0);
-
-        softly.assertThat(server.used(Resource.INCOMING_BYTES)).isZero();
-        softly.assertThat(server.ownerUsed(Resource.INCOMING_BYTES)).isZero();
-        softly.assertThat(started.get()).isZero();
         softly.assertAll();
     }
 

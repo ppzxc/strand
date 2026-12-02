@@ -5,46 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.CloseNotice;
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class NettyEngineClosedFinishTest {
-    private static final long LIMIT_MS = 5000;
-    private static final long ACK_TIMEOUT_MS = 1000;
-    private static final long IDLE_INTERVAL_MS = 3000;
-    private static final long UNRESPONSIVE_CODE = 6;
-    private static final long PLENTY = 1_000_000;
-
-    private @Nullable NettyEngineRig rig;
-
-    @AfterEach
-    void tearDown() throws IOException {
-        if (rig != null) {
-            rig.close();
-        }
-    }
-
-    private static NettyEngineRig.Tuning tuning() {
-        return new NettyEngineRig.Tuning()
-                .config(config -> config.ackTimeoutMs(ACK_TIMEOUT_MS).idleIntervalMs(IDLE_INTERVAL_MS));
-    }
-
-    private CloseNotice ended() throws InterruptedException, ExecutionException, TimeoutException {
-        return Objects.requireNonNull(rig).closeNotice();
-    }
-
-    private void closeAndAwaitClosed() throws InterruptedException, ExecutionException, TimeoutException {
-        Objects.requireNonNull(rig).closeConnection();
-        Objects.requireNonNull(rig).awaitPeerEnded();
-    }
-
+class NettyEngineClosedFinishTest extends NettyEngineClosedFinishWork2 {
     @Test
     void afterClosedTheConnectionEndsAtTheDefaultLimitEvenIfThePeerNeverHangsUp()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
