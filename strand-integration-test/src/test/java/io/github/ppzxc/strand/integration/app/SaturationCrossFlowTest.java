@@ -243,6 +243,7 @@ class SaturationCrossFlowTest {
         final RequestResult cancelled = handle.result().resultNow();
         final int cancelledStatus = cancelled.status();
         awaitTrue(() -> held.get(0).ended().isDone());
+        awaitTrue(() -> server.usage(Resource.OBSERVATIONS).current() == 0);
         final AcceptanceKind endKind =
                 rig.result(held.get(0).respond(Status.OK, new byte[1])).kind();
 
