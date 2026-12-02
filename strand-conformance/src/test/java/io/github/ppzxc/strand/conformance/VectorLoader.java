@@ -35,7 +35,8 @@ final class VectorLoader {
         if (Java8Strings.isEmptyAfterTrim(json)) {
             throw fileCheck.fail("파일이 비어 있다");
         }
-        final JsonObject file = fileCheck.object(Check.ROOT, StrictJson.read(fileName, json), VectorSchema.FILE);
+        final JsonObject file =
+                CheckObjects.object(fileCheck, Check.ROOT, StrictJson.read(fileName, json), VectorSchema.FILE);
 
         final List<ConformanceVector> result = new ArrayList<>();
         final Set<String> ids = new HashSet<>();
@@ -52,7 +53,7 @@ final class VectorLoader {
 
     private static ConformanceVector parseVector(final String fileName, final int index, final JsonElement element) {
         final Check check = Check.forVector(fileName, index, element);
-        final JsonObject vector = check.object(Check.ROOT, element, VectorSchema.VECTOR);
+        final JsonObject vector = CheckObjects.object(check, Check.ROOT, element, VectorSchema.VECTOR);
         VectorCrossCheck.check(check, vector);
 
         final List<String> requirements = new ArrayList<>();

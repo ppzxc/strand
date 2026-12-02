@@ -5,9 +5,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,13 +20,13 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 class CloseLastStreamIdTest {
 
-    private static final Path SPEC = RequirementIndex.specificationFile();
-    private static final Set<String> SHORT_CLOSES = new TreeSet<>(Arrays.asList(
+    static final Path SPEC = RequirementIndex.specificationFile();
+    static final Set<String> SHORT_CLOSES = new TreeSet<>(Arrays.asList(
             "close-races/close-payload-three-bytes-closes-silently",
             "close-races/close-payload-empty-closes-silently",
             "close-races/malformed-close-fails-pending-request-with-unavailable",
             "close-races/close-payload-eleven-bytes-closes-silently"));
-    private static final List<String> NEW_VECTORS = Arrays.asList(
+    static final List<String> NEW_VECTORS = Arrays.asList(
             "close-races/close-last-stream-id-ends-crossed-request-as-not-processed",
             "close-races/error-close-last-stream-id-ends-crossed-request-as-not-processed",
             "close-races/close-last-stream-id-in-own-number-space-is-malformed",
@@ -40,7 +37,7 @@ class CloseLastStreamIdTest {
             "backpressure/request-after-close-sent-is-dropped-silently",
             "backpressure/request-after-close-with-regressed-number-closes-silently");
 
-    private static List<JsonObject> steps(final JsonObject vector) {
+    static List<JsonObject> steps(final JsonObject vector) {
         final List<JsonObject> result = new ArrayList<>();
         for (final JsonElement step : vector.getAsJsonArray("steps")) {
             result.add(step.getAsJsonObject());
@@ -48,7 +45,7 @@ class CloseLastStreamIdTest {
         return result;
     }
 
-    private static List<String> receivedHex(final JsonObject step) {
+    static List<String> receivedHex(final JsonObject step) {
         final String kind = step.get("kind").getAsString();
         List<String> receivedHex = new ArrayList<>();
         if (Objects.equals(kind, "recv") || Objects.equals(kind, "recv_message")) {
@@ -57,7 +54,7 @@ class CloseLastStreamIdTest {
         return receivedHex;
     }
 
-    private static List<Long> closeFrames(final String hex) {
+    static List<Long> closeFrames(final String hex) {
         final List<Long> result = new ArrayList<>();
         int pos = 0;
         while (hex.length() - pos >= 40) {
@@ -111,7 +108,7 @@ class CloseLastStreamIdTest {
         });
     }
 
-    private static int checkReceivedCloses(final SoftAssertions softly, final String key, final JsonObject vector) {
+    static int checkReceivedCloses(final SoftAssertions softly, final String key, final JsonObject vector) {
         int seen = 0;
         for (final JsonObject step : steps(vector)) {
             for (final String hex : receivedHex(step)) {
@@ -153,7 +150,7 @@ class CloseLastStreamIdTest {
         }
     }
 
-    private static String results(final String key) {
+    static String results(final String key) {
         final StringBuilder summary = new StringBuilder();
         for (final JsonObject step : steps(RawVectors.byKey().get(key))) {
             for (final JsonElement e : step.getAsJsonArray("events")) {
@@ -169,64 +166,7 @@ class CloseLastStreamIdTest {
         return summary.toString().trim();
     }
 
-    @Test
-    void crossedRequestsAreNotProcessedAndTheOthersStayUnknown() {
-        assertSoftly(softly -> {
-            softly.assertThat(results("close-races/close-last-stream-id-ends-crossed-request-as-not-processed"))
-                    .startsWith("3=not_processed");
-            softly.assertThat(results("close-races/error-close-last-stream-id-ends-crossed-request-as-not-processed"))
-                    .isEqualTo("3=not_processed 1=unknown");
-            softly.assertThat(results("close-races/close-last-stream-id-above-highest-sent-is-malformed"))
-                    .isEqualTo("1=unknown");
-            softly.assertThat(results("close-races/close-last-stream-id-in-own-number-space-is-malformed"))
-                    .isEqualTo("1=unknown");
-            softly.assertThat(results("close-races/first-close-last-stream-id-is-the-only-one-used"))
-                    .isEqualTo("5=not_processed");
-        });
-    }
-
-    @Test
-    void requestsAfterCloseAreDroppedWithoutAnyOutput() {
-        assertSoftly(softly -> {
-            for (final String key : Arrays.asList(
-                    "backpressure/request-after-close-received-is-dropped-silently",
-                    "backpressure/request-after-close-sent-is-dropped-silently")) {
-                final JsonObject last = steps(RawVectors.byKey().get(key))
-                        .get(steps(RawVectors.byKey().get(key)).size() - 1);
-                softly.assertThat(last.get("kind").getAsString()).as(key).isEqualTo("recv");
-                softly.assertThat(last.getAsJsonArray("send")).as(key).isEmpty();
-                softly.assertThat(last.getAsJsonArray("events")).as(key).isEmpty();
-            }
-        });
-    }
-
-    @Test
-    void oldRefusalAfterCloseRuleIsGoneFromSpecification() throws IOException {
-        final String spec = new String(Files.readAllBytes(SPEC), StandardCharsets.UTF_8);
-        assertSoftly(softly -> {
-            softly.assertThat(spec).doesNotContain("보내기로 한 `RESET(REFUSED)`");
-            softly.assertThat(spec).doesNotContain("CLOSE를 보냈거나 받은 뒤이거나 `n + 1");
-        });
-    }
-
-    @Test
-    void noVectorRefusesARequestWithResetAfterAnyCloseWasSentOrReceived() {
-        final List<String> refusals = new ArrayList<>();
-        for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-            boolean closeSeen = false;
-            for (final JsonObject step : steps(entry.getValue())) {
-                for (final String hex : receivedHex(step)) {
-                    if (!closeFrames(hex).isEmpty()) {
-                        closeSeen = true;
-                    }
-                }
-                closeSeen = collectRefusals(step, entry.getKey(), closeSeen, refusals);
-            }
-        }
-        assertThat(refusals).isEmpty();
-    }
-
-    private static boolean collectRefusals(
+    static boolean collectRefusals(
             final JsonObject step, final String key, final boolean alreadyClosed, final List<String> refusals) {
         boolean closeSeen = alreadyClosed;
         for (final JsonElement item : step.getAsJsonArray("send")) {
@@ -241,11 +181,5 @@ class CloseLastStreamIdTest {
             }
         }
         return closeSeen;
-    }
-
-    @Test
-    void specificationHasTheClosePayloadAndTheGiveBackSubsection() throws IOException {
-        final String spec = new String(Files.readAllBytes(SPEC), StandardCharsets.UTF_8);
-        assertThat(spec).contains("`last_stream_id` u64").contains("## 3.5").contains("#### 3.5.1");
     }
 }

@@ -47,7 +47,7 @@ final class ExecutionPaths {
 
         @Override
         public List<String> unsupportedFeatures(final ConformanceVector vector) {
-            return VectorRunner.unsupportedFeatures(vector, medium);
+            return VectorPreflight.unsupportedFeatures(vector, medium);
         }
 
         @Override

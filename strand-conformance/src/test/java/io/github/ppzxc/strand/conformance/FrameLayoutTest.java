@@ -108,7 +108,7 @@ class FrameLayoutTest {
                 final Matcher matcher = field.matcher(entry.getValue().toString());
                 while (matcher.find()) {
                     found++;
-                    softly.assertThat(new BigInteger(matcher.group(1)))
+                    softly.assertThat(unsigned(matcher.group(1)))
                             .as("%s의 %s", entry.getKey(), matcher.group())
                             .isLessThanOrEqualTo(max);
                 }
@@ -122,5 +122,9 @@ class FrameLayoutTest {
         final JsonObject largest = RawVectors.byKey().get("streams/request-with-largest-stream-id-is-accepted");
 
         assertThat(hexes(largest).get(0).substring(16, 32)).isEqualTo("7fffffffffffffff");
+    }
+
+    private static BigInteger unsigned(final String digits) {
+        return new BigInteger(digits);
     }
 }

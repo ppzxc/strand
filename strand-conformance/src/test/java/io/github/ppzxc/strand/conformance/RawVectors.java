@@ -20,6 +20,7 @@ import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -35,29 +36,37 @@ final class RawVectors {
 
     private static final SnapshotHolder SNAPSHOT = new SnapshotHolder();
 
+    private static final ReentrantLock CACHE_LOCK = new ReentrantLock();
+
     private RawVectors() {}
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
     @PolicyException(
             rule = "PMD.UseConcurrentHashMap",
-            reason = "The vector index is assembled in file order inside a synchronized cache accessor.",
+            reason = "The vector index is assembled in file order inside the private cache lock.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    static synchronized Map<String, JsonObject> byKey() {
-        final Snapshot current = current();
-        if (current.byKey == null) {
-            final Map<String, JsonObject> result = new LinkedHashMap<>();
-            for (final Path file : current.files) {
-                for (final JsonObject vector : current.vectors(file)) {
-                    put(
-                            result,
-                            VectorSuite.fileKey(file) + "/" + vector.get("id").getAsString(),
-                            vector);
+    static Map<String, JsonObject> byKey() {
+        CACHE_LOCK.lock();
+        try {
+            final Snapshot current = current();
+            if (current.byKey == null) {
+                final Map<String, JsonObject> result = new LinkedHashMap<>();
+                for (final Path file : current.files) {
+                    for (final JsonObject vector : current.vectors(file)) {
+                        put(
+                                result,
+                                VectorSuite.fileKey(file) + "/"
+                                        + vector.get("id").getAsString(),
+                                vector);
+                    }
                 }
+                current.byKey = Collections.unmodifiableMap(result);
             }
-            current.byKey = Collections.unmodifiableMap(result);
+            return current.byKey;
+        } finally {
+            CACHE_LOCK.unlock();
         }
-        return current.byKey;
     }
 
     static void put(final Map<String, JsonObject> target, final String key, final JsonObject vector) {
@@ -97,20 +106,35 @@ final class RawVectors {
         return result;
     }
 
-    static synchronized List<Path> files() {
-        return current().files;
-    }
-
-    static synchronized List<JsonObject> vectors(final Path file) {
-        return current().vectors(file);
-    }
-
-    private static synchronized Snapshot current() {
-        final Path directory = VectorSuite.defaultDirectory();
-        if (SNAPSHOT.snapshot == null || !SNAPSHOT.snapshot.directory.equals(directory)) {
-            SNAPSHOT.snapshot = new Snapshot(directory);
+    static List<Path> files() {
+        CACHE_LOCK.lock();
+        try {
+            return current().files;
+        } finally {
+            CACHE_LOCK.unlock();
         }
-        return SNAPSHOT.snapshot;
+    }
+
+    static List<JsonObject> vectors(final Path file) {
+        CACHE_LOCK.lock();
+        try {
+            return current().vectors(file);
+        } finally {
+            CACHE_LOCK.unlock();
+        }
+    }
+
+    private static Snapshot current() {
+        CACHE_LOCK.lock();
+        try {
+            final Path directory = VectorSuite.defaultDirectory();
+            if (SNAPSHOT.snapshot == null || !SNAPSHOT.snapshot.directory.equals(directory)) {
+                SNAPSHOT.snapshot = new Snapshot(directory);
+            }
+            return SNAPSHOT.snapshot;
+        } finally {
+            CACHE_LOCK.unlock();
+        }
     }
 
     private static final class SnapshotHolder {
@@ -125,7 +149,7 @@ final class RawVectors {
         @SuppressWarnings("PMD.UseConcurrentHashMap")
         @PolicyException(
                 rule = "PMD.UseConcurrentHashMap",
-                reason = "Vector cache access is serialized by RawVectors' synchronized entry points.",
+                reason = "Vector cache access is serialized by RawVectors' private cache lock.",
                 approvedBy = "ppzxc (#512)",
                 reviewBy = "2027-02-23")
         final Map<Path, List<JsonObject>> vectorsByFile = new HashMap<>();

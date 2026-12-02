@@ -21,6 +21,13 @@ import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason =
+                "This runner intentionally drives the NIO partial-write observation across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class NioVectorRunner {
     private static final int REQUIRED_STEPS = 2;
     private static final int REQUEST_STEPS = 1;
@@ -128,10 +135,16 @@ final class NioVectorRunner {
         }
     }
 
-    @SuppressWarnings("PMD.OnlyOneReturn")
+    @SuppressWarnings({"PMD.OnlyOneReturn", "PMD.AvoidCatchingGenericException"})
     @PolicyException(
             rule = "PMD.OnlyOneReturn",
             reason = "Separate interruption handling is required to restore the thread's interrupt status.",
+            approvedBy = "ppzxc (#512)",
+            reviewBy = "2027-02-23")
+    @PolicyException(
+            rule = "PMD.AvoidCatchingGenericException",
+            reason =
+                    "Partial-write evaluation converts every failure into a vector outcome after interruption is restored.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
     static VectorOutcome evaluate(final ConformanceVector vector, final String vectorId) {
@@ -176,7 +189,7 @@ final class NioVectorRunner {
         assertThat(actual.frames()).isNotEmpty();
         assertThat(Protocol.streamIdFromFrame(actual.frames().get(0)))
                 .isEqualTo(expectedEvent.get(VectorSchema.STREAM_ID_FIELD).getAsString());
-        assertThat(actual.status()).isEqualTo(Protocol.statusCode(expectedEvent.get("status")));
+        assertThat(actual.status()).isEqualTo(ProtocolCodes.statusCode(expectedEvent.get("status")));
         assertThat(actual.certainty().name().toLowerCase(Locale.ROOT))
                 .isEqualTo(expectedEvent.get("certainty").getAsString());
 
@@ -184,11 +197,11 @@ final class NioVectorRunner {
         for (final byte[] frame : actual.frames()) {
             output.write(frame);
         }
-        final List<String> actualFrames = FrameKind.describe(output.toByteArray(), false, true);
+        final List<String> actualFrames = FrameDescribe.describe(output.toByteArray(), false, true);
         final List<String> expectedFrames = new ArrayList<>();
         final JsonArray sends = cancelStep.getAsJsonArray(StepKind.SEND);
         for (int i = 0; i < sends.size(); i++) {
-            expectedFrames.add(FrameKind.expected(sends.get(i).getAsJsonObject()));
+            expectedFrames.add(FrameQuery.expected(sends.get(i).getAsJsonObject()));
         }
         assertThat(actualFrames).containsExactlyElementsOf(expectedFrames);
     }

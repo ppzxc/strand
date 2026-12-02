@@ -180,32 +180,4 @@ final class Protocol {
                 .isTrue();
         return Long.parseLong(element.getAsString());
     }
-
-    static int errorCode(final JsonElement element) {
-        return element.getAsJsonPrimitive().isString()
-                ? ERROR_CODE_NAMES.indexOf(element.getAsString())
-                : element.getAsInt();
-    }
-
-    static String nameOfError(final JsonElement element) {
-        return nameOfError(errorCode(element));
-    }
-
-    static String nameOfError(final int code) {
-        return code < ERROR_CODE_NAMES.size() ? ERROR_CODE_NAMES.get(code) : String.valueOf(code);
-    }
-
-    static int statusCode(final JsonElement element) {
-        return element.getAsJsonPrimitive().isString()
-                ? STATUS_NAMES.indexOf(element.getAsString())
-                : element.getAsInt();
-    }
-
-    static String nameOfStatus(final JsonElement element) {
-        return element.getAsJsonPrimitive().isString() ? element.getAsString() : nameOfStatus(element.getAsInt());
-    }
-
-    static String nameOfStatus(final int status) {
-        return status < STATUS_NAMES.size() ? STATUS_NAMES.get(status) : String.valueOf(status);
-    }
 }

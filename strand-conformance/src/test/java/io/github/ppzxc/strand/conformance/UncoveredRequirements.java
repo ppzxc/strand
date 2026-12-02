@@ -58,9 +58,13 @@ final class UncoveredRequirements {
                 result.problemLines.add("식별자가 두 번 올랐다: " + parts[0]);
                 continue;
             }
-            result.entries.put(parts[0], new String[] {parts[1], parts[2]});
+            result.entries.put(parts[0], categoryAndReason(parts));
         }
         return result;
+    }
+
+    private static String[] categoryAndReason(final String... parts) {
+        return new String[] {parts[1], parts[2]};
     }
 
     static UncoveredRequirements load() throws IOException {

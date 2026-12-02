@@ -28,4 +28,13 @@ final class Steps {
     static String normalizedHex(final String hex) {
         return Bytes.compactHex(hex).toLowerCase(Locale.ROOT);
     }
+
+    static boolean holdsOutput(final JsonObject step) {
+        return step.has(StepKind.HOLD_OUTPUT_FIELD)
+                && step.get(StepKind.HOLD_OUTPUT_FIELD).getAsBoolean();
+    }
+
+    static long timeAdvanceMilliseconds(final JsonObject step) {
+        return step.get(StepKind.TIME_MS_FIELD).getAsLong();
+    }
 }

@@ -59,7 +59,7 @@ final class ConformanceReport {
         final Map<String, Map<String, VectorOutcome>> vectorsByPath = new LinkedHashMap<>();
         final Set<String> ids = new LinkedHashSet<>();
         for (final Map.Entry<String, List<VectorOutcome>> path : outcomesByPath.entrySet()) {
-            final Map<String, VectorOutcome> byId = new LinkedHashMap<>();
+            final Map<String, VectorOutcome> byId = outcomesById();
             for (final VectorOutcome outcome : path.getValue()) {
                 byId.put(outcome.vectorId(), outcome);
                 ids.add(outcome.vectorId());
@@ -71,6 +71,10 @@ final class ConformanceReport {
             integrated.add(integrate(id, vectorsByPath));
         }
         return forPath(INTEGRATED_PATH, integrated);
+    }
+
+    private static Map<String, VectorOutcome> outcomesById() {
+        return new LinkedHashMap<>();
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")

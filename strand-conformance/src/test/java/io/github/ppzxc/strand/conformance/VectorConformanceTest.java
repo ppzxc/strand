@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.conformance;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.PolicyException;
@@ -22,7 +21,6 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.TestReporter;
-import org.junit.jupiter.api.io.TempDir;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
@@ -34,7 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
         reviewBy = "2027-02-23")
 class VectorConformanceTest {
 
-    private static void writeFile(final Path dir, final String name, final String... ids) throws IOException {
+    static void writeFile(final Path dir, final String name, final String... ids) throws IOException {
         final String vectors = Stream.of(ids)
                 .map(id -> String.format(
                         "{\"id\":\"%s\",\"description\":\"d\",\"requirements\":[\"req-ping-ack-reply\"],"
@@ -46,7 +44,7 @@ class VectorConformanceTest {
                 dir.resolve(name), ("{\"format\":2,\"vectors\":[" + vectors + "]}").getBytes(StandardCharsets.UTF_8));
     }
 
-    private static List<String> names(final Path dir) {
+    static List<String> names(final Path dir) {
         return VectorSuite.dynamicTests(dir).map(DynamicTest::getDisplayName).collect(Collectors.toList());
     }
 
@@ -207,60 +205,12 @@ class VectorConformanceTest {
                 .isTrue();
     }
 
-    private static String executionPath() {
+    static String executionPath() {
         return System.getProperty("strand.conformance.execution.path", ConformanceReport.INTEGRATED_PATH);
     }
 
     @Test
     void defaultDirectoryIsAnAbsolutePathPassedByTheBuild() {
         assertThat(VectorSuite.defaultDirectory()).isAbsolute().isDirectory().hasFileName("vectors");
-    }
-
-    @Test
-    void testsAreNamedByFileNameWithoutExtensionAndId(@TempDir final Path dir) throws IOException {
-        writeFile(dir, "streams.json", "b-one", "a-two");
-        writeFile(dir, "framing.json", "x");
-
-        assertThat(names(dir)).containsExactly("framing/x", "streams/b-one", "streams/a-two");
-    }
-
-    @Test
-    void sameIdInDifferentFilesIsAllowed(@TempDir final Path dir) throws IOException {
-        writeFile(dir, "one.json", "a");
-        writeFile(dir, "two.json", "a");
-
-        assertThat(names(dir)).containsExactly("one/a", "two/a");
-    }
-
-    @Test
-    void addingAVectorFileDoesNotBreakExistingTests(@TempDir final Path dir) throws IOException {
-        writeFile(dir, "one.json", "a");
-        final List<String> before = names(dir);
-
-        writeFile(dir, "two.json", "b");
-
-        assertThat(names(dir)).containsAll(before).hasSize(before.size() + 1);
-    }
-
-    @Test
-    void vectorsAreExecutedAndMismatchesFail(@TempDir final Path dir) throws IOException {
-
-        final String vector = "{\"id\":\"x\",\"description\":\"d\",\"requirements\":[\"req-ping-ack-reply\"],"
-                + "\"setup\":{\"role\":\"server\",\"established\":true},"
-                + "\"steps\":[{\"kind\":\"recv\",\"hex\":\"00\",\"send\":[],"
-                + "\"events\":[{\"event\":\"closed\"}]}]}";
-        Files.write(
-                dir.resolve("sample.json"),
-                ("{\"format\":2,\"vectors\":[" + vector + "]}").getBytes(StandardCharsets.UTF_8));
-        final DynamicTest test = VectorSuite.dynamicTests(dir).findFirst().get();
-
-        assertThatThrownBy(() -> test.getExecutable().execute()).isInstanceOf(AssertionError.class);
-    }
-
-    @Test
-    void invalidVectorFileFailsInsteadOfBeingSkipped(@TempDir final Path dir) throws IOException {
-        Files.write(dir.resolve("bad.json"), "[]".getBytes(StandardCharsets.UTF_8));
-
-        assertThatThrownBy(() -> VectorSuite.dynamicTests(dir)).isInstanceOf(InvalidVectorException.class);
     }
 }

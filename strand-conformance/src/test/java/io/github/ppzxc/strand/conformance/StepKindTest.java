@@ -22,7 +22,7 @@ class StepKindTest {
     @Test
     void shapesAreDerivedFromTheDefinitions() {
         assertSoftly(softly -> {
-            softly.assertThat(StepKind.shapesByName().keySet())
+            softly.assertThat(StepKind.SHAPES_BY_NAME.keySet())
                     .containsExactlyInAnyOrder(
                             "recv",
                             "recv_message",
@@ -35,7 +35,7 @@ class StepKindTest {
                             "credential_revoked",
                             "advance",
                             "disconnect");
-            softly.assertThat(StepKind.shapesByName().get("advance").names())
+            softly.assertThat(StepKind.SHAPES_BY_NAME.get("advance").names())
                     .containsExactlyInAnyOrder("kind", "send", "events", "ms");
         });
     }

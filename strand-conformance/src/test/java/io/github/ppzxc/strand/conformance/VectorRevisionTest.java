@@ -14,27 +14,25 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map.Entry;
-import java.util.Objects;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
 class VectorRevisionTest {
 
-    private static final Path SPEC = RequirementIndex.specificationFile();
+    static final Path SPEC = RequirementIndex.specificationFile();
 
-    private static final String[] REMOVED_KEYS = {
+    static final String[] REMOVED_KEYS = {
         "content_type", "content_types", "max_pending_bytes", "draining", "draining_retention_limit", "hello_timeout_ms"
     };
 
-    private static final String[] ENUM_KEYS = {"type", "kind", "event", "status", "error_code", "flags"};
+    static final String[] ENUM_KEYS = {"type", "kind", "event", "status", "error_code", "flags"};
 
-    private static final String[] REMOVED_ENUMS = {
+    static final String[] REMOVED_ENUMS = {
         "END", "RESPONSE", "STREAM_CLOSED", "FRAME_SIZE_ERROR", "HELLO_TIMEOUT", "OVERLOAD"
     };
 
-    private static final String[] REMOVED_ID_WORDS = {
+    static final String[] REMOVED_ID_WORDS = {
         "frame-size-error",
         "hello-timeout",
         "pending-bytes",
@@ -44,7 +42,7 @@ class VectorRevisionTest {
         "content-type"
     };
 
-    private static boolean contains(final String[] values, final String value) {
+    static boolean contains(final String[] values, final String value) {
         boolean contains = false;
         for (final String candidate : values) {
             if (candidate.equals(value)) {
@@ -55,13 +53,13 @@ class VectorRevisionTest {
         return contains;
     }
 
-    private static List<String> removedConceptPaths(final JsonElement root) {
+    static List<String> removedConceptPaths(final JsonElement root) {
         final List<String> found = new ArrayList<>();
         collectRemoved(root, "$", false, found);
         return found;
     }
 
-    private static void collectRemoved(
+    static void collectRemoved(
             final JsonElement node, final String path, final boolean enumPosition, final List<String> found) {
         if (node.isJsonObject()) {
             for (final Entry<String, JsonElement> member :
@@ -85,7 +83,7 @@ class VectorRevisionTest {
         }
     }
 
-    private static List<String> allIds() throws IOException {
+    static List<String> allIds() throws IOException {
         final List<String> ids = new ArrayList<>();
         for (final Path file : RawVectors.files()) {
             for (final JsonObject vector : RawVectors.vectors(file)) {
@@ -95,7 +93,7 @@ class VectorRevisionTest {
         return ids;
     }
 
-    private static List<String> deletedIds() throws IOException {
+    static List<String> deletedIds() throws IOException {
         return UncoveredRequirements.dataLines("/deleted-vector-ids.txt");
     }
 
@@ -175,35 +173,5 @@ class VectorRevisionTest {
     void specificationDoesNotUseTheRemovedErrorCodeName() throws IOException {
         assertThat(String.join("\n", Files.readAllLines(SPEC, StandardCharsets.UTF_8)))
                 .doesNotContain("OVERLOAD");
-    }
-
-    @Test
-    void vectorFilesDoNotMentionTheRemovedErrorCodeName() throws IOException {
-        for (final Path file : RawVectors.files()) {
-            assertThat(String.join("\n", Files.readAllLines(file, StandardCharsets.UTF_8)))
-                    .as("%s", file.getFileName())
-                    .doesNotContain("OVERLOAD");
-        }
-    }
-
-    @Test
-    void vectorFilesAreNamedByTheNewNames() throws IOException {
-        final List<String> names = RawVectors.files().stream()
-                .map(path -> Objects.requireNonNull(path.getFileName()).toString())
-                .collect(Collectors.toList());
-
-        assertSoftly(softly -> {
-            softly.assertThat(names).contains("backpressure.json", "streams.json");
-            softly.assertThat(names).doesNotContain("pending-bytes.json", "stream-boundaries.json");
-        });
-    }
-
-    @Test
-    void idsDoNotUseRemovedConcepts() throws IOException {
-        for (final String id : allIds()) {
-            for (final String word : REMOVED_ID_WORDS) {
-                assertThat(id).as(id).doesNotContain(word);
-            }
-        }
     }
 }

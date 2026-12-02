@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonObject;
+import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointDriver;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
@@ -31,6 +32,12 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
+@SuppressWarnings("PMD.LoosePackageCoupling")
+@PolicyException(
+        rule = "PMD.LoosePackageCoupling",
+        reason = "This harness intentionally drives Netty internal wire types across the internal package boundary.",
+        approvedBy = "ppzxc (#512)",
+        reviewBy = "2027-02-23")
 final class NettyMessageWireHarness implements Transmission {
     private static final int RECEIVE_LIMIT = 1 << 26;
 
@@ -94,7 +101,7 @@ final class NettyMessageWireHarness implements Transmission {
     @Override
     public List<String> observeAfter(final List<Event> events) {
         return closesNormally(events)
-                ? Collections.singletonList(FrameKind.webSocketClose(Protocol.NORMAL_CLOSURE))
+                ? Collections.singletonList(FrameQuery.webSocketClose(Protocol.NORMAL_CLOSURE))
                 : Collections.<String>emptyList();
     }
 

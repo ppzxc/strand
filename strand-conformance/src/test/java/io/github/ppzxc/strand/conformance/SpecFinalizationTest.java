@@ -6,7 +6,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,20 +25,20 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 class SpecFinalizationTest {
 
-    private static final Path ROOT = RequirementIndex.repositoryRoot();
-    private static final Path SPEC = RequirementIndex.specificationFile();
-    private static final Path FORMAT = ROOT.resolve("docs/specification/STRAND_CONFORMANCE_VECTORS.md");
-    private static final Path GLOSSARY = ROOT.resolve("GLOSSARY.md");
+    static final Path ROOT = RequirementIndex.repositoryRoot();
+    static final Path SPEC = RequirementIndex.specificationFile();
+    static final Path FORMAT = ROOT.resolve("docs/specification/STRAND_CONFORMANCE_VECTORS.md");
+    static final Path GLOSSARY = ROOT.resolve("GLOSSARY.md");
 
-    private static List<String> lines(final Path file) throws IOException {
+    static List<String> lines(final Path file) throws IOException {
         return Files.readAllLines(file, StandardCharsets.UTF_8);
     }
 
-    private static String read(final Path file) throws IOException {
+    static String read(final Path file) throws IOException {
         return String.join("\n", lines(file));
     }
 
-    private static Set<String> specTerms() throws IOException {
+    static Set<String> specTerms() throws IOException {
         final Set<String> terms = new LinkedHashSet<>();
         boolean inTermSection = false;
         for (final String line : lines(SPEC)) {
@@ -77,80 +76,14 @@ class SpecFinalizationTest {
         });
     }
 
-    @Test
-    void implementationOnlyPatchReleaseKeepsSpecMajorMinor() {
-        assertSoftly(softly -> {
-            softly.assertThat(majorMinor("0.2.1")).isEqualTo(majorMinor("0.2.0"));
-            softly.assertThat(majorMinor("0.3.0")).isNotEqualTo(majorMinor("0.2.0"));
-            softly.assertThat(majorMinor("0.2.0-SNAPSHOT")).isEqualTo("0.2");
-        });
-    }
-
-    private static String majorMinor(final String version) {
+    static String majorMinor(final String version) {
         final Matcher versionMatcher =
                 Pattern.compile("^(\\d+\\.\\d+)(?:\\..*|-.*)?$").matcher(version);
         assertThat(versionMatcher.matches()).as("version 형식 " + version).isTrue();
         return versionMatcher.group(1);
     }
 
-    @Test
-    void glossaryHasNoPendingSpecMarkers() throws IOException {
-        assertThat(read(GLOSSARY)).doesNotContain("규격에 추가 예정").doesNotContain("개정 예정");
-    }
-
-    @Test
-    void everyGlossaryTermLinkedToSection13IsDefinedThere() throws IOException {
-        final List<String> glossary = lines(GLOSSARY);
-        final Set<String> terms = specTerms();
-        final List<String> missing = new ArrayList<>();
-        for (int i = 0; i + 1 < glossary.size(); i++) {
-            final Matcher name = Pattern.compile("^\\*\\*(.+?)\\*\\*:$").matcher(glossary.get(i));
-            if (name.find()
-                    && glossary.get(i + 1).contains("STRAND_SPECIFICATION.md#13-용어")
-                    && !terms.contains(name.group(1))) {
-                missing.add(name.group(1));
-            }
-        }
-        assertThat(missing).as("용어집이 1.3절 정의로 링크하지만 1.3절 표에 없는 용어").isEmpty();
-    }
-
-    @Test
-    void headOfLineBlockingIsDefinedInSection13() throws IOException {
-        assertThat(specTerms()).contains("줄 앞 막힘 (Head-of-Line Blocking)");
-    }
-
-    @Test
-    void glossaryIntroFollowsPositioning() throws IOException {
-        final String intro = lines(GLOSSARY).stream()
-                .filter(l -> l.startsWith("strand는 "))
-                .findFirst()
-                .orElseThrow(AssertionError::new);
-        assertThat(intro).doesNotContain("고성능").contains("단일 연결");
-    }
-
-    @Test
-    void timeoutHintIsDistinguishedFromRequestDeadline() throws IOException {
-        final String row = lines(SPEC).stream()
-                .filter(l -> l.startsWith("| `0x0001` | `timeout`"))
-                .findFirst()
-                .orElseThrow(AssertionError::new);
-        assertThat(row).as("2.4.2절 timeout은 요청 기한(4.4.1절)과 다른 힌트임을 밝힌다").contains("4.4.1절");
-    }
-
-    @Test
-    void specificationsLeaveNoVersion010Traces() throws IOException {
-        final List<Path> files = Arrays.asList(SPEC, FORMAT);
-        final List<String> contents = Arrays.asList(read(SPEC), read(FORMAT));
-        assertSoftly(softly -> {
-            for (int i = 0; i < files.size(); i++) {
-                softly.assertThat(contents.get(i))
-                        .as(Objects.requireNonNull(files.get(i).getFileName()).toString())
-                        .doesNotContain("세션", "16바이트", "OVERLOAD", "vector-format-1");
-            }
-        });
-    }
-
-    private static List<String> exampleBlocks() throws IOException {
+    static List<String> exampleBlocks() throws IOException {
         final List<String> blocks = new ArrayList<>();
         boolean section10 = false;
         boolean inBlock = false;
@@ -171,41 +104,7 @@ class SpecFinalizationTest {
         return blocks;
     }
 
-    @Test
-    void examplesAreFormat2VectorsThatLoad() throws IOException {
-        final List<String> blocks = exampleBlocks();
-        assertSoftly(softly -> {
-            softly.assertThat(blocks).as("10.1~10.4 예시").hasSizeGreaterThanOrEqualTo(4);
-            for (final String block : blocks) {
-                final JsonObject file = JsonParser.parseString(block).getAsJsonObject();
-                softly.assertThat(file.get("format").getAsInt()).isEqualTo(2);
-                softly.assertThat(VectorLoader.parse("example.json", block)).isNotEmpty();
-            }
-        });
-    }
-
-    @Test
-    void exampleHexFramesHave20ByteHeadersAndConsistentLength() throws IOException {
-        final List<String> blocks = exampleBlocks();
-        assertSoftly(softly -> {
-            int frames = 0;
-            for (final String block : blocks) {
-                for (final JsonElement vector :
-                        JsonParser.parseString(block).getAsJsonObject().getAsJsonArray("vectors")) {
-                    for (final JsonElement step : vector.getAsJsonObject().getAsJsonArray("steps")) {
-                        final JsonObject stepObject = step.getAsJsonObject();
-                        if (!stepObject.has("hex")) {
-                            continue;
-                        }
-                        frames += checkExampleFrames(softly, stepObject);
-                    }
-                }
-            }
-            softly.assertThat(frames).isGreaterThanOrEqualTo(8);
-        });
-    }
-
-    private static int checkExampleFrames(final SoftAssertions softly, final JsonObject step) {
+    static int checkExampleFrames(final SoftAssertions softly, final JsonObject step) {
         final byte[] bytes = Bytes.fromHex(step.get("hex").getAsString());
         int offset = 0;
         if (bytes.length >= 8 && Objects.equals(Bytes.toHex(Arrays.copyOf(bytes, 6)), "c0de53545230")) {
@@ -226,28 +125,7 @@ class SpecFinalizationTest {
         return frames;
     }
 
-    @Test
-    void exampleResultsCarryCertaintyAndCloseCarriesLastStreamId() throws IOException {
-        final List<String> blocks = exampleBlocks();
-        assertSoftly(softly -> {
-            int results = 0;
-            int closes = 0;
-            for (final String block : blocks) {
-                for (final JsonElement vector :
-                        JsonParser.parseString(block).getAsJsonObject().getAsJsonArray("vectors")) {
-                    for (final JsonElement step : vector.getAsJsonObject().getAsJsonArray("steps")) {
-                        final JsonObject stepObject = step.getAsJsonObject();
-                        results += checkResultCertainty(softly, stepObject);
-                        closes += checkCloseStreamId(softly, stepObject);
-                    }
-                }
-            }
-            softly.assertThat(results).isGreaterThanOrEqualTo(1);
-            softly.assertThat(closes).isGreaterThanOrEqualTo(1);
-        });
-    }
-
-    private static int checkResultCertainty(final SoftAssertions softly, final JsonObject step) {
+    static int checkResultCertainty(final SoftAssertions softly, final JsonObject step) {
         int results = 0;
         for (final JsonElement event : array(step, "events")) {
             if (Objects.equals(event.getAsJsonObject().get("event").getAsString(), "result")) {
@@ -260,7 +138,7 @@ class SpecFinalizationTest {
         return results;
     }
 
-    private static int checkCloseStreamId(final SoftAssertions softly, final JsonObject step) {
+    static int checkCloseStreamId(final SoftAssertions softly, final JsonObject step) {
         int closes = 0;
         for (final JsonElement frame : array(step, "send")) {
             if (Objects.equals(frame.getAsJsonObject().get("type").getAsString(), "CLOSE")) {
@@ -273,7 +151,7 @@ class SpecFinalizationTest {
         return closes;
     }
 
-    private static JsonArray array(final JsonObject object, final String key) {
+    static JsonArray array(final JsonObject object, final String key) {
         return object.has(key) ? object.getAsJsonArray(key) : new JsonArray();
     }
 }

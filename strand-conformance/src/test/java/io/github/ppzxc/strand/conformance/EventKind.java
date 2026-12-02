@@ -29,11 +29,11 @@ final class EventKind {
                     event.has(VectorSchema.STREAM_ID_FIELD)
                             ? String.valueOf(Protocol.streamId(event.get(VectorSchema.STREAM_ID_FIELD)))
                             : null,
-                    Protocol.nameOfStatus(event.get("status")),
+                    ProtocolCodes.nameOfStatus(event.get("status")),
                     event.get("certainty").getAsString()),
             event -> result(
                     event.streamId() == 0 ? null : String.valueOf(event.streamId()),
-                    Protocol.nameOfStatus(event.status()),
+                    ProtocolCodes.nameOfStatus(event.status()),
                     event.certainty().orElseThrow(AssertionError::new).name().toLowerCase(Locale.ROOT)));
 
     private static final EventKind REQUEST_KIND = new EventKind(

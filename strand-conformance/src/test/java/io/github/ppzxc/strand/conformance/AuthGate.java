@@ -21,7 +21,7 @@ final class AuthGate {
         final JsonArray steps = vector.getAsJsonArray("steps");
         final int count = steps.size();
         final boolean[] result = new boolean[count];
-        InboundFrames stream = new InboundFrames();
+        InboundFrames stream = freshStream();
         boolean received = false;
         for (int i = 0; i < count; i++) {
             final JsonObject step = steps.get(i).getAsJsonObject();
@@ -30,10 +30,14 @@ final class AuthGate {
             }
             result[i] = received;
             if (Steps.endsConnection(step)) {
-                stream = new InboundFrames();
+                stream = freshStream();
                 received = false;
             }
         }
         return result;
+    }
+
+    private static InboundFrames freshStream() {
+        return new InboundFrames();
     }
 }

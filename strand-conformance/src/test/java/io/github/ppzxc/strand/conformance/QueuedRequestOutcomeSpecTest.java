@@ -9,8 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -18,13 +16,13 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 class QueuedRequestOutcomeSpecTest {
 
-    private static final Path SPEC = RequirementIndex.specificationFile();
+    static final Path SPEC = RequirementIndex.specificationFile();
 
-    private static List<String> lines() throws IOException {
+    static List<String> lines() throws IOException {
         return Files.readAllLines(SPEC, StandardCharsets.UTF_8);
     }
 
-    private static String section(final String heading) throws IOException {
+    static String section(final String heading) throws IOException {
         final List<String> lines = lines();
         int start = -1;
         for (int i = 0; i < lines.size(); i++) {
@@ -41,11 +39,11 @@ class QueuedRequestOutcomeSpecTest {
         return out.toString();
     }
 
-    private static List<String> rows(final String text) {
+    static List<String> rows(final String text) {
         return Arrays.stream(text.split("\n")).filter(l -> l.startsWith("|")).collect(Collectors.toList());
     }
 
-    private static List<String> linesWith(final String needle) throws IOException {
+    static List<String> linesWith(final String needle) throws IOException {
         return lines().stream().filter(l -> l.contains(needle)).collect(Collectors.toList());
     }
 
@@ -129,24 +127,5 @@ class QueuedRequestOutcomeSpecTest {
     void idlePingIsLimitedToOneOutstanding() throws IOException {
         final String idle = section("3.4.1 유휴 시 PING");
         assertThat(idle).contains("하나만").contains("(SHOULD)").contains("새로 보내지 않는다");
-    }
-
-    @Test
-    void deadlineRequirementsOfSection441AreCoveredByVectorsNotExcluded() throws IOException {
-        final RequirementIndex index = RequirementIndex.ofSpecification();
-        final UncoveredRequirements uncovered = UncoveredRequirements.load();
-        final Set<String> referenced = RawVectors.referencedRequirements();
-        assertSoftly(softly -> {
-            int checked = 0;
-            for (final RequirementIndex.Requirement requirement : index.requirements()) {
-                if (Objects.equals(requirement.section(), "4.4.1")
-                        && requirement.keyword().mandatory()) {
-                    softly.assertThat(referenced).as(requirement.id()).contains(requirement.id());
-                    softly.assertThat(uncovered.ids()).as(requirement.id()).doesNotContain(requirement.id());
-                    checked++;
-                }
-            }
-            softly.assertThat(checked).isPositive();
-        });
     }
 }

@@ -84,8 +84,9 @@ class FieldCheckTest {
         final JsonObject validObject =
                 JsonParser.parseString("{\"n\":2,\"o\":\"x\"}").getAsJsonObject();
         assertSoftly(softly -> {
-            softly.assertThat(CHECK.object("p", validObject, shape)).isSameAs(validObject);
-            softly.assertThatThrownBy(() -> CHECK.object("p", JsonParser.parseString("{\"n\":9}"), shape))
+            softly.assertThat(CheckObjects.object(CHECK, "p", validObject, shape))
+                    .isSameAs(validObject);
+            softly.assertThatThrownBy(() -> CheckObjects.object(CHECK, "p", JsonParser.parseString("{\"n\":9}"), shape))
                     .hasMessage("f.json: p.n: 1 이상 5 이하여야 한다: 9");
             softly.assertThatThrownBy(() -> shape.checkOf("missing")).isInstanceOf(IllegalArgumentException.class);
         });
@@ -95,7 +96,7 @@ class FieldCheckTest {
     void nestedObjectCheckReportsTheNestedPath() {
         final Shape inner = Shape.EMPTY.require("k", FieldCheck.range(0, 1));
         final Shape outer = Shape.EMPTY.require("in", FieldCheck.object(inner));
-        assertThatThrownBy(() -> CHECK.object("p", JsonParser.parseString("{\"in\":{\"k\":2}}"), outer))
+        assertThatThrownBy(() -> CheckObjects.object(CHECK, "p", JsonParser.parseString("{\"in\":{\"k\":2}}"), outer))
                 .hasMessage("f.json: p.in.k: 0 이상 1 이하여야 한다: 2");
     }
 }

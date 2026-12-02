@@ -14,26 +14,26 @@ interface FieldCheck {
     void check(Check check, String path, JsonElement element);
 
     static FieldCheck range(final long min, final long max) {
-        return (c, path, element) -> c.range(path, element, min, max);
+        return (c, path, element) -> CheckNumbers.range(c, path, element, min, max);
     }
 
     static FieldCheck decimal(final BigInteger min, final BigInteger max) {
-        return (c, path, element) -> c.decimal(path, element, min, max);
+        return (c, path, element) -> CheckNumbers.decimal(c, path, element, min, max);
     }
 
     static FieldCheck named(final List<String> names, final long reservedMax) {
-        return (c, path, element) -> c.named(path, element, names, reservedMax);
+        return (c, path, element) -> CheckNumbers.named(c, path, element, names, reservedMax);
     }
 
     static FieldCheck oneOf(final List<String> allowed) {
-        return (c, path, element) -> c.oneOf(path, element, allowed);
+        return (c, path, element) -> CheckText.oneOf(c, path, element, allowed);
     }
 
     static FieldCheck flags(final List<String> allowed) {
-        return (c, path, element) -> c.flags(path, element, allowed);
+        return (c, path, element) -> CheckArrays.flags(c, path, element, allowed);
     }
 
     static FieldCheck object(final Shape shape) {
-        return (c, path, element) -> c.object(path, element, shape);
+        return (c, path, element) -> CheckObjects.object(c, path, element, shape);
     }
 }

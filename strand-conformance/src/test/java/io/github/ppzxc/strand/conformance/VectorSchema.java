@@ -8,7 +8,6 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -41,36 +40,37 @@ final class VectorSchema {
     static final FieldCheck POSITIVE_STREAM = FieldCheck.decimal(BigInteger.ONE, STREAM_ID_MAX);
     static final FieldCheck ZERO_STREAM_ID = FieldCheck.decimal(BigInteger.ZERO, BigInteger.ZERO);
     static final FieldCheck WS_CLOSE_CODE = FieldCheck.range(Protocol.NORMAL_CLOSURE, Protocol.NORMAL_CLOSURE);
-    private static final FieldCheck FORMAT = (check, path, element) -> check.format(path, element, KNOWN_FORMAT);
-    static final Shape FILE = Shape.EMPTY.require("format", FORMAT).require("vectors", Check::array);
+    private static final FieldCheck FORMAT =
+            (check, path, element) -> CheckNumbers.format(check, path, element, KNOWN_FORMAT);
+    static final Shape FILE = Shape.EMPTY.require("format", FORMAT).require("vectors", CheckArrays::array);
     static final Shape VECTOR = Shape.EMPTY
-            .require("id", Check::id)
-            .require("description", Check::nonEmptyText)
-            .require("requirements", Check::requirementIds)
-            .require("setup", VectorSchema::setup)
-            .require(STEPS_FIELD, VectorSchema::steps);
-    static final Shape EXTENSION_ENTRY = Shape.EMPTY.require("tag", U16).require("value", Check::hex);
+            .require("id", CheckText::id)
+            .require("description", CheckText::nonEmptyText)
+            .require("requirements", CheckArrays::requirementIds)
+            .require("setup", VectorSchemaChecks::setup)
+            .require(STEPS_FIELD, VectorSchemaChecks::steps);
+    static final Shape EXTENSION_ENTRY = Shape.EMPTY.require("tag", U16).require("value", CheckArrays::hex);
     static final Shape HELLO_PARAMS = helloShape();
     static final Shape SETUP_CONFIG = configShape();
     static final Shape AUTH_SETUP = Shape.EMPTY
-            .allow("mechanism", Check::mechanism)
-            .allow("credentials", Check::hex)
+            .allow("mechanism", CheckText::mechanism)
+            .allow("credentials", CheckArrays::hex)
             .allow(AUTH_DECISION, FieldCheck.oneOf(Arrays.asList("transient_failure")))
             .allow("lifetime_seconds", U32);
     static final Shape AUTH_PARAMS = Shape.EMPTY.allow("credential_lifetime", U32);
-    private static final Shape SETUP_SHAPE = Shape.EMPTY
+    static final Shape SETUP_SHAPE = Shape.EMPTY
             .require(ROLE_FIELD, FieldCheck.oneOf(Arrays.asList("client", "server")))
-            .require("established", Check::bool)
+            .require("established", CheckText::bool)
             .allow("local_hello", FieldCheck.object(HELLO_PARAMS))
             .allow("peer_hello", FieldCheck.object(HELLO_PARAMS))
             .allow("config", FieldCheck.object(SETUP_CONFIG))
             .allow(AUTH_FIELD, FieldCheck.object(AUTH_SETUP))
             .allow("transport", FieldCheck.oneOf(Arrays.asList(TCP, WEBSOCKET)))
             .allow(NEXT_STREAM_ID, POSITIVE_STREAM)
-            .allow("known_types", Check::uniqueAppTypes);
+            .allow("known_types", CheckArrays::uniqueAppTypes);
     static final String FRAME_TAG = "type";
-    private static final String FRAME_LABEL = "프레임 type";
-    private static final String EVENT_LABEL = EventKind.TAG;
+    static final String FRAME_LABEL = "프레임 type";
+    static final String EVENT_LABEL = EventKind.TAG;
 
     private static Shape helloShape() {
         Shape shape = Shape.EMPTY;
@@ -108,37 +108,6 @@ final class VectorSchema {
         return size;
     }
 
-    private VectorSchema() {}
-
-    static void setup(final Check check, final String path, final JsonElement element) {
-        final JsonObject setup = check.object(path, element, SETUP_SHAPE);
-        checkServerAuth(check, path, setup);
-        checkNextStreamId(check, path, setup);
-    }
-
-    private static void checkServerAuth(final Check check, final String path, final JsonObject setup) {
-        if (setup.has(AUTH_FIELD)
-                && (setup.getAsJsonObject(AUTH_FIELD).has(AUTH_DECISION)
-                        || setup.getAsJsonObject(AUTH_FIELD).has("lifetime_seconds"))
-                && Objects.equals(setup.get(ROLE_FIELD).getAsString(), "client")) {
-            final JsonObject auth = setup.getAsJsonObject(AUTH_FIELD);
-            final String field = auth.has(AUTH_DECISION) ? AUTH_DECISION : "lifetime_seconds";
-            throw check.failAt(Check.child(Check.child(path, AUTH_FIELD), field), "서버 인증 설정은 서버 역할에서만 쓸 수 있다");
-        }
-    }
-
-    private static void checkNextStreamId(final Check check, final String path, final JsonObject setup) {
-        if (setup.has(NEXT_STREAM_ID)) {
-            final boolean client = Objects.equals(setup.get(ROLE_FIELD).getAsString(), "client");
-            final BigInteger next = new BigInteger(setup.get(NEXT_STREAM_ID).getAsString());
-            if (next.testBit(0) != client) {
-                throw check.failAt(
-                        Check.child(path, NEXT_STREAM_ID),
-                        "role이 " + (client ? "client이면 홀수" : "server이면 짝수") + "여야 한다: " + next);
-            }
-        }
-    }
-
     static @Nullable String frameType(final JsonObject frame) {
         final JsonElement type = frame.get(FRAME_TAG);
         return type != null
@@ -153,84 +122,5 @@ final class VectorSchema {
         return flags != null && flags.isJsonArray() && flags.getAsJsonArray().contains(new JsonPrimitive(flag));
     }
 
-    static void localResult(final Check check, final String path, final JsonObject event) {
-        if (event.has(STREAM_ID_FIELD)) {
-            return;
-        }
-        final String status = event.get("status").getAsString();
-        if (!Objects.equals(status, "UNAVAILABLE")
-                && !Objects.equals(status, "CANCELLED")
-                && !Objects.equals(status, "DEADLINE_EXCEEDED")) {
-            throw check.failAt(
-                    Check.child(path, "status"),
-                    "stream_id 없는 result의 status는 UNAVAILABLE, CANCELLED, DEADLINE_EXCEEDED 중 하나여야 한다");
-        }
-        if (!Objects.equals(event.get("certainty").getAsString(), "not_processed")) {
-            throw check.failAt(Check.child(path, "certainty"), "stream_id 없는 result의 certainty는 not_processed여야 한다");
-        }
-    }
-
-    static void steps(final Check check, final String path, final JsonElement element) {
-        final JsonArray array = check.array(path, element);
-        if (array.isEmpty()) {
-            throw check.failAt(path, "하나 이상이어야 한다");
-        }
-        for (int i = 0; i < array.size(); i++) {
-            final String stepPath = Check.item(path, i);
-            check.objectNamedBy(stepPath, array.get(i), StepKind.TAG, StepKind.LABEL, StepKind.shapesByName());
-        }
-    }
-
-    static void frames(final Check check, final String path, final JsonElement element) {
-        final JsonArray array = check.array(path, element);
-        for (int i = 0; i < array.size(); i++) {
-            frame(check, Check.item(path, i), array.get(i));
-        }
-    }
-
-    static void events(final Check check, final String path, final JsonElement element) {
-        final JsonArray array = check.array(path, element);
-        for (int i = 0; i < array.size(); i++) {
-            final String eventPath = Check.item(path, i);
-            final JsonObject event =
-                    check.objectNamedBy(eventPath, array.get(i), EventKind.TAG, EVENT_LABEL, EventKind.shapesByName());
-            if (Objects.equals(event.get(EventKind.TAG).getAsString(), "result")) {
-                localResult(check, eventPath, event);
-            }
-        }
-    }
-
-    private static void frame(final Check check, final String path, final JsonElement element) {
-        final JsonElement type = check.tag(path, element, FRAME_TAG);
-        final String typePath = Check.child(path, FRAME_TAG);
-        final Shape shape;
-        if (Check.isString(type)) {
-            shape = check.shapeFor(typePath, FRAME_LABEL, FrameKind.shapesByName(), type.getAsString());
-        } else {
-            APP_TYPE.check(check, typePath, type);
-            shape = FrameKind.applicationShape();
-        }
-        final JsonObject frame = check.object(path, element, shape);
-        if (Objects.equals(frameType(frame), "AUTH")) {
-            authFrame(check, path, frame);
-        }
-    }
-
-    private static void authFrame(final Check check, final String path, final JsonObject frame) {
-        if (hasFlag(frame, "ACK")) {
-            for (final String field : new String[] {"mechanism", "credentials"}) {
-                if (frame.has(field)) {
-                    throw check.failAt(
-                            Check.child(path, field), "AUTH(ACK) 항목에는 " + field + "를 쓸 수 없다(ACK이면 params만 쓴다)");
-                }
-            }
-        } else {
-            if (!frame.has("mechanism")) {
-                throw check.failAt(path, "필수 필드 누락: mechanism (ACK가 아닌 AUTH 항목)");
-            }
-            if (frame.has("params")) {
-                throw check.failAt(Check.child(path, "params"), "ACK가 아닌 AUTH 항목에는 params를 쓸 수 없다(params는 ACK일 때만 쓴다)");
-            }
-        }
-    }
+    private VectorSchema() {}
 }

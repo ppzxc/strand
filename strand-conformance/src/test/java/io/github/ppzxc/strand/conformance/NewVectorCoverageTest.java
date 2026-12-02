@@ -3,13 +3,11 @@ package io.github.ppzxc.strand.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,9 +20,9 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 class NewVectorCoverageTest {
 
-    private static final String SETUP_FIELD = "setup";
-    private static final String STEPS_FIELD = "steps";
-    private static final String CONFIG_FIELD = "config";
+    static final String SETUP_FIELD = "setup";
+    static final String STEPS_FIELD = "steps";
+    static final String CONFIG_FIELD = "config";
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
     @PolicyException(
@@ -32,17 +30,22 @@ class NewVectorCoverageTest {
             reason = "This ordered map assembles requirement coverage on one test thread.",
             approvedBy = "ppzxc (#512)",
             reviewBy = "2027-02-23")
-    private static Map<Integer, List<String>> required() throws IOException {
+    static Map<Integer, List<String>> required() throws IOException {
         final Map<Integer, List<String>> result = new LinkedHashMap<>();
         for (final String line : UncoveredRequirements.dataLines("/required-vectors.txt")) {
             final int separator = line.indexOf(' ');
             final int requirementNumber = Integer.parseInt(line.substring("B-".length(), separator));
-            result.computeIfAbsent(requirementNumber, k -> new ArrayList<>()).add(line.substring(separator + 1));
+            result.computeIfAbsent(requirementNumber, NewVectorCoverageTest::vectorNames)
+                    .add(line.substring(separator + 1));
         }
         return result;
     }
 
-    private static JsonObject vector(final String key) {
+    static List<String> vectorNames(final Integer requirementNumber) {
+        return new ArrayList<>();
+    }
+
+    static JsonObject vector(final String key) {
         final JsonObject vector = RawVectors.byKey().get(key);
         assertThat(vector).as(key).isNotNull();
         return vector;
@@ -80,7 +83,7 @@ class NewVectorCoverageTest {
         });
     }
 
-    private static List<String> sentFrames(final JsonObject vector) {
+    static List<String> sentFrames(final JsonObject vector) {
         final List<String> frames = new ArrayList<>();
         for (final JsonElement step : vector.getAsJsonArray(STEPS_FIELD)) {
             for (final JsonElement f : step.getAsJsonObject().getAsJsonArray("send")) {
@@ -94,7 +97,7 @@ class NewVectorCoverageTest {
         return frames;
     }
 
-    private static List<String> eventNames(final JsonObject vector) {
+    static List<String> eventNames(final JsonObject vector) {
         final List<String> names = new ArrayList<>();
         for (final JsonElement step : vector.getAsJsonArray(STEPS_FIELD)) {
             for (final JsonElement e : step.getAsJsonObject().getAsJsonArray("events")) {
@@ -119,48 +122,7 @@ class NewVectorCoverageTest {
         });
     }
 
-    @Test
-    void aVectorUsesNextStreamIdForNumberExhaustion() {
-        final JsonObject client = vector("streams/exhaustion-after-last-number-sends-close-client")
-                .getAsJsonObject(SETUP_FIELD);
-        final JsonObject server = vector("streams/exhaustion-after-last-number-sends-close-server")
-                .getAsJsonObject(SETUP_FIELD);
-        assertSoftly(softly -> {
-            softly.assertThat(client.get("next_stream_id").getAsString()).isEqualTo("9223372036854775807");
-            softly.assertThat(server.get("next_stream_id").getAsString()).isEqualTo("9223372036854775806");
-        });
-    }
-
-    @Test
-    void aVectorUsesPingStepWithAckTimeout() {
-        final JsonObject vector = vector("ack-timeout/ping-ack-timeout-before-and-after-limit");
-        final List<String> kinds = new ArrayList<>();
-        for (final JsonElement step : vector.getAsJsonArray(STEPS_FIELD)) {
-            kinds.add(step.getAsJsonObject().get("kind").getAsString());
-        }
-        assertSoftly(softly -> {
-            softly.assertThat(vector.getAsJsonObject(SETUP_FIELD)
-                            .getAsJsonObject(CONFIG_FIELD)
-                            .has("ack_timeout_ms"))
-                    .isTrue();
-            softly.assertThat(kinds).contains("ping", "advance");
-        });
-    }
-
-    @Test
-    void timeVectorsNeverReachTheLimitExactly() {
-        assertSoftly(softly -> {
-            int declared = 0;
-            for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-                if (checkTimeoutVector(softly, entry.getKey(), entry.getValue())) {
-                    declared++;
-                }
-            }
-            softly.assertThat(declared).isGreaterThanOrEqualTo(11);
-        });
-    }
-
-    private static boolean checkTimeoutVector(final SoftAssertions softly, final String key, final JsonObject vector) {
+    static boolean checkTimeoutVector(final SoftAssertions softly, final String key, final JsonObject vector) {
         final JsonObject setup = vector.getAsJsonObject(SETUP_FIELD);
         final boolean hasAckTimeout =
                 (setup.has(CONFIG_FIELD) && setup.getAsJsonObject(CONFIG_FIELD).has("ack_timeout_ms"))
@@ -193,40 +155,5 @@ class NewVectorCoverageTest {
                     .isLessThanOrEqualTo(1);
         }
         return hasAckTimeout;
-    }
-
-    @Test
-    void requestCheckOrderIsRefusedThenUnimplementedThenInvalidArgument() {
-        assertSoftly(softly -> {
-            for (final String key : Arrays.asList(
-                    "request-checks/limit-refusal-precedes-unknown-type",
-                    "request-checks/limit-refusal-precedes-bad-extension-value")) {
-                softly.assertThat(sentFrames(vector(key))).as(key).containsExactly("RESET/REFUSED");
-            }
-            for (final String key : Arrays.asList(
-                    "request-checks/closing-drops-unknown-type-request",
-                    "request-checks/closing-drops-bad-extension-value-request",
-                    "request-checks/closing-drops-unknown-type-with-bad-extension-value")) {
-                softly.assertThat(sentFrames(vector(key))).as(key).isEmpty();
-            }
-            softly.assertThat(sentFrames(vector("request-checks/unknown-type-precedes-bad-extension-value")))
-                    .containsExactly("258/UNIMPLEMENTED");
-            softly.assertThat(sentFrames(vector("request-checks/timeout-length-three-is-invalid-argument")))
-                    .containsExactly("257/INVALID_ARGUMENT");
-        });
-    }
-
-    @Test
-    void applicationCloseAfterAnyCloseSendsNothing() {
-        assertSoftly(softly -> {
-            for (final String key : Arrays.asList(
-                    "close-races/application-close-after-close-sent-sends-nothing",
-                    "close-races/application-close-after-close-received-sends-nothing")) {
-                final JsonArray steps = vector(key).getAsJsonArray(STEPS_FIELD);
-                final JsonObject last = steps.get(steps.size() - 1).getAsJsonObject();
-                softly.assertThat(last.get("kind").getAsString()).isEqualTo("close");
-                softly.assertThat(last.getAsJsonArray("send")).isEmpty();
-            }
-        });
     }
 }
