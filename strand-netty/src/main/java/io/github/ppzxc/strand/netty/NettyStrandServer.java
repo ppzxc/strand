@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -30,11 +29,6 @@ import org.jspecify.annotations.Nullable;
 /// Accepts Strand connections over Netty transports.
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "The server accepts sockets through netty.internal server channels, budgets, and the serial executor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public final class NettyStrandServer {
     private final CommonSettings.Common common;
     private final CredentialVerifier verifier;
@@ -143,24 +137,6 @@ public final class NettyStrandServer {
         }
 
         @SuppressWarnings({"FutureReturnValueIgnored", "PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason =
-                        "Any failure while binding the server socket must close the listener and fail the bind promise.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "PMD.CloseResource",
-                reason =
-                        "The EventLoop belongs to the caller-supplied group and is borrowed for listener registration.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "FutureReturnValueIgnored",
-                reason =
-                        "Registration and bind completion are handled by their listeners, which settle the returned promise.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private Future<Listener> listen() {
             final SocketAddress address = this.address;
             final Transport transport = this.transport;
@@ -219,12 +195,6 @@ public final class NettyStrandServer {
             }
 
             @SuppressWarnings("PMD.AvoidCatchingGenericException")
-            @PolicyException(
-                    rule = "PMD.AvoidCatchingGenericException",
-                    reason =
-                            "Any failure while accepting a socket must close that socket before the event loop continues.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             @Override
             public void channelRead(final ChannelHandlerContext ctx, final Object message) {
                 final StrandChannel accepted = (StrandChannel) message;
@@ -240,27 +210,11 @@ public final class NettyStrandServer {
             }
 
             @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-            @PolicyException(
-                    rule = "PMD.UncommentedEmptyMethodBody",
-                    reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             @Override
             public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
         }
 
         @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason =
-                        "Any failure while starting an accepted socket must drop its admission before the failure propagates.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "PMD.CloseResource",
-                reason = "The EventLoop belongs to the caller-supplied group and is borrowed for connection setup.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void admit(final StrandChannel channel, final Transport transport) {
             final long now = common.nanoTime();
             final SocketAddress remote = Objects.requireNonNull(channel.remoteAddress());
@@ -288,12 +242,6 @@ public final class NettyStrandServer {
                                 ConnectionAssemblies.tail(
                                         new ConnectionParams.PreparationObserver() {
                                             @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                                            @PolicyException(
-                                                    rule = "PMD.UncommentedEmptyMethodBody",
-                                                    reason =
-                                                            "This callback intentionally has no effect; adding behavior would violate its contract.",
-                                                    approvedBy = "ppzxc (#512)",
-                                                    reviewBy = "2027-02-23")
                                             @Override
                                             public void ready(NettyStrandConnection connection) {}
 
@@ -303,12 +251,6 @@ public final class NettyStrandServer {
                                             }
 
                                             @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                                            @PolicyException(
-                                                    rule = "PMD.UncommentedEmptyMethodBody",
-                                                    reason =
-                                                            "This callback intentionally has no effect; adding behavior would violate its contract.",
-                                                    approvedBy = "ppzxc (#512)",
-                                                    reviewBy = "2027-02-23")
                                             @Override
                                             public void rejected(PreparationFailure failure) {}
                                         },
@@ -343,18 +285,6 @@ public final class NettyStrandServer {
         }
 
         @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason =
-                        "A rejected application executor cannot deliver the best-effort connection failure callback; channel cleanup is independent.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "EmptyCatch",
-                reason =
-                        "A rejected application executor cannot deliver the best-effort connection failure callback; channel cleanup is independent.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void report(final PreparationFailure failure) {
             try {
                 common.execute(() -> deliver(failure));
@@ -363,16 +293,6 @@ public final class NettyStrandServer {
         }
 
         @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason = "Exceptions from the user failure callback must not escape onto the connection event loop.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "EmptyCatch",
-                reason = "Exceptions from the user failure callback must not escape onto the connection event loop.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void deliver(final PreparationFailure failure) {
             final Consumer<PreparationFailure> listener = failureListener;
             if (listener == null) {

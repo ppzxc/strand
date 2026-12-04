@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
@@ -16,12 +15,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason =
-                "Repeated zero-valued hex fields stay literal so each frame fixture remains an independent byte oracle.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class ANonZeroStatusOnAControlFrameFailsTest {
 
     @Test

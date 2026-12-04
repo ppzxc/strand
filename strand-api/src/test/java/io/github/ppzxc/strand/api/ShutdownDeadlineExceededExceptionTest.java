@@ -10,18 +10,17 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 class ShutdownDeadlineExceededExceptionTest {
+    private static void throwFailure(final ShutdownDeadlineExceededException failure) {
+        throw failure;
+    }
+
     @Test
     void exposesSameSnapshotAsShutdownResult() {
         final ShutdownResult result =
                 ShutdownResult.deadlineExceeded(Collections.singletonMap(Resource.HANDLER_TASKS, 1L));
         final ShutdownDeadlineExceededException failure = new ShutdownDeadlineExceededException(result);
         assertThat(new Object[] {
-                    failure.remainingResources(),
-                    Objects.equals(
-                            catchThrowable(() -> {
-                                throw failure;
-                            }),
-                            failure)
+                    failure.remainingResources(), Objects.equals(catchThrowable(() -> throwFailure(failure)), failure)
                 })
                 .containsExactly(result.remainingResources(), true);
     }

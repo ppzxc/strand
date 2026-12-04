@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.app;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -58,11 +57,6 @@ final class PausableRelay implements AutoCloseable {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason = "Accepted and upstream sockets transfer to pump threads and stay tracked for relay shutdown.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void acceptLoop() {
         try {
             while (!server.isClosed()) {
@@ -79,12 +73,6 @@ final class PausableRelay implements AutoCloseable {
     }
 
     @SuppressWarnings("TryWithResourcesVariable")
-    @PolicyException(
-            rule = "TryWithResourcesVariable",
-            reason =
-                    "Java 8 requires declared try-with-resources variables; Error Prone's reference form requires Java 9.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void pump(final Direction direction, final Socket from, final Socket destinationSocket) {
         final Thread thread = new Thread(
                 () -> {
@@ -124,11 +112,6 @@ final class PausableRelay implements AutoCloseable {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason = "This method closes every tracked socket and tolerates sockets already closed by pump threads.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Override
     public void close() throws IOException {
         server.close();

@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -80,12 +81,13 @@ class FrameLayoutTest {
     @Test
     void everyFrameInEveryVectorDecodesWithA20ByteHeader() {
         for (final Path file : RawVectors.files()) {
-            for (final JsonObject vector : RawVectors.vectors(file)) {
-                final String key =
-                        VectorSuite.fileKey(file) + "/" + vector.get("id").getAsString();
-                if (MALFORMED_KEYS.contains(key)) {
-                    continue;
-                }
+            final String prefix = VectorSuite.fileKey(file) + "/";
+            final List<JsonObject> valid = RawVectors.vectors(file).stream()
+                    .filter(vector ->
+                            !MALFORMED_KEYS.contains(prefix + vector.get("id").getAsString()))
+                    .collect(Collectors.toList());
+            for (final JsonObject vector : valid) {
+                final String key = prefix + vector.get("id").getAsString();
                 for (final String hex : hexes(vector)) {
                     assertThat(decodeProblem(hex)).as(key).isNull();
                 }

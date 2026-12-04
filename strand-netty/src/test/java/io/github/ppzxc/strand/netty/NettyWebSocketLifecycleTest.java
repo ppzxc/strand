@@ -15,7 +15,6 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -77,9 +76,7 @@ class NettyWebSocketLifecycleTest {
 
         final AppFixture fixture = closeables.track(fixture());
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(credentials -> Objects.equals(credentials.mechanism(), "OK")
-                        ? AuthenticationResult.accepted("alice")
-                        : AuthenticationResult.rejected())
+                .authenticate(NettyWebSocketWork3::authenticateOkMechanism)
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
         final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket()));

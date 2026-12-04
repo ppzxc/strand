@@ -64,16 +64,14 @@ abstract class ConnectionPhasePart1 extends ConnectionPhasePart0 {
     @MethodSource("transitions")
     void eventAdvancesOnlyFromItsOwnPhase(final Phase from, final Event event, final Phase destination) {
         final SoftAssertions softly = new SoftAssertions();
-        for (final Phase phase : establishing()) {
+        final ConnectionPhase advancing = server(from);
+        apply(event, advancing);
+        softly.assertThat(advancing.phase()).isEqualTo(destination);
+        establishingPhases().filter(phase -> phase != from).forEach(phase -> {
             final ConnectionPhase subject = server(phase);
-            if (phase == from) {
-                apply(event, subject);
-                softly.assertThat(subject.phase()).isEqualTo(destination);
-            } else {
-                softly.assertThatThrownBy(() -> apply(event, subject)).isInstanceOf(IllegalStateException.class);
-                softly.assertThat(subject.phase()).isEqualTo(phase);
-            }
-        }
+            softly.assertThatThrownBy(() -> apply(event, subject)).isInstanceOf(IllegalStateException.class);
+            softly.assertThat(subject.phase()).isEqualTo(phase);
+        });
         softly.assertAll();
     }
 

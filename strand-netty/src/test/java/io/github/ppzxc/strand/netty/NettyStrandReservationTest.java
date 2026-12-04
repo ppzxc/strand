@@ -62,7 +62,7 @@ class NettyStrandReservationTest extends NettyStrandReservationWork2 {
         final NettyStrandServer app = acceptingServer(server)
                 .handlerFactory(connection -> {
                     release.await();
-                    throw new IllegalStateException("팩터리 실패");
+                    return FailingCallbacks.failWith(new IllegalStateException("팩터리 실패"));
                 })
                 .build();
         final Listener listener = listen(app);

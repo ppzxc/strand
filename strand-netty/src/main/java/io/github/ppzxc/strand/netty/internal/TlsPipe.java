@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import java.io.IOException;
@@ -115,17 +114,6 @@ public final class TlsPipe extends TlsHandshake {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason =
-                    "TLS close output is best effort after shutdown begins; later write failures cannot restore the output stream.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "TLS shutdown swallows every runtime failure because close output is best effort.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void shutdownOutput() {
         try {
             closeNotified = true;
@@ -268,17 +256,6 @@ public final class TlsPipe extends TlsHandshake {
         }
 
         @SuppressWarnings({"ReferenceEquality", "PMD.CompareObjectsWithEquals"})
-        @PolicyException(
-                rule = "ReferenceEquality",
-                reason =
-                        "ByteBuf identity distinguishes the data and control output slots so the matching slot is released exactly once.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "PMD.CompareObjectsWithEquals",
-                reason = "ByteBuf identity distinguishes data and control slots so the correct buffer is released.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void retire() {
             final ByteBuf removed = outQueue.poll();
             if (removed != null) {

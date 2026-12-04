@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -79,17 +81,19 @@ class CloseLastStreamIdTest {
             int seen = 0;
             for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
                 for (final JsonObject step : steps(entry.getValue())) {
-                    for (final JsonElement item : step.getAsJsonArray("send")) {
-                        final JsonObject frame = item.getAsJsonObject();
-                        if (Objects.equals(frame.get("type").getAsString(), "CLOSE")) {
-                            seen++;
-                            softly.assertThat(frame.has("last_stream_id"))
-                                    .as(entry.getKey())
-                                    .isTrue();
-                            softly.assertThat(frame.get("last_stream_id").getAsString())
-                                    .as(entry.getKey())
-                                    .matches("0|[1-9][0-9]*");
-                        }
+                    final List<JsonObject> closes = StreamSupport.stream(
+                                    step.getAsJsonArray("send").spliterator(), false)
+                            .map(JsonElement::getAsJsonObject)
+                            .filter(frame -> Objects.equals(frame.get("type").getAsString(), "CLOSE"))
+                            .collect(Collectors.toList());
+                    for (final JsonObject frame : closes) {
+                        seen++;
+                        softly.assertThat(frame.has("last_stream_id"))
+                                .as(entry.getKey())
+                                .isTrue();
+                        softly.assertThat(frame.get("last_stream_id").getAsString())
+                                .as(entry.getKey())
+                                .matches("0|[1-9][0-9]*");
                     }
                 }
             }

@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -64,12 +63,6 @@ final class LoadClientSide {
         return LoadSupport.limits(space, config.connections, config.requestLimit(), config.bodyBytes);
     }
 
-    @PolicyException(
-            rule = "PMD.CommentRequired",
-            reason =
-                    "Package-private load seams must not gain comments; the PMD rule sees their interface methods as public.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     interface LoadConnection {
         RequestHandle request(Request request);
 
@@ -78,12 +71,6 @@ final class LoadClientSide {
         void close();
     }
 
-    @PolicyException(
-            rule = "PMD.CommentRequired",
-            reason =
-                    "Package-private load seams must not gain comments; the PMD rule sees their interface methods as public.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     interface ClientSide {
         LoadConnection connect(InetSocketAddress address)
                 throws ExecutionException, InterruptedException, TimeoutException;

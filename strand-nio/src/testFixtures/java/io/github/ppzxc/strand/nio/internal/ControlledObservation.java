@@ -1,16 +1,10 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason = "Controlled passage frame queries stay public on the passage through this package-private base.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class ControlledObservation extends ControlledCapacity {
     ControlledObservation(final Passage delegate) {

@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio.internal;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Queue;
@@ -16,12 +15,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class TlsPassageEdgeTest {
     private static final class ScriptedTransport implements Passage {
         final Queue<Inbound> inbox = new ArrayDeque<>();
@@ -130,12 +123,6 @@ class TlsPassageEdgeTest {
     }
 
     @SuppressWarnings({"try"})
-    @PolicyException(
-            rule = "try",
-            reason =
-                    "This test calls close before scope exit to verify the TLS passage delegates closure to its transport.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void wakeupShutdownOutputAndCloseReachTheTransport()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.app;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.channel.EventLoopGroup;
 import io.netty.util.concurrent.AbstractScheduledEventExecutor;
 import io.netty.util.concurrent.EventExecutor;
@@ -15,6 +14,7 @@ import java.security.PrivilegedAction;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -30,6 +30,10 @@ final class ResourceProbe {
 
     static boolean socketsVisible() {
         return Files.isDirectory(FILE_DESC_DIR);
+    }
+
+    static Optional<Set<String>> visibleSockets() throws IOException {
+        return socketsVisible() ? Optional.of(sockets()) : Optional.empty();
     }
 
     static Set<String> sockets() throws IOException {
@@ -69,12 +73,22 @@ final class ResourceProbe {
         return found;
     }
 
+    static void awaitNettyScheduledTasks(final RigKind kind, final AppRig rig) {
+        if (kind.isNetty()) {
+            AppWait.awaitTrue(() -> {
+                try {
+                    return !hasScheduledTasks(((NettyRig) rig).group);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError("scheduled task check was interrupted", interrupted);
+                } catch (ReflectiveOperationException | ExecutionException | TimeoutException failure) {
+                    throw new AssertionError("scheduled task check failed", failure);
+                }
+            });
+        }
+    }
+
     @SuppressWarnings("ForEachIterable")
-    @PolicyException(
-            rule = "ForEachIterable",
-            reason = "The loop preserves checked failures and avoids PMD.CloseResource on EventExecutor owners.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static boolean hasScheduledTasks(final EventLoopGroup group)
             throws ReflectiveOperationException, InterruptedException, ExecutionException, TimeoutException {
         final Method method = AbstractScheduledEventExecutor.class.getDeclaredMethod("hasScheduledTasks");

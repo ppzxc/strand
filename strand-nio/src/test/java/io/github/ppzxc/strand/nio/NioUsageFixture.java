@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
+import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Status;
 import java.io.IOException;
 import java.util.Objects;
@@ -51,5 +52,23 @@ class NioUsageFixture extends NioTestFixture {
                 AppFixtureSupport.get(client.connect(AppFixtureSupport.loopback(listener)));
         closeables.add(connection::abort);
         return connection;
+    }
+
+    static void respondUnlessEmpty(final IncomingRequest request) {
+        if (request.payload().length == 0) {
+            throw new IllegalStateException("업무 오류 메시지는 상대에게 보이지 않는다");
+        }
+        request.respond(Status.OK, request.payload());
+    }
+
+    static ResponseAcceptance respondLate(final AppFixture fixture, final IncomingRequest request) {
+        try {
+            return fixture.result(request.respond(Status.OK, bytes("late")));
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(failure);
+        } catch (ExecutionException | TimeoutException failure) {
+            throw new IllegalStateException(failure);
+        }
     }
 }

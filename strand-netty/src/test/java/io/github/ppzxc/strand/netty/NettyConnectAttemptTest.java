@@ -184,11 +184,7 @@ class NettyConnectAttemptTest extends NettyConnectAttemptWork4 {
             final NettyStrandClient client = fixture.clientBuilder()
                     .preparationDeadline(Duration.ofMillis(300))
                     .resolver(host -> {
-                        try {
-                            hold.await();
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                        }
+                        awaitRelease(hold);
                         return new InetAddress[] {InetAddress.getLoopbackAddress()};
                     })
                     .build();
@@ -206,7 +202,7 @@ class NettyConnectAttemptTest extends NettyConnectAttemptWork4 {
             softly.assertThatThrownBy(() -> {
                         final Socket late = watcher.accept();
                         late.close();
-                        throw new AssertionError("늦은 해석 결과로 소켓을 열었다: " + late);
+                        FailingCallbacks.failWith(new AssertionError("늦은 해석 결과로 소켓을 열었다: " + late));
                     })
                     .isInstanceOf(SocketTimeoutException.class);
         }
@@ -223,11 +219,7 @@ class NettyConnectAttemptTest extends NettyConnectAttemptWork4 {
         final NettyStrandClient client = fixture.clientBuilder()
                 .resolver(host -> {
                     entered.countDown();
-                    try {
-                        hold.await();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
+                    awaitRelease(hold);
                     return new InetAddress[] {InetAddress.getLoopbackAddress()};
                 })
                 .build();
@@ -274,9 +266,7 @@ class NettyConnectAttemptTest extends NettyConnectAttemptWork4 {
         final AppFixture fixture = closeables.track(AppFixture.plain());
         final IllegalStateException boom = new IllegalStateException("resolver bug");
         final NettyStrandClient client = fixture.clientBuilder()
-                .resolver(host -> {
-                    throw boom;
-                })
+                .resolver(host -> FailingCallbacks.failWith(boom))
                 .build();
 
         final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));

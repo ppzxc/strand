@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Queue;
@@ -57,23 +56,6 @@ public final class SerialExecutor implements Executor {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.CompareObjectsWithEquals", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason =
-                    "Each queued task is isolated so an application task failure cannot prevent later submitted tasks from running.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.CompareObjectsWithEquals",
-            reason = "Executor thread validation requires identity with the submitting Thread instance.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Each queued task is isolated so any task failure cannot prevent later submitted tasks from running.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void drain(final Thread submitter) {
         if (Thread.currentThread() == submitter) {
             throw new RejectedExecutionException("실행기가 제출 스레드에서 바로 실행했다");
@@ -98,16 +80,6 @@ public final class SerialExecutor implements Executor {
     }
 
     @SuppressWarnings({"PMD.CompareObjectsWithEquals", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "PMD.CompareObjectsWithEquals",
-            reason = "Direct execution is detected by comparing the exact caller Thread instance.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Any executor rejection of the probe task means the executor cannot be used for connection work.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static void requireNotDirect(final Executor executor) {
         final Thread caller = Thread.currentThread();
         final AtomicReference<Thread> ranOn = new AtomicReference<>();

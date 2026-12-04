@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -12,11 +11,6 @@ import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test control reads owner budget state to assert NIO resource reservations.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class EngineRigConnectionControl {
     private final AppFixture fixture;

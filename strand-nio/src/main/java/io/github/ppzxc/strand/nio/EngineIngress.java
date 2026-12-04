@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.Extensions;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResultCompletion;
@@ -48,11 +47,6 @@ class EngineIngress extends EnginePrep {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A handler scheduling failure removes the incoming request and refuses it.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void acceptIncoming(
             final LoopEvents loop,
             final Event event,
@@ -139,11 +133,6 @@ class EngineIngress extends EnginePrep {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A request-handler failure becomes an internal response and still settles the handler task.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final void runHandler(final IncomingRequest request, final RequestHandler handler) {
         try {
             if (request.ended().isDone() || stopped.get()) {
@@ -163,16 +152,6 @@ class EngineIngress extends EnginePrep {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "Logging is best effort and must not replace the original handler failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Logging a handler failure must not replace the original failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void diagnoseHandlerFailure(final IncomingRequest request, final Throwable failure) {
         try {
             if (LOGGER.isLoggable(Level.WARNING)) {
@@ -184,11 +163,6 @@ class EngineIngress extends EnginePrep {
     }
 
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason = "Each Throwable cause needs an independent sanitized copy to preserve the cause chain.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static Throwable sanitizedFailure(final Throwable failure) {
         final Throwable copy = new Throwable(failure.getClass().getName());
         copy.setStackTrace(failure.getStackTrace());

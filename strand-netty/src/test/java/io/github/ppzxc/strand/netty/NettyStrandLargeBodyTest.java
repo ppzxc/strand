@@ -10,15 +10,16 @@ import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.testing.TrackedResources;
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
@@ -31,17 +32,20 @@ class NettyStrandLargeBodyTest {
         closeables.close();
     }
 
-    static Stream<String> transports() {
-        return Stream.of("tcp", "tls");
+    static Stream<Arguments> transports() {
+        return Stream.of(
+                Arguments.of("tcp", (Function<AppFixture.LimitSpec, AppFixture>) AppFixture.LimitSpec::plain),
+                Arguments.of("tls", (Function<AppFixture.LimitSpec, AppFixture>) AppFixture.LimitSpec::tls));
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0}")
     @MethodSource("transports")
-    void concurrentLargeBodiesAreEchoedIntactAndEveryReservationIsReturned(final String transport)
+    void concurrentLargeBodiesAreEchoedIntactAndEveryReservationIsReturned(
+            final String transport, final Function<AppFixture.LimitSpec, AppFixture> createFixture)
             throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture.LimitSpec spec =
                 new AppFixture.LimitSpec().maxFrameSize(1_048_576).bodyBytes(8L << 20);
-        final AppFixture fixture = closeables.track(Objects.equals(transport, "tls") ? spec.tls() : spec.plain());
+        final AppFixture fixture = closeables.track(createFixture.apply(spec));
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(request -> request.respond(Status.OK, request.payload()))

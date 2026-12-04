@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -13,11 +12,6 @@ final class FrameQuery {
     private FrameQuery() {}
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered map builds the read-only frame schema in protocol declaration order.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Map<String, Shape> shapesByName() {
         final Map<String, Shape> shapes = new LinkedHashMap<>();
         for (final FrameKind kind : FrameCatalog.NAMED) {
@@ -31,11 +25,6 @@ final class FrameQuery {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "Support checks the package-private wire predicate stored on the application kind.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static boolean isSupported(final JsonObject frame) {
         final String type = VectorSchema.frameType(frame);
         final boolean supported;
@@ -70,11 +59,6 @@ final class FrameQuery {
     }
 
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "This static factory follows the established `of` naming convention for value creation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static FrameKind of(final JsonObject frame) {
         final String type = VectorSchema.frameType(frame);
         final FrameKind result;
@@ -91,22 +75,12 @@ final class FrameQuery {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "Expected text calls the package-private field formatter stored on the catalog kind.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static String expected(final JsonObject frame) {
         final FrameKind kind = of(frame);
         return FrameDescribe.format(kind.name, kind.expectedFields.apply(frame));
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "Encoding calls the package-private encoder stored on the catalog kind.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static byte[] encode(final JsonObject frame) {
         final FrameKind kind = of(frame);
         if (kind.encoder == null) {

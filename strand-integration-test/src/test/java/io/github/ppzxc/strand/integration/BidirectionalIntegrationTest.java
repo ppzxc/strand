@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,11 +17,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
-@PolicyException(
-        rule = "PMD.TestClassWithoutTestCases",
-        reason = "@TransportTest is a JUnit @ParameterizedTest composed annotation that PMD does not recognize.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class BidirectionalIntegrationTest {
 
     private static final int REQUESTS_PER_SIDE = 3;

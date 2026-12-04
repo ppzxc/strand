@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Optional;
@@ -76,17 +75,6 @@ public final class TlsPassage extends TlsPump implements Passage {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "TLS output shutdown is best effort; transport shutdown must still run after engine failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "TLS output shutdown is best effort and must still shut the transport down after any engine failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Override
     public void shutdownOutput() {
         try {

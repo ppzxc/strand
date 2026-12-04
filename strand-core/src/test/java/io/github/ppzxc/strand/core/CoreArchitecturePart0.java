@@ -8,7 +8,6 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.library.freeze.FreezingArchRule;
-import io.github.ppzxc.strand.api.PolicyException;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Assertions;
@@ -16,11 +15,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LooseCoupling")
-@PolicyException(
-        rule = "PMD.LooseCoupling",
-        reason = "ArchUnit JavaClasses is a concrete collection with no interface for an imported class set.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class CoreArchitecturePart0 {
 
     static ArchRule coreDoesNotDependOnTransportModules() {

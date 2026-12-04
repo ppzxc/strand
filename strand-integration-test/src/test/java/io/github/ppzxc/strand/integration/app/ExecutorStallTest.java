@@ -6,7 +6,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Observation;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -83,12 +82,6 @@ class ExecutorStallTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "This test checks intended public result and connection accessors; wrapper methods would hide the API behavior without protecting an internal boundary.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void resultsStayReadableAndCancelAndAbortProgressWhileTheAppExecutorNeverRunsAnything(final RigKind kind) {
         final Stalled stalled = new Stalled(closeables, kind);
         final AppTypes.Connection connection = stalled.connection;
@@ -148,12 +141,6 @@ class ExecutorStallTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("nettyKinds")
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "This test checks public result accessors and Netty Future conversion; wrapper methods would hide the API behavior without protecting an internal boundary.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void nettyConversionsCompleteWithoutTheAppExecutorAndCancellingOneChangesNeitherTheOthersNorTheRequest(
             final RigKind kind) {
         final Stalled stalled = new Stalled(closeables, kind);

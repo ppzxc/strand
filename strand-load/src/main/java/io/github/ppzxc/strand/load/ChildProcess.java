@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.load.Orchestrator.RunFailed;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -81,12 +80,6 @@ final class ChildProcess {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "Process exposes its control channel through getOutputStream; this method sends and reads one sample request.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static ServerSample sampleServer(final Process server, final Lines serverLines, final StderrCapture serverErr)
             throws RunFailed, InterruptedException {
         try {
@@ -122,12 +115,6 @@ final class ChildProcess {
         static final String EOF = "\u0000EOF";
         private final BlockingQueue<String> queue = new LinkedBlockingQueue<>();
 
-        @PolicyException(
-                rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                reason =
-                        "The PMD block-start declaration conflicts with Error Prone InitializeInline; this method keeps each value initialized beside its source operation.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         Lines(final InputStream stream) {
             final Thread thread = new Thread(() -> {
                 try (BufferedReader reader =
@@ -166,12 +153,6 @@ final class ChildProcess {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "Process exposes its control channel through getOutputStream; this method closes it before waiting for child exit.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static void terminate(final @Nullable Process process) throws InterruptedException {
         if (process == null) {
             return;

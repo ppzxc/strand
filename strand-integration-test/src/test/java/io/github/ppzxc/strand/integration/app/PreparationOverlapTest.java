@@ -56,6 +56,12 @@ class PreparationOverlapTest {
         return failure.isPresent() && causeType.isInstance(failure.get().getCause());
     }
 
+    private static void cancelHeldAttempt(final AppTypes.Attempt held) {
+        if (!held.cancel()) {
+            throw new AssertionError("보류 중인 연결 시도를 취소하지 못했다");
+        }
+    }
+
     private static void observe(final List<String> failures, final boolean matches, final String description) {
         if (!matches) {
             failures.add(description);
@@ -75,10 +81,7 @@ class PreparationOverlapTest {
         final AtomicInteger factoryCalls = new AtomicInteger();
         final AppTypes.Server server = serverRig.server(new AppRig.ServerSetup()
                 .auth(mechanism -> {
-                    if (authCalls.getAndIncrement() == 0) {
-                        authEntered.countDown();
-                        releaseAuth.await();
-                    }
+                    AppWait.pauseFirstCall(authCalls, authEntered, releaseAuth);
                     return "peer";
                 })
                 .factory(connection -> {
@@ -90,9 +93,7 @@ class PreparationOverlapTest {
 
         final AppTypes.Attempt held = client.connectAttempt(listener.address());
         final CompletableFuture<AppTypes.Connection> heldResult = held.result();
-        if (!authEntered.await(AppRig.WAIT_SECONDS, TimeUnit.SECONDS)) {
-            throw new AssertionError("인증 단계가 제한 시간 안에 시작되지 않았다");
-        }
+        AppWait.awaitOrFail(authEntered, AppRig.WAIT_SECONDS, TimeUnit.SECONDS, "인증 단계가 제한 시간 안에 시작되지 않았다");
         final AppTypes.Attempt refused = client.connectAttempt(listener.address());
         final Optional<Throwable> refusalFailure = captureFailure(() -> AppWait.get(refused.result()));
         observe(failures, hasCause(refusalFailure, ExecutionException.class), "saturated attempt was rejected");
@@ -102,9 +103,7 @@ class PreparationOverlapTest {
                 "preparation rejection count was one");
         observe(failures, authCalls.get() == 1, "authentication ran once");
 
-        if (!held.cancel()) {
-            throw new AssertionError("보류 중인 연결 시도를 취소하지 못했다");
-        }
+        cancelHeldAttempt(held);
         final Optional<Throwable> cancelError = captureFailure(() -> AppWait.get(heldResult));
         observe(
                 failures,

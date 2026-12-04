@@ -22,19 +22,9 @@ public final class OwnRequestLedger extends LedgerAdmission {
 
     enum RequestState {
         @SuppressWarnings("PMD.LongVariable")
-        @PolicyException(
-                rule = "PMD.LongVariable",
-                reason = "Keep the request lifecycle state exact in internal diagnostics and state assertions.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         QUEUED_WITHOUT_NUMBER,
 
         @SuppressWarnings("PMD.LongVariable")
-        @PolicyException(
-                rule = "PMD.LongVariable",
-                reason = "Keep the request lifecycle state exact in internal diagnostics and state assertions.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         NUMBERED_UNWRITTEN,
 
         WRITING_STARTED
@@ -79,12 +69,6 @@ public final class OwnRequestLedger extends LedgerAdmission {
         }
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason =
-                        "The ledger transfers its decoded response snapshot to an internal event; the API result copies it.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         Outcome(
                 final long ticket,
                 final long streamId,
@@ -142,11 +126,6 @@ public final class OwnRequestLedger extends LedgerAdmission {
         Record nextQueued;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason = "The ledger clones extensions and payload before constructing this private record.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         Record(
                 final long ticket,
                 final int type,
@@ -262,11 +241,6 @@ public final class OwnRequestLedger extends LedgerAdmission {
     }
 
     @SuppressWarnings("PMD.CompareObjectsWithEquals")
-    @PolicyException(
-            rule = "PMD.CompareObjectsWithEquals",
-            reason = "A ledger record owns only its exact queued node; value equality must not transfer ownership.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void onWriteStarted(final Outbox.QueueNode node) {
         final Record record = getRecord(node);
         if (record != null && record.linked && record.outboxNode() == node) {
@@ -279,11 +253,6 @@ public final class OwnRequestLedger extends LedgerAdmission {
     }
 
     @SuppressWarnings("PMD.CompareObjectsWithEquals")
-    @PolicyException(
-            rule = "PMD.CompareObjectsWithEquals",
-            reason = "Completion must match both the exact queued node and its owning ledger record.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void onWriteCompleted(final Outbox.QueueNode node) {
         final Long streamId = writingStreams.remove(node);
         if (streamId != null) {

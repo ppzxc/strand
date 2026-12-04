@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.load.Orchestrator.RunFailed;
 import java.io.IOException;
 import java.time.Duration;
@@ -58,12 +57,6 @@ final class StallProbe {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "RunConfig is an immutable value carrier; stall detection reads its time limits and expected close details.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private StallMeasurement detectStall(
             final Process server,
             final Process peer,
@@ -111,11 +104,6 @@ final class StallProbe {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "RunConfig is an immutable value carrier; this method serializes one stall measurement.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private JsonObject stallJson(final StallMeasurement measurement) {
         final JsonObject stall = new JsonObject();
         stall.addProperty("detected", true);

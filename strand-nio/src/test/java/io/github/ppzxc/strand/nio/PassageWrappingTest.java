@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
@@ -30,11 +29,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test intentionally exercises NIO implementation types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class PassageWrappingTest {
     private static final class CountingPassage implements Passage {
@@ -157,6 +151,20 @@ class PassageWrappingTest {
         }
     }
 
+    private static void observeUnwrappedAndShutdown(
+            final AppFixture other,
+            final NioStrandServer holder,
+            final SoftAssertions softly,
+            final List<PassageWrapping.Side> sides)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        try {
+            softly.assertThat(echoOnce(other, null, null).status()).isEqualTo(Status.OK);
+            softly.assertThat(sides).isEmpty();
+        } finally {
+            AppFixtureSupport.get(holder.shutdown());
+        }
+    }
+
     @Test
     void connectionsOfBuildersWithoutAWrapperAreNotWrappedWhileAnotherPairIsWrappedConcurrently()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -171,14 +179,8 @@ class PassageWrappingTest {
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(request -> request.respond(Status.OK, request.payload()))
                     .build();
-            try {
-
-                softly.assertThat(echoOnce(other, null, null).status()).isEqualTo(Status.OK);
-                softly.assertThat(sides).isEmpty();
-                softly.assertAll();
-            } finally {
-                AppFixtureSupport.get(holder.shutdown());
-            }
+            observeUnwrappedAndShutdown(other, holder, softly, sides);
+            softly.assertAll();
         }
     }
 
@@ -224,11 +226,6 @@ class PassageWrappingTest {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "The package test inspects class code source and location through the JDK reflection API.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static List<String> publicPackageClassNames() throws IOException, URISyntaxException {
         final String folder = "io/github/ppzxc/strand/nio";
         final Path location = Paths.get(NioStrandServer.class

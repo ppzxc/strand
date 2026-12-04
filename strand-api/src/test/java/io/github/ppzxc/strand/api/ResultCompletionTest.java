@@ -52,9 +52,7 @@ class ResultCompletionTest {
         final ObservationBudget owner = new ObservationBudget(1);
         final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
         final Observation first = result.observe(value -> {});
-        final Observation rejected = result.observe(value -> {
-            throw new AssertionError("must not run");
-        });
+        final Observation rejected = result.observe(FailingCallbacks.unexpectedObserver("must not run"));
         final boolean capacityFailure = ResourceExhaustedException.class.isInstance(
                 rejected.failureNow().get());
         final long usedBefore = connection.usage().current();
@@ -86,9 +84,7 @@ class ResultCompletionTest {
         final String retainedResult = result.resultNow();
         final String convertedResult =
                 result.toCompletionStage(Runnable::run).toCompletableFuture().join();
-        final boolean failedStage = result.toCompletionStage(command -> {
-                    throw new RejectedExecutionException();
-                })
+        final boolean failedStage = result.toCompletionStage(FailingCallbacks.rejectingExecutor())
                 .toCompletableFuture()
                 .isCompletedExceptionally();
         assertThat(new Object[] {retainedResult, convertedResult, failedStage})
@@ -113,12 +109,9 @@ class ResultCompletionTest {
         final ResultCompletion<String> result =
                 new ResultCompletion<>(Runnable::run, new ObservationBudget(10), new ObservationBudget(10));
         final boolean resultUnavailable = IllegalStateException.class.isInstance(catchThrowable(result::resultNow));
-        final Observation thrown = result.observe(value -> {
-            throw new IllegalArgumentException("observer");
-        });
-        final Observation rejected = result.observe(value -> {}, command -> {
-            throw new RejectedExecutionException();
-        });
+        final Observation thrown =
+                result.observe(FailingCallbacks.failingObserver(new IllegalArgumentException("observer")));
+        final Observation rejected = result.observe(value -> {}, FailingCallbacks.rejectingExecutor());
         final boolean failureRaised = IllegalStateException.class.isInstance(catchThrowable(thrown::failureNow));
         final boolean acceptedFirst = result.complete("first");
         final boolean rejectedSecond = result.complete("second");
@@ -147,9 +140,7 @@ class ResultCompletionTest {
         final ObservationBudget connection = new ObservationBudget(2);
         final ObservationBudget owner = new ObservationBudget(2);
         final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
-        final Observation first = result.observe(value -> {}, task -> {
-            throw new AssertionError();
-        });
+        final Observation first = result.observe(value -> {}, FailingCallbacks.errorExecutor());
         final Observation second = result.observe(value -> {});
         final boolean completed = result.complete(DONE);
         assertThat(new Object[] {

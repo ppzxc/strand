@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,11 +32,6 @@ class AuthSpecTest {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered map parses specification sections on one test thread.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Map<String, String> sections() throws IOException {
         final Map<String, String> result = new LinkedHashMap<>();
         String current = null;

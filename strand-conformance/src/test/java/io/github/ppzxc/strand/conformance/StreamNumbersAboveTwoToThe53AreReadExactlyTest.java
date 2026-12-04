@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.conformance;
 
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -13,12 +12,6 @@ import org.junit.jupiter.api.TestFactory;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason =
-                "Each invalid-vector case keeps literal JSON fields and expected diagnostics independent from other cases.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class StreamNumbersAboveTwoToThe53AreReadExactlyTest {
 
     @Test

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.CloseReason;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
@@ -32,11 +31,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This slice crosses into netty.internal StrandChannel, TLS, and WebSocket wire types.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class EnginePipes extends EnginePart5 {
     EnginePipes(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
@@ -114,12 +108,6 @@ class EnginePipes extends EnginePart5 {
                 value = "CT_CONSTRUCTOR_THROW",
                 justification =
                         "Endpoint, TLS, and WebSocket setup throw IOException before this loop is published, and LoopA must extend this type.")
-        @PolicyException(
-                rule = "CT_CONSTRUCTOR_THROW",
-                reason =
-                        "Opening the endpoint throws IOException before the loop is published. LoopA extends this type, so it cannot be final.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         LoopCore() throws IOException {
             this.origin = connectionParams.nanoTime();
             this.coreEndpoint = openEndpoint();
@@ -273,11 +261,6 @@ class EnginePipes extends EnginePart5 {
             }
 
             @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-            @PolicyException(
-                    rule = "PMD.UncommentedEmptyMethodBody",
-                    reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             @Override
             public void release() {}
 
@@ -673,11 +656,6 @@ class EnginePipes extends EnginePart5 {
             }
 
             @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-            @PolicyException(
-                    rule = "PMD.UncommentedEmptyMethodBody",
-                    reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             @Override
             public void release() {}
         }

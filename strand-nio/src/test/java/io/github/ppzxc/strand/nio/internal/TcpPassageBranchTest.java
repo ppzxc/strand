@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.io.IOException;
 import java.util.List;
@@ -14,12 +13,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class TcpPassageBranchTest {
     @Test
     void writingAtOrPastTheEndOfAMessageWritesNothing()

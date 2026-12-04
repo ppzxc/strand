@@ -1,6 +1,7 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import net.ltgt.gradle.errorprone.errorprone
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import java.util.Properties
 
 plugins {
   `java-library`
@@ -86,6 +87,9 @@ tasks.test {
 
 spotless {
   java {
+    val config = providers.fileContents(rootProject.layout.projectDirectory.file("config/spotless/spotless.properties"))
+      .asText.map { text -> Properties().apply { load(text.reader()) } }.get()
+    check(config.getProperty("formatter") == "palantir") { "Unsupported Spotless formatter" }
     palantirJavaFormat(catalog.version("palantir-java-format"))
   }
 }

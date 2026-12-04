@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 import java.time.Duration;
@@ -11,16 +10,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.PublicMemberInNonPublicType"})
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "NIO facade code intentionally depends on its private internal implementation package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason = "Public fluent methods must be inherited from this package-private base by public builder types.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 abstract class CommonChannelSettings<B extends CommonChannelSettings<B>> {
     @Nullable

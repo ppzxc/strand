@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResultCompletion;
@@ -26,11 +25,6 @@ final class OutgoingEntry {
     boolean reserved;
 
     @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-    @PolicyException(
-            rule = "PMD.ArrayIsStoredDirectly",
-            reason = "Request and Extensions produce private copies before this entry takes ownership.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     OutgoingEntry(
             final EngineState engine,
             final ResultCompletion<RequestResult> result,

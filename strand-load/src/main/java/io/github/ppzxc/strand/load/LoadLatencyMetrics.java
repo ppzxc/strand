@@ -1,18 +1,11 @@
 package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import org.HdrHistogram.ConcurrentHistogram;
 import org.HdrHistogram.Histogram;
 import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.AtLeastOneConstructor")
-@PolicyException(
-        rule = "PMD.AtLeastOneConstructor",
-        reason =
-                "The compiler-provided package-private constructor is sufficient; an explicit empty constructor conflicts with PMD empty-constructor rules.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class LoadLatencyMetrics {
     static final long MAX_SEND_LAG_US = 5_000;

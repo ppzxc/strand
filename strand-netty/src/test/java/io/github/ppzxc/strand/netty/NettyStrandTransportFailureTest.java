@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
@@ -26,11 +25,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NettyStrandTransportFailureTest {
     private static final Logger LOGGER = Logger.getLogger(NettyStrandTransportFailureTest.class.getName());
     private @Nullable AppFixture fixture;
@@ -70,16 +64,15 @@ class NettyStrandTransportFailureTest {
                     client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()));
             final CompletableFuture<NettyStrandConnection> result = AppFixture.completionOf(connecting);
 
-            try {
-                result.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-                throw new AssertionError("연결이 성공했다");
-            } catch (ExecutionException e) {
-                softly.assertThat(e.getCause()).isInstanceOfSatisfying(PreparationFailedException.class, cause -> {
-                    final PreparationFailure failure = cause.failure();
-                    softly.assertThat(failure.stage()).isEqualTo(PreparationStage.HELLO);
-                    softly.assertThat(failure.cause()).isInstanceOf(IOException.class);
-                });
-            }
+            softly.assertThatThrownBy(() -> result.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
+                    .isInstanceOfSatisfying(
+                            ExecutionException.class,
+                            error -> softly.assertThat(error.getCause())
+                                    .isInstanceOfSatisfying(PreparationFailedException.class, cause -> {
+                                        final PreparationFailure failure = cause.failure();
+                                        softly.assertThat(failure.stage()).isEqualTo(PreparationStage.HELLO);
+                                        softly.assertThat(failure.cause()).isInstanceOf(IOException.class);
+                                    }));
         }
         final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() != 0 && System.nanoTime() < deadline) {

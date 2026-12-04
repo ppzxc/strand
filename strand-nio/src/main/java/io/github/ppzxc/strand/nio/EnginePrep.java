@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.core.internal.AuthDecision;
@@ -17,11 +16,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Preparation reads the TLS passage type from the internal transport package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 abstract class EnginePrep extends EngineState {
     EnginePrep(final NioStrandConnection facade, final ConnectionParams params) {
@@ -45,11 +39,6 @@ abstract class EnginePrep extends EngineState {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A ready-notification failure on a client attempt becomes a rejection.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final void notifyReady(final LoopEvents loop) {
         try {
             params.executeApplication(() -> params.notifyReady(facade));
@@ -62,11 +51,6 @@ abstract class EnginePrep extends EngineState {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A failure-notification failure is attached and the attempt is still rejected.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final void notifyFailed(final PreparationFailure failure) {
         try {
             params.executeApplication(() -> params.notifyFailed(failure));
@@ -77,11 +61,6 @@ abstract class EnginePrep extends EngineState {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Executor rejection must still release or register the prepared handler.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final void dispose(final PreparedHandler handler) {
         try {
             params.executeApplication(() -> {
@@ -103,11 +82,6 @@ abstract class EnginePrep extends EngineState {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Every authentication failure must be delivered on the connection loop.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final void runAuthentication(
             final long authenticationId,
             final Credentials credentials,
@@ -127,11 +101,6 @@ abstract class EnginePrep extends EngineState {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A handler-factory scheduling failure releases the factory task and fails preparation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final void startFactory(final LoopEvents loop) {
         if (!preparation.isPreparing()) {
             return;
@@ -160,11 +129,6 @@ abstract class EnginePrep extends EngineState {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Every factory failure must be delivered on the connection loop.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final void runFactory(final ConnectionHandlerFactory factory) {
         PreparedHandler prepared = null;
         Throwable failure = null;
@@ -281,11 +245,6 @@ abstract class EnginePrep extends EngineState {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason = "An authentication scheduling failure releases both reservations and rejects the attempt.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         final void onAuthenticationRequired(final Event event) {
             stage = PreparationStage.AUTHENTICATION;
             final CredentialVerifier verifier = Objects.requireNonNull(params.verifier());
@@ -400,11 +359,6 @@ abstract class EnginePrep extends EngineState {
 
         @Override
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "Authentication work releases its reservation before completion is queued.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         public void abandon() {}
     }
 

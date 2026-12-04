@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.ProgressSpace;
@@ -15,11 +14,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Opening a connection passes netty.internal budgets, progress space, and the serial executor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class ConnectionAssemblies {
     private ConnectionAssemblies() {
         super();

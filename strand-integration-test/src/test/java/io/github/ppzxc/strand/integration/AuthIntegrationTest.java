@@ -4,7 +4,6 @@ import static io.github.ppzxc.strand.integration.Fixtures.APPLICATION_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -21,11 +20,6 @@ import org.junit.jupiter.api.DisplayName;
 
 @NullMarked
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
-@PolicyException(
-        rule = "PMD.TestClassWithoutTestCases",
-        reason = "@TransportTest is a JUnit @ParameterizedTest composed annotation that PMD does not recognize.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class AuthIntegrationTest {
 
     private static final int HEADER_BYTES = 20;

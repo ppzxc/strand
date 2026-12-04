@@ -4,19 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 @NullMarked
 class TestRuntimeTest {
 
     @Test
+    @EnabledIfSystemProperty(named = "strand.expectedJavaVersion", matches = ".+")
     void runsOnTheRequestedRuntime() {
         final String expected = System.getProperty("strand.expectedJavaVersion");
-        if (expected == null) {
-            return;
-        }
         final String actual = System.getProperty("java.specification.version");
 
-        final String normalized = actual.startsWith("1.") ? actual.substring(2) : actual;
+        final String normalized = actual.replaceFirst("^1\\.", "");
         assertThat(normalized).isEqualTo(expected);
     }
 }

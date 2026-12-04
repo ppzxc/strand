@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.core.internal.Event;
@@ -21,11 +20,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test intentionally exercises NIO implementation types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class EngineConnectionEndFixture {
     static final byte[] BODY = new byte[20];

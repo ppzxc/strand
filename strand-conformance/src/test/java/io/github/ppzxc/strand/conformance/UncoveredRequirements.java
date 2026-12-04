@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.conformance;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,11 +26,6 @@ final class UncoveredRequirements {
     static final List<String> CATEGORIES = Collections.unmodifiableList(Arrays.asList(UNOBSERVABLE, UNSUPPORTED));
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "Requirement entries are parsed in order and then read from one immutable test fixture.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private final Map<String, String[]> entries = new LinkedHashMap<>();
 
     private final List<String> problemLines = new ArrayList<>();

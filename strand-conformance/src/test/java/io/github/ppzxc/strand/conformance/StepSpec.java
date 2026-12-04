@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.conformance;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointDriver;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -33,11 +32,6 @@ final class StepSpec {
 
     @CanIgnoreReturnValue
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "Registration stores the inbound direction on the kind it just created.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     StepSpec inbound(final StepKind.Inbound value) {
         kind.inboundKind = value;
         return this;
@@ -75,11 +69,6 @@ final class StepSpec {
 
     @CanIgnoreReturnValue
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "Registration stores the unsupported-part check on the kind it just created.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     StepSpec unsupportedParts(final Function<JsonObject, List<String>> value) {
         kind.unsupportedCheck = value;
         return this;

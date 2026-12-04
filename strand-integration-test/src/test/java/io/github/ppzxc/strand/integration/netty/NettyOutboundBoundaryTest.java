@@ -81,31 +81,9 @@ class NettyOutboundBoundaryTest {
                 final ByteBuf withdrawn = Unpooled.directBuffer(1).writeByte(42);
                 final ByteBuf sentinel = Unpooled.directBuffer(1).writeByte(99);
                 final int fillerSize = channel.eventLoop()
-                        .submit(() -> {
-                            final ByteBuffer bytes = ByteBuffer.allocate(65_536);
-                            int total = 0;
-                            for (int i = 0; i < 1024; i++) {
-                                bytes.clear();
-                                final int bytesWritten = channel.writeAttempt(bytes);
-                                if (bytesWritten == 0) {
-                                    channel.send(withdrawn)
-                                            .addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
-                                    if (channel.zeroWrites() == 0
-                                            || !channel.progress().isEmpty()) {
-                                        throw new IllegalStateException("target frame did not encounter a zero write");
-                                    }
-                                    channel.withdraw(withdrawn);
-                                    return total;
-                                }
-                                total += bytesWritten;
-                            }
-                            throw new IllegalStateException("socket did not saturate");
-                        })
+                        .submit(() -> saturateAndWithdraw(channel, withdrawn))
                         .sync()
                         .getNow();
-                if (fillerSize <= 0) {
-                    throw new AssertionError("Expected socket backpressure after a positive filler write");
-                }
                 final ChannelFuture sentinelWrite = channel.send(sentinel);
                 final byte[] actual = new byte[fillerSize];
                 new DataInputStream(peer.getInputStream()).readFully(actual);
@@ -203,9 +181,7 @@ class NettyOutboundBoundaryTest {
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
-                if (!peer.isConnected()) {
-                    throw new AssertionError("The accepted peer socket must be connected before writes begin");
-                }
+                SocketAssertions.requireConnected(peer);
                 final ByteBuf pending = Unpooled.directBuffer(1024 * 1024).writeZero(1024 * 1024);
                 final ChannelFuture pendingWrite = channel.send(pending);
                 final int zeroWrites =
@@ -247,9 +223,7 @@ class NettyOutboundBoundaryTest {
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
-                if (!peer.isConnected()) {
-                    throw new AssertionError("The accepted peer socket must be connected before writes begin");
-                }
+                SocketAssertions.requireConnected(peer);
                 channel.close().sync();
                 group.shutdownGracefully(0, 0, TimeUnit.SECONDS).sync();
                 final ByteBuf frame = Unpooled.directBuffer(1).writeByte(1);
@@ -264,5 +238,27 @@ class NettyOutboundBoundaryTest {
         } finally {
             group.shutdownGracefully(0, 0, TimeUnit.SECONDS).sync();
         }
+    }
+
+    private static int saturateAndWithdraw(final ProgressChannel channel, final ByteBuf withdrawn) throws IOException {
+        final ByteBuffer bytes = ByteBuffer.allocate(65_536);
+        int total = 0;
+        for (int i = 0; i < 1024; i++) {
+            bytes.clear();
+            final int bytesWritten = channel.writeAttempt(bytes);
+            if (bytesWritten == 0) {
+                channel.send(withdrawn).addListener(ChannelFutureListener.FIRE_EXCEPTION_ON_FAILURE);
+                if (channel.zeroWrites() == 0 || !channel.progress().isEmpty()) {
+                    throw new IllegalStateException("target frame did not encounter a zero write");
+                }
+                channel.withdraw(withdrawn);
+                if (total <= 0) {
+                    throw new AssertionError("Expected socket backpressure after a positive filler write");
+                }
+                return total;
+            }
+            total += bytesWritten;
+        }
+        throw new IllegalStateException("socket did not saturate");
     }
 }

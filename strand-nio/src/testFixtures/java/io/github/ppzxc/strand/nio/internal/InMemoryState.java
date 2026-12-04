@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -12,11 +11,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason = "In-memory passage test controls stay public on the passage through this package-private base.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class InMemoryState {
     static final long UNLIMITED = Long.MAX_VALUE;

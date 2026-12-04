@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
-import java.net.Socket;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -27,11 +26,7 @@ class NettyWebSocketMoreTest extends NettyWebSocketWork3 {
         try (ServerSocket fake = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             final Thread server = new Thread(
                     () -> {
-                        try (Socket socket = fake.accept()) {
-                            seen.set(readHeaders(socket));
-                        } catch (IOException failure) {
-                            seen.set("I/O failure: " + failure);
-                        }
+                        captureUpgradeRequest(fake, seen);
                     },
                     "fake-ws-server");
             server.setDaemon(true);

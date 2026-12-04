@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.netty.internal;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -154,12 +153,6 @@ class TlsPipeTest extends TlsPipeWork4 {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "This test inspects the JSSE SSLEngine session protocol to distinguish TLS 1.3 post-handshake messages.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void aPostHandshakeMessageOnTls13IsNotRenegotiation()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.internal.StrandServerChannel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -20,11 +19,6 @@ import org.jspecify.annotations.Nullable;
 /// Accepts connections on a bound Netty server socket.
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "The listener adapts the netty.internal server channel for the public bind API.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public final class Listener {
     private final StrandServerChannel channel;
     private final EventLoop loop;
@@ -60,12 +54,6 @@ public final class Listener {
 
     /// Closes the listening socket.
     @SuppressWarnings("FutureReturnValueIgnored")
-    @PolicyException(
-            rule = "FutureReturnValueIgnored",
-            reason =
-                    "The channel close callback settles the public closed and terminated views; close() only initiates release.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void close() {
         if (channel.isRegistered()) {
             channel.close();
@@ -105,18 +93,6 @@ public final class Listener {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason =
-                    "A rejected release poll means the event loop is shutting down; the listener settles immediately afterward.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.EmptyCatchBlock",
-            reason =
-                    "A rejected release poll means the event loop is shutting down; the listener settles immediately afterward.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void settleWhenReleased(final EventLoop loop) {
         if (channel.socketHeld() && !loop.isShuttingDown()) {
             try {

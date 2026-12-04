@@ -21,23 +21,25 @@ val checkJavaComments = tasks.register<CheckJavaComments>("checkJavaComments") {
   projectRoot.set(layout.projectDirectory)
 }
 
-val checkPolicyExceptions = tasks.register<CheckPolicyExceptions>("checkPolicyExceptions") {
+val verifyPolicyRegistry = tasks.register<VerifyPolicyRegistry>("verifyPolicyRegistry") {
   group = "verification"
-  description = "Fails when new Java suppressions lack same-declaration policy exceptions."
-  sourceFiles.from(repositoryJavaSources)
-  productionClassFiles.from(project.rootProject.layout.projectDirectory.dir("build-logic/build/classes/java/main"))
-  val policyTask = this
-  project.rootProject.subprojects.forEach { module ->
-    module.plugins.withId("java") {
-      val main = module.extensions.getByType<org.gradle.api.tasks.SourceSetContainer>().named("main")
-      policyTask.productionClassFiles.from(main.map { it.output.classesDirs })
-      policyTask.dependsOn(module.tasks.named("classes"))
-    }
-  }
-  baseline.set(layout.projectDirectory.file("docs/quality/pmd-suppression-baseline.txt"))
-  policyRuleSet.set(layout.projectDirectory.file("config/pmd/policy-exception-ruleset.xml"))
-  handlerLoggingRuleSet.set(layout.projectDirectory.file("config/pmd/handler-logging-ruleset.xml"))
+  description = "Checks analyzer suppressions against the policy exception registry."
+  registry.set(layout.projectDirectory.file("config/policy/policy-exceptions.xml"))
+  spotbugsFilter.set(layout.projectDirectory.file("config/spotbugs/exclude-filter.xml"))
+  javaSources.from(repositoryJavaSources)
+  pmdRuleSets.from(fileTree("config/pmd") { include("*.xml") })
+  kotlinSources.from(fileTree(rootDir) {
+    include("**/*.kt", "**/*.kts")
+    exclude("**/build/**", "**/.gradle/**", ".git/**", "**/generated/**")
+  })
   projectRoot.set(layout.projectDirectory)
+  today.set(providers.of(UtcPolicyDate::class.java) {})
+}
+
+val checkPolicyExceptions = tasks.register("checkPolicyExceptions") {
+  group = "verification"
+  description = "Checks analyzer suppressions against the policy exception registry."
+  dependsOn(verifyPolicyRegistry)
 }
 
 tasks.named("check") {

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import java.util.concurrent.locks.ReentrantLock;
@@ -8,11 +7,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Preparation byte reservations are held in netty.internal connection budgets.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class PreparationBytes {
     private final ReentrantLock lock = new ReentrantLock();
     private final ConnectionBudgets budgets;

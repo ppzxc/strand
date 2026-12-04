@@ -6,29 +6,19 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason =
-                "Repeated zero-valued hex fields stay literal so each frame fixture remains an independent byte oracle.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class FrameKindTest {
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The test sample map is populated once during class initialization and read afterward.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static final Map<String, String[]> SAMPLES = new LinkedHashMap<>();
 
     static {
@@ -70,10 +60,10 @@ class FrameKindTest {
 
     @Test
     void renderingTheExpectedJsonEqualsRenderingItsEncodedBytes() {
-        for (final Map.Entry<String, String[]> kind : SAMPLES.entrySet()) {
-            if (Objects.equals(kind.getKey(), "WEBSOCKET_CLOSE")) {
-                continue;
-            }
+        final List<Map.Entry<String, String[]>> frames = SAMPLES.entrySet().stream()
+                .filter(kind -> !Objects.equals(kind.getKey(), "WEBSOCKET_CLOSE"))
+                .collect(Collectors.toList());
+        for (final Map.Entry<String, String[]> kind : frames) {
             for (final String sample : kind.getValue()) {
                 final JsonObject frame = json(sample);
                 assertThat(FrameDescribe.comparable(

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
@@ -22,11 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "NIO TLS rigs load certificates through TlsTestSupport from nio.internal.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class NioRig extends AppRig {
     private final NioSecurity serverSecurity;
     private final NioSecurity clientSecurity;
@@ -53,12 +47,6 @@ final class NioRig extends AppRig {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "This test adapter reads its setup value object to configure NIO; no product object boundary is crossed.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Override
     AppTypes.Server server(final ServerSetup setup) {
         final NioStrandServer.Builder builder = NioStrandServer.builder()
@@ -112,12 +100,6 @@ final class NioRig extends AppRig {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "This test adapter reads its setup value object to configure NIO; no product object boundary is crossed.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Override
     AppTypes.Client client(final ClientSetup setup) {
         final NioStrandClient.Builder clientBuilder = NioStrandClient.builder()

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -27,11 +26,6 @@ final class TcpLoopback implements AutoCloseable {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "The loopback fixture must read the ephemeral port assigned by ServerSocketChannel after bind.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static TcpLoopback open(final int bufferBytes) throws IOException {
         try (ServerSocketChannel server = ServerSocketChannel.open()) {
             if (bufferBytes > 0) {

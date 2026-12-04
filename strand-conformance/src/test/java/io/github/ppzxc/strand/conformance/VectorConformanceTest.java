@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,12 +23,6 @@ import org.junit.jupiter.api.TestReporter;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason =
-                "This test exercises JUnit DynamicTest, filesystem Path, and AssertJ APIs directly; no product object boundary is crossed.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class VectorConformanceTest {
 
     static void writeFile(final Path dir, final String name, final String... ids) throws IOException {
@@ -69,20 +62,13 @@ class VectorConformanceTest {
                         ConformanceReport.CORE_PATH,
                         ConformanceReport.NIO_PATH,
                         ConformanceReport.NETTY_PATH);
-        Stream<DynamicTest> result = Stream.empty();
-        if (Objects.equals(executionPath(), "integrated")) {
-            result = VectorSuite.dynamicTests(VectorSuite.defaultDirectory());
-        }
-        return result;
+        return Stream.of(executionPath())
+                .filter(ConformanceReport.INTEGRATED_PATH::equals)
+                .flatMap(path -> VectorSuite.dynamicTests(VectorSuite.defaultDirectory()));
     }
 
     @Test
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered report map is local to one conformance test execution.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void integratedExecutionPathReportHasNoFailuresOrUnsupportedVectors(final TestReporter reporter) {
         Assumptions.assumeTrue(Objects.equals(executionPath(), "integrated"));
         final List<VectorOutcome> coreOutcomes = new ArrayList<>();
@@ -109,9 +95,7 @@ class VectorConformanceTest {
         reporter.publishEntry(ConformanceReport.CORE_PATH, coreReport.summary());
         reporter.publishEntry(ConformanceReport.NIO_PATH, nioReport.summary());
         reporter.publishEntry(ConformanceReport.NETTY_PATH, nettyReport.summary());
-        reporter.publishEntry(
-                ConformanceReport.INTEGRATED_PATH,
-                (integrated.passes() ? "전체 적합성 통과: " : "전체 적합성 실패: ") + integrated.summary());
+        reporter.publishEntry(ConformanceReport.INTEGRATED_PATH, "전체 적합성 결과: " + integrated.summary());
 
         final int vectorCount = VectorSuite.jsonFiles(VectorSuite.defaultDirectory()).stream()
                 .mapToInt(file -> VectorLoader.load(file).size())
@@ -138,24 +122,23 @@ class VectorConformanceTest {
     @Test
     void nettyPathPassesEveryWebSocketVectorAndReportsTheRestUnsupported() {
         assertSoftly(softly -> {
-            int webSocketVectors = 0;
+            final List<Boolean> webSocketVectors = new ArrayList<>();
             for (final Path file : VectorSuite.jsonFiles(VectorSuite.defaultDirectory())) {
                 for (final ConformanceVector vector : VectorLoader.load(file)) {
                     final VectorOutcome outcome =
                             ExecutionPaths.NETTY.evaluate(vector, VectorSuite.fileKey(file) + "/" + vector.id());
                     final boolean webSocket = vector.setup().has("transport")
                             && Objects.equals(vector.setup().get("transport").getAsString(), VectorSchema.WEBSOCKET);
-                    if (webSocket) {
-                        webSocketVectors++;
-                        softly.assertThat(outcome.status())
-                                .as("%s: %s", outcome.vectorId(), outcome.details())
-                                .isEqualTo(VectorOutcome.Status.PASS);
-                    } else {
-                        softly.assertThat(outcome.status()).isEqualTo(VectorOutcome.Status.UNSUPPORTED);
-                    }
+                    webSocketVectors.add(webSocket);
+                    softly.assertThat(outcome.status() == VectorOutcome.Status.PASS)
+                            .as("%s: %s", outcome.vectorId(), outcome.details())
+                            .isEqualTo(webSocket);
+                    softly.assertThat(webSocket || outcome.status() == VectorOutcome.Status.UNSUPPORTED)
+                            .as("%s: %s", outcome.vectorId(), outcome.details())
+                            .isTrue();
                 }
             }
-            softly.assertThat(webSocketVectors).isPositive();
+            softly.assertThat(webSocketVectors).contains(true);
         });
     }
 
@@ -164,11 +147,11 @@ class VectorConformanceTest {
         assertSoftly(softly -> {
             int closeVectors = 0;
             for (final Path file : VectorSuite.jsonFiles(VectorSuite.defaultDirectory())) {
-                for (final ConformanceVector vector : VectorLoader.load(file)) {
-                    if (!vector.steps().toString().contains("WEBSOCKET_CLOSE")) {
-                        continue;
-                    }
-                    closeVectors++;
+                final List<ConformanceVector> vectors = VectorLoader.load(file).stream()
+                        .filter(vector -> vector.steps().toString().contains("WEBSOCKET_CLOSE"))
+                        .collect(Collectors.toList());
+                closeVectors += vectors.size();
+                for (final ConformanceVector vector : vectors) {
                     final String vectorId = VectorSuite.fileKey(file) + "/" + vector.id();
                     softly.assertThat(ExecutionPaths.CORE
                                     .evaluate(vector, vectorId)

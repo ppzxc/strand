@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
@@ -29,12 +28,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("PMD.CloseResource")
-@PolicyException(
-        rule = "PMD.CloseResource",
-        reason =
-                "PMD does not follow fixtures and listeners registered through the cleanup list and closed by @AfterEach.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class NioConnectAttemptTest extends NioConnectAttemptFixture {
 
@@ -183,11 +176,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
                 final NioStrandClient client = fixture.clientBuilder()
                         .preparationDeadline(Duration.ofMillis(300))
                         .resolver(host -> {
-                            try {
-                                hold.await();
-                            } catch (InterruptedException e) {
-                                throw new AssertionError(e);
-                            }
+                            AppFixtureSupport.awaitRelease(hold);
                             return new InetAddress[] {InetAddress.getLoopbackAddress()};
                         })
                         .build();
@@ -222,11 +211,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
             final NioStrandClient client = fixture.clientBuilder()
                     .resolver(host -> {
                         entered.countDown();
-                        try {
-                            hold.await();
-                        } catch (InterruptedException e) {
-                            throw new AssertionError(e);
-                        }
+                        AppFixtureSupport.awaitRelease(hold);
                         return new InetAddress[] {InetAddress.getLoopbackAddress()};
                     })
                     .build();
@@ -476,13 +461,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
             final NioStrandServer app = accepting(server)
                     .handlerFactory(connection -> {
                         server.execution().execute(() -> {
-                            try {
-                                while (!stop.await(1, TimeUnit.MILLISECONDS)) {
-                                    connection.request(peerRequest);
-                                }
-                            } catch (InterruptedException e) {
-                                throw new AssertionError(e);
-                            }
+                            AppFixtureSupport.repeatUntilStopped(stop, () -> connection.request(peerRequest));
                         });
                         return PreparedHandler.of(request -> {});
                     })
@@ -539,9 +518,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
             final AppFixture fixture = track(AppFixtureFactory.plain());
             final IllegalStateException boom = new IllegalStateException("resolver bug");
             final NioStrandClient client = fixture.clientBuilder()
-                    .resolver(host -> {
-                        throw boom;
-                    })
+                    .resolver(host -> FailingCallbacks.failWith(boom))
                     .build();
 
             final PreparationFailure failure = failureOf(

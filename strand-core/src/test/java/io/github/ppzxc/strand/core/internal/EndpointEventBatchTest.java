@@ -30,12 +30,10 @@ class EndpointEventBatchTest {
 
         softly.assertThat(server.drainEvents(0)).isEmpty();
         final List<Long> drainedStreamIds = new ArrayList<>();
-        while (true) {
-            final List<Event> batch = server.drainEvents(4);
-            if (batch.isEmpty()) {
-                break;
-            }
+        List<Event> batch = server.drainEvents(4);
+        while (!batch.isEmpty()) {
             batch.stream().map(Event::streamId).forEach(drainedStreamIds::add);
+            batch = server.drainEvents(4);
         }
 
         softly.assertThat(drainedStreamIds)

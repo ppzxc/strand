@@ -5,6 +5,7 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
@@ -119,8 +120,9 @@ class StreamIdZeroListAndFlagsTableIncludeAuthTest {
         final String format = AuthSpecTest.read(AuthSpecTest.FORMAT);
         final Matcher row = Pattern.compile("^\\| `ack_timeout_ms` \\|.*$", Pattern.MULTILINE)
                 .matcher(format);
-        final boolean hasAckTimeoutRow = row.find();
-        final String ackTimeoutRow = hasAckTimeoutRow ? row.group() : "";
+        final String ackTimeoutRow =
+                Optional.of(row).filter(Matcher::find).map(Matcher::group).orElse("");
+        final boolean hasAckTimeoutRow = !ackTimeoutRow.isEmpty();
         assertSoftly(softly -> {
             softly.assertThat(format)
                     .contains("| `auth` |")

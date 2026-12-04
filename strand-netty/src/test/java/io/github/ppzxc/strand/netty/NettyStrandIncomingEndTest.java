@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Request;
@@ -10,7 +11,6 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
 import java.io.IOException;
-import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -18,6 +18,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -36,13 +37,14 @@ class NettyStrandIncomingEndTest extends NettyStrandIncomingEndWork2 {
         assertThat(request.ended()).isNotInstanceOf(ResultCompletion.class);
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0}")
     @MethodSource("transports")
-    void aPeerCancelEndsTheReceivedRequestAsPeerResetAndReturnsItsReservations(final String transport)
+    void aPeerCancelEndsTheReceivedRequestAsPeerResetAndReturnsItsReservations(
+            final String transport, final Supplier<AppFixture> createFixture)
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        fixture = Objects.equals(transport, "tls") ? AppFixture.tls() : AppFixture.plain();
+        fixture = createFixture.get();
         final CompletableFuture<IncomingRequest> received = new CompletableFuture<>();
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -161,13 +163,9 @@ class NettyStrandIncomingEndTest extends NettyStrandIncomingEndWork2 {
         final AtomicInteger started = new AtomicInteger();
         startServerWithRawClient(request -> {
             received.add(request);
-            if (started.incrementAndGet() != FIRST_COUNT) {
-                throw new AssertionError("handler started more than once");
-            }
+            requireFirstHandler(started);
             firstStarted.countDown();
-            if (!release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)) {
-                throw new AssertionError("handler was not released in time");
-            }
+            assertTrue(release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS), "handler was not released in time");
         });
         final long[] second = new long[1];
         peer.run(endpoint -> {

@@ -128,6 +128,12 @@ abstract class ConnectionPhasePart0 {
         return reach(ConnectionPhase.client(), target);
     }
 
+    static ConnectionPhase[] subjectsFor(final Phase phase) {
+        return phase == Phase.PREFACE
+                ? new ConnectionPhase[] {server(phase)}
+                : new ConnectionPhase[] {server(phase), client(phase)};
+    }
+
     static Stream<Arguments> transitions() {
         return Stream.of(
                 Arguments.of(Phase.PREFACE, Event.PREFACE, Phase.FIRST_FRAME),
@@ -144,13 +150,13 @@ abstract class ConnectionPhasePart0 {
     static Stream<Arguments> admissions() {
         final Admission allowed = Admission.ALLOW;
         final Admission connectionError = Admission.CONNECTION_ERROR;
+        final Admission[] rejectedAuth = {connectionError, connectionError, connectionError, connectionError};
         return Stream.of(
                 Arguments.of(
                         Phase.PEER_HELLO,
                         allowed,
                         connectionError,
-                        connectionError,
-                        connectionError,
+                        rejectedAuth,
                         connectionError,
                         connectionError,
                         connectionError),
@@ -158,8 +164,7 @@ abstract class ConnectionPhasePart0 {
                         Phase.OWN_HELLO_ACK,
                         connectionError,
                         allowed,
-                        connectionError,
-                        connectionError,
+                        rejectedAuth,
                         connectionError,
                         connectionError,
                         connectionError),
@@ -167,20 +172,11 @@ abstract class ConnectionPhasePart0 {
                         Phase.AUTH,
                         connectionError,
                         connectionError,
-                        null,
-                        null,
+                        new Admission[] {allowed, connectionError, connectionError, allowed},
                         connectionError,
                         connectionError,
                         connectionError),
-                Arguments.of(
-                        Phase.OPEN,
-                        connectionError,
-                        connectionError,
-                        connectionError,
-                        connectionError,
-                        allowed,
-                        allowed,
-                        allowed));
+                Arguments.of(Phase.OPEN, connectionError, connectionError, rejectedAuth, allowed, allowed, allowed));
     }
 
     abstract boolean isConnectionPhasePart0();

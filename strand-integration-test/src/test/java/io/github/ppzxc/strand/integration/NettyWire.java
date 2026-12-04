@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.AuthenticationResult;
@@ -24,11 +23,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Netty wiring reuses ControlledPassage and NioTestSupport limits from nio.internal.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class NettyWire implements TransportWire {
 
     private static final EventLoopGroup GROUP =

@@ -3,8 +3,8 @@
 **작성자 강제 정책 (Author-Enforced Engineering Policy)**
 
 > 문서 ID: JAVA-AI-QUALITY-SPEC  
-> 버전: 1.3.3  
-> 작성 기준일: 2026-11-25  
+> 버전: 1.3.4<br>
+> 작성 기준일: 2026-12-03<br>
 > 상태: 작성자가 정의한 강제 품질 정책 (Authoritative Policy; 프로젝트 적합성 평가 후 적용)  
 > 대상: Java 애플리케이션/라이브러리, Gradle 또는 Maven 프로젝트, AI 코드 생성·수정 에이전트 및 CI 파이프라인
 
@@ -12,6 +12,7 @@
 
 | 버전 | 일자 | 주요 변경 |
 |---|---|---|
+| 1.3.4 | 2026-12-03 | 검사 억제 승인과 드리프트 검증을 XML 레지스트리로 이관. |
 | 1.3.3 | 2026-11-25 | 검사 억제 표기 계약(9.4, `@PolicyException`) 신설 및 주석 기반 억제 금지. STYLE-011 PMD 7 API 정정·허용 목록 확정·테스트 코드 포함. 수준 정정(OBJ-004, STYLE-005, SPR-001, MB-001, Fast Gate). 무ID 정책에 TST/AGT/TOOL ID 부여. NUL·DET·LOG 규칙군, SEC-015/016, STYLE-013/014, MB-006, TOOL-006~008 신설. CON-010 이동. SpotBugs 참조를 PMD/Error Prone 내장 검사로 대체 |
 
 ## 0. 목적과 사용 지침
@@ -163,7 +164,7 @@ AI 에이전트는 이 SPEC을 전달받았을 때 다음 순서를 반드시 �
 | STYLE-002 | PROFILE-SHOULD | 네이밍·들여쓰기·괄호·Import 정렬 통일 | Spotless (포맷·Import 정렬), PMD 내장 `codestyle` 네이밍 규칙 | Google 스타일 |
 | STYLE-003 | PROFILE-SHOULD | 공개 API와 비직관적 설계 근거에 Javadoc 정책 정의 | PMD `CommentRequired` (공개 API 범위로 구성) | Google 스타일 |
 | STYLE-004 | - | *(삭제됨 — `STYLE-011` 일반 주석 금지 정책으로 통합)* | - | - |
-| STYLE-005 | MUST | 검사 억제는 9.4 계약(`@SuppressWarnings` + `@PolicyException` 짝)으로만 허용한다. `// NOPMD`, `//noinspection`(IntelliJ 전용, CI 무효) 등 주석 기반 억제와 빌드 설정을 통한 규칙 비활성화·심각도 하향을 금지한다 | PMD 커스텀(짝 검사), ArchUnit(만료 검사), 빌드 설정 변경 리뷰 | **작성자 강제 정책** |
+| STYLE-005 | MUST | 검사 억제는 9.4의 XML 레지스트리 계약에 따라 승인한다. `// NOPMD`, `//noinspection`(IntelliJ 전용, CI 무효) 등 주석 기반 억제와 빌드 설정을 통한 규칙 비활성화·심각도 하향을 금지한다 | 레지스트리 대조·만료 검사, 빌드 설정 변경 리뷰 | **작성자 강제 정책** |
 | STYLE-006 | SHOULD | 정당한 이유 없이 `@Disabled`로 회귀 테스트를 제외하지 않는다 | PMD/테스트 검사 | 품질 정책 |
 | STYLE-007 | SHOULD | 과도한 조건 중첩·복잡한 메서드·무의미한 Catch/재던지기를 개선한다 | PMD Design | PMD |
 | STYLE-008 | SHOULD | 컴파일 경고를 숨기는 Raw Type·검사되지 않은 캐스트를 줄인다 | `javac -Xlint`, Error Prone | Java 컴파일러 |
@@ -322,11 +323,11 @@ AGENTS.md는 **자동화할 수 없는 맥락과 도구 사용법을 전달**하
 |---|---|---|---|
 | Java compiler + `-Xlint` | 타입/컴파일 경고 | CI 빌드 실패 | 모든 경고를 일괄 에러로 바꾸기 전 기존 부채 조사 |
 | Gradle/Maven 모듈 경계 | 물리적 의존성 제약 | 허용 의존 목록 | 빌드 파일 변경으로 우회 가능하므로 리뷰 필요 |
-| ArchUnit | 패키지·클래스·계층·순환 의존성, 프로젝트 규칙 기반 DTO `record`·생성자 주입·`@PolicyException` 만료 검증 | 아키텍처 및 구조 테스트 | 업무 의미 판별 한계, `SOURCE` 보존 어노테이션(Lombok, `@SuppressWarnings`) 검출 불가 |
+| ArchUnit | 패키지·클래스·계층·순환 의존성, 프로젝트 규칙 기반 DTO `record`·생성자 주입 | 아키텍처 및 구조 테스트 | 업무 의미 판별 한계, `SOURCE` 보존 어노테이션(Lombok, `@SuppressWarnings`) 검출 불가 |
 | Error Prone | Java AST/타입 기반 오류 | 공식 검사 우선 | Java/JDK·플러그인 호환성 확인 |
 | NullAway + JSpecify | Nullness 계약 | 선택적 도입 후 점진 확대 | 적용 패키지와 Annotation 일관성 중요 |
 | PMD 7 | AST/디자인/커스텀 XPath 규칙 | 프로젝트 특화 정책 | XPath로 주석 검사 불가(STYLE-011은 Java 규칙으로 구현), 의미론적 보장 불가 |
-| PMD Custom Rule | 주석 정책(`getComments()` 순회), 억제 짝 검사, Lombok·Nullness import, 로깅 형식, record 복사 등 사용자 정책 | 필요한 규칙만 구현 | 포맷·Import 정렬은 Spotless에 맡김 |
+| PMD Custom Rule | 주석 정책(`getComments()` 순회), Lombok·Nullness import, 로깅 형식, record 복사 등 사용자 정책 | 필요한 규칙만 구현 | 포맷·Import 정렬은 Spotless에 맡김 |
 | Spotless | 포맷·Import 정리 | `spotlessCheck`로 CI 검사, `spotlessApply`는 명시적 수정 단계에서만 | 의미적 Lint로 오인하지 않음 |
 | Secret Scanner | 하드코딩된 비밀정보 | 필수 보안 게이트 | 오탐·기밀 로그 노출 방지 |
 | SCA | 의존성 취약점 | 필수 보안 게이트(SEC-015) | 전이 의존성 포함, 예외는 만료 기한 필수 |
@@ -398,23 +399,13 @@ owner: "규칙 관리 책임 팀"
 
 ### 9.4 검사 억제(Suppression) 표기 계약
 
-억제는 다음 두 요소의 짝으로만 허용한다(STYLE-005).
+검사 억제의 승인 기록은 `config/policy/policy-exceptions.xml`에 둔다. 소스의 `@SuppressWarnings`, `@SuppressFBWarnings`, Kotlin `@Suppress`, SpotBugs 필터와 PMD `violationSuppressXPath`를 레지스트리와 대조한다.
 
-1. 도구가 기본 인식하는 `@SuppressWarnings`: PMD는 `"PMD.<RuleName>"`, Error Prone은 체크명, javac는 lint 키.
-2. 같은 선언에 부착한 프로젝트 어노테이션 `@PolicyException`.
-
-| 속성 | 의미 |
-|---|---|
-| `rule` | 억제 대상 규칙(SPEC ID 또는 도구 체크명). `@SuppressWarnings`의 각 값과 1:1 대응 |
-| `reason` | 결함이 아닌 이유 또는 수용한 위험 |
-| `approvedBy` | 승인 주체 |
-| `reviewBy` | 재검토 기한(ISO-8601 날짜) |
-
-- **정의**: `@Retention(CLASS)`, `@Target({TYPE, METHOD, CONSTRUCTOR, FIELD})`. 복수 규칙은 `@Repeatable` 컨테이너로 표현한다. 지역 변수 어노테이션은 클래스 파일에 남지 않으므로 지역 변수 단위 억제는 허용하지 않고 둘러싼 메서드로 올린다.
-- **짝 검사**: `@SuppressWarnings`는 `SOURCE` 보존이므로 PMD 커스텀 규칙으로 각 값에 대응하는 `@PolicyException` 존재를 검사한다.
-- **만료 검사**: ArchUnit 테스트가 `reviewBy`가 지난 `@PolicyException`을 실패로 처리한다. 기한 연장은 재승인으로만 한다.
-- **레거시 위반**: 억제 어노테이션을 대량 부착하지 않고 ArchUnit `FreezingArchRule`과 changed-code 게이트(9.3)로 관리한다.
-- **어노테이션 불가 대상**: 빌드·CI 설정 등은 PR에 동일 4요소를 기록한다.
+- 소스 억제는 저장소 상대 경로, 선언 시그니처, 도구 규칙을 키로 기록한다. SpotBugs 필터와 PMD XPath는 설정 파일의 정확한 대상과 규칙으로 기록한다.
+- `@SuppressFBWarnings` 항목은 매칭 방식과 도구에 전달하는 `justification`도 기록하고 소스와 대조한다.
+- 각 기록은 사유, 승인자 `approvedBy`, ISO-8601 날짜 `reviewBy`를 포함한다. 기한은 해당 날짜의 23:59:59 UTC까지 유효하며 오늘로부터 1년을 넘지 않는다. 기한 연장은 재승인한다.
+- `checkPolicyExceptions`는 미등록 억제, 고아 기록, 중복, 빈 사유·승인자, 만료 또는 유효하지 않은 기한, 포괄 PMD 억제 및 해석할 수 없는 입력을 실패로 처리한다. 날짜가 바뀌면 검사를 다시 실행한다.
+- 소스셋 전체에 대한 PMD 규칙 예외는 허용하지 않는다. 빌드·CI 설정의 검사 비활성화와 심각도 변경은 STYLE-005에 따른다.
 
 ## 10. CI Gate SPEC
 
@@ -527,7 +518,7 @@ SCA는 PR 외에 정기 실행으로 신규 공개 취약점을 추적한다. �
 
 ### 12.1 작성자 강제 정책과 외부 표준의 구분
 
-- `DTO record 적용(프로젝트 패키지·네이밍 규칙에 따른 유연 적용 및 강제 방법론 적용)`, `Lombok 금지`, `일반 구현 주석 금지`, `주석 기반 억제 금지 및 @PolicyException 짝 억제`, `record 방어적 복사·배열 컴포넌트 금지`, `JSpecify 단일화`, `시스템 시계 직접 호출 금지`, `SLF4J 파라미터화 로깅`은 **업계 보편 의무가 아니지만 본 SPEC 작성자가 의도적으로 강제하는 더 엄격한 정책**이다. 명시된 범위와 예외에 따라 검사·차단한다. `Setter 전면 금지`, `모든 catch(Exception) 금지`, `모든 Thread.sleep 금지`는 이 문서가 일괄 강제하지 않는 규칙이므로 개별 적용 조건을 따른다.
+- `DTO record 적용(프로젝트 패키지·네이밍 규칙에 따른 유연 적용 및 강제 방법론 적용)`, `Lombok 금지`, `일반 구현 주석 금지`, `주석 기반 억제 금지 및 XML 레지스트리 승인`, `record 방어적 복사·배열 컴포넌트 금지`, `JSpecify 단일화`, `시스템 시계 직접 호출 금지`, `SLF4J 파라미터화 로깅`은 **업계 보편 의무가 아니지만 본 SPEC 작성자가 의도적으로 강제하는 더 엄격한 정책**이다. 명시된 범위와 예외에 따라 검사·차단한다. `Setter 전면 금지`, `모든 catch(Exception) 금지`, `모든 Thread.sleep 금지`는 이 문서가 일괄 강제하지 않는 규칙이므로 개별 적용 조건을 따른다.
 - `Domain은 프레임워크 독립`, `Application은 Adapter에 의존 금지`는 **해당 아키텍처를 채택했다면 작성자가 강제하는 규칙**이다.
 - Spring Constructor Injection은 일반적 권고이자 불변성·순환참조 방지·테스트 용이성을 위한 핵심 설계 기준이지만, 선택적 의존성이나 재설정이 필요한 제한적 경우의 모든 Setter Injection이 오류인 것은 아니다.
 - Java 24(JEP 491) 이후 가상 스레드의 `synchronized` 고정(Pinning) 문제가 해소되었으므로 규칙 설계자는 `synchronized` 일괄 금지 규칙을 만들지 않는다(구 CON-010).
@@ -552,7 +543,7 @@ SCA는 PR 외에 정기 실행으로 신규 공개 취약점을 추적한다. �
 - [ ] 실제 작동하는 컴파일/정적 분석/테스트 CI 게이트가 존재한다.
 - [ ] 새로운 커스텀 규칙에 정상·위반·예외 테스트가 있다.
 - [ ] MUST 규칙에 매핑된 검사가 ERROR 심각도로 빌드를 실패시킴을 위반 샘플로 확인했다.
-- [ ] 모든 검사 억제가 `@SuppressWarnings` + `@PolicyException` 짝이며 만료된 예외가 없다.
+- [ ] 모든 검사 억제에 대응하는 XML 레지스트리 항목이 있으며 만료된 예외가 없다.
 - [ ] 외부 자료에 근거한 일반 권고와 작성자의 추가 강제 정책을 구분했으며, 적용 대상에는 작성자의 강제 요구사항이 작동한다.
 - [ ] 실행 검증의 커밋별 증거를 확인할 수 있다.
 - [ ] 실패 원인 분석과 재발 방지 루프가 CI·PR에서 실제 동작한다.

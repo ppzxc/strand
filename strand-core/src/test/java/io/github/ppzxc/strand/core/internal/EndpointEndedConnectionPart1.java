@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -13,11 +12,6 @@ import org.jspecify.annotations.NullMarked;
 abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0 {
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The ordered endpoint map is a local fixture for one lifecycle assertion.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Map<String, Endpoint> endedClients() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>();
         final Endpoint beforeHello = Endpoint.client(EndpointConfig.defaults());
@@ -44,11 +38,6 @@ abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The ordered endpoint map is a local fixture for one lifecycle assertion.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Map<String, Endpoint> endedServers() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>();
         final EndpointConfig timed =
@@ -76,11 +65,6 @@ abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The ordered endpoint map is a local fixture for one lifecycle assertion.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Map<String, Endpoint> endedEndpoints() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>(endedClients());
         ended.putAll(endedServers());

@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.AuthDecision;
 import io.github.ppzxc.strand.core.internal.CollectionSpace;
 import io.github.ppzxc.strand.core.internal.Endpoint;
@@ -25,11 +24,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason = "This test interpreter reads its own authentication case values to configure a vector run.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class VectorRunner {
 
     private final boolean client;
@@ -196,11 +190,6 @@ final class VectorRunner {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Vector evaluation converts every assertion or runtime failure into a failed outcome.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static VectorOutcome evaluate(final ConformanceVector vector, final String vectorId, final Medium medium) {
         final List<String> unsupported = VectorPreflight.unsupportedFeatures(vector, medium);
         VectorOutcome outcome;
@@ -218,11 +207,6 @@ final class VectorRunner {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "Request tickets are local to one sequential conformance vector run.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void runSupported(final ConformanceVector vector, final Medium medium) {
         final JsonObject setup = vector.setup();
 

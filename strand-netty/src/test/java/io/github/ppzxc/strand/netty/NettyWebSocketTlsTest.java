@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.netty;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
@@ -23,11 +22,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
     @Test
     void tlsWebSocketServerAndClientExchangeRequestsWithoutAlpn()
@@ -53,12 +47,6 @@ class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "This test configures JSSE SSLContext and SSLParameters directly to verify WebSocket ALPN behavior.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void aTlsWebSocketServerDoesNotNegotiateAlpnWithAClientThatOffersIt()
             throws InterruptedException, ExecutionException, TimeoutException, IOException,

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
@@ -56,17 +55,6 @@ abstract class WebSocketIo implements MessageWire {
 
     @Override
     @SuppressWarnings({"FutureReturnValueIgnored", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "FutureReturnValueIgnored",
-            reason =
-                    "The client handshaker's future is completed through inbound handshake events handled by this wire.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Every failure while building the opening handshake becomes a wire upgrade failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void start() throws IOException {
         final WebSocketClientHandshaker handshaker = clientHandshaker;
         if (handshaker == null) {
@@ -90,11 +78,6 @@ abstract class WebSocketIo implements MessageWire {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Every failure while reading a WebSocket frame becomes a wire upgrade failure or a broken wire.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void acceptInbound(final byte[] bytes) {
         try {
             handshake.writeInbound(Unpooled.wrappedBuffer(bytes));

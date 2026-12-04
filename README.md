@@ -15,6 +15,10 @@ Strand는 서버 간 장기 연결에서 여러 요청과 응답을 한 연결�
 
 Netty 모듈의 의존성 및 전송 선택 방법은 Netty 안내를 참고하세요. 실행 가능한 예제는 [`strand-examples`](strand-examples/src/main/java/io/github/ppzxc/strand/examples/)에서 볼 수 있습니다.
 
+## 빌드 검증
+
+JDK 25에서 `./gradlew check`를 실행합니다. `./gradlew verifyPublication`은 임시 저장소에 발행한 산출물을 POM과 Gradle 메타데이터로 해석하고 classpath와 modulepath에서 실행합니다.
+
 ## 저장소 문서
 
 - [AGENTS.md](AGENTS.md): 에이전트 작업 규칙

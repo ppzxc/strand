@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.conformance;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -10,11 +9,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason = "The anchor recorder chains keyword matchers and scan-record fields while recording one requirement.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class RequirementRecords {
 
     private static final String KEYWORD_TEXT = "(?<![A-Za-z])(MUST NOT|SHOULD NOT|MUST|SHOULD)(?![A-Za-z])";

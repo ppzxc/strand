@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ShutdownKind;
@@ -31,12 +30,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioShutdownExecutorTest extends NioShutdownFixture {
     @Test
     void resourcesTerminatedWaitsUntilTheAppClaimsAnUnreleasedResult()
@@ -56,9 +49,8 @@ class NioShutdownExecutorTest extends NioShutdownFixture {
                             .build();
                     final Listener listener = listen(server);
                     clientFixture.clientBuilder().build().connectAttempt(AppFixtureSupport.loopback(listener));
-                    if (!factoryEntered.await(15, TimeUnit.SECONDS)) {
-                        throw new AssertionError("factoryEntered did not reach its gate");
-                    }
+                    AppFixtureSupport.awaitOrFail(
+                            factoryEntered, 15, TimeUnit.SECONDS, "factoryEntered did not reach its gate");
                     final CompletionStage<@Nullable Void> stopped = server.shutdown();
                     awaitTrue(() -> server.shutdownResult().isDone());
                     serverFixture.execution().rejectAll();
@@ -153,28 +145,22 @@ class NioShutdownExecutorTest extends NioShutdownFixture {
                     final CountDownLatch callbackDone = new CountDownLatch(1);
                     firstListener.closed().thenRun(() -> {
                         callbackEntered.countDown();
-                        try {
-                            releaseFirst.await();
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                        }
+                        ShutdownGate.awaitRelease(releaseFirst);
                     });
                     secondListener.closed().thenRun(callbackDone::countDown);
                     firstFixture.execution().swallowAll();
                     secondFixture.execution().swallowAll();
 
                     firstServer.shutdown();
-                    try {
-                        if (!callbackEntered.await(5, TimeUnit.SECONDS)) {
-                            throw new AssertionError("callbackEntered did not reach its gate");
-                        }
-                        secondServer.shutdown();
-                        if (!callbackDone.await(5, TimeUnit.SECONDS)) {
-                            throw new AssertionError("callbackDone did not reach its gate");
-                        }
-                    } finally {
-                        releaseFirst.countDown();
-                    }
+                    ShutdownGate.runWithReleases(
+                            () -> {
+                                AppFixtureSupport.awaitOrFail(
+                                        callbackEntered, 5, TimeUnit.SECONDS, "callbackEntered did not reach its gate");
+                                secondServer.shutdown();
+                                AppFixtureSupport.awaitOrFail(
+                                        callbackDone, 5, TimeUnit.SECONDS, "callbackDone did not reach its gate");
+                            },
+                            releaseFirst);
                 }
             }
         });
@@ -225,44 +211,27 @@ class NioShutdownExecutorTest extends NioShutdownFixture {
                 final AtomicBoolean callbackTimedOut = new AtomicBoolean();
                 appExecutor.execute(() -> {
                     executorHeld.countDown();
-                    try {
-                        executorTimedOut.set(!releaseExecutor.await(5, TimeUnit.SECONDS));
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    } finally {
-                        executorFinished.countDown();
-                    }
+                    ShutdownGate.awaitWithCompletion(releaseExecutor, executorTimedOut, executorFinished);
                 });
-                if (!executorHeld.await(5, TimeUnit.SECONDS)) {
-                    throw new AssertionError("executorHeld did not reach its gate");
-                }
+                AppFixtureSupport.awaitOrFail(executorHeld, 5, TimeUnit.SECONDS, "executorHeld did not reach its gate");
                 server.shutdown().thenRun(() -> {
                     callbackEntered.countDown();
-                    try {
-                        callbackTimedOut.set(!releaseCallback.await(5, TimeUnit.SECONDS));
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    } finally {
-                        callbackFinished.countDown();
-                    }
+                    ShutdownGate.awaitWithCompletion(releaseCallback, callbackTimedOut, callbackFinished);
                 });
 
-                try {
-                    releaseExecutor.countDown();
-                    if (!callbackEntered.await(5, TimeUnit.SECONDS)) {
-                        throw new AssertionError("callbackEntered did not reach its gate");
-                    }
-                    server.resourcesTerminated().toCompletableFuture().get(5, TimeUnit.SECONDS);
-                } finally {
-                    releaseExecutor.countDown();
-                    releaseCallback.countDown();
-                }
-                if (!executorFinished.await(5, TimeUnit.SECONDS)) {
-                    throw new AssertionError("executorFinished did not reach its gate");
-                }
-                if (!callbackFinished.await(5, TimeUnit.SECONDS)) {
-                    throw new AssertionError("callbackFinished did not reach its gate");
-                }
+                ShutdownGate.runWithReleases(
+                        () -> {
+                            releaseExecutor.countDown();
+                            AppFixtureSupport.awaitOrFail(
+                                    callbackEntered, 5, TimeUnit.SECONDS, "callbackEntered did not reach its gate");
+                            server.resourcesTerminated().toCompletableFuture().get(5, TimeUnit.SECONDS);
+                        },
+                        releaseExecutor,
+                        releaseCallback);
+                AppFixtureSupport.awaitOrFail(
+                        executorFinished, 5, TimeUnit.SECONDS, "executorFinished did not reach its gate");
+                AppFixtureSupport.awaitOrFail(
+                        callbackFinished, 5, TimeUnit.SECONDS, "callbackFinished did not reach its gate");
                 assertThat(executorTimedOut.get()).isFalse();
                 assertThat(callbackTimedOut.get()).isFalse();
             }

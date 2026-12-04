@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -46,11 +45,6 @@ abstract class PassageContractCore {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A contract worker thread must publish every await failure on its future so the test observes it.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static CompletableFuture<Inbound> awaitOnAnotherThread(
             final Passage passage, final long timeoutMs, final boolean read, final boolean write) {
         final CompletableFuture<Inbound> result = new CompletableFuture<>();

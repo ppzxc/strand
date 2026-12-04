@@ -5,7 +5,6 @@ import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Extensions;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -54,20 +53,10 @@ class NettyStrandUsageTest extends NettyStrandUsageWork2 {
         }
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         public void flush() {}
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         public void close() {}
     }
@@ -85,9 +74,8 @@ class NettyStrandUsageTest extends NettyStrandUsageWork2 {
         final AppFixture fixture = closeables.track(fixture(transport));
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
-                .handler(request -> {
-                    throw new IllegalStateException("outer-secret", new IllegalArgumentException("inner-secret"));
-                })
+                .handler(request -> FailingCallbacks.failWith(
+                        new IllegalStateException("outer-secret", new IllegalArgumentException("inner-secret"))))
                 .build();
         final Listener listener = listen(server);
         final NettyStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
@@ -116,17 +104,7 @@ class NettyStrandUsageTest extends NettyStrandUsageWork2 {
     @Test
     void awaitRestoresInterrupt() {
         final SoftAssertions softly = new SoftAssertions();
-        Thread.interrupted();
-        try {
-            softly.assertThatThrownBy(() -> awaitResult(() -> {
-                        throw new InterruptedException("test interruption");
-                    }))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasCauseInstanceOf(InterruptedException.class);
-            softly.assertThat(Thread.currentThread().isInterrupted()).isTrue();
-        } finally {
-            Thread.interrupted();
-        }
+        exerciseInterruptedAwait(softly);
         softly.assertAll();
     }
 
@@ -283,12 +261,7 @@ class NettyStrandUsageTest extends NettyStrandUsageWork2 {
         final AppFixture fixture = closeables.track(fixture(transport));
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(acceptAll("p"))
-                .handler(request -> {
-                    if (request.payload().length == 0) {
-                        throw new IllegalStateException("업무 오류 메시지는 상대에게 보이지 않는다");
-                    }
-                    request.respond(Status.OK, request.payload());
-                })
+                .handler(NettyStrandUsageWork2::respondUnlessEmpty)
                 .build();
         final Listener listener = listen(server);
         final NettyStrandConnection connection = connect(fixture.clientBuilder().build(), listener);

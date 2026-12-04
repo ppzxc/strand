@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -21,12 +20,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioStrandReservationTest extends NioTestFixture {
     @Test
     void aFirstRequestSentRightAfterConnectingIsHeldUntilTheHandlerFactoryFinishes()
@@ -71,7 +64,7 @@ class NioStrandReservationTest extends NioTestFixture {
                 final NioStrandServer app = acceptingServer(server)
                         .handlerFactory(connection -> {
                             release.await();
-                            throw new IllegalStateException("팩터리 실패");
+                            return FailingCallbacks.failWith(new IllegalStateException("팩터리 실패"));
                         })
                         .build();
                 final Listener listener = listen(app);

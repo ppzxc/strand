@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
@@ -13,11 +12,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Endpoint fixtures deliver bytes through NioTestMessages from nio.internal.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class OpenEndpoint {
 
     static final int REQUEST_TYPE = 257;

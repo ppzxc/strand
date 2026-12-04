@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -39,12 +38,8 @@ class EngineClockTest extends EngineClockFixture {
         final boolean secondDone = second.result().isDone();
         softly.assertThat(firstDone).isTrue();
         softly.assertThat(secondDone).isTrue();
-        if (firstDone) {
-            softly.assertThat(first.result().resultNow().status()).isEqualTo(Status.UNAVAILABLE);
-        }
-        if (secondDone) {
-            softly.assertThat(second.result().resultNow().status()).isEqualTo(Status.UNAVAILABLE);
-        }
+        RequestResultAssertions.statusWhenDone(softly, first.result(), firstDone, Status.UNAVAILABLE);
+        RequestResultAssertions.statusWhenDone(softly, second.result(), secondDone, Status.UNAVAILABLE);
         softly.assertAll();
     }
 
@@ -65,16 +60,7 @@ class EngineClockTest extends EngineClockFixture {
 
         final boolean closed = rig.controls().connectionControl().isClosed();
         softly.assertThat(closed).isFalse();
-        if (!closed) {
-            rig.controls()
-                    .driver()
-                    .peerRespond(rig.controls().peerWire().requestStreams().get(0), 0, new byte[] {1});
-            final boolean done = handle.result().isDone();
-            softly.assertThat(done).isTrue();
-            if (done) {
-                softly.assertThat(handle.result().resultNow().certainty()).isEqualTo(Certainty.RESPONSE);
-            }
-        }
+        respondIfOpen(softly, handle, closed);
         softly.assertAll();
     }
 
@@ -116,9 +102,7 @@ class EngineClockTest extends EngineClockFixture {
         tick(105);
         final boolean done = handle.result().isDone();
         softly.assertThat(done).isTrue();
-        if (done) {
-            softly.assertThat(handle.result().resultNow().status()).isEqualTo(Status.DEADLINE_EXCEEDED);
-        }
+        RequestResultAssertions.statusWhenDone(softly, handle.result(), done, Status.DEADLINE_EXCEEDED);
         softly.assertAll();
     }
 
@@ -134,12 +118,7 @@ class EngineClockTest extends EngineClockFixture {
         final AtomicLong leftWhenEnded = new AtomicLong(-1);
         handle.result().observe(result -> leftWhenEnded.set(flood.remaining()));
 
-        flood.flood(FLOOD_SIZE, index -> {
-            if (index == 0) {
-                rig.controls().clockControl().advance(Duration.ofMillis(105));
-            }
-            return pingFrame();
-        });
+        flood.flood(FLOOD_SIZE, this::pingAndAdvanceClockOnFirstFrame);
 
         waitFor(() -> handle.result().isDone());
         softly.assertThat(handle.result().resultNow().status()).isEqualTo(Status.DEADLINE_EXCEEDED);

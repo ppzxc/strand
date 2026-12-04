@@ -17,9 +17,7 @@ class ResultCompletionDedicatedSlotTest {
         filler.observe(value -> {});
         final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner, dedicated);
         final Observation first = result.observe(value -> {});
-        final Observation second = result.observe(value -> {
-            throw new AssertionError("must not run");
-        });
+        final Observation second = result.observe(FailingCallbacks.unexpectedObserver("must not run"));
         final boolean rejected =
                 ResourceExhaustedException.class.isInstance(second.failureNow().get());
         final long usedBefore = connection.usage().current();

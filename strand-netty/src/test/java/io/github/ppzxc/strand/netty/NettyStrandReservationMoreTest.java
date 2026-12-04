@@ -182,10 +182,8 @@ class NettyStrandReservationMoreTest extends NettyStrandReservationWork2 {
         final CompletableFuture<NettyStrandConnection> stage =
                 AppFixture.completionOf(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
 
-        final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
-        if (failure == null) {
-            throw new AssertionError("authentication failure not reported");
-        }
+        final PreparationFailure failure =
+                requireFailure(failures.poll(15, TimeUnit.SECONDS), "authentication failure not reported");
         assertSoftly(softly -> {
             softly.assertThat(failure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
             softly.assertThat(failure.cause()).isInstanceOf(RejectedExecutionException.class);
@@ -216,14 +214,8 @@ class NettyStrandReservationMoreTest extends NettyStrandReservationWork2 {
             AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
             failure = failures.poll(500, TimeUnit.MILLISECONDS);
         }
-        if (failure == null) {
-            failure = failures.poll(15, TimeUnit.SECONDS);
-        }
-
-        if (failure == null) {
-            throw new AssertionError("factory failure not reported: " + server.executorJournal());
-        }
-        final PreparationFailure reportedFailure = failure;
+        final PreparationFailure reportedFailure =
+                awaitFailure(failure, failures, "factory failure not reported: " + server.executorJournal());
         assertSoftly(softly -> {
             softly.assertThat(reportedFailure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
             softly.assertThat(reportedFailure.cause()).isInstanceOf(RejectedExecutionException.class);
@@ -256,21 +248,15 @@ class NettyStrandReservationMoreTest extends NettyStrandReservationWork2 {
 
         final CompletableFuture<NettyStrandConnection> second =
                 AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
-        final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
-
-        if (failure == null) {
-            throw new AssertionError("authentication slot failure not reported");
-        }
+        final PreparationFailure failure =
+                requireFailure(failures.poll(15, TimeUnit.SECONDS), "authentication slot failure not reported");
         hold.countDown();
         AppFixture.get(first).abort();
         second.cancel(true);
         assertSoftly(softly -> {
             softly.assertThat(failure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
             softly.assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
-            if (failure.cause() instanceof ResourceExhaustedException) {
-                softly.assertThat(((ResourceExhaustedException) failure.cause()).resource())
-                        .isEqualTo(Resource.AUTHENTICATION_TASKS);
-            }
+            verifyExhaustedResource(softly, failure, Resource.AUTHENTICATION_TASKS);
         });
     }
 
@@ -294,11 +280,8 @@ class NettyStrandReservationMoreTest extends NettyStrandReservationWork2 {
         awaitTrue(() -> app.resourceUsage(Resource.FACTORY_TASKS).current() == 1);
 
         final NettyStrandConnection second = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
-
-        if (failure == null) {
-            throw new AssertionError("factory slot failure not reported");
-        }
+        final PreparationFailure failure =
+                requireFailure(failures.poll(15, TimeUnit.SECONDS), "factory slot failure not reported");
         hold.countDown();
         first.abort();
         second.abort();
@@ -332,11 +315,8 @@ class NettyStrandReservationMoreTest extends NettyStrandReservationWork2 {
 
         final CompletableFuture<NettyStrandConnection> second =
                 AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
-        final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
-
-        if (failure == null) {
-            throw new AssertionError("preparing connection limit failure not reported");
-        }
+        final PreparationFailure failure =
+                requireFailure(failures.poll(15, TimeUnit.SECONDS), "preparing connection limit failure not reported");
         hold.countDown();
         AppFixture.get(first).abort();
         awaitTrue(() -> app.resourceUsage(Resource.PREPARING_CONNECTIONS).current() == 0);
@@ -346,10 +326,7 @@ class NettyStrandReservationMoreTest extends NettyStrandReservationWork2 {
                     .hasCauseInstanceOf(PreparationFailedException.class);
             softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
             softly.assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
-            if (failure.cause() instanceof ResourceExhaustedException) {
-                softly.assertThat(((ResourceExhaustedException) failure.cause()).resource())
-                        .isEqualTo(Resource.PREPARING_CONNECTIONS);
-            }
+            verifyExhaustedResource(softly, failure, Resource.PREPARING_CONNECTIONS);
         });
     }
 }

@@ -5,11 +5,6 @@ import org.jspecify.annotations.NullMarked;
 /** Resource categories that Strand can limit or report. */
 @NullMarked
 @SuppressWarnings("PMD.LongVariable")
-@PolicyException(
-        rule = "PMD.LongVariable",
-        reason = "Public resource enum names describe stable API and diagnostic identifiers.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public enum Resource {
     OUTGOING_REQUESTS(0),
     OUTGOING_BYTES(1),

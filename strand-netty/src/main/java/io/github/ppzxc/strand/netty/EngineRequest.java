@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
@@ -17,11 +16,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This slice crosses into netty.internal StrandChannel.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class EngineRequest extends EnginePart3 {
     EngineRequest(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
@@ -44,11 +38,6 @@ class EngineRequest extends EnginePart3 {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A rejected wake must drop queued commands instead of leaving them stranded off the event loop.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void wake() {
         if (!wakeQueued.compareAndSet(false, true)) {
             return;
@@ -82,18 +71,6 @@ class EngineRequest extends EnginePart3 {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason =
-                    "Failure diagnostics must not throw a second exception while the request handler failure is being contained.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Logging a handler failure must swallow every logging failure so the original request failure stays contained.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static void diagnoseHandlerFailure(final IncomingRequest request, final Throwable failure) {
         if (ConnectionEngine.LOGGER.isLoggable(Level.WARNING)) {
             try {
@@ -157,11 +134,6 @@ class EngineRequest extends EnginePart3 {
         boolean reserved;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason = "request() supplies a fresh wire encoding and defensive payload copy to this private entry.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         OutgoingEntry(
                 final ResultCompletion<RequestResult> result,
                 final int type,

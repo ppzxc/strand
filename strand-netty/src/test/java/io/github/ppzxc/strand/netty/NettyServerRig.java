@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
@@ -30,11 +29,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class NettyServerRig implements AutoCloseable {
     private static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);
 
@@ -42,20 +36,10 @@ final class NettyServerRig implements AutoCloseable {
         INSTANCE;
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         public void ready(final NettyStrandConnection value) {}
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         public void failed(final PreparationFailure failure) {}
     }
@@ -78,11 +62,6 @@ final class NettyServerRig implements AutoCloseable {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "The test rig reads the OS-assigned ephemeral port from its bound ServerSocketChannel.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     NettyServerRig(final RequestHandler handler, final @Nullable UnaryOperator<Executor> wrapExecutor)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final EndpointConfig config = EndpointConfig.defaults()

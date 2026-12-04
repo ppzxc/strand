@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.NullMarked;
 
@@ -13,12 +12,6 @@ final class RawWebSocket extends RawWebSocketWork4 {
         final byte[] payload;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason =
-                        "The frame parser allocates this payload, and the private test helper retains that owned buffer.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         Frame(final int opcode, final boolean fin, final byte[] payload) {
             this.opcode = opcode;
             this.fin = fin;

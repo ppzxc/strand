@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
@@ -29,12 +28,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioConnectionFailureTest extends NioTestFixture {
     @Test
     void connectToAClosedPortFailsAtTheConnectionStageAndReturnsTheSlots()
@@ -151,9 +144,8 @@ class NioConnectionFailureTest extends NioTestFixture {
                     client.connect(AppFixtureSupport.loopback(listener)).toCompletableFuture();
             stage.cancel(true);
 
-            if (!established.await(15, TimeUnit.SECONDS)) {
-                throw new AssertionError("handler factory did not establish the connection");
-            }
+            AppFixtureSupport.awaitOrFail(
+                    established, 15, TimeUnit.SECONDS, "handler factory did not establish the connection");
             awaitTrue(() -> client.resourceUsage(Resource.PREPARING_CONNECTIONS).current() == 0);
             assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
                     .isEqualTo(1);

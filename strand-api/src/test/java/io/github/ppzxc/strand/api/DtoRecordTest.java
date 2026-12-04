@@ -34,11 +34,6 @@ class DtoRecordTest {
     }
 
     @SuppressWarnings("PMD.UseDiamondOperator")
-    @PolicyException(
-            rule = "PMD.UseDiamondOperator",
-            reason = "Java 8 rejects diamond syntax when creating an anonymous class.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static ArchRule recordRule(final String dtoName, final boolean java8DtoAllowed) {
         return classes()
                 .that()

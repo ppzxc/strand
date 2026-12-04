@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import io.github.ppzxc.strand.api.Result;
@@ -9,18 +8,6 @@ import java.net.SocketAddress;
 import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings({"PMD.PublicMemberInNonPublicType", "NullAway.Init"})
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason =
-                "Connection close and usage methods stay public on the NIO connection through this package-private base.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "NullAway.Init",
-        reason =
-                "The connection subclass assigns this engine immediately after the base constructor returns, before any caller can use the connection.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class ConnectionShell {
     ConnectionEngine engine;

@@ -4,7 +4,6 @@ import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
@@ -24,11 +23,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "The reserved-code fixture builds frames with NioTestMessages from nio.internal.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class ReservedCloseCodeTest {
     private static final int RESERVED_CODE = 99;
 

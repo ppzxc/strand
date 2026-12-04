@@ -5,21 +5,6 @@ import org.jspecify.annotations.NullMarked;
 /** Application response status codes used by the Strand protocol. */
 @NullMarked
 @SuppressWarnings({"PMD.DataClass", "PMD.LongVariable", "PMD.ShortVariable"})
-@PolicyException(
-        rule = "PMD.DataClass",
-        reason = "This is a protocol status constant namespace, not a data object.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.LongVariable",
-        reason = "Public status identifiers are standardized API names and changing them breaks callers.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.ShortVariable",
-        reason = "OK is the established public status identifier and cannot be expanded without breaking callers.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public final class Status {
     /** Request completed successfully. */
     public static final int OK = 0;

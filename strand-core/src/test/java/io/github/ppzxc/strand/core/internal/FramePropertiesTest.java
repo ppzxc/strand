@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Arrays;
 import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
@@ -11,12 +10,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
-@PolicyException(
-        rule = "PMD.TestClassWithoutTestCases",
-        reason =
-                "jqwik @Property methods run through the jqwik engine, which PMD does not recognize as JUnit test cases.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class FramePropertiesTest extends FramePropertiesPart2 {
     @Override
     boolean isFramePropertiesPart2() {

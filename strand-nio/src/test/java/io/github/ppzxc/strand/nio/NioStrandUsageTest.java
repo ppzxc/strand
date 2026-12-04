@@ -5,7 +5,6 @@ import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Extensions;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -27,12 +26,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioStrandUsageTest extends NioUsageFixture {
     @ParameterizedTest
     @MethodSource("transports")
@@ -152,16 +145,8 @@ class NioStrandUsageTest extends NioUsageFixture {
             softly.assertThat(request.ended().isDone()).isFalse();
             softly.assertThatThrownBy(() -> request.ended().resultNow()).isInstanceOf(IllegalStateException.class);
 
-            final CompletableFuture<ResponseAcceptance> later = CompletableFuture.supplyAsync(() -> {
-                try {
-                    return fixture.result(request.respond(Status.OK, bytes("late")));
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException(e);
-                } catch (ExecutionException | TimeoutException e) {
-                    throw new IllegalStateException(e);
-                }
-            });
+            final CompletableFuture<ResponseAcceptance> later =
+                    CompletableFuture.supplyAsync(() -> respondLate(fixture, request));
             softly.assertThat(later.get(15, TimeUnit.SECONDS).kind()).isEqualTo(AcceptanceKind.ACCEPTED);
             softly.assertThat(fixture.result(handle.result()).payload()).isEqualTo(bytes("late"));
             softly.assertThat(fixture.result(request.ended()).isResponseAccepted())

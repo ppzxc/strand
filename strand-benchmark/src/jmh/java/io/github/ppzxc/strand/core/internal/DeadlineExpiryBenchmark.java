@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -34,11 +33,6 @@ public class DeadlineExpiryBenchmark {
         @SuppressFBWarnings(
                 value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
                 justification = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.")
-        @PolicyException(
-                rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
-                reason = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         Endpoint endpoint;
 
         final BenchSupport.Clock clock = new BenchSupport.Clock();

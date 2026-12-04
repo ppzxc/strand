@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.concurrent.ExecutionException;
@@ -18,11 +17,6 @@ final class TlsProbe {
         final byte[] received;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason = "The TLS probe creates this received buffer internally, and tests consume the result locally.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         Result(final int plaintextConsumed, final int ciphertextWritten, final byte[] received) {
             this.plaintextConsumed = plaintextConsumed;
             this.ciphertextWritten = ciphertextWritten;
@@ -54,12 +48,6 @@ final class TlsProbe {
         final boolean transportClosed;
 
         @SuppressWarnings("PMD.LawOfDemeter")
-        @PolicyException(
-                rule = "PMD.LawOfDemeter",
-                reason =
-                        "This test result copies values from the probe's TLS result; no Strand object boundary is crossed.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         CloseResult(final Result result, final boolean... flags) {
             plaintextConsumed = result.plaintextConsumed;
             peerReceived = result.received;

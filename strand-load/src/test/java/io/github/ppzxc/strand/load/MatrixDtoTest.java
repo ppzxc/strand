@@ -8,16 +8,10 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LooseCoupling"})
-@PolicyException(
-        rule = "PMD.LooseCoupling",
-        reason = "ArchUnit's JavaClasses type is its required source-set result interface for class-import queries.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class MatrixDtoTest {
     @Test

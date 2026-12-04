@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
@@ -8,12 +7,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.TooManyMethods")
-@PolicyException(
-        rule = "PMD.TooManyMethods",
-        reason =
-                "These small package-private helpers share one benchmark endpoint and frame setup boundary; splitting them would add indirection without reducing complexity.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class BenchSupport {
 
     static final int REQUEST_TYPE = 0x0100;

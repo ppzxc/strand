@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -20,10 +19,5 @@ final class CancelAttemptCommand implements EngineCommand {
 
     @Override
     @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-    @PolicyException(
-            rule = "PMD.UncommentedEmptyMethodBody",
-            reason = "Connection teardown already owns cancellation cleanup for an abandoned command.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void abandon() {}
 }

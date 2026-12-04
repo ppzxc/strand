@@ -10,6 +10,10 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 abstract class EndpointEndedConnectionPart3 extends EndpointEndedConnectionPart2 {
 
+    private static AuthDecision failAfterClosure() {
+        throw new IllegalStateException("late");
+    }
+
     @Test
     void pingIsIgnored() {
         forEachEnded(endpoint -> {
@@ -75,9 +79,7 @@ abstract class EndpointEndedConnectionPart3 extends EndpointEndedConnectionPart2
     @Test
     void authenticatorThrowingAfterTheConnectionEndedQueuesNoFramesAndNoSecondClosed() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = serverEndedInsideAuthCallback(() -> {
-            throw new IllegalStateException("late");
-        });
+        final Endpoint server = serverEndedInsideAuthCallback(EndpointEndedConnectionPart3::failAfterClosure);
 
         softly.assertThat(Drive.drainMessages(server)).isEmpty();
         final List<Event> events = Drive.drainEvents(server);

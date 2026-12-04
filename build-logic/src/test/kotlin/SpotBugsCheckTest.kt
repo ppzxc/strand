@@ -53,31 +53,13 @@ class SpotBugsCheckTest {
   }
 
   @Test
-  fun `paired policy exception suppresses only the approved SpotBugs warning`() {
+  fun `SpotBugs annotation suppresses only the selected warning`() {
     val fixture = fixture()
     fixture.buildScript(
       "1",
       """
       dependencies { compileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5") }
       """.trimIndent(),
-    )
-    fixture.source(
-      "p/PolicyException.java",
-      """
-      package p;
-      import java.lang.annotation.ElementType;
-      import java.lang.annotation.Retention;
-      import java.lang.annotation.RetentionPolicy;
-      import java.lang.annotation.Target;
-      @Retention(RetentionPolicy.CLASS)
-      @Target(ElementType.METHOD)
-      public @interface PolicyException {
-          String rule();
-          String reason();
-          String approvedBy();
-          String reviewBy();
-      }
-      """.trimIndent() + "\n",
     )
     fixture.source(
       "p/Sample.java",
@@ -87,7 +69,6 @@ class SpotBugsCheckTest {
       import java.util.Random;
       public class Sample {
           @SuppressFBWarnings(value = "DMI_RANDOM_USED_ONLY_ONCE", justification = "method-scoped analyzer policy test")
-          @PolicyException(rule = "DMI_RANDOM_USED_ONLY_ONCE", reason = "seeded input is part of a golden model", approvedBy = "reviewer", reviewBy = "2099-12-31")
           public int approvedSeed() {
               return new Random(1).nextInt();
           }
@@ -111,7 +92,7 @@ class SpotBugsCheckTest {
   }
 
   @Test
-  fun `paired policy exception suppresses only the approved stale primitive field`() {
+  fun `SpotBugs annotation suppresses only the selected stale primitive field`() {
     val fixture = fixture()
     fixture.buildScript(
       "1",
@@ -120,31 +101,12 @@ class SpotBugsCheckTest {
       """.trimIndent(),
     )
     fixture.source(
-      "p/PolicyException.java",
-      """
-      package p;
-      import java.lang.annotation.ElementType;
-      import java.lang.annotation.Retention;
-      import java.lang.annotation.RetentionPolicy;
-      import java.lang.annotation.Target;
-      @Retention(RetentionPolicy.CLASS)
-      @Target(ElementType.FIELD)
-      public @interface PolicyException {
-          String rule();
-          String reason();
-          String approvedBy();
-          String reviewBy();
-      }
-      """.trimIndent() + "\n",
-    )
-    fixture.source(
       "p/Sample.java",
       """
       package p;
       import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
       public final class Sample extends Thread {
           @SuppressFBWarnings(value = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE", justification = "field ownership policy test")
-          @PolicyException(rule = "AT_STALE_THREAD_WRITE_OF_PRIMITIVE", reason = "field is read only by the writer thread", approvedBy = "reviewer", reviewBy = "2099-12-31")
           private boolean approved;
           private boolean unapproved;
 
@@ -194,24 +156,6 @@ class SpotBugsCheckTest {
       """.trimIndent() + "\n",
     )
     fixture.source(
-      "p/PolicyException.java",
-      """
-      package p;
-      import java.lang.annotation.ElementType;
-      import java.lang.annotation.Retention;
-      import java.lang.annotation.RetentionPolicy;
-      import java.lang.annotation.Target;
-      @Retention(RetentionPolicy.CLASS)
-      @Target(ElementType.METHOD)
-      public @interface PolicyException {
-          String rule();
-          String reason();
-          String approvedBy();
-          String reviewBy();
-      }
-      """.trimIndent() + "\n",
-    )
-    fixture.source(
       "p/Sample.java",
       """
       package p;
@@ -220,7 +164,6 @@ class SpotBugsCheckTest {
           private final byte[] unapproved = new byte[1];
 
           @SuppressWarnings("EI_EXPOSE_REP")
-          @PolicyException(rule = "EI_EXPOSE_REP", reason = "public identity is required", approvedBy = "reviewer", reviewBy = "2099-12-31")
           public byte[] approved() {
               return approved;
           }

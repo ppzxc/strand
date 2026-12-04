@@ -28,7 +28,7 @@ class CoreTcpDeliveryTest {
             fixture.cancel(ticket);
             final List<Event> events = fixture.drainEvents();
             final Optional<Certainty> eventCertainty =
-                    events.isEmpty() ? Optional.empty() : events.get(0).certainty();
+                    events.stream().findFirst().flatMap(Event::certainty);
 
             fixture.ping(pingPayload());
             final byte[] fillerBytes = fixture.read(filler);
@@ -61,7 +61,7 @@ class CoreTcpDeliveryTest {
             fixture.cancel(ticket);
             final List<Event> events = fixture.drainEvents();
             final Optional<Certainty> eventCertainty =
-                    events.isEmpty() ? Optional.empty() : events.get(0).certainty();
+                    events.stream().findFirst().flatMap(Event::certainty);
 
             final byte[] wire = fixture.read(frameLength + 24);
             final List<byte[]> frames = OpenEndpoint.frames(wire);
@@ -91,7 +91,7 @@ class CoreTcpDeliveryTest {
             fixture.cancel(ticket);
             final List<Event> events = fixture.drainEvents();
             final Optional<Certainty> eventCertainty =
-                    events.isEmpty() ? Optional.empty() : events.get(0).certainty();
+                    events.stream().findFirst().flatMap(Event::certainty);
             final List<byte[]> frames = OpenEndpoint.frames(fixture.read(30 + 24));
             fixture.closeAndSettle();
             final boolean allReleased = fixture.allReleased();
@@ -115,7 +115,7 @@ class CoreTcpDeliveryTest {
             fixture.closeAndSettle();
             final List<Event> events = fixture.drainEvents();
             final Optional<Certainty> eventCertainty =
-                    events.isEmpty() ? Optional.empty() : events.get(0).certainty();
+                    events.stream().findFirst().flatMap(Event::certainty);
             final boolean allReleased = fixture.allReleased();
             assertSoftly(softly -> {
                 softly.assertThat(writeStarted).isTrue();

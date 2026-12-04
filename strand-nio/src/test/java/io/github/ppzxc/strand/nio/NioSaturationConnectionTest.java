@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -24,12 +23,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.UnnecessaryModifier")
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioSaturationConnectionTest extends NioSaturationFixture {
     @Test
     void thePerConnectionRequestCountIsEnforcedAndCountedWhileTheOwnerHasRoomToSpare()
@@ -198,11 +191,7 @@ class NioSaturationConnectionTest extends NioSaturationFixture {
                 final NioStrandServer app = acceptingServer(server)
                         .handler(request -> {
                             seen.add(request);
-                            if (request.payload()[0] == HOLDING_REQUEST) {
-                                hold.await();
-                            } else {
-                                request.respond(Status.OK, bytes("successResult"));
-                            }
+                            respondOrHold(request, hold);
                         })
                         .build();
                 final Listener listener = listen(app);

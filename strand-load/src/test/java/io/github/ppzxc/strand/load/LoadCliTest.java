@@ -7,7 +7,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -33,18 +32,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @SuppressWarnings({"PMD.GodClass", "PMD.TooManyMethods"})
 @NullMarked
-@PolicyException(
-        rule = "PMD.GodClass",
-        reason =
-                "This test class keeps the load CLI integration matrix and shared process fixture together; splitting it would duplicate the harness.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.TooManyMethods",
-        reason =
-                "This test class keeps related load CLI scenarios beside one shared process fixture; its method count reflects that contract coverage.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class LoadCliTest {
     private static final String SERVER_ROLE = "server";
 
@@ -87,23 +74,9 @@ class LoadCliTest {
         return json.getAsJsonArray("runs").get(0).getAsJsonObject();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "empty", "not-a-number", "zero", "too-large"})
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    void invalidLoadgenPortIsReportedAsConfigurationError(final String invalidPort) {
-        final String[] args = Objects.equals(invalidPort, "missing")
+    @SuppressWarnings("PMD.AvoidDuplicateLiterals")
+    private static String[] invalidLoadgenArguments(final String invalidPort) {
+        return Objects.equals(invalidPort, "missing")
                 ? new String[] {"loadgen"}
                 : Objects.equals(invalidPort, "empty")
                         ? new String[] {"loadgen", "--port"}
@@ -114,7 +87,13 @@ class LoadCliTest {
                                     ? "abc"
                                     : Objects.equals(invalidPort, "zero") ? "0" : "65536"
                         };
+    }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"missing", "empty", "not-a-number", "zero", "too-large"})
+    @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
+    void invalidLoadgenPortIsReportedAsConfigurationError(final String invalidPort) {
+        final String[] args = invalidLoadgenArguments(invalidPort);
         final Outcome outcome = execute(args);
 
         assertThat(outcome.exit).isEqualTo(2);
@@ -134,18 +113,6 @@ class LoadCliTest {
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(final String transport)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("result.json");
@@ -196,18 +163,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void processesAreGoneAfterTheRun()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("result.json");
@@ -227,12 +182,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void invalidConfigurationFailsBeforeAnyProcessStarts() {
         final Path result = dir.resolve("result.json");
 
@@ -245,12 +194,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void unknownTransportFailsWithAClearMessage() {
         final Outcome outcome = run("run", "--transport", "carrier-pigeon");
 
@@ -260,12 +203,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void unknownOptionFailsWithAClearMessage() {
         final Outcome outcome = run("run", "--no-such-option", "1");
 
@@ -275,18 +212,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void abnormalServerExitFailsTheWholeRunAndLeavesNoPartialResult() {
         final Path result = dir.resolve("result.json");
 
@@ -307,12 +232,6 @@ class LoadCliTest {
     }
 
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private JsonObject openRun(final String... extra)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("open.json");
@@ -345,18 +264,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void openLoopReportsPercentilesAndKeepsTheScheduledRate()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = openRun();
@@ -380,12 +287,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void openLoopP99ReflectsInjectedServerDelay()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject delayed = openRun("--server-delay", "100ms");
@@ -400,18 +301,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void repetitionsAreSummarizedAsMedianAndRange()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("reps.json");
@@ -448,12 +337,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void rateAsPercentOfSaturationIsResolvedFromAClosedLoopRun()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = openRun("--rate", "50%");
@@ -479,12 +362,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void openLoopWithoutRateIsAConfigurationError() {
         final Outcome outcome = run("run", "--load-model", "open");
 
@@ -495,18 +372,6 @@ class LoadCliTest {
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(final String transport)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("tls-" + transport + ".json");
@@ -540,12 +405,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void plaintextIsMarkedAsAHarnessOnlyControl() throws IOException {
         final Path result = dir.resolve("plain.json");
 
@@ -561,12 +420,6 @@ class LoadCliTest {
     }
 
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private JsonObject plan(final String... extra)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("plan.json");
@@ -579,18 +432,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void coreMatrixPlanIsTheEightTlsCells()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = plan();
@@ -619,12 +460,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void extendedMatrixAddsThousandConnectionsLargeBodiesAndPlaintext()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = plan("--extended");
@@ -644,18 +479,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void matrixRunProducesCellsWithMedianRangeErrorsAndATableFromTheJson()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("matrix.json");
@@ -710,12 +533,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void tableOfAMissingFileFailsWithAClearMessage() {
         final Outcome outcome =
                 execute("table", "--input", dir.resolve("absent.json").toString());
@@ -727,12 +544,6 @@ class LoadCliTest {
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void resultCarriesResourceUsageNextToThroughput(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("resources.json");
@@ -773,12 +584,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void jfrOptionRecordsBothProcesses() throws IOException, InterruptedException {
         final Path result = dir.resolve("jfr.json");
         final Path profiles = dir.resolve("profiles");
@@ -809,12 +614,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void missingAsyncProfilerLibraryFailsWithAClearMessage() {
         final Outcome outcome = run(
                 "run", "--async-profiler", dir.resolve("libasyncProfiler.so").toString());
@@ -826,12 +625,6 @@ class LoadCliTest {
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("stall-" + transport + ".json");
@@ -868,12 +661,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void stallScenarioFailsWhenTheStalledPeerIsNeverDetected() {
 
         final Outcome outcome = run("stall", "--idle-ping", "0s", "--ack-timeout", "1s", "--max-wait", "4s");
@@ -884,18 +671,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.AvoidDuplicateLiterals",
-            reason =
-                    "This scenario repeats public CLI flags and JSON keys verbatim so the test documents the command and output contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void soakDefaultsToOneHourAndLongSelectsEightHours()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path normal = dir.resolve("soak-plan.json");
@@ -921,12 +696,6 @@ class LoadCliTest {
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void soakRecordsResourceTrendsAndLeakCount(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("soak-" + transport + ".json");
@@ -967,12 +736,6 @@ class LoadCliTest {
     @ParameterizedTest
     @ValueSource(strings = {"tcp", "websocket"})
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void nettyBindingsRunWithANettyClientAndRecordTheBinding(final String binding)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("binding-" + binding + ".json");
@@ -1008,12 +771,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void websocketBindingNeedsNettyOnBothSides() {
         final Outcome outcome = run("run", "--transport", "nio", "--binding", "websocket");
 
@@ -1054,12 +811,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void tcpAndWebSocketBindingsComeOutInTheSameSchema()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("bindings.json");
@@ -1101,12 +852,6 @@ class LoadCliTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void tableOfAPlanFileIsAConfigurationError() throws IOException, InterruptedException {
         final Path plan = dir.resolve("plan-for-table.json");
         assertThat(execute("matrix", "--plan", "--output", plan.toString()).exit)

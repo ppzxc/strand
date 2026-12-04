@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -68,11 +69,11 @@ class SpecFinalizationTest {
             softly.assertThat(hasProjectVersion)
                     .as("gradle.properties의 version")
                     .isTrue();
-            if (hasSpecVersion && hasProjectVersion) {
-                softly.assertThat(majorMinor(project.group(1)))
-                        .as("프로젝트 version(%s)과 규격 버전(%s)의 major.minor", project.group(1), spec.group(1))
-                        .isEqualTo(majorMinor(spec.group(1)));
-            }
+            Optional.of(project)
+                    .filter(ignored -> hasProjectVersion && hasSpecVersion)
+                    .ifPresent(version -> softly.assertThat(majorMinor(version.group(1)))
+                            .as("프로젝트 version(%s)과 규격 버전(%s)의 major.minor", version.group(1), spec.group(1))
+                            .isEqualTo(majorMinor(spec.group(1))));
         });
     }
 

@@ -1,7 +1,10 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.api.Status;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -44,6 +47,17 @@ class NettyResultsWork2 extends NettyResultsWork {
             }
             Thread.sleep(5);
         }
+    }
+
+    static void respondOnlyToError(final IncomingRequest request) {
+        if (Objects.equals(new String(request.payload(), StandardCharsets.UTF_8), "err")) {
+            request.respond(Status.INTERNAL, bytes("bad"));
+        }
+    }
+
+    static void recordAndFailListener(final List<String> threads) {
+        threads.add(Thread.currentThread().getName());
+        throw new IllegalStateException("listener boom");
     }
 
     static void await(final CountDownLatch latch) {

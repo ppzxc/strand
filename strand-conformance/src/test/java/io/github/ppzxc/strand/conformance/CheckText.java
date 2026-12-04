@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonElement;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
@@ -29,11 +28,6 @@ final class CheckText {
     }
 
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "The validator name matches the protocol JSON field it checks.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static void id(final Check check, final String path, final JsonElement element) {
         final String identifier = string(check, path, element);
         if (!ID_PATTERN.matcher(identifier).matches()) {

@@ -18,11 +18,7 @@ class ResultCompletionListeningTest {
         final ObservationBudget connection = new ObservationBudget(1);
         final ObservationBudget owner = new ObservationBudget(1);
         final ResultCompletion<String> result = new ResultCompletion<>(
-                command -> {
-                    throw new AssertionError("must not use the executor");
-                },
-                connection,
-                owner);
+                FailingCallbacks.unexpectedExecutor("must not use the executor"), connection, owner);
         final List<String> seen = new ArrayList<>();
         result.listen(seen::add);
         final long usedBefore = connection.usage().current();
@@ -52,9 +48,8 @@ class ResultCompletionListeningTest {
         final ResultCompletion<String> result =
                 new ResultCompletion<>(Runnable::run, connection, new ObservationBudget(1));
         result.listen(value -> {});
-        final Throwable failure = catchThrowable(() -> result.listen(value -> {
-            throw new AssertionError("must not run");
-        }));
+        final Throwable failure =
+                catchThrowable(() -> result.listen(FailingCallbacks.unexpectedObserver("must not run")));
         final boolean rejected = ResourceExhaustedException.class.isInstance(failure);
         final Resource rejectedResource =
                 ResourceExhaustedException.class.cast(failure).resource();
@@ -68,9 +63,7 @@ class ResultCompletionListeningTest {
         final ObservationBudget connection = new ObservationBudget(1);
         final ObservationBudget owner = new ObservationBudget(1);
         final ResultCompletion<String> result = new ResultCompletion<>(Runnable::run, connection, owner);
-        final ResultCompletion.Listening listening = result.listen(value -> {
-            throw new AssertionError("cancelled");
-        });
+        final ResultCompletion.Listening listening = result.listen(FailingCallbacks.unexpectedObserver("cancelled"));
         listening.cancel();
         listening.cancel();
         final long connectionUsed = connection.usage().current();
@@ -85,9 +78,7 @@ class ResultCompletionListeningTest {
         final ObservationBudget connection = new ObservationBudget(1);
         final ResultCompletion<String> result =
                 new ResultCompletion<>(Runnable::run, connection, new ObservationBudget(1));
-        result.listen(value -> {
-            throw new IllegalStateException("boom");
-        });
+        result.listen(FailingCallbacks.failingObserver(new IllegalStateException("boom")));
         result.complete(DONE);
         assertThat(new Object[] {result.resultNow(), connection.usage().current()})
                 .containsExactly(DONE, 0L);

@@ -31,17 +31,16 @@ class CoreTlsDeliveryTest {
         return new TlsFixture(protocol, reservedPackets);
     }
 
-    private static void whenSocketStaysBlocked(
+    private static boolean whenSocketStaysBlocked(
             final String protocol, final int reservedPackets, final Scenario scenario)
             throws IOException, InterruptedException, GeneralSecurityException {
-        for (int attempt = 0; attempt < 10; attempt++) {
+        boolean completed = false;
+        for (int attempt = 0; attempt < 10 && !completed; attempt++) {
             try (TlsFixture fixture = open(protocol, reservedPackets)) {
-                if (scenario.run(fixture)) {
-                    return;
-                }
+                completed = scenario.run(fixture);
             }
         }
-        throw new AssertionError("쓰기 막힘이 유지되는 실행을 얻지 못했다");
+        return completed;
     }
 
     @ParameterizedTest
@@ -119,81 +118,98 @@ class CoreTlsDeliveryTest {
     void withdrawalBeforeAnyPlaintextIsConsumedLeavesNoFrameOnTheWire(final String protocol)
             throws IOException, InterruptedException, GeneralSecurityException {
 
-        whenSocketStaysBlocked(protocol, 1, fixture -> {
-            fixture.blockSocket(PING);
-            final boolean withdrawnAtZero = fixture.withdrawRequestBeforePlaintext(new byte[100]);
-            if (!withdrawnAtZero) {
-                return false;
-            }
-            final List<Event> events = fixture.drainEvents();
-            assertThat(events).hasSize(1);
-            assertThat(events.get(0).certainty()).hasValue(Certainty.NOT_PROCESSED);
-
-            fixture.closeGracefully();
-            final List<byte[]> frames = OpenEndpoint.frames(fixture.readToEnd());
-            assertThat(frames)
-                    .extracting(OpenEndpoint::typeOf)
-                    .as("PING만 도착하고 철회한 요청 프레임은 없다")
-                    .containsOnly(2);
-            assertThat(frames).allMatch(OpenEndpoint::isComplete);
-            fixture.awaitChannelClose();
-            fixture.settleEventLoop();
-            assertThat(fixture.allReleased()).isTrue();
-            return true;
-        });
+        assertThat(whenSocketStaysBlocked(protocol, 1, BlockedScenarios::withdrawBeforePlaintext))
+                .as("쓰기 막힘이 유지되는 실행을 얻는다")
+                .isTrue();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"TLSv1.2", "TLSv1.3"})
     void lastPlaintextConsumptionIsNotTlsOrTransportCleanup(final String protocol)
             throws IOException, InterruptedException, GeneralSecurityException {
-        final int frameLength = 4 + 16 + 1000;
-        whenSocketStaysBlocked(protocol, 2, fixture -> {
-            fixture.blockSocket(PING);
-            final int[] state = fixture.finalPlaintextState(new byte[1000]);
-            if (state[0] != frameLength || state[1] != 0) {
-                return false;
-            }
-            assertThat(state[2]).isGreaterThan(frameLength);
-            assertThat(state[3]).as("TLS 송신 방향이 아직 열려 있다").isEqualTo(1);
-            assertThat(state[4]).as("실제 통로가 아직 열려 있다").isEqualTo(1);
-
-            fixture.closeGracefully();
-            final List<byte[]> frames = OpenEndpoint.frames(fixture.readToEnd());
-            assertThat(frames.get(frames.size() - 1)).hasSize(frameLength);
-            assertThat(OpenEndpoint.typeOf(frames.get(frames.size() - 1))).isEqualTo(OpenEndpoint.REQUEST_TYPE);
-            fixture.awaitChannelClose();
-            fixture.settleEventLoop();
-            assertThat(fixture.tlsOutboundDone()).isTrue();
-            assertThat(fixture.channelOpen()).isFalse();
-            assertThat(fixture.allReleased()).isTrue();
-            final List<Event> events = fixture.drainEvents();
-            assertThat(events).extracting(Event::kind).contains(Event.Kind.RESULT, Event.Kind.CLOSED);
-            return true;
-        });
+        assertThat(whenSocketStaysBlocked(protocol, 2, BlockedScenarios::checkFinalPlaintext))
+                .as("쓰기 막힘이 유지되는 실행을 얻는다")
+                .isTrue();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"TLSv1.2", "TLSv1.3"})
     void abortWithUnsentCiphertextReleasesEveryBufferAndResultIsUnknown(final String protocol)
             throws IOException, InterruptedException, GeneralSecurityException {
-        final int frameLength = 4 + 16 + 1000;
-        whenSocketStaysBlocked(protocol, 2, fixture -> {
+        assertThat(whenSocketStaysBlocked(protocol, 2, BlockedScenarios::checkAbortWithUnsentCiphertext))
+                .as("쓰기 막힘이 유지되는 실행을 얻는다")
+                .isTrue();
+    }
+
+    private static final class BlockedScenarios {
+        static boolean withdrawBeforePlaintext(final TlsFixture fixture)
+                throws IOException, InterruptedException, GeneralSecurityException {
+            fixture.blockSocket(PING);
+            final boolean withdrawnAtZero = fixture.withdrawRequestBeforePlaintext(new byte[100]);
+            final boolean ready = withdrawnAtZero;
+            if (ready) {
+                final List<Event> events = fixture.drainEvents();
+                assertThat(events).hasSize(1);
+                assertThat(events.get(0).certainty()).hasValue(Certainty.NOT_PROCESSED);
+
+                fixture.closeGracefully();
+                final List<byte[]> frames = OpenEndpoint.frames(fixture.readToEnd());
+                assertThat(frames)
+                        .extracting(OpenEndpoint::typeOf)
+                        .as("PING만 도착하고 철회한 요청 프레임은 없다")
+                        .containsOnly(2);
+                assertThat(frames).allMatch(OpenEndpoint::isComplete);
+                fixture.awaitChannelClose();
+                fixture.settleEventLoop();
+                assertThat(fixture.allReleased()).isTrue();
+            }
+            return ready;
+        }
+
+        static boolean checkFinalPlaintext(final TlsFixture fixture)
+                throws IOException, InterruptedException, GeneralSecurityException {
+            final int frameLength = 4 + 16 + 1000;
+            fixture.blockSocket(PING);
+            final int[] state = fixture.finalPlaintextState(new byte[1000]);
+            final boolean ready = state[0] == frameLength && state[1] == 0;
+            if (ready) {
+                assertThat(state[2]).isGreaterThan(frameLength);
+                assertThat(state[3]).as("TLS 송신 방향이 아직 열려 있다").isEqualTo(1);
+                assertThat(state[4]).as("실제 통로가 아직 열려 있다").isEqualTo(1);
+
+                fixture.closeGracefully();
+                final List<byte[]> frames = OpenEndpoint.frames(fixture.readToEnd());
+                assertThat(frames.get(frames.size() - 1)).hasSize(frameLength);
+                assertThat(OpenEndpoint.typeOf(frames.get(frames.size() - 1))).isEqualTo(OpenEndpoint.REQUEST_TYPE);
+                fixture.awaitChannelClose();
+                fixture.settleEventLoop();
+                assertThat(fixture.tlsOutboundDone()).isTrue();
+                assertThat(fixture.channelOpen()).isFalse();
+                assertThat(fixture.allReleased()).isTrue();
+                final List<Event> events = fixture.drainEvents();
+                assertThat(events).extracting(Event::kind).contains(Event.Kind.RESULT, Event.Kind.CLOSED);
+            }
+            return ready;
+        }
+
+        static boolean checkAbortWithUnsentCiphertext(final TlsFixture fixture)
+                throws IOException, InterruptedException, GeneralSecurityException {
+            final int frameLength = 4 + 16 + 1000;
             fixture.blockSocket(PING);
             final int[] state = fixture.finalPlaintextState(new byte[1000]);
             final boolean consumedButUnsent = state[0] == frameLength && state[2] > 0;
-            if (!consumedButUnsent) {
-                return false;
+            final boolean ready = consumedButUnsent;
+            if (ready) {
+                fixture.closeAndSettle();
+                final List<Event> events = fixture.drainEvents();
+                final Event result = events.stream()
+                        .filter(e -> e.kind() == Event.Kind.RESULT)
+                        .findFirst()
+                        .get();
+                assertThat(result.certainty()).hasValue(Certainty.UNKNOWN);
+                assertThat(fixture.allReleased()).isTrue();
             }
-            fixture.closeAndSettle();
-            final List<Event> events = fixture.drainEvents();
-            final Event result = events.stream()
-                    .filter(e -> e.kind() == Event.Kind.RESULT)
-                    .findFirst()
-                    .get();
-            assertThat(result.certainty()).hasValue(Certainty.UNKNOWN);
-            assertThat(fixture.allReleased()).isTrue();
-            return true;
-        });
+            return ready;
+        }
     }
 }

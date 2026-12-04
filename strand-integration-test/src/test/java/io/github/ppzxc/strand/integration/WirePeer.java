@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -26,11 +25,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Peers observe bytes through ControlledPassage and share NioTestSupport executors from nio.internal.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class WirePeer implements AutoCloseable {
 
     static final ExecutorService HANDLERS = NioTestSupport.newExecutor("integration-handler");

@@ -2,10 +2,10 @@ package io.github.ppzxc.strand.nio;
 
 import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -31,12 +31,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioShutdownBehaviorTest extends NioShutdownFixture {
     @Test
     void shutdownStopsIntakeClosesListenersAndConnectionsAndCompletesOnlyAfterTheRealCleanup()
@@ -133,9 +127,8 @@ class NioShutdownBehaviorTest extends NioShutdownFixture {
                     final Listener listener = listen(server);
                     final NioStrandClient client = clientFixture.clientBuilder().build();
                     final NioConnectAttempt attempt = client.connectAttempt(AppFixtureSupport.loopback(listener));
-                    if (!authEntered.await(15, TimeUnit.SECONDS)) {
-                        throw new AssertionError("authEntered did not reach its gate");
-                    }
+                    AppFixtureSupport.awaitOrFail(
+                            authEntered, 15, TimeUnit.SECONDS, "authEntered did not reach its gate");
 
                     AppFixtureSupport.get(client.shutdown());
                     releaseAuth.complete(null);
@@ -209,9 +202,7 @@ class NioShutdownBehaviorTest extends NioShutdownFixture {
                     final NioStrandConnection connection =
                             connect(clientFixture.clientBuilder().build(), listener);
                     clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("hold")), true);
-                    if (!handling.await(15, TimeUnit.SECONDS)) {
-                        throw new AssertionError("handling did not reach its gate");
-                    }
+                    AppFixtureSupport.awaitOrFail(handling, 15, TimeUnit.SECONDS, "handling did not reach its gate");
 
                     final CompletionStage<@Nullable Void> first = server.shutdown();
                     clock.advance(Duration.ofSeconds(2));
@@ -253,9 +244,7 @@ class NioShutdownBehaviorTest extends NioShutdownFixture {
                     final NioStrandConnection connection =
                             connect(clientFixture.clientBuilder().build(), listener);
                     clientFixture.requestWhenServed(connection, Request.of(TYPE, bytes("hold")), true);
-                    if (!handling.await(15, TimeUnit.SECONDS)) {
-                        throw new AssertionError("handling did not reach its gate");
-                    }
+                    AppFixtureSupport.awaitOrFail(handling, 15, TimeUnit.SECONDS, "handling did not reach its gate");
 
                     final CompletionStage<@Nullable Void> stopped = server.shutdown();
 
@@ -265,14 +254,8 @@ class NioShutdownBehaviorTest extends NioShutdownFixture {
                     final ShutdownResult result = server.shutdownResult().resultNow();
                     assertThat(result.kind()).isEqualTo(ShutdownKind.DEADLINE_EXCEEDED);
                     assertThat(result.remainingResources()).containsEntry(Resource.HANDLER_TASKS, 1L);
-                    final Throwable cause;
-                    try {
-                        AppFixtureSupport.get(stopped);
-                        throw new AssertionError("기한 초과여야 한다");
-                    } catch (ExecutionException e) {
-                        cause = e.getCause();
-                    }
-                    assertThat(cause)
+                    assertThatThrownBy(() -> AppFixtureSupport.get(stopped))
+                            .cause()
                             .isInstanceOfSatisfying(
                                     ShutdownDeadlineExceededException.class,
                                     timeout -> assertThat(timeout.remainingResources())

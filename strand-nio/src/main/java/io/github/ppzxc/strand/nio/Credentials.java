@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
@@ -20,11 +19,6 @@ public final class Credentials {
 
     /** Creates credentials after validating the mechanism and copying the secret. */
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "of is the standard static-factory name and keeps credential construction concise.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static Credentials of(final String mechanism, final byte[] secret) {
         Objects.requireNonNull(mechanism, "mechanism");
         Objects.requireNonNull(secret, "secret");

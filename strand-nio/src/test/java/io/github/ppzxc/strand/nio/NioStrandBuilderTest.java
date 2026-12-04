@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.OwnerLimits;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
@@ -13,6 +12,7 @@ import io.github.ppzxc.strand.nio.internal.ProgressSpace;
 import io.github.ppzxc.strand.nio.internal.TlsTestSupport;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,11 +24,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test intentionally exercises NIO implementation types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class NioStrandBuilderTest extends NioStrandBuilderFixture {
     private static final Resource[] PROGRESS = {
@@ -56,12 +51,6 @@ class NioStrandBuilderTest extends NioStrandBuilderFixture {
         }
 
         @SuppressWarnings("PMD.CloseResource")
-        @PolicyException(
-                rule = "PMD.CloseResource",
-                reason =
-                        "The Java 8 release API lacks ExecutorService.close; this executor is shut down before the rejection check.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Test
         void anExecutorThatRejectsEvenTheProbeTaskIsRejected() {
             final ExecutorService shut = Executors.newSingleThreadExecutor();
@@ -262,20 +251,22 @@ class NioStrandBuilderTest extends NioStrandBuilderFixture {
                         .security(security)
                         .resourceLimits(limitsFrom(space, null, false))
                         .build();
-                for (final Resource kind : PROGRESS) {
+                for (final Resource kind : Arrays.stream(PROGRESS)
+                        .filter(resource -> space.get(resource) != 0)
+                        .toArray(Resource[]::new)) {
                     final long required = space.get(kind);
-                    if (required == 0) {
-                        continue;
-                    }
-                    for (int ownerIndex = 0; ownerIndex < 2; ownerIndex++) {
-                        final boolean owner = ownerIndex != 0;
+                    final boolean[] owners = {false, true};
+                    final String[] scopes = {"per-connection", "per-owner"};
+                    for (int ownerIndex = 0; ownerIndex < owners.length; ownerIndex++) {
+                        final boolean owner = owners[ownerIndex];
+                        final String scope = scopes[ownerIndex];
                         assertThatThrownBy(() -> complete()
                                         .security(security)
                                         .resourceLimits(limitsFrom(space, kind, owner))
                                         .build())
                                 .isInstanceOf(IllegalArgumentException.class)
                                 .hasMessageContaining(kind.name())
-                                .hasMessageContaining(owner ? "per-owner" : "per-connection")
+                                .hasMessageContaining(scope)
                                 .hasMessageContaining("required=" + required)
                                 .hasMessageContaining("configured=" + (required - 1));
                     }

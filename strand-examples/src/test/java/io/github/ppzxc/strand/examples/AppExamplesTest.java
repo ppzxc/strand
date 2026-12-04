@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.examples;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.netty.NettySecurity;
 import io.github.ppzxc.strand.netty.Transport;
@@ -16,12 +15,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason =
-                "The cross-transport TLS tests use shared NIO testFixtures to create deterministic server and client contexts.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class AppExamplesTest {
 
     private static void assertFullFlow(final AppExampleSupport.Outcome outcome) {

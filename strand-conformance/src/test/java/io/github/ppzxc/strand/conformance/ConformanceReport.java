@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.conformance;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -12,12 +11,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason =
-                "This test-only report aggregates its private path and outcome records; no product boundary is crossed.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class ConformanceReport {
 
     static final String CORE_PATH = "core";
@@ -38,11 +31,6 @@ final class ConformanceReport {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered map is local to deterministic report construction.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static ConformanceReport forPath(final String path, final List<VectorOutcome> outcomes) {
         final Map<String, List<VectorOutcome>> result = new LinkedHashMap<>();
         result.put(path, outcomes);
@@ -50,11 +38,6 @@ final class ConformanceReport {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "These ordered maps are local to deterministic report aggregation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static ConformanceReport integrated(final Map<String, List<VectorOutcome>> outcomesByPath) {
         final Map<String, Map<String, VectorOutcome>> vectorsByPath = new LinkedHashMap<>();
         final Set<String> ids = new LinkedHashSet<>();
@@ -78,11 +61,6 @@ final class ConformanceReport {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered map is local to deterministic outcome aggregation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static VectorOutcome integratedOutcome(final String vectorId, final VectorOutcome core, final VectorOutcome nio) {
         final Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
         byPath.put(CORE_PATH, Collections.singletonMap(vectorId, core));
@@ -91,11 +69,6 @@ final class ConformanceReport {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered map is local to deterministic outcome aggregation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static VectorOutcome integratedOutcome(
             final String vectorId, final VectorOutcome core, final VectorOutcome nio, final VectorOutcome netty) {
         final Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
@@ -188,11 +161,6 @@ final class ConformanceReport {
         final VectorOutcome[] outcomes;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason = "Private varargs call sites create this array, and the report only iterates it.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         PathOutcomes(final String name, final VectorOutcome... outcomes) {
             this.name = name;
             this.outcomes = outcomes;

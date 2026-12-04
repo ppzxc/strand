@@ -71,13 +71,12 @@ jobs:
         run: python3 .github/scripts/test/test_prepare_osv_inputs.py
       - name: Test required CI result gate
         run: python3 .github/scripts/test/test_ci_gate.py
-      - name: Test Error Prone report and consumer warning gates
-        run: |
-          python3 .github/scripts/test/test_error_prone_logs.py
-          python3 deploy-test/scripts/test_warning_baseline.py
-      # 배포 테스트 하네스 (a): mavenLocal에 배포한 core를 외부 소비자 4개가 받아 쓰는지 확인한다.
-      - name: Deploy test harness (a)
-        run: ./gradlew deployTest
+      - name: Test Error Prone report collection
+        run: python3 .github/scripts/test/test_error_prone_logs.py
+      - name: Verify published artifacts
+        run: ./gradlew verifyPublication
+      - name: Test publication verification failures
+        run: python3 .github/scripts/test/test_publication.py
       - name: Upload SpotBugs reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -85,7 +84,6 @@ jobs:
           name: spotbugs-reports
           path: |
             **/build/reports/spotbugs/*.xml
-            deploy-test/maven-*/target/spotbugsXml.xml
           if-no-files-found: error
           retention-days: 14
       - name: Upload PMD reports
@@ -95,26 +93,10 @@ jobs:
           name: pmd-reports
           path: |
             **/build/reports/pmd/*.xml
-            deploy-test/maven-*/target/pmd.xml
           if-no-files-found: error
-      - name: Upload independent consumer compiler logs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: error-prone-consumers
-          path: deploy-test/*/output.log
-          if-no-files-found: ignore
       - name: Resolve SCA inputs
         run: |
           ./gradlew --no-configuration-cache --write-locks --write-verification-metadata sha256 -I .github/scripts/osv-locks.init.gradle resolveAllForOsv --console=plain
-          for consumer in deploy-test/gradle-classpath deploy-test/gradle-modulepath; do
-            ./gradlew -p "$consumer" --no-configuration-cache --write-locks --write-verification-metadata sha256 -I "$GITHUB_WORKSPACE/.github/scripts/osv-locks.init.gradle" -PstrandVersion="$(sed -n 's/^version=//p' gradle.properties)" resolveAllForOsv --console=plain
-          done
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends maven
-          for consumer in deploy-test/maven-classpath deploy-test/maven-modulepath; do
-            mvn -B -DstrandVersion="$(sed -n 's/^version=//p' gradle.properties)" -f "$consumer/pom.xml" org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom
-          done
       - name: Scan resolved dependencies
         run: |
           python3 .github/scripts/prepare-osv-inputs.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/osv-inputs"
@@ -147,8 +129,6 @@ jobs:
             ${{ runner.temp }}/osv-evidence.txt
           if-no-files-found: ignore
           retention-days: 90
-      - name: Deploy test harness self-check
-        run: deploy-test/self-check.sh "$(sed -n 's/^version=//p' gradle.properties)"
 
   runtime:
     name: runtime (JDK ${{ matrix.java }})

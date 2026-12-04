@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Locale;
@@ -8,11 +7,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason = "Repeated hex fragments are independent wire-protocol fixtures with exact expected bytes.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class EndpointPart0 {
 
     static final int MIN_FRAME_SIZE = 16_384;

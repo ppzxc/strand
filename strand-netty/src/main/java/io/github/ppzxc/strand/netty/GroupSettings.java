@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.WriteQueueLimit;
@@ -13,11 +12,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason = "Public transport builders inherit these fluent methods from this package-private type.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class GroupSettings<B extends GroupSettings<B>> {
     @Nullable
     EventLoopGroup eventLoops;

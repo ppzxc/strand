@@ -3,9 +3,10 @@ package io.github.ppzxc.strand.core.internal;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.Admission;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.ApplicationSend;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.Phase;
+import java.util.Collections;
+import java.util.Map;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -29,8 +30,7 @@ abstract class ConnectionPhasePart2 extends ConnectionPhasePart1 {
             final Phase phase,
             final Admission hello,
             final Admission helloAck,
-            final @Nullable Admission auth,
-            final @Nullable Admission authAck,
+            final Admission[] auth,
             final Admission ping,
             final Admission reset,
             final Admission application) {
@@ -44,12 +44,10 @@ abstract class ConnectionPhasePart2 extends ConnectionPhasePart1 {
             softly.assertThat(subject.admit(APP, false)).isEqualTo(application);
             softly.assertThat(subject.admit(APP + 5, false)).isEqualTo(application);
         }
-        if (auth != null) {
-            softly.assertThat(server(phase).admit(FrameType.AUTH, false)).isEqualTo(auth);
-            softly.assertThat(server(phase).admit(FrameType.AUTH, true)).isEqualTo(authAck);
-            softly.assertThat(client(phase).admit(FrameType.AUTH, false)).isEqualTo(auth);
-            softly.assertThat(client(phase).admit(FrameType.AUTH, true)).isEqualTo(authAck);
-        }
+        softly.assertThat(server(phase).admit(FrameType.AUTH, false)).isEqualTo(auth[0]);
+        softly.assertThat(server(phase).admit(FrameType.AUTH, true)).isEqualTo(auth[1]);
+        softly.assertThat(client(phase).admit(FrameType.AUTH, false)).isEqualTo(auth[2]);
+        softly.assertThat(client(phase).admit(FrameType.AUTH, true)).isEqualTo(auth[3]);
         softly.assertAll();
     }
 
@@ -78,12 +76,12 @@ abstract class ConnectionPhasePart2 extends ConnectionPhasePart1 {
     @Test
     void sendsAreDeferredAndIdlePingSuppressedUntilTheGateOpens() {
         final SoftAssertions softly = new SoftAssertions();
+        final Map<Phase, ApplicationSend> openSend = Collections.singletonMap(Phase.OPEN, ApplicationSend.NOW);
         for (final Phase phase : establishing()) {
             final boolean open = phase == Phase.OPEN;
-            final ApplicationSend expected = open ? ApplicationSend.NOW : ApplicationSend.DEFER;
-            softly.assertThat(server(phase).applicationSend()).isEqualTo(expected);
-            if (phase != Phase.PREFACE) {
-                softly.assertThat(client(phase).applicationSend()).isEqualTo(expected);
+            for (final ConnectionPhase subject : subjectsFor(phase)) {
+                softly.assertThat(subject.applicationSend())
+                        .isEqualTo(openSend.getOrDefault(phase, ApplicationSend.DEFER));
             }
             softly.assertThat(server(phase).mayIdlePing()).isEqualTo(open);
         }
@@ -105,10 +103,7 @@ abstract class ConnectionPhasePart2 extends ConnectionPhasePart1 {
     @MethodSource("establishingPhases")
     void closeExchangeIsPossibleInEveryEstablishingPhase(final Phase established) {
         final SoftAssertions softly = new SoftAssertions();
-        final ConnectionPhase[] subjects = established == Phase.PREFACE
-                ? new ConnectionPhase[] {server(established)}
-                : new ConnectionPhase[] {server(established), client(established)};
-        for (final ConnectionPhase subject : subjects) {
+        for (final ConnectionPhase subject : subjectsFor(established)) {
             subject.closeReceived(NO_ERROR);
             softly.assertThat(subject.phase()).isEqualTo(Phase.CLOSING);
             softly.assertThat(subject.closeExchanged()).isTrue();

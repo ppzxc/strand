@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Extensions;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
@@ -24,11 +23,6 @@ public final class IncomingRequest {
     private final Result<RequestEnd> endedValue;
 
     @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-    @PolicyException(
-            rule = "PMD.ArrayIsStoredDirectly",
-            reason = "The decoded event transfers its owned body here, and payload() returns a defensive copy.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     IncomingRequest(
             final ConnectionEngine engine,
             final NettyStrandConnection connection,

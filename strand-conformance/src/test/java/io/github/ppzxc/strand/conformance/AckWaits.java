@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -81,11 +80,6 @@ final class AckWaits {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This map groups one vector's timer samples by step in a single-threaded check.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static int maxLimitsCrossedInOneAdvance(final JsonObject vector) {
         final Map<Integer, Set<String>> crossed = new HashMap<>();
         int max = 0;

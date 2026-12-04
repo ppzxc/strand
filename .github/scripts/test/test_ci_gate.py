@@ -54,7 +54,8 @@ class CiGateTest(unittest.TestCase):
         self.assertEqual(ci["jobs"]["ci-ok"]["if"], "always()")
         self.assertIn("actions/checkout@", str(ci["jobs"]["ci-ok"]["steps"]))
         self.assertIn("./gradlew check", str(ci["jobs"]["verify"]["steps"]))
-        self.assertIn("./gradlew deployTest", str(ci["jobs"]["verify"]["steps"]))
+        self.assertIn("./gradlew verifyPublication", str(ci["jobs"]["verify"]["steps"]))
+        self.assertIn("test_publication.py", str(ci["jobs"]["verify"]["steps"]))
         self.assertEqual(ci["jobs"]["runtime"]["strategy"]["matrix"]["java"], [8, 11, 17, 21, 25])
         verify_steps = str(ci["jobs"]["verify"]["steps"])
         for required in ("Scan secrets", "Scan resolved dependencies"):
@@ -65,8 +66,8 @@ class CiGateTest(unittest.TestCase):
         self.assertEqual(set(release["jobs"]["release"]["needs"]), {"preflight", "gate"})
         self.assertNotIn("if", release["jobs"]["release"])
         steps = [step.get("name") for step in release["jobs"]["release"]["steps"]]
-        self.assertLess(steps.index("Upload to Central Portal"), steps.index("Wait for VALIDATED and run deploy test harness (b)"))
-        self.assertLess(steps.index("Wait for VALIDATED and run deploy test harness (b)"), steps.index("Create draft GitHub Release"))
+        self.assertLess(steps.index("Upload to Central Portal"), steps.index("Wait for VALIDATED"))
+        self.assertLess(steps.index("Wait for VALIDATED"), steps.index("Create draft GitHub Release"))
         preflight_steps = str(release["jobs"]["preflight"]["steps"])
         self.assertIn("check-release-tag.sh", preflight_steps)
         self.assertIn("check-release-secrets.sh", preflight_steps)

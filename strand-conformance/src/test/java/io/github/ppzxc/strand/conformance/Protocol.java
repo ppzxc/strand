@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -15,11 +14,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.UseConcurrentHashMap")
-@PolicyException(
-        rule = "PMD.UseConcurrentHashMap",
-        reason = "These maps preserve protocol declaration order and are local to initialization or one conversion.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class Protocol {
 
     static final String PREFACE_HEAD = "c0de53545230";

@@ -46,12 +46,13 @@ class CorePreflightReportsWriteLimitOnAMessageTransportAsUnsupportedTest {
 
     @Test
     void interruptedFailureRestoresThreadInterruptStatus() {
+        assertThat(interruptedFailureRetainsInterrupt()).isTrue();
+    }
+
+    private static boolean interruptedFailureRetainsInterrupt() {
         try {
-            assertThat(NioVectorRunner.interrupted("v", new InterruptedException())
-                                            .status()
-                                    == VectorOutcome.Status.FAIL
-                            && Thread.currentThread().isInterrupted())
-                    .isTrue();
+            return NioVectorRunner.interrupted("v", new InterruptedException()).status() == VectorOutcome.Status.FAIL
+                    && Thread.currentThread().isInterrupted();
         } finally {
             Thread.interrupted();
         }

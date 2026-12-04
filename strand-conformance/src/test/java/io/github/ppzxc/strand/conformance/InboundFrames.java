@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -14,11 +13,6 @@ final class InboundFrames {
     private static final int PING_PAYLOAD_HEX = Protocol.PING_PAYLOAD_SIZE * 2;
 
     @SuppressWarnings("PMD.AvoidStringBufferField")
-    @PolicyException(
-            rule = "PMD.AvoidStringBufferField",
-            reason = "Streaming frame parsing must retain partial input between feed calls.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private final StringBuilder buffer = new StringBuilder();
 
     private boolean prefaceChecked;

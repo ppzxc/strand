@@ -3,16 +3,33 @@ package io.github.ppzxc.strand.integration.app;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class AppWait {
     private AppWait() {}
+
+    static void awaitOrFail(final CountDownLatch latch, final long timeout, final TimeUnit unit, final String message)
+            throws InterruptedException {
+        if (!latch.await(timeout, unit)) {
+            throw new AssertionError(message);
+        }
+    }
+
+    static void pauseFirstCall(final AtomicInteger calls, final CountDownLatch entered, final CountDownLatch release)
+            throws InterruptedException {
+        if (calls.getAndIncrement() == 0) {
+            entered.countDown();
+            release.await();
+        }
+    }
 
     static InetSocketAddress anyLoopback() {
         return new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);

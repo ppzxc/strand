@@ -5,7 +5,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -62,11 +61,6 @@ class AuthVectorsTest {
             "auth/server-auth-revoked-before-expired-first-notification-wins");
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The test section map is populated once in static setup and read afterward.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static final Map<String, String> FRAME_SECTIONS = new HashMap<>();
 
     static JsonObject vector(final String key) {
@@ -86,11 +80,9 @@ class AuthVectorsTest {
     @Test
     void theAuthFileHoldsNothingBesidesTheRequiredVectors() {
         final List<String> inFile = new ArrayList<>();
-        for (final String key : RawVectors.byKey().keySet()) {
-            if (key.startsWith("auth/")) {
-                inFile.add(key);
-            }
-        }
+        RawVectors.byKey().keySet().stream()
+                .filter(key -> key.startsWith("auth/"))
+                .forEach(inFile::add);
         assertThat(inFile).containsExactlyInAnyOrderElementsOf(REQUIRED);
     }
 
@@ -103,14 +95,14 @@ class AuthVectorsTest {
     void everyAuthVectorPointsToTheAuthSectionsOrTheFramesItChecks() {
         final RequirementIndex index = RequirementIndex.ofSpecification();
         assertSoftly(softly -> {
-            for (final String key : REQUIRED) {
+            REQUIRED.stream().filter(FRAME_SECTIONS::containsKey).forEach(key -> {
                 final List<String> sections = index.sectionsOf(key, RawVectors.requirementsOf(vector(key)));
-                if (FRAME_SECTIONS.containsKey(key)) {
-                    softly.assertThat(sections).as(key).contains(FRAME_SECTIONS.get(key));
-                } else {
-                    softly.assertThat(sections).as(key).anyMatch(section -> section.startsWith("3.3"));
-                }
-            }
+                softly.assertThat(sections).as(key).contains(FRAME_SECTIONS.get(key));
+            });
+            REQUIRED.stream().filter(key -> !FRAME_SECTIONS.containsKey(key)).forEach(key -> {
+                final List<String> sections = index.sectionsOf(key, RawVectors.requirementsOf(vector(key)));
+                softly.assertThat(sections).as(key).anyMatch(section -> section.startsWith("3.3"));
+            });
         });
     }
 

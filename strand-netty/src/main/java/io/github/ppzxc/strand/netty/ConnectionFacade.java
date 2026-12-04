@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.net.InetSocketAddress;
 import java.util.Objects;
@@ -11,16 +10,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.PublicMemberInNonPublicType"})
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Connection startup installs the netty.internal channel on the connection engine.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason = "Public peer accessors are declared here so NettyStrandConnection stays within the method limit.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class ConnectionFacade {
     final ConnectionEngine engine;
 

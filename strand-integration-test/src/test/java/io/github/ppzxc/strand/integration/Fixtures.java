@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import java.nio.charset.StandardCharsets;
@@ -17,11 +16,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Frame indexing reads ControlledPassage frames from nio.internal.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class Fixtures {
 
     static final long TIMEOUT_MS = 5000L;
@@ -64,11 +58,6 @@ final class Fixtures {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The frame index is local to parsing one captured passage on the test thread.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Map<Long, Integer> requestTypeByStream(
             final List<ControlledPassage.Frame> frames, final boolean sentByClient) {
         final Map<Long, Integer> typeByStream = new HashMap<>();

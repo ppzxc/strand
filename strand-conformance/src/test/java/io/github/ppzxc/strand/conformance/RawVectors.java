@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.conformance;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
@@ -26,12 +25,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason =
-                "This test-only vector loader reads its private snapshot and Gson values; no Strand module boundary is crossed.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class RawVectors {
 
     private static final SnapshotHolder SNAPSHOT = new SnapshotHolder();
@@ -41,11 +34,6 @@ final class RawVectors {
     private RawVectors() {}
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The vector index is assembled in file order inside the private cache lock.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Map<String, JsonObject> byKey() {
         CACHE_LOCK.lock();
         try {
@@ -147,11 +135,6 @@ final class RawVectors {
         final List<Path> files;
 
         @SuppressWarnings("PMD.UseConcurrentHashMap")
-        @PolicyException(
-                rule = "PMD.UseConcurrentHashMap",
-                reason = "Vector cache access is serialized by RawVectors' private cache lock.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         final Map<Path, List<JsonObject>> vectorsByFile = new HashMap<>();
 
         @Nullable

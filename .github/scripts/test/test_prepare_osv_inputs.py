@@ -16,12 +16,8 @@ REQUIRED_INPUTS = [
     "strand-load/gradle.lockfile",
     "build-logic/gradle.lockfile",
     "gradle/verification-metadata.xml",
-    "deploy-test/gradle-classpath/gradle.lockfile",
-    "deploy-test/gradle-modulepath/gradle.lockfile",
-    "deploy-test/gradle-classpath/gradle/verification-metadata.xml",
-    "deploy-test/gradle-modulepath/gradle/verification-metadata.xml",
-    "deploy-test/maven-classpath/target/bom.json",
-    "deploy-test/maven-modulepath/target/bom.json",
+    "build/publication-verification/consumers/module/gradle.lockfile",
+    "build/publication-verification/consumers/pom/gradle.lockfile",
 ]
 
 
@@ -51,7 +47,7 @@ class PrepareOsvInputsTest(unittest.TestCase):
                 for path in target.rglob("*")
                 if path.is_file()
             }
-            self.assertEqual(staged, set(REQUIRED_INPUTS))
+            self.assertEqual(staged, {path.removeprefix("build/") for path in REQUIRED_INPUTS})
             self.assertFalse((target / "build/tmp/test/caches/unrelated.pom").exists())
 
     def test_missing_required_input_fails_before_staging_any_files(self):

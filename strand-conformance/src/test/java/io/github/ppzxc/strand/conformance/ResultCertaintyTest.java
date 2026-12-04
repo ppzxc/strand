@@ -64,15 +64,17 @@ class ResultCertaintyTest {
                 for (final JsonObject result : resultEvents(entry.getValue())) {
                     final String status = result.get(STATUS_FIELD).getAsString();
                     final String certainty = result.get(CERTAINTY_FIELD).getAsString();
-                    if (Objects.equals(status, "OK")) {
-                        softly.assertThat(certainty).as(entry.getKey()).isEqualTo("response");
-                    }
-                    if (!result.has(STREAM_ID_FIELD)) {
-                        softly.assertThat(certainty).as(entry.getKey()).isEqualTo(NOT_PROCESSED);
-                        softly.assertThat(status)
-                                .as(entry.getKey())
-                                .isIn("UNAVAILABLE", "CANCELLED", "DEADLINE_EXCEEDED");
-                    }
+                    softly.assertThat(!Objects.equals(status, "OK") || Objects.equals(certainty, "response"))
+                            .as(entry.getKey() + ": OK certainty")
+                            .isTrue();
+                    softly.assertThat(result.has(STREAM_ID_FIELD) || Objects.equals(certainty, NOT_PROCESSED))
+                            .as(entry.getKey() + ": absent stream certainty")
+                            .isTrue();
+                    softly.assertThat(result.has(STREAM_ID_FIELD)
+                                    || Arrays.asList("UNAVAILABLE", "CANCELLED", "DEADLINE_EXCEEDED")
+                                            .contains(status))
+                            .as(entry.getKey() + ": absent stream status")
+                            .isTrue();
                 }
             }
         });

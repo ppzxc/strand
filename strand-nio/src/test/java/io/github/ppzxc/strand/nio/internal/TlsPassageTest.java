@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -26,12 +25,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.UnnecessaryModifier")
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class TlsPassageTest {
     private static final String LOCALHOST = "localhost";
 
@@ -57,11 +50,6 @@ class TlsPassageTest {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason = "The loopback channels transfer to the client and server TLS passages, which @AfterEach closes.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void openPair(final SSLContext clientContext, final String host)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
@@ -129,11 +117,6 @@ class TlsPassageTest {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "This TLS test must inspect JDK SSLEngine status to drive each handshake step.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static boolean handshakeStep(
             final SocketChannel channel,
             final SSLEngine engine,
@@ -161,11 +144,6 @@ class TlsPassageTest {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "This TLS test must retrieve delegated tasks directly from the JDK SSLEngine.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void runTasks(final SSLEngine engine) {
         Runnable task = engine.getDelegatedTask();
         while (task != null) {
@@ -185,11 +163,6 @@ class TlsPassageTest {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "This TLS test must inspect the JDK SSLEngineResult status after unwrap.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static boolean unwrapHandshake(
             final SocketChannel channel, final SSLEngine engine, final ByteBuffer inbound, final ByteBuffer app)
             throws IOException {
@@ -207,6 +180,10 @@ class TlsPassageTest {
     @Nested
     @NullMarked
     class HandshakeTests {
+        private void requireValidConsumption(final int consumed, final int remaining) {
+            assertThat(consumed).isBetween(0, remaining);
+        }
+
         @Test
         void inboundOwnsItsPayloadAndReturnsCopies() {
             inboundSource[0] = 9;
@@ -250,10 +227,7 @@ class TlsPassageTest {
             while ((offset < payload.length || client.pendingOutput()) && System.nanoTime() < limit) {
                 final int remaining = payload.length - offset;
                 final int consumed = client.writeBytes(payload, offset, remaining);
-                softly.assertThat(consumed).isBetween(0, remaining);
-                if (consumed < 0 || consumed > remaining) {
-                    break;
-                }
+                requireValidConsumption(consumed, remaining);
                 largest = Math.max(largest, consumed);
                 offset += consumed;
                 client.await(20, true, offset < payload.length || client.pendingOutput());
@@ -307,16 +281,20 @@ class TlsPassageTest {
     @Nested
     @NullMarked
     class SecurityAndClosureTests {
+        private void expectSslOrCompletion(final TlsPassage passage) {
+            try {
+                pumpUntilFailure(passage);
+            } catch (IOException failure) {
+                assertThat(failure).isInstanceOf(SSLException.class);
+            }
+        }
+
         @Test
         void clientRejectsAServerWhoseCertificateDoesNotMatchTheHostName()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
             openPair(TlsTestSupport.client(), "wrong.example.invalid");
             final CompletableFuture<@Nullable Void> serverSide = CompletableFuture.runAsync(() -> {
-                try {
-                    pumpUntilFailure(server);
-                } catch (IOException e) {
-                    assertThat(e).isInstanceOf(SSLException.class);
-                }
+                expectSslOrCompletion(server);
             });
 
             assertThatThrownBy(() -> pumpUntilFailure(client)).isInstanceOf(SSLException.class);
@@ -328,11 +306,7 @@ class TlsPassageTest {
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
             openPair(TlsTestSupport.stranger(), LOCALHOST);
             final CompletableFuture<@Nullable Void> serverSide = CompletableFuture.runAsync(() -> {
-                try {
-                    pumpUntilFailure(server);
-                } catch (IOException e) {
-                    assertThat(e).isInstanceOf(SSLException.class);
-                }
+                expectSslOrCompletion(server);
             });
 
             assertThatThrownBy(() -> pumpUntilFailure(client)).isInstanceOf(SSLException.class);
@@ -341,11 +315,6 @@ class TlsPassageTest {
 
         @Test
         @SuppressWarnings("PMD.LawOfDemeter")
-        @PolicyException(
-                rule = "PMD.LawOfDemeter",
-                reason = "This test inspects JDK SSLEngine parameters to verify the TLS hostname policy.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void enginesNeverEnableProtocolsBelowTls12()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
             final SoftAssertions softly = new SoftAssertions();

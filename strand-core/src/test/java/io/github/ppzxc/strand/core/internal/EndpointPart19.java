@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +17,9 @@ abstract class EndpointPart19 extends EndpointPart18 {
     @Test
     void manyUnwrittenRequestsEachEndExactlyOnceOnPeerCloseAndOnTransportLoss() {
         final int count = 5000;
-        for (final boolean peerClose : new boolean[] {true, false}) {
+        final List<Consumer<Endpoint>> endings =
+                Arrays.asList(endpoint -> Drive.receive(endpoint, bytes(closeNoErrorLast(0))), Endpoint::disconnect);
+        for (final Consumer<Endpoint> end : endings) {
             final Endpoint client = client();
             Drive.receive(client, bytes(helloWith("0002" + String.format(Locale.ROOT, "%08x", count))));
             Drive.receive(client, bytes(HELLO_ACK));
@@ -26,11 +29,7 @@ abstract class EndpointPart19 extends EndpointPart18 {
             for (int i = 0; i < count; i++) {
                 client.request(257, emptyBody());
             }
-            if (peerClose) {
-                Drive.receive(client, bytes(closeNoErrorLast(0)));
-            } else {
-                client.disconnect();
-            }
+            end.accept(client);
 
             final List<Event> events = Drive.drainEvents(client);
             assertThat(Arrays.asList(

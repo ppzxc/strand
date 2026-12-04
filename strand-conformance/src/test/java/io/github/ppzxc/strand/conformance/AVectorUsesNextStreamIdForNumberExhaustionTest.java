@@ -8,7 +8,6 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -48,12 +47,9 @@ class AVectorUsesNextStreamIdForNumberExhaustionTest {
     @Test
     void timeVectorsNeverReachTheLimitExactly() {
         assertSoftly(softly -> {
-            int declared = 0;
-            for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-                if (NewVectorCoverageTest.checkTimeoutVector(softly, entry.getKey(), entry.getValue())) {
-                    declared++;
-                }
-            }
+            final long declared = RawVectors.byKey().entrySet().stream()
+                    .filter(entry -> NewVectorCoverageTest.checkTimeoutVector(softly, entry.getKey(), entry.getValue()))
+                    .count();
             softly.assertThat(declared).isGreaterThanOrEqualTo(11);
         });
     }

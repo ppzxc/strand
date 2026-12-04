@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import java.util.Collections;
@@ -12,11 +11,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason = "This unit test inspects its package-private endpoint and stream fixture to verify frame splitting.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class EndpointStreamSplitPart0 {
 
     static final String GOLDEN_RESOURCE = "stream-split-golden.txt";
@@ -32,11 +26,6 @@ abstract class EndpointStreamSplitPart0 {
         final byte[] stream;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason = "Each fixture case owns its assembled stream, which the test only reads.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         SplitCase(final Supplier<Endpoint> endpoint, final byte[] stream) {
             this.endpoint = endpoint;
             this.stream = stream;
@@ -70,11 +59,6 @@ abstract class EndpointStreamSplitPart0 {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The ordered cases map preserves stable split-test names in one test fixture.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Map<String, SplitCase> cases() {
         final EndpointConfig defaults = EndpointConfig.defaults();
         final EndpointConfig big = EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE);

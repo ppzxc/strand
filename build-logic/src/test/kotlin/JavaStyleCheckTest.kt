@@ -231,6 +231,8 @@ class JavaStyleCheckTest {
 
   private fun BuildFixture.writeEmptyJavaStyleBaselines() {
     writeAtRepoRoot("docs/quality/java-style-baseline.txt", "")
-    writeAtRepoRoot("docs/quality/pmd-suppression-baseline.txt", "")
+    writeAtRepoRoot("config/policy/policy-exceptions.xml", "<policyExceptions/>\n")
+    writeAtRepoRoot("config/spotbugs/exclude-filter.xml", "<FindBugsFilter/>\n")
+    writeAtRepoRoot("config/pmd/pmd-java.xml", "<ruleset/>\n")
   }
 }

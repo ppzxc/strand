@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -32,22 +31,11 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NettyEngineRigWork2 extends NettyEngineRigWork {
     @SuppressFBWarnings(
             value = "CT_CONSTRUCTOR_THROW",
             justification =
                     "The rig binds loopback sockets while it is constructed, and NettyEngineRigWork3 must extend this type.")
-    @PolicyException(
-            rule = "CT_CONSTRUCTOR_THROW",
-            reason =
-                    "Test rig setup binds loopback sockets and throws IOException before the rig is published. Work3 extends this type, so it cannot be final.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     NettyEngineRigWork2(
             final ConnectionParams.Role role,
             final @Nullable RequestHandler handler,

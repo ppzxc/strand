@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.load;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.security.GeneralSecurityException;
@@ -18,11 +17,6 @@ public final class LoadCli {
 
     /// Starts the load command with the process streams.
     @SuppressWarnings({"SystemOut"})
-    @PolicyException(
-            rule = "SystemOut",
-            reason = "The JVM entry point binds injectable command streams to the process standard streams.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static void main(final String[] args) {
         final int exit = execute(Arrays.asList(args), System.out, System.err);
         System.exit(exit);
@@ -30,17 +24,6 @@ public final class LoadCli {
 
     /// Runs a load command with injectable input and output streams.
     @SuppressWarnings({"InitializeInline", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "InitializeInline",
-            reason = "Each checked failure branch assigns one exit code before the final return.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "The CLI boundary formats unexpected runtime failures as one-line command errors and returns a process status.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static int execute(final List<String> args, final PrintStream out, final PrintStream err) {
         int status;
         try {
@@ -63,11 +46,6 @@ public final class LoadCli {
     }
 
     @SuppressWarnings({"PMD.CyclomaticComplexity"})
-    @PolicyException(
-            rule = "PMD.CyclomaticComplexity",
-            reason = "This dispatcher has one branch per public CLI command and delegates each command's work.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static int dispatch(final List<String> args, final PrintStream out, final PrintStream err)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException,
                     Orchestrator.RunFailed, RunConfig.Invalid {

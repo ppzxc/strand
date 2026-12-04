@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -111,12 +110,6 @@ class EndpointOutboxOrderTest {
         @SuppressFBWarnings(
                 value = "DMI_RANDOM_USED_ONLY_ONCE",
                 justification = "SpotBugs flags the seeded generator despite repeated draws in this golden model.")
-        @PolicyException(
-                rule = "DMI_RANDOM_USED_ONLY_ONCE",
-                reason =
-                        "The seeded generator feeds a committed golden trace; changing its draw sequence changes the model digests.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         Scenario(final long seed) {
             random = new Random(seed);
             variant = variantFor(seed);
@@ -125,12 +118,6 @@ class EndpointOutboxOrderTest {
         }
 
         @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
-        @PolicyException(
-                rule = "PMD.AvoidInstantiatingObjectsInLoops",
-                reason =
-                        "Each seeded PING operation needs a fresh payload with one random draw to preserve the golden trace.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         String run() {
             final StringBuilder trace = new StringBuilder();
             final byte[] zeroPingPayload = new byte[8];

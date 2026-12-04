@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -13,12 +12,6 @@ import org.junit.jupiter.api.Test;
 class StderrCaptureTest {
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void countsLeaksBeyondRetainedLogAndLeakExamples() throws IOException, InterruptedException {
         final StringBuilder input = new StringBuilder(2_048);
         for (int i = 0; i < 100; i++) {
@@ -37,12 +30,6 @@ class StderrCaptureTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void truncatesAnUnterminatedOversizedLineWhileDetectingLeakMarker() throws IOException, InterruptedException {
         final String input = "x".repeat(50_000) + "LEAK: oversized";
         final StderrCapture capture =

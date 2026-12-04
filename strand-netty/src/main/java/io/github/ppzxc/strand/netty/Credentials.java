@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
@@ -20,11 +19,6 @@ public final class Credentials {
 
     /// Creates credentials with a copied secret.
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "This static factory follows the established `of` naming convention for value creation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static Credentials of(final String mechanism, final byte[] secret) {
         Objects.requireNonNull(mechanism, "mechanism");
         Objects.requireNonNull(secret, "secret");

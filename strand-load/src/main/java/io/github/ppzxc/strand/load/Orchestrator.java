@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -96,12 +95,6 @@ final class Orchestrator {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "RunConfig is an immutable value carrier; this method copies its scalar measurement settings into result metadata.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     JsonObject executeSoak() throws RunFailed, IOException, InterruptedException {
         try {
             prepareKeystore();

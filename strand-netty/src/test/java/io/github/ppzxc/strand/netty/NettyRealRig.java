@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,11 +22,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class NettyRealRig extends NettyRealRigWork5 {
     static final class ReadinessObserver implements ConnectionParams.PreparationObserver {
         private final CompletableFuture<NettyStrandConnection> readinessFuture;
@@ -101,16 +95,6 @@ final class NettyRealRig extends NettyRealRigWork5 {
         }
 
         @SuppressWarnings({"PMD.UseTryWithResources", "PMD.AvoidInstantiatingObjectsInLoops"})
-        @PolicyException(
-                rule = "PMD.UseTryWithResources",
-                reason = "Accepted sockets transfer to pump workers and outlive the accept-loop iteration.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "PMD.AvoidInstantiatingObjectsInLoops",
-                reason = "Each accepted connection needs a fresh client socket for its relay lifetime.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void acceptLoop() {
             try {
                 while (!closed.get()) {
@@ -145,12 +129,6 @@ final class NettyRealRig extends NettyRealRigWork5 {
         }
 
         @SuppressWarnings("TryWithResourcesVariable")
-        @PolicyException(
-                rule = "TryWithResourcesVariable",
-                reason =
-                        "Java 8 requires declared try-with-resources variables; Error Prone's reference form requires Java 9.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void pump(final Socket from, final Socket destinationSocket, final boolean upstream) {
             final Thread thread = new Thread(
                     () -> {

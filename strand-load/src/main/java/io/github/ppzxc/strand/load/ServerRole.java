@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.netty.NettyStrandConnection;
@@ -73,12 +72,6 @@ final class ServerRole {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "RunConfig is an immutable value carrier; this method reads its configured response delay for the one scheduled callback.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static void respondAfterDelay(final RunConfig config, final Runnable respond) {
         if (config.serverDelay.isZero()) {
             respond.run();
@@ -89,12 +82,6 @@ final class ServerRole {
     }
 
     @SuppressWarnings({"PMD.CloseResource"})
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "The owned executor is force-stopped in finally so a stuck server task cannot block process shutdown.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static int run(final RunConfig config, final PrintStream out, final PrintStream err)
             throws IOException, GeneralSecurityException, ExecutionException, InterruptedException, TimeoutException {
         final ExecutorService executor = LoadSupport.newExecutor("strand-load-server");
@@ -114,11 +101,6 @@ final class ServerRole {
     }
 
     @SuppressWarnings({"PMD.CloseResource"})
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason = "The reader wraps process-owned System.in; closing it would close the process-wide input stream.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void serveControl(final PrintStream out) throws IOException {
         final BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         String line = reader.readLine();

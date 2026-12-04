@@ -2,9 +2,9 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import java.io.IOException;
@@ -24,12 +24,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioStrandPreparationFailureTest extends NioTestFixture {
     @Test
     void listenFailureIsAnAsynchronousFailureOfTheStage()
@@ -100,8 +94,8 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
                     () -> assertThat(serverFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION),
                     () -> assertThat(serverFailure.cause()).isInstanceOf(AuthenticationRejectedException.class),
                     () -> assertThat(serverFailure.remoteAddress()).isInstanceOf(InetSocketAddress.class),
-                    () -> Assertions.assertTrue(secretIsAbsent(clientFailure.cause()), "클라이언트 오류에 인증 비밀값이 없어야 한다"),
-                    () -> Assertions.assertTrue(secretIsAbsent(serverFailure.cause()), "서버 오류에 인증 비밀값이 없어야 한다"),
+                    () -> assertTrue(secretIsAbsent(clientFailure.cause()), "클라이언트 오류에 인증 비밀값이 없어야 한다"),
+                    () -> assertTrue(secretIsAbsent(serverFailure.cause()), "서버 오류에 인증 비밀값이 없어야 한다"),
                     () -> assertThat(clientFailure.toString()).doesNotContain(SECRET),
                     () -> assertThat(Credentials.of("BEARER", bytes(SECRET)).toString())
                             .doesNotContain(SECRET),
@@ -117,9 +111,7 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
             final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
             final IllegalStateException boom = new IllegalStateException("인증 저장소 오류");
             final NioStrandServer server = fixture.serverBuilder()
-                    .authenticate(credentials -> {
-                        throw boom;
-                    })
+                    .authenticate(credentials -> FailingCallbacks.failWith(boom))
                     .handler(r -> {})
                     .onConnectionFailure(serverFailures::add)
                     .build();
@@ -174,9 +166,7 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
             final Exception boom = new IOException("상태 생성 실패");
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
-                    .handlerFactory(connection -> {
-                        throw boom;
-                    })
+                    .handlerFactory(connection -> FailingCallbacks.failWith(boom))
                     .onConnectionFailure(serverFailures::add)
                     .build();
             final Listener listener = listen(server);
@@ -216,9 +206,7 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
             final Listener listener = listen(server);
             final NioStrandConnection connection = AppFixtureSupport.get(
                     fixture.clientBuilder().build().connect(AppFixtureSupport.loopback(listener)));
-            if (!factoryEntered.await(15, TimeUnit.SECONDS)) {
-                throw new AssertionError("handler factory did not start");
-            }
+            AppFixtureSupport.awaitOrFail(factoryEntered, 15, TimeUnit.SECONDS, "handler factory did not start");
 
             connection.abort();
             fixture.result(connection.closed());

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio.internal;
 
 import io.github.ppzxc.strand.api.ObservationBudget;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -24,11 +23,6 @@ public final class OwnerBudgets {
     };
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The EnumMap is populated during construction and only read after safe publication.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private final Map<Resource, Budget> budgets = new EnumMap<>(Resource.class);
 
     private final ObservationBudget observations;
@@ -36,11 +30,6 @@ public final class OwnerBudgets {
     private final AtomicReference<Runnable> releaseObserver = new AtomicReference<>(() -> {});
 
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason = "Each resource needs its own Budget object in this immutable owner snapshot.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public OwnerBudgets(final ResourceLimits limits) {
         for (final Resource resource : ConnectionBudgets.SHARED) {
             budgets.put(resource, new Budget(resource, limits.perOwner().get(resource)));

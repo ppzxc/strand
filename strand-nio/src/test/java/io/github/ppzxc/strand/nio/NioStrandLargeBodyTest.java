@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -12,25 +11,20 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioStrandLargeBodyTest {
     private final List<Runnable> closeables = new ArrayList<>();
 
@@ -41,13 +35,16 @@ class NioStrandLargeBodyTest {
         }
     }
 
-    static Stream<String> transports() {
-        return Stream.of("tcp", "tls");
+    static Stream<Arguments> transports() {
+        return Stream.of(
+                Arguments.of("tcp", (Function<AppFixture.Builder, AppFixture>) AppFixture.Builder::plain),
+                Arguments.of("tls", (Function<AppFixture.Builder, AppFixture>) AppFixture.Builder::tls));
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0}")
     @MethodSource("transports")
-    void concurrentLargeBodiesAreEchoedIntactAndEveryReservationIsReturned(final String transport)
+    void concurrentLargeBodiesAreEchoedIntactAndEveryReservationIsReturned(
+            final String transport, final Function<AppFixture.Builder, AppFixture> createFixture)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
         final AppFixture.Builder spec = new AppFixture.Builder()
@@ -58,7 +55,7 @@ class NioStrandLargeBodyTest {
                 })
                 .frame(settings -> settings.maxSize(1_048_576))
                 .payload(settings -> settings.bodyBytes(8L << 20));
-        try (final AppFixture fixture = Objects.equals(transport, "tls") ? spec.tls() : spec.plain()) {
+        try (final AppFixture fixture = createFixture.apply(spec)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(request -> request.respond(Status.OK, request.payload()))

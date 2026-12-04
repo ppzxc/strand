@@ -5,7 +5,6 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.NettyTransportViolationSample;
 import io.github.ppzxc.strand.netty.internal.NettyInternalViolationSample;
 import io.github.ppzxc.strand.nio.NioTransportViolationSample;
@@ -16,16 +15,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.LooseCoupling"})
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "These samples intentionally reference nio.internal and netty.internal to prove the boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.LooseCoupling",
-        reason = "ArchUnit JavaClasses is a concrete collection with no interface for an imported class set.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class CoreArchitectureTest extends CoreArchitecturePart0 {
     @Override
     boolean isCoreArchitecturePart0() {

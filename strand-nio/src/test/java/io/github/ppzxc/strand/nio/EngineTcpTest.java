@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Status;
@@ -30,12 +29,6 @@ class EngineTcpTest {
             value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
             justification =
                     "Each test assigns this rig before helper use; SpotBugs does not model JUnit's per-test lifecycle.")
-    @PolicyException(
-            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
-            reason =
-                    "Each test assigns this rig before helper use; JUnit-created test instances are not initialized through constructors.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private @Nullable RealRig rig;
 
     @AfterEach
@@ -68,10 +61,8 @@ class EngineTcpTest {
         softly.assertThat(notice.cause()).get().isInstanceOf(EOFException.class);
         final boolean done = pending.result().isDone();
         softly.assertThat(done).isTrue();
-        if (done) {
-            softly.assertThat(pending.result().resultNow().status()).isEqualTo(Status.UNAVAILABLE);
-            softly.assertThat(pending.result().resultNow().certainty()).isEqualTo(Certainty.UNKNOWN);
-        }
+        RequestResultAssertions.statusWhenDone(softly, pending.result(), done, Status.UNAVAILABLE);
+        RequestResultAssertions.certaintyWhenDone(softly, pending.result(), done, Certainty.UNKNOWN);
         softly.assertAll();
     }
 
@@ -90,10 +81,8 @@ class EngineTcpTest {
         softly.assertThat(notice.cause()).get().isNotInstanceOf(EOFException.class);
         final boolean done = pending.result().isDone();
         softly.assertThat(done).isTrue();
-        if (done) {
-            softly.assertThat(pending.result().resultNow().status()).isEqualTo(Status.UNAVAILABLE);
-            softly.assertThat(pending.result().resultNow().certainty()).isEqualTo(Certainty.UNKNOWN);
-        }
+        RequestResultAssertions.statusWhenDone(softly, pending.result(), done, Status.UNAVAILABLE);
+        RequestResultAssertions.certaintyWhenDone(softly, pending.result(), done, Certainty.UNKNOWN);
         softly.assertAll();
     }
 

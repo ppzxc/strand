@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
@@ -13,11 +12,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This slice crosses into netty.internal ConnectionBudgets, ProgressSpace, StrandChannel.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class EnginePart1 extends EngineState {
     EnginePart1(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);

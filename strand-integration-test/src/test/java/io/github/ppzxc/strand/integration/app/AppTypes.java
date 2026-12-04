@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
@@ -21,11 +20,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.MissingStaticMethodInNonInstantiatableClass")
-@PolicyException(
-        rule = "PMD.MissingStaticMethodInNonInstantiatableClass",
-        reason = "This package-private type groups test-only application interfaces and has no static operation.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class AppTypes {
     private AppTypes() {}
 

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -11,11 +10,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class NettyRig extends NettyRigWork5 {
     static final class LimitedChannel extends StrandChannel {
         private final AtomicLong capacity = new AtomicLong(Long.MAX_VALUE);

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -27,11 +26,6 @@ import org.jspecify.annotations.Nullable;
 /// Opens Strand connections over Netty transports.
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "The client opens connections through netty.internal channels, budgets, and the serial executor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public final class NettyStrandClient {
     private final CommonSettings.Common common;
     private final EndpointConfigSource configSource;
@@ -86,11 +80,6 @@ public final class NettyStrandClient {
         }
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         void collectMissing(List<String> missing) {}
 
@@ -151,12 +140,6 @@ public final class NettyStrandClient {
         }
 
         @SuppressWarnings("PMD.CloseResource")
-        @PolicyException(
-                rule = "PMD.CloseResource",
-                reason =
-                        "The EventLoop belongs to the caller-supplied group and is borrowed for this promise and attempt.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private NettyConnectAttempt open() {
             final SocketAddress address = this.address;
             final Transport transport = this.transport;
@@ -226,12 +209,6 @@ public final class NettyStrandClient {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason =
-                        "Any failure while starting the client socket must release the admission and fail the attempt promise.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void startRegistered(
                 final InetSocketAddress target,
                 final Transport transport,

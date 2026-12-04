@@ -15,6 +15,10 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 class StrandVersionTest extends StrandVersionPart0 {
+    private static CodeSource blockedCodeSource() {
+        throw new SecurityException("blocked");
+    }
+
     @Override
     boolean isStrandVersionPart0() {
         return true;
@@ -64,9 +68,7 @@ class StrandVersionTest extends StrandVersionPart0 {
     @Test
     void treatsBlockedCodeSourceLookupAsAbsent() {
         final SoftAssertions softly = new SoftAssertions();
-        softly.assertThat(StrandVersion.codeSourceOf(() -> {
-                    throw new SecurityException("blocked");
-                }))
+        softly.assertThat(StrandVersion.codeSourceOf(StrandVersionTest::blockedCodeSource))
                 .isNull();
         final CodeSource source = codeSource(null);
         softly.assertThat(StrandVersion.codeSourceOf(() -> source)).isSameAs(source);

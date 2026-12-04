@@ -30,12 +30,8 @@ class OsvPolicyTest(unittest.TestCase):
             "strand-load/gradle.lockfile",
             "build-logic/gradle.lockfile",
             "gradle/verification-metadata.xml",
-            "deploy-test/gradle-classpath/gradle.lockfile",
-            "deploy-test/gradle-modulepath/gradle.lockfile",
-            "deploy-test/gradle-classpath/gradle/verification-metadata.xml",
-            "deploy-test/gradle-modulepath/gradle/verification-metadata.xml",
-            "deploy-test/maven-classpath/target/bom.json",
-            "deploy-test/maven-modulepath/target/bom.json",
+            "publication-verification/consumers/module/gradle.lockfile",
+            "publication-verification/consumers/pom/gradle.lockfile",
         ]
         results = [{"source": {"path": path}, "packages": [{"package": {"name": "sample", "version": "1"}, "vulnerabilities": vulnerabilities}]} for path in paths]
         report = {"results": results}

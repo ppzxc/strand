@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.Endpoint;
@@ -21,11 +20,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "NIO facade code intentionally depends on its private internal implementation package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class ConnectionEngine extends EngineSession {
     private final Thread thread;
@@ -42,17 +36,6 @@ final class ConnectionEngine extends EngineSession {
     }
 
     @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "The passage is stored for cross-thread cancellation and is closed by teardown after the owner loop ends.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Opening or driving the passage must record a fatal failure and still tear the connection down.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void run() {
         Throwable fatal = null;
         EngineLoop loop = null;
@@ -256,11 +239,6 @@ final class ConnectionEngine extends EngineSession {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason = "Disconnect during abort must not replace the original failure.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void abort(final Throwable original) {
             endCause = original;
             try {

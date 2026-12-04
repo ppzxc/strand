@@ -61,13 +61,7 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
         final NettyStrandServer app = accepting(server)
                 .handlerFactory(connection -> {
                     final Thread sender = new Thread(() -> {
-                        try {
-                            while (!stop.await(1, TimeUnit.MILLISECONDS)) {
-                                requestEmpty(connection);
-                            }
-                        } catch (InterruptedException ignored) {
-                            Thread.currentThread().interrupt();
-                        }
+                        repeatUntilStopped(stop, () -> requestEmpty(connection));
                     });
                     sender.setDaemon(true);
                     sender.start();
@@ -132,11 +126,7 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
         final NettyStrandClient client = fixture.clientBuilder()
                 .resolver(host -> {
                     entered.countDown();
-                    try {
-                        hold.await();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
+                    awaitRelease(hold);
                     return new InetAddress[] {InetAddress.getLoopbackAddress()};
                 })
                 .build();

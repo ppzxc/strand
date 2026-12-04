@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import java.io.IOException;
@@ -15,16 +14,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioPreparationSlotsTest extends NioTestFixture {
     @Test
     void anExecutorThatRejectsTheAuthenticationTaskFailsThePreparationAtThatStage()
@@ -60,6 +54,12 @@ class NioPreparationSlotsTest extends NioTestFixture {
         softly.assertAll();
     }
 
+    private static @Nullable PreparationFailure awaitFailureIfMissing(
+            final @Nullable PreparationFailure failure, final BlockingQueue<PreparationFailure> failures)
+            throws InterruptedException {
+        return failure == null ? failures.poll(15, TimeUnit.SECONDS) : failure;
+    }
+
     @Test
     void anExecutorThatRejectsTheFactoryTaskFailsThePreparationAtTheFactoryStage()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -83,12 +83,9 @@ class NioPreparationSlotsTest extends NioTestFixture {
                             clientFixture.clientBuilder().build().connect(AppFixtureSupport.loopback(listener)));
                     failure = failures.poll(500, TimeUnit.MILLISECONDS);
                 }
-                if (failure == null) {
-                    failure = failures.poll(15, TimeUnit.SECONDS);
-                }
-
                 final PreparationFailure rejected = Objects.requireNonNull(
-                        failure, "실행기가 받은 작업:\n" + server.execution().journal());
+                        awaitFailureIfMissing(failure, failures),
+                        "실행기가 받은 작업:\n" + server.execution().journal());
                 softly.assertThat(rejected.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
                 softly.assertThat(rejected.cause()).isInstanceOf(RejectedExecutionException.class);
                 softly.assertThat(app.resourceUsage(Resource.FACTORY_TASKS).current())

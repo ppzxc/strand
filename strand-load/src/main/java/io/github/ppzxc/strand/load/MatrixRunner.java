@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -23,12 +22,6 @@ final class MatrixRunner {
     private final RunOptions options;
 
     @SuppressWarnings("ImmutableMemberCollection")
-    @PolicyException(
-            rule = "ImmutableMemberCollection",
-            reason =
-                    "This internal record uses defensive JDK List.copyOf snapshots; adding Guava ImmutableList only for these carriers is not justified.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     record RunOptions(
             List<Integer> connections,
             List<Integer> bodies,
@@ -137,11 +130,6 @@ final class MatrixRunner {
     }
 
     @SuppressWarnings({"PMD.AvoidInstantiatingObjectsInLoops"})
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason = "Each open-loop scenario needs independent arguments and result state.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private JsonObject runCell(final Cell cell, final @Nullable String keystore)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final List<String> base = new ArrayList<>(List.of(

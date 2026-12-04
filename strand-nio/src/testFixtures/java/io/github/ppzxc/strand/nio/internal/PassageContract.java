@@ -1,8 +1,8 @@
 package io.github.ppzxc.strand.nio.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -17,18 +17,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.UnnecessaryModifier", "PMD.LawOfDemeter"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The shared contract keeps explicit final on every try-with-resources variable to satisfy the required local-final policy.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason =
-                "This shared contract checks passage behavior through AssertJ and test-only values; no production boundary is crossed.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 public abstract class PassageContract extends PassageContractReads {
 
@@ -53,29 +41,13 @@ public abstract class PassageContract extends PassageContractReads {
         return accepted;
     }
 
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A contract write thread must publish every failure on its future so the test observes it.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void aWriteTakesOnlyWhatItCanTakeNowAndTellsHowMuchWithoutBlocking()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
         try (final Passage passage = createBlockable()) {
-            final CompletableFuture<Integer> writing = new CompletableFuture<>();
-            final Thread thread = new Thread(
-                    () -> {
-                        try {
-                            writing.complete(writeUntilBlocked(passage, messages));
-                        } catch (IOException | RuntimeException e) {
-                            writing.completeExceptionally(e);
-                        }
-                    },
-                    "passage-contract-write");
-            thread.setDaemon(true);
-            thread.start();
+            final CompletableFuture<Integer> writing =
+                    PassageContractSupport.start(() -> writeUntilBlocked(passage, messages));
 
             final int accepted = within(writing);
 
@@ -85,33 +57,14 @@ public abstract class PassageContract extends PassageContractReads {
         }
     }
 
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A contract write thread must publish every failure on its future so the test observes it.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void whatWasAcceptedInPartsArrivesIntactAndInOrder()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests().subList(0, 3);
         try (final Passage passage = createBlockable()) {
             final int total = NioTestMessages.totalBytes(messages);
-            final CompletableFuture<@Nullable Void> writing = new CompletableFuture<>();
-            final Thread thread = new Thread(
-                    () -> {
-                        try {
-                            for (final OutboundMessage message : messages) {
-                                writeFully(passage, message);
-                            }
-                            writing.complete(null);
-                        } catch (IOException | RuntimeException e) {
-                            writing.completeExceptionally(e);
-                        }
-                    },
-                    "passage-contract-write");
-            thread.setDaemon(true);
-            thread.start();
+            final CompletableFuture<@Nullable Void> writing =
+                    PassageContractSupport.start(() -> PassageContractSupport.writeAll(passage, messages));
 
             final ByteArrayOutputStream received = new ByteArrayOutputStream();
             final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -129,30 +82,13 @@ public abstract class PassageContract extends PassageContractReads {
         }
     }
 
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A contract await thread must publish every failure on its future so the test observes it.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void anAwaitForWritabilityEndsOnceTheBlockedWriteCanTakeMore()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
         try (final Passage passage = createBlockable()) {
             writeUntilBlocked(passage, messages);
-            final CompletableFuture<Inbound> waiting = new CompletableFuture<>();
-            final Thread thread = new Thread(
-                    () -> {
-                        try {
-                            waiting.complete(passage.await(-1, false, true));
-                        } catch (IOException | RuntimeException e) {
-                            waiting.completeExceptionally(e);
-                        }
-                    },
-                    "passage-contract-await");
-            thread.setDaemon(true);
-            thread.start();
+            final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
             final boolean wasWaiting = !waiting.isDone();
 
             unblockWrites(passage);
@@ -215,12 +151,6 @@ public abstract class PassageContract extends PassageContractReads {
     }
 
     @SuppressWarnings("try")
-    @PolicyException(
-            rule = "try",
-            reason =
-                    "This contract test closes the passage mid-scope to release a blocked write before awaiting its failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void closingEndsAnAwaitForWritabilityWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -232,12 +162,9 @@ public abstract class PassageContract extends PassageContractReads {
 
             passage.close();
 
-            boolean closedWithIoError = false;
-            try {
-                within(waiting);
-            } catch (ExecutionException e) {
-                closedWithIoError = e.getCause() instanceof IOException;
-            }
+            final Throwable failure = catchThrowable(() -> within(waiting));
+            final boolean closedWithIoError =
+                    failure instanceof ExecutionException && failure.getCause() instanceof IOException;
             assertThat(Arrays.asList(wasWaiting, closedWithIoError)).containsExactly(true, true);
             peer().close();
         }

@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -105,20 +106,16 @@ class UncoveredMandatoryRequirementIsNamedInTheFailureTest {
     void sendAndRecvAnchorsAreSeparateRequirements() throws IOException {
         final RequirementIndex index = SpecCoverageTest.index();
         assertSoftly(softly -> {
-            int pairs = 0;
-            for (final RequirementIndex.Requirement send : index.requirements()) {
-                if (!send.id().endsWith("-send")) {
-                    continue;
-                }
-                final String stem = send.id().substring(0, send.id().length() - "-send".length());
-                final RequirementIndex.Requirement recv = index.requirement(stem + "-recv");
-                if (recv != null) {
-                    pairs++;
-                    softly.assertThat(recv.section()).as(stem).isEqualTo(send.section());
-                    softly.assertThat(recv.keyword()).as(stem).isEqualTo(send.keyword());
-                }
+            final List<RequirementIndex.Requirement> sends = index.requirements().stream()
+                    .filter(send -> send.id().endsWith("-send"))
+                    .filter(send -> index.requirement(receiveId(send)) != null)
+                    .collect(Collectors.toList());
+            for (final RequirementIndex.Requirement send : sends) {
+                final RequirementIndex.Requirement recv = Objects.requireNonNull(index.requirement(receiveId(send)));
+                softly.assertThat(recv.section()).as(send.id()).isEqualTo(send.section());
+                softly.assertThat(recv.keyword()).as(send.id()).isEqualTo(send.keyword());
             }
-            softly.assertThat(pairs).as("-send/-recv 쌍").isPositive();
+            softly.assertThat(sends).as("-send/-recv 쌍").isNotEmpty();
             softly.assertThat(index.requirement("req-frame-reserved-zero-send")).isNotNull();
             softly.assertThat(index.requirement("req-frame-reserved-ignore-recv"))
                     .isNotNull();
@@ -130,24 +127,27 @@ class UncoveredMandatoryRequirementIsNamedInTheFailureTest {
         });
     }
 
+    private static String receiveId(final RequirementIndex.Requirement send) {
+        return send.id().substring(0, send.id().length() - "-send".length()) + "-recv";
+    }
+
     @Test
     void section51DefinesOnlyTheCheckOrderAndReactions() throws IOException {
         final RequirementIndex index = SpecCoverageTest.index();
         assertSoftly(softly -> {
-            int inSection = 0;
+            final long inSection = index.requirements().stream()
+                    .filter(requirement -> Objects.equals(requirement.section(), "5.1"))
+                    .count();
             for (final RequirementIndex.Requirement requirement : index.requirements()) {
                 final boolean inTable = Objects.equals(requirement.section(), "5.1");
                 final boolean checkId = requirement.id().startsWith("req-check-");
                 softly.assertThat(inTable)
                         .as("%s: 5.1절의 앵커는 req-check-이고, req-check-는 5.1절에만 있다", requirement.id())
                         .isEqualTo(checkId);
-                if (inTable) {
-                    inSection++;
-                }
             }
             softly.assertThat(inSection)
                     .as("5.1절 표의 검사 순서·반응 앵커(행 1~6, 행 5는 반응 3개와 순서)")
-                    .isEqualTo(11);
+                    .isEqualTo(11L);
         });
     }
 

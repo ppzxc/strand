@@ -1,5 +1,6 @@
 import net.ltgt.gradle.errorprone.errorprone
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import java.util.Properties
 
 plugins {
   `kotlin-dsl`
@@ -52,11 +53,13 @@ dependencies {
   implementation(libs.japicmp)
   implementation(libs.pmd.java)
   implementation(libs.archunit)
+  implementation(kotlin("compiler-embeddable", embeddedKotlinVersion))
 
   testImplementation(gradleTestKit())
   testImplementation(platform(libs.junit.bom))
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.assertj.core)
+  testImplementation(kotlin("test-junit5"))
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 
@@ -70,11 +73,14 @@ tasks.test {
 
 spotless {
   java {
+    val config = providers.fileContents(layout.projectDirectory.file("../config/spotless/spotless.properties"))
+      .asText.map { text -> Properties().apply { load(text.reader()) } }.get()
+    check(config.getProperty("formatter") == "palantir") { "Unsupported Spotless formatter" }
     palantirJavaFormat(libs.versions.palantir.java.format.get())
   }
 }
 
 tasks.withType<JavaCompile>().configureEach {
   options.compilerArgs.addAll(listOf("-Xmaxwarns", "0"))
-  options.errorprone.argumentFiles.from(layout.projectDirectory.file("../config/errorprone/collection.cfg"))
+  options.errorprone.argumentFiles.from(layout.projectDirectory.file("../config/errorprone/checks.cfg"))
 }

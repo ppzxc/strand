@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
@@ -32,17 +31,7 @@ import org.jspecify.annotations.Nullable;
 final class TlsProbeRun {
     private TlsProbeRun() {}
 
-    @SuppressWarnings({"PMD.UseDiamondOperator", "PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.UseDiamondOperator",
-            reason = "Java 8 rejects diamond syntax when creating an anonymous class.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "This test probe drives Netty channels and JDK TLS sockets through their required API calls.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
+    @SuppressWarnings("PMD.UseDiamondOperator")
     static TlsProbe.Result exchange(
             final byte[] message,
             final boolean outbound,
@@ -70,12 +59,6 @@ final class TlsProbeRun {
                     .channel(outbound ? ProgressChannel.class : BoundaryChannel.class)
                     .handler(new ChannelInitializer<Channel>() {
                         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                        @PolicyException(
-                                rule = "PMD.UncommentedEmptyMethodBody",
-                                reason =
-                                        "This callback intentionally has no effect; adding behavior would violate its contract.",
-                                approvedBy = "ppzxc (#512)",
-                                reviewBy = "2027-02-23")
                         @Override
                         protected void initChannel(Channel channel) {}
                     })
@@ -118,11 +101,6 @@ final class TlsProbeRun {
     }
 
     @SuppressWarnings("PMD.UseDiamondOperator")
-    @PolicyException(
-            rule = "PMD.UseDiamondOperator",
-            reason = "Java 8 rejects diamond syntax when creating an anonymous class.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static int[] pressure(final boolean outbound)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final SSLContext context = TlsProbeKeys.context();
@@ -148,12 +126,6 @@ final class TlsProbeRun {
                     .option(ChannelOption.SO_SNDBUF, 4096)
                     .handler(new ChannelInitializer<Channel>() {
                         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                        @PolicyException(
-                                rule = "PMD.UncommentedEmptyMethodBody",
-                                reason =
-                                        "This callback intentionally has no effect; adding behavior would violate its contract.",
-                                approvedBy = "ppzxc (#512)",
-                                reviewBy = "2027-02-23")
                         @Override
                         protected void initChannel(Channel channel) {}
                     })
@@ -180,11 +152,6 @@ final class TlsProbeRun {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "The TLS probe must call JDK SSLEngine and Netty APIs to drive and inspect the handshake.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static int[] drive(
             final SSLContext context,
             final BoundaryChannel channel,

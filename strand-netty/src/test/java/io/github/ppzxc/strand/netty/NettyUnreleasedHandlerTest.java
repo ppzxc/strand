@@ -194,11 +194,7 @@ class NettyUnreleasedHandlerTest {
                     releaseFactory.await();
                     return PreparedHandler.of(request -> {}, () -> {
                         disposalEntered.countDown();
-                        try {
-                            releaseDisposal.await();
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                        }
+                        NettyConnectAttemptWork4.awaitRelease(releaseDisposal);
                     });
                 })
                 .build();

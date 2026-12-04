@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.AppWait.awaitTrue;
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ShutdownKind;
@@ -80,10 +80,7 @@ class UnreleasedPreparedResourceTest {
         final AppTypes.Server server = serverRig.server(new AppRig.ServerSetup()
                 .shutdown(Duration.ofMillis(100), Duration.ofMillis(500))
                 .factory(connection -> {
-                    if (factoryCalls.getAndIncrement() == 0) {
-                        factoryEntered.countDown();
-                        releaseFactory.await();
-                    }
+                    AppWait.pauseFirstCall(factoryCalls, factoryEntered, releaseFactory);
                     return new AppTypes.Prepared(request -> {}, disposals::incrementAndGet);
                 }));
         final AppTypes.Listener listener = AppWait.get(server.listen());
@@ -139,11 +136,13 @@ class UnreleasedPreparedResourceTest {
             observe(failures, server.usage(resource).current() == 0, resource.name() + " usage returned to zero");
         }
         observe(failures, disposals.get() == 1, "prepared resource stayed disposed once");
-        if (!failures.isEmpty()) {
-            throw new AssertionError("failed shutdown and claim observations for " + kind + ": " + failures);
-        }
-        assertThat(server.shutdownResult().resultNow())
-                .as("shutdown result stayed stable")
-                .isSameAs(missed);
+        assertSoftly(softly -> {
+            softly.assertThat(failures)
+                    .as("shutdown and claim observations for %s", kind)
+                    .isEmpty();
+            softly.assertThat(server.shutdownResult().resultNow())
+                    .as("shutdown result stayed stable")
+                    .isSameAs(missed);
+        });
     }
 }

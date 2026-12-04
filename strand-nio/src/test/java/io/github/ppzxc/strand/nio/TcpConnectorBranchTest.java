@@ -71,7 +71,7 @@ class TcpConnectorBranchTest extends TcpConnectorBranchFixture {
     void aDeadlinePassedWhileWaitingForResolutionTimesOutWithoutWaiting() {
         final AtomicLong calls = new AtomicLong();
 
-        final LongSupplier clock = () -> calls.getAndIncrement() == 0 ? 0 : 100 * SECOND;
+        final LongSupplier clock = clockAfterFirstRead(calls);
         final TcpConnector connector = connector(unresolved(1), host -> new InetAddress[0], clock);
 
         assertThatThrownBy(() -> connector.open(SECOND))
@@ -82,12 +82,8 @@ class TcpConnectorBranchTest extends TcpConnectorBranchFixture {
     @Test
     void aRuntimeFailureOfTheResolverSurfacesUnchanged() {
         final IllegalStateException failure = new IllegalStateException("해석 실패");
-        final TcpConnector connector = connector(
-                unresolved(1),
-                host -> {
-                    throw failure;
-                },
-                System::nanoTime);
+        final TcpConnector connector =
+                connector(unresolved(1), host -> FailingCallbacks.failWith(failure), System::nanoTime);
 
         assertThatThrownBy(() -> connector.open(10 * SECOND)).isSameAs(failure);
     }
@@ -95,12 +91,8 @@ class TcpConnectorBranchTest extends TcpConnectorBranchFixture {
     @Test
     void anErrorFromTheResolverSurfacesUnchanged() {
         final AssertionError failure = new AssertionError("해석 오류");
-        final TcpConnector connector = connector(
-                unresolved(1),
-                host -> {
-                    throw failure;
-                },
-                System::nanoTime);
+        final TcpConnector connector =
+                connector(unresolved(1), host -> FailingCallbacks.failWith(failure), System::nanoTime);
 
         assertThatThrownBy(() -> connector.open(10 * SECOND)).isSameAs(failure);
     }
@@ -108,12 +100,8 @@ class TcpConnectorBranchTest extends TcpConnectorBranchFixture {
     @Test
     void anUnknownHostExceptionFromTheResolverSurfacesUnchanged() {
         final UnknownHostException failure = new UnknownHostException("호스트를 찾지 못했다");
-        final TcpConnector connector = connector(
-                unresolved(1),
-                host -> {
-                    throw failure;
-                },
-                System::nanoTime);
+        final TcpConnector connector =
+                connector(unresolved(1), host -> FailingCallbacks.failWith(failure), System::nanoTime);
 
         assertThatThrownBy(() -> connector.open(10 * SECOND)).isSameAs(failure);
     }

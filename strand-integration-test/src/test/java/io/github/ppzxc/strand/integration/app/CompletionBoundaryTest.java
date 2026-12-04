@@ -43,6 +43,17 @@ class CompletionBoundaryTest {
         return Request.of(TYPE, text.getBytes(StandardCharsets.UTF_8));
     }
 
+    private static void respondOrHold(
+            final AppTypes.Inbound inbound, final CountDownLatch handlerEntered, final CountDownLatch releaseHandler)
+            throws InterruptedException {
+        if (Objects.equals(new String(inbound.payload(), StandardCharsets.UTF_8), "hold")) {
+            handlerEntered.countDown();
+            releaseHandler.await();
+        } else {
+            inbound.respond(Status.OK, inbound.payload());
+        }
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void listenerConnectionShutdownResultAndResourceTerminationCompleteAtDifferentBoundaries(final RigKind kind)
@@ -56,12 +67,7 @@ class CompletionBoundaryTest {
                 .shutdown(Duration.ofMillis(100), Duration.ofMillis(500))
                 .handler(in -> {
                     served.add(in);
-                    if (Objects.equals(new String(in.payload(), StandardCharsets.UTF_8), "hold")) {
-                        handlerEntered.countDown();
-                        releaseHandler.await();
-                    } else {
-                        in.respond(Status.OK, in.payload());
-                    }
+                    respondOrHold(in, handlerEntered, releaseHandler);
                 }));
         final AppTypes.Client client = rig.client();
         final AppTypes.Listener listener = AppWait.get(server.listen());

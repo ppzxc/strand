@@ -62,12 +62,6 @@ abstract class DriverSession {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Authentication.decide declares no checked failure, so every thrown failure becomes a transient auth result.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final void decideAuthentication(final EndpointDriver.Authentication auth, final Event event) {
         AuthDecision decision;
         try {

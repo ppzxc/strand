@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
@@ -22,11 +21,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test intentionally exercises NIO implementation types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class ConnectionEngineAttemptTest {
     private final AppFixture fixture = AppFixtureFactory.plain();
@@ -39,11 +33,6 @@ class ConnectionEngineAttemptTest {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason = "The returned connection owns the passage and each test aborts that connection after use.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private NioStrandConnection silentPeerConnection() {
         final OwnerBudgets owner = new OwnerBudgets(fixture.resourceLimits);
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
@@ -65,12 +54,6 @@ class ConnectionEngineAttemptTest {
                 new ConnectionParams.PreparationObserver() {
                     @Override
                     @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                    @PolicyException(
-                            rule = "PMD.UncommentedEmptyMethodBody",
-                            reason =
-                                    "This test intentionally ignores the ready callback; comments on package-private test code are forbidden.",
-                            approvedBy = "ppzxc (#512)",
-                            reviewBy = "2027-02-23")
                     public void ready(NioStrandConnection connection) {}
 
                     @Override

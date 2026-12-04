@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.examples;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -40,12 +39,6 @@ import org.jspecify.annotations.Nullable;
 /** Demonstrates bidirectional requests, cancellation, deadlines, and shutdown
  * over Netty. */
 @SuppressWarnings("PMD.ExcessiveImports")
-@PolicyException(
-        rule = "PMD.ExcessiveImports",
-        reason =
-                "This runnable Netty example keeps the client, server, security, and request flow together to demonstrate their integration.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 public final class NettyAppExample {
     private NettyAppExample() {}
@@ -67,18 +60,6 @@ public final class NettyAppExample {
     }
 
     @SuppressWarnings({"PMD.CloseResource", "PMD.CognitiveComplexity"})
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "Java 8 ExecutorService and Netty event loops are shut down in finally; neither supports try-with-resources at the Java 8 target.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.CognitiveComplexity",
-            reason =
-                    "This example intentionally demonstrates request, cancellation, deadline, and shutdown flows in one end-to-end run.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static AppExampleSupport.Outcome run(
             final NettySecurity serverSecurity, final NettySecurity clientSecurity, final Transport transport)
             throws InterruptedException, ExecutionException, TimeoutException {
