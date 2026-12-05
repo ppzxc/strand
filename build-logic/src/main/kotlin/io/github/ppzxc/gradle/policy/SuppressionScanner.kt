@@ -6,6 +6,7 @@ import com.sun.source.tree.ClassTree
 import com.sun.source.tree.CompilationUnitTree
 import com.sun.source.tree.IdentifierTree
 import com.sun.source.tree.LiteralTree
+import com.sun.source.tree.LambdaExpressionTree
 import com.sun.source.tree.MemberSelectTree
 import com.sun.source.tree.MethodTree
 import com.sun.source.tree.ModifiersTree
@@ -64,6 +65,9 @@ object SuppressionScanner {
         private val classNames = ArrayDeque<String>()
         private var memberName: String? = null
         private var inMemberClass = true
+        private val variableCounts = mutableMapOf<String, Int>()
+        private val annotatedVariables = mutableSetOf<String>()
+        private val localClassCounts = mutableMapOf<String, Int>()
 
         private fun key() = classNames.joinToString(".") + (memberName?.let { "#$it" } ?: "")
 
@@ -81,6 +85,12 @@ object SuppressionScanner {
             if (memberLevel) {
                 classNames.addLast(node.simpleName.toString())
                 memberName = null
+            } else {
+                val enclosing = key()
+                val index = (localClassCounts[enclosing] ?: 0) + 1
+                localClassCounts[enclosing] = index
+                val name = node.simpleName.toString().ifEmpty { "anonymous" }
+                memberName = "${savedMember ?: "<initializer>"}@localclass:$name:$index"
             }
             inMemberClass = memberLevel
             check(node.modifiers)
@@ -107,8 +117,25 @@ object SuppressionScanner {
         override fun visitVariable(node: VariableTree, p: Void?): Void? {
             val field = inMemberClass && currentPath.parentPath.leaf is ClassTree
             val saved = memberName
-            if (field) memberName = node.name.toString()
+            if (field) {
+                memberName = node.name.toString()
+            } else {
+                val parent = currentPath.parentPath.leaf
+                val kind = if (parent is MethodTree || parent is LambdaExpressionTree) "parameter" else "local"
+                memberName = "${saved ?: "<initializer>"}@$kind:${node.name}"
+                val variableKey = key()
+                val annotated = node.modifiers.annotations.any {
+                    it.annotationType.toString().substringAfterLast('.') in setOf("SuppressWarnings", "SuppressFBWarnings")
+                }
+                val count = (variableCounts[variableKey] ?: 0) + 1
+                variableCounts[variableKey] = count
+                if (annotated) annotatedVariables.add(variableKey)
+                if (count > 1 && variableKey in annotatedVariables) {
+                    problems += "$path $variableKey: ambiguous annotated variable; use unique names within the member"
+                }
+            }
             check(node.modifiers)
+            if (!field) memberName = saved
             try {
                 return super.visitVariable(node, p)
             } finally {

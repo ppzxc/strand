@@ -47,8 +47,8 @@ class PolicyExceptionsTest {
                 "A#m(int)" to "PMD.CloseResource",
                 "A#<init>()" to "PMD.UnusedAssignment",
                 "A#F" to "PMD.SystemPrintln",
-                "A#local()" to "PMD.CloseResource",
-                "A#anon()@inner()" to "PMD.X",
+                "A#local()@local:v" to "PMD.CloseResource",
+                "A#anon()@localclass:anonymous:1@inner()" to "PMD.X",
                 "A.B#n()" to "PMD.Y",
                 "A.R#a" to "PMD.Z",
             ),
@@ -56,6 +56,45 @@ class PolicyExceptionsTest {
         )
         assertEquals(emptyList(), result.problems)
         assertTrue(result.found.all { it.sourceSet == "main" })
+    }
+
+    @Test
+    fun movingAnApprovedLocalSuppressionToItsMethodChangesTheKey() {
+        val local = scan("class A { void m() { @SuppressWarnings(\"PMD.X\") int v = 1; } }")
+        val method = scan("class A { @SuppressWarnings(\"PMD.X\") void m() { int v = 1; } }")
+        assertEquals(setOf("A#m()@local:v"), local.found.map { it.member }.toSet())
+        assertEquals(setOf("A#m()"), method.found.map { it.member }.toSet())
+        val registry = Registry(
+            listOf(Entry("src/main/java/p/A.java", "A#m()@local:v", approval("PMD.X"))),
+            emptyList(),
+            emptyList(),
+        )
+        assertEquals(emptyList(), PolicyVerifier.verify(registry, local.found, today, sources))
+        val problems = PolicyVerifier.verify(registry, method.found, today, sources)
+        assertTrue(problems.any { it.contains("suppression has no entry") }, problems.toString())
+        assertTrue(problems.any { it.contains("orphan entry") }, problems.toString())
+    }
+
+    @Test
+    fun ambiguousAnnotatedLocalNamesFailClosed() {
+        val result = scan("class A { void m() { { @SuppressWarnings(\"PMD.X\") int v = 1; } { @SuppressWarnings(\"PMD.Y\") int v = 2; } } }")
+        assertTrue(result.problems.any { it.contains("ambiguous annotated variable") }, result.problems.toString())
+    }
+
+    @Test
+    fun anUnannotatedSameNamedLocalAlsoMakesTheApprovalAmbiguous() {
+        for (source in listOf(
+            "class A { void m() { { @SuppressWarnings(\"PMD.X\") int v = 1; } { int v = 2; } } }",
+            "class A { void m() { { int v = 1; } { @SuppressWarnings(\"PMD.X\") int v = 2; } } }",
+        )) {
+            assertTrue(scan(source).problems.any { it.contains("ambiguous annotated variable") })
+        }
+    }
+
+    @Test
+    fun javaLocalClassesHaveDistinctKeysFromMethodsAndEachOther() {
+        val result = scan("class A { void m() { @SuppressWarnings(\"PMD.X\") class Local {} @SuppressWarnings(\"PMD.Y\") class Other {} } }")
+        assertEquals(setOf("A#m()@localclass:Local:1", "A#m()@localclass:Other:2"), result.found.map { it.member }.toSet())
     }
 
     @Test
@@ -142,9 +181,115 @@ class PolicyExceptionsTest {
         val scan = KotlinSuppressionScanner.scan(mapOf(path to file))
         assertEquals(emptyList(), scan.problems)
         assertEquals(
-            setOf("A" to "unused", "A#f(Boolean)" to "unused", "A#f(Boolean)@setEnabled(value)" to "UsePropertyAccessSyntax"),
+            setOf("A" to "unused", "A#f(Boolean)" to "unused", "A#f(Boolean)@setEnabled(value)@occurrence:1" to "UsePropertyAccessSyntax"),
             scan.found.map { it.member to it.rule }.toSet(),
         )
+    }
+
+    @Test
+    fun kotlinLocalAndParameterSuppressionsDoNotShareTheFunctionKey() {
+        val file = File.createTempFile("policy", ".kt").apply {
+            writeText("class A { fun f(@Suppress(\"unused\") p: Int) { @Suppress(\"unused\") val v = p } }")
+        }
+        val scan = KotlinSuppressionScanner.scan(mapOf("A.kt" to file))
+        assertEquals(emptyList(), scan.problems)
+        assertEquals(setOf("A#f(Int)@parameter:p", "A#f(Int)@local:v"), scan.found.map { it.member }.toSet())
+    }
+
+    @Test
+    fun kotlinRejectsDuplicateValuesAndAmbiguousLocalNames() {
+        val file = File.createTempFile("policy", ".kt")
+        file.writeText("class A { fun f() { if (true) { @Suppress(\"unused\") val v = 1 }; if (true) { val v = 2 } } }")
+        assertTrue(KotlinSuppressionScanner.scan(mapOf("A.kt" to file)).problems.any { it.contains("ambiguous annotated variable") })
+        file.writeText("@Suppress(\"unused\", \"unused\") class A")
+        assertTrue(KotlinSuppressionScanner.scan(mapOf("A.kt" to file)).problems.any { it.contains("duplicate Kotlin suppression") })
+    }
+
+    @Test
+    fun kotlinUseSiteTargetsAndDestructuringCannotDrift() {
+        val file = File.createTempFile("policy", ".kt")
+        fun scanKotlin(source: String): ScanResult {
+            file.writeText(source)
+            return KotlinSuppressionScanner.scan(mapOf("A.kt" to file))
+        }
+        val getter = scanKotlin("class A { @get:Suppress(\"unused\") val value = 1 }")
+        val field = scanKotlin("class A { @field:Suppress(\"unused\") val value = 1 }")
+        val fileTarget = scanKotlin("@file:Suppress(\"unused\")\nclass A")
+        assertTrue(getter.found != field.found)
+        assertTrue(getter.found.single().member.contains("target:get"))
+        assertTrue(field.found.single().member.contains("target:field"))
+        assertTrue(fileTarget.found.single().member.contains("target:file"))
+        val destructured = scanKotlin("fun f() { @Suppress(\"unused\") val (a, b) = Pair(1, 2) }")
+        assertTrue(destructured.problems.any { it.contains("destructuring suppressions") })
+    }
+
+    @Test
+    fun kotlinRejectsSuppressionsInLocalClasses() {
+        val file = File.createTempFile("policy", ".kt").apply {
+            writeText("class A { fun f() { @Suppress(\"unused\") class Local } }")
+        }
+        assertTrue(KotlinSuppressionScanner.scan(mapOf("A.kt" to file)).problems.any { it.contains("local or anonymous classes") })
+    }
+
+    @Test
+    fun kotlinIdenticalExpressionsHaveDifferentSuppressionKeys() {
+        val file = File.createTempFile("policy", ".kt")
+        fun key(source: String): String {
+            file.writeText(source)
+            return KotlinSuppressionScanner.scan(mapOf("A.kt" to file)).found.single().member
+        }
+        val first = key("fun f() { @Suppress(\"unused\") run { }; run { } }")
+        val second = key("fun f() { run { }; @Suppress(\"unused\") run { } }")
+        assertTrue(first != second)
+    }
+
+    @Test
+    fun kotlinReceiverAndAccessorTargetsHaveDistinctKeys() {
+        val file = File.createTempFile("policy", ".kt").apply {
+            writeText("""
+                class A {
+                    @Suppress("unused") fun String.f() {}
+                    @Suppress("unused") fun Int.f() {}
+                    var value: Int = 0
+                        @Suppress("unused") get() = field
+                        @Suppress("unused") set(value) { field = value }
+                }
+            """.trimIndent())
+        }
+        val result = KotlinSuppressionScanner.scan(mapOf("A.kt" to file))
+        assertEquals(emptyList(), result.problems)
+        assertEquals(setOf("A#String.f()", "A#Int.f()", "A#value@accessor:get", "A#value@accessor:set"), result.found.map { it.member }.toSet())
+    }
+
+    @Test
+    fun kotlinExtensionPropertiesAndLocalFunctionsAreScopedSafely() {
+        val file = File.createTempFile("policy", ".kt").apply {
+            writeText("""
+                @Suppress("unused") val String.foo: Int get() = 1
+                @Suppress("unused") val Int.foo: Int get() = 2
+            """.trimIndent())
+        }
+        val properties = KotlinSuppressionScanner.scan(mapOf("A.kt" to file))
+        assertEquals(setOf("String.foo", "Int.foo"), properties.found.map { it.member }.toSet())
+        file.writeText("fun a() { @Suppress(\"unused\") fun local() {} }")
+        assertTrue(KotlinSuppressionScanner.scan(mapOf("A.kt" to file)).problems.any { it.contains("local functions") })
+    }
+
+    @Test
+    fun kotlinTypeParameterSuppressionsFailClosed() {
+        val file = File.createTempFile("policy", ".kt").apply {
+            writeText("class A { fun <@Suppress(\"unused\") T> first() {} ; fun <T> second() {} }")
+        }
+        assertTrue(KotlinSuppressionScanner.scan(mapOf("A.kt" to file)).problems.any { it.contains("type-parameter suppressions") })
+    }
+
+    @Test
+    fun unsupportedKotlinConstructorSuppressionsFailClosed() {
+        val file = File.createTempFile("policy", ".kt").apply {
+            writeText("class A @Suppress(\"unused\") constructor()")
+        }
+        val scan = KotlinSuppressionScanner.scan(mapOf("A.kt" to file))
+        assertTrue(scan.problems.any { it.contains("unsupported Kotlin suppression target") }, scan.problems.toString())
     }
 
     @Test
