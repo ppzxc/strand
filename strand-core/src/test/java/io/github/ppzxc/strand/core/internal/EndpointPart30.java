@@ -2,20 +2,16 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason = "Repeated hex fragments are independent wire-protocol fixtures with exact expected bytes.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class EndpointPart30 extends EndpointPart29 {
 
     @Test
@@ -94,18 +90,21 @@ abstract class EndpointPart30 extends EndpointPart29 {
     @Test
     void streamNumbersAreExhaustedAfterTheLastNumberAndTheConnectionCloses() {
         final SoftAssertions softly = new SoftAssertions();
-        final long[][] roles = {{1, Long.MAX_VALUE}, {0, (Long.MAX_VALUE - 1)}};
-        for (final long[] role : roles) {
-            final EndpointConfig config = EndpointConfig.defaults().nextStreamId(role[1]);
-            final Endpoint endpoint = role[0] == 1 ? Endpoint.client(config) : serverAfterPreface(config);
+        final long[] lastStreamIds = {Long.MAX_VALUE, Long.MAX_VALUE - 1};
+        final List<Function<EndpointConfig, Endpoint>> endpointFactories =
+                Arrays.asList(Endpoint::client, EndpointPart30::serverAfterPreface);
+        final String[] authFrames = {AUTH_ACK, AUTH_ANONYMOUS};
+        for (int role = 0; role < lastStreamIds.length; role++) {
+            final EndpointConfig config = EndpointConfig.defaults().nextStreamId(lastStreamIds[role]);
+            final Endpoint endpoint = endpointFactories.get(role).apply(config);
             Drive.receive(endpoint, bytes(HELLO));
             Drive.receive(endpoint, bytes(HELLO_ACK));
-            Drive.receive(endpoint, bytes(role[0] == 1 ? AUTH_ACK : AUTH_ANONYMOUS));
+            Drive.receive(endpoint, bytes(authFrames[role]));
             Drive.drainMessages(endpoint);
             Drive.drainEvents(endpoint);
             endpoint.request(257, emptyBody());
             Drive.drainMessages(endpoint);
-            Drive.receive(endpoint, bytes(appFrame(role[1], 0, "")));
+            Drive.receive(endpoint, bytes(appFrame(lastStreamIds[role], 0, "")));
             Drive.drainEvents(endpoint);
 
             endpoint.request(257, emptyBody());

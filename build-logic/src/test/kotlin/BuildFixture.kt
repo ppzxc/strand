@@ -34,6 +34,8 @@ class BuildFixture(
     writeAtRepoRoot(".gitignore", "build/\n.gradle/\nbaseline-repo/\n")
     File("../config/spotbugs").absoluteFile.copyRecursively(File(dir, "config/spotbugs"), overwrite = true)
     File("../config/pmd").absoluteFile.copyRecursively(File(dir, "config/pmd"), overwrite = true)
+    File("../config/nullaway").absoluteFile.copyRecursively(File(dir, "config/nullaway"), overwrite = true)
+    File("../config/spotless").absoluteFile.copyRecursively(File(dir, "config/spotless"), overwrite = true)
     // 실제 저장소의 카탈로그를 그대로 쓴다. build-logic 테스트의 작업 디렉터리는 build-logic이다.
     val catalog = File("../gradle/libs.versions.toml").absoluteFile.invariantSeparatorsPath
     write(

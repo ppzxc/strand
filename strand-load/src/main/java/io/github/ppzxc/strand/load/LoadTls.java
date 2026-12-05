@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
@@ -44,12 +43,6 @@ final class LoadTls {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "SSLContext exposes its SocketFactory as the JDK entry point for opening the TLS probe connection.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static JsonObject probe(final SSLContext context, final InetSocketAddress address) throws IOException {
         try (Socket connected = context.getSocketFactory().createSocket(address.getAddress(), address.getPort())) {
             return tlsDetails(connected);

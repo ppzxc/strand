@@ -4,7 +4,6 @@ import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
@@ -33,11 +32,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NettyListenerCloseTest extends NettyListenerCloseWork2 {
     @Test
     void closedIsNotDoneBeforeCloseAndCompletesAfterTheListeningSocketIsReleased()

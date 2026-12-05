@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.examples;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.ResourceLimits;
@@ -45,12 +44,6 @@ public final class NettyWebSocketExample {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "Java 8 ExecutorService and Netty event loops are shut down in finally; neither supports try-with-resources at the Java 8 target.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static String run(final NettySecurity serverSecurity, final NettySecurity clientSecurity)
             throws InterruptedException, ExecutionException, TimeoutException {
         final ExecutorService appExecutor = AppExampleSupport.newAppExecutor("strand-netty-websocket-example");

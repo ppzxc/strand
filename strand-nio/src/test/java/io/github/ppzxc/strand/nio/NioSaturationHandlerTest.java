@@ -5,7 +5,6 @@ import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Observation;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -26,12 +25,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.UnnecessaryModifier")
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioSaturationHandlerTest extends NioSaturationFixture {
     @Test
     void aSaturatedCallerRunsExecutorDoesNotRunTheHandlerOnTheTransportThread()
@@ -66,6 +59,16 @@ class NioSaturationHandlerTest extends NioSaturationFixture {
         softly.assertAll();
     }
 
+    private static void answerOrFail(final IncomingRequest request) {
+        if (request.payload()[0] == ACCEPTING_REQUEST) {
+            request.respond(Status.OK, bytes("answered"));
+        }
+        if (request.payload()[0] != IGNORED_REQUEST) {
+            throw new IllegalStateException("secret-detail");
+        }
+        request.respond(Status.OK, bytes("fine"));
+    }
+
     @Test
     void aHandlerExceptionAnswersWithAnEmptyInternalResponseKeepsTheConnectionAndIsOnlyLoggedLocally()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -73,22 +76,13 @@ class NioSaturationHandlerTest extends NioSaturationFixture {
         try (final AppFixture server = AppFixtureFactory.plain()) {
             try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final NioStrandServer app = acceptingServer(server)
-                        .handler(request -> {
-                            if (request.payload()[0] == ACCEPTING_REQUEST) {
-                                request.respond(Status.OK, bytes("answered"));
-                            }
-                            if (request.payload()[0] != IGNORED_REQUEST) {
-                                throw new IllegalStateException("secret-detail");
-                            }
-                            request.respond(Status.OK, bytes("fine"));
-                        })
+                        .handler(NioSaturationHandlerTest::answerOrFail)
                         .build();
                 final Listener listener = listen(app);
                 final NioStrandConnection connection = AppFixtureSupport.get(
                         clientFixture.clientBuilder().build().connect(AppFixtureSupport.loopback(listener)));
-                final CapturingHandler capture = new CapturingHandler();
-                LOGGER.addHandler(capture);
-                try {
+                try (final CapturingHandler capture = new CapturingHandler()) {
+                    LOGGER.addHandler(capture);
                     final RequestResult failed = clientFixture.result(
                             connection.request(Request.of(TYPE, bytes("a"))).result());
                     final RequestResult alreadyAnswered = clientFixture.result(
@@ -113,8 +107,6 @@ class NioSaturationHandlerTest extends NioSaturationFixture {
                         softly.assertThat(record.getThrown().toString()).doesNotContain("secret-detail");
                     });
                     awaitTrue(() -> app.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
-                } finally {
-                    LOGGER.removeHandler(capture);
                 }
             }
         }

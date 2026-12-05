@@ -7,6 +7,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -21,12 +23,16 @@ class ExampleHexFramesHave20ByteHeadersAndConsistentLengthTest {
             for (final String block : blocks) {
                 for (final JsonElement vector :
                         JsonParser.parseString(block).getAsJsonObject().getAsJsonArray("vectors")) {
-                    for (final JsonElement step : vector.getAsJsonObject().getAsJsonArray("steps")) {
-                        final JsonObject stepObject = step.getAsJsonObject();
-                        if (!stepObject.has("hex")) {
-                            continue;
-                        }
-                        frames += SpecFinalizationTest.checkExampleFrames(softly, stepObject);
+                    final List<JsonObject> framesWithHex = StreamSupport.stream(
+                                    vector.getAsJsonObject()
+                                            .getAsJsonArray("steps")
+                                            .spliterator(),
+                                    false)
+                            .map(JsonElement::getAsJsonObject)
+                            .filter(step -> step.has("hex"))
+                            .collect(Collectors.toList());
+                    for (final JsonObject frame : framesWithHex) {
+                        frames += SpecFinalizationTest.checkExampleFrames(softly, frame);
                     }
                 }
             }

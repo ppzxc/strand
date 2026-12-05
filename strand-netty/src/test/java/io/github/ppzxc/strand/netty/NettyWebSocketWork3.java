@@ -8,6 +8,8 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
@@ -35,5 +37,30 @@ class NettyWebSocketWork3 extends NettyWebSocketWork2 {
         } catch (IOException | GeneralSecurityException failure) {
             throw new IllegalStateException("could not answer the WebSocket upgrade", failure);
         }
+    }
+
+    static void captureUpgradeRequest(final ServerSocket fake, final AtomicReference<String> seen) {
+        try (Socket socket = fake.accept()) {
+            seen.set(readHeaders(socket));
+        } catch (IOException failure) {
+            seen.set("I/O failure: " + failure);
+        }
+    }
+
+    static void withContextClassLoader(final ClassLoader loader, final Runnable action) {
+        final Thread thread = Thread.currentThread();
+        final ClassLoader original = thread.getContextClassLoader();
+        try {
+            thread.setContextClassLoader(loader);
+            action.run();
+        } finally {
+            thread.setContextClassLoader(original);
+        }
+    }
+
+    static AuthenticationResult authenticateOkMechanism(final Credentials credentials) {
+        return Objects.equals(credentials.mechanism(), "OK")
+                ? AuthenticationResult.accepted("alice")
+                : AuthenticationResult.rejected();
     }
 }

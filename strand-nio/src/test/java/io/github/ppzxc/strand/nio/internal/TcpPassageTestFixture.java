@@ -87,4 +87,42 @@ class TcpPassageTestFixture {
         }
         return collected.toByteArray();
     }
+
+    static void collectBytes(final Inbound inbound, final List<Integer> sizes, final ByteArrayOutputStream collected) {
+        if (inbound.kind() == Inbound.Kind.BYTES) {
+            sizes.add(inbound.data().length);
+            collected.write(inbound.data(), 0, inbound.data().length);
+        }
+    }
+
+    static @Nullable IOException pollReadFailure(final Passage reader) {
+        IOException failure = null;
+        try {
+            reader.await(100);
+        } catch (IOException error) {
+            failure = error;
+        }
+        return failure;
+    }
+
+    static void requireReadProgress(final int count) {
+        if (count <= 0) {
+            throw new AssertionError("peer read made no progress");
+        }
+    }
+
+    static Thread startAwait(final Passage passage, final CompletableFuture<Inbound> awaiting) {
+        final Thread thread = new Thread(
+                () -> {
+                    try {
+                        awaiting.complete(passage.await(-1));
+                    } catch (IOException failure) {
+                        awaiting.completeExceptionally(failure);
+                    }
+                },
+                "tcp-passage-await");
+        thread.setDaemon(true);
+        thread.start();
+        return thread;
+    }
 }

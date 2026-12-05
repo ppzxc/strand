@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.conformance;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -8,11 +7,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason = "The specification scanner chains trimmed markdown lines while walking one document.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class RequirementScan {
 
     private static final Pattern HEADING = Pattern.compile("^#{2,4} (\\d+(?:\\.\\d+)*)\\.?(?:\\s|$)");

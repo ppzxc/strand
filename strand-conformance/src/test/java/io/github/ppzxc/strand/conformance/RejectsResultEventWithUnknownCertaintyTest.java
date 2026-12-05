@@ -4,18 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason =
-                "Each invalid-vector case keeps literal JSON fields and expected diagnostics independent from other cases.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class RejectsResultEventWithUnknownCertaintyTest {
 
     @Test

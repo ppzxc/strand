@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.examples;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -35,12 +34,6 @@ import org.jspecify.annotations.Nullable;
 /** Demonstrates bidirectional requests, cancellation, deadlines, and shutdown
  * over NIO. */
 @SuppressWarnings("PMD.ExcessiveImports")
-@PolicyException(
-        rule = "PMD.ExcessiveImports",
-        reason =
-                "This runnable NIO example keeps the client, server, security, and request flow together to demonstrate their integration.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 public final class NioAppExample {
     private NioAppExample() {}
@@ -56,12 +49,6 @@ public final class NioAppExample {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "The Java 8 ExecutorService is shut down in finally and does not support try-with-resources at the Java 8 target.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static AppExampleSupport.Outcome run(final NioSecurity serverSecurity, final NioSecurity clientSecurity)
             throws InterruptedException, ExecutionException, TimeoutException {
         final AppExampleSupport.Outcome outcome = new AppExampleSupport.Outcome();

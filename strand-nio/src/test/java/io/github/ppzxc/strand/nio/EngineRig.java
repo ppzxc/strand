@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
@@ -19,11 +18,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test intentionally exercises NIO implementation types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class EngineRig implements AutoCloseable {
     static final int TYPE = AppFixture.TYPE;
@@ -40,11 +34,6 @@ final class EngineRig implements AutoCloseable {
     private final NioStrandConnection connection;
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason = "The connection takes ownership of clientEnd and EngineRig.close aborts that connection.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     EngineRig(
             final ConnectionParams.Role role,
             final @Nullable RequestHandler handler,

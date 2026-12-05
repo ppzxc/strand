@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -18,11 +17,6 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
 @SuppressWarnings("PMD.CloseResource")
-@PolicyException(
-        rule = "PMD.CloseResource",
-        reason = "PMD does not follow resources registered through the cleanup list and closed by @AfterEach.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class NioConnectAttemptFixture {
     final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
@@ -94,11 +88,6 @@ class NioConnectAttemptFixture {
     }
 
     @SuppressWarnings("PMD.OnlyOneReturn")
-    @PolicyException(
-            rule = "PMD.OnlyOneReturn",
-            reason = "The two return values encode distinct accept outcomes without mutable test state.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static boolean socketWasAccepted(final ServerSocket socket) throws IOException {
         try {
             socket.accept().close();

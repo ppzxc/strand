@@ -13,11 +13,6 @@ public final class OutboundMessage {
     }
 
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "This static factory follows the established `of` naming convention for value creation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static OutboundMessage of(final byte[] bytes) {
         return new OutboundMessage(bytes);
     }

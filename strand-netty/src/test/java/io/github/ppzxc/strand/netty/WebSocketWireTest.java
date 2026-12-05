@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.netty;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.internal.MessageWire;
 import io.github.ppzxc.strand.netty.internal.WebSocketWire;
 import io.github.ppzxc.strand.netty.internal.WireMessage;
@@ -15,11 +14,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class WebSocketWireTest extends WebSocketWireWork2 {
     @Test
     void aBinaryMessageOwnsItsPayloadAndReturnsCopies() {

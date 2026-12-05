@@ -52,14 +52,12 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
             final RecordingClassLoader applicationLoader = AccessController.doPrivileged(
                     (PrivilegedAction<RecordingClassLoader>) () -> new RecordingClassLoader(original));
 
-            try {
-                thread.setContextClassLoader(applicationLoader);
-                client.connectAttempt(
-                                InetSocketAddress.createUnresolved("codec-context.invalid", 443), Transport.webSocket())
-                        .cancel();
-            } finally {
-                thread.setContextClassLoader(original);
-            }
+            withContextClassLoader(
+                    applicationLoader,
+                    () -> client.connectAttempt(
+                                    InetSocketAddress.createUnresolved("codec-context.invalid", 443),
+                                    Transport.webSocket())
+                            .cancel());
 
             assertThat(applicationLoader.loadedClasses())
                     .as("the optional codec must be loaded through the application's context loader")

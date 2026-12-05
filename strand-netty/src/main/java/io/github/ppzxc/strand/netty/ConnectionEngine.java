@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.core.internal.Event;
@@ -28,11 +27,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "The engine drives the socket through netty.internal channels, TLS, WebSocket, and budget types.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class ConnectionEngine extends EngineLoops {
     static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.netty");
     static final byte[] EMPTY = new byte[0];
@@ -55,11 +49,6 @@ final class ConnectionEngine extends EngineLoops {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Any failure while scheduling name resolution must release the resolve slot and fail setup.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void startClient(final InetSocketAddress target) {
         connectionParams.bindAttempt(this);
         armPreparationTimer();
@@ -80,12 +69,6 @@ final class ConnectionEngine extends EngineLoops {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Name resolution can fail with any throwable, and every failure must still release the resolve slot and fail setup.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void resolveThenConnect(final InetSocketAddress target) {
         InetAddress[] addresses = null;
         Throwable failure = null;
@@ -163,11 +146,6 @@ final class ConnectionEngine extends EngineLoops {
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
-    @PolicyException(
-            rule = "FutureReturnValueIgnored",
-            reason = "The failed channel is closed for cleanup; the installed close listener owns terminal handling.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void connectFailed(final StrandChannel failed, final Throwable cause) {
         if (attemptEnded()) {
             return;
@@ -185,11 +163,6 @@ final class ConnectionEngine extends EngineLoops {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Every failure while creating the engine loop must record the cause and close the channel.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void onActive() {
         if (stopped.get() || active != null) {
             return;
@@ -261,11 +234,6 @@ final class ConnectionEngine extends EngineLoops {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason = "Every unchecked failure while driving the connection must abort the endpoint.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void drive() {
             if (stopped.get()) {
                 return;

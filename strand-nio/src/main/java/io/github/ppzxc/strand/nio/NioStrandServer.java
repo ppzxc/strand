@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -25,11 +24,6 @@ import org.jspecify.annotations.Nullable;
 
 /** Accepts incoming NIO-backed Strand connections. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "NIO facade code intentionally depends on its private internal implementation package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 public final class NioStrandServer {
     private final CommonSettings.Common common;
@@ -121,18 +115,6 @@ public final class NioStrandServer {
 
     /** Binds a listener to the address and completes with the active listener. */
     @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "After listener registration the Listener owns the channel; setup failures close it before ownership transfers.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Listen setup reports RuntimeException as a failed stage and leaves Error to skip the quiet close.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public CompletionStage<Listener> listen(final SocketAddress address) {
         Objects.requireNonNull(address, "address");
         final CompletableFuture<Listener> future = new CompletableFuture<>();
@@ -169,11 +151,6 @@ public final class NioStrandServer {
         return future.thenApply(listener -> listener);
     }
 
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "Server cleanup must preserve the original setup failure when close also fails.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @SuppressWarnings("EmptyCatch")
     private static void closeQuietly(final ServerSocketChannel server) {
         try {
@@ -223,11 +200,6 @@ public final class NioStrandServer {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason = "A connection-start failure releases the admission and still propagates to the accept loop.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void startAdmitted(
                 final SocketChannel channel,
                 final SocketAddress remote,
@@ -268,12 +240,6 @@ public final class NioStrandServer {
             return new ConnectionParams.PreparationObserver() {
                 @Override
                 @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                @PolicyException(
-                        rule = "PMD.UncommentedEmptyMethodBody",
-                        reason =
-                                "Server connection readiness is tracked by lifecycle registration, not an observer callback.",
-                        approvedBy = "ppzxc (#512)",
-                        reviewBy = "2027-02-23")
                 public void ready(NioStrandConnection connection) {}
 
                 @Override
@@ -283,26 +249,11 @@ public final class NioStrandServer {
 
                 @Override
                 @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                @PolicyException(
-                        rule = "PMD.UncommentedEmptyMethodBody",
-                        reason = "Server rejection handling is owned by connection and listener lifecycle cleanup.",
-                        approvedBy = "ppzxc (#512)",
-                        reviewBy = "2027-02-23")
                 public void rejected(PreparationFailure failure) {}
             };
         }
 
         @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-        @PolicyException(
-                rule = "EmptyCatch",
-                reason = "Failure notification is best effort when the configured executor rejects delivery.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason = "Executor rejection while reporting a preparation failure must not replace that failure.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void report(final PreparationFailure failure) {
             try {
                 common.execute(() -> deliver(failure));
@@ -312,16 +263,6 @@ public final class NioStrandServer {
         }
 
         @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-        @PolicyException(
-                rule = "EmptyCatch",
-                reason = "A failure-listener exception must not escape the transport's failure-reporting path.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason = "A failure listener must not replace the preparation failure it is reporting.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void deliver(final PreparationFailure failure) {
             final Consumer<PreparationFailure> listener = failureListener;
             if (listener != null) {

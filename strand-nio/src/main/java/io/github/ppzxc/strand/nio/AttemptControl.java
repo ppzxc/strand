@@ -1,16 +1,10 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Attempt setup carries the NIO passage wrapper from the internal transport package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class AttemptControl {
     @Nullable

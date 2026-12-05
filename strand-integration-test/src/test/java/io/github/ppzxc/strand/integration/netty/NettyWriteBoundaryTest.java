@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.integration.netty;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoop;
@@ -23,12 +22,6 @@ import org.junit.jupiter.api.Test;
 class NettyWriteBoundaryTest {
     @Test
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "The EventLoop is borrowed from the channel; the owning group shuts it down in the surrounding finally block.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void actualSocketWriteReportsBytesBeforeFrameIsComplete() throws IOException, InterruptedException {
         final EventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
@@ -45,9 +38,7 @@ class NettyWriteBoundaryTest {
                 final Future<Integer> write = eventLoop.submit(() -> channel.writeAttempt(ByteBuffer.wrap(payload)));
                 write.sync();
                 final int written = write.getNow();
-                if (written != payload.length) {
-                    throw new AssertionError("Expected the socket to accept the complete payload before reading it");
-                }
+                SocketAssertions.requireCompleteWrite(written, payload.length);
                 final byte[] received = new byte[4];
                 new DataInputStream(peer.getInputStream()).readFully(received);
                 assertThat(received).containsExactly(payload);
@@ -61,12 +52,6 @@ class NettyWriteBoundaryTest {
 
     @Test
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "The EventLoop is borrowed from the channel; the owning group shuts it down in the surrounding finally block.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void nonReadingPeerEventuallyProducesActualZeroAndPartialWrites() throws IOException, InterruptedException {
         final EventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
@@ -80,27 +65,9 @@ class NettyWriteBoundaryTest {
                     .sync()
                     .channel();
             try (Socket peer = listener.accept()) {
-                if (!peer.isConnected()) {
-                    throw new AssertionError("The accepted peer socket must be connected before writes begin");
-                }
+                SocketAssertions.requireConnected(peer);
                 final EventLoop eventLoop = channel.eventLoop();
-                final Future<int[]> writeProgress = eventLoop.submit(() -> {
-                    final ByteBuffer frame = ByteBuffer.allocate(1024 * 1024);
-                    int partial = 0;
-                    int zero = 0;
-                    for (int i = 0; i < 256; i++) {
-                        frame.clear();
-                        final int written = channel.writeAttempt(frame);
-                        if (written == 0) {
-                            zero++;
-                            break;
-                        }
-                        if (written < frame.capacity()) {
-                            partial++;
-                        }
-                    }
-                    return new int[] {partial, zero};
-                });
+                final Future<int[]> writeProgress = eventLoop.submit(() -> writeUntilBackpressure(channel));
                 writeProgress.sync();
                 final int[] progress = writeProgress.getNow();
                 assertThat(progress[0] > 0 && progress[1] == 1)
@@ -112,5 +79,23 @@ class NettyWriteBoundaryTest {
         } finally {
             group.shutdownGracefully().sync();
         }
+    }
+
+    private static int[] writeUntilBackpressure(final BoundaryChannel channel) throws IOException {
+        final ByteBuffer frame = ByteBuffer.allocate(1024 * 1024);
+        int partial = 0;
+        int zero = 0;
+        for (int i = 0; i < 256; i++) {
+            frame.clear();
+            final int written = channel.writeAttempt(frame);
+            if (written == 0) {
+                zero++;
+                break;
+            }
+            if (written < frame.capacity()) {
+                partial++;
+            }
+        }
+        return new int[] {partial, zero};
     }
 }

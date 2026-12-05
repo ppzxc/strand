@@ -88,12 +88,6 @@ public final class Extensions {
     /// Collects and validates extension values before encoding.
     public static final class Builder {
         @SuppressWarnings("PMD.UseConcurrentHashMap")
-        @PolicyException(
-                rule = "PMD.UseConcurrentHashMap",
-                reason =
-                        "The mutable builder is single-owner; concurrent collections would not make its multi-call snapshot atomic.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private final Map<Integer, byte[]> values = new HashMap<>();
 
         @CanIgnoreReturnValue
@@ -133,12 +127,6 @@ public final class Extensions {
         }
 
         @SuppressWarnings("PMD.UseConcurrentHashMap")
-        @PolicyException(
-                rule = "PMD.UseConcurrentHashMap",
-                reason =
-                        "This local map is a defensive snapshot; a concurrent map would not make the copy atomic with builder mutation.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         public Extensions build() {
             int size = 0;
             final Map<Integer, byte[]> copy = new HashMap<>();

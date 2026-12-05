@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.Event;
@@ -15,11 +14,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This slice crosses into netty.internal StrandChannel.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class EnginePart5 extends EnginePart4 {
     EnginePart5(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
@@ -70,11 +64,6 @@ class EnginePart5 extends EnginePart4 {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Any failure while registering a channel must fail connection setup.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Nullable
     ChannelFuture registerChannel(final StrandChannel current) {
         ChannelFuture registration = null;
@@ -92,30 +81,6 @@ class EnginePart5 extends EnginePart4 {
         "PMD.EmptyCatchBlock",
         "PMD.AvoidCatchingGenericException"
     })
-    @PolicyException(
-            rule = "FutureReturnValueIgnored",
-            reason =
-                    "The timer is scheduled only for its deadline callback; retaining its future would not change timer ownership.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason =
-                    "The event loop can reject the deadline timer while shutting down; connection termination is handled by the close callback.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.EmptyCatchBlock",
-            reason =
-                    "A rejected deadline timer means the loop is stopping; the close callback terminates the connection.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Every failure while arming the deadline timer means the loop is stopping and the close callback owns termination.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void armPreparationTimer() {
         final long remaining = Math.max(0, connectionParams.prepareByNanos - connectionParams.nanoTime());
         try {

@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
@@ -35,12 +34,6 @@ class TlsEnginesTest {
 
         @Override
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason =
-                        "The delegated SSL context is initialized already; comments on package-private test code are forbidden.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         protected void engineInit(
                 final KeyManager[] keyManagers, final TrustManager[] trustManagers, final SecureRandom random) {}
 

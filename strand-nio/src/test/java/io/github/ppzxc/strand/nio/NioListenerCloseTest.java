@@ -4,7 +4,6 @@ import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
@@ -31,12 +30,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioListenerCloseTest {
     private final List<Runnable> closeables = new CopyOnWriteArrayList<>();
 
@@ -146,9 +139,7 @@ class NioListenerCloseTest {
                 final NioStrandClient client = clientFixture.clientBuilder().build();
                 final CompletableFuture<NioStrandConnection> connecting =
                         client.connect(AppFixtureSupport.loopback(listener)).toCompletableFuture();
-                if (!authStarted.await(15, TimeUnit.SECONDS)) {
-                    throw new AssertionError("authentication did not start");
-                }
+                AppFixtureSupport.awaitOrFail(authStarted, 15, TimeUnit.SECONDS, "authentication did not start");
 
                 listener.close();
                 AppFixtureSupport.get(listener.closed());
@@ -196,23 +187,16 @@ class NioListenerCloseTest {
                         server.getLocalAddress(),
                         accepted -> {
                             inAdmit.countDown();
-                            try {
-                                admitTimedOut.set(!finishAdmit.await(30, TimeUnit.SECONDS));
-                            } catch (InterruptedException e) {
-                                Thread.currentThread().interrupt();
-                            }
+                            AppFixtureSupport.recordTimeout(finishAdmit, admitTimedOut, 30);
                             PassageFactory.closeQuietly(accepted);
                         },
                         fixture.executor,
                         TimeUnit.SECONDS.toNanos(5));
                 closeables.add(listener::close);
                 try (final SocketChannel client = SocketChannel.open(server.getLocalAddress())) {
-                    if (!client.isConnected()) {
-                        throw new AssertionError("client did not connect");
-                    }
-                    if (!inAdmit.await(15, TimeUnit.SECONDS)) {
-                        throw new AssertionError("listener did not admit the connection");
-                    }
+                    AppFixtureSupport.requireConnected(client);
+                    AppFixtureSupport.awaitOrFail(
+                            inAdmit, 15, TimeUnit.SECONDS, "listener did not admit the connection");
 
                     listener.close();
 

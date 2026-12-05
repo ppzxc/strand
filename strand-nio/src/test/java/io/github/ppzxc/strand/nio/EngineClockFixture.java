@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
@@ -10,6 +11,7 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -47,6 +49,24 @@ class EngineClockFixture {
     void tick(final long millis) {
         rig.controls().clockControl().advance(Duration.ofMillis(millis));
         rig.controls().driver().settle();
+    }
+
+    void respondIfOpen(final SoftAssertions softly, final RequestHandle handle, final boolean closed) {
+        if (!closed) {
+            rig.controls()
+                    .driver()
+                    .peerRespond(rig.controls().peerWire().requestStreams().get(0), 0, new byte[] {1});
+            final boolean done = handle.result().isDone();
+            softly.assertThat(done).isTrue();
+            RequestResultAssertions.certaintyWhenDone(softly, handle.result(), done, Certainty.RESPONSE);
+        }
+    }
+
+    byte[] pingAndAdvanceClockOnFirstFrame(final int index) {
+        if (index == 0) {
+            rig.controls().clockControl().advance(Duration.ofMillis(105));
+        }
+        return pingFrame();
     }
 
     int pingsWritten() {

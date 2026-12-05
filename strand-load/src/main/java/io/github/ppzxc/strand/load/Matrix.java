@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.load;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
@@ -59,11 +58,6 @@ final class Matrix {
     }
 
     @SuppressWarnings({"PMD.UseConcurrentHashMap"})
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The options map is confined to this parse call and is never shared across threads.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Matrix parse(final List<String> args, final PrintStream out) throws RunConfig.Invalid {
         final Set<String> known = Set.of(
                 "--connections-list",

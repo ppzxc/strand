@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutionException;
@@ -19,12 +18,6 @@ class OutputReferenceReturnFixture {
             value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
             justification =
                     "Each test assigns this rig before publishing handler callbacks; SpotBugs does not model JUnit's per-test lifecycle.")
-    @PolicyException(
-            rule = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
-            reason =
-                    "Each test assigns this rig before helper use or callback publication; JUnit-created test instances are not initialized through constructors.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Nullable
     EngineRig rig;
 

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -16,11 +15,6 @@ import org.jspecify.annotations.NullMarked;
 /// Represents one connection managed by the Netty transport.
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "The connection facade delegates the socket to the netty.internal channel.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public final class NettyStrandConnection extends ConnectionFacade {
     private final SocketAddress peerAddress;
 

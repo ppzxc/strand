@@ -7,13 +7,14 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -42,15 +43,14 @@ class ImplementationOnlyPatchReleaseKeepsSpecMajorMinorTest {
     void everyGlossaryTermLinkedToSection13IsDefinedThere() throws IOException {
         final List<String> glossary = SpecFinalizationTest.lines(SpecFinalizationTest.GLOSSARY);
         final Set<String> terms = SpecFinalizationTest.specTerms();
-        final List<String> missing = new ArrayList<>();
-        for (int i = 0; i + 1 < glossary.size(); i++) {
-            final Matcher name = Pattern.compile("^\\*\\*(.+?)\\*\\*:$").matcher(glossary.get(i));
-            if (name.find()
-                    && glossary.get(i + 1).contains("STRAND_SPECIFICATION.md#13-용어")
-                    && !terms.contains(name.group(1))) {
-                missing.add(name.group(1));
-            }
-        }
+        final Pattern termName = Pattern.compile("^\\*\\*(.+?)\\*\\*:$");
+        final List<String> missing = IntStream.range(0, glossary.size() - 1)
+                .filter(i -> glossary.get(i + 1).contains("STRAND_SPECIFICATION.md#13-용어"))
+                .mapToObj(i -> termName.matcher(glossary.get(i)))
+                .filter(Matcher::find)
+                .map(name -> name.group(1))
+                .filter(name -> !terms.contains(name))
+                .collect(Collectors.toList());
         assertThat(missing).as("용어집이 1.3절 정의로 링크하지만 1.3절 표에 없는 용어").isEmpty();
     }
 

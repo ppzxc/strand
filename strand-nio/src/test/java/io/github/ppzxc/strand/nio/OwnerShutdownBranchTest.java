@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ShutdownDeadlineExceededException;
 import io.github.ppzxc.strand.api.ShutdownKind;
@@ -31,11 +30,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test intentionally exercises NIO implementation types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class OwnerShutdownBranchTest {
     private static final long SECOND = TimeUnit.SECONDS.toNanos(1);
@@ -138,11 +132,6 @@ class OwnerShutdownBranchTest {
     }
 
     @SuppressWarnings("PMD.UnnecessaryModifier")
-    @PolicyException(
-            rule = "PMD.UnnecessaryModifier",
-            reason = "Try-with-resources variables stay explicitly final under the required local-final policy.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void aStuckListenerAndAnUnreleasedResultAreCountedAsRemainingUntilTheyResolve()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -163,12 +152,8 @@ class OwnerShutdownBranchTest {
             final Listener listener = listener(server, inAccept);
             softly.assertThat(shutdown.register(listener)).isTrue();
             try (SocketChannel client = SocketChannel.open(server.getLocalAddress())) {
-                if (!client.isConnected()) {
-                    throw new AssertionError("client did not connect");
-                }
-                if (!inAccept.await(15, TimeUnit.SECONDS)) {
-                    throw new AssertionError("listener did not accept the connection");
-                }
+                AppFixtureSupport.requireConnected(client);
+                AppFixtureSupport.awaitOrFail(inAccept, 15, TimeUnit.SECONDS, "listener did not accept the connection");
 
                 softly.assertThatThrownBy(
                                 () -> shutdown.shutdown().toCompletableFuture().get(15, TimeUnit.SECONDS))
@@ -184,9 +169,7 @@ class OwnerShutdownBranchTest {
                 release.countDown();
                 final boolean claimed = handler.claim().isPresent();
                 softly.assertThat(claimed).isTrue();
-                if (claimed) {
-                    shutdown.terminated().toCompletableFuture().get(15, TimeUnit.SECONDS);
-                }
+                AppFixtureSupport.awaitWhen(claimed, shutdown.terminated());
             }
         }
         softly.assertAll();
@@ -206,11 +189,6 @@ class OwnerShutdownBranchTest {
     }
 
     @SuppressWarnings("PMD.UnnecessaryModifier")
-    @PolicyException(
-            rule = "PMD.UnnecessaryModifier",
-            reason = "Try-with-resources variables stay explicitly final under the required local-final policy.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void withoutAnUnreleasedRegistryTheRemainingCountOmitsIt()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -225,12 +203,8 @@ class OwnerShutdownBranchTest {
             server.bind(AppFixtureSupport.anyLoopback());
             softly.assertThat(shutdown.register(listener(server, inAccept))).isTrue();
             try (SocketChannel client = SocketChannel.open(server.getLocalAddress())) {
-                if (!client.isConnected()) {
-                    throw new AssertionError("client did not connect");
-                }
-                if (!inAccept.await(15, TimeUnit.SECONDS)) {
-                    throw new AssertionError("listener did not accept the connection");
-                }
+                AppFixtureSupport.requireConnected(client);
+                AppFixtureSupport.awaitOrFail(inAccept, 15, TimeUnit.SECONDS, "listener did not accept the connection");
 
                 softly.assertThatThrownBy(
                                 () -> shutdown.shutdown().toCompletableFuture().get(15, TimeUnit.SECONDS))
@@ -266,9 +240,7 @@ class OwnerShutdownBranchTest {
         softly.assertThat(shutdown.terminated().toCompletableFuture().isDone()).isFalse();
         final boolean claimed = handler.claim().isPresent();
         softly.assertThat(claimed).isTrue();
-        if (claimed) {
-            shutdown.terminated().toCompletableFuture().get(15, TimeUnit.SECONDS);
-        }
+        AppFixtureSupport.awaitWhen(claimed, shutdown.terminated());
         softly.assertAll();
     }
 }

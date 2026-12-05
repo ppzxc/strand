@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
@@ -27,11 +26,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test intentionally exercises NIO implementation types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class ConnectionEngineFailureTest {
     private @Nullable AppFixture fixture;
@@ -56,22 +50,10 @@ class ConnectionEngineFailureTest {
 
         @Override
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason =
-                        "This test passage intentionally ignores wakeup; comments on package-private test code are forbidden.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         public void wakeup() {}
 
         @Override
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason =
-                        "This test passage intentionally ignores close; comments on package-private test code are forbidden.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         public void close() {}
     }
 
@@ -84,12 +66,6 @@ class ConnectionEngineFailureTest {
 
         @Override
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason =
-                        "This test observer intentionally ignores ready; comments on package-private test code are forbidden.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         public void ready(NioStrandConnection connection) {}
 
         @Override
@@ -99,11 +75,6 @@ class ConnectionEngineFailureTest {
     }
 
     @SuppressWarnings("PMD.UseVarargs")
-    @PolicyException(
-            rule = "PMD.UseVarargs",
-            reason = "This one-element array is an output holder, not a collection of optional arguments.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private NioStrandConnection connectionWith(
             final ConnectionParams.PassageOpener opener, final Observed observed, final OwnerBudgets[] ownerOut) {
         fixture = AppFixtureFactory.plain();
@@ -160,12 +131,8 @@ class ConnectionEngineFailureTest {
         final OwnerBudgets[] owner = new OwnerBudgets[1];
         final IllegalStateException boom = new IllegalStateException("opener bug");
 
-        final NioStrandConnection connection = connectionWith(
-                remaining -> {
-                    throw boom;
-                },
-                observed,
-                owner);
+        final NioStrandConnection connection =
+                connectionWith(remaining -> FailingCallbacks.failWith(boom), observed, owner);
 
         final PreparationFailure failure = observed.awaitFailure();
         softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
@@ -181,12 +148,8 @@ class ConnectionEngineFailureTest {
         final Observed observed = new Observed();
         final OwnerBudgets[] owner = new OwnerBudgets[1];
 
-        final NioStrandConnection connection = connectionWith(
-                remaining -> {
-                    throw new IOException("no route");
-                },
-                observed,
-                owner);
+        final NioStrandConnection connection =
+                connectionWith(remaining -> FailingCallbacks.failWith(new IOException("no route")), observed, owner);
 
         final PreparationFailure failure = observed.awaitFailure();
         softly.assertThat(failure.cause()).isInstanceOf(IOException.class);

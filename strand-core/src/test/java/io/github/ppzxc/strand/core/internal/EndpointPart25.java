@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Collections;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
@@ -10,11 +9,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason = "Repeated hex fragments are independent wire-protocol fixtures with exact expected bytes.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class EndpointPart25 extends EndpointPart24 {
 
     @Test

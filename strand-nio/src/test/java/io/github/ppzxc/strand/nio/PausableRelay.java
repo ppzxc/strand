@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
@@ -44,18 +43,6 @@ final class PausableRelay implements AutoCloseable {
     }
 
     @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidInstantiatingObjectsInLoops"})
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "The relay transfers both sockets to pump threads, which close them in finally; teardown also closes the socket registry.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason =
-                    "Each accepted client needs its own outbound socket; reusing the prior connection would mix concurrent peer sessions.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void acceptLoop() {
         try {
             while (!closed.get()) {
@@ -90,12 +77,6 @@ final class PausableRelay implements AutoCloseable {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "Each socket belongs to the synchronized relay registry and killConnections closes every registered socket.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void resetConnections() {
         socketsLock.lock();
         try {

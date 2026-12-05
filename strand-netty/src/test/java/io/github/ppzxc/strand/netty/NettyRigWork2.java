@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
@@ -25,11 +24,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NettyRigWork2 extends NettyRigWork {
     NettyRigSetup setup() {
         final long resolveTaskLimit = fixture.resolveTaskLimit();
@@ -101,11 +95,6 @@ class NettyRigWork2 extends NettyRigWork {
     }
 
     @SuppressWarnings("PMD.UseTryWithResources")
-    @PolicyException(
-            rule = "PMD.UseTryWithResources",
-            reason = "The rig stays open when prepare succeeds and closes only when prepare fails.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static NettyRig idle() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final NettyRig rig = new NettyRig();
         boolean prepared = false;
@@ -121,11 +110,6 @@ class NettyRigWork2 extends NettyRigWork {
     }
 
     @SuppressWarnings("PMD.UseTryWithResources")
-    @PolicyException(
-            rule = "PMD.UseTryWithResources",
-            reason = "The rig stays open when start succeeds and closes only when start fails.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static NettyRig client() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final NettyRig rig = new NettyRig();
         boolean started = false;

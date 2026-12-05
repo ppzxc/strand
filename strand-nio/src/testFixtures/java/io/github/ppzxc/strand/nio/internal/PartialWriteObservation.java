@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -168,12 +167,6 @@ public final class PartialWriteObservation {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "Connection shutdown owns and closes both passage endpoints; the caller closes the client, server, and executor after this observation returns.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static Result finish(
             final ControlledPassage clientPassage,
             final BlockingQueue<ControlledPassage> serverPassages,

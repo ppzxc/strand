@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Resource;
@@ -14,11 +13,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class NettyRigSetup {
     private final NettyRig.LimitedChannel channel;
     private final ConnectionParams params;

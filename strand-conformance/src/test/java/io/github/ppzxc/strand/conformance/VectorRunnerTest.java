@@ -4,18 +4,11 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason =
-                "Conformance cases keep exact JSON, wire bytes, and expected frames independent to catch shared fixture drift.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class VectorRunnerTest {
 
     static final String PING = "00000018 00020000 0000000000000000 00000000 0102030405060708";

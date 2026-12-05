@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.NullMarked;
@@ -19,11 +18,6 @@ public final class PreparedHandler {
 
     /** Creates a prepared handler with a disposal action. */
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "of is the standard static-factory name for prepared handlers.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static PreparedHandler of(final RequestHandler handler, final Runnable disposal) {
         return new PreparedHandler(
                 Objects.requireNonNull(handler, "handler"), Objects.requireNonNull(disposal, "disposal"));
@@ -31,11 +25,6 @@ public final class PreparedHandler {
 
     /** Creates a prepared handler with no disposal action. */
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "of is the standard static-factory name for prepared handlers.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static PreparedHandler of(final RequestHandler handler) {
         return of(handler, () -> {});
     }

@@ -1,17 +1,11 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Client attempt setup carries the NIO passage wrapper from the internal transport package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class ConnectionParamsPrep extends ConnectionParamsState {
     ConnectionParamsPrep(

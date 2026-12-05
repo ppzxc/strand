@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.CloseNotice.Kind;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
 import java.net.BindException;
@@ -27,11 +26,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NettyStrandPreparationFailureTest extends NettyStrandPreparationFailureWork2 {
     static final class NonTcpSocketAddress extends SocketAddress {
         private static final long serialVersionUID = 1L;
@@ -129,9 +123,7 @@ class NettyStrandPreparationFailureTest extends NettyStrandPreparationFailureWor
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final IllegalStateException boom = new IllegalStateException("인증 저장소 오류");
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(credentials -> {
-                    throw boom;
-                })
+                .authenticate(credentials -> FailingCallbacks.failWith(boom))
                 .handler(r -> {})
                 .onConnectionFailure(serverFailures::add)
                 .build();
@@ -178,9 +170,7 @@ class NettyStrandPreparationFailureTest extends NettyStrandPreparationFailureWor
         final IllegalStateException boom = new IllegalStateException("상태 생성 실패");
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
-                .handlerFactory(connection -> {
-                    throw boom;
-                })
+                .handlerFactory(connection -> FailingCallbacks.failWith(boom))
                 .onConnectionFailure(serverFailures::add)
                 .build();
         final Listener listener = listen(server);

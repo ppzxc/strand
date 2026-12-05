@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,12 +13,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason =
-                "Conformance cases keep exact JSON, wire bytes, and expected frames independent to catch shared fixture drift.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
 
     @Test
@@ -35,11 +28,6 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
 
     @Test
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered outcome map is local to one report aggregation test.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void integratedResultPassesIfAnyPathPassesUnlessAnotherPathFails() {
         final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
         outcomes.put(ConformanceReport.CORE_PATH, Arrays.asList(VectorOutcome.pass("v")));
@@ -52,11 +40,6 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
 
     @Test
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered outcome map is local to one report aggregation test.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void integratedResultKeepsEveryPathFailureAndCause() {
         final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
         outcomes.put(ConformanceReport.CORE_PATH, Arrays.asList(VectorOutcome.failed("v", "wrong close")));
@@ -68,11 +51,6 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
 
     @Test
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered outcome map is local to one report aggregation test.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void integratedResultIsUnsupportedWhenEveryPathIsUnsupported() {
         final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
         outcomes.put(

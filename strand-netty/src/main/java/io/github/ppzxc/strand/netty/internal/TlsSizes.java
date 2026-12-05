@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLSession;
@@ -18,11 +17,6 @@ public final class TlsSizes {
     }
 
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "This static factory follows the established `of` naming convention for value creation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static TlsSizes of(final SSLContext context) {
         final SSLEngine engine = context.createSSLEngine();
         try {

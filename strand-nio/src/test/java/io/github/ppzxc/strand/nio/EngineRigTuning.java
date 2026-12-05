@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.nio.internal.Passage;
 import java.time.Duration;
@@ -10,11 +9,6 @@ import java.util.function.UnaryOperator;
 import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test helper wraps NIO internal transport/configuration types for deterministic engine tests.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class EngineRigTuning {
     UnaryOperator<EndpointConfig> configTransform = c -> c;

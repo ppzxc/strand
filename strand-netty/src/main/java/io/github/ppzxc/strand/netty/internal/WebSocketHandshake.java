@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -152,17 +151,6 @@ final class WebSocketHandshake {
         }
 
         @SuppressWarnings({"FutureReturnValueIgnored", "PMD.AvoidCatchingGenericException"})
-        @PolicyException(
-                rule = "FutureReturnValueIgnored",
-                reason =
-                        "The server handshake writes its response on the channel and does not observe the returned future.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason = "Every failure while completing the WebSocket handshake becomes a wire upgrade failure.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void upgrade(final ChannelHandlerContext ctx, final WebSocketWire self, final FullHttpRequest request) {
             final String host = request.headers().get(HttpHeaderNames.HOST, "localhost");
             final WebSocketServerHandshaker handshaker = new WebSocketServerHandshakerFactory(
@@ -188,11 +176,6 @@ final class WebSocketHandshake {
         }
 
         @SuppressWarnings("FutureReturnValueIgnored")
-        @PolicyException(
-                rule = "FutureReturnValueIgnored",
-                reason = "The HTTP rejection is written on the channel and does not observe the returned future.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private static void reject(
                 final ChannelHandlerContext ctx,
                 final WebSocketWire self,

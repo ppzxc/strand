@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.load;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.Duration;
@@ -176,12 +175,6 @@ final class RunConfig {
         }
 
         private static final class RateParser {
-            @PolicyException(
-                    rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                    reason =
-                            "Error Prone InitializeInline requires the selected load model to initialize at its declaration before validation.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             private static boolean openLoop(final Map<String, String> options) throws Invalid {
                 final String model = options.getOrDefault("--load-model", "closed");
                 if (!Objects.equals(model, "closed") && !Objects.equals(model, "open")) {
@@ -204,12 +197,6 @@ final class RunConfig {
                 return raw.endsWith("%") ? fractionRate(raw) : absoluteRate(raw);
             }
 
-            @PolicyException(
-                    rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                    reason =
-                            "Error Prone InitializeInline requires the parsed rate to initialize at its declaration before range validation.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             private static LoadRate absoluteRate(final String raw) throws Invalid {
                 try {
                     final double value = Double.parseDouble(raw);
@@ -222,12 +209,6 @@ final class RunConfig {
                 }
             }
 
-            @PolicyException(
-                    rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                    reason =
-                            "Error Prone InitializeInline requires the parsed fraction to initialize at its declaration before range validation.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             private static LoadRate fractionRate(final String raw) throws Invalid {
                 try {
                     final double value = Double.parseDouble(raw.substring(0, raw.length() - 1)) / 100.0;
@@ -244,12 +225,6 @@ final class RunConfig {
                 return raw == null ? 0 : positiveSaturation(raw);
             }
 
-            @PolicyException(
-                    rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                    reason =
-                            "Error Prone InitializeInline requires the parsed saturation value before its range check.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             private static double positiveSaturation(final String raw) throws Invalid {
                 try {
                     final double value = Double.parseDouble(raw);
@@ -273,12 +248,6 @@ final class RunConfig {
             }
         }
 
-        @PolicyException(
-                rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                reason =
-                        "Error Prone InitializeInline keeps one sampler availability result beside the single availability probe.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private static void validateResourceSampler() throws Invalid {
             final String unavailable = ResourceSampler.unavailableReason();
             if (unavailable != null) {
@@ -286,12 +255,6 @@ final class RunConfig {
             }
         }
 
-        @PolicyException(
-                rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                reason =
-                        "Error Prone InitializeInline keeps the option value beside its single map lookup before parsing.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private static @Nullable Duration optionalDuration(
                 final Map<String, String> options, final String name, final ZeroPolicy zeroPolicy) throws Invalid {
             final String raw = options.get(name);
@@ -299,12 +262,6 @@ final class RunConfig {
         }
 
         @SuppressWarnings("InitializeInline")
-        @PolicyException(
-                rule = "InitializeInline",
-                reason =
-                        "PMD requires uninitialized locals at block start; command options must remain validated in encounter order.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         static RunConfig parse(final List<String> args) throws Invalid {
             final Set<String> known;
             final Map<String, String> options;
@@ -359,12 +316,6 @@ final class RunConfig {
         }
 
         @SuppressWarnings("InitializeInline")
-        @PolicyException(
-                rule = "InitializeInline",
-                reason =
-                        "PMD requires uninitialized locals at block start; integer conversion follows the absent-value fallback check.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private static int positiveInt(final Map<String, String> options, final String name, final int fallback)
                 throws Invalid {
             final String raw;
@@ -372,11 +323,6 @@ final class RunConfig {
             return raw == null ? fallback : positiveIntValue(name, raw);
         }
 
-        @PolicyException(
-                rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                reason = "Error Prone InitializeInline requires the parsed integer value before its positivity check.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private static int positiveIntValue(final String name, final String raw) throws Invalid {
             try {
                 final int value = Integer.parseInt(raw);
@@ -391,12 +337,6 @@ final class RunConfig {
 
         private static final class DurationParser {
             @SuppressWarnings("InitializeInline")
-            @PolicyException(
-                    rule = "InitializeInline",
-                    reason =
-                            "PMD requires uninitialized locals at block start; optional durations are assigned before their fallback branch.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             private static Duration duration(
                     final Map<String, String> options,
                     final String name,
@@ -424,12 +364,6 @@ final class RunConfig {
             }
 
             @SuppressWarnings("InitializeInline")
-            @PolicyException(
-                    rule = "InitializeInline",
-                    reason =
-                            "PMD requires uninitialized locals at block start; duration unit selects one multiplier before parsing.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             private static DurationParts durationParts(final String name, final String raw) throws Invalid {
                 final DurationParts parts;
                 if (raw.endsWith("ms")) {
@@ -444,12 +378,6 @@ final class RunConfig {
                 return parts;
             }
 
-            @PolicyException(
-                    rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                    reason =
-                            "Error Prone InitializeInline requires the parsed duration value at its declaration before range and overflow checks.",
-                    approvedBy = "ppzxc (#512)",
-                    reviewBy = "2027-02-23")
             private static Duration parseDurationValue(
                     final String name, final String raw, final DurationParts parts, final ZeroPolicy zeroPolicy)
                     throws Invalid {
@@ -484,12 +412,6 @@ final class RunConfig {
     }
 
     @SuppressWarnings("InitializeInline")
-    @PolicyException(
-            rule = "InitializeInline",
-            reason =
-                    "PMD requires uninitialized locals at block start; child arguments are assembled before conditional flags are appended.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     List<String> childArgs(final double resolvedRate, final LoadModelMode loadModelMode, final String keystorePath) {
         final List<String> args;
         args = new ArrayList<>(Arrays.asList(

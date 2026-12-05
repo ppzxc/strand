@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.concurrent.ExecutionException;
@@ -14,12 +13,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class TcpPassageWriteBytesTest {
     @Test
     void reportsTheBytesActuallyWrittenFromTheGivenSlice()
@@ -79,11 +72,6 @@ class TcpPassageWriteBytesTest {
     }
 
     @SuppressWarnings({"try"})
-    @PolicyException(
-            rule = "try",
-            reason = "An explicit close inside try-with-resources is required to test rejection after closure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void failsOnAClosedPassage() throws IOException, InterruptedException, ExecutionException, TimeoutException {
 

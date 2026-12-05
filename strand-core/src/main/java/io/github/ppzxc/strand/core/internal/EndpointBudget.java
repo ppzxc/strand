@@ -60,11 +60,6 @@ public class EndpointBudget {
     protected final OwnRequestLedger ledger;
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "Endpoint state is serialized per connection, and peer IDs are processed in insertion order.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     protected final Map<Long, Integer> pendingPeerIds = new LinkedHashMap<>();
 
     protected final Deque<DeferredPing> deferredPings = new ArrayDeque<>();
@@ -105,11 +100,6 @@ public class EndpointBudget {
         final long beforeTicket;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason = "ping() clones caller bytes before creating this private deferred entry.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         DeferredPing(final byte[] payload, final long beforeTicket) {
             this.payload = payload;
             this.beforeTicket = beforeTicket;

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import java.time.Duration;
 import java.util.Objects;
@@ -10,11 +9,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason = "Public transport builders inherit these deadline methods from this package-private type.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class DeadlineSettings<B extends DeadlineSettings<B>> extends GroupSettings<B> {
     @Nullable
     Duration prepareDeadline;

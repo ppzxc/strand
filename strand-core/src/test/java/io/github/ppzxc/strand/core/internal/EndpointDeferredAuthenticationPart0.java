@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.OptionalLong;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
@@ -10,11 +9,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
-@PolicyException(
-        rule = "PMD.AvoidDuplicateLiterals",
-        reason = "Repeated literal frames remain independent wire inputs in deferred-authentication scenarios.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class EndpointDeferredAuthenticationPart0 {
 
     static final String ACK_NO_TTL = "0000001000050100000000000000000000000000";

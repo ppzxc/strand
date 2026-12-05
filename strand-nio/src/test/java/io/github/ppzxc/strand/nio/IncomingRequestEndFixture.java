@@ -6,6 +6,7 @@ import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
+import io.github.ppzxc.strand.api.Status;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.concurrent.BlockingQueue;
@@ -13,6 +14,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -78,5 +80,15 @@ class IncomingRequestEndFixture {
     void startServerThatDoesNotRespond()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         rig = EngineRigFactory.server(received::add);
+    }
+
+    static void inspectConnectionEndWhenDone(
+            final SoftAssertions softly, final IncomingRequest request, final boolean ended)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        if (ended) {
+            softly.assertThat(request.ended().resultNow().isConnectionEnd()).isTrue();
+            softly.assertThat(request.ended().resultNow().errorCode()).isEmpty();
+            softly.assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.REQUEST_ENDED);
+        }
     }
 }

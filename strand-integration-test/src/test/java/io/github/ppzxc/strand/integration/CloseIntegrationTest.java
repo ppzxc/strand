@@ -5,17 +5,11 @@ import static io.github.ppzxc.strand.integration.Fixtures.STATUS_OK;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 
 @NullMarked
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
-@PolicyException(
-        rule = "PMD.TestClassWithoutTestCases",
-        reason = "@TransportTest is a JUnit @ParameterizedTest composed annotation that PMD does not recognize.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class CloseIntegrationTest {
 
     @TransportTest

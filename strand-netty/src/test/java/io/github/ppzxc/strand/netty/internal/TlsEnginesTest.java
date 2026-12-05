@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.netty.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.security.KeyManagementException;
@@ -116,11 +115,6 @@ class TlsEnginesTest {
         }
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         protected void engineInit(
                 final KeyManager[] keyManagers, final TrustManager[] trustManagers, final SecureRandom secureRandom) {}

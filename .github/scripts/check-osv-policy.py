@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from osv_inputs import REQUIRED_INPUTS
+from osv_inputs import REQUIRED_INPUTS, staged_path
 
 
 def fixed_versions(vulnerability):
@@ -55,7 +55,7 @@ def main(path):
         if not isinstance(results, list) or not results:
             raise ValueError("OSV report has no scan results")
         sources = {result.get("source", {}).get("path", "") for result in results}
-        missing = sorted(source for source in REQUIRED_INPUTS if not any(source in path for path in sources))
+        missing = sorted(source for source in REQUIRED_INPUTS if not any(staged_path(source) in path for path in sources))
         if missing:
             raise ValueError(f"OSV report is missing required inputs: {', '.join(missing)}")
         if not any(package for result in results for package in result.get("packages", [])):

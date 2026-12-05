@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
@@ -19,11 +18,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test intentionally exercises NIO implementation types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class CoalescingPeer implements AutoCloseable {
 
@@ -45,12 +39,6 @@ final class CoalescingPeer implements AutoCloseable {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "The accepted socket is already owned by try-with-resources; this local is a non-owning snapshot used to decide whether a read failure should be reported.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void serve(final int requestType) {
         try (Socket accepted = listener.accept();
                 InputStream input = accepted.getInputStream();
@@ -83,11 +71,6 @@ final class CoalescingPeer implements AutoCloseable {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason = "This helper owns and closes the accepted socket stored in its field when the peer is stopped.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Override
     public void close() throws IOException {
         listener.close();

@@ -93,14 +93,8 @@ class TlsSaturationCrossFlowTest {
         }
         awaitStable(held);
         final int delivered = held.size();
-        if (delivered >= SENT + 1) {
-            throw new AssertionError("A paused peer must not receive every queued request");
-        }
-
         final RequestHandle stuck = sent.get(SENT - 1);
-        if (stuck.result().isDone()) {
-            throw new AssertionError("The selected saturated request must still be pending before cancellation");
-        }
+        requireSaturated(delivered, stuck);
         stuck.cancel();
         awaitTrue(() -> stuck.result().isDone());
         final RequestResult cancelled = stuck.result().resultNow();
@@ -139,6 +133,15 @@ class TlsSaturationCrossFlowTest {
             }
             softly.assertThat(cipherHigh).isPositive();
         });
+    }
+
+    private static void requireSaturated(final int delivered, final RequestHandle stuck) {
+        if (delivered >= SENT + 1) {
+            throw new AssertionError("A paused peer must not receive every queued request");
+        }
+        if (stuck.result().isDone()) {
+            throw new AssertionError("The selected saturated request must still be pending before cancellation");
+        }
     }
 
     private static void awaitStable(final List<AppTypes.Inbound> held) throws InterruptedException {

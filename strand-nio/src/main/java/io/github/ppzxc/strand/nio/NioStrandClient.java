@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -23,11 +22,6 @@ import org.jspecify.annotations.Nullable;
 
 /** Creates NIO-backed connections to a Strand server. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "NIO facade code intentionally depends on its private internal implementation package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 public final class NioStrandClient {
     private final CommonSettings.Common common;
@@ -84,11 +78,6 @@ public final class NioStrandClient {
 
         @Override
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "Client builder has no extra required configuration to collect.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void collectMissing(List<String> missing) {}
 
         @CanIgnoreReturnValue
@@ -187,11 +176,6 @@ public final class NioStrandClient {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason = "A connection-start failure unregisters the attempt and still releases its admission.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void openReserved(
                 final InetSocketAddress target,
                 final CompletableFuture<NioStrandConnection> future,

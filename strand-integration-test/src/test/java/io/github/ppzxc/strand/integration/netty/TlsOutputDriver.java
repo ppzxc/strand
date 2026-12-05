@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
 import io.netty.buffer.ByteBuf;
@@ -17,11 +16,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason = "This test driver calls JDK SSLEngine and Netty buffer APIs to reserve and wrap TLS output.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class TlsOutputDriver {
     private final BoundaryChannel channel;
     private final Endpoint endpoint;

@@ -36,21 +36,21 @@ tasks.register("runtimeMatrixTest") {
   dependsOn(":strand-core:verifyFrameProperties", ":strand-nio:test", ":strand-netty:test", ":strand-netty:testWithoutCodec", ":strand-conformance:test", ":strand-api:test")
 }
 
-// 배포 테스트 하네스 (a): mavenLocal에 배포한 core를 외부 소비자 4개가 받아 쓰는지 확인한다. 느려서 check에는 묶지 않는다.
-// 소비자 JDK 25와 mvn(없으면 고정 버전을 받아 온다)이 필요하다.
-// version은 provider로 넘겨 태스크 실행 때만 읽는다(구성 단계에서 get()하지 않는다).
-// lambda는 스크립트 객체를 잡아 configuration cache가 직렬화하지 못하므로 클래스로 둔다.
+// 발행 검증은 임시 Maven 저장소를 사용하고, version을 태스크 실행 시점에 넘긴다.
 class VersionArg(@get:Input val version: Provider<String>) : CommandLineArgumentProvider {
   override fun asArguments() = listOf(version.get())
 }
 
-val deployTestVersion = providers.gradleProperty("version")
-tasks.register<Exec>("deployTest") {
+val publicationVersion = providers.gradleProperty("version")
+tasks.register<Exec>("verifyPublication") {
   group = "verification"
-  description = "~/.m2에 strand-core·strand-api·strand-nio·strand-netty를 발행하고(정리하지 않는다) deploy-test/run.sh로 외부 소비자 4개를 돌린다(하네스 a)."
-  dependsOn(":strand-core:publishToMavenLocal", ":strand-api:publishToMavenLocal", ":strand-nio:publishToMavenLocal", ":strand-netty:publishToMavenLocal")
+  description = "검증 저장소에 발행한 산출물을 Gradle 메타데이터와 POM, classpath와 modulepath로 확인한다."
+  dependsOn(":strand-core:publishAllPublicationsToPublicationVerificationRepository")
+  dependsOn(":strand-api:publishAllPublicationsToPublicationVerificationRepository")
+  dependsOn(":strand-nio:publishAllPublicationsToPublicationVerificationRepository")
+  dependsOn(":strand-netty:publishAllPublicationsToPublicationVerificationRepository")
   dependsOn(tasks.named("check"))
   workingDir = layout.projectDirectory.asFile
-  executable = layout.projectDirectory.file("deploy-test/run.sh").asFile.path
-  argumentProviders.add(VersionArg(deployTestVersion))
+  executable = layout.projectDirectory.file(".github/scripts/verify-publication.sh").asFile.path
+  argumentProviders.add(VersionArg(publicationVersion))
 }

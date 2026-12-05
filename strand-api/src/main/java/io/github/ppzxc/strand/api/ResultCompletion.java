@@ -15,11 +15,6 @@ import org.jspecify.annotations.Nullable;
 /// Completes a result and dispatches its registered observations.
 @NullMarked
 @SuppressWarnings("PMD.TooManyMethods")
-@PolicyException(
-        rule = "PMD.TooManyMethods",
-        reason = "The completion type owns completion and observation operations plus its safe read-only result view.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public final class ResultCompletion<T> implements Result<T> {
     private final ReentrantLock lock = new ReentrantLock();
     private final Executor defaultExecutor;
@@ -84,12 +79,6 @@ public final class ResultCompletion<T> implements Result<T> {
     }
 
     @SuppressWarnings("PMD.OnlyOneReturn")
-    @PolicyException(
-            rule = "PMD.OnlyOneReturn",
-            reason =
-                    "Reservation exits distinguish dedicated capacity, general capacity, and rollback without nullable intermediate state.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private @Nullable Runnable reserve() {
         final ObservationBudget slot = dedicated;
         if (slot != null && slot.acquire()) {
@@ -110,16 +99,6 @@ public final class ResultCompletion<T> implements Result<T> {
 
     /// Completes the result once and returns whether this call won the completion.
     @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "Listener failures must not change the completed result or skip later listeners.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A failing synchronous listener must not skip later listeners or change the result.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public boolean complete(final T result) {
         Objects.requireNonNull(result);
         final boolean completed;
@@ -208,12 +187,6 @@ public final class ResultCompletion<T> implements Result<T> {
     /// Registers an observer on the given executor and returns its completion handle.
     @Override
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Callback and executor failures, including Error, must complete the observation and release its reservation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public Observation observe(final Consumer<? super T> observer, final Executor executor) {
         Objects.requireNonNull(executor);
         Objects.requireNonNull(observer);
@@ -252,17 +225,6 @@ public final class ResultCompletion<T> implements Result<T> {
 
     /// Registers a synchronous listener and returns a handle that can cancel it.
     @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "Listener failures must not change the result; the reservation is released in finally.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "A failing synchronous listener must not change the result; its reservation is released in finally.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public Listening listen(final Consumer<? super T> listener) {
         Objects.requireNonNull(listener);
         final Runnable release = reserve();
@@ -290,17 +252,6 @@ public final class ResultCompletion<T> implements Result<T> {
     /// Returns a completion stage whose listener runs on the given executor.
     @Override
     @SuppressWarnings({"FutureReturnValueIgnored", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "FutureReturnValueIgnored",
-            reason =
-                    "The original future is returned so cancellation reaches the reservation cleanup; returning the dependent future from whenComplete changes cancellation behavior.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Executor failures, including Error, must fail the returned stage and release its reservation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public CompletionStage<T> toCompletionStage(final Executor executor) {
         Objects.requireNonNull(executor);
         final CompletableFuture<T> future = new CompletableFuture<>();

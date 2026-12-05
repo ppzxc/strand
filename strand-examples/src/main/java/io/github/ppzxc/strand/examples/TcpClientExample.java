@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.examples;
 
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.core.StrandVersion;
@@ -30,12 +29,6 @@ public final class TcpClientExample {
     }
 
     @SuppressWarnings("PMD.CloseResource")
-    @PolicyException(
-            rule = "PMD.CloseResource",
-            reason =
-                    "The Java 8 ExecutorService is shut down in finally and does not support try-with-resources at the Java 8 target.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static RequestResult run(final String host, final int port)
             throws InterruptedException, ExecutionException, TimeoutException {
 

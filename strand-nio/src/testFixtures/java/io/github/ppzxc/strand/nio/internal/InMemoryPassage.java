@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio.internal;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
@@ -26,11 +25,6 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
                 value = "EI_EXPOSE_REP",
                 justification =
                         "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.")
-        @PolicyException(
-                rule = "EI_EXPOSE_REP",
-                reason = "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         public InMemoryPassage first() {
             return firstPassage;
         }
@@ -39,11 +33,6 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
                 value = "EI_EXPOSE_REP",
                 justification =
                         "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.")
-        @PolicyException(
-                rule = "EI_EXPOSE_REP",
-                reason = "The pair exposes this mutable endpoint so tests can drive its connected in-memory channel.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         public InMemoryPassage second() {
             return secondPassage;
         }
@@ -203,12 +192,6 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
                 value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
                 justification =
                         "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.")
-        @PolicyException(
-                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                reason =
-                        "The condition predicate and monotonic deadline are rechecked under lock; the timeout result can race with newly readable data.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private @Nullable Inbound waitWhile(
                 final long timeoutMs, final boolean waitForRead, final boolean waitForWrite, final long deadline)
                 throws IOException {

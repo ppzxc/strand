@@ -5,7 +5,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import java.util.Collections;
@@ -23,11 +22,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Close-race assertions read ControlledPassage from nio.internal to count written frames.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class CloseRaceIntegrationTest {
 
     private static final int REPEATS = 20;

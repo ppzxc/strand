@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -19,10 +21,13 @@ class AppExampleSupportTest {
     void aRefusedRequestIsSentAgainUntilTheServerHandlerIsReady()
             throws InterruptedException, ExecutionException, TimeoutException {
         final AtomicInteger calls = new AtomicInteger();
+        final List<RequestResult> responses = Arrays.asList(
+                new RequestResult(Status.UNAVAILABLE, Certainty.NOT_PROCESSED, EMPTY),
+                new RequestResult(Status.UNAVAILABLE, Certainty.NOT_PROCESSED, EMPTY),
+                new RequestResult(Status.OK, Certainty.RESPONSE, EMPTY));
 
-        final RequestResult result = AppExampleSupport.requestAfterRefusal(() -> calls.incrementAndGet() < 3
-                ? new RequestResult(Status.UNAVAILABLE, Certainty.NOT_PROCESSED, EMPTY)
-                : new RequestResult(Status.OK, Certainty.RESPONSE, EMPTY));
+        final RequestResult result =
+                AppExampleSupport.requestAfterRefusal(() -> responses.get(calls.getAndIncrement()));
 
         assertAttempt(result, calls, Status.OK, Certainty.RESPONSE, 3);
     }

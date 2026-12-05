@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -21,12 +20,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class TcpPassageTest extends TcpPassageTestFixture {
 
     @Test
@@ -43,10 +36,7 @@ class TcpPassageTest extends TcpPassageTestFixture {
                 final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (collected.size() < 7 && System.nanoTime() < limit) {
                     final Inbound inbound = reader.await(100);
-                    if (inbound.kind() == Inbound.Kind.BYTES) {
-                        sizes.add(inbound.data().length);
-                        collected.write(inbound.data(), 0, inbound.data().length);
-                    }
+                    collectBytes(inbound, sizes, collected);
                 }
 
                 softly.assertThat(collected.toByteArray()).containsExactly(1, 2, 3, 4, 5, 6, 7);
@@ -107,11 +97,6 @@ class TcpPassageTest extends TcpPassageTestFixture {
     }
 
     @SuppressWarnings("try")
-    @PolicyException(
-            rule = "try",
-            reason = "The test closes the passage to unblock the in-flight operation before asserting its I/O failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void closingWhileAWriteIsBlockedEndsTheWriteWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -147,11 +132,7 @@ class TcpPassageTest extends TcpPassageTestFixture {
                 final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 IOException failure = null;
                 while (failure == null && System.nanoTime() < limit) {
-                    try {
-                        reader.await(100);
-                    } catch (IOException e) {
-                        failure = e;
-                    }
+                    failure = pollReadFailure(reader);
                 }
                 assertThat(failure).isNotNull();
             }
@@ -235,9 +216,7 @@ class TcpPassageTest extends TcpPassageTestFixture {
                 while (received < total) {
                     sink.clear();
                     final int count = link.peer().read(sink);
-                    if (count <= 0) {
-                        throw new AssertionError("peer read made no progress");
-                    }
+                    requireReadProgress(count);
                     received += count;
                 }
 
@@ -250,11 +229,6 @@ class TcpPassageTest extends TcpPassageTestFixture {
     }
 
     @SuppressWarnings("try")
-    @PolicyException(
-            rule = "try",
-            reason = "The test closes the passage to unblock the in-flight operation before asserting its I/O failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void closingWhileAwaitingEndsTheAwaitWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -262,17 +236,7 @@ class TcpPassageTest extends TcpPassageTestFixture {
         try (final TcpLoopback link = TcpLoopback.open()) {
             try (final Passage passage = TcpPassage.of(link.client)) {
                 final CompletableFuture<Inbound> awaiting = new CompletableFuture<>();
-                final Thread thread = new Thread(
-                        () -> {
-                            try {
-                                awaiting.complete(passage.await(-1));
-                            } catch (IOException e) {
-                                awaiting.completeExceptionally(e);
-                            }
-                        },
-                        "tcp-passage-await");
-                thread.setDaemon(true);
-                thread.start();
+                final Thread thread = startAwait(passage, awaiting);
 
                 StackWatch.awaitFrame(thread, StackWatch::inSelector);
                 passage.close();

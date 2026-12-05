@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFuture;
@@ -14,11 +13,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason = "The TLS probe must call JDK SSLEngine and Netty APIs to drive and inspect the handshake.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class TlsProbeClose {
     private TlsProbeClose() {}
 

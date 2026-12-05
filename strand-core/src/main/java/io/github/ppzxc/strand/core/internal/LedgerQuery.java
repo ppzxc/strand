@@ -21,27 +21,12 @@ class LedgerQuery {
     final Outbox outbox;
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ledger needs insertion-order iteration and runs on its serialized endpoint command stream.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<Long, Record> byStream = new LinkedHashMap<>();
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ledger is connection-owned and accessed on its serialized endpoint command stream.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<Long, Record> byTicket = new HashMap<>();
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ledger is connection-owned and accessed on its serialized endpoint command stream.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<Long, Record> queued = new HashMap<>();
 
     final NavigableSet<Expiry> expirations = new TreeSet<>();
@@ -49,11 +34,6 @@ class LedgerQuery {
     final int ownParity;
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ledger is connection-owned and accessed on its serialized endpoint command stream.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<Outbox.QueueNode, Long> writingStreams = new HashMap<>();
 
     QueueEnds queuedEnds = new QueueEnds();

@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -10,11 +9,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason = "This test-only conformance validator reads nested Gson values as required by the JSON input format.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class CheckNumbers {
 
     private static final int DECIMAL_LIMIT = 20;

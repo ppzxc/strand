@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -27,12 +26,6 @@ final class RelayPump {
     }
 
     @SuppressWarnings("PMD.UseTryWithResources")
-    @PolicyException(
-            rule = "PMD.UseTryWithResources",
-            reason =
-                    "Read errors must be checked before socket cleanup; closing input/output streams first would hide the original open-socket state.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void pump(
             final Socket from,
             final Socket destination,

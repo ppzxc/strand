@@ -21,6 +21,14 @@ import org.junit.jupiter.api.Test;
 class StageCompletionTest {
     private static final long FALLBACK_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
 
+    private static void awaitRelease(final CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private static void awaitCount(final AtomicInteger count, final int expected) throws InterruptedException {
         final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (count.get() != expected) {
@@ -64,9 +72,7 @@ class StageCompletionTest {
         final AtomicInteger completions = new AtomicInteger();
         final AtomicReference<Thread> completionThread = new AtomicReference<>();
         final Thread caller = Thread.currentThread();
-        final Executor rejecting = task -> {
-            throw new RejectedExecutionException();
-        };
+        final Executor rejecting = task -> FailingCallbacks.failWith(new RejectedExecutionException());
 
         StageCompletion.complete(
                 rejecting,
@@ -78,9 +84,7 @@ class StageCompletionTest {
                 FALLBACK_NANOS);
         final boolean finished = completed.await(5, TimeUnit.SECONDS);
         softly.assertThat(finished).isTrue();
-        if (finished) {
-            softly.assertThat(completionThread.get()).isNotSameAs(caller);
-        }
+        softly.assertThat(completionThread.get()).isNotSameAs(caller);
         TimeUnit.MILLISECONDS.sleep(TimeUnit.NANOSECONDS.toMillis(FALLBACK_NANOS) * 4);
 
         softly.assertThat(completions).hasValue(1);
@@ -100,11 +104,7 @@ class StageCompletionTest {
                 holding,
                 () -> {
                     firstStarted.countDown();
-                    try {
-                        releaseFirst.await();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
+                    awaitRelease(releaseFirst);
                 },
                 FALLBACK_NANOS);
         softly.assertThat(firstStarted.await(5, TimeUnit.SECONDS)).isTrue();

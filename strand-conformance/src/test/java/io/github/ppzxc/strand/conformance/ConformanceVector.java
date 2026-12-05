@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -39,11 +38,6 @@ final class ConformanceVector {
     }
 
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "The accessor preserves the conformance vector identifier name.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     String id() {
         return identifier;
     }

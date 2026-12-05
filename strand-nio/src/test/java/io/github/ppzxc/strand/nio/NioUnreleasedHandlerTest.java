@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -23,12 +22,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioUnreleasedHandlerTest {
     private final List<Runnable> closeables = new CopyOnWriteArrayList<>();
 
@@ -146,19 +139,14 @@ class NioUnreleasedHandlerTest {
         softly.assertThat(claim(unreleased)).isEmpty();
         softly.assertThat(scenario.unreleasedHandlerCount()).isZero();
         softly.assertThat(scenario.factoryTaskCount()).isZero();
-        if (hasClaimed) {
+        claimed.ifPresent(handler -> {
             disposeTwice(claimed);
             softly.assertThat(scenario.disposals).hasValue(1);
-        }
+        });
         softly.assertAll();
     }
 
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason = "Each claimant needs its own thread to race for the same unreleased handler.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void concurrentClaimsTransferTheOwnershipToExactlyOneCaller()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -173,14 +161,7 @@ class NioUnreleasedHandlerTest {
         final List<Thread> threads = new ArrayList<>();
         for (int i = 0; i < callers; i++) {
             final Thread thread = new Thread(() -> {
-                try {
-                    start.await();
-                } catch (InterruptedException e) {
-                    return;
-                }
-                if (claim(unreleased).isPresent()) {
-                    winners.incrementAndGet();
-                }
+                Worker.claimAfterStart(start, unreleased, winners);
             });
             thread.start();
             threads.add(thread);
@@ -212,11 +193,7 @@ class NioUnreleasedHandlerTest {
                             releaseFactory.await();
                             return PreparedHandler.of(request -> {}, () -> {
                                 disposalEntered.countDown();
-                                try {
-                                    releaseDisposal.await();
-                                } catch (InterruptedException e) {
-                                    Thread.currentThread().interrupt();
-                                }
+                                Worker.awaitRelease(releaseDisposal);
                             });
                         })
                         .build();
@@ -224,9 +201,8 @@ class NioUnreleasedHandlerTest {
                 closeables.add(listener::close);
                 final NioStrandConnection connection = AppFixtureSupport.get(
                         clientFixture.clientBuilder().build().connect(AppFixtureSupport.loopback(listener)));
-                if (!factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)) {
-                    throw new AssertionError("handler factory did not start");
-                }
+                AppFixtureSupport.awaitOrFail(
+                        factoryEntered, AppFixture.WAIT_SECONDS, TimeUnit.SECONDS, "handler factory did not start");
                 connection.abort();
                 awaitTrue(() -> app.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
 
@@ -238,10 +214,38 @@ class NioUnreleasedHandlerTest {
                         .isEqualTo(1);
                 softly.assertThat(app.unreleasedHandlers()).isEmpty();
                 releaseDisposal.countDown();
-                if (disposalStarted) {
-                    awaitTrue(() -> app.resourceUsage(Resource.FACTORY_TASKS).current() == 0);
-                }
+                Worker.awaitDisposalIfStarted(disposalStarted, app);
                 softly.assertAll();
+            }
+        }
+    }
+
+    private static final class Worker {
+        static void claimAfterStart(
+                final CountDownLatch start, final UnreleasedHandler handler, final AtomicInteger winners) {
+            boolean ready = true;
+            try {
+                start.await();
+            } catch (InterruptedException ignored) {
+                ready = false;
+            }
+            if (ready && claim(handler).isPresent()) {
+                winners.incrementAndGet();
+            }
+        }
+
+        static void awaitRelease(final CountDownLatch latch) {
+            try {
+                latch.await();
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        static void awaitDisposalIfStarted(final boolean started, final NioStrandServer app)
+                throws IOException, InterruptedException, ExecutionException, TimeoutException {
+            if (started) {
+                awaitTrue(() -> app.resourceUsage(Resource.FACTORY_TASKS).current() == 0);
             }
         }
     }

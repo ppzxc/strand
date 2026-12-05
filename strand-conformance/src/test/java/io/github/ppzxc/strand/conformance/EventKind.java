@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Event;
 import java.util.Arrays;
 import java.util.Collections;
@@ -70,11 +69,6 @@ final class EventKind {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The ordered shape map is local to building a read-only event schema.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static Map<String, Shape> shapes() {
         final Map<String, Shape> shapes = new LinkedHashMap<>();
         for (final EventKind kind : ALL) {

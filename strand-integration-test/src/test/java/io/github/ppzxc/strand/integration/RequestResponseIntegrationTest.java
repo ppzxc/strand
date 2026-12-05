@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import java.util.HashMap;
 import java.util.Map;
@@ -17,11 +16,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
-@PolicyException(
-        rule = "PMD.TestClassWithoutTestCases",
-        reason = "@TransportTest is a JUnit @ParameterizedTest composed annotation that PMD does not recognize.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class RequestResponseIntegrationTest {
 
     private static final int FIRST_TYPE = APPLICATION_TYPE;
@@ -34,11 +28,6 @@ class RequestResponseIntegrationTest {
     @TransportTest
     @DisplayName("겹쳐 낸 요청마다 응답이 자기 stream_id로 돌아온다 (규격 4.2)")
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The local stream index is built from completed passage frames on the test thread.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void eachOverlappingRequestGetsItsOwnResponse(final Transport transport) throws InterruptedException {
         try (TcpServer server =
                         TcpServer.start(transport, type -> type == FIRST_TYPE ? STATUS_FOR_FIRST : STATUS_FOR_SECOND);

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.net.SocketAddress;
 import java.nio.channels.ClosedChannelException;
@@ -66,11 +65,6 @@ public final class Listener {
     }
 
     @SuppressWarnings("EmptyCatch")
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "The server channel may already be closed during listener shutdown, so close failure is harmless.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void closeServerQuietly() {
         try {
             server.close();
@@ -88,11 +82,6 @@ public final class Listener {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "An acceptor failure must close the accepted socket and stay inside the accept loop.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void handleAccepted(final SocketChannel accepted, final Consumer<SocketChannel> acceptor) {
         if (closedFlag.get()) {
             PassageFactory.closeQuietly(accepted);

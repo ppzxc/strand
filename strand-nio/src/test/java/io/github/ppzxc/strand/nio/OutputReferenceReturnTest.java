@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -22,12 +21,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class OutputReferenceReturnTest extends OutputReferenceReturnFixture {
     private static final byte[] BODY = new byte[200];
 
@@ -50,10 +43,8 @@ class OutputReferenceReturnTest extends OutputReferenceReturnFixture {
 
         final boolean resultDone = result.isDone();
         softly.assertThat(resultDone).isTrue();
-        if (resultDone) {
-            softly.assertThat(result.resultNow().status()).isEqualTo(Status.CANCELLED);
-            softly.assertThat(result.resultNow().certainty()).isEqualTo(Certainty.UNKNOWN);
-        }
+        RequestResultAssertions.statusWhenDone(softly, result, resultDone, Status.CANCELLED);
+        RequestResultAssertions.certaintyWhenDone(softly, result, resultDone, Certainty.UNKNOWN);
 
         softly.assertThat(rig.controls().connectionControl().used(Resource.OUTGOING_REQUESTS))
                 .isZero();
@@ -91,9 +82,7 @@ class OutputReferenceReturnTest extends OutputReferenceReturnFixture {
 
         final boolean resultDone = result.isDone();
         softly.assertThat(resultDone).isTrue();
-        if (resultDone) {
-            softly.assertThat(result.resultNow().certainty()).isEqualTo(Certainty.NOT_PROCESSED);
-        }
+        RequestResultAssertions.certaintyWhenDone(softly, result, resultDone, Certainty.NOT_PROCESSED);
         softly.assertThat(rig.controls().connectionControl().used(Resource.OUTGOING_REQUESTS))
                 .isZero();
         softly.assertThat(rig.controls().connectionControl().used(Resource.OUTGOING_BYTES))
@@ -196,9 +185,8 @@ class OutputReferenceReturnTest extends OutputReferenceReturnFixture {
         final HeldExecutor executor = new HeldExecutor(Runnable::run);
 
         SoftAssertions.assertSoftly(softly -> {
-            softly.assertThatThrownBy(() -> executor.execute(() -> {
-                        throw new IllegalStateException("task failed");
-                    }))
+            softly.assertThatThrownBy(() ->
+                            executor.execute(() -> FailingCallbacks.failWith(new IllegalStateException("task failed"))))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("task failed");
             softly.assertThat(executor.delegatedCount()).isZero();

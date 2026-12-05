@@ -39,11 +39,6 @@ final class OutputProgress {
         }
 
         @SuppressWarnings("PMD.CompareObjectsWithEquals")
-        @PolicyException(
-                rule = "PMD.CompareObjectsWithEquals",
-                reason = "The selected output must be the same queue node, not a value-equal node.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         boolean sameSelected(final Outbox.@Nullable QueueNode head) {
             return selected == head;
         }

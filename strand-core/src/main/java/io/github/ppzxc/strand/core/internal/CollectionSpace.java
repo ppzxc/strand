@@ -14,11 +14,6 @@ public final class CollectionSpace {
     }
 
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "This static factory follows the established `of` naming convention for value creation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static CollectionSpace of(final int events, final int outputs) {
         if (events < 1 || outputs < 1) {
             throw new IllegalArgumentException("수거 공간은 양수여야 한다");

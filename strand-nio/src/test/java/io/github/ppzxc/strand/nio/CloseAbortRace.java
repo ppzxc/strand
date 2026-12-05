@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -11,11 +10,6 @@ import org.jspecify.annotations.NullMarked;
 final class CloseAbortRace {
 
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason = "Each contender needs its own thread to race against shared connection state.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void run(final List<NioStrandConnection> connections) throws InterruptedException {
         final CountDownLatch start = new CountDownLatch(1);
         final List<Thread> threads = new ArrayList<>();

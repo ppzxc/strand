@@ -8,17 +8,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings({"PMD.PublicMemberInNonPublicType", "PMD.TooManyMethods"})
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason = "Public nested builders inherit these fluent methods from this package-private base type.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.TooManyMethods",
-        reason =
-                "The shared package-private base keeps the resource-limit builder methods and validation in one fluent API.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class LimitBuilder<B extends LimitBuilder<B>> {
     static final long UNCONFIGURED = Long.MIN_VALUE;
 

@@ -7,10 +7,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -44,13 +45,11 @@ class PayloadOpaqueSpecTest {
     void normativeBodyDoesNotMentionProtobuf() throws IOException {
         final List<String> lines = lines();
         final int appendix = lines.indexOf(APPENDIX_HEADING);
-        final List<String> offending = new ArrayList<>();
-        for (int i = 0; i < appendix; i++) {
-            if (!FOOTNOTE_DEF.matcher(lines.get(i)).find()
-                    && PROTOBUF.matcher(lines.get(i)).find()) {
-                offending.add((i + 1) + ": " + lines.get(i));
-            }
-        }
+        final List<String> offending = IntStream.range(0, appendix)
+                .filter(i -> !FOOTNOTE_DEF.matcher(lines.get(i)).find()
+                        && PROTOBUF.matcher(lines.get(i)).find())
+                .mapToObj(i -> (i + 1) + ": " + lines.get(i))
+                .collect(Collectors.toList());
         assertSoftly(softly -> {
             softly.assertThat(appendix).isGreaterThanOrEqualTo(0);
             softly.assertThat(offending).as("규범 본문은 payload 형식을 요구하지 않는다").isEmpty();
@@ -60,19 +59,13 @@ class PayloadOpaqueSpecTest {
     @Test
     void everyFootnoteDefinitionIsCited() throws IOException {
         final List<String> lines = lines();
-        final List<String> uncited = new ArrayList<>();
-        for (final String line : lines) {
-            final Matcher matcher = FOOTNOTE_DEF.matcher(line);
-            if (!matcher.find()) {
-                continue;
-            }
-            final String ref = "[^" + matcher.group(1) + "]";
-            final boolean cited =
-                    lines.stream().anyMatch(l -> !FOOTNOTE_DEF.matcher(l).find() && l.contains(ref));
-            if (!cited) {
-                uncited.add(ref);
-            }
-        }
+        final List<String> uncited = lines.stream()
+                .map(FOOTNOTE_DEF::matcher)
+                .filter(Matcher::find)
+                .map(matcher -> "[^" + matcher.group(1) + "]")
+                .filter(ref ->
+                        lines.stream().noneMatch(l -> !FOOTNOTE_DEF.matcher(l).find() && l.contains(ref)))
+                .collect(Collectors.toList());
         assertThat(uncited).as("인용하지 않는 각주").isEmpty();
     }
 }

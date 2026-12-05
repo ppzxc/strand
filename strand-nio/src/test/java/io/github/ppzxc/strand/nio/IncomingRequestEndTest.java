@@ -121,11 +121,7 @@ class IncomingRequestEndTest extends IncomingRequestEndFixture {
 
         final boolean ended = request.ended().isDone();
         softly.assertThat(ended).isTrue();
-        if (ended) {
-            softly.assertThat(request.ended().resultNow().isConnectionEnd()).isTrue();
-            softly.assertThat(request.ended().resultNow().errorCode()).isEmpty();
-            softly.assertThat(kindOf(request.respond(Status.OK, new byte[0]))).isEqualTo(AcceptanceKind.REQUEST_ENDED);
-        }
+        inspectConnectionEndWhenDone(softly, request, ended);
         softly.assertAll();
     }
 
@@ -139,16 +135,17 @@ class IncomingRequestEndTest extends IncomingRequestEndFixture {
         rig = EngineRigFactory.server(request -> {
             started.incrementAndGet();
             firstStarted.countDown();
-            if (!release.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)) {
-                throw new AssertionError("The test releases the blocked handler before its timeout");
-            }
+            AppFixtureSupport.awaitOrFail(
+                    release,
+                    AppFixture.WAIT_SECONDS,
+                    TimeUnit.SECONDS,
+                    "The test releases the blocked handler before its timeout");
         });
         rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
         final long second = rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {2});
         rig.controls().driver().settle();
-        if (!firstStarted.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS)) {
-            throw new AssertionError("first handler did not start");
-        }
+        AppFixtureSupport.awaitOrFail(
+                firstStarted, AppFixture.WAIT_SECONDS, TimeUnit.SECONDS, "first handler did not start");
         softly.assertThat(rig.controls().connectionControl().used(Resource.HANDLER_TASKS))
                 .isEqualTo(2);
 

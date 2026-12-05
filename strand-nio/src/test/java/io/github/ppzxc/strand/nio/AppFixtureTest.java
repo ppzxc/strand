@@ -12,9 +12,7 @@ class AppFixtureTest {
     @Test
     void closeFailureRemainsVisibleToCleanup() {
         final IOException failure = new IOException("cleanup failed");
-        final Runnable cleanup = AppFixtureSupport.closeOnCleanup(() -> {
-            throw failure;
-        });
+        final Runnable cleanup = AppFixtureSupport.closeOnCleanup(() -> FailingCallbacks.failWith(failure));
 
         assertThatThrownBy(cleanup::run)
                 .isInstanceOf(UncheckedIOException.class)

@@ -14,11 +14,6 @@ public final class EndpointOutput {
     }
 
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "The accessor exposes the output item identifier used by its consumers.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public long id() {
         return outputId;
     }

@@ -21,11 +21,6 @@ public final class Event extends EventView {
         AUTHENTICATED,
 
         @SuppressWarnings("PMD.LongVariable")
-        @PolicyException(
-                rule = "PMD.LongVariable",
-                reason = "Keep the event kind exact to the authentication requirement emitted to callers.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         AUTHENTICATION_REQUIRED,
 
         REQUEST_RESET

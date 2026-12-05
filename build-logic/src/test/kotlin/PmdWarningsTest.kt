@@ -17,7 +17,7 @@ class PmdWarningsTest {
     val report = File(fixture.dir, "build/reports/pmd/main.xml")
     assertThat(report).exists()
     assertThat(report.readText())
-      .contains("version=\"7.29.0\"", "Sample.java\"", "beginline=\"1\"", "rule=\"UnusedLocalVariable\"")
+      .contains("version=\"7.30.0\"", "Sample.java\"", "beginline=\"1\"", "rule=\"UnusedLocalVariable\"")
   }
 
   @Test

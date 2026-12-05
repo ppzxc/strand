@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.api.Observation;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import java.io.IOException;
@@ -123,12 +122,6 @@ final class LoadPacer {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "RunConfig is an immutable data carrier; the scheduler reads its durations to define one run window.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private Measurement runOpen(final List<LoadClientSide.LoadConnection> connections)
             throws IOException, InterruptedException {
         final double intervalNanos = 1e9 / config.ratePerSecond();

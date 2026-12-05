@@ -13,8 +13,6 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
-import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -182,23 +180,7 @@ class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         final Thread server = new Thread(
                 () -> {
-                    try (Socket socket = fake.accept()) {
-                        final String request = RawWebSocket.readHeaders(socket.getInputStream());
-                        final String key = RawWebSocket.header(request, "sec-websocket-key");
-                        socket.getOutputStream()
-                                .write(
-                                        ("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                                                        + "Sec-WebSocket-Accept: " + RawWebSocket.acceptFor(key)
-                                                        + "\r\n"
-                                                        + "Sec-WebSocket-Protocol: strand\r\n\r\n")
-                                                .getBytes(StandardCharsets.US_ASCII));
-                        socket.getOutputStream().flush();
-                        RawWebSocket.write(
-                                socket.getOutputStream(),
-                                RawWebSocket.encode(RawWebSocket.TEXT, true, new byte[] {'h', 'i'}, false));
-                    } catch (IOException e) {
-                        failure.set(e);
-                    }
+                    sendTextFrame(fake, failure);
                 },
                 "fake-ws-server");
         server.setDaemon(true);

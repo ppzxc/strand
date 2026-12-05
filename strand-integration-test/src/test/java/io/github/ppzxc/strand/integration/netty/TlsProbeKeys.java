@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
@@ -34,12 +33,6 @@ final class TlsProbeKeys {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "This test probe calls the JDK SSL socket factory API directly; no Strand object boundary is crossed.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static SSLServerSocket createServerSocket(final SSLContext context) throws IOException {
         return requireSslServerSocket(
                 context.getServerSocketFactory().createServerSocket(0, 1, InetAddress.getLoopbackAddress()));

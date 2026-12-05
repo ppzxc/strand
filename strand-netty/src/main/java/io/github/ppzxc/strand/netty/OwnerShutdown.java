@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.netty;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.ObservationBudget;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
@@ -29,11 +28,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Shutdown progress reads owner-scoped task usage from netty.internal owner budgets.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class OwnerShutdown {
     private static final Resource[] TASKS = {
         Resource.HANDLER_TASKS, Resource.FACTORY_TASKS, Resource.AUTHENTICATION_TASKS, Resource.RESOLVE_TASKS
@@ -109,12 +103,6 @@ final class OwnerShutdown {
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
-    @PolicyException(
-            rule = "FutureReturnValueIgnored",
-            reason =
-                    "The termination callback is registered only to wake shutdown progress; the dependent future is not part of the lifecycle API.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     boolean register(final Listener listener) {
         boolean registered = false;
         lock.lock();
@@ -270,11 +258,6 @@ final class OwnerShutdown {
         @SuppressFBWarnings(
                 value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
                 justification = "The injected clock and change version decide expiry after each condition wakeup.")
-        @PolicyException(
-                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                reason = "System-clock wait remainder must not replace expiry checks against the injected clock.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private boolean await(final long observedChange, final boolean hasDeadline, final long wakeAt) {
             boolean interrupted = false;
             while (changeVersion == observedChange) {
@@ -323,11 +306,6 @@ final class OwnerShutdown {
         }
 
         @SuppressWarnings("PMD.UseConcurrentHashMap")
-        @PolicyException(
-                rule = "PMD.UseConcurrentHashMap",
-                reason = "The resource summary map is local to this single shutdown-state check.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private Map<Resource, Long> remaining() {
             final Map<Resource, Long> remaining = new EnumMap<>(Resource.class);
             put(remaining, Resource.TRANSPORTS, connections.size());

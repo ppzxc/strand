@@ -9,6 +9,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
@@ -47,20 +49,30 @@ class NoVectorTreatsType0005AsAReservedControlTypeTest {
     void everyClientStepThatSendsHelloAckSendsAuthRightAfter() {
         assertSoftly(softly -> {
             int seen = 0;
-            for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-                final JsonObject setup = entry.getValue().getAsJsonObject(AuthVectorsTest.SETUP_FIELD);
-                if (!Objects.equals(setup.get("role").getAsString(), "client")) {
-                    continue;
-                }
-                for (final JsonElement step : entry.getValue().getAsJsonArray(AuthVectorsTest.STEPS_FIELD)) {
-                    final List<String> sent = AuthVectorsTest.sentFrames(step.getAsJsonObject());
+            final List<Map.Entry<String, JsonObject>> clients = RawVectors.byKey().entrySet().stream()
+                    .filter(entry -> Objects.equals(
+                            entry.getValue()
+                                    .getAsJsonObject(AuthVectorsTest.SETUP_FIELD)
+                                    .get("role")
+                                    .getAsString(),
+                            "client"))
+                    .collect(Collectors.toList());
+            for (final Map.Entry<String, JsonObject> entry : clients) {
+                final List<List<String>> stepsWithAck = StreamSupport.stream(
+                                entry.getValue()
+                                        .getAsJsonArray(AuthVectorsTest.STEPS_FIELD)
+                                        .spliterator(),
+                                false)
+                        .map(JsonElement::getAsJsonObject)
+                        .map(AuthVectorsTest::sentFrames)
+                        .filter(sent -> sent.contains("HELLO(ACK)"))
+                        .collect(Collectors.toList());
+                seen += stepsWithAck.size();
+                for (final List<String> sent : stepsWithAck) {
                     final int helloAckIndex = sent.indexOf("HELLO(ACK)");
-                    if (helloAckIndex >= 0) {
-                        seen++;
-                        softly.assertThat(sent.subList(helloAckIndex + 1, sent.size()))
-                                .as(entry.getKey())
-                                .startsWith("AUTH");
-                    }
+                    softly.assertThat(sent.subList(helloAckIndex + 1, sent.size()))
+                            .as(entry.getKey())
+                            .startsWith("AUTH");
                 }
             }
             softly.assertThat(seen).isGreaterThanOrEqualTo(10);
@@ -70,15 +82,14 @@ class NoVectorTreatsType0005AsAReservedControlTypeTest {
     @Test
     void aServerNeverSendsAnythingButAuthAckBeforeTheGateOpens() {
         assertSoftly(softly -> {
-            int seen = 0;
-            for (final Map.Entry<String, JsonObject> entry : RawVectors.byKey().entrySet()) {
-                final JsonObject setup = entry.getValue().getAsJsonObject(AuthVectorsTest.SETUP_FIELD);
-                if (!Objects.equals(setup.get("role").getAsString(), "server")
-                        || setup.get("established").getAsBoolean()) {
-                    continue;
-                }
-                seen += AuthVectorsTest.checkServerGate(softly, entry.getKey(), entry.getValue());
-            }
+            final int seen = RawVectors.byKey().entrySet().stream()
+                    .filter(entry -> {
+                        final JsonObject setup = entry.getValue().getAsJsonObject(AuthVectorsTest.SETUP_FIELD);
+                        return Objects.equals(setup.get("role").getAsString(), "server")
+                                && !setup.get("established").getAsBoolean();
+                    })
+                    .mapToInt(entry -> AuthVectorsTest.checkServerGate(softly, entry.getKey(), entry.getValue()))
+                    .sum();
             softly.assertThat(seen).isGreaterThanOrEqualTo(3);
         });
     }

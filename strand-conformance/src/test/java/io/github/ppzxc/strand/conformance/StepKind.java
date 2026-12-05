@@ -5,7 +5,6 @@ import static io.github.ppzxc.strand.conformance.ProtocolCodes.errorCode;
 import static io.github.ppzxc.strand.conformance.ProtocolCodes.statusCode;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.EndpointDriver;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,11 +19,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.UseConcurrentHashMap")
-@PolicyException(
-        rule = "PMD.UseConcurrentHashMap",
-        reason = "The shape map built while registering steps is local to class initialization.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class StepKind {
 
     static final String TAG = "kind";
@@ -57,11 +51,6 @@ final class StepKind {
             .require(EVENTS, VectorSchemaChecks::events);
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "Step kinds are registered once in protocol order before any vectors execute.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static final Map<String, StepKind> REGISTRY = new LinkedHashMap<>();
 
     static final Map<String, Shape> SHAPES_BY_NAME;
@@ -215,11 +204,6 @@ final class StepKind {
     }
 
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "This static factory follows the established `of` naming convention for value creation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static StepKind of(final JsonObject step) {
         final String name = step.get(TAG).getAsString();
         final StepKind kind = REGISTRY.get(name);

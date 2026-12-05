@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.examples;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -53,12 +52,6 @@ class ExamplesUseTheTransportModuleTest {
     }
 
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason =
-                    "Each source file must be decoded and scanned independently; these allocations are limited to small test inputs.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void noExampleImportsAnInternalPackage() throws IOException {
         final Pattern internalImport = Pattern.compile("(?m)^import\\s+(static\\s+)?[\\w.]*\\.internal\\.");
@@ -72,12 +65,6 @@ class ExamplesUseTheTransportModuleTest {
     }
 
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason =
-                    "Each source file must be decoded and scanned independently; these allocations are limited to small test inputs.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void noExampleReferencesTheEndpointTypeItself() throws IOException {
 
@@ -92,12 +79,6 @@ class ExamplesUseTheTransportModuleTest {
     }
 
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason =
-                    "Each source file must be decoded and scanned independently; these allocations are limited to small test inputs.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void noExampleCallsTheEndpointDirectly() throws IOException {
         for (final Path source : exampleSources()) {

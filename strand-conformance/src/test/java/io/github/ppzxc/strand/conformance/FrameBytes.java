@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.conformance;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -42,11 +41,6 @@ final class FrameBytes {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered parameter map is local to formatting one frame payload.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static String paramsText(final byte[] payload) {
         final Map<String, Long> filled = new LinkedHashMap<>(Protocol.HELLO_DEFAULTS);
         for (int at = 0; at + Protocol.PARAM_ENTRY_SIZE <= payload.length; at += Protocol.PARAM_ENTRY_SIZE) {

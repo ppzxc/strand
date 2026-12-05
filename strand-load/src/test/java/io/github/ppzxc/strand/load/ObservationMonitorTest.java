@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Observation;
 import io.github.ppzxc.strand.api.ObservationBudget;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
@@ -22,14 +21,14 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 class ObservationMonitorTest {
+    private static Executor rejectingExecutor() {
+        return command -> {
+            throw new RejectedExecutionException("executor stopped");
+        };
+    }
+
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void slotExhaustionIsReportedOnceWithoutRunningTheResultCallback() throws InterruptedException {
         final ObservationBudget connectionBudget = new ObservationBudget(1);
         final ObservationBudget ownerBudget = new ObservationBudget(1);
@@ -44,20 +43,12 @@ class ObservationMonitorTest {
 
     @Test
     @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
-    @PolicyException(
-            rule = "PMD.UnitTestContainsTooManyAsserts",
-            reason =
-                    "One scenario checks several related outcomes from one operation; splitting it would repeat setup and separate the contract.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void delayedCallbackSubmissionRejectionIsReportedOnce() throws InterruptedException {
         final ObservationBudget connectionBudget = new ObservationBudget(1);
         final ObservationBudget ownerBudget = new ObservationBudget(1);
         final ResultCompletion<RequestResult> result =
                 new ResultCompletion<>(Runnable::run, connectionBudget, ownerBudget);
-        final Executor rejected = command -> {
-            throw new RejectedExecutionException("executor stopped");
-        };
+        final Executor rejected = rejectingExecutor();
         final Observation observation = result.observe(value -> {}, rejected);
         try (ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor()) {
             final AtomicBoolean completed = new AtomicBoolean();

@@ -4,7 +4,6 @@ import static io.github.ppzxc.strand.integration.Fixtures.APPLICATION_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import java.util.ArrayList;
@@ -22,16 +21,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling"})
-@PolicyException(
-        rule = "PMD.TestClassWithoutTestCases",
-        reason = "@TransportTest is a JUnit @ParameterizedTest composed annotation that PMD does not recognize.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Multi-client assertions read ControlledPassage frames from nio.internal.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class MultiClientIntegrationTest {
 
     private static final int CLIENT_COUNT = 16;
@@ -45,11 +34,6 @@ class MultiClientIntegrationTest {
     @TransportTest
     @DisplayName("클라이언트 16개가 동시에 연결해도 응답이 자기 연결로만 돌아온다 (규격 4.2)")
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The local stream index is built after all concurrent requests have completed.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void concurrentClientsEachGetTheirOwnResponse(final Transport transport) throws InterruptedException {
         final ExecutorService pool = Executors.newFixedThreadPool(CLIENT_COUNT);
         try (TcpServer server = startServer(transport)) {

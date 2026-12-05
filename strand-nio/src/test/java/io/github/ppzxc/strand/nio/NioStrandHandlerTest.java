@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -27,12 +26,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioStrandHandlerTest extends NioUsageFixture {
 
     private static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.nio");
@@ -54,22 +47,10 @@ class NioStrandHandlerTest extends NioUsageFixture {
 
         @Override
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason =
-                        "This test handler has no buffered output to flush; comments on package-private test code are forbidden.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         public void flush() {}
 
         @Override
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason =
-                        "This test handler owns no external resources; comments on package-private test code are forbidden.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         public void close() {}
     }
 
@@ -81,12 +62,7 @@ class NioStrandHandlerTest extends NioUsageFixture {
         try (final AppFixture fixture = fixture(transport)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))
-                    .handler(request -> {
-                        if (request.payload().length == 0) {
-                            throw new IllegalStateException("업무 오류 메시지는 상대에게 보이지 않는다");
-                        }
-                        request.respond(Status.OK, request.payload());
-                    })
+                    .handler(NioUsageFixture::respondUnlessEmpty)
                     .build();
             final Listener listener = listen(server);
             final NioStrandConnection connection =
@@ -117,9 +93,8 @@ class NioStrandHandlerTest extends NioUsageFixture {
         try (final AppFixture fixture = fixture(transport)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))
-                    .handler(request -> {
-                        throw new IllegalStateException("outer-secret", new IllegalArgumentException("inner-secret"));
-                    })
+                    .handler(request -> FailingCallbacks.failWith(
+                            new IllegalStateException("outer-secret", new IllegalArgumentException("inner-secret"))))
                     .build();
             final Listener listener = listen(server);
             final NioStrandConnection connection =

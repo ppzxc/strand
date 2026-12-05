@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Event;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,12 +13,6 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 class NettyRigWork3 extends NettyRigWork2 {
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Runnable declares no failure type, but an event-loop Error or RuntimeException must still fail the caller.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void onLoop(final Runnable task) throws InterruptedException, ExecutionException, TimeoutException {
         final CompletableFuture<@Nullable Void> done = new CompletableFuture<>();
         loop.execute(() -> {

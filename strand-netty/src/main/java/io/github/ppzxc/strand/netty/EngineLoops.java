@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.core.internal.AuthDecision;
@@ -23,11 +22,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This slice crosses into netty.internal StrandChannel.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class EngineLoops extends EngineDispatch {
     EngineLoops(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
@@ -127,12 +121,6 @@ class EngineLoops extends EngineDispatch {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason =
-                        "A rejected connection timer means the event loop is stopping and the drive loop must continue without one.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void scheduleTimer() {
             final long limit = waitLimitNanos();
             if (limit == Long.MAX_VALUE) {
@@ -242,12 +230,6 @@ class EngineLoops extends EngineDispatch {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason =
-                        "Every failure while scheduling authentication must release its reservations and reject the handshake.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void onAuthenticationRequired(final Event event) {
             stage = PreparationStage.AUTHENTICATION;
             final CredentialVerifier verifier = Objects.requireNonNull(connectionParams.verifier);
@@ -342,12 +324,6 @@ class EngineLoops extends EngineDispatch {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        @PolicyException(
-                rule = "PMD.AvoidCatchingGenericException",
-                reason =
-                        "Every failure while aborting the endpoint must be attached to the original failure before the loop finishes.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void abort(final Throwable original) {
             endCause = original;
             try {

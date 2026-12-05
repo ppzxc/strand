@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import java.nio.ByteBuffer;
@@ -12,12 +11,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason =
-                "TlsPipe inherits handshakeComplete from this package-private type so the pipe stays within the method limit.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class TlsHandshake {
     final SSLEngine engine;
     final TlsPipe.WriteSink sink;

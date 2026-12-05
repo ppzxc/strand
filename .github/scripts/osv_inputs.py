@@ -10,10 +10,10 @@ REQUIRED_INPUTS = (
     "strand-load/gradle.lockfile",
     "build-logic/gradle.lockfile",
     "gradle/verification-metadata.xml",
-    "deploy-test/gradle-classpath/gradle.lockfile",
-    "deploy-test/gradle-modulepath/gradle.lockfile",
-    "deploy-test/gradle-classpath/gradle/verification-metadata.xml",
-    "deploy-test/gradle-modulepath/gradle/verification-metadata.xml",
-    "deploy-test/maven-classpath/target/bom.json",
-    "deploy-test/maven-modulepath/target/bom.json",
+    "build/publication-verification/consumers/module/gradle.lockfile",
+    "build/publication-verification/consumers/pom/gradle.lockfile",
 )
+
+
+def staged_path(relative):
+    return relative.removeprefix("build/")

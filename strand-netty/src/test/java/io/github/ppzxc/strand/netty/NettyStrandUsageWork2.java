@@ -78,4 +78,11 @@ class NettyStrandUsageWork2 extends NettyStrandUsageWork {
         closeables.track(connection::abort);
         return connection;
     }
+
+    static void respondUnlessEmpty(final IncomingRequest request) {
+        if (request.payload().length == 0) {
+            throw new IllegalStateException("업무 오류 메시지는 상대에게 보이지 않는다");
+        }
+        request.respond(Status.OK, request.payload());
+    }
 }

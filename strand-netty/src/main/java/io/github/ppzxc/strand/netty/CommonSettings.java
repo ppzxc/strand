@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -29,11 +28,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Validated transport settings construct netty.internal budgets, progress space, and TLS sizes.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 abstract class CommonSettings<B extends CommonSettings<B>> extends DeadlineSettings<B> {
     static final long QUEUE_DEFAULT = WriteQueueLimit.DEFAULT_LIMIT;
 

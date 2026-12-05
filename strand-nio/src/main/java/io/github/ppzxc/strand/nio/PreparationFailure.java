@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.net.SocketAddress;
 import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
@@ -30,11 +29,6 @@ public final class PreparationFailure {
 
     /** Returns the original throwable that caused the preparation failure. */
     @SuppressWarnings("EI_EXPOSE_REP")
-    @PolicyException(
-            rule = "EI_EXPOSE_REP",
-            reason = "The public API preserves the original cause's type, chain, and identity.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public Throwable cause() {
         return causeValue;
     }

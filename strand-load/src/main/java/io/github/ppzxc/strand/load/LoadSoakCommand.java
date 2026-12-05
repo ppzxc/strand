@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -32,11 +31,6 @@ final class LoadSoakCommand {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "RunConfig is an immutable data carrier; the plan output serializes one configuration snapshot.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static int plan(final RunConfig config, final PrintStream out) throws IOException {
         final JsonObject json = new JsonObject();
         final JsonObject configJson = new JsonObject();
@@ -60,11 +54,6 @@ final class LoadSoakCommand {
         private @Nullable String duration;
         private String rate = "1000";
 
-        @PolicyException(
-                rule = "PMD.LocalVariableDeclarationShouldBeAtStartOfBlock",
-                reason = "Each option value is consumed by the matching argument as parsing reaches it.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private void parse(final List<String> args) throws RunConfig.Invalid {
             for (final Iterator<String> argumentIterator = args.iterator(); argumentIterator.hasNext(); ) {
                 final String arg = argumentIterator.next();

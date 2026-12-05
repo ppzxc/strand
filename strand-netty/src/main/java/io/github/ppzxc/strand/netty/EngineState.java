@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.ObservationBudget;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.core.internal.CollectionSpace;
@@ -25,11 +24,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Connection state retains the netty.internal channel, progress slots, and event queue.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class EngineState {
     static final int MAX_STEP_UNITS = 64;
     static final int READ_CHUNK_BYTES = 16 * 1024;
@@ -66,19 +60,9 @@ class EngineState {
     final Queue<InetSocketAddress> pendingTargets = new ArrayDeque<>();
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "Connection commands mutate this map only from the connection's serialized Netty event loop.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<Long, EngineRequest.OutgoingEntry> pending = new HashMap<>();
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "Connection commands mutate this map only from the connection's serialized Netty event loop.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<Long, IncomingRequest> incoming = new HashMap<>();
 
     CloseNotice finalNotice = CloseNotice.disconnected(null);
@@ -87,11 +71,6 @@ class EngineState {
     Throwable connectFailure;
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "Connection commands mutate this map only from the connection's serialized Netty event loop.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<Long, EngineHold.HeldBytes> heldBytes = new HashMap<>();
 
     EngineState(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {

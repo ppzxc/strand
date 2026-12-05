@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -45,11 +44,6 @@ class TestsAreNamedByFileNameWithoutExtensionAndIdTest {
 
     @Test
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "The dynamic test is executed through JUnit's executable handle.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void vectorsAreExecutedAndMismatchesFail(@TempDir final Path dir) throws IOException {
 
         final String vector = "{\"id\":\"x\",\"description\":\"d\",\"requirements\":[\"req-ping-ack-reply\"],"

@@ -5,7 +5,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from osv_inputs import REQUIRED_INPUTS
+from osv_inputs import REQUIRED_INPUTS, staged_path
 
 
 def stage_inputs(source_root, target_root):
@@ -32,7 +32,7 @@ def stage_inputs(source_root, target_root):
         raise ValueError(f"OSV inputs escape workspace: {', '.join(escaped)}")
     target_root.mkdir(parents=True)
     for relative in REQUIRED_INPUTS:
-        target = target_root / relative
+        target = target_root / staged_path(relative)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source_paths[relative], target)
 

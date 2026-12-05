@@ -41,11 +41,8 @@ class NettyStrandReservationMore2Test extends NettyStrandReservationWork2 {
 
         final CompletableFuture<NettyStrandConnection> second =
                 AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
-        final PreparationFailure failure = failures.poll(15, TimeUnit.SECONDS);
-
-        if (failure == null) {
-            throw new AssertionError("progress space failure not reported");
-        }
+        final PreparationFailure failure =
+                requireFailure(failures.poll(15, TimeUnit.SECONDS), "progress space failure not reported");
         final long totalConnections =
                 app.resourceUsage(Resource.TOTAL_CONNECTIONS).current();
         final long preparingCount =
@@ -57,10 +54,7 @@ class NettyStrandReservationMore2Test extends NettyStrandReservationWork2 {
                     .hasCauseInstanceOf(PreparationFailedException.class);
             softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
             softly.assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
-            if (failure.cause() instanceof ResourceExhaustedException) {
-                softly.assertThat(((ResourceExhaustedException) failure.cause()).resource())
-                        .isEqualTo(Resource.FRAME_ASSEMBLY_BYTES);
-            }
+            verifyExhaustedResource(softly, failure, Resource.FRAME_ASSEMBLY_BYTES);
             softly.assertThat(totalConnections).isEqualTo(1);
             softly.assertThat(preparingCount).isIn(0L, 1L);
         });
@@ -120,21 +114,7 @@ class NettyStrandReservationMore2Test extends NettyStrandReservationWork2 {
 
         listener.close();
 
-        awaitTrue(() -> {
-            final CompletableFuture<NettyStrandConnection> attempt =
-                    AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
-            try {
-                attempt.get(15, TimeUnit.SECONDS).abort();
-                return false;
-            } catch (ExecutionException e) {
-                return e.getCause() instanceof PreparationFailedException;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new AssertionError(e);
-            } catch (TimeoutException e) {
-                throw new AssertionError(e);
-            }
-        });
+        awaitTrue(() -> connectionAttemptRejected(client, listener));
         final RequestResult result =
                 fixture.result(kept.request(Request.of(TYPE, new byte[] {1})).result());
         assertThat(result.status()).isEqualTo(Status.OK);

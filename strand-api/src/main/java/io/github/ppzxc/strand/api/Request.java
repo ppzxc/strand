@@ -18,11 +18,6 @@ public final class Request {
 
     /** Creates a request with the supplied application type and payload. */
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "This static factory follows the established `of` naming convention for value creation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static Request of(final int type, final byte[] payload) {
         if (type < 0x100 || type > 0xffff) {
             throw new IllegalArgumentException("type must be an application frame type");

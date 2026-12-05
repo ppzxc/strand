@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -52,11 +51,6 @@ final class FrameDescribe {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "Frame decoding calls the package-private decoder stored on the catalog kind.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static String describeFrame(final DecodedFrame wire, final boolean client) {
         String description = "";
         boolean decoded = false;

@@ -6,7 +6,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -33,13 +33,22 @@ class RawVectorsTest {
         return JsonParser.parseString("{\"id\":\"" + vectorId + "\"}").getAsJsonObject();
     }
 
+    private static void withVectorDirectory(
+            final Path directory, final @Nullable String original, final Runnable action) {
+        try {
+            System.setProperty(VectorSuite.VECTORS_DIR_PROP, directory.toString());
+            action.run();
+        } finally {
+            if (original == null) {
+                System.clearProperty(VectorSuite.VECTORS_DIR_PROP);
+            } else {
+                System.setProperty(VectorSuite.VECTORS_DIR_PROP, original);
+            }
+        }
+    }
+
     @Test
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This map is local to one duplicate-key test.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void aDuplicateKeyIsRejected() {
         final Map<String, JsonObject> target = new LinkedHashMap<>();
         RawVectors.put(target, "f/a", vector("a"));
@@ -62,10 +71,9 @@ class RawVectorsTest {
         final List<Path> files = RawVectors.files();
         assertSoftly(softly -> {
             softly.assertThat(files).isNotEmpty();
-            if (!files.isEmpty()) {
-                final Path file = files.get(0);
-                softly.assertThat(RawVectors.vectors(file)).isSameAs(RawVectors.vectors(file));
-            }
+            files.stream()
+                    .limit(1)
+                    .forEach(file -> softly.assertThat(RawVectors.vectors(file)).isSameAs(RawVectors.vectors(file)));
         });
     }
 
@@ -75,18 +83,10 @@ class RawVectorsTest {
         final String original = System.getProperty(VectorSuite.VECTORS_DIR_PROP);
         final List<Path> before = RawVectors.files();
         assertSoftly(softly -> {
-            try {
-                System.setProperty(VectorSuite.VECTORS_DIR_PROP, other.toString());
-
+            withVectorDirectory(other, original, () -> {
                 softly.assertThat(RawVectors.files()).isNotEqualTo(before).hasSize(1);
                 softly.assertThat(RawVectors.byKey()).containsOnlyKeys("only/x");
-            } finally {
-                if (original == null) {
-                    System.clearProperty(VectorSuite.VECTORS_DIR_PROP);
-                } else {
-                    System.setProperty(VectorSuite.VECTORS_DIR_PROP, original);
-                }
-            }
+            });
             softly.assertThat(RawVectors.files()).isEqualTo(before);
         });
     }

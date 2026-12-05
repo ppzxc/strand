@@ -1,8 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -14,11 +14,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason = "This unit test inspects its package-private endpoint and stream fixture to verify frame splitting.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
     @Override
     boolean isEndpointStreamSplitPart0() {
@@ -95,11 +90,9 @@ class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
     @Test
     void everyCaseGivesSameResultWhereverItIsSplit() {
         for (final Map.Entry<String, SplitCase> entry : cases().entrySet()) {
-            try {
-                assertSplitInvariant(entry.getValue());
-            } catch (AssertionError e) {
-                throw new AssertionError(entry.getKey() + ": " + e.getMessage(), e);
-            }
+            assertThatCode(() -> assertSplitInvariant(entry.getValue()))
+                    .as(entry.getKey())
+                    .doesNotThrowAnyException();
         }
     }
 

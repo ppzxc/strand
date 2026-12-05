@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 import java.util.Queue;
@@ -14,12 +13,6 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason =
-                "Passage observation wraps test passages with ControlledPassage and PassageWrapping from nio.internal.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 public final class PassageObservation implements BeforeEachCallback, AfterEachCallback {
 
     private static final Queue<ControlledPassage> CLIENT = new ConcurrentLinkedQueue<>();

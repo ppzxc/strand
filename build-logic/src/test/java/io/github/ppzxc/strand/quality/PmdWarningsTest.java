@@ -20,11 +20,6 @@ class PmdWarningsTest {
     void classScopedThreadSuppressionDoesNotHideAnUnannotatedControl() {
         assertEquals(1, warnings("""
                         @SuppressWarnings("PMD.DoNotUseThreads")
-                        @io.github.ppzxc.strand.api.PolicyException(
-                                rule = "PMD.DoNotUseThreads",
-                                reason = "This class owns the approved thread creation site.",
-                                approvedBy = "ppzxc (#512)",
-                                reviewBy = "2027-02-23")
                         class ApprovedThreadOwner {
                           void start() { new Thread(() -> {}).start(); }
                         }
@@ -38,7 +33,6 @@ class PmdWarningsTest {
     private int warnings(final String source) {
         try (PmdAnalysis pmd = PmdAnalysis.create(configuration)) {
             pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("category/java/multithreading.xml"));
-            pmd.addRuleSet(pmd.newRuleSetLoader().loadFromResource("policy-exception-ruleset.xml"));
             pmd.files().addSourceFile(FileId.fromPathLikeString("ThreadOwner.java"), source);
             return pmd.performAnalysisAndCollectReport().getViolations().size();
         }

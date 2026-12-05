@@ -71,11 +71,6 @@ final class Outbox {
         }
 
         @SuppressWarnings("PMD.CompareObjectsWithEquals")
-        @PolicyException(
-                rule = "PMD.CompareObjectsWithEquals",
-                reason = "Outbox nodes are linked by identity; value equality could unlink a different queued node.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void unlink(final QueueNode node) {
             final QueueNode before = node.previousNode();
             final QueueNode after = node.nextNode();
@@ -105,11 +100,6 @@ final class Outbox {
         }
 
         @SuppressWarnings("PMD.CompareObjectsWithEquals")
-        @PolicyException(
-                rule = "PMD.CompareObjectsWithEquals",
-                reason = "lastControl must match the exact node removed from the linked queue.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         void forgetControl(final QueueNode node) {
             if (node == lastControl) {
                 lastControl = node.previousNode();

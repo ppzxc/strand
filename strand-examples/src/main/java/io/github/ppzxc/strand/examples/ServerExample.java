@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.examples;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.nio.AuthenticationResult;
 import io.github.ppzxc.strand.nio.Listener;
@@ -32,12 +31,6 @@ public final class ServerExample {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Startup owns the executor until the server exists, so it must shut it down even when construction or listen fails with Error.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Server start(final int port) throws InterruptedException, ExecutionException, TimeoutException {
 
         final ExecutorService executor = AppExampleSupport.newAppExecutor("strand-server-example");

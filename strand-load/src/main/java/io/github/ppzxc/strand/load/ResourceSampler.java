@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.load;
 import com.google.gson.JsonObject;
 import com.sun.management.OperatingSystemMXBean;
 import com.sun.management.ThreadMXBean;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
@@ -33,18 +32,6 @@ final class ResourceSampler {
     }
 
     @SuppressWarnings({"InitializeInline", "PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "InitializeInline",
-            reason =
-                    "PMD requires a block-start declaration section; metric sampling keeps assignments in their original order to preserve capture timing.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "ManagementFactory is the JDK entry point for the current process heap metric; this sampler reads that single runtime value.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static JsonObject sample() throws IOException {
         final JsonObject sample;
         final ThreadMXBean threads;
@@ -80,12 +67,6 @@ final class ResourceSampler {
     }
 
     @SuppressWarnings("InitializeInline")
-    @PolicyException(
-            rule = "InitializeInline",
-            reason =
-                    "PMD requires a block-start declaration section; elapsed CPU and wall-time values keep their original calculation order.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static JsonObject delta(final JsonObject start, final JsonObject end) {
         final double wallSeconds;
         final double cpuSeconds;
@@ -116,12 +97,6 @@ final class ResourceSampler {
     }
 
     @SuppressWarnings("InitializeInline")
-    @PolicyException(
-            rule = "InitializeInline",
-            reason =
-                    "The RSS digits are available only after the matching VmRSS line is read; PMD requires their declaration at the if-block start.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static long rssBytes() throws IOException {
         for (final String line : Files.readAllLines(PROC_STATUS, StandardCharsets.UTF_8)) {
             if (line.startsWith("VmRSS:")) {

@@ -4,7 +4,6 @@ import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ShutdownKind;
@@ -26,12 +25,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings({"PMD.UnnecessaryModifier"})
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The project requires explicit final on locals; Java makes try-with-resources variables final implicitly.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NioShutdownRaceTest extends NioShutdownFixture {
     @Test
     void closedDoesNotWaitForAHandlerThatNeverReturns()
@@ -55,9 +48,7 @@ class NioShutdownRaceTest extends NioShutdownFixture {
                     final NioStrandConnection clientSide =
                             connect(clientFixture.clientBuilder().build(), listener);
                     clientFixture.requestWhenServed(clientSide, Request.of(TYPE, bytes("hold")), true);
-                    if (!handling.await(15, TimeUnit.SECONDS)) {
-                        throw new AssertionError("handling did not reach its gate");
-                    }
+                    AppFixtureSupport.awaitOrFail(handling, 15, TimeUnit.SECONDS, "handling did not reach its gate");
                     final NioStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
 
                     serverSide.abort();

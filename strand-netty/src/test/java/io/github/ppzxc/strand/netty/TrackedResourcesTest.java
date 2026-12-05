@@ -33,12 +33,12 @@ class TrackedResourcesTest {
         try (TrackedResources resources = new TrackedResources()) {
             resources.track(() -> {
                 closed.add("oldest");
-                throw oldestFailure;
+                FailingCallbacks.failWith(oldestFailure);
             });
             resources.track(() -> closed.add("middle"));
             resources.track(() -> {
                 closed.add("newest");
-                throw newestFailure;
+                FailingCallbacks.failWith(newestFailure);
             });
 
             assertThatThrownBy(resources::close)

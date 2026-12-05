@@ -7,7 +7,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import org.jspecify.annotations.NullMarked;
@@ -18,11 +17,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Failure assertions read ControlledPassage from nio.internal to see unwritten frames.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class TransportFailureIntegrationTest {
 
     private static final String HELLO_PAYLOAD = "hello";

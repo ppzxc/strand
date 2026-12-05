@@ -32,11 +32,6 @@ final class LivenessTimers extends LivenessClock {
     }
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "Timer waits are connection-owned ordered state on Endpoint's serialized command stream.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private final Map<Long, PendingWait> waits = new LinkedHashMap<>();
 
     private long lastId = NO_WAIT;
@@ -54,11 +49,6 @@ final class LivenessTimers extends LivenessClock {
         }
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason = "The timer retains Endpoint.ping()'s owned copy only to match its acknowledgement.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         PendingWait(final Kind kind, final byte @Nullable [] payload) {
             this.kind = kind;
             this.payload = payload;

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ShutdownDeadlineExceededException;
 import io.github.ppzxc.strand.api.ShutdownKind;
@@ -32,11 +31,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This test assembles netty.internal types across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class NettyStrandShutdownTest extends NettyStrandShutdownWork2 {
     static final class SwallowingExecutor implements Executor {
         private final Executor delegate;
@@ -280,13 +274,7 @@ class NettyStrandShutdownTest extends NettyStrandShutdownWork2 {
                 .shutdownDeadline(Duration.ofMillis(500))
                 .resolver(host -> {
                     resolving.countDown();
-                    try {
-                        if (!releaseResolver.await(60, TimeUnit.SECONDS)) {
-                            throw new AssertionError("이름 해석 작업이 해제되지 않았다");
-                        }
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
+                    awaitResolverRelease(releaseResolver);
                     return new InetAddress[] {InetAddress.getLoopbackAddress()};
                 })
                 .build();

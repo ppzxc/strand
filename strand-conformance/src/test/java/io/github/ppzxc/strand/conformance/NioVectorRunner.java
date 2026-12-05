@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.nio.internal.PartialWriteObservation;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -22,12 +21,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason =
-                "This runner intentionally drives the NIO partial-write observation across the internal package boundary.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class NioVectorRunner {
     private static final int REQUIRED_STEPS = 2;
     private static final int REQUEST_STEPS = 1;
@@ -136,17 +129,6 @@ final class NioVectorRunner {
     }
 
     @SuppressWarnings({"PMD.OnlyOneReturn", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "PMD.OnlyOneReturn",
-            reason = "Separate interruption handling is required to restore the thread's interrupt status.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Partial-write evaluation converts every failure into a vector outcome after interruption is restored.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static VectorOutcome evaluate(final ConformanceVector vector, final String vectorId) {
         final List<String> unsupported = unsupportedFeatures(vector);
         if (!unsupported.isEmpty()) {

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.concurrent.TimeUnit;
@@ -12,11 +11,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason = "This test driver must call JDK SSLEngine and SSLSession methods to perform a TLS handshake.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class TlsHandshake {
     private TlsHandshake() {}
 

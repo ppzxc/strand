@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.Closeable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -18,11 +17,6 @@ import org.jspecify.annotations.NullMarked;
 public final class TcpPassage implements Passage {
 
     @SuppressWarnings("PMD.LongVariable")
-    @PolicyException(
-            rule = "PMD.LongVariable",
-            reason = "This public constant names the default TCP read-buffer size and its byte unit.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static final int DEFAULT_READ_BUFFER_BYTES = 16 * 1024;
 
     private final SocketChannel channel;
@@ -41,27 +35,11 @@ public final class TcpPassage implements Passage {
     }
 
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "of is the standard static-factory name for a TCP passage.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static TcpPassage of(final SocketChannel channel) throws IOException {
         return of(channel, DEFAULT_READ_BUFFER_BYTES);
     }
 
     @SuppressWarnings({"PMD.ShortMethodName", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "of is the standard static-factory name for a TCP passage.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "A selector that fails to register must close and propagate the original passage-creation failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static TcpPassage of(final SocketChannel channel, final int readBufferBytes) throws IOException {
         if (readBufferBytes <= 0) {
             throw new IllegalArgumentException("readBufferBytes는 1 이상이어야 한다: " + readBufferBytes);
@@ -149,16 +127,6 @@ public final class TcpPassage implements Passage {
 
     @Override
     @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "A selector wakeup after close is harmless and has no further recovery action.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.EmptyCatchBlock",
-            reason = "A selector wakeup after close is harmless and has no further recovery action.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void wakeup() {
         try {
             selector.wakeup();
@@ -169,16 +137,6 @@ public final class TcpPassage implements Passage {
 
     @Override
     @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "Output shutdown is best effort because close() still releases the transport resources.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.EmptyCatchBlock",
-            reason = "Output shutdown is best effort because close() still releases the transport resources.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void shutdownOutput() {
         try {
             channel.shutdownOutput();
@@ -197,16 +155,6 @@ public final class TcpPassage implements Passage {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "Quiet cleanup must not replace the primary I/O failure that initiated closure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.EmptyCatchBlock",
-            reason = "Quiet cleanup must not replace the primary I/O failure that initiated closure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static void closeQuietly(final Closeable closeable) {
         try {
             closeable.close();

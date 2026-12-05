@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
@@ -79,11 +78,6 @@ class InMemoryPassageContractTest {
     }
 
     @SuppressWarnings("PMD.UnnecessaryModifier")
-    @PolicyException(
-            rule = "PMD.UnnecessaryModifier",
-            reason = "Try-with-resources variables stay explicitly final under the required local-final policy.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void deliveriesHeldBackAreNotReadUntilReleasedTogether() throws IOException {
         final SoftAssertions softly = new SoftAssertions();

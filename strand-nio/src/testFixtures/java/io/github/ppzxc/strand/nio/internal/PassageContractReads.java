@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.io.IOException;
 import java.util.Arrays;
@@ -15,12 +14,6 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("PMD.UnnecessaryModifier")
-@PolicyException(
-        rule = "PMD.UnnecessaryModifier",
-        reason =
-                "The shared contract keeps explicit final on every try-with-resources variable to satisfy the required local-final policy.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 abstract class PassageContractReads extends PassageContractCore {
 
@@ -150,11 +143,7 @@ abstract class PassageContractReads extends PassageContractCore {
             final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             boolean ended = false;
             while (!ended && System.nanoTime() < limit) {
-                try {
-                    ended = passage.await(0).kind() == Inbound.Kind.END;
-                } catch (IOException e) {
-                    ended = true;
-                }
+                ended = PassageContractSupport.closedForReading(passage);
             }
             assertThat(ended).as("상대가 닫은 것을 읽는 쪽이 알았다").isTrue();
         }

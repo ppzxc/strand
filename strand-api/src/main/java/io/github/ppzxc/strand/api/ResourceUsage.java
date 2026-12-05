@@ -32,11 +32,6 @@ public final class ResourceUsage {
 
     /// Creates a usage snapshot using the resource-specific minimum limit.
     @SuppressWarnings("PMD.ShortMethodName")
-    @PolicyException(
-            rule = "PMD.ShortMethodName",
-            reason = "This static factory follows the established `of` naming convention for value creation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static ResourceUsage of(
             final Resource resource,
             final long limit,

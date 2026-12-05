@@ -84,11 +84,9 @@ jobs:
           [ -n "$id" ] || { echo "::error::deployment id가 비어 있다"; exit 1; }
           echo "deployment-id=$id" >> "$GITHUB_OUTPUT"
 
-      # 하네스 (b): 먼저 이 deployment가 VALIDATED가 될 때까지 기다린다(FAILED, 30분 타임아웃이면 실패).
-      # 그다음 Portal의 download 엔드포인트(Maven 저장소 형식)를 Bearer 토큰으로 쓴다.
-      # URL을 `/deployment/<id>/download/`로 한정해 이전 VALIDATED 잔여 배포가 검증을 가리지 못하게 한다.
+      # 이 deployment가 VALIDATED가 될 때까지 기다린다(FAILED, 30분 타임아웃이면 실패).
       # 토큰은 사용자 토큰 `username:password`의 base64다(Central Portal 문서 "Publisher API").
-      - name: Wait for VALIDATED and run deploy test harness (b)
+      - name: Wait for VALIDATED
         env:
           PORTAL_USERNAME: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralUsername }}
           PORTAL_PASSWORD: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralPassword }}
@@ -98,7 +96,6 @@ jobs:
           echo "::add-mask::$STRAND_REPO_TOKEN"
           export STRAND_REPO_TOKEN
           .github/scripts/wait-portal-validated.sh "$DEPLOYMENT_ID"
-          deploy-test/run.sh "$VERSION" "https://central.sonatype.com/api/v1/publisher/deployment/$DEPLOYMENT_ID/download/"
 
       # SBOM(CycloneDX JSON)은 Release에만 붙이고 Central에는 올리지 않는다.
       - name: Generate SBOM

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import io.github.ppzxc.strand.api.ObservationBudget;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.ResourceUsage;
@@ -31,11 +30,6 @@ public final class ConnectionBudgets {
     private final OwnerBudgets ownerBudgets;
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This EnumMap is fully initialized in the constructor and never structurally mutated afterward.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private final Map<Resource, Budget> budgets = new EnumMap<>(Resource.class);
 
     private final ObservationBudget observations;

@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.Extensions;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
@@ -22,11 +21,6 @@ public final class IncomingRequest {
     private final Result<RequestEnd> endedResult;
 
     @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-    @PolicyException(
-            rule = "PMD.ArrayIsStoredDirectly",
-            reason = "The engine transfers its decoded payload buffer, and payload() returns a defensive copy.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     IncomingRequest(
             final ConnectionEngine engine,
             final NioStrandConnection connectionValue,

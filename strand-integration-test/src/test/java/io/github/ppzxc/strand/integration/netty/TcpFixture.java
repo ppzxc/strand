@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.netty.bootstrap.Bootstrap;
@@ -22,12 +21,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.TooManyMethods")
-@PolicyException(
-        rule = "PMD.TooManyMethods",
-        reason =
-                "This test-only fixture keeps transport actions and observations behind its seam; collapsing them would restore direct driver access in tests.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 final class TcpFixture implements AutoCloseable {
     final NioEventLoopGroup group = new NioEventLoopGroup(1);
     final ServerSocket listener;
@@ -152,12 +145,6 @@ final class TcpFixture implements AutoCloseable {
 
     @Override
     @SuppressWarnings("PMD.UseTryWithResources")
-    @PolicyException(
-            rule = "PMD.UseTryWithResources",
-            reason =
-                    "Fixture-owned fields need Java 8-incompatible resource aliases; nested finally blocks preserve close order.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void close() throws IOException {
         try {
             channel.close().syncUninterruptibly();

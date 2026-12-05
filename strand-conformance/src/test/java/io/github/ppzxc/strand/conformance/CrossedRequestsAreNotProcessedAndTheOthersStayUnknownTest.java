@@ -72,9 +72,7 @@ class CrossedRequestsAreNotProcessedAndTheOthersStayUnknownTest {
             boolean closeSeen = false;
             for (final JsonObject step : CloseLastStreamIdTest.steps(entry.getValue())) {
                 for (final String hex : CloseLastStreamIdTest.receivedHex(step)) {
-                    if (!CloseLastStreamIdTest.closeFrames(hex).isEmpty()) {
-                        closeSeen = true;
-                    }
+                    closeSeen |= !CloseLastStreamIdTest.closeFrames(hex).isEmpty();
                 }
                 closeSeen = CloseLastStreamIdTest.collectRefusals(step, entry.getKey(), closeSeen, refusals);
             }

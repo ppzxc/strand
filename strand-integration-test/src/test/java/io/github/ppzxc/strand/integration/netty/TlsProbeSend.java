@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.integration.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFuture;
@@ -40,12 +39,6 @@ final class TlsProbeSend {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "The TLS probe checks the SSLEngine result status and tracks Netty progress for each empty application-data write.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static boolean sendEmptyApplicationDataFrame(
             final SSLEngine engine,
             final BoundaryChannel channel,
@@ -108,12 +101,6 @@ final class TlsProbeSend {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "The TLS probe must send through the Netty progress channel to test partial writes and reset frames.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static int[] sendPartialMessageAndReset(
             final SSLEngine engine,
             final BoundaryChannel channel,
@@ -151,11 +138,6 @@ final class TlsProbeSend {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "The TLS probe must send through the Netty progress channel and inspect JDK TLS state.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static int[] sendMessage(
             final SSLEngine engine,
             final BoundaryChannel channel,

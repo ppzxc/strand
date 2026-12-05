@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.ObservationBudget;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.core.internal.CollectionSpace;
@@ -28,12 +27,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason =
-                "Connection state bundles NIO passage, progress, and budget types from the internal transport package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class EngineState {
     static final int MAX_STEP_UNITS = 64;
@@ -65,27 +58,12 @@ class EngineState {
     CloseNotice finalNotice = CloseNotice.disconnected(null);
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This map is mutated and read only by the connection-owner thread.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<Long, OutgoingEntry> pending = new HashMap<>();
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This map is mutated and read only by the connection-owner thread.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<Long, IncomingRequest> incoming = new HashMap<>();
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This map is mutated and read only by the connection-owner thread.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private final Map<Long, HeldBytes> heldBytes = new HashMap<>();
 
     EngineState(final NioStrandConnection facade, final ConnectionParams params) {
@@ -281,11 +259,6 @@ class EngineState {
         }
 
         @SuppressWarnings("PMD.NullAssignment")
-        @PolicyException(
-                rule = "PMD.NullAssignment",
-                reason = "Clearing completed output releases its payload buffer from this loop.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         final boolean writeOutputs() throws IOException {
             boolean progressed = false;
             boolean result = false;

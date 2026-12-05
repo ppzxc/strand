@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.integration;
 import static io.github.ppzxc.strand.integration.Fixtures.APPLICATION_TYPE;
 import static io.github.ppzxc.strand.integration.Fixtures.PING_TYPE;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import java.time.Duration;
 import java.util.List;
@@ -16,11 +15,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Frame-size assertions read ControlledPassage from nio.internal to see write order.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class FrameSizeIntegrationTest {
 
     private static final int PAYLOAD_SIZE = 60_000;

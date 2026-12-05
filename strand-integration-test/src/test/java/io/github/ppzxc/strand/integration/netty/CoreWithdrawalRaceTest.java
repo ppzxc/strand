@@ -129,29 +129,36 @@ class CoreWithdrawalRaceTest {
         }
     }
 
-    @Test
-    void tcpCancellationRacingTheSocketWriteNeverLeavesAPartialFrameOrOutOfOrderReset()
-            throws IOException, InterruptedException {
+    @FunctionalInterface
+    private interface RaceIteration {
+        int[] run(int iteration, ExecutorService reader)
+                throws IOException, InterruptedException, GeneralSecurityException;
+    }
+
+    private static int[] runRaces(final RaceIteration race)
+            throws IOException, InterruptedException, GeneralSecurityException {
         final ExecutorService reader = Executors.newCachedThreadPool();
-        int withdrawn = 0;
-        int delivered = 0;
-        int invalid = 0;
+        final int[] counts = new int[3];
         try {
             for (int i = 0; i < ITERATIONS; i++) {
-                final int[] outcome = tcpRace(i, reader);
+                final int[] outcome = race.run(i, reader);
+                counts[0] += outcome[0];
+                counts[1] += outcome[1];
                 if (outcome[2] != 0) {
-                    invalid++;
+                    counts[2]++;
                 }
-                withdrawn += outcome[0];
-                delivered += outcome[1];
             }
         } finally {
             reader.shutdownNow();
         }
-        final int withdrawnCount = withdrawn;
-        final int deliveredCount = delivered;
-        final int invalidCount = invalid;
-        assertThat(Arrays.asList(invalidCount == 0, withdrawnCount > 0, deliveredCount > 0))
+        return counts;
+    }
+
+    @Test
+    void tcpCancellationRacingTheSocketWriteNeverLeavesAPartialFrameOrOutOfOrderReset()
+            throws IOException, InterruptedException, GeneralSecurityException {
+        final int[] counts = runRaces(CoreWithdrawalRaceTest::tcpRace);
+        assertThat(Arrays.asList(counts[2] == 0, counts[0] > 0, counts[1] > 0))
                 .as("유효한 철회와 전달 순서를 모두 관측한다")
                 .containsExactly(true, true, true);
     }
@@ -159,26 +166,8 @@ class CoreWithdrawalRaceTest {
     @Test
     void tlsCancellationRacingPlaintextConsumptionNeverLeavesAPartialFrameOrOutOfOrderReset()
             throws IOException, InterruptedException, GeneralSecurityException {
-        final ExecutorService reader = Executors.newCachedThreadPool();
-        int withdrawn = 0;
-        int delivered = 0;
-        int invalid = 0;
-        try {
-            for (int i = 0; i < ITERATIONS; i++) {
-                final int[] outcome = tlsRace(i, reader);
-                if (outcome[2] != 0) {
-                    invalid++;
-                }
-                withdrawn += outcome[0];
-                delivered += outcome[1];
-            }
-        } finally {
-            reader.shutdownNow();
-        }
-        final int withdrawnCount = withdrawn;
-        final int deliveredCount = delivered;
-        final int invalidCount = invalid;
-        assertThat(Arrays.asList(invalidCount == 0, withdrawnCount > 0, deliveredCount > 0))
+        final int[] counts = runRaces(CoreWithdrawalRaceTest::tlsRace);
+        assertThat(Arrays.asList(counts[2] == 0, counts[0] > 0, counts[1] > 0))
                 .as("유효한 평문 철회와 전달 순서를 모두 관측한다")
                 .containsExactly(true, true, true);
     }

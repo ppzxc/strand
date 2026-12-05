@@ -19,13 +19,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Stream;
+import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -79,11 +79,8 @@ class ResourceReleaseTest {
             final int status = echoed.status();
             final AppTypes.Connection accepted = served.get(served.size() - 1).connection();
 
-            if (i % 2 == 0) {
-                connection.close();
-            } else {
-                connection.abort();
-            }
+            final Runnable[] closeMethods = {connection::close, connection::abort};
+            closeMethods[i % closeMethods.length].run();
             spinUntilDone(connection.closed());
             spinUntilDone(accepted.closed());
 
@@ -102,7 +99,7 @@ class ResourceReleaseTest {
     void nothingTheTestStartedRemainsAfterTheOwnersReportTheirResourcesTerminated(final RigKind kind)
             throws IOException {
         final Set<Thread> threadsBefore = ResourceProbe.strandThreads();
-        final Set<String> socketsBefore = ResourceProbe.socketsVisible() ? ResourceProbe.sockets() : null;
+        final Optional<Set<String>> socketsBefore = ResourceProbe.visibleSockets();
         final AppRig rig = closeables.track(kind.open());
         final List<AppTypes.Inbound> held = new CopyOnWriteArrayList<>();
         final AppTypes.Server server = rig.server(new AppRig.ServerSetup()
@@ -129,13 +126,11 @@ class ResourceReleaseTest {
         final boolean pendingDone = pending.result().isDone();
         final ShutdownKind clientKind = client.shutdownResult().resultNow().kind();
         final ShutdownKind serverKind = server.shutdownResult().resultNow().kind();
-        final boolean socketsClear = socketsBefore == null
-                || ResourceProbe.socketsSince(socketsBefore).isEmpty();
+        final boolean socketsClear = !socketsBefore.isPresent()
+                || ResourceProbe.socketsSince(socketsBefore.get()).isEmpty();
         assertSoftly(softly -> {
             softly.assertThat(pendingDone).isTrue();
-            if (pendingDone) {
-                softly.assertThat(pending.result().resultNow().certainty()).isNotEqualTo(Certainty.RESPONSE);
-            }
+            verifyPendingCertainty(softly, pending, pendingDone);
             softly.assertThat(clientKind).isEqualTo(ShutdownKind.COMPLETED);
             softly.assertThat(serverKind).isEqualTo(ShutdownKind.COMPLETED);
             softly.assertThat(socketsClear).as("남은 소켓").isTrue();
@@ -146,18 +141,7 @@ class ResourceReleaseTest {
             remaining.removeAll(threadsBefore);
             return remaining.isEmpty();
         });
-        if (kind.isNetty()) {
-            awaitTrue(() -> {
-                try {
-                    return !ResourceProbe.hasScheduledTasks(((NettyRig) rig).group);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    throw new AssertionError("scheduled task check was interrupted", interrupted);
-                } catch (ReflectiveOperationException | ExecutionException | TimeoutException failure) {
-                    throw new AssertionError("scheduled task check failed", failure);
-                }
-            });
-        }
+        ResourceProbe.awaitNettyScheduledTasks(kind, rig);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -177,14 +161,7 @@ class ResourceReleaseTest {
         final long ciphertext = client.usage(Resource.TLS_CIPHERTEXT_BYTES).current();
         final long control = client.usage(Resource.TLS_CONTROL_BYTES).current();
         assertSoftly(softly -> {
-            if (kind.isTls()) {
-                softly.assertThat(plaintext).isPositive();
-                softly.assertThat(ciphertext).isPositive();
-                softly.assertThat(ciphertext).isNotEqualTo(plaintext);
-                softly.assertThat(control).isPositive();
-            } else {
-                softly.assertThat(plaintext + ciphertext + control).isZero();
-            }
+            verifyTlsAccounting(softly, kind, plaintext, ciphertext, control);
         });
 
         connection.abort();
@@ -196,6 +173,29 @@ class ResourceReleaseTest {
                 }) {
             awaitTrue(() -> client.usage(resource).current() == 0);
             awaitTrue(() -> server.usage(resource).current() == 0);
+        }
+    }
+
+    private static void verifyPendingCertainty(
+            final SoftAssertions softly, final RequestHandle pending, final boolean pendingDone) {
+        if (pendingDone) {
+            softly.assertThat(pending.result().resultNow().certainty()).isNotEqualTo(Certainty.RESPONSE);
+        }
+    }
+
+    private static void verifyTlsAccounting(
+            final SoftAssertions softly,
+            final RigKind kind,
+            final long plaintext,
+            final long ciphertext,
+            final long control) {
+        if (kind.isTls()) {
+            softly.assertThat(plaintext).isPositive();
+            softly.assertThat(ciphertext).isPositive();
+            softly.assertThat(ciphertext).isNotEqualTo(plaintext);
+            softly.assertThat(control).isPositive();
+        } else {
+            softly.assertThat(plaintext + ciphertext + control).isZero();
         }
     }
 }

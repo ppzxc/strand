@@ -81,11 +81,7 @@ class NettySaturationMoreTest extends NettySaturationWork2 {
         final NettyStrandServer app = acceptingServer(server)
                 .handler(request -> {
                     seen.add(request);
-                    if (request.payload()[0] == HOLD_BYTE) {
-                        hold.await();
-                    } else {
-                        request.respond(Status.OK, bytes("ok"));
-                    }
+                    respondOrHold(request, hold);
                 })
                 .build();
         final Listener listener = listen(app);

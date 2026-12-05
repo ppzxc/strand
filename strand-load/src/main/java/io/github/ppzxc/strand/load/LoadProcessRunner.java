@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.load.Orchestrator.RunFailed;
 import java.io.IOException;
 import java.time.Duration;
@@ -23,12 +22,6 @@ final class LoadProcessRunner {
     private final List<JsonObject> serverSeries = new ArrayList<>();
 
     @SuppressWarnings("ImmutableMemberCollection")
-    @PolicyException(
-            rule = "ImmutableMemberCollection",
-            reason =
-                    "This internal record uses a defensive JDK List.copyOf snapshot; adding Guava ImmutableList only for this carrier is not justified.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     record Result(JsonObject output, JsonObject raw, List<JsonObject> serverSeries, StderrCapture serverErr) {
         Result {
             serverSeries = List.copyOf(serverSeries);
@@ -89,12 +82,6 @@ final class LoadProcessRunner {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "RunConfig is an immutable value carrier; child-process supervision reads its scalar run-window settings.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private LoadGenOutcome awaitLoadGen(
             final Process loadgen,
             final ChildProcess.Lines loadgenLines,
@@ -130,11 +117,6 @@ final class LoadProcessRunner {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "RunConfig carries the configured soak sample interval as a scalar value.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void sampleSoakIfDue(
             final Process server,
             final ChildProcess.Lines serverLines,
@@ -152,11 +134,6 @@ final class LoadProcessRunner {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "RunConfig and LoadGenProgress carry scalar settings and per-run sampling state.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void recordLoadGenLine(
             final String line,
             final Process server,

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.conformance;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -24,11 +23,6 @@ import org.jspecify.annotations.Nullable;
 final class RequirementIndex {
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This parser builds requirements in specification order and is not shared while mutating.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final Map<String, Requirement> requirementsById = new LinkedHashMap<>();
 
     final List<Problem> problemList = new ArrayList<>();
@@ -36,11 +30,6 @@ final class RequirementIndex {
     static final String SPEC_PROP = "strand.conformance.spec.file";
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "The test parser cache is used by the sequential JUnit test engine.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static final Map<Path, RequirementIndex> BY_FILE = new HashMap<>();
 
     private static final ReentrantLock SPEC_LOCK = new ReentrantLock();
@@ -66,11 +55,6 @@ final class RequirementIndex {
         }
 
         @SuppressWarnings("PMD.ShortMethodName")
-        @PolicyException(
-                rule = "PMD.ShortMethodName",
-                reason = "This static factory follows the established `of` naming convention for value creation.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         static Keyword of(final String text) {
             for (final Keyword keyword : values()) {
                 if (keyword.text.equals(text)) {
@@ -108,11 +92,6 @@ final class RequirementIndex {
         }
 
         @SuppressWarnings("PMD.ShortMethodName")
-        @PolicyException(
-                rule = "PMD.ShortMethodName",
-                reason = "The accessor preserves the requirement identifier name used by the specification.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         String id() {
             return requirementId;
         }

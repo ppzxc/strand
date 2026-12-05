@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -17,12 +16,6 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
-@PolicyException(
-        rule = "PMD.LawOfDemeter",
-        reason =
-                "This test reads specification text and checks it through AssertJ's fluent API; no product object boundary is crossed.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class MaxFrameSizeRangeTest {
 
     private static final Path SPEC = RequirementIndex.specificationFile();
@@ -57,12 +50,10 @@ class MaxFrameSizeRangeTest {
 
     @Test
     void specificationDefinesTheDefaultAndTheRangeInTheParameterTable() throws IOException {
-        String row = null;
-        for (final String line : Files.readAllLines(SPEC, StandardCharsets.UTF_8)) {
-            if (line.startsWith("| `0x0001` | `max_frame_size`")) {
-                row = line;
-            }
-        }
+        final String row = Files.readAllLines(SPEC, StandardCharsets.UTF_8).stream()
+                .filter(line -> line.startsWith("| `0x0001` | `max_frame_size`"))
+                .reduce((first, last) -> last)
+                .orElse(null);
         assertThat(row).isNotNull().contains("65,536 (64 KiB)").contains("16 KiB\\~1 MiB");
     }
 

@@ -4,6 +4,7 @@ import com.vanniktech.maven.publish.SourcesJar
 import net.ltgt.gradle.errorprone.errorprone
 import net.ltgt.gradle.nullaway.nullaway
 import org.gradle.external.javadoc.StandardJavadocDocletOptions
+import org.gradle.api.publish.PublishingExtension
 import java.time.LocalDate
 
 plugins {
@@ -20,16 +21,28 @@ private val artifactName = project.name
 private val moduleName = "io.github.ppzxc.strand.${project.name.removePrefix("strand-")}"
 private val minimumCoverage = "0.90".toBigDecimal()
 
+extensions.configure<PublishingExtension> {
+  repositories.maven {
+    name = "publicationVerification"
+    url = rootProject.layout.buildDirectory.dir("publication-verification/repository").get().asFile.toURI()
+  }
+}
+
 dependencies {
   errorprone(catalog.library("nullaway"))
   compileOnlyApi(catalog.library("jspecify"))
 }
 
 nullaway {
-  onlyNullMarked = true
   error()
   // @NullMarked가 없는 패키지는 OnlyNullMarked에서 검사 대상이 아니라 조용히 넘어간다. 누락을 오류로 만든다.
   requireExplicitNullMarking { error() }
+}
+
+val nullawayOptions = providers.fileContents(rootProject.layout.projectDirectory.file("config/nullaway/options.cfg"))
+  .asText.map { text -> text.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toList() }
+tasks.withType<JavaCompile>().configureEach {
+  options.errorprone.errorproneArgs.addAll(nullawayOptions)
 }
 
 // main 컴파일은 Error Prone 검사를 오류로 처리하고 javac 경고를 아래 수집기로 실패시킨다.

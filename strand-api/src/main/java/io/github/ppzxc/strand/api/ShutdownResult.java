@@ -13,21 +13,9 @@ public final class ShutdownResult implements Serializable {
     private final ShutdownKind shutdownKind;
 
     @SuppressWarnings("serial")
-    @PolicyException(
-            rule = "serial",
-            reason =
-                    "The field stores an unmodifiable EnumMap but keeps Map as its serialized field type for compatibility.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private final Map<Resource, Long> remaining;
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason =
-                    "The snapshot uses enum-keyed storage; a concurrent map is unnecessary and does not improve its immutable copy.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private ShutdownResult(final ShutdownKind kind, final Map<Resource, Long> remaining) {
         this.shutdownKind = kind;
         final Map<Resource, Long> snapshot = new EnumMap<>(Resource.class);

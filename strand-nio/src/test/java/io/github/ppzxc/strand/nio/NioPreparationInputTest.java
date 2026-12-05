@@ -182,8 +182,9 @@ class NioPreparationInputTest {
             address = AppFixtureSupport.loopback(listener);
         }
 
-        boolean awaitFactory() throws InterruptedException {
-            return factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        void awaitFactory() throws InterruptedException {
+            AppFixtureSupport.awaitOrFail(
+                    factoryEntered, AppFixture.WAIT_SECONDS, TimeUnit.SECONDS, "handler factory did not start");
         }
 
         boolean awaitHandled(final long timeout, final TimeUnit unit) throws InterruptedException {
@@ -211,9 +212,7 @@ class NioPreparationInputTest {
         final BlockedFactoryServer blocked = new BlockedFactoryServer(closeables);
         try (RawPeer peer = new RawPeer(blocked.address)) {
             peer.handshakeAndAuthenticate();
-            if (!blocked.awaitFactory()) {
-                throw new AssertionError("handler factory did not start");
-            }
+            blocked.awaitFactory();
 
             final byte[] pingPayload = {1, 2, 3, 4, 5, 6, 7, 8};
             peer.write(frame(PING, 0, 0, pingPayload));
@@ -241,9 +240,7 @@ class NioPreparationInputTest {
         final BlockedFactoryServer blocked = new BlockedFactoryServer(closeables);
         try (RawPeer peer = new RawPeer(blocked.address)) {
             peer.handshakeAndAuthenticate();
-            if (!blocked.awaitFactory()) {
-                throw new AssertionError("handler factory did not start");
-            }
+            blocked.awaitFactory();
 
             peer.write(frame(AUTH, 0, 0, new byte[] {1, 'X'}));
             final byte[] close = peer.readUntil(CLOSE, 0);
@@ -270,9 +267,7 @@ class NioPreparationInputTest {
         final BlockedFactoryServer blocked = new BlockedFactoryServer(closeables);
         try (RawPeer peer = new RawPeer(blocked.address)) {
             peer.handshakeAndAuthenticate();
-            if (!blocked.awaitFactory()) {
-                throw new AssertionError("handler factory did not start");
-            }
+            blocked.awaitFactory();
 
             final ByteArrayOutputStream payload = new ByteArrayOutputStream();
             payload.write(new byte[12]);

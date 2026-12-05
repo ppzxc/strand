@@ -4,7 +4,6 @@ import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.OwnerLimits;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
@@ -116,11 +115,6 @@ final class AppExampleSupport {
         String clientStopKind = "";
 
         @SuppressWarnings("PMD.AvoidUsingVolatile")
-        @PolicyException(
-                rule = "PMD.AvoidUsingVolatile",
-                reason = "The authentication callback publishes the peer identity to the example thread.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         volatile String peerPrincipal = "";
 
         boolean released;

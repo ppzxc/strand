@@ -33,22 +33,11 @@ class NoCodecTest {
             final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
             final NettyStrandConnection connection =
                     AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-            try {
-                RequestResult result = probe(fixture, connection);
-                final long limit = System.nanoTime() + 15_000_000_000L;
-                while (result.status() == Status.UNAVAILABLE && System.nanoTime() < limit) {
-                    Thread.sleep(10);
-                    result = probe(fixture, connection);
-                }
-                final RequestResult completedResult = result;
-                assertSoftly(softly -> {
-                    softly.assertThat(completedResult.status()).isEqualTo(Status.OK);
-                    softly.assertThat(completedResult.payload()).containsExactly(7);
-                });
-            } finally {
-                connection.abort();
-                listener.close();
-            }
+            final RequestResult result = probeAndCleanup(fixture, connection, listener);
+            assertSoftly(softly -> {
+                softly.assertThat(result.status()).isEqualTo(Status.OK);
+                softly.assertThat(result.payload()).containsExactly(7);
+            });
         }
     }
 
@@ -73,6 +62,23 @@ class NoCodecTest {
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("netty-codec-http");
             softly.assertAll();
+        }
+    }
+
+    private static RequestResult probeAndCleanup(
+            final AppFixture fixture, final NettyStrandConnection connection, final Listener listener)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        try {
+            RequestResult result = probe(fixture, connection);
+            final long limit = System.nanoTime() + 15_000_000_000L;
+            while (result.status() == Status.UNAVAILABLE && System.nanoTime() < limit) {
+                Thread.sleep(10);
+                result = probe(fixture, connection);
+            }
+            return result;
+        } finally {
+            connection.abort();
+            listener.close();
         }
     }
 

@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.netty.internal.SerialExecutor;
 import io.netty.util.concurrent.Promise;
 import java.net.InetAddress;
@@ -14,11 +13,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "Connection callbacks are queued on the netty.internal serial executor.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class ConnectionSignals {
     static final int ROLE = 0;
     static final int CONFIG = 1;
@@ -124,11 +118,6 @@ class ConnectionSignals {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Executor rejection must still complete the released promise.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     final boolean completeReleased() {
         final Promise<@Nullable Void> completion = released;
         final boolean hasCompletion = completion != null;

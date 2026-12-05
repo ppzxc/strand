@@ -1,13 +1,15 @@
 package io.github.ppzxc.strand.conformance;
 
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -65,32 +67,32 @@ class CloseOnlyCodesTest {
 
     @Test
     void aVectorReceivesResetWithEachCloseOnlyCodeAndGivesInternal() {
-        final JsonObject vector =
-                RawVectors.byKey().get("streams/reset-received-with-close-only-error-codes-gives-internal");
+        final JsonObject vector = Objects.requireNonNull(
+                RawVectors.byKey().get("streams/reset-received-with-close-only-error-codes-gives-internal"),
+                "missing close-only reset vector");
+        final List<JsonObject> steps = StreamSupport.stream(
+                        vector.getAsJsonArray("steps").spliterator(), false)
+                .map(JsonElement::getAsJsonObject)
+                .collect(Collectors.toList());
+        final List<String> hexes = steps.stream()
+                .filter(step -> Objects.equals(step.get("kind").getAsString(), "recv"))
+                .map(step -> step.get("hex").getAsString())
+                .map(hex -> hex.substring(hex.length() - 8))
+                .collect(Collectors.toList());
+        final List<JsonObject> results = steps.stream()
+                .flatMap(step ->
+                        StreamSupport.stream(step.getAsJsonArray("events").spliterator(), false))
+                .map(JsonElement::getAsJsonObject)
+                .filter(event -> Objects.equals(event.get("event").getAsString(), "result"))
+                .collect(Collectors.toList());
         assertSoftly(softly -> {
-            softly.assertThat(vector).isNotNull();
-            if (vector == null) {
-                return;
-            }
-            final List<String> hexes = new ArrayList<>();
-            int internal = 0;
-            for (final JsonElement step : vector.getAsJsonArray("steps")) {
-                final JsonObject stepObject = step.getAsJsonObject();
-                if (Objects.equals(stepObject.get("kind").getAsString(), "recv")) {
-                    final String hex = stepObject.get("hex").getAsString();
-                    hexes.add(hex.substring(hex.length() - 8));
-                }
-                for (final JsonElement eventElement : stepObject.getAsJsonArray("events")) {
-                    final JsonObject event = eventElement.getAsJsonObject();
-                    if (Objects.equals(event.get("event").getAsString(), "result")) {
-                        softly.assertThat(event.get("status").getAsString()).isEqualTo("INTERNAL");
-                        softly.assertThat(event.get("certainty").getAsString()).isEqualTo("unknown");
-                        internal++;
-                    }
-                }
-            }
+            softly.assertThat(results)
+                    .hasSize(3)
+                    .extracting(
+                            event -> event.get("status").getAsString(),
+                            event -> event.get("certainty").getAsString())
+                    .containsOnly(tuple("INTERNAL", "unknown"));
             softly.assertThat(hexes).containsExactly("00000005", "00000006", "00000007");
-            softly.assertThat(internal).isEqualTo(3);
             softly.assertThat(sectionsOf("streams/reset-received-with-close-only-error-codes-gives-internal", vector))
                     .contains("4.4");
         });

@@ -4,7 +4,6 @@ import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.ObservationBudget;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -15,7 +14,6 @@ import io.github.ppzxc.strand.api.Status;
 import io.netty.util.concurrent.Future;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -60,11 +58,7 @@ class NettyResultsTest extends NettyResultsWork2 {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture = closeables.track(AppFixture.plain());
-        final NettyStrandConnection connection = connect(fixture, request -> {
-            if (Objects.equals(new String(request.payload(), StandardCharsets.UTF_8), "err")) {
-                request.respond(Status.INTERNAL, bytes("bad"));
-            }
-        });
+        final NettyStrandConnection connection = connect(fixture, NettyResultsWork2::respondOnlyToError);
 
         final Future<RequestResult> error = NettyResults.toFuture(
                 connection.request(Request.of(TYPE, bytes("err"))).result());
@@ -91,11 +85,6 @@ class NettyResultsTest extends NettyResultsWork2 {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "This test directly checks Netty Future.getNow after completion; that is the API under test.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void completionDoesNotWaitForAppExecutorOrAppObservers()
             throws InterruptedException, ExecutionException, TimeoutException {
@@ -156,11 +145,6 @@ class NettyResultsTest extends NettyResultsWork2 {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "This test directly checks Netty Future.getNow after completion; that is the API under test.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void cancellingACompletedFutureDoesNothingAndKeepsItsValue()
             throws InterruptedException, ExecutionException, TimeoutException {
@@ -235,10 +219,7 @@ class NettyResultsTest extends NettyResultsWork2 {
         final Future<RequestResult> future = NettyResults.toFuture(handle.result());
         final List<String> threads = new CopyOnWriteArrayList<>();
         final CompletableFuture<String> after = new CompletableFuture<>();
-        future.addListener(done -> {
-            threads.add(Thread.currentThread().getName());
-            throw new IllegalStateException("listener boom");
-        });
+        future.addListener(done -> recordAndFailListener(threads));
         future.addListener(done -> after.complete(Thread.currentThread().getName()));
 
         softly.assertThat(after.get(15, TimeUnit.SECONDS)).startsWith("nioEventLoopGroup");
@@ -249,12 +230,6 @@ class NettyResultsTest extends NettyResultsWork2 {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason =
-                    "This test directly checks Netty Future.getNow after EventLoop shutdown; that is the API under test.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Test
     void completionAndLookupAreSeparateFromListenerExecutionWhenTheEventLoopRejects()
             throws InterruptedException, ExecutionException, TimeoutException {

@@ -56,4 +56,14 @@ class RequiredErrorProneChecksTest {
     assertThat(result.output).contains("error: [ArrayEquals]")
     assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
   }
+
+  @Test
+  fun `플랫폼 클래스를 가리는 타입은 컴파일에 실패한다`() {
+    val f = BuildFixture(dir, "strand.internal-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.source("javax/xml/XMLConstants.java", "package javax.xml;\npublic final class XMLConstants {}\n")
+
+    val result = f.fail("compileJava")
+
+    assertThat(result.output).contains("error: [BootclasspathShadowing]")
+  }
 }

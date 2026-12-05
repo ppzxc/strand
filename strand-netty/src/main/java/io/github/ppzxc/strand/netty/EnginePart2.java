@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.core.internal.Event;
@@ -12,22 +11,12 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This slice crosses into netty.internal StrandChannel.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class EnginePart2 extends EngineHold {
     EnginePart2(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Executor rejection must still track the handler so its factory slot can be released later.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void dispose(final PreparedHandler handler) {
         try {
             connectionParams.executeApplication(() -> {
@@ -45,24 +34,6 @@ class EnginePart2 extends EngineHold {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason =
-                    "The rejection is thrown only when the failure is already the same cause; retaining it as suppressed would be illegal.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.EmptyCatchBlock",
-            reason =
-                    "addSuppressed rejects only when the suppressed exception is the cause itself; there is no legal recovery.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Every failure while delivering a preparation failure must still reject the attempt with that failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void notifyFailed(final PreparationFailure failure) {
         try {
             connectionParams.executeApplication(() -> connectionParams.notifyFailed(failure));
@@ -120,11 +91,6 @@ class EnginePart2 extends EngineHold {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A rejected event-loop task must still run on the caller so connection setup cannot stall.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void runOnLoop(final Runnable task) {
         try {
             loop.execute(task);

@@ -16,11 +16,6 @@ public final class EndpointConfig extends EndpointConfigChecks {
     public static final long MIN_FRAME_SIZE = 16_384L;
 
     @SuppressWarnings("PMD.LongVariable")
-    @PolicyException(
-            rule = "PMD.LongVariable",
-            reason = "Keep frame size distinct from frame count in the cross-module default configuration constant.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static final long DEFAULT_FRAME_SIZE = HelloParams.DEFAULT_MAX_FRAME_SIZE;
 
     private static final long MAX_U32 = 0xFFFF_FFFFL;

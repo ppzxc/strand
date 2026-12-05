@@ -7,11 +7,6 @@ import org.jspecify.annotations.NullMarked;
 public final class Status {
 
     @SuppressWarnings("PMD.ShortVariable")
-    @PolicyException(
-            rule = "PMD.ShortVariable",
-            reason = "Keep the protocol status name exact to its specification identifier.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static final int OK = 0;
 
     public static final int CANCELLED = 1;
@@ -29,19 +24,9 @@ public final class Status {
     public static final int PERMISSION_DENIED = 7;
 
     @SuppressWarnings("PMD.LongVariable")
-    @PolicyException(
-            rule = "PMD.LongVariable",
-            reason = "Keep the status identifier exact to the specification table.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static final int RESOURCE_EXHAUSTED = 8;
 
     @SuppressWarnings("PMD.LongVariable")
-    @PolicyException(
-            rule = "PMD.LongVariable",
-            reason = "Keep the status identifier exact to the specification table.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static final int FAILED_PRECONDITION = 9;
 
     public static final int ABORTED = 10;

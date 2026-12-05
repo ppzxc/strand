@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.load;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -25,11 +24,6 @@ final class LoadRunReport {
     private LoadRunReport() {}
 
     @SuppressWarnings({"PMD.AvoidInstantiatingObjectsInLoops"})
-    @PolicyException(
-            rule = "PMD.AvoidInstantiatingObjectsInLoops",
-            reason = "Each sample row needs its own mutable JsonObject before it is appended to the result array.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static JsonArray seriesJson(final List<JsonObject> samples) {
         final JsonArray array = new JsonArray();
         if (!samples.isEmpty()) {
@@ -121,11 +115,6 @@ final class LoadRunReport {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "RunConfig is immutable input to this result serializer.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static JsonObject buildResult(
             final RunConfig config, final List<JsonObject> runs, final @Nullable Double saturation, final double rate) {
         final JsonObject configJson = new JsonObject();
@@ -235,11 +224,6 @@ final class LoadRunReport {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    @PolicyException(
-            rule = "PMD.LawOfDemeter",
-            reason = "Process exposes command output through getInputStream; this method reads the git revision text.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private static String readGitSha() {
         String sha = "unknown";
         try {

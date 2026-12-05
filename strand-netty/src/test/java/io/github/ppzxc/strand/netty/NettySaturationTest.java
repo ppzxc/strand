@@ -4,7 +4,6 @@ import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Observation;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -33,7 +32,7 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 class NettySaturationTest extends NettySaturationWork2 {
-    static final class CapturingHandler extends Handler {
+    static final class CapturingHandler extends Handler implements AutoCloseable {
         final List<LogRecord> records = new CopyOnWriteArrayList<>();
 
         int recordCount() {
@@ -46,22 +45,13 @@ class NettySaturationTest extends NettySaturationWork2 {
         }
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         public void flush() {}
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
-        public void close() {}
+        public void close() {
+            LOGGER.removeHandler(this);
+        }
     }
 
     static final class HeldExecutor implements Executor {
@@ -90,6 +80,30 @@ class NettySaturationTest extends NettySaturationWork2 {
         }
     }
 
+    private static void answerOrFail(final IncomingRequest request) {
+        if (request.payload()[0] == ANSWER_BYTE) {
+            request.respond(Status.OK, bytes("answered"));
+        }
+        if (request.payload()[0] != IGNORE_BYTE) {
+            throw new IllegalStateException("secret-detail");
+        }
+        request.respond(Status.OK, bytes("fine"));
+    }
+
+    private static void runSaturated(
+            final Runnable task,
+            final AppFixture fixture,
+            final AtomicBoolean runNextInline,
+            final AtomicReference<String> inlineThread) {
+        if (Thread.currentThread().getName().startsWith("nioEventLoopGroup")
+                && runNextInline.compareAndSet(true, false)) {
+            inlineThread.set(Thread.currentThread().getName());
+            task.run();
+        } else {
+            fixture.executeOnAppExecutor(task);
+        }
+    }
+
     @Test
     void aHandlerExceptionAnswersWithAnEmptyInternalResponseKeepsTheConnectionAndIsOnlyLoggedLocally()
             throws InterruptedException, ExecutionException, TimeoutException {
@@ -98,22 +112,13 @@ class NettySaturationTest extends NettySaturationWork2 {
         final AppFixture server = closeables.track(AppFixture.plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final NettyStrandServer app = acceptingServer(server)
-                .handler(request -> {
-                    if (request.payload()[0] == ANSWER_BYTE) {
-                        request.respond(Status.OK, bytes("answered"));
-                    }
-                    if (request.payload()[0] != IGNORE_BYTE) {
-                        throw new IllegalStateException("secret-detail");
-                    }
-                    request.respond(Status.OK, bytes("fine"));
-                })
+                .handler(NettySaturationTest::answerOrFail)
                 .build();
         final Listener listener = listen(app);
         final NettyStrandConnection connection =
                 AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        final CapturingHandler capture = new CapturingHandler();
-        LOGGER.addHandler(capture);
-        try {
+        try (CapturingHandler capture = new CapturingHandler()) {
+            LOGGER.addHandler(capture);
             final RequestResult failed = clientFixture.result(
                     connection.request(Request.of(TYPE, bytes("a"))).result());
             final RequestResult alreadyAnswered = clientFixture.result(
@@ -137,8 +142,6 @@ class NettySaturationTest extends NettySaturationWork2 {
                 softly.assertThat(record.getThrown().toString()).doesNotContain("secret-detail");
             });
             awaitTrue(() -> app.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
-        } finally {
-            LOGGER.removeHandler(capture);
         }
         softly.assertAll();
     }
@@ -187,15 +190,7 @@ class NettySaturationTest extends NettySaturationWork2 {
                 new AppFixture.LimitSpec().connections(2).perConnection(2).plain());
         final AtomicBoolean runNextInline = new AtomicBoolean();
         final AtomicReference<String> inlineThread = new AtomicReference<>();
-        final Executor saturated = task -> {
-            if (Thread.currentThread().getName().startsWith("nioEventLoopGroup")
-                    && runNextInline.compareAndSet(true, false)) {
-                inlineThread.set(Thread.currentThread().getName());
-                task.run();
-            } else {
-                fixture.executeOnAppExecutor(task);
-            }
-        };
+        final Executor saturated = task -> runSaturated(task, fixture, runNextInline, inlineThread);
         final List<String> handlerThreads = new CopyOnWriteArrayList<>();
         final NettyStrandServer server = acceptingServer(fixture)
                 .executor(saturated)

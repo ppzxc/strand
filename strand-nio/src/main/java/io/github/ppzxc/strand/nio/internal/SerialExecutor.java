@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import io.github.ppzxc.strand.api.PolicyException;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
@@ -22,12 +21,6 @@ public final class SerialExecutor implements Executor {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Backing executor rejection must roll back the scheduled flag and queued task before the original failure propagates.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     @Override
     public void execute(final Runnable task) {
         Objects.requireNonNull(task);
@@ -61,16 +54,6 @@ public final class SerialExecutor implements Executor {
     }
 
     @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
-    @PolicyException(
-            rule = "EmptyCatch",
-            reason = "Each task failure is isolated so the serial executor continues draining later queued tasks.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Each queued task failure must be contained so later tasks still run on the serial executor.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void drain() {
         for (; ; ) {
             final Runnable task;
@@ -93,11 +76,6 @@ public final class SerialExecutor implements Executor {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A probe rejected by the executor must become the documented illegal-executor failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public static void requireNotDirect(final Executor executor) {
         final Thread caller = Thread.currentThread();
         final AtomicReference<Thread> ranOn = new AtomicReference<>();

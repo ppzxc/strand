@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Certainty;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
@@ -25,22 +24,12 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "This slice crosses into netty.internal StrandChannel.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 class EngineDispatch extends EnginePipes {
     EngineDispatch(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Every failure while scheduling the handler factory must release its slot and fail preparation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void startFactory(final ConnectionEngine.EngineLoop loop) {
         final ConnectionHandlerFactory factory = connectionParams.factory;
         if (factory == null) {
@@ -64,12 +53,6 @@ class EngineDispatch extends EnginePipes {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Every failure from the handler factory must be delivered to the event loop as a completed command.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void runFactory(final ConnectionHandlerFactory factory) {
         PreparedHandler prepared = null;
         Throwable failure = null;
@@ -82,12 +65,6 @@ class EngineDispatch extends EnginePipes {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "Every failure from credential verification must be delivered to the event loop as a completed command.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     void runAuthentication(
             final long authenticationId,
             final Credentials credentials,
@@ -229,11 +206,6 @@ class EngineDispatch extends EnginePipes {
         }
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         public void abandon() {}
     }
@@ -286,11 +258,6 @@ class EngineDispatch extends EnginePipes {
         }
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         public void abandon() {}
     }
@@ -304,11 +271,6 @@ class EngineDispatch extends EnginePipes {
         private final ResultCompletion<ResponseAcceptance> result;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason = "respond() clones caller bytes before placing them in this private queued command.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         RespondCommand(
                 final IncomingState state,
                 final int status,
@@ -366,11 +328,6 @@ class EngineDispatch extends EnginePipes {
         }
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         public void abandon() {}
     }
@@ -415,11 +372,6 @@ class EngineDispatch extends EnginePipes {
         }
 
         @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        @PolicyException(
-                rule = "PMD.UncommentedEmptyMethodBody",
-                reason = "This callback intentionally has no effect; adding behavior would violate its contract.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         @Override
         public void abandon() {}
     }

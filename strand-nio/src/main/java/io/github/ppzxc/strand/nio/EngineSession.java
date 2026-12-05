@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
@@ -204,11 +203,6 @@ class EngineSession extends EngineIngress {
         private final ResultCompletion<ResponseAcceptance> result;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        @PolicyException(
-                rule = "PMD.ArrayIsStoredDirectly",
-                reason = "respond clones the body before queuing; this command exclusively owns that copy.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         RespondCommand(
                 final IncomingState state,
                 final int status,

@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.api.Status;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
@@ -47,6 +48,14 @@ class NettySaturationWork2 extends NettySaturationWork {
             latch.await();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    static void respondOrHold(final IncomingRequest request, final CountDownLatch hold) throws InterruptedException {
+        if (request.payload()[0] == HOLD_BYTE) {
+            hold.await();
+        } else {
+            request.respond(Status.OK, bytes("ok"));
         }
     }
 }

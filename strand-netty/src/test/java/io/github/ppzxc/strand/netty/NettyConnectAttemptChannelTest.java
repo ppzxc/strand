@@ -8,17 +8,18 @@ import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.testing.TrackedResources;
 import io.netty.buffer.UnpooledByteBufAllocator;
 import java.io.IOException;
-import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
@@ -31,8 +32,10 @@ class NettyConnectAttemptChannelTest {
         closeables.close();
     }
 
-    static Stream<String> transports() {
-        return Stream.of("tcp", "tls");
+    static Stream<Arguments> transports() {
+        return Stream.of(
+                Arguments.of("tcp", (Supplier<AppFixture>) AppFixture::plain),
+                Arguments.of("tls", (Supplier<AppFixture>) AppFixture::tls));
     }
 
     private static void awaitTrue(final BooleanSupplier condition)
@@ -54,12 +57,12 @@ class NettyConnectAttemptChannelTest {
         assertThat(attempt.cancel()).isTrue();
     }
 
-    @ParameterizedTest
+    @ParameterizedTest(name = "{0}")
     @MethodSource("transports")
-    void aCancelledAttemptReturnsItsBuffersAndLeavesTheAppEventLoopGroupAndExecutorRunning(final String transport)
+    void aCancelledAttemptReturnsItsBuffersAndLeavesTheAppEventLoopGroupAndExecutorRunning(
+            final String transport, final Supplier<AppFixture> createFixture)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture fixture =
-                closeables.track(Objects.equals(transport, "tls") ? AppFixture.tls() : AppFixture.plain());
+        final AppFixture fixture = closeables.track(createFixture.get());
         final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
         final CountDownLatch entered = new CountDownLatch(1);
         final CountDownLatch hold = new CountDownLatch(1);

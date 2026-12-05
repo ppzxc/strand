@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
@@ -138,12 +137,6 @@ final class NioAdapters {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason =
-                    "RequestHandler.handle declares Exception, so this adapter wraps each non-interrupt failure in CompletionException for AppTypes.Handler.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static AppTypes.Prepared neutral(final PreparedHandler prepared) {
         return new AppTypes.Prepared(
                 request -> {

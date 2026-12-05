@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
@@ -27,11 +26,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "NIO facade code intentionally depends on its private internal implementation package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class TcpConnector implements ConnectionParams.PassageOpener {
     private final ConnectionBudgets budgets;
@@ -99,11 +93,6 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A socket that fails to connect must close and propagate the original connect failure.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private Passage connect(final InetSocketAddress target, final long remainingNanos) throws IOException {
         final SocketChannel channel = SocketChannel.open();
         state.registerAbort(() -> PassageFactory.closeQuietly(channel));
@@ -152,11 +141,6 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "A resolver task must publish every failure, and executor rejection must release the reservation.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void submitResolve(final CompletableFuture<InetAddress[]> resolved) {
         try {
             executor.execute(() -> completeResolve(resolved));
@@ -168,11 +152,6 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    @PolicyException(
-            rule = "PMD.AvoidCatchingGenericException",
-            reason = "Resolver failures preserve the original unchecked cause's type.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     private void completeResolve(final CompletableFuture<InetAddress[]> resolved) {
         InetAddress[] found = null;
         Throwable failure = null;
@@ -208,11 +187,6 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         }
 
         @SuppressWarnings("PMD.PreserveStackTrace")
-        @PolicyException(
-                rule = "PMD.PreserveStackTrace",
-                reason = "ExecutionException is only a wrapper; this branch preserves its original cause and type.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private static InetAddress[] read(final CompletableFuture<InetAddress[]> resolved, final long remaining)
                 throws IOException {
             try {
@@ -232,12 +206,6 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
                 value = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
                 justification =
                         "Resolver failures preserve the original unchecked cause's type and identity, while checked causes become IO failures.")
-        @PolicyException(
-                rule = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
-                reason =
-                        "Resolver failures preserve the original unchecked cause's type and identity, while checked causes become IO failures; wrapping the unchecked cause changes connection failure behavior.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private static void rethrow(final ExecutionException failure) throws IOException {
             final Throwable cause = failure.getCause();
             if (cause instanceof IOException) {

@@ -5,7 +5,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -25,11 +24,6 @@ class NewVectorCoverageTest {
     static final String CONFIG_FIELD = "config";
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    @PolicyException(
-            rule = "PMD.UseConcurrentHashMap",
-            reason = "This ordered map assembles requirement coverage on one test thread.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static Map<Integer, List<String>> required() throws IOException {
         final Map<Integer, List<String>> result = new LinkedHashMap<>();
         for (final String line : UncoveredRequirements.dataLines("/required-vectors.txt")) {
@@ -55,10 +49,10 @@ class NewVectorCoverageTest {
     void everyBItemExceptTheExcludedOnesHasVectors() throws IOException {
         final Set<Integer> expected = new TreeSet<>();
         for (int n = 1; n <= 32; n++) {
-            if (n != 28 && n != 32) {
-                expected.add(n);
-            }
+            expected.add(n);
         }
+        expected.remove(28);
+        expected.remove(32);
         assertThat(required().keySet()).containsExactlyInAnyOrderElementsOf(expected);
     }
 

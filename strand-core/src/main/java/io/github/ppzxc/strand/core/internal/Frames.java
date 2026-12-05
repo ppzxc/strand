@@ -9,11 +9,6 @@ import org.jspecify.annotations.NullMarked;
 final class Frames extends FrameRead.FrameWrite {
 
     @SuppressWarnings("PMD.LongVariable")
-    @PolicyException(
-            rule = "PMD.LongVariable",
-            reason = "Keep the AUTH parameter name aligned with the specification field.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     static final int AUTH_PARAM_CREDENTIAL_LIFETIME = 0x0001;
 
     static final int LENGTH_FIELD_SIZE = 4;

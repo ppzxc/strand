@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.api.ObservationBudget;
-import io.github.ppzxc.strand.api.PolicyException;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
@@ -28,11 +27,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@PolicyException(
-        rule = "PMD.LoosePackageCoupling",
-        reason = "NIO facade code intentionally depends on its private internal implementation package.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 final class OwnerShutdown {
 
@@ -105,12 +99,6 @@ final class OwnerShutdown {
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
-    @PolicyException(
-            rule = "FutureReturnValueIgnored",
-            reason =
-                    "The dependent stage only signals shutdown progress; the original listener stage remains owned by Listener.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     boolean register(final Listener listener) {
         boolean registered = false;
         lock.lock();
@@ -271,11 +259,6 @@ final class OwnerShutdown {
         @SuppressFBWarnings(
                 value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
                 justification = "The injected clock and change version decide expiry after each condition wakeup.")
-        @PolicyException(
-                rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-                reason = "System-clock wait remainder must not replace expiry checks against the injected clock.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private boolean await(final long observedChange, final boolean hasDeadline, final long wakeAt) {
             boolean waitInterrupted = false;
             while (changeVersion == observedChange) {
@@ -333,11 +316,6 @@ final class OwnerShutdown {
         }
 
         @SuppressWarnings("PMD.UseConcurrentHashMap")
-        @PolicyException(
-                rule = "PMD.UseConcurrentHashMap",
-                reason = "This map is local to one call and never shared across threads.",
-                approvedBy = "ppzxc (#512)",
-                reviewBy = "2027-02-23")
         private Map<Resource, Long> remaining() {
             final Map<Resource, Long> counts = new EnumMap<>(Resource.class);
             put(counts, Resource.TRANSPORTS, connections.size());

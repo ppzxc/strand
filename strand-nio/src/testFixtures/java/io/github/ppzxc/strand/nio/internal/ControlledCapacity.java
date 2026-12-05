@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.nio.internal;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.api.PolicyException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -15,11 +14,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@PolicyException(
-        rule = "PMD.PublicMemberInNonPublicType",
-        reason = "Controlled passage test controls stay public on the passage through this package-private base.",
-        approvedBy = "ppzxc (#512)",
-        reviewBy = "2027-02-23")
 @NullMarked
 class ControlledCapacity {
     static final int PREFACE_BYTES = 8;
@@ -109,11 +103,6 @@ class ControlledCapacity {
     }
 
     @SuppressWarnings("EI_EXPOSE_REP2")
-    @PolicyException(
-            rule = "EI_EXPOSE_REP2",
-            reason = "This wrapper retains and delegates to the exact active Passage supplied by the test harness.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     ControlledCapacity(final Passage delegate) {
         this.delegate = delegate;
     }
@@ -233,12 +222,6 @@ class ControlledCapacity {
             value = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
             justification =
                     "The wait return is a polling hint; this loop rechecks its state predicate and monotonic deadline.")
-    @PolicyException(
-            rule = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE",
-            reason =
-                    "The wait return is a polling hint; this loop rechecks its state predicate and monotonic deadline.",
-            approvedBy = "ppzxc (#512)",
-            reviewBy = "2027-02-23")
     public void holdWakeups() throws InterruptedException {
         final long enteredBefore;
         lock.lock();
