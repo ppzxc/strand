@@ -12,16 +12,19 @@ fi
 repository="$root/build/publication-verification/repository"
 mkdir -p "$root/build/publication-verification"
 workspace="$(mktemp -d "$root/build/publication-verification/run.XXXXXXXX")"
-for metadata in module pom; do
-  consumer="$workspace/$metadata"
-  mkdir -p "$consumer"
-  cp -R "$root/verification/publication/." "$consumer/"
-  "$root/gradlew" -p "$consumer" --no-configuration-cache --refresh-dependencies --write-locks \
-    -I "$root/.github/scripts/osv-locks.init.gradle" \
-    "-PstrandVersion=$version" "-PnettyVersion=$netty_version" \
-    "-PpublicationMetadata=$metadata" "-PpublicationRepository=$repository" \
-    run runModular resolveAllForOsv --console=plain
-  lock_dir="$root/build/publication-verification/consumers/$metadata"
-  mkdir -p "$lock_dir"
-  cp "$consumer/gradle.lockfile" "$lock_dir/gradle.lockfile"
+for transport in nio netty; do
+  for metadata in module pom; do
+    consumer="$workspace/$transport-$metadata"
+    mkdir -p "$consumer"
+    cp -R "$root/verification/publication/." "$consumer/"
+    "$root/gradlew" -p "$consumer" --no-configuration-cache --refresh-dependencies --write-locks \
+      -I "$root/.github/scripts/osv-locks.init.gradle" \
+      "-PstrandVersion=$version" "-PnettyVersion=$netty_version" \
+      "-PpublicationTransport=$transport" "-PpublicationMetadata=$metadata" \
+      "-PpublicationRepository=$repository" \
+      run runModular resolveAllForOsv --console=plain
+    lock_dir="$root/build/publication-verification/consumers/$transport-$metadata"
+    mkdir -p "$lock_dir"
+    cp "$consumer/gradle.lockfile" "$lock_dir/gradle.lockfile"
+  done
 done
