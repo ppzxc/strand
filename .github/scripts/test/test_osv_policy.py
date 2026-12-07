@@ -30,8 +30,10 @@ class OsvPolicyTest(unittest.TestCase):
             "strand-load/gradle.lockfile",
             "build-logic/gradle.lockfile",
             "gradle/verification-metadata.xml",
-            "publication-verification/consumers/module/gradle.lockfile",
-            "publication-verification/consumers/pom/gradle.lockfile",
+            "publication-verification/consumers/nio-module/gradle.lockfile",
+            "publication-verification/consumers/nio-pom/gradle.lockfile",
+            "publication-verification/consumers/netty-module/gradle.lockfile",
+            "publication-verification/consumers/netty-pom/gradle.lockfile",
         ]
         results = [{"source": {"path": path}, "packages": [{"package": {"name": "sample", "version": "1"}, "vulnerabilities": vulnerabilities}]} for path in paths]
         report = {"results": results}
