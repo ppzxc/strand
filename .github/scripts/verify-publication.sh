@@ -17,7 +17,11 @@ for transport in nio netty; do
     consumer="$workspace/$transport-$metadata"
     mkdir -p "$consumer"
     cp -R "$root/verification/publication/." "$consumer/"
-    "$root/gradlew" -p "$consumer" --no-configuration-cache --refresh-dependencies --write-locks \
+    lockfile="$root/verification/publication/locks/$transport-$metadata/gradle.lockfile"
+    cp "$lockfile" "$consumer/gradle.lockfile"
+    mkdir -p "$consumer/gradle"
+    cp "$root/gradle/verification-metadata.xml" "$consumer/gradle/verification-metadata.xml"
+    "$root/gradlew" -p "$consumer" --no-configuration-cache --refresh-dependencies \
       -I "$root/.github/scripts/osv-locks.init.gradle" \
       "-PstrandVersion=$version" "-PnettyVersion=$netty_version" \
       "-PpublicationTransport=$transport" "-PpublicationMetadata=$metadata" \

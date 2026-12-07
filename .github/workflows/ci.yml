@@ -95,8 +95,9 @@ jobs:
             **/build/reports/pmd/*.xml
           if-no-files-found: error
       - name: Resolve SCA inputs
-        run: |
-          ./gradlew --no-configuration-cache --write-locks --write-verification-metadata sha256 -I .github/scripts/osv-locks.init.gradle resolveAllForOsv --console=plain
+        run: ./gradlew --no-configuration-cache -I .github/scripts/osv-locks.init.gradle resolveAllForOsv --console=plain
+      - name: Test dependency locks and checksums
+        run: python3 .github/scripts/test/test_dependency_locking.py
       - name: Scan resolved dependencies
         run: |
           python3 .github/scripts/prepare-osv-inputs.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/osv-inputs"

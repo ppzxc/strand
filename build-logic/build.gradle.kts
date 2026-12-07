@@ -8,6 +8,8 @@ plugins {
   alias(libs.plugins.errorprone)
 }
 
+dependencyLocking { lockAllConfigurations() }
+
 apply(from = "../config/spotbugs/spotbugs.gradle")
 
 tasks.processResources {
