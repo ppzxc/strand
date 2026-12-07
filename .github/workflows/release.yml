@@ -62,6 +62,12 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
+      # 같은 작업공간에서 소비자 하네스를 실행하고 Portal 입력 JAR의 체크섬을 기록한다.
+      - name: Verify publication artifacts before upload
+        run: |
+          ./gradlew verifyPublication
+          .github/scripts/verify-release-jars.sh record "$VERSION" "$RUNNER_TEMP/validated-jars.sha256"
+
       # Central Portal에 서명해 업로드한다. USER_MANAGED라 Publish는 사람이 한다.
       # vanniktech 0.37.0은 automaticRelease=false이면 검증을 기다리지 않고 "Skipping deployment validation!"으로 끝낸다.
       # 그래서 업로드 로그에서 deployment id를 얻고 다음 단계가 VALIDATED까지 기다린다.
@@ -78,6 +84,7 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyId }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyPassword }}
         run: |
+          .github/scripts/verify-release-jars.sh check "$VERSION" "$RUNNER_TEMP/validated-jars.sha256"
           ./gradlew publishToMavenCentral --console=plain 2>&1 | tee "$RUNNER_TEMP/upload.log"
           # 대입과 echo를 나눠야 파싱 실패가 즉시 종료(set -e)로 이어진다. 빈 id도 거부한다.
           id="$(.github/scripts/parse-deployment-id.sh < "$RUNNER_TEMP/upload.log")"
