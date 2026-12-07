@@ -150,6 +150,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       # 매트릭스 대상 모듈은 루트 build.gradle.kts의 runtimeMatrixTest가 정한다(examples 제외).
       - run: ./gradlew runtimeMatrixTest -PtestJavaVersion=${{ matrix.java }}
+      - name: Run public connection lifecycle tests on Java 8
+        if: matrix.java == 8
+        run: ./gradlew :strand-integration-test:test -PtestJavaVersion=8 --tests io.github.ppzxc.strand.integration.app.PublicConnectionLifecycleTest
       # 테스트가 실패하면 간헐 실패의 이름과 스택을 확보하도록 결과 XML과 HTML 보고서를 남긴다. 성공 시에는 올리지 않는다.
       - name: Upload test results on failure
         if: failure()
