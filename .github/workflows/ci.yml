@@ -34,14 +34,14 @@ jobs:
           java-version: 25
       # wrapper 검증은 setup-gradle에 내장돼 있다.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Run verification and capture javac output
+      - name: Compile Java source sets for Error Prone
         run: |
           set -o pipefail
           mkdir -p build/reports/errorprone
-          ./gradlew check --console=plain --no-parallel --rerun-tasks --no-build-cache 2>&1 | tee build/reports/errorprone/check.log
+          ./gradlew :build-logic:compileJava :build-logic:compileTestJava compileJava compileTestJava compileTestFixturesJava compileJmhJava --console=plain --no-parallel --rerun-tasks --no-build-cache 2>&1 | tee build/reports/errorprone/compile.log
       - name: Collect Error Prone compiler logs by source set
-        if: always() && hashFiles('build/reports/errorprone/check.log') != ''
-        run: python3 .github/scripts/collect-error-prone-logs.py build/reports/errorprone/check.log build/reports/errorprone
+        if: always() && hashFiles('build/reports/errorprone/compile.log') != ''
+        run: python3 .github/scripts/collect-error-prone-logs.py build/reports/errorprone/compile.log build/reports/errorprone
       - name: Upload Gradle Error Prone compiler logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -49,6 +49,8 @@ jobs:
           name: error-prone-gradle
           path: build/reports/errorprone/
           if-no-files-found: ignore
+      - name: Run verification
+        run: ./gradlew check --console=plain
       # 테스트가 실패하면 간헐 실패의 이름과 스택을 확보하도록 결과 XML과 HTML 보고서를 남긴다. 성공 시에는 올리지 않는다.
       - name: Upload test results on failure
         if: failure()
