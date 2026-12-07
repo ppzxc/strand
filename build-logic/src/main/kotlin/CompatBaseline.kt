@@ -134,7 +134,7 @@ fun Project.compatPatchOnly(): Provider<Boolean> {
   }
 }
 
-/** 기준선을 출력한다. 출력은 "기준선 없음" 또는 "기준선 X.Y.Z" 하나. */
+/** 기준선이 없으면 공개 API 비교를 건너뛰는 이유를 출력한다. */
 @UntrackedTask(because = "git 태그 상태를 출력만 한다")
 abstract class CompatBaselineTask : DefaultTask() {
   @get:Input
@@ -143,6 +143,9 @@ abstract class CompatBaselineTask : DefaultTask() {
 
   @TaskAction
   fun print() {
-    logger.lifecycle(if (baseline.isPresent) "기준선 ${baseline.get()}" else "기준선 없음")
+    logger.lifecycle(
+      if (baseline.isPresent) "기준선 ${baseline.get()}"
+      else "비교 가능한 이전 안정 기준선이 없습니다. 공개 API 비교를 건너뜁니다.",
+    )
   }
 }
