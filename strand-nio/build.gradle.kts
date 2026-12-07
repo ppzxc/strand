@@ -29,12 +29,6 @@ dependencies {
   testFixturesApi(libsCatalog.library("assertj-core"))
 }
 
-// 공개 API(builder, 연결·리스너 타입, 최소 진행 공간 조회)가 이미 있지만, 아직 배포한 적 없어 비교할 기준선 jar가 없다.
-// 첫 배포를 해서 기준선 jar가 생기면 다시 켠다.
-tasks.named("japicmp") {
-  enabled = false
-}
-
 // test fixtures는 test 코드처럼 NullAway 대상이 아니다.
 tasks.named<JavaCompile>("compileTestFixturesJava") {
   options.errorprone.nullaway { disable() }
