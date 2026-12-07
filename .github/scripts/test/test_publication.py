@@ -29,20 +29,29 @@ class PublicationVerificationTest(unittest.TestCase):
         self.version = property_value("version")
         self.netty_version = property_value("nettyVersion")
 
-    def run_consumer(self, repository, transport, mode, task="run", *extra):
-        consumer = self.consumers.get(transport)
+    def run_consumer(self, repository, transport, mode, task="run", *extra, write_locks=False):
+        key = (transport, mode)
+        consumer = self.consumers.get(key)
         if consumer is None:
-            consumer = self.root / f"consumer-{transport}"
+            consumer = self.root / f"consumer-{transport}-{mode}"
             shutil.copytree(TEMPLATE, consumer)
-            self.consumers[transport] = consumer
+            lockfile = ROOT / f"verification/publication/locks/{transport}-{mode}/gradle.lockfile"
+            shutil.copyfile(lockfile, consumer / "gradle.lockfile")
+            verification = consumer / "gradle/verification-metadata.xml"
+            verification.parent.mkdir()
+            shutil.copyfile(ROOT / "gradle/verification-metadata.xml", verification)
+            self.consumers[key] = consumer
+        command = [str(ROOT / "gradlew"), "-p", str(consumer), "--no-configuration-cache"]
+        if write_locks:
+            command.append("--write-locks")
+        command.extend([
+            "--refresh-dependencies", f"-PstrandVersion={self.version}",
+            f"-PnettyVersion={self.netty_version}", f"-PpublicationMetadata={mode}",
+            f"-PpublicationTransport={transport}",
+            f"-PpublicationRepository={repository}", task, *extra,
+        ])
         return subprocess.run(
-            [
-                str(ROOT / "gradlew"), "-p", str(consumer), "--no-configuration-cache",
-                "--refresh-dependencies", f"-PstrandVersion={self.version}",
-                f"-PnettyVersion={self.netty_version}", f"-PpublicationMetadata={mode}",
-                f"-PpublicationTransport={transport}",
-                f"-PpublicationRepository={repository}", task, *extra,
-            ],
+            command,
             capture_output=True,
             text=True,
             timeout=180,
@@ -108,7 +117,12 @@ class PublicationVerificationTest(unittest.TestCase):
                         with self.subTest(task=task):
                             broken = self.run_consumer(repository, transport, mode, task)
                             self.assertNotEqual(broken.returncode, 0, broken.stdout)
-                            self.assertIn("io.github.ppzxc.strand.api", broken.stdout + broken.stderr)
+                            failure = broken.stdout + broken.stderr
+                            self.assertTrue(
+                                "io.github.ppzxc.strand.api" in failure
+                                or "Did not resolve 'io.github.ppzxc:strand-api" in failure,
+                                failure,
+                            )
 
                             independent = self.run_consumer(repository, other_transport, mode, task)
                             self.assertEqual(independent.returncode, 0, independent.stdout + independent.stderr)
@@ -119,13 +133,18 @@ class PublicationVerificationTest(unittest.TestCase):
         self.assertIn("Incorrect core version", result.stdout + result.stderr)
 
     def test_unexpected_runtime_dependency_fails(self):
-        consumer = self.root / "consumer-netty"
+        consumer = self.root / "consumer-netty-module"
         shutil.copytree(TEMPLATE, consumer)
-        self.consumers["netty"] = consumer
+        lockfile = ROOT / "verification/publication/locks/netty-module/gradle.lockfile"
+        shutil.copyfile(lockfile, consumer / "gradle.lockfile")
+        verification = consumer / "gradle/verification-metadata.xml"
+        verification.parent.mkdir()
+        shutil.copyfile(ROOT / "gradle/verification-metadata.xml", verification)
+        self.consumers[("netty", "module")] = consumer
         script = consumer / "build.gradle.kts"
         with script.open("a") as output:
             output.write(f'\ndependencies {{ implementation("io.netty:netty-codec-http:{self.netty_version}") }}\n')
-        result = self.run_consumer(REPOSITORY, "netty", "module")
+        result = self.run_consumer(REPOSITORY, "netty", "module", write_locks=True)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("Unexpected resolved modules", result.stdout + result.stderr)
         self.assertIn("io.netty:netty-codec-http", result.stdout + result.stderr)
