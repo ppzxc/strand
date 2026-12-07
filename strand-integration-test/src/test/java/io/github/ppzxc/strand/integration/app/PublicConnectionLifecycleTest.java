@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
@@ -81,15 +80,11 @@ class PublicConnectionLifecycleTest {
         final AppRig rig = closeables.track(kind.open());
         final CountDownLatch received = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
-        final AtomicInteger requests = new AtomicInteger();
         final CompletableFuture<AppTypes.Connection> accepted = new CompletableFuture<>();
         final AppTypes.Server server = rig.server(new AppRig.ServerSetup().handler(inbound -> {
             accepted.complete(inbound.connection());
-            if (requests.getAndIncrement() == 0) {
-                received.countDown();
-                release.await();
-                return;
-            }
+            received.countDown();
+            release.await();
             inbound.respond(Status.OK, inbound.payload());
         }));
         final AppTypes.Client client = rig.client();
