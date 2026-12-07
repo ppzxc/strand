@@ -33,9 +33,9 @@ class ApiCompatTest {
   fun `기준선 태그가 없으면 두 검사를 건너뛰고 성공한다`() {
     val f = fixture("0.0.2")
 
-    val result = f.run("check", "compatBaseline")
+    val result = f.run("check")
 
-    assertThat(result.output).contains("기준선 없음")
+    assertThat(result.output).contains("비교 가능한 이전 안정 기준선이 없습니다. 공개 API 비교를 건너뜁니다.")
     assertThat(result.task(":japicmp")!!.outcome).isEqualTo(TaskOutcome.SKIPPED)
   }
 
@@ -46,7 +46,7 @@ class ApiCompatTest {
 
     val result = f.run("check", "compatBaseline")
 
-    assertThat(result.output).contains("기준선 없음")
+    assertThat(result.output).contains("비교 가능한 이전 안정 기준선이 없습니다. 공개 API 비교를 건너뜁니다.")
     assertThat(result.task(":japicmp")!!.outcome).isEqualTo(TaskOutcome.SKIPPED)
   }
 
@@ -150,6 +150,56 @@ class ApiCompatTest {
   }
 
   @Test
+  fun `NIO와 Netty 배포 모듈 모두 호환성 기준선을 비교한다`() {
+    val f = BuildFixture(dir, "strand.api-compat-conventions")
+    val source = """
+      package p;
+      public class Api { public void keep() {} }
+    """.trimIndent()
+    val catalog = File("../gradle/libs.versions.toml").absoluteFile.invariantSeparatorsPath
+    f.writeAtRepoRoot(
+      "settings.gradle.kts",
+      """
+      rootProject.name = "proj"
+      dependencyResolutionManagement { versionCatalogs { create("libs") { from(files("$catalog")) } } }
+      include("strand-nio", "strand-netty")
+      """.trimIndent() + "\n",
+    )
+    f.writeAtRepoRoot(
+      "build.gradle.kts",
+      """
+      plugins { id("strand.api-compat-conventions") }
+      allprojects {
+        group = "g"
+        version = "0.0.2"
+        repositories { mavenCentral() }
+      }
+      subprojects {
+        apply(plugin = "strand.api-compat-conventions")
+        extensions.getByType(org.gradle.api.plugins.BasePluginExtension::class.java).archivesName.set("lib")
+      }
+      """.trimIndent() + "\n",
+    )
+    for (module in listOf("strand-nio", "strand-netty")) {
+      File(f.dir, "$module/src/main/java/p/Api.java").apply {
+        parentFile.mkdirs()
+        writeText(source)
+      }
+    }
+    f.commitAndTag("0.0.1")
+    f.publishBaselineJar("0.0.1", mapOf("p/Api.java" to source))
+
+    val result = f.run(
+      ":strand-nio:japicmp",
+      ":strand-netty:japicmp",
+      "-Pstrand.compat.baselineRepository=${f.repo.toURI()}",
+    )
+
+    assertThat(result.task(":strand-nio:japicmp")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":strand-netty:japicmp")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+  }
+
+  @Test
   fun `숫자로 비교한다 0_0_10이 0_0_9보다 크다`() {
     val f = fixture("0.0.11")
     f.commitAndTag("0.0.9")
@@ -192,7 +242,8 @@ class ApiCompatTest {
     val f = BuildFixture(dir, "strand.api-compat-conventions", gitRepository = false)
     f.buildScript("0.0.2")
 
-    assertThat(f.run("compatBaseline").output).contains("기준선 없음")
+    assertThat(f.run("compatBaseline").output)
+      .contains("비교 가능한 이전 안정 기준선이 없습니다. 공개 API 비교를 건너뜁니다.")
   }
 
   @Test
@@ -201,7 +252,8 @@ class ApiCompatTest {
     f.commitAndTag("0.0.1")
     f.buildScript("0.0.2", "strandCompat { gitExecutable = \"${File(dir, "no-such-git").path}\" }")
 
-    assertThat(f.run("compatBaseline").output).contains("기준선 없음")
+    assertThat(f.run("compatBaseline").output)
+      .contains("비교 가능한 이전 안정 기준선이 없습니다. 공개 API 비교를 건너뜁니다.")
   }
 
   @Test
