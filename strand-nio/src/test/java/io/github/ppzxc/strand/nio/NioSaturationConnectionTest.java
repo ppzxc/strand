@@ -22,13 +22,12 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.UnnecessaryModifier")
 class NioSaturationConnectionTest extends NioSaturationFixture {
     @Test
     void thePerConnectionRequestCountIsEnforcedAndCountedWhileTheOwnerHasRoomToSpare()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = new AppFixture.Builder()
+        try (AppFixture fixture = new AppFixture.Builder()
                 .connection(settings -> settings.limit(2))
                 .plain()) {
             final NioStrandServer server =
@@ -64,7 +63,7 @@ class NioSaturationConnectionTest extends NioSaturationFixture {
     void thePerConnectionBytesAreEnforcedAndTheCountReservationTakenFirstIsReturned()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = new AppFixture.Builder()
+        try (AppFixture fixture = new AppFixture.Builder()
                 .owner(settings -> {
                     settings.inboundBytes(80);
                     settings.outgoingBytes(80);
@@ -105,7 +104,7 @@ class NioSaturationConnectionTest extends NioSaturationFixture {
                 .owner(settings -> settings.connectionCount(2))
                 .connection(settings -> settings.limit(4));
         spec.owner(settings -> settings.limit(1));
-        try (final AppFixture fixture = spec.plain()) {
+        try (AppFixture fixture = spec.plain()) {
             final NioStrandServer server =
                     acceptingServer(fixture).handler(r -> {}).build();
             final Listener listener = listen(server);
@@ -138,10 +137,10 @@ class NioSaturationConnectionTest extends NioSaturationFixture {
     void aPerConnectionHandlerSlotShortageRefusesTheRequestAndReturnsTheCountAndBytesTakenFirst()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .connection(settings -> settings.handlerTasks(1))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch hold = new CountDownLatch(1);
                 final CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
                 final NioStrandServer app = acceptingServer(server)
@@ -182,10 +181,10 @@ class NioSaturationConnectionTest extends NioSaturationFixture {
     void refusingManyRequestsForSelfSaturationNeverEndsTheConnectionAndLaterRequestsStillWork()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .owner(settings -> settings.inbound(1, 1 << 20))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch hold = new CountDownLatch(1);
                 final BlockingQueue<IncomingRequest> seen = new LinkedBlockingQueue<>();
                 final NioStrandServer app = acceptingServer(server)

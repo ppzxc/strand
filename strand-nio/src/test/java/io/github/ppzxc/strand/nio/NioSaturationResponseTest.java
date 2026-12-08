@@ -21,16 +21,15 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.UnnecessaryModifier")
 class NioSaturationResponseTest extends NioSaturationFixture {
     @Test
     void aRetryAfterAResourceShortageIsJudgedAsEndedBeforeAnyShortage()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .owner(settings -> settings.responseBytes(4))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
                 final NioStrandServer app =
                         acceptingServer(server).handler(seen::complete).build();
@@ -63,7 +62,7 @@ class NioSaturationResponseTest extends NioSaturationFixture {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
         final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
-        try (final EngineRig rig = EngineRigFactory.server(received::add)) {
+        try (EngineRig rig = EngineRigFactory.server(received::add)) {
             rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
             rig.controls().driver().settle();
             final IncomingRequest request = received.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);

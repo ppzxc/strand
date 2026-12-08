@@ -23,9 +23,9 @@ public final class LoadCli {
     }
 
     /// Runs a load command with injectable input and output streams.
-    @SuppressWarnings({"InitializeInline", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     public static int execute(final List<String> args, final PrintStream out, final PrintStream err) {
-        int status;
+        int status = 1;
         try {
             status = dispatch(args, out, err);
         } catch (RunConfig.Invalid e) {
@@ -33,14 +33,11 @@ public final class LoadCli {
             status = 2;
         } catch (Orchestrator.RunFailed e) {
             err.println("실행 실패: " + e.getMessage());
-            status = 1;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             err.println("실행 실패: " + e);
-            status = 1;
         } catch (IOException | GeneralSecurityException | ExecutionException | TimeoutException | RuntimeException e) {
             err.println("실행 실패: " + e);
-            status = 1;
         }
         return status;
     }

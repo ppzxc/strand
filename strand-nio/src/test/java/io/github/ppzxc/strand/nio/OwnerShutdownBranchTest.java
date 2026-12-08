@@ -131,7 +131,6 @@ class OwnerShutdownBranchTest {
         softly.assertAll();
     }
 
-    @SuppressWarnings("PMD.UnnecessaryModifier")
     @Test
     void aStuckListenerAndAnUnreleasedResultAreCountedAsRemainingUntilTheyResolve()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -147,7 +146,7 @@ class OwnerShutdownBranchTest {
         unreleased.add(handler);
         final OwnerShutdown shutdown = common.newOwnerShutdown(unreleased);
         final CountDownLatch inAccept = new CountDownLatch(1);
-        try (final ServerSocketChannel server = ServerSocketChannel.open()) {
+        try (ServerSocketChannel server = ServerSocketChannel.open()) {
             server.bind(AppFixtureSupport.anyLoopback());
             final Listener listener = listener(server, inAccept);
             softly.assertThat(shutdown.register(listener)).isTrue();
@@ -188,7 +187,6 @@ class OwnerShutdownBranchTest {
         assertThat(shutdown.result().resultNow().kind()).isEqualTo(ShutdownKind.COMPLETED);
     }
 
-    @SuppressWarnings("PMD.UnnecessaryModifier")
     @Test
     void withoutAnUnreleasedRegistryTheRemainingCountOmitsIt()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -199,7 +197,7 @@ class OwnerShutdownBranchTest {
                         Duration.ZERO, Duration.ofMillis(1500), clock, new OwnerBudgets(fixture.resourceLimits))
                 .newOwnerShutdown(null);
         final CountDownLatch inAccept = new CountDownLatch(1);
-        try (final ServerSocketChannel server = ServerSocketChannel.open()) {
+        try (ServerSocketChannel server = ServerSocketChannel.open()) {
             server.bind(AppFixtureSupport.anyLoopback());
             softly.assertThat(shutdown.register(listener(server, inAccept))).isTrue();
             try (SocketChannel client = SocketChannel.open(server.getLocalAddress())) {

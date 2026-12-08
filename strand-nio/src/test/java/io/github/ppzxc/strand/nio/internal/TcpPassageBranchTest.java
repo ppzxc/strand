@@ -12,15 +12,14 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class TcpPassageBranchTest {
     @Test
     void writingAtOrPastTheEndOfAMessageWritesNothing()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final OutboundMessage message = NioTestMessages.largeRequests().get(0);
 
-        try (final TcpLoopback pair = TcpLoopback.open()) {
-            try (final TcpPassage passage = TcpPassage.of(pair.client)) {
+        try (TcpLoopback pair = TcpLoopback.open()) {
+            try (TcpPassage passage = TcpPassage.of(pair.client)) {
                 assertThat(NioTestMessages.write(passage, message, message.length()))
                         .isZero();
             }
@@ -34,8 +33,8 @@ class TcpPassageBranchTest {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
         final OutboundMessage message = messages.get(0);
 
-        try (final TcpLoopback pair = TcpLoopback.open(4096)) {
-            try (final TcpPassage passage = TcpPassage.of(pair.client)) {
+        try (TcpLoopback pair = TcpLoopback.open(4096)) {
+            try (TcpPassage passage = TcpPassage.of(pair.client)) {
 
                 final int first = NioTestMessages.write(passage, message, 0);
                 softly.assertThat(first).isLessThan(message.length());
@@ -53,8 +52,8 @@ class TcpPassageBranchTest {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (final TcpLoopback pair = TcpLoopback.open()) {
-            try (final TcpPassage passage = TcpPassage.of(pair.client)) {
+        try (TcpLoopback pair = TcpLoopback.open()) {
+            try (TcpPassage passage = TcpPassage.of(pair.client)) {
                 softly.assertThat(passage.await(1, false, false).kind()).isEqualTo(Inbound.Kind.NONE);
                 softly.assertThat(passage.await(1, false, true).kind()).isEqualTo(Inbound.Kind.NONE);
                 softly.assertThat(passage.await(1, true, true).kind()).isEqualTo(Inbound.Kind.NONE);

@@ -13,7 +13,6 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.UnnecessaryModifier")
 @NullMarked
 abstract class PassageContractReads extends PassageContractCore {
 
@@ -24,7 +23,7 @@ abstract class PassageContractReads extends PassageContractCore {
     @Test
     void aZeroTimeoutDoesNotWaitAndReturnsNoneWhenNothingIsToRead()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
 
             final Inbound inbound = within(awaitOnAnotherThread(passage, 0));
 
@@ -35,7 +34,7 @@ abstract class PassageContractReads extends PassageContractCore {
     @Test
     void aZeroTimeoutDoesNotWaitEvenWhenWokenBefore()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
             passage.wakeup();
 
             assertThat(within(awaitOnAnotherThread(passage, 0)).kind()).isEqualTo(Inbound.Kind.NONE);
@@ -45,7 +44,7 @@ abstract class PassageContractReads extends PassageContractCore {
     @Test
     void aWakeupBeforeAwaitEndsTheNextAwaitWithoutALimit()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
             passage.wakeup();
 
             assertThat(within(awaitOnAnotherThread(passage, -1)).kind()).isEqualTo(Inbound.Kind.NONE);
@@ -55,7 +54,7 @@ abstract class PassageContractReads extends PassageContractCore {
     @Test
     void anAwaitWithoutALimitEndsWhenWokenWhileWaiting()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1);
             final boolean wasWaiting = !waiting.isDone();
 
@@ -70,7 +69,7 @@ abstract class PassageContractReads extends PassageContractCore {
     void aPositiveTimeoutReturnsNoneOnceItRunsOut()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Assumptions.assumeTrue(timeoutElapsesInRealTime());
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
 
             assertThat(within(awaitOnAnotherThread(passage, 20)).kind()).isEqualTo(Inbound.Kind.NONE);
         }
@@ -79,7 +78,7 @@ abstract class PassageContractReads extends PassageContractCore {
     @Test
     void aZeroTimeoutAwaitReturnsWhatThePeerWrote()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
             final OutboundMessage message = someMessage();
 
             writeAll(peer(), message);
@@ -93,7 +92,7 @@ abstract class PassageContractReads extends PassageContractCore {
     @Test
     void anAwaitWithoutALimitReturnsWhatThePeerWroteWhileItWaits()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
             final OutboundMessage message = someMessage();
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1);
             final boolean wasWaiting = !waiting.isDone();
@@ -117,7 +116,7 @@ abstract class PassageContractReads extends PassageContractCore {
     @Test
     void whatWasReadStaysIntactAfterLaterReads()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
             final OutboundMessage message = someMessage();
             final int length = message.bytes().length;
             writeAll(peer(), message);
@@ -136,7 +135,7 @@ abstract class PassageContractReads extends PassageContractCore {
     @Test
     void thePeerClosingEndsTheReadingSideWithEndOrAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
 
             peer().close();
 

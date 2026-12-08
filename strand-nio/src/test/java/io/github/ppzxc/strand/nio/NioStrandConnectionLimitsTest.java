@@ -26,12 +26,11 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioStrandConnectionLimitsTest extends NioTestFixture {
     @Test
     void theClientRefusesToStartAnAttemptWhenItsOwnConnectionSlotsAreUsed()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = new AppFixture.Builder()
+        try (AppFixture fixture = new AppFixture.Builder()
                 .owner(settings -> settings.connectionCount(1))
                 .plain()) {
             final NioStrandServer server =
@@ -54,7 +53,7 @@ class NioStrandConnectionLimitsTest extends NioTestFixture {
     void aHugeRequestDeadlineBehavesLikeNoDeadlineWithoutOverflow()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final NioStrandServer server = acceptingServer(fixture)
                     .handler(request -> request.respond(Status.OK, bytes("ok")))
                     .build();
@@ -83,7 +82,7 @@ class NioStrandConnectionLimitsTest extends NioTestFixture {
     void anUnresolvedLoopbackNameIsResolvedInsideTheResolveSlot()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final NioStrandServer server =
                     acceptingServer(fixture).handler(request -> {}).build();
             final Listener listener = listen(server);
@@ -106,15 +105,15 @@ class NioStrandConnectionLimitsTest extends NioTestFixture {
     void anAcceptedSocketThatRacesTheListenerCloseIsClosedNotRegistered()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final NioStrandServer server =
                     acceptingServer(fixture).handler(request -> {}).build();
             final Listener listener = listen(server);
-            try (final ServerSocketChannel helper = ServerSocketChannel.open()) {
+            try (ServerSocketChannel helper = ServerSocketChannel.open()) {
                 helper.bind(AppFixtureSupport.anyLoopback());
-                try (final SocketChannel client = SocketChannel.open(helper.getLocalAddress())) {
+                try (SocketChannel client = SocketChannel.open(helper.getLocalAddress())) {
                     softly.assertThat(client.isConnected()).isTrue();
-                    try (final SocketChannel accepted = helper.accept()) {
+                    try (SocketChannel accepted = helper.accept()) {
                         final AtomicInteger registered = new AtomicInteger();
                         listener.close();
 
@@ -132,8 +131,8 @@ class NioStrandConnectionLimitsTest extends NioTestFixture {
     @Test
     void requestsQueuedBehindASlowHandlerAreNotStartedOnceTheConnectionHasEnded()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch firstEntered = new CountDownLatch(1);
                 final CountDownLatch release = new CountDownLatch(1);
                 final AtomicInteger started = new AtomicInteger();

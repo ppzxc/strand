@@ -9,13 +9,13 @@ import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.UnnecessaryModifier"})
+@SuppressWarnings({"PMD.LoosePackageCoupling"})
 @NullMarked
 class PreparationBytesAndIncomingStateTest {
     @Test
     void releasingEverythingTwiceReturnsTheReservationOnlyOnce() {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final OwnerBudgets owner = new OwnerBudgets(fixture.resourceLimits);
             final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
             final PreparationBytes bytes = new PreparationBytes(budgets);
@@ -32,7 +32,7 @@ class PreparationBytesAndIncomingStateTest {
     @Test
     void theCountReturnIsClaimedOnlyOnce() {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final IncomingState state = new IncomingState(
                     1,
                     10,
@@ -47,7 +47,7 @@ class PreparationBytesAndIncomingStateTest {
     @Test
     void theBytesReturnWaitsForBothTheRequestEndAndTheHandlerAndIsClaimedOnlyOnce() {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final IncomingState state = new IncomingState(
                     1,
                     10,
@@ -66,7 +66,7 @@ class PreparationBytesAndIncomingStateTest {
     @Test
     void theBytesReturnWaitsForTheHandlerEvenAfterTheRequestEnded() {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final IncomingState state = new IncomingState(
                     1,
                     10,

@@ -23,12 +23,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioStrandPreparationFailureTest extends NioTestFixture {
     @Test
     void listenFailureIsAnAsynchronousFailureOfTheStage()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final NioStrandServer first = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(r -> {})
@@ -51,7 +50,7 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
     @Test
     void listenSucceedsAtBindingWithoutAnyConnectionAndReportsTheBoundAddress()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(r -> {})
@@ -68,7 +67,7 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
     @Test
     void rejectedCredentialsFailBothSidesAtTheAuthenticationStageWithoutLeakingTheSecret()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(credentials -> AuthenticationResult.rejected())
@@ -107,7 +106,7 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
     @Test
     void aVerifierThatThrowsIsAPreparationFailureWithThatCause()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
             final IllegalStateException boom = new IllegalStateException("인증 저장소 오류");
             final NioStrandServer server = fixture.serverBuilder()
@@ -135,7 +134,7 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
     @Test
     void anUnavailableAuthenticationServiceFailsThePreparation()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(credentials -> AuthenticationResult.unavailable())
@@ -161,7 +160,7 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
     @Test
     void aFactoryFailureIsReportedAtTheFactoryStage()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
             final Exception boom = new IOException("상태 생성 실패");
             final NioStrandServer server = fixture.serverBuilder()
@@ -190,7 +189,7 @@ class NioStrandPreparationFailureTest extends NioTestFixture {
     @Test
     void aFactoryResultThatCouldNotBeActivatedIsDisposedAndNeverHandlesRequests()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final CountDownLatch factoryEntered = new CountDownLatch(1);
             final CountDownLatch releaseFactory = new CountDownLatch(1);
             final AtomicBoolean disposed = new AtomicBoolean();

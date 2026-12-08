@@ -4,6 +4,7 @@
 setup() {
   workflow="$BATS_TEST_DIRNAME/../../workflows/release.yml"
   collect="$BATS_TEST_DIRNAME/../collect-release-assets.sh"
+  verify_jars="$BATS_TEST_DIRNAME/../verify-release-jars.sh"
 }
 
 # 스크립트는 자기 위치 기준으로 저장소 루트를 찾으므로, 임시 저장소 모양에 복사해 돌린다.
@@ -15,6 +16,21 @@ make_repo() {
     mkdir -p "$repo/$m/build/libs" "$repo/$m/build/reports/cyclonedx"
     for s in "" -sources -javadoc; do : > "$repo/$m/build/libs/$m-9.9.9$s.jar"; done
     echo "sbom of $m" > "$repo/$m/build/reports/cyclonedx/bom.json"
+  done
+}
+
+make_publication_repo() {
+  repo="$BATS_TEST_TMPDIR/publication-repo"
+  mkdir -p "$repo/.github/scripts"
+  cp "$verify_jars" "$repo/.github/scripts/"
+  for m in strand-core strand-api strand-nio strand-netty; do
+    version_dir="$repo/build/publication-verification/repository/io/github/ppzxc/$m/9.9.9"
+    mkdir -p "$version_dir" "$repo/$m/build/libs"
+    for suffix in "" -sources -javadoc; do
+      jar="$m-9.9.9$suffix.jar"
+      printf '%s\n' "$m $suffix" > "$repo/$m/build/libs/$jar"
+      cp "$repo/$m/build/libs/$jar" "$version_dir/$jar"
+    done
   done
 }
 
@@ -121,4 +137,83 @@ PY
   run check_workflow
   [ "$status" -ne 0 ]
   [[ "$output" == *"strand-xyz"* ]]
+}
+
+@test "검증 저장소와 Portal 대상 JAR이 같으면 체크섬 기록 후 통과한다" {
+  make_publication_repo
+  run "$repo/.github/scripts/verify-release-jars.sh" record 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -eq 0 ]
+  run "$repo/.github/scripts/verify-release-jars.sh" check 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$repo/validated-jars.sha256")" -eq 24 ]
+}
+
+@test "검증된 JAR과 Portal 대상 JAR이 다르면 체크섬 기록에 실패한다" {
+  make_publication_repo
+  echo changed > "$repo/strand-netty/build/libs/strand-netty-9.9.9.jar"
+  run "$repo/.github/scripts/verify-release-jars.sh" record 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"strand-netty-9.9.9.jar"* ]]
+}
+
+@test "체크섬 기록 뒤 Portal 대상 JAR이 바뀌면 업로드 전 검사가 실패한다" {
+  make_publication_repo
+  run "$repo/.github/scripts/verify-release-jars.sh" record 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -eq 0 ]
+  echo changed > "$repo/strand-netty/build/libs/strand-netty-9.9.9.jar"
+  run "$repo/.github/scripts/verify-release-jars.sh" check 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"strand-netty-9.9.9.jar"* ]]
+}
+
+@test "체크섬 기록 뒤 검증 저장소 JAR이 바뀌면 업로드 전 검사가 실패한다" {
+  make_publication_repo
+  run "$repo/.github/scripts/verify-release-jars.sh" record 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -eq 0 ]
+  echo changed > "$repo/build/publication-verification/repository/io/github/ppzxc/strand-netty/9.9.9/strand-netty-9.9.9.jar"
+  run "$repo/.github/scripts/verify-release-jars.sh" check 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"strand-netty-9.9.9.jar"* ]]
+}
+
+@test "체크섬 기록 뒤 Portal 대상 JAR이 없어지면 업로드 전 검사가 실패한다" {
+  make_publication_repo
+  run "$repo/.github/scripts/verify-release-jars.sh" record 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -eq 0 ]
+  rm "$repo/strand-api/build/libs/strand-api-9.9.9-javadoc.jar"
+  run "$repo/.github/scripts/verify-release-jars.sh" check 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"strand-api-9.9.9-javadoc.jar"* ]]
+}
+
+@test "검증 JAR 누락과 잘못된 버전은 실패한다" {
+  make_publication_repo
+  rm "$repo/strand-api/build/libs/strand-api-9.9.9-sources.jar"
+  run "$repo/.github/scripts/verify-release-jars.sh" record 9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"strand-api-9.9.9-sources.jar"* ]]
+  run "$repo/.github/scripts/verify-release-jars.sh" record ../9.9.9 "$repo/validated-jars.sha256"
+  [ "$status" -ne 0 ]
+}
+
+@test "릴리스가 소비자 검증 후 해시를 저장하고 Portal 업로드 바로 전에 재검사한다" {
+  require_yaml
+  python3 - "$workflow" <<'PY'
+import sys, yaml
+steps = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))["jobs"]["release"]["steps"]
+names = [step.get("name") for step in steps]
+verify_index = names.index("Verify publication artifacts before upload")
+upload_index = names.index("Upload to Central Portal")
+wait_index = names.index("Wait for VALIDATED")
+verify = steps[verify_index]
+upload = steps[upload_index]
+assert verify_index < upload_index
+assert upload_index < wait_index
+assert "./gradlew verifyPublication" in verify["run"]
+assert "verify-release-jars.sh record" in verify["run"]
+assert "verify-release-jars.sh check" in upload["run"]
+assert upload["run"].index("verify-release-jars.sh check") < upload["run"].index("publishToMavenCentral")
+assert "wait-portal-validated.sh" in steps[wait_index]["run"]
+assert "env" not in verify or not any("secrets." in str(value) for value in verify["env"].values())
+PY
 }

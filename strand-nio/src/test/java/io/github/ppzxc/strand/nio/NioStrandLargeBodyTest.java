@@ -24,7 +24,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioStrandLargeBodyTest {
     private final List<Runnable> closeables = new ArrayList<>();
 
@@ -55,7 +54,7 @@ class NioStrandLargeBodyTest {
                 })
                 .frame(settings -> settings.maxSize(1_048_576))
                 .payload(settings -> settings.bodyBytes(8L << 20));
-        try (final AppFixture fixture = createFixture.apply(spec)) {
+        try (AppFixture fixture = createFixture.apply(spec)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(request -> request.respond(Status.OK, request.payload()))

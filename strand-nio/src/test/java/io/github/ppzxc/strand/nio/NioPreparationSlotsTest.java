@@ -18,14 +18,13 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioPreparationSlotsTest extends NioTestFixture {
     @Test
     void anExecutorThatRejectsTheAuthenticationTaskFailsThePreparationAtThatStage()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
                 final NioStrandServer app = acceptingServer(server)
                         .handler(request -> {})
@@ -64,8 +63,8 @@ class NioPreparationSlotsTest extends NioTestFixture {
     void anExecutorThatRejectsTheFactoryTaskFailsThePreparationAtTheFactoryStage()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
                 final NioStrandServer app = server.serverBuilder()
                         .authenticate(c -> {
@@ -99,10 +98,10 @@ class NioPreparationSlotsTest extends NioTestFixture {
     void preparationTaskSlotsBoundBlockedAuthenticationsAndFactories()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .preparation(settings -> settings.tasks(1, 1))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch hold = new CountDownLatch(1);
                 final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
                 final NioStrandServer app = server.serverBuilder()
@@ -142,10 +141,10 @@ class NioPreparationSlotsTest extends NioTestFixture {
     void factoryTaskSlotsBoundBlockedFactories()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .preparation(settings -> settings.tasks(2, 1))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch hold = new CountDownLatch(1);
                 final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
                 final NioStrandServer app = acceptingServer(server)
@@ -180,10 +179,10 @@ class NioPreparationSlotsTest extends NioTestFixture {
     void preparingConnectionSlotsAreCountedSeparatelyFromTotalConnections()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .preparation(settings -> settings.connections(1))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch hold = new CountDownLatch(1);
                 final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
                 final NioStrandServer app = server.serverBuilder()
@@ -227,10 +226,10 @@ class NioPreparationSlotsTest extends NioTestFixture {
     void requiredProgressSpaceIsReservedFromTheOwnerBudgetAndRefusesTheConnectionWhenItIsShort()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .owner(settings -> settings.progressConnections(1))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
                 final NioStrandServer app = acceptingServer(server)
                         .handler(request -> {})

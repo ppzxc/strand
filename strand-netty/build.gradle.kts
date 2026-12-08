@@ -27,11 +27,6 @@ dependencies {
   testImplementation("io.netty:netty-codec-http:${nettyVersion.get()}")
 }
 
-// 공개 API를 확정하거나 첫 배포를 해서 기준선 jar가 생기면 다시 켠다(strand-nio와 같다).
-tasks.named("japicmp") {
-  enabled = false
-}
-
 tasks.test {
   systemProperty("strand.nettyVersion", nettyVersion.get())
 }

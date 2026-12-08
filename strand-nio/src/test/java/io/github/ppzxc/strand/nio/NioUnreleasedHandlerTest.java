@@ -21,7 +21,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioUnreleasedHandlerTest {
     private final List<Runnable> closeables = new CopyOnWriteArrayList<>();
 
@@ -180,8 +179,8 @@ class NioUnreleasedHandlerTest {
     void anAcceptedDisposalThatNeverReturnsKeepsTheSlotAndIsNotListedAsUnreleased()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch factoryEntered = new CountDownLatch(1);
                 final CountDownLatch releaseFactory = new CountDownLatch(1);
                 final CountDownLatch disposalEntered = new CountDownLatch(1);

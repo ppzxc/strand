@@ -14,7 +14,6 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class TlsPassageEdgeTest {
     private static final class ScriptedTransport implements Passage {
         final Queue<Inbound> inbox = new ArrayDeque<>();
@@ -68,8 +67,8 @@ class TlsPassageEdgeTest {
     void ciphertextTheTransportCannotTakeStaysPendingAndNoPlaintextIsConsumed()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final ScriptedTransport transport = new ScriptedTransport();
-                final TlsPassage passage = client(transport)) {
+        try (ScriptedTransport transport = new ScriptedTransport();
+                TlsPassage passage = client(transport)) {
             transport.acceptLimit = 0;
             passage.await(0, true, true);
 
@@ -87,8 +86,8 @@ class TlsPassageEdgeTest {
     void aTransportEndWithoutCloseNotifyIsReportedAsEndEveryTime()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final ScriptedTransport transport = new ScriptedTransport();
-                final TlsPassage passage = client(transport)) {
+        try (ScriptedTransport transport = new ScriptedTransport();
+                TlsPassage passage = client(transport)) {
             transport.enqueue(Inbound.end());
 
             softly.assertThat(passage.await(0, true, false).kind()).isEqualTo(Inbound.Kind.END);
@@ -100,8 +99,8 @@ class TlsPassageEdgeTest {
     @Test
     void aCiphertextChunkLargerThanTheReceiveSpaceIsAProtocolFailure()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final ScriptedTransport transport = new ScriptedTransport();
-                final TlsPassage passage = client(transport)) {
+        try (ScriptedTransport transport = new ScriptedTransport();
+                TlsPassage passage = client(transport)) {
             transport.enqueue(Inbound.bytes(
                     new byte[3 * TlsSizes.of(TlsTestSupport.client()).packetBufferSize()]));
 
@@ -114,8 +113,8 @@ class TlsPassageEdgeTest {
     @Test
     void garbageInsteadOfARecordFailsTheHandshake()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final ScriptedTransport transport = new ScriptedTransport();
-                final TlsPassage passage = client(transport)) {
+        try (ScriptedTransport transport = new ScriptedTransport();
+                TlsPassage passage = client(transport)) {
             transport.enqueue(Inbound.bytes(new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}));
 
             assertThatThrownBy(() -> passage.await(0, true, false)).isInstanceOf(SSLException.class);
@@ -127,8 +126,8 @@ class TlsPassageEdgeTest {
     void wakeupShutdownOutputAndCloseReachTheTransport()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final ScriptedTransport transport = new ScriptedTransport();
-                final TlsPassage passage = client(transport)) {
+        try (ScriptedTransport transport = new ScriptedTransport();
+                TlsPassage passage = client(transport)) {
             passage.wakeup();
             passage.shutdownOutput();
             passage.close();
@@ -144,8 +143,8 @@ class TlsPassageEdgeTest {
     void messageWritesAreAdaptedToBytesWrites()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final ScriptedTransport transport = new ScriptedTransport();
-                final TlsPassage passage = client(transport)) {
+        try (ScriptedTransport transport = new ScriptedTransport();
+                TlsPassage passage = client(transport)) {
             softly.assertThat(NioTestMessages.write(
                             passage, NioTestMessages.largeRequests().get(0), 0))
                     .isZero();

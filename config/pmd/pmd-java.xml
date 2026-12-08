@@ -3,7 +3,7 @@
          xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
-  <description>All eight PMD Java rule categories. DoNotUseThreads applies only to J2EE webapps; Strand is a standalone library, so this exception expires 2027-02-23. Approved LawOfDemeter AST-walker exceptions expire 2027-02-23.</description>
+  <description>All eight PMD Java rule categories. DoNotUseThreads applies only to J2EE webapps; Strand is a standalone library, so this exception expires 2027-10-31. Approved LawOfDemeter AST-walker exceptions expire 2027-10-31.</description>
   <rule ref="category/java/bestpractices.xml"/>
   <rule ref="category/java/codestyle.xml">
     <exclude name="CommentDefaultAccessModifier"/>
@@ -31,13 +31,13 @@
     </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/LooseCoupling">
-    <description>Keep the private immutable PMD rule constant; this exact class exception expires 2027-02-23.</description>
+    <description>Keep the private immutable PMD rule constant; this exact class exception expires 2027-10-31.</description>
     <properties>
       <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@SimpleName = 'NullnessImportRule']"/>
     </properties>
   </rule>
   <rule ref="category/java/codestyle.xml/AtLeastOneConstructor">
-    <description>Keep this rule active except for framework-instantiated PMD rules and private implicit-context helpers. Review these exact scopes by 2027-02-23.</description>
+    <description>Keep this rule active except for framework-instantiated PMD rules and private implicit-context helpers. Review these exact scopes by 2027-10-31.</description>
     <properties>
       <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@CanonicalName = ('io.github.ppzxc.strand.quality.AllowedJavaCommentsRule', 'io.github.ppzxc.strand.quality.HandlerFailureFormatRule', 'io.github.ppzxc.strand.quality.HandlerFailureLogRule', 'io.github.ppzxc.strand.quality.HandlerFailureThrowableRule', 'io.github.ppzxc.strand.quality.NullnessImportRule', 'io.github.ppzxc.strand.quality.PublicApiJavadocRule', 'io.github.ppzxc.strand.api.ResultCompletion.ResultView', 'io.github.ppzxc.strand.core.internal.Endpoint.UnitSink', 'io.github.ppzxc.strand.core.internal.Outbox', 'io.github.ppzxc.strand.netty.ConnectionEngine.Handler', 'io.github.ppzxc.strand.netty.ConnectAttemptState')]"/>
     </properties>

@@ -72,6 +72,37 @@ class CiGateTest(unittest.TestCase):
         self.assertIn("check-release-tag.sh", preflight_steps)
         self.assertIn("check-release-secrets.sh", preflight_steps)
 
+    def test_only_compile_tasks_are_forced_for_error_prone_diagnostics(self):
+        ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+        steps = ci["jobs"]["verify"]["steps"]
+        verify_step = next(step for step in steps if step.get("name") == "Run verification and capture javac output")
+        collect_step = next(step for step in steps if step.get("name") == "Collect Error Prone compiler logs by source set")
+        error_prone_upload = next(step for step in steps if step.get("name") == "Upload Gradle Error Prone compiler logs")
+        test_results_upload = next(step for step in steps if step.get("name") == "Upload test results on failure")
+        init_script = ROOT / ".github/scripts/rerun-java-compile.init.gradle"
+
+        self.assertTrue(init_script.is_file())
+        init_text = init_script.read_text()
+        self.assertIn("tasks.withType(JavaCompile)", init_text)
+        self.assertIn("outputs.upToDateWhen { false }", init_text)
+        self.assertIn("outputs.doNotCacheIf(", init_text)
+        self.assertEqual(ci[True]["push"]["branches"], ["main"])
+        for job_name in ("verify", "runtime"):
+            setup_gradle = next(
+                step for step in ci["jobs"][job_name]["steps"] if str(step.get("uses", "")).startswith("gradle/actions/setup-gradle@")
+            )
+            cache_read_only = setup_gradle["with"]["cache-read-only"]
+            self.assertIn("github.event_name == 'pull_request'", cache_read_only)
+            self.assertIn("github.event.pull_request.head.repo.full_name != github.repository", cache_read_only)
+        self.assertIn("./gradlew check -I .github/scripts/rerun-java-compile.init.gradle", verify_step["run"])
+        self.assertIn("--no-parallel", verify_step["run"])
+        self.assertNotIn("--rerun-tasks", verify_step["run"])
+        self.assertNotIn("--no-build-cache", verify_step["run"])
+        self.assertTrue(collect_step["if"].startswith("always()"))
+        self.assertEqual(error_prone_upload["if"], "always()")
+        self.assertEqual(test_results_upload["if"], "failure()")
+        self.assertIn("**/build/test-results/", test_results_upload["with"]["path"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,14 +30,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioShutdownBehaviorTest extends NioShutdownFixture {
     @Test
     void shutdownStopsIntakeClosesListenersAndConnectionsAndCompletesOnlyAfterTheRealCleanup()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Assertions.assertAll(() -> {
-            try (final AppFixture serverFixture = AppFixtureFactory.plain()) {
-                try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture serverFixture = AppFixtureFactory.plain()) {
+                try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                     final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
                     final NioStrandServer server = server(serverFixture, Duration.ofSeconds(5), Duration.ofSeconds(10))
                             .handlerFactory(connection -> {
@@ -79,8 +78,8 @@ class NioShutdownBehaviorTest extends NioShutdownFixture {
     void afterShutdownNoNewListenerOrConnectionIsAccepted()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Assertions.assertAll(() -> {
-            try (final AppFixture serverFixture = AppFixtureFactory.plain()) {
-                try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture serverFixture = AppFixtureFactory.plain()) {
+                try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                     final NioStrandServer server = server(serverFixture, Duration.ofSeconds(1), Duration.ofSeconds(5))
                             .handler(r -> {})
                             .build();
@@ -111,8 +110,8 @@ class NioShutdownBehaviorTest extends NioShutdownFixture {
     void clientShutdownCancelsInFlightAttemptsAndClosesEstablishedConnections()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Assertions.assertAll(() -> {
-            try (final AppFixture serverFixture = AppFixtureFactory.plain()) {
-                try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture serverFixture = AppFixtureFactory.plain()) {
+                try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                     final CountDownLatch authEntered = new CountDownLatch(1);
                     final CompletableFuture<@Nullable Void> releaseAuth = new CompletableFuture<>();
                     final NioStrandServer server = serverFixture
@@ -150,8 +149,8 @@ class NioShutdownBehaviorTest extends NioShutdownFixture {
     void connectionsWithPendingWorkAreAbortedWhenTheGraceExpires()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Assertions.assertAll(() -> {
-            try (final AppFixture serverFixture = AppFixtureFactory.plain()) {
-                try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture serverFixture = AppFixtureFactory.plain()) {
+                try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                     final CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
                     final NioStrandServer server = server(serverFixture, Duration.ofMillis(300), Duration.ofSeconds(30))
                             .handlerFactory(c -> {
@@ -186,8 +185,8 @@ class NioShutdownBehaviorTest extends NioShutdownFixture {
     void repeatedShutdownReturnsTheSameOutcomeAndNeverExtendsTheDeadline()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Assertions.assertAll(() -> {
-            try (final AppFixture serverFixture = AppFixtureFactory.plain()) {
-                try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture serverFixture = AppFixtureFactory.plain()) {
+                try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                     final SkewClock clock = new SkewClock();
                     final CountDownLatch handling = new CountDownLatch(1);
                     final CompletableFuture<@Nullable Void> releaseHandler = new CompletableFuture<>();
@@ -230,8 +229,8 @@ class NioShutdownBehaviorTest extends NioShutdownFixture {
     void aMissedDeadlineIsKeptWithTheRemainingResourcesAndNeverTurnsIntoSuccess()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Assertions.assertAll(() -> {
-            try (final AppFixture serverFixture = AppFixtureFactory.plain()) {
-                try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture serverFixture = AppFixtureFactory.plain()) {
+                try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                     final CountDownLatch handling = new CountDownLatch(1);
                     final CompletableFuture<@Nullable Void> releaseHandler = new CompletableFuture<>();
                     final NioStrandServer server = server(serverFixture, Duration.ofMillis(100), Duration.ofMillis(500))

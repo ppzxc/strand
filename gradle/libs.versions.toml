@@ -14,7 +14,6 @@ spotless = "8.11.0"
 spotbugs = "4.10.5"
 spotbugs-plugin = "6.5.15"
 japicmp = "0.27.0"
-japicmp-plugin = "0.4.6"
 vanniktech-maven-publish = "0.37.0"
 cyclonedx-plugin = "3.6.0"
 jmh-plugin = "0.7.4"
@@ -46,7 +45,6 @@ errorprone = { id = "net.ltgt.errorprone", version.ref = "errorprone-plugin" }
 nullaway = { id = "net.ltgt.nullaway", version.ref = "nullaway-plugin" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 spotbugs = { id = "com.github.spotbugs", version.ref = "spotbugs-plugin" }
-japicmp = { id = "me.champeau.gradle.japicmp", version.ref = "japicmp-plugin" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech-maven-publish" }
 cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx-plugin" }
 jmh = { id = "me.champeau.jmh", version.ref = "jmh-plugin" }

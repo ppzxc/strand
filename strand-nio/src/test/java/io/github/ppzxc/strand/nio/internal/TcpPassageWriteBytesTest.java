@@ -12,15 +12,14 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class TcpPassageWriteBytesTest {
     @Test
     void reportsTheBytesActuallyWrittenFromTheGivenSlice()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (final TcpLoopback pair = TcpLoopback.open()) {
-            try (final TcpPassage passage = TcpPassage.of(pair.client)) {
+        try (TcpLoopback pair = TcpLoopback.open()) {
+            try (TcpPassage passage = TcpPassage.of(pair.client)) {
                 final byte[] data = {0, 1, 2, 3, 4, 5, 6, 7};
 
                 final int written = passage.writeBytes(data, 2, 4);
@@ -40,8 +39,8 @@ class TcpPassageWriteBytesTest {
     @Test
     void zeroLengthWritesNothing() throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-        try (final TcpLoopback pair = TcpLoopback.open()) {
-            try (final TcpPassage passage = TcpPassage.of(pair.client)) {
+        try (TcpLoopback pair = TcpLoopback.open()) {
+            try (TcpPassage passage = TcpPassage.of(pair.client)) {
                 assertThat(passage.writeBytes(new byte[4], 4, 0)).isZero();
             }
         }
@@ -52,8 +51,8 @@ class TcpPassageWriteBytesTest {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (final TcpLoopback pair = TcpLoopback.open(4096)) {
-            try (final TcpPassage passage = TcpPassage.of(pair.client)) {
+        try (TcpLoopback pair = TcpLoopback.open(4096)) {
+            try (TcpPassage passage = TcpPassage.of(pair.client)) {
                 final byte[] big = new byte[8 * 1024 * 1024];
                 int total = 0;
                 boolean sawPartial = false;
@@ -75,8 +74,8 @@ class TcpPassageWriteBytesTest {
     @Test
     void failsOnAClosedPassage() throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-        try (final TcpLoopback pair = TcpLoopback.open()) {
-            try (final TcpPassage passage = TcpPassage.of(pair.client)) {
+        try (TcpLoopback pair = TcpLoopback.open()) {
+            try (TcpPassage passage = TcpPassage.of(pair.client)) {
                 passage.close();
                 pair.peer().close();
 

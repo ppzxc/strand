@@ -22,14 +22,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioRequestControlTest extends NioUsageFixture {
     @ParameterizedTest
     @MethodSource("transports")
     void requestDeadlineStartsAtTheCallAndZeroExpiresImmediately(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))
                     .handler(request -> {})
@@ -60,7 +59,7 @@ class NioRequestControlTest extends NioUsageFixture {
     void cancelYieldsTheRetainedCancelledResultNotTheCancelCall(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))
                     .handler(request -> {})
@@ -88,7 +87,7 @@ class NioRequestControlTest extends NioUsageFixture {
     void outgoingRequestLimitRejectsLocallyAndReturnsTheReservations(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))
                     .handler(request -> {})
@@ -133,7 +132,7 @@ class NioRequestControlTest extends NioUsageFixture {
     @MethodSource("transports")
     void clientWithoutAHandlerAnswersUnimplemented(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))

@@ -6,6 +6,10 @@ plugins {
   id("strand.java-comments")
 }
 
+allprojects {
+  dependencyLocking { lockAllConfigurations() }
+}
+
 val verifyPmdReports = tasks.register("verifyPmdReports") {
   group = "verification"
   dependsOn(gradle.includedBuild("build-logic").task(":verifyPmdReports"))
