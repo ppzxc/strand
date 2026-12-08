@@ -29,7 +29,7 @@ class PublicationVerificationTest(unittest.TestCase):
         self.version = property_value("version")
         self.netty_version = property_value("nettyVersion")
 
-    def run_consumer(self, repository, transport, mode, task="run", *extra, write_locks=False):
+    def prepare_consumer(self, transport, mode):
         key = (transport, mode)
         consumer = self.consumers.get(key)
         if consumer is None:
@@ -41,6 +41,10 @@ class PublicationVerificationTest(unittest.TestCase):
             verification.parent.mkdir()
             shutil.copyfile(ROOT / "gradle/verification-metadata.xml", verification)
             self.consumers[key] = consumer
+        return consumer
+
+    def run_consumer(self, repository, transport, mode, task="run", *extra, write_locks=False):
+        consumer = self.prepare_consumer(transport, mode)
         command = [str(ROOT / "gradlew"), "-p", str(consumer), "--no-configuration-cache"]
         if write_locks:
             command.append("--write-locks")
@@ -133,14 +137,7 @@ class PublicationVerificationTest(unittest.TestCase):
         self.assertIn("Incorrect core version", result.stdout + result.stderr)
 
     def test_unexpected_runtime_dependency_fails(self):
-        consumer = self.root / "consumer-netty-module"
-        shutil.copytree(TEMPLATE, consumer)
-        lockfile = ROOT / "verification/publication/locks/netty-module/gradle.lockfile"
-        shutil.copyfile(lockfile, consumer / "gradle.lockfile")
-        verification = consumer / "gradle/verification-metadata.xml"
-        verification.parent.mkdir()
-        shutil.copyfile(ROOT / "gradle/verification-metadata.xml", verification)
-        self.consumers[("netty", "module")] = consumer
+        consumer = self.prepare_consumer("netty", "module")
         script = consumer / "build.gradle.kts"
         with script.open("a") as output:
             output.write(f'\ndependencies {{ implementation("io.netty:netty-codec-http:{self.netty_version}") }}\n')

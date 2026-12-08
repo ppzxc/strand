@@ -20,14 +20,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioConnectionLifecycleTest extends NioUsageFixture {
     @ParameterizedTest
     @MethodSource("transports")
     void closeThenAbortAndTheRetainedClosedResultReleaseEverythingTheConnectionOwned(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))
@@ -78,7 +77,7 @@ class NioConnectionLifecycleTest extends NioUsageFixture {
     void abortEndsTheConnectionImmediatelyAndThePeerSeesADisconnect(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))

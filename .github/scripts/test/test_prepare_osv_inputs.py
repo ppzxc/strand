@@ -15,6 +15,7 @@ REQUIRED_INPUTS = [
     "strand-benchmark/gradle.lockfile",
     "strand-load/gradle.lockfile",
     "build-logic/gradle.lockfile",
+    "gradle/verification-metadata.xml",
     "build/publication-verification/consumers/nio-module/gradle.lockfile",
     "build/publication-verification/consumers/nio-pom/gradle.lockfile",
     "build/publication-verification/consumers/netty-module/gradle.lockfile",
@@ -50,7 +51,6 @@ class PrepareOsvInputsTest(unittest.TestCase):
             }
             self.assertEqual(staged, {path.removeprefix("build/") for path in REQUIRED_INPUTS})
             self.assertFalse((target / "build/tmp/test/caches/unrelated.pom").exists())
-            self.assertFalse((target / "gradle/verification-metadata.xml").exists())
 
     def test_missing_required_input_fails_before_staging_any_files(self):
         with tempfile.TemporaryDirectory() as directory:

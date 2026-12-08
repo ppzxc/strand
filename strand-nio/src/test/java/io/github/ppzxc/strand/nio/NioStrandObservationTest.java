@@ -20,13 +20,12 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioStrandObservationTest extends NioTestFixture {
     @Test
     void observationsThatCannotBeRegisteredFailWithoutChangingTheRetainedResult()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = new AppFixture.Builder()
+        try (AppFixture fixture = new AppFixture.Builder()
                 .connection(settings -> settings.observations(1))
                 .owner(settings -> settings.observations(64))
                 .plain()) {
@@ -58,7 +57,7 @@ class NioStrandObservationTest extends NioTestFixture {
     void aSlowObserverDelaysOnlyItselfBehindTheConnectionSerialLaneNeverTheResult()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final CountDownLatch handlerEntered = new CountDownLatch(1);
             final CountDownLatch release = new CountDownLatch(1);
             final CompletableFuture<NioStrandConnection> accepted = new CompletableFuture<>();
@@ -98,8 +97,8 @@ class NioStrandObservationTest extends NioTestFixture {
     void whenTheAppExecutorRejectsEverythingAfterConnectResultsAreRetainedAndOnlyObservationsFail()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final NioStrandServer app = acceptingServer(server)
                         .handler(request -> request.respond(Status.OK, new byte[0]))
                         .build();

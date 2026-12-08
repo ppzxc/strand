@@ -23,13 +23,12 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioStrandResponseTest extends NioTestFixture {
     @Test
     void outgoingBytesBeyondTheOwnerLimitFailLocallyAndReturnTheCountReservation()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = new AppFixture.Builder()
+        try (AppFixture fixture = new AppFixture.Builder()
                 .owner(settings -> settings.outgoingBytes(10))
                 .plain()) {
             final NioStrandServer server =
@@ -57,7 +56,7 @@ class NioStrandResponseTest extends NioTestFixture {
     void aRequestLargerThanTheNegotiatedFrameSizeFailsLocallyWithoutSendingAnything()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final NioStrandServer server = acceptingServer(fixture)
                     .maxFrameSize(16_384)
                     .handler(r -> {})
@@ -85,10 +84,10 @@ class NioStrandResponseTest extends NioTestFixture {
     void aResponseWithoutEnoughReservationKeepsNeitherTheBodyNorTheRightToRespond()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .owner(settings -> settings.responseBytes(4))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
                 final NioStrandServer app =
                         acceptingServer(server).handler(seen::complete).build();
@@ -125,8 +124,8 @@ class NioStrandResponseTest extends NioTestFixture {
     void aResponseLargerThanThePeerFrameSizeIsReportedAndDoesNotConsumeTheRightToRespond()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
                 final NioStrandServer app =
                         acceptingServer(server).handler(seen::complete).build();
@@ -154,8 +153,8 @@ class NioStrandResponseTest extends NioTestFixture {
     void respondingToARequestThePeerAlreadyCancelledReportsRequestEnded()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final BlockingQueue<IncomingRequest> seen = new LinkedBlockingQueue<>();
                 final NioStrandServer app =
                         acceptingServer(server).handler(seen::add).build();
@@ -184,7 +183,7 @@ class NioStrandResponseTest extends NioTestFixture {
     void invalidStatusIsRejectedImmediately()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
             final NioStrandServer server =
                     acceptingServer(fixture).handler(seen::complete).build();

@@ -16,16 +16,16 @@ artifacts=()
 for module in "${modules[@]}"; do
   for suffix in "" -sources -javadoc; do
     filename="$module-$version$suffix.jar"
-    portal_artifact="build/publication-verification/repository/io/github/ppzxc/$module/$version/$filename"
+    verified_artifact="build/publication-verification/repository/io/github/ppzxc/$module/$version/$filename"
     upload_artifact="$module/build/libs/$filename"
-    for artifact in "$portal_artifact" "$upload_artifact"; do
+    for artifact in "$verified_artifact" "$upload_artifact"; do
       [[ -f "$root/$artifact" ]] || { echo "release JAR is missing: $artifact" >&2; exit 1; }
     done
-    if [[ "$mode" == record ]] && ! cmp -s "$root/$portal_artifact" "$root/$upload_artifact"; then
+    if [[ "$mode" == record ]] && ! cmp -s "$root/$verified_artifact" "$root/$upload_artifact"; then
       echo "consumer-verified and upload JAR differ: $upload_artifact" >&2
       exit 1
     fi
-    artifacts+=("$portal_artifact" "$upload_artifact")
+    artifacts+=("$verified_artifact" "$upload_artifact")
   done
 done
 

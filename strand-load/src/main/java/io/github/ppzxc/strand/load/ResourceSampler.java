@@ -31,19 +31,16 @@ final class ResourceSampler {
         return Files.isReadable(PROC_STATUS) ? null : "자원 수집(RSS)은 /proc/self/status가 필요하다(Linux). 이 환경에는 없다";
     }
 
-    @SuppressWarnings({"InitializeInline", "PMD.LawOfDemeter"})
+    @SuppressWarnings("PMD.LawOfDemeter")
     static JsonObject sample() throws IOException {
-        final JsonObject sample;
-        final ThreadMXBean threads;
-        long allocated;
-        sample = new JsonObject();
+        final JsonObject sample = new JsonObject();
         sample.addProperty(NANO_TIME, System.nanoTime());
         sample.addProperty(
                 CPU_NANOS, ((OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getProcessCpuTime());
         sample.addProperty(RSS_BYTES, rssBytes());
-        threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        final ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         sample.addProperty(THREADS, threads.getThreadCount());
-        allocated = 0;
+        long allocated = 0;
         for (final long bytes : threads.getThreadAllocatedBytes(threads.getAllThreadIds())) {
             allocated += Math.max(0, bytes);
         }
@@ -66,14 +63,12 @@ final class ResourceSampler {
         sample.addProperty(GC_TIME_MILLIS, gcTime);
     }
 
-    @SuppressWarnings("InitializeInline")
     static JsonObject delta(final JsonObject start, final JsonObject end) {
-        final double wallSeconds;
-        final double cpuSeconds;
-        final JsonObject resources;
-        wallSeconds = (end.get(NANO_TIME).getAsLong() - start.get(NANO_TIME).getAsLong()) / 1e9;
-        cpuSeconds = (end.get(CPU_NANOS).getAsLong() - start.get(CPU_NANOS).getAsLong()) / 1e9;
-        resources = new JsonObject();
+        final double wallSeconds =
+                (end.get(NANO_TIME).getAsLong() - start.get(NANO_TIME).getAsLong()) / 1e9;
+        final double cpuSeconds =
+                (end.get(CPU_NANOS).getAsLong() - start.get(CPU_NANOS).getAsLong()) / 1e9;
+        final JsonObject resources = new JsonObject();
         resources.addProperty("cpuSeconds", cpuSeconds);
         resources.addProperty("cpuCores", wallSeconds > 0 ? cpuSeconds / wallSeconds : 0);
         resources.addProperty(RSS_BYTES, end.get(RSS_BYTES).getAsLong());
@@ -96,12 +91,10 @@ final class ResourceSampler {
         return resources;
     }
 
-    @SuppressWarnings("InitializeInline")
     private static long rssBytes() throws IOException {
         for (final String line : Files.readAllLines(PROC_STATUS, StandardCharsets.UTF_8)) {
             if (line.startsWith("VmRSS:")) {
-                final String digits;
-                digits = line.replaceAll("[^0-9]", "");
+                final String digits = line.replaceAll("[^0-9]", "");
                 return Long.parseLong(digits) * 1024;
             }
         }

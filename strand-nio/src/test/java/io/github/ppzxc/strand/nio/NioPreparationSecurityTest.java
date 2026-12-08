@@ -17,12 +17,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioPreparationSecurityTest extends NioTestFixture {
     @Test
     void tlsHandshakeFailureForAnUntrustedServerIsReportedAtTheSecurityStage()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(true)) {
+        try (AppFixture fixture = fixture(true)) {
             final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -51,7 +50,7 @@ class NioPreparationSecurityTest extends NioTestFixture {
     @Test
     void tlsHostNameVerificationFailureIsReportedAtTheSecurityStage()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(true)) {
+        try (AppFixture fixture = fixture(true)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(r -> {})
@@ -74,8 +73,8 @@ class NioPreparationSecurityTest extends NioTestFixture {
     @Test
     void aPlaintextClientNeverTalksToATlsServerAndFailsWithoutFallingBackToPlaintext()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture tlsFixture = fixture(true)) {
-            try (final AppFixture plainFixture = fixture(false)) {
+        try (AppFixture tlsFixture = fixture(true)) {
+            try (AppFixture plainFixture = fixture(false)) {
                 final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
                 final NioStrandServer server = tlsFixture
                         .serverBuilder()
@@ -104,8 +103,8 @@ class NioPreparationSecurityTest extends NioTestFixture {
     @Test
     void aTlsClientNeverFallsBackToPlaintextAgainstAPlaintextServer()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture tlsFixture = fixture(true)) {
-            try (final AppFixture plainFixture = fixture(false)) {
+        try (AppFixture tlsFixture = fixture(true)) {
+            try (AppFixture plainFixture = fixture(false)) {
                 final NioStrandServer server = plainFixture
                         .serverBuilder()
                         .authenticate(c -> AuthenticationResult.accepted("p"))

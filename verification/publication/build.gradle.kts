@@ -46,10 +46,10 @@ java {
 }
 
 tasks.withType<JavaCompile>().configureEach { options.release.set(11) }
-sourceSets.main { java.setSrcDirs(listOf("src/$transport/java")) }
+sourceSets.main { java.setSrcDirs(listOf("src/shared/java", "src/$transport/java")) }
 
 val modular = sourceSets.create("modular") {
-  java.setSrcDirs(listOf("src/$transport/java", "src/modular/$transport/java"))
+  java.setSrcDirs(listOf("src/shared/java", "src/$transport/java", "src/modular/$transport/java"))
 }
 configurations[modular.implementationConfigurationName].extendsFrom(configurations.implementation.get())
 configurations[modular.compileOnlyConfigurationName].extendsFrom(configurations.compileOnly.get())

@@ -19,14 +19,13 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioStrandReservationTest extends NioTestFixture {
     @Test
     void aFirstRequestSentRightAfterConnectingIsHeldUntilTheHandlerFactoryFinishes()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch factoryStarted = new CountDownLatch(1);
                 final CountDownLatch release = new CountDownLatch(1);
                 final NioStrandServer app = acceptingServer(server)
@@ -58,8 +57,8 @@ class NioStrandReservationTest extends NioTestFixture {
     void aRequestHeldDuringPreparationIsRefusedAsNotProcessedWhenTheFactoryFails()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch release = new CountDownLatch(1);
                 final NioStrandServer app = acceptingServer(server)
                         .handlerFactory(connection -> {
@@ -87,10 +86,10 @@ class NioStrandReservationTest extends NioTestFixture {
     void receivedRequestsBeyondTheOwnerLimitAreRefusedBeforeAnyHandlerStarts()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .owner(settings -> settings.inbound(2, 1 << 20))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final AtomicInteger started = new AtomicInteger();
                 final NioStrandServer app = acceptingServer(server)
                         .handler(request -> started.incrementAndGet())
@@ -121,10 +120,10 @@ class NioStrandReservationTest extends NioTestFixture {
     void receivedBytesBeyondTheOwnerLimitAreRefusedAndTheCountReservationIsReturned()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .owner(settings -> settings.inbound(8, 4))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final NioStrandServer app = acceptingServer(server)
                         .handler(request -> request.respond(Status.OK, new byte[0]))
                         .build();
@@ -152,10 +151,10 @@ class NioStrandReservationTest extends NioTestFixture {
     void handlerTaskSlotsAreReservedBeforeTheHandlerStartsAndReturnedWhenItReturns()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .owner(settings -> settings.handlerTasks(1))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch hold = new CountDownLatch(1);
                 final AtomicInteger started = new AtomicInteger();
                 final NioStrandServer app = acceptingServer(server)
@@ -189,8 +188,8 @@ class NioStrandReservationTest extends NioTestFixture {
     void anExecutorThatRejectsTheHandlerTaskRefusesTheRequestAndReturnsEveryReservation()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final AtomicInteger started = new AtomicInteger();
                 final NioStrandServer app = acceptingServer(server)
                         .handler(request -> started.incrementAndGet())

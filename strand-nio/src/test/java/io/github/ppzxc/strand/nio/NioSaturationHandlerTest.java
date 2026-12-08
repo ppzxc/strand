@@ -24,14 +24,13 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.UnnecessaryModifier")
 class NioSaturationHandlerTest extends NioSaturationFixture {
     @Test
     void aSaturatedCallerRunsExecutorDoesNotRunTheHandlerOnTheTransportThread()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final AtomicInteger handled = new AtomicInteger();
                 final NioStrandServer app = acceptingServer(server)
                         .handler(request -> {
@@ -73,15 +72,15 @@ class NioSaturationHandlerTest extends NioSaturationFixture {
     void aHandlerExceptionAnswersWithAnEmptyInternalResponseKeepsTheConnectionAndIsOnlyLoggedLocally()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final NioStrandServer app = acceptingServer(server)
                         .handler(NioSaturationHandlerTest::answerOrFail)
                         .build();
                 final Listener listener = listen(app);
                 final NioStrandConnection connection = AppFixtureSupport.get(
                         clientFixture.clientBuilder().build().connect(AppFixtureSupport.loopback(listener)));
-                try (final CapturingHandler capture = new CapturingHandler()) {
+                try (CapturingHandler capture = new CapturingHandler()) {
                     LOGGER.addHandler(capture);
                     final RequestResult failed = clientFixture.result(
                             connection.request(Request.of(TYPE, bytes("a"))).result());
@@ -117,7 +116,7 @@ class NioSaturationHandlerTest extends NioSaturationFixture {
     void cancelAndCloseProgressWhileRequestCountAndObservationLimitsAreFullAndTheDefaultCloseNoticeStillFits()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = new AppFixture.Builder()
+        try (AppFixture fixture = new AppFixture.Builder()
                 .connection(settings -> {
                     settings.limit(2);
                     settings.observations(1);
@@ -177,10 +176,10 @@ class NioSaturationHandlerTest extends NioSaturationFixture {
     void abortProgressesWhileTheHandlerSlotsAreHeldByHandlersThatNeverReturn()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = new AppFixture.Builder()
+        try (AppFixture server = new AppFixture.Builder()
                 .connection(settings -> settings.handlerTasks(1))
                 .plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch hold = new CountDownLatch(1);
                 final CountDownLatch started = new CountDownLatch(1);
                 final NioStrandServer app = acceptingServer(server)
@@ -215,7 +214,7 @@ class NioSaturationHandlerTest extends NioSaturationFixture {
     void anObservationSlotIsKeptUntilAnExecutorThatDoesNotRunItsTasksFinallyRunsThemAndTheResultStaysReadable()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = new AppFixture.Builder()
+        try (AppFixture fixture = new AppFixture.Builder()
                 .connection(settings -> settings.observations(1))
                 .owner(settings -> settings.observations(64))
                 .plain()) {

@@ -29,7 +29,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioListenerCloseTest {
     private final List<Runnable> closeables = new CopyOnWriteArrayList<>();
 
@@ -59,7 +58,7 @@ class NioListenerCloseTest {
     void closedIsNotDoneBeforeCloseAndCompletesAfterTheListeningSocketIsReleased()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final Listener listener =
                     listen(acceptingServer(fixture).handler(r -> {}).build());
             final int port = ((InetSocketAddress) listener.localAddress()).getPort();
@@ -80,7 +79,7 @@ class NioListenerCloseTest {
     @Test
     void closeIsIdempotentAndClosedKeepsTheSameCompletion()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final Listener listener =
                     listen(acceptingServer(fixture).handler(r -> {}).build());
 
@@ -97,8 +96,8 @@ class NioListenerCloseTest {
     void registeredActiveConnectionsSurviveListenerCloseAndClosedDoesNotWaitForThem()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final Listener listener = listen(acceptingServer(server)
                         .handler(request -> request.respond(Status.OK, bytes("still")))
                         .build());
@@ -124,8 +123,8 @@ class NioListenerCloseTest {
     void aConnectionStillPreparingWhenTheListenerClosesIsKept()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final CountDownLatch authStarted = new CountDownLatch(1);
                 final CompletableFuture<@Nullable Void> finishAuth = new CompletableFuture<>();
                 final Listener listener = listen(server.serverBuilder()
@@ -157,8 +156,8 @@ class NioListenerCloseTest {
     @Test
     void aNewConnectionAfterCloseIsNotAccepted()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture server = AppFixtureFactory.plain()) {
-            try (final AppFixture clientFixture = AppFixtureFactory.plain()) {
+        try (AppFixture server = AppFixtureFactory.plain()) {
+            try (AppFixture clientFixture = AppFixtureFactory.plain()) {
                 final Listener listener =
                         listen(acceptingServer(server).handler(r -> {}).build());
                 listener.close();
@@ -176,11 +175,11 @@ class NioListenerCloseTest {
     void closedWaitsForTheRacingAcceptedSocketToBeCleanedUp()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final CountDownLatch inAdmit = new CountDownLatch(1);
             final CountDownLatch finishAdmit = new CountDownLatch(1);
             final AtomicBoolean admitTimedOut = new AtomicBoolean();
-            try (final ServerSocketChannel server = ServerSocketChannel.open()) {
+            try (ServerSocketChannel server = ServerSocketChannel.open()) {
                 server.bind(AppFixtureSupport.anyLoopback());
                 final Listener listener = new Listener(
                         server,
@@ -193,7 +192,7 @@ class NioListenerCloseTest {
                         fixture.executor,
                         TimeUnit.SECONDS.toNanos(5));
                 closeables.add(listener::close);
-                try (final SocketChannel client = SocketChannel.open(server.getLocalAddress())) {
+                try (SocketChannel client = SocketChannel.open(server.getLocalAddress())) {
                     AppFixtureSupport.requireConnected(client);
                     AppFixtureSupport.awaitOrFail(
                             inAdmit, 15, TimeUnit.SECONDS, "listener did not admit the connection");

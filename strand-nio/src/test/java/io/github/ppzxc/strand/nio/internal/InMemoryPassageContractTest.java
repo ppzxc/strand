@@ -77,13 +77,12 @@ class InMemoryPassageContractTest {
         }
     }
 
-    @SuppressWarnings("PMD.UnnecessaryModifier")
     @Test
     void deliveriesHeldBackAreNotReadUntilReleasedTogether() throws IOException {
         final SoftAssertions softly = new SoftAssertions();
         final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
-        try (final InMemoryPassage reader = pair.first().manualTime();
-                final InMemoryPassage writer = pair.second()) {
+        try (InMemoryPassage reader = pair.first().manualTime();
+                InMemoryPassage writer = pair.second()) {
             reader.holdDeliveries();
 
             writer.shutdownOutput();

@@ -19,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class TcpPassageTest extends TcpPassageTestFixture {
 
     @Test
@@ -27,8 +26,8 @@ class TcpPassageTest extends TcpPassageTestFixture {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (final TcpLoopback link = TcpLoopback.open()) {
-            try (final Passage reader = TcpPassage.of(link.client, 3)) {
+        try (TcpLoopback link = TcpLoopback.open()) {
+            try (Passage reader = TcpPassage.of(link.client, 3)) {
                 link.peer().write(ByteBuffer.wrap(new byte[] {1, 2, 3, 4, 5, 6, 7}));
 
                 final List<Integer> sizes = new ArrayList<>();
@@ -53,9 +52,9 @@ class TcpPassageTest extends TcpPassageTestFixture {
         final SoftAssertions softly = new SoftAssertions();
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
 
-        try (final TcpLoopback link = TcpLoopback.open(SMALL_BUFFER)) {
-            try (final Passage writer = TcpPassage.of(link.client);
-                    final Passage reader = TcpPassage.of(link.peer().channel())) {
+        try (TcpLoopback link = TcpLoopback.open(SMALL_BUFFER)) {
+            try (Passage writer = TcpPassage.of(link.client);
+                    Passage reader = TcpPassage.of(link.peer().channel())) {
                 final CompletableFuture<@Nullable Void> writing = inBackground(() -> {
                     for (final OutboundMessage message : messages) {
                         PassageContract.writeFully(writer, message);
@@ -77,9 +76,9 @@ class TcpPassageTest extends TcpPassageTestFixture {
         final SoftAssertions softly = new SoftAssertions();
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
 
-        try (final TcpLoopback link = TcpLoopback.open(SMALL_BUFFER)) {
-            try (final Passage clientPassage = TcpPassage.of(link.client);
-                    final Passage acceptedPassage = TcpPassage.of(link.peer().channel())) {
+        try (TcpLoopback link = TcpLoopback.open(SMALL_BUFFER)) {
+            try (Passage clientPassage = TcpPassage.of(link.client);
+                    Passage acceptedPassage = TcpPassage.of(link.peer().channel())) {
                 final byte[][] receivedBy = new byte[2][];
 
                 final CompletableFuture<@Nullable Void> aDone =
@@ -103,8 +102,8 @@ class TcpPassageTest extends TcpPassageTestFixture {
         final SoftAssertions softly = new SoftAssertions();
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
 
-        try (final TcpLoopback link = TcpLoopback.open(SMALL_BUFFER)) {
-            try (final Passage writer = TcpPassage.of(link.client)) {
+        try (TcpLoopback link = TcpLoopback.open(SMALL_BUFFER)) {
+            try (Passage writer = TcpPassage.of(link.client)) {
                 final CompletableFuture<@Nullable Void> writing = inBackground(() -> {
                     for (final OutboundMessage message : messages) {
                         PassageContract.writeFully(writer, message);
@@ -125,8 +124,8 @@ class TcpPassageTest extends TcpPassageTestFixture {
     void aResetFromThePeerIsAnIoErrorOnRead()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-        try (final TcpLoopback link = TcpLoopback.open()) {
-            try (final Passage reader = TcpPassage.of(link.client)) {
+        try (TcpLoopback link = TcpLoopback.open()) {
+            try (Passage reader = TcpPassage.of(link.client)) {
                 link.peer().reset();
 
                 final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -144,9 +143,9 @@ class TcpPassageTest extends TcpPassageTestFixture {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (final TcpLoopback link = TcpLoopback.open()) {
-            try (final Passage passage = TcpPassage.of(link.client);
-                    final Passage peer = TcpPassage.of(link.peer().channel())) {
+        try (TcpLoopback link = TcpLoopback.open()) {
+            try (Passage passage = TcpPassage.of(link.client);
+                    Passage peer = TcpPassage.of(link.peer().channel())) {
                 passage.shutdownOutput();
 
                 final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -167,7 +166,7 @@ class TcpPassageTest extends TcpPassageTestFixture {
     void aReadBufferSmallerThanOneIsRejected()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-        try (final TcpLoopback link = TcpLoopback.open()) {
+        try (TcpLoopback link = TcpLoopback.open()) {
             assertThatThrownBy(() -> TcpPassage.of(link.client, 0)).isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -177,8 +176,8 @@ class TcpPassageTest extends TcpPassageTestFixture {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (final TcpLoopback link = TcpLoopback.open()) {
-            try (final Passage passage = TcpPassage.of(link.client)) {
+        try (TcpLoopback link = TcpLoopback.open()) {
+            try (Passage passage = TcpPassage.of(link.client)) {
                 link.peer().close();
 
                 final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -201,8 +200,8 @@ class TcpPassageTest extends TcpPassageTestFixture {
         final SoftAssertions softly = new SoftAssertions();
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
 
-        try (final TcpLoopback link = TcpLoopback.open(SMALL_BUFFER)) {
-            try (final Passage writer = TcpPassage.of(link.client)) {
+        try (TcpLoopback link = TcpLoopback.open(SMALL_BUFFER)) {
+            try (Passage writer = TcpPassage.of(link.client)) {
                 link.peer().shutdownOutput();
                 final CompletableFuture<@Nullable Void> writing = inBackground(() -> {
                     for (final OutboundMessage message : messages) {
@@ -233,8 +232,8 @@ class TcpPassageTest extends TcpPassageTestFixture {
     void closingWhileAwaitingEndsTheAwaitWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-        try (final TcpLoopback link = TcpLoopback.open()) {
-            try (final Passage passage = TcpPassage.of(link.client)) {
+        try (TcpLoopback link = TcpLoopback.open()) {
+            try (Passage passage = TcpPassage.of(link.client)) {
                 final CompletableFuture<Inbound> awaiting = new CompletableFuture<>();
                 final Thread thread = startAwait(passage, awaiting);
 

@@ -16,7 +16,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.UnnecessaryModifier", "PMD.LawOfDemeter"})
+@SuppressWarnings({"PMD.LawOfDemeter"})
 @NullMarked
 public abstract class PassageContract extends PassageContractReads {
 
@@ -45,7 +45,7 @@ public abstract class PassageContract extends PassageContractReads {
     void aWriteTakesOnlyWhatItCanTakeNowAndTellsHowMuchWithoutBlocking()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
-        try (final Passage passage = createBlockable()) {
+        try (Passage passage = createBlockable()) {
             final CompletableFuture<Integer> writing =
                     PassageContractSupport.start(() -> writeUntilBlocked(passage, messages));
 
@@ -61,7 +61,7 @@ public abstract class PassageContract extends PassageContractReads {
     void whatWasAcceptedInPartsArrivesIntactAndInOrder()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests().subList(0, 3);
-        try (final Passage passage = createBlockable()) {
+        try (Passage passage = createBlockable()) {
             final int total = NioTestMessages.totalBytes(messages);
             final CompletableFuture<@Nullable Void> writing =
                     PassageContractSupport.start(() -> PassageContractSupport.writeAll(passage, messages));
@@ -86,7 +86,7 @@ public abstract class PassageContract extends PassageContractReads {
     void anAwaitForWritabilityEndsOnceTheBlockedWriteCanTakeMore()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
-        try (final Passage passage = createBlockable()) {
+        try (Passage passage = createBlockable()) {
             writeUntilBlocked(passage, messages);
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
             final boolean wasWaiting = !waiting.isDone();
@@ -103,7 +103,7 @@ public abstract class PassageContract extends PassageContractReads {
     @Test
     void anAwaitForWritabilityReturnsAtOnceWhenTheWriteIsNotBlocked()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
 
             assertThat(within(awaitOnAnotherThread(passage, -1, false, true)).kind())
                     .isEqualTo(Inbound.Kind.NONE);
@@ -114,7 +114,7 @@ public abstract class PassageContract extends PassageContractReads {
     void aWakeupEndsAnAwaitForWritabilityThatIsStillBlocked()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
-        try (final Passage passage = createBlockable()) {
+        try (Passage passage = createBlockable()) {
             writeUntilBlocked(passage, messages);
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
             final boolean wasWaiting = !waiting.isDone();
@@ -131,7 +131,7 @@ public abstract class PassageContract extends PassageContractReads {
     @Test
     void anAwaitThatDoesNotWaitForReadingNeitherWakesForNorTakesWhatThePeerWrote()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final Passage passage = create()) {
+        try (Passage passage = create()) {
             final OutboundMessage message = someMessage();
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, false);
             final boolean wasIdle = !waiting.isDone();
@@ -155,7 +155,7 @@ public abstract class PassageContract extends PassageContractReads {
     void closingEndsAnAwaitForWritabilityWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
-        try (final Passage passage = createBlockable()) {
+        try (Passage passage = createBlockable()) {
             writeUntilBlocked(passage, messages);
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
             final boolean wasWaiting = !waiting.isDone();

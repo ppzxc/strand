@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.UnnecessaryModifier")
 class TlsPassageTest {
     private static final String LOCALHOST = "localhost";
 
@@ -257,7 +256,7 @@ class TlsPassageTest {
         void serverRejectsAClientThatDoesNotOfferTheStrandAlpnIdentifier()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-            try (final TcpLoopback pair = TcpLoopback.open()) {
+            try (TcpLoopback pair = TcpLoopback.open()) {
                 sizes = TlsSizes.of(TlsTestSupport.client());
                 server = new TlsPassage(
                         TcpPassage.of(pair.peer().channel(), sizes.packetBufferSize()),
@@ -384,11 +383,11 @@ class TlsPassageTest {
             final SoftAssertions softly = new SoftAssertions();
             final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
             final TlsSizes passageSizes = TlsSizes.of(TlsTestSupport.client());
-            try (final InMemoryPassage clientTransport = pair.first();
-                    final InMemoryPassage serverTransport = pair.second();
-                    final TlsPassage clientPassage = new TlsPassage(
+            try (InMemoryPassage clientTransport = pair.first();
+                    InMemoryPassage serverTransport = pair.second();
+                    TlsPassage clientPassage = new TlsPassage(
                             clientTransport, TlsEngines.client(TlsTestSupport.client(), LOCALHOST, 1), passageSizes);
-                    final TlsPassage serverPassage =
+                    TlsPassage serverPassage =
                             new TlsPassage(serverTransport, TlsEngines.server(TlsTestSupport.server()), passageSizes)) {
                 final CompletableFuture<byte[]> serverDone = drive(serverPassage, new byte[0], 0);
                 drive(clientPassage, new byte[0], 0).get(25, TimeUnit.SECONDS);

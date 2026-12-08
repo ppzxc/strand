@@ -25,14 +25,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioStrandUsageTest extends NioUsageFixture {
     @ParameterizedTest
     @MethodSource("transports")
     void bidirectionalRequestsAndResponsesWorkAfterPreparation(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final CompletableFuture<NioStrandConnection> serverSide = new CompletableFuture<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("alice"))
@@ -78,7 +77,7 @@ class NioStrandUsageTest extends NioUsageFixture {
     void connectSucceedsOnlyAfterTheAuthenticatedPeerAndHandlerAreReady(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final AtomicReference<Object> factoryPeer = new AtomicReference<>();
             final AtomicReference<List<String>> seenMechanism = new AtomicReference<>();
             final NioStrandServer server = fixture.serverBuilder()
@@ -118,7 +117,7 @@ class NioStrandUsageTest extends NioUsageFixture {
     void incomingRequestExposesTypeExtensionsBodyConnectionAndEnded(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))
@@ -160,7 +159,7 @@ class NioStrandUsageTest extends NioUsageFixture {
     void onlyTheFirstResponseIsAcceptedAndTheRestReportWhy(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))

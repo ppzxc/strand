@@ -9,6 +9,7 @@ REQUIRED_INPUTS = (
     "strand-benchmark/gradle.lockfile",
     "strand-load/gradle.lockfile",
     "build-logic/gradle.lockfile",
+    "gradle/verification-metadata.xml",
     "build/publication-verification/consumers/nio-module/gradle.lockfile",
     "build/publication-verification/consumers/nio-pom/gradle.lockfile",
     "build/publication-verification/consumers/netty-module/gradle.lockfile",

@@ -27,12 +27,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioConnectionFailureTest extends NioTestFixture {
     @Test
     void connectToAClosedPortFailsAtTheConnectionStageAndReturnsTheSlots()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(r -> {})
@@ -60,7 +59,7 @@ class NioConnectionFailureTest extends NioTestFixture {
     @Test
     void anUnresolvableHostFailsAtTheConnectionStageAndReturnsTheResolveSlot()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final NioStrandClient client = fixture.clientBuilder().build();
 
             final PreparationFailure failure =
@@ -81,9 +80,9 @@ class NioConnectionFailureTest extends NioTestFixture {
     @Test
     void whenConnectionSlotsRunOutTheServerClosesTheSocketAtOnceAndReportsTheLimit()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture serverFixture = AppFixtureFactory.plain(8, 8, 1)) {
+        try (AppFixture serverFixture = AppFixtureFactory.plain(8, 8, 1)) {
             closeables.add(serverFixture::close);
-            try (final AppFixture clientFixture = fixture(false)) {
+            try (AppFixture clientFixture = fixture(false)) {
                 final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
                 final NioStrandServer server = serverFixture
                         .serverBuilder()
@@ -128,7 +127,7 @@ class NioConnectionFailureTest extends NioTestFixture {
     @Test
     void cancellingTheReturnedStageDoesNotCancelTheConnectionAttempt()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final CountDownLatch established = new CountDownLatch(1);
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -155,7 +154,7 @@ class NioConnectionFailureTest extends NioTestFixture {
     @Test
     void anAddressThatIsNotTcpIsRejectedAtOnce()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final NioStrandClient client = fixture.clientBuilder().build();
 
             assertThatThrownBy(() -> client.connect(new UnsupportedAddress()))
@@ -166,7 +165,7 @@ class NioConnectionFailureTest extends NioTestFixture {
     @Test
     void aServerThatCannotBeReachedReportsAnUnusedRequestResultOnlyThroughRetainedResults()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(r -> {})
@@ -187,7 +186,7 @@ class NioConnectionFailureTest extends NioTestFixture {
     @Test
     void aFactoryThatReturnsNothingIsAFactoryStageFailure()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -210,7 +209,7 @@ class NioConnectionFailureTest extends NioTestFixture {
     @Test
     void thePeerEndedDuringPreparationIsKeptAsTheCloseNotice()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(credentials -> AuthenticationResult.rejected())
                     .handler(r -> {})

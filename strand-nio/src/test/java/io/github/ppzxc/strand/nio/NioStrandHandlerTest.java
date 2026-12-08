@@ -25,7 +25,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioStrandHandlerTest extends NioUsageFixture {
 
     private static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.nio");
@@ -59,7 +58,7 @@ class NioStrandHandlerTest extends NioUsageFixture {
     void handlerExceptionAnswersEmptyInternalAndKeepsTheConnection(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))
                     .handler(NioUsageFixture::respondUnlessEmpty)
@@ -90,7 +89,7 @@ class NioStrandHandlerTest extends NioUsageFixture {
         LOGGER.addHandler(capture);
         closeables.add(() -> LOGGER.removeHandler(capture));
 
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(acceptAll("p"))
                     .handler(request -> FailingCallbacks.failWith(
@@ -127,7 +126,7 @@ class NioStrandHandlerTest extends NioUsageFixture {
     void userCodeNeverRunsOnTheTransportThreadAndRunsOneAtATimePerConnection(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = fixture(transport)) {
+        try (AppFixture fixture = fixture(transport)) {
             final List<String> threads = new CopyOnWriteArrayList<>();
             final List<Integer> overlap = new CopyOnWriteArrayList<>();
             final AtomicInteger running = new AtomicInteger();

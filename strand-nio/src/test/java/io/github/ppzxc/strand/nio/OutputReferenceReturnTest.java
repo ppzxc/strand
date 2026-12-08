@@ -20,7 +20,6 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class OutputReferenceReturnTest extends OutputReferenceReturnFixture {
     private static final byte[] BODY = new byte[200];
 
@@ -197,7 +196,7 @@ class OutputReferenceReturnTest extends OutputReferenceReturnFixture {
     void receivedBytesStayReservedWhileAQueuedHandlerTaskStillHoldsTheBodyEvenAfterTheRequestEnded()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        try (final AppFixture fixture = AppFixtureFactory.plain()) {
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
             final HeldExecutor executor = new HeldExecutor(fixture.executor);
             final AtomicInteger started = new AtomicInteger();
             rig = EngineRigFactory.server(request -> started.incrementAndGet(), executor);

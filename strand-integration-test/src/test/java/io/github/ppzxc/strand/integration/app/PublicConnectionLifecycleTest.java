@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.integration.app;
 
 import static io.github.ppzxc.strand.integration.app.AppRig.TYPE;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
@@ -11,6 +10,7 @@ import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.testing.RequestedRuntimeAssertions;
 import io.github.ppzxc.strand.core.testing.TrackedResources;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +26,7 @@ import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -65,12 +66,9 @@ class PublicConnectionLifecycleTest {
     }
 
     @Test
+    @EnabledIfSystemProperty(named = "strand.expectedJavaVersion", matches = ".+")
     void testJvmMatchesRequestedRuntime() {
-        final String actual = System.getProperty("java.specification.version");
-        final String normalizedActual = actual.replaceFirst("^1\\.", "");
-        final String expected = System.getProperty("strand.expectedJavaVersion", normalizedActual);
-
-        assertThat(normalizedActual).isEqualTo(expected);
+        RequestedRuntimeAssertions.assertMatchesRequestedRuntime();
     }
 
     @ParameterizedTest(name = "{0}")

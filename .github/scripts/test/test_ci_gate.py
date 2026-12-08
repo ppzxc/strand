@@ -86,10 +86,18 @@ class CiGateTest(unittest.TestCase):
         self.assertIn("tasks.withType(JavaCompile)", init_text)
         self.assertIn("outputs.upToDateWhen { false }", init_text)
         self.assertIn("outputs.doNotCacheIf(", init_text)
+        self.assertEqual(ci[True]["push"]["branches"], ["main"])
+        for job_name in ("verify", "runtime"):
+            setup_gradle = next(
+                step for step in ci["jobs"][job_name]["steps"] if str(step.get("uses", "")).startswith("gradle/actions/setup-gradle@")
+            )
+            cache_read_only = setup_gradle["with"]["cache-read-only"]
+            self.assertIn("github.event_name == 'pull_request'", cache_read_only)
+            self.assertIn("github.event.pull_request.head.repo.full_name != github.repository", cache_read_only)
         self.assertIn("./gradlew check -I .github/scripts/rerun-java-compile.init.gradle", verify_step["run"])
+        self.assertIn("--no-parallel", verify_step["run"])
         self.assertNotIn("--rerun-tasks", verify_step["run"])
         self.assertNotIn("--no-build-cache", verify_step["run"])
-        self.assertNotIn("--no-parallel", verify_step["run"])
         self.assertTrue(collect_step["if"].startswith("always()"))
         self.assertEqual(error_prone_upload["if"], "always()")
         self.assertEqual(test_results_upload["if"], "failure()")

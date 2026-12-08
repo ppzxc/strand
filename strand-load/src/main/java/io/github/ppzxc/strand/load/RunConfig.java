@@ -5,12 +5,12 @@ import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -261,12 +261,8 @@ final class RunConfig {
             return raw == null ? null : DurationParser.parseDuration(name, raw, zeroPolicy);
         }
 
-        @SuppressWarnings("InitializeInline")
         static RunConfig parse(final List<String> args) throws Invalid {
-            final Set<String> known;
-            final Map<String, String> options;
-            final Set<String> flags;
-            known = Set.of(
+            final Set<String> known = Set.of(
                     "--transport",
                     "--connections",
                     "--body-bytes",
@@ -294,11 +290,10 @@ final class RunConfig {
                     PLAINTEXT_OPTION,
                     "--keystore",
                     CHILD_OPTION);
-            options = new HashMap<>();
-            flags = Set.of(PLAINTEXT_OPTION, CHILD_OPTION, "--jfr", STALL_OPTION, SOAK_OPTION);
+            final Map<String, String> options = new ConcurrentHashMap<>();
+            final Set<String> flags = Set.of(PLAINTEXT_OPTION, CHILD_OPTION, "--jfr", STALL_OPTION, SOAK_OPTION);
             for (final Iterator<String> optionIterator = args.iterator(); optionIterator.hasNext(); ) {
-                final String name;
-                name = optionIterator.next();
+                final String name = optionIterator.next();
                 if (!known.contains(name)) {
                     throw new Invalid("모르는 옵션 " + name + ". 지원: "
                             + known.stream().sorted().toList());
@@ -315,11 +310,9 @@ final class RunConfig {
             return new RunConfig(options);
         }
 
-        @SuppressWarnings("InitializeInline")
         private static int positiveInt(final Map<String, String> options, final String name, final int fallback)
                 throws Invalid {
-            final String raw;
-            raw = options.get(name);
+            final String raw = options.get(name);
             return raw == null ? fallback : positiveIntValue(name, raw);
         }
 
@@ -336,15 +329,13 @@ final class RunConfig {
         }
 
         private static final class DurationParser {
-            @SuppressWarnings("InitializeInline")
             private static Duration duration(
                     final Map<String, String> options,
                     final String name,
                     final Duration fallback,
                     final ZeroPolicy zeroPolicy)
                     throws Invalid {
-                final String raw;
-                raw = options.get(name);
+                final String raw = options.get(name);
                 return raw == null ? fallback : parseDuration(name, raw, zeroPolicy);
             }
 
@@ -363,19 +354,17 @@ final class RunConfig {
                 }
             }
 
-            @SuppressWarnings("InitializeInline")
             private static DurationParts durationParts(final String name, final String raw) throws Invalid {
-                final DurationParts parts;
                 if (raw.endsWith("ms")) {
-                    parts = new DurationParts(1, 2);
-                } else if (raw.endsWith("s")) {
-                    parts = new DurationParts(1_000, 1);
-                } else if (raw.endsWith("m")) {
-                    parts = new DurationParts(60_000, 1);
-                } else {
-                    throw new Invalid(name + " 시간 형식이 아니다(예: 500ms, 30s, 2m): " + raw);
+                    return new DurationParts(1, 2);
                 }
-                return parts;
+                if (raw.endsWith("s")) {
+                    return new DurationParts(1_000, 1);
+                }
+                if (raw.endsWith("m")) {
+                    return new DurationParts(60_000, 1);
+                }
+                throw new Invalid(name + " 시간 형식이 아니다(예: 500ms, 30s, 2m): " + raw);
             }
 
             private static Duration parseDurationValue(
@@ -411,10 +400,8 @@ final class RunConfig {
         return loadRate.fraction;
     }
 
-    @SuppressWarnings("InitializeInline")
     List<String> childArgs(final double resolvedRate, final LoadModelMode loadModelMode, final String keystorePath) {
-        final List<String> args;
-        args = new ArrayList<>(Arrays.asList(
+        final List<String> args = new ArrayList<>(Arrays.asList(
                 "--transport",
                 transport,
                 "--connections",

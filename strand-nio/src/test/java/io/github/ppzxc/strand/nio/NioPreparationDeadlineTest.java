@@ -18,12 +18,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings({"PMD.UnnecessaryModifier"})
 class NioPreparationDeadlineTest extends NioTestFixture {
     @Test
     void theClientPreparationDeadlineCountsFromTheConnectCallAndEndsAStuckAuthentication()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final CountDownLatch never = new CountDownLatch(1);
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(credentials -> {
@@ -49,7 +48,7 @@ class NioPreparationDeadlineTest extends NioTestFixture {
     @Test
     void theServerPreparationDeadlineCountsFromTheTcpAcceptAndEndsAStuckAuthentication()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final CountDownLatch never = new CountDownLatch(1);
             final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
             final NioStrandServer server = fixture.serverBuilder()
@@ -84,7 +83,7 @@ class NioPreparationDeadlineTest extends NioTestFixture {
     @Test
     void aPreparationDeadlineThatHasAlreadyPassedFailsAtTheConnectionStage()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        try (final AppFixture fixture = fixture(false)) {
+        try (AppFixture fixture = fixture(false)) {
             final NioStrandServer server = fixture.serverBuilder()
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handler(r -> {})
