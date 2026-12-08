@@ -75,21 +75,21 @@ class CiGateTest(unittest.TestCase):
     def test_only_compile_tasks_are_forced_for_error_prone_diagnostics(self):
         ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
         steps = ci["jobs"]["verify"]["steps"]
-        compile_step = next(step for step in steps if step.get("name") == "Compile Java source sets for Error Prone")
+        verify_step = next(step for step in steps if step.get("name") == "Run verification and capture javac output")
         collect_step = next(step for step in steps if step.get("name") == "Collect Error Prone compiler logs by source set")
         error_prone_upload = next(step for step in steps if step.get("name") == "Upload Gradle Error Prone compiler logs")
-        check_step = next(step for step in steps if step.get("name") == "Run verification")
         test_results_upload = next(step for step in steps if step.get("name") == "Upload test results on failure")
+        init_script = ROOT / ".github/scripts/rerun-java-compile.init.gradle"
 
-        for task in (
-            ":build-logic:compileJava :build-logic:compileTestJava",
-            "compileJava compileTestJava compileTestFixturesJava compileJmhJava",
-        ):
-            self.assertIn(task, compile_step["run"])
-        self.assertIn("--rerun-tasks --no-build-cache", compile_step["run"])
-        self.assertIn("./gradlew check", check_step["run"])
-        self.assertNotIn("--rerun-tasks", check_step["run"])
-        self.assertNotIn("--no-build-cache", check_step["run"])
+        self.assertTrue(init_script.is_file())
+        init_text = init_script.read_text()
+        self.assertIn("tasks.withType(JavaCompile)", init_text)
+        self.assertIn("outputs.upToDateWhen { false }", init_text)
+        self.assertIn("outputs.doNotCacheIf(", init_text)
+        self.assertIn("./gradlew check -I .github/scripts/rerun-java-compile.init.gradle", verify_step["run"])
+        self.assertNotIn("--rerun-tasks", verify_step["run"])
+        self.assertNotIn("--no-build-cache", verify_step["run"])
+        self.assertNotIn("--no-parallel", verify_step["run"])
         self.assertTrue(collect_step["if"].startswith("always()"))
         self.assertEqual(error_prone_upload["if"], "always()")
         self.assertEqual(test_results_upload["if"], "failure()")
