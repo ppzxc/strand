@@ -137,6 +137,8 @@ class DependencyLockingTest(unittest.TestCase):
                 "3f5f597c7474d90fe27060477f243b804bec705dc60feca4de27ca326386448a",
             ("com.fasterxml.jackson", "jackson-base", "2.22.3", "jackson-base-2.22.3.pom"):
                 "1991ff35885b389eb29c23ae318c8eca66562915205bdeea53c722a5bd1b3bcb",
+            ("com.fasterxml.jackson", "jackson-base", "2.22.4", "jackson-base-2.22.4.pom"):
+                "51b5cc57df78f50a43210e577075f68399e31dde7150455e179d249e637582a1",
             ("com.fasterxml.jackson", "jackson-bom", "2.19.2", "jackson-bom-2.19.2.pom"):
                 "22006be70fd018099e99c6c27ac0982320f3a0f3c2ce053c55703579a5eea303",
             ("com.fasterxml.jackson", "jackson-bom", "2.22.1", "jackson-bom-2.22.1.pom"):
@@ -147,6 +149,10 @@ class DependencyLockingTest(unittest.TestCase):
                 "8168041b51313716c4fdaaa046376b0efee78b1c42ce73a2a5d1c4af8a1ba0b6",
             ("com.fasterxml.jackson.dataformat", "jackson-dataformats-text", "2.22.3", "jackson-dataformats-text-2.22.3.pom"):
                 "8cf73665c9bd9ff974349bf1579ec0a7fab1c0e96ef9e71e3399984e704e112f",
+            ("com.fasterxml.jackson.datatype", "jackson-datatypes-collections", "2.22.4", "jackson-datatypes-collections-2.22.4.pom"):
+                "1ec2fb31c1f0c3e42a8dcfcca810c1df095700c542dea23d3ad6cae26e5795df",
+            ("com.fasterxml.jackson.module", "jackson-modules-java8", "2.22.4", "jackson-modules-java8-2.22.4.pom"):
+                "20cdf333d224a91e6a4b548f8f4515790e34efc19cadc41f06173f51d97ac70d",
             ("com.google.guava", "guava-parent", "33.7.2-jre", "guava-parent-33.7.2-jre.pom"):
                 "a81570d53c8710355e0216a4405afa93834b17c4cdd0ed9aa8beede3a132bbbe",
             ("com.google.guava", "guava-parent", "33.8.0-jre", "guava-parent-33.8.0-jre.pom"):
