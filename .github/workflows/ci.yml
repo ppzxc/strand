@@ -38,7 +38,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p build/reports/errorprone
-          ./gradlew :build-logic:compileJava :build-logic:compileTestJava compileJava compileTestJava compileTestFixturesJava compileJmhJava --console=plain --no-parallel --rerun-tasks --no-build-cache 2>&1 | tee build/reports/errorprone/compile.log
+          ./gradlew :build-logic:compileJava :build-logic:compileTestJava compileJava compileTestJava compileTestFixturesJava compileJmhJava --console=plain --rerun-tasks --no-build-cache 2>&1 | tee build/reports/errorprone/compile.log
       - name: Collect Error Prone compiler logs by source set
         if: always() && hashFiles('build/reports/errorprone/compile.log') != ''
         run: python3 .github/scripts/collect-error-prone-logs.py build/reports/errorprone/compile.log build/reports/errorprone
