@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Calculates a connection write-queue limit from configured frame limits. */
 @NullMarked
 public final class WriteQueueLimit {
 

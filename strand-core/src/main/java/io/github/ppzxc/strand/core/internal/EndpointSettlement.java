@@ -5,7 +5,6 @@ import java.util.OptionalLong;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Ack waits and connection settlement. */
 @NullMarked
 public class EndpointSettlement extends EndpointOutbound {
 

@@ -4,7 +4,6 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.OptionalLong;
 import org.jspecify.annotations.NullMarked;
 
-/** Drives one endpoint through receive, authentication, time, and output. */
 @NullMarked
 public final class EndpointDriver extends DriverTransport {
     public static final CollectionSpace ROOMY = CollectionSpace.of(Integer.MAX_VALUE, Integer.MAX_VALUE);

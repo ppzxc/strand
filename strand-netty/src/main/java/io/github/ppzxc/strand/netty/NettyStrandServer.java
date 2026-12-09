@@ -26,7 +26,6 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Accepts Strand connections over Netty transports.
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NettyStrandServer {
@@ -52,12 +51,10 @@ public final class NettyStrandServer {
         this.lifecycle = common.newOwnerShutdown(unreleased);
     }
 
-    /// Creates a builder for a NettyStrandServer.
     public static Builder builder() {
         return new Builder();
     }
 
-    /// Builds a configured NettyStrandServer.
     public static final class Builder extends CommonSettings<Builder> {
         private @Nullable CredentialVerifier verifier;
         private @Nullable RequestHandler requestHandler;
@@ -117,12 +114,10 @@ public final class NettyStrandServer {
         }
     }
 
-    /// Starts listening at an address over TCP.
     public Future<Listener> listen(final SocketAddress address) {
         return listen(address, Transport.tcp());
     }
 
-    /// Starts listening at an address with the selected transport.
     public Future<Listener> listen(final SocketAddress address, final Transport transport) {
         return new Admission(address, transport).listen();
     }
@@ -305,27 +300,22 @@ public final class NettyStrandServer {
         }
     }
 
-    /// Returns prepared handlers not yet claimed or released.
     public List<UnreleasedHandler> unreleasedHandlers() {
         return unreleased.snapshot();
     }
 
-    /// Returns usage for an owner-scoped resource.
     public ResourceUsage resourceUsage(final Resource resource) {
         return common.resourceUsage(resource);
     }
 
-    /// Stops this server and closes its connections.
     public Future<@Nullable Void> shutdown() {
         return lifecycle.shutdown();
     }
 
-    /// Returns the final outcome of this server shutdown.
     public Result<ShutdownResult> shutdownResult() {
         return lifecycle.result();
     }
 
-    /// Returns a future completed after server resources are released.
     public Future<@Nullable Void> resourcesTerminated() {
         return lifecycle.terminated();
     }

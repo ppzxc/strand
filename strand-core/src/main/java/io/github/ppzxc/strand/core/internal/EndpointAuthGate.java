@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.core.internal;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Hello, auth gate, and queued requests. */
 @NullMarked
 public class EndpointAuthGate extends EndpointPeerFrames {
 

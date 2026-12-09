@@ -11,7 +11,6 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.infra.Blackhole;
 
-/// Benchmarks outbox operations under queued request load.
 @State(Scope.Benchmark)
 @NullMarked
 public class OutboxBenchmark {
@@ -31,7 +30,6 @@ public class OutboxBenchmark {
 
     private long[] tickets;
 
-    /// Prepares the configured number of queued requests.
     @Setup(Level.Invocation)
     public void prepare() {
         final Endpoint[] pair = BenchSupport.establish(EndpointConfig.defaults().maxConcurrentStreams(requests));
@@ -48,14 +46,12 @@ public class OutboxBenchmark {
         }
     }
 
-    /// Measures closing an outbox with queued requests.
     @Benchmark
     public List<OutboundMessage> closeWithQueuedRequests() {
         server.close(ErrorCode.PROTOCOL_ERROR);
         return BenchSupport.drainMessages(server);
     }
 
-    /// Measures cancelling every request by ticket.
     @Benchmark
     public void cancelAllByTicket() {
         for (int i = 0; i < requests; i++) {
@@ -63,7 +59,6 @@ public class OutboxBenchmark {
         }
     }
 
-    /// Measures cancelling requests in reverse order.
     @Benchmark
     public void cancelAllByTicketNewestFirst() {
         for (int i = requests - 1; i >= 0; i--) {
@@ -71,7 +66,6 @@ public class OutboxBenchmark {
         }
     }
 
-    /// Measures looking up every pending request state.
     @Benchmark
     public void requestStateOfEveryTicket(final Blackhole blackhole) {
         for (int i = 0; i < requests; i++) {
@@ -79,7 +73,6 @@ public class OutboxBenchmark {
         }
     }
 
-    /// Measures advancing time once per pending request.
     @Benchmark
     public void advanceOncePerPendingRequest() {
         for (int i = 0; i < requests; i++) {

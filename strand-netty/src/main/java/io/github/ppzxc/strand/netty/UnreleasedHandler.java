@@ -4,7 +4,6 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.NullMarked;
 
-/// Holds a prepared handler until its owner claims it or releases it.
 @NullMarked
 public final class UnreleasedHandler {
     private final PreparedHandler prepared;
@@ -18,7 +17,6 @@ public final class UnreleasedHandler {
         this.releaseSlot = releaseSlot;
     }
 
-    /// Claims the prepared handler once and releases its reservation.
     public Optional<PreparedHandler> claim() {
         final boolean firstClaim = claimed.compareAndSet(false, true);
         Optional<PreparedHandler> result = Optional.empty();

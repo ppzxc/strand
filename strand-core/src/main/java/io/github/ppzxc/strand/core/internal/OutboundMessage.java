@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Encoded application or control message ready for transport output. */
 @NullMarked
 public final class OutboundMessage {
 

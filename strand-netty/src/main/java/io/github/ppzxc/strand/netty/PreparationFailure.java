@@ -4,7 +4,6 @@ import java.net.SocketAddress;
 import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 
-/// Describes why a connection attempt failed during preparation.
 @NullMarked
 public final class PreparationFailure {
     private final SocketAddress peerAddress;
@@ -17,23 +16,19 @@ public final class PreparationFailure {
         this.rootCause = Objects.requireNonNull(cause);
     }
 
-    /// Returns the remote address used by the failed attempt.
     public SocketAddress remoteAddress() {
         return peerAddress;
     }
 
-    /// Returns the preparation stage that failed.
     public PreparationStage stage() {
         return failureStage;
     }
 
-    /// Returns the original throwable that caused the preparation failure.
     @SuppressWarnings("EI_EXPOSE_REP")
     public Throwable cause() {
         return rootCause;
     }
 
-    /// Returns a concise description without including failure details.
     @Override
     public String toString() {
         return "PreparationFailure[remoteAddress=" + peerAddress + ", stage=" + failureStage + ", cause="

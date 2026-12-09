@@ -7,7 +7,6 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Immutable protocol endpoint settings. */
 @NullMarked
 public final class EndpointConfig extends EndpointConfigChecks {
 

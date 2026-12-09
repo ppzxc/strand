@@ -7,7 +7,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.SocketChannel;
 import org.jspecify.annotations.NullMarked;
 
-/// Adapts a Netty socket channel to the Strand transport.
 @NullMarked
 public class StrandChannel extends NioSocketChannel {
     public StrandChannel() {

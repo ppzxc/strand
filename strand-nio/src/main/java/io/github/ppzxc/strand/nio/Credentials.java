@@ -4,7 +4,6 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
 
-/** Holds the mechanism and secret bytes used for authentication. */
 @NullMarked
 public final class Credentials {
     private static final Pattern MECHANISM_PATTERN = Pattern.compile("[A-Z0-9_-]{1,20}");
@@ -17,7 +16,6 @@ public final class Credentials {
         this.secretValue = secret;
     }
 
-    /** Creates credentials after validating the mechanism and copying the secret. */
     @SuppressWarnings("PMD.ShortMethodName")
     public static Credentials of(final String mechanism, final byte[] secret) {
         Objects.requireNonNull(mechanism, "mechanism");
@@ -28,17 +26,14 @@ public final class Credentials {
         return new Credentials(mechanism, secret.clone());
     }
 
-    /** Returns the authentication mechanism name. */
     public String mechanism() {
         return mechanismValue;
     }
 
-    /** Returns a copy of the secret bytes. */
     public byte[] secret() {
         return secretValue.clone();
     }
 
-    /** Returns a representation that redacts the secret. */
     @Override
     public String toString() {
         return "Credentials[mechanism=" + mechanismValue + ", secret=<redacted>]";

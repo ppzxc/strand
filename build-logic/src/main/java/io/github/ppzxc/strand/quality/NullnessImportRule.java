@@ -6,7 +6,6 @@ import net.sourceforge.pmd.lang.java.rule.AbstractJavaRule;
 import net.sourceforge.pmd.reporting.RuleContext;
 import org.jspecify.annotations.NullMarked;
 
-/// Requires JSpecify for nullness annotations.
 @NullMarked
 public final class NullnessImportRule extends AbstractJavaRule {
     private static final ImmutableSet<String> NULLNESS_TYPES = ImmutableSet.of(

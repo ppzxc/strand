@@ -12,7 +12,6 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Completes a result and dispatches its registered observations.
 @NullMarked
 @SuppressWarnings("PMD.TooManyMethods")
 public final class ResultCompletion<T> implements Result<T> {
@@ -26,7 +25,6 @@ public final class ResultCompletion<T> implements Result<T> {
     private boolean done;
     private final Result<T> resultView = new ResultView();
 
-    /// Creates a result using connection and owner observation budgets.
     public ResultCompletion(
             final Executor defaultExecutor,
             final ObservationBudget connectionBudget,
@@ -34,7 +32,6 @@ public final class ResultCompletion<T> implements Result<T> {
         this(defaultExecutor, connectionBudget, ownerBudget, null);
     }
 
-    /// Creates a result with optional dedicated observation capacity.
     public ResultCompletion(
             final Executor defaultExecutor,
             final ObservationBudget connectionBudget,
@@ -46,7 +43,6 @@ public final class ResultCompletion<T> implements Result<T> {
         this.dedicated = dedicated;
     }
 
-    /// Returns a result view that does not expose completion operations.
     public Result<T> asResult() {
         return resultView;
     }
@@ -97,7 +93,6 @@ public final class ResultCompletion<T> implements Result<T> {
         return null;
     }
 
-    /// Completes the result once and returns whether this call won the completion.
     @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
     public boolean complete(final T result) {
         Objects.requireNonNull(result);
@@ -129,7 +124,6 @@ public final class ResultCompletion<T> implements Result<T> {
         return completed;
     }
 
-    /// Returns whether the result has completed.
     @Override
     public boolean isDone() {
         lock.lock();
@@ -140,7 +134,6 @@ public final class ResultCompletion<T> implements Result<T> {
         }
     }
 
-    /// Returns the completed value, or throws if the result is still pending.
     @Override
     public T resultNow() {
         lock.lock();
@@ -178,13 +171,11 @@ public final class ResultCompletion<T> implements Result<T> {
         }
     }
 
-    /// Registers an observer on the default executor.
     @Override
     public Observation observe(final Consumer<? super T> observer) {
         return observe(observer, defaultExecutor);
     }
 
-    /// Registers an observer on the given executor and returns its completion handle.
     @Override
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     public Observation observe(final Consumer<? super T> observer, final Executor executor) {
@@ -216,14 +207,12 @@ public final class ResultCompletion<T> implements Result<T> {
         return observation;
     }
 
-    /// Allows a listener registration to be cancelled while the result is pending.
     @FunctionalInterface
     public interface Listening {
 
         void cancel();
     }
 
-    /// Registers a synchronous listener and returns a handle that can cancel it.
     @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
     public Listening listen(final Consumer<? super T> listener) {
         Objects.requireNonNull(listener);
@@ -249,7 +238,6 @@ public final class ResultCompletion<T> implements Result<T> {
         };
     }
 
-    /// Returns a completion stage whose listener runs on the given executor.
     @Override
     @SuppressWarnings({"FutureReturnValueIgnored", "PMD.AvoidCatchingGenericException"})
     public CompletionStage<T> toCompletionStage(final Executor executor) {

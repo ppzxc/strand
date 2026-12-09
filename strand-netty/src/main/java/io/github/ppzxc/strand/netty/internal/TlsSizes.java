@@ -5,7 +5,6 @@ import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLSession;
 import org.jspecify.annotations.NullMarked;
 
-/// Records TLS packet and application buffer sizes.
 @NullMarked
 public final class TlsSizes {
     private final int appCapacity;

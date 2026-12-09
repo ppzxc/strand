@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Identifies one queued endpoint output and its encoded bytes. */
 @NullMarked
 public final class EndpointOutput {
     private final long outputId;

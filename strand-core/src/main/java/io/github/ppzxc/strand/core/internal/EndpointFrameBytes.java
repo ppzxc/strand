@@ -5,7 +5,6 @@ import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Frame byte and stream-id checks. */
 @NullMarked
 public class EndpointFrameBytes extends EndpointBudget {
 

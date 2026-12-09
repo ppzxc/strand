@@ -10,7 +10,6 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NullMarked;
 
-/// Tracks resource budgets shared by a Netty owner.
 @NullMarked
 public final class OwnerBudgets {
     private static final Resource[] OWNER_ONLY = {

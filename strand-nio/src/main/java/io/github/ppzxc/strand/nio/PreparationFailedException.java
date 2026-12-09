@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Reports a failure while preparing a connection. */
 @NullMarked
 public final class PreparationFailedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
@@ -14,7 +13,6 @@ public final class PreparationFailedException extends RuntimeException {
         this.failureValue = failure;
     }
 
-    /** Returns the failure details for the preparation attempt. */
     public PreparationFailure failure() {
         return failureValue;
     }

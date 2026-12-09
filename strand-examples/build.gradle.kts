@@ -2,7 +2,7 @@ plugins {
   id("strand.internal-conventions")
 }
 
-// Netty 앱 예제는 -PnettyVersion=<버전>으로 지원 릴리스를 바꿔 실행한다(docs/research/app-api-integration-acceptance.md).
+// Netty 앱 예제는 -PnettyVersion=<버전>으로 지원 릴리스를 바꿔 실행한다.
 val nettyVersion = providers.gradleProperty("nettyVersion")
 
 dependencies {

@@ -12,7 +12,6 @@ import javax.net.ssl.SSLParameters;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Creates and configures TLS engines for Netty connections.
 @NullMarked
 public final class TlsEngines {
     public static final String ALPN_IDENTIFIER = "strand";

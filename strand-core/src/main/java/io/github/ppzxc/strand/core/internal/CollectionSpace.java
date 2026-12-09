@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Available slots for queued events and protocol outputs. */
 @NullMarked
 public final class CollectionSpace {
     private final int eventSlots;

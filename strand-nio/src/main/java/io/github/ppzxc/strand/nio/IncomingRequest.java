@@ -9,7 +9,6 @@ import io.github.ppzxc.strand.core.internal.Status;
 import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 
-/** Represents a request delivered to an application handler. */
 @NullMarked
 public final class IncomingRequest {
     private final ConnectionEngine engine;
@@ -38,27 +37,22 @@ public final class IncomingRequest {
         this.endedResult = endedResult.asResult();
     }
 
-    /** Returns the request type. */
     public int type() {
         return requestType;
     }
 
-    /** Returns a copy of the request payload. */
     public byte[] payload() {
         return payloadBytes.clone();
     }
 
-    /** Returns extensions negotiated for this request. */
     public Extensions extensions() {
         return requestExtensions;
     }
 
-    /** Returns the connection that delivered this request. */
     public NioStrandConnection connection() {
         return connectionValue;
     }
 
-    /** Sends a response with the given status and body. */
     public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
         if (!Status.isValid(status)) {
             throw new IllegalArgumentException("status는 0~16이어야 한다: " + status);
@@ -66,7 +60,6 @@ public final class IncomingRequest {
         return engine.respond(this, status, Objects.requireNonNull(body, "body"));
     }
 
-    /** Returns the completion of this request's response exchange. */
     public Result<RequestEnd> ended() {
         return endedResult;
     }

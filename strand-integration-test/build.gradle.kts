@@ -2,7 +2,7 @@ plugins {
   id("strand.internal-conventions")
 }
 
-// Netty 진행 경계 검증은 릴리스를 -PnettyVersion=<버전>으로 바꿔 반복 실행한다(docs/research/netty-progress-verification.md).
+// Netty 진행 경계 검증은 릴리스를 -PnettyVersion=<버전>으로 바꿔 반복 실행한다.
 val nettyVersion = providers.gradleProperty("nettyVersion")
 
 dependencies {

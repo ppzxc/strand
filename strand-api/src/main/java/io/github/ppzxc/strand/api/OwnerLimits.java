@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.api;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import org.jspecify.annotations.NullMarked;
 
-/** Resource limits shared across connections owned by one strand. */
 @NullMarked
 public final class OwnerLimits {
     private final long[] values;
@@ -12,7 +11,6 @@ public final class OwnerLimits {
         this.values = values;
     }
 
-    /** Returns the configured limit for an owner-scoped resource. */
     public long get(final Resource resource) {
         final long value = values[resource.slot()];
         if (value == LimitBuilder.UNCONFIGURED) {
@@ -21,12 +19,10 @@ public final class OwnerLimits {
         return value;
     }
 
-    /** Creates a builder for owner-scoped resource limits. */
     public static Builder builder() {
         return new Builder();
     }
 
-    /** Builds resource limits for one strand owner. */
     public static final class Builder extends LimitBuilder<Builder> {
         @Override
         Builder self() {

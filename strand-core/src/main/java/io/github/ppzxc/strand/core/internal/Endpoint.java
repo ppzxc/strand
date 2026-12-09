@@ -4,7 +4,6 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Stateful protocol endpoint that validates frames and produces events and output. */
 @NullMarked
 public final class Endpoint extends EndpointDispatch {
 
@@ -103,7 +102,6 @@ public final class Endpoint extends EndpointDispatch {
         return receiveWholeUnit(NO_BYTES, 0, 0, false, space);
     }
 
-    /** Transport-level close classification reported to the protocol endpoint. */
     public enum TransportClose {
         NONE,
 

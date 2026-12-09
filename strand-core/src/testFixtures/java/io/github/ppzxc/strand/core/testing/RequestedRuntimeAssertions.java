@@ -3,13 +3,11 @@ package io.github.ppzxc.strand.core.testing;
 import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 
-/// Verifies the requested runtime JVM version.
 @NullMarked
 public final class RequestedRuntimeAssertions {
 
     private RequestedRuntimeAssertions() {}
 
-    /// Asserts that `java.specification.version` matches `strand.expectedJavaVersion`.
     public static void assertMatchesRequestedRuntime() {
         final String expected = System.getProperty("strand.expectedJavaVersion");
         if (expected == null || expected.isEmpty()) {

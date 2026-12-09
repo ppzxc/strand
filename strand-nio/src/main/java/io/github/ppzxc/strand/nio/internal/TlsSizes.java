@@ -5,7 +5,6 @@ import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLSession;
 import org.jspecify.annotations.NullMarked;
 
-/** Reports the TLS session buffer sizes required by a passage. */
 @NullMarked
 public final class TlsSizes {
     private final int appSize;

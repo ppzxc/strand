@@ -6,7 +6,6 @@ import java.util.OptionalLong;
 import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 
-/** Request entry and authentication completion. */
 @NullMarked
 public class EndpointRequests extends EndpointAuthGate {
 

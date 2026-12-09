@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.api;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Immutable snapshot of a resource limit and its observed usage. */
 @NullMarked
 public final class ResourceUsage {
     private final long resourceLimit;
@@ -10,7 +9,6 @@ public final class ResourceUsage {
     private final long highestUsage;
     private final long rejectionCount;
 
-    /// Creates a usage snapshot for a resource with a minimum limit of one.
     public ResourceUsage(final long limit, final long current, final long highWater, final long rejections) {
         this(limit, current, highWater, rejections, 1);
     }
@@ -30,7 +28,6 @@ public final class ResourceUsage {
         this.rejectionCount = rejections;
     }
 
-    /// Creates a usage snapshot using the resource-specific minimum limit.
     @SuppressWarnings("PMD.ShortMethodName")
     public static ResourceUsage of(
             final Resource resource,
@@ -41,22 +38,18 @@ public final class ResourceUsage {
         return new ResourceUsage(limit, current, highWater, rejections, resource.isTlsProgress() ? 0 : 1);
     }
 
-    /// Returns the configured limit.
     public long limit() {
         return resourceLimit;
     }
 
-    /// Returns the currently reserved amount.
     public long current() {
         return currentUsage;
     }
 
-    /// Returns the largest amount reserved so far.
     public long highWater() {
         return highestUsage;
     }
 
-    /// Returns the number of rejected reservations.
     public long rejections() {
         return rejectionCount;
     }

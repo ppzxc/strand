@@ -14,30 +14,12 @@ class JavaStyleRulesTest {
     private static final String SAMPLE = "Sample.java";
 
     @Test
-    void requiresJavadocOnPublicApiDeclarations() {
+    void allowsPublicApiDeclarationsWithoutJavadoc() {
         assertThat(violationsAt(
                         "strand-api/src/main/java/p/Sample.java",
                         "package p;\npublic class Sample {\n  public String value() { return \"ok\"; }\n}\n"))
-                .as("public API type and method each require Javadoc")
-                .isEqualTo(2);
-    }
-
-    @Test
-    void excludesInternalPackagesFromPublicApiJavadocRule() {
-        assertThat(violationsAt(
-                        "strand-core/src/main/java/p/internal/Sample.java",
-                        "package p.internal;\npublic class Sample {}\n"))
-                .as("internal packages are outside the published API gate")
+                .as("public API declarations do not require Javadoc")
                 .isZero();
-    }
-
-    @Test
-    void requiresJavadocForImplicitlyPublicInterfaceFields() {
-        assertThat(violationsAt(
-                        "strand-api/src/main/java/p/Sample.java",
-                        "package p;\npublic interface Sample { String VALUE = \"ok\"; }\n"))
-                .as("implicitly public interface and field require Javadoc")
-                .isEqualTo(2);
     }
 
     @Test

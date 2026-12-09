@@ -17,7 +17,7 @@ Netty 모듈의 의존성 및 전송 선택 방법은 Netty 안내를 참고하�
 
 ## 빌드 검증
 
-JDK 25에서 `./gradlew check`를 실행합니다. `./gradlew verifyPublication`은 임시 저장소에 발행한 산출물을 POM과 Gradle 메타데이터로 해석하고 classpath와 modulepath에서 실행합니다.
+JDK 25에서 `./gradlew check`를 실행합니다. 저장소 정책상 Java 코드의 주석과 Javadoc을 금지하므로 발행되는 `javadoc` JAR에는 문서 주석 없이 공개 API 시그니처만 포함됩니다. `./gradlew verifyPublication`은 임시 저장소에 발행한 산출물을 POM과 Gradle 메타데이터로 해석하고 classpath와 modulepath에서 실행합니다.
 
 ## 저장소 문서
 

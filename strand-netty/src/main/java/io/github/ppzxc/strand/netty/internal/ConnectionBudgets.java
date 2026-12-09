@@ -8,7 +8,6 @@ import java.util.EnumMap;
 import java.util.Map;
 import org.jspecify.annotations.NullMarked;
 
-/// Tracks resource budgets for one connection.
 @NullMarked
 public final class ConnectionBudgets {
     static final Resource[] SHARED = {

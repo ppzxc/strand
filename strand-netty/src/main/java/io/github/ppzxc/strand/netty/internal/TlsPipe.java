@@ -14,7 +14,6 @@ import javax.net.ssl.SSLSession;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Moves application data through a TLS engine and channel.
 @NullMarked
 public final class TlsPipe extends TlsHandshake {
     private static final ByteBuffer NOTHING = ByteBuffer.allocate(0);
@@ -23,7 +22,6 @@ public final class TlsPipe extends TlsHandshake {
     private final TlsWork work = new TlsWork();
     private final TlsUnwrap unwrap = new TlsUnwrap();
 
-    /// Writes encrypted bytes to the transport.
     @FunctionalInterface
     public interface WriteSink {
         int write(ByteBuffer bytes) throws IOException;

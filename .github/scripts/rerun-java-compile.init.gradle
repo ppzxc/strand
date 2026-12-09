@@ -1,8 +1,0 @@
-import org.gradle.api.tasks.compile.JavaCompile
-
-gradle.beforeProject { project ->
-  project.tasks.withType(JavaCompile).configureEach {
-    outputs.upToDateWhen { false }
-    outputs.doNotCacheIf("Collect fresh javac and Error Prone diagnostics") { true }
-  }
-}

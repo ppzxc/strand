@@ -31,8 +31,6 @@ import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Demonstrates bidirectional requests, cancellation, deadlines, and shutdown
- * over NIO. */
 @SuppressWarnings("PMD.ExcessiveImports")
 @NullMarked
 public final class NioAppExample {

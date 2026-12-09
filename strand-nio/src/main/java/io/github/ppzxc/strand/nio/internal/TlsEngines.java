@@ -12,7 +12,6 @@ import javax.net.ssl.SSLParameters;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Creates and configures TLS engines for NIO passages. */
 @NullMarked
 public final class TlsEngines {
 

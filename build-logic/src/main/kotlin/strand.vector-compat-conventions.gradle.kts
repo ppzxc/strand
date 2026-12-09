@@ -1,3 +1,7 @@
+import io.github.ppzxc.gradle.StrandCompatExtension
+import io.github.ppzxc.gradle.compatBaselineVersion
+import io.github.ppzxc.gradle.compatHasBaseline
+import io.github.ppzxc.gradle.compatPatchOnly
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.nio.file.Files

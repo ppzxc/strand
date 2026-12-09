@@ -9,7 +9,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Tracks test-owned resources and closes them in reverse registration order.
 @NullMarked
 public final class TrackedResources implements AutoCloseable {
 

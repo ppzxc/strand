@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.api;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Resource categories that Strand can limit or report. */
 @NullMarked
 @SuppressWarnings("PMD.LongVariable")
 public enum Resource {

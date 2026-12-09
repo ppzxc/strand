@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.api;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 
-/** Limits concurrent callbacks registered for resource observations. */
 @NullMarked
 public final class ObservationBudget {
     private final ReentrantLock lock = new ReentrantLock();
@@ -12,7 +11,6 @@ public final class ObservationBudget {
     private long highWater;
     private long rejections;
 
-    /** Creates a budget with the supplied positive limit. */
     public ObservationBudget(final long limit) {
         if (limit <= 0) {
             throw new IllegalArgumentException("limit must be positive");
@@ -40,7 +38,6 @@ public final class ObservationBudget {
         }
     }
 
-    /** Returns a snapshot of reserved and rejected observations. */
     public ResourceUsage usage() {
         lock.lock();
         try {

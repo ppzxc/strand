@@ -5,7 +5,6 @@ import java.util.OptionalLong;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Fields and the stable readers of a protocol event. */
 @NullMarked
 public class EventPayload {
 

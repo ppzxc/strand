@@ -2,8 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Reports how much input an endpoint consumed and whether more collection is
- * needed. */
 @NullMarked
 public final class ReceiveProgress {
     private final int bytesConsumed;

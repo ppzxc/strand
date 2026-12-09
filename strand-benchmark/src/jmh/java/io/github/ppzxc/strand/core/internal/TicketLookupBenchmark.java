@@ -11,7 +11,6 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.infra.Blackhole;
 
-/// Benchmarks request state lookup and cancellation.
 @State(Scope.Benchmark)
 @NullMarked
 public class TicketLookupBenchmark {
@@ -20,14 +19,12 @@ public class TicketLookupBenchmark {
     private static final byte[] EMPTY = new byte[0];
     private static final long DEADLINE_MS = 1_000_000;
 
-    /// Defines request states used by ticket lookup benchmarks.
     public enum Kind {
         UNNUMBERED,
         UNWRITTEN,
         WRITTEN
     }
 
-    /// Defines ticket positions used by lookup benchmarks.
     public enum Pattern {
         SCATTERED,
         ADJACENT
@@ -48,7 +45,6 @@ public class TicketLookupBenchmark {
 
     private int rotation;
 
-    /// Prepares the selected request state and ticket pattern.
     @Setup(Level.Trial)
     public void prepare() {
         final EndpointConfig config = EndpointConfig.defaults().maxConcurrentStreams(pending);
@@ -118,7 +114,6 @@ public class TicketLookupBenchmark {
         return position;
     }
 
-    /// Measures request state lookup at sampled positions.
     @Benchmark
     public void requestStateOfSampled(final Blackhole blackhole) {
         for (int lookupIndex = 0; lookupIndex < LOOKUPS; lookupIndex++) {
@@ -127,7 +122,6 @@ public class TicketLookupBenchmark {
         rotation++;
     }
 
-    /// Measures cancelling and replacing pending requests.
     @Benchmark
     public void cancelAndRecharge() {
         for (int lookupIndex = 0; lookupIndex < LOOKUPS; lookupIndex++) {

@@ -9,7 +9,6 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
-/// Benchmarks receiving large request frames.
 @State(Scope.Benchmark)
 @NullMarked
 public class ReceiveBigFrameBenchmark {
@@ -27,7 +26,6 @@ public class ReceiveBigFrameBenchmark {
             justification = "JMH calls @Setup before benchmark methods; SpotBugs checks constructors only.")
     private byte[][] pieces;
 
-    /// Prepares a large request frame for each invocation.
     @Setup
     public void setup() {
         endpoint = BenchSupport.establish(EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE))[1];
@@ -45,7 +43,6 @@ public class ReceiveBigFrameBenchmark {
         }
     }
 
-    /// Measures receiving a large request frame.
     @Benchmark
     public void receive() {
         for (final byte[] piece : pieces) {

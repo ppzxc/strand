@@ -76,5 +76,5 @@ tasks.named<JavaCompile>("compileTestFixturesJava") {
 // java-test-fixtures를 켜면 테스트 클래스패스에 main이 클래스 디렉터리가 아니라 jar로 들어온다. 클래스 디렉터리에서 core를 읽는 테스트
 // (CoreKnowsNoUsageEnvironmentTest, StrandVersionTest)가 전과 같이 동작하도록 main 클래스 디렉터리를 jar보다 앞에 둔다.
 tasks.test {
-  classpath = files(sourceSets.test.get().output, sourceSets.main.get().output, rootProject.file("config/archunit"), classpath)
+  classpath = files(sourceSets.test.get().output, sourceSets.main.get().output, classpath)
 }

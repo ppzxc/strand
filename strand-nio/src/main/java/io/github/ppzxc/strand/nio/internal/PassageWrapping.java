@@ -3,17 +3,14 @@ package io.github.ppzxc.strand.nio.internal;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Defines wrappers applied to transport passages. */
 @NullMarked
 public final class PassageWrapping {
 
-    /** Identifies the endpoint where a passage wrapper is applied. */
     public enum Side {
         CLIENT,
         SERVER
     }
 
-    /** Wraps a transport passage for one connection endpoint. */
     @FunctionalInterface
     public interface Wrapper {
 

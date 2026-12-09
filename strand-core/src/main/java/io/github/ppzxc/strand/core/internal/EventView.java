@@ -4,7 +4,6 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import org.jspecify.annotations.NullMarked;
 
-/** Remaining event readers that do not build events. */
 @NullMarked
 public class EventView extends EventPayload {
 

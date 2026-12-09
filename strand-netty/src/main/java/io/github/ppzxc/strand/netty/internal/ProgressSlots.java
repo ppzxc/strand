@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.netty.internal;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import org.jspecify.annotations.NullMarked;
 
-/// Converts progress-byte budgets into endpoint slot counts.
 @NullMarked
 public final class ProgressSlots {
     private ProgressSlots() {}

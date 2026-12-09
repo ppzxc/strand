@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Protocol error codes used in connection-close frames. */
 @NullMarked
 public final class ErrorCode {
 
