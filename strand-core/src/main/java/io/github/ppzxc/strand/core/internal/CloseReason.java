@@ -4,11 +4,9 @@ import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Close details recorded by the protocol core. */
 @NullMarked
 public final class CloseReason {
 
-    /** Category of close event. */
     public enum Kind {
         CLOSE,
 
@@ -17,7 +15,6 @@ public final class CloseReason {
         DISCONNECTED
     }
 
-    /** Endpoint that initiated the close event. */
     public enum Sender {
         LOCAL,
 

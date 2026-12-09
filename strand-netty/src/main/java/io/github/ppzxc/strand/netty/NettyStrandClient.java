@@ -23,7 +23,6 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Opens Strand connections over Netty transports.
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NettyStrandClient {
@@ -53,12 +52,10 @@ public final class NettyStrandClient {
         EndpointConfig create();
     }
 
-    /// Creates a builder for a NettyStrandClient.
     public static Builder builder() {
         return new Builder();
     }
 
-    /// Builds a configured NettyStrandClient.
     public static final class Builder extends CommonSettings<Builder> {
         private @Nullable Credentials credentialsValue;
         private @Nullable RequestHandler requestHandler;
@@ -110,22 +107,18 @@ public final class NettyStrandClient {
         }
     }
 
-    /// Connects to an address over TCP.
     public Future<NettyStrandConnection> connect(final SocketAddress address) {
         return connect(address, Transport.tcp());
     }
 
-    /// Connects to an address with the selected transport.
     public Future<NettyStrandConnection> connect(final SocketAddress address, final Transport transport) {
         return connectAttempt(address, transport).result();
     }
 
-    /// Starts a cancellable TCP connection attempt.
     public NettyConnectAttempt connectAttempt(final SocketAddress address) {
         return connectAttempt(address, Transport.tcp());
     }
 
-    /// Starts a cancellable attempt with the selected transport.
     public NettyConnectAttempt connectAttempt(final SocketAddress address, final Transport transport) {
         return new AttemptOpener(address, transport).open();
     }
@@ -293,22 +286,18 @@ public final class NettyStrandClient {
         }
     }
 
-    /// Returns the current and peak usage of an owner-scoped resource.
     public ResourceUsage resourceUsage(final Resource resource) {
         return common.resourceUsage(resource);
     }
 
-    /// Stops this client and closes its connections.
     public Future<@Nullable Void> shutdown() {
         return lifecycle.shutdown();
     }
 
-    /// Returns the final outcome of this client's shutdown.
     public Result<ShutdownResult> shutdownResult() {
         return lifecycle.result();
     }
 
-    /// Returns a future that completes after all client resources are released.
     public Future<@Nullable Void> resourcesTerminated() {
         return lifecycle.terminated();
     }

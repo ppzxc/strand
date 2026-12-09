@@ -34,7 +34,6 @@ configurations.configureEach {
   }
 }
 
-// 외부 Gradle 플러그인은 버전 카탈로그의 [plugins]에서 플러그인 마커 좌표로 끌어온다.
 fun Provider<PluginDependency>.asDependency(): Provider<String> = map {
   val version = it.version.requiredVersion
   check(version.isNotEmpty()) { "플러그인 ${it.pluginId}의 버전이 libs.versions.toml에 없다" }
@@ -50,7 +49,6 @@ dependencies {
   implementation(libs.guava)
   implementation(libs.plugins.cyclonedx.asDependency())
   implementation(libs.plugins.jmh.asDependency())
-  // 버전 카탈로그에 고정한 japicmp 코어를 직접 사용한다.
   implementation(libs.japicmp)
   implementation(libs.pmd.java)
   implementation(libs.archunit)
@@ -64,7 +62,6 @@ dependencies {
   testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-// TestKit 기능 테스트(JDK 25에서만 돈다). 배포 산출물이 아니라 --release 8 대상이 아니다.
 tasks.test {
   useJUnitPlatform()
   testLogging {

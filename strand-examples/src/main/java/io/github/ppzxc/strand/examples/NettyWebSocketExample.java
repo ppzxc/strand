@@ -27,7 +27,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
-/** Runs a WebSocket server and client using the Netty transport. */
 @NullMarked
 public final class NettyWebSocketExample {
 

@@ -75,7 +75,9 @@ class CoreArchitectureTest extends CoreArchitecturePart0 {
     void corePackagesHaveNoCycles() {
         final JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
 
-        freeze(slices().matching("io.github.ppzxc.strand.core.(*)..").should().beFreeOfCycles())
+        slices().matching("io.github.ppzxc.strand.core.(*)..")
+                .should()
+                .beFreeOfCycles()
                 .check(classes);
     }
 

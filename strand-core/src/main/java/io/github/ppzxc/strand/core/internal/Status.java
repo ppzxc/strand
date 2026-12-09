@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.core.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/// Application response status codes used by the protocol core.
 @NullMarked
 public final class Status {
 

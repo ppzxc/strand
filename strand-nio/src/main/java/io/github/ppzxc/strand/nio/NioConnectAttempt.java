@@ -5,7 +5,6 @@ import java.util.concurrent.CompletionStage;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Provides the result and cancellation controls for one NIO connection attempt.
 @NullMarked
 public final class NioConnectAttempt {
     private final CompletionStage<NioStrandConnection> resultStage;
@@ -21,17 +20,14 @@ public final class NioConnectAttempt {
         this.state = state;
     }
 
-    /// Returns the stage that completes with the connection or its failure.
     public CompletionStage<NioStrandConnection> result() {
         return resultStage;
     }
 
-    /// Requests cancellation while the attempt still owns its connection attempt slot.
     public boolean cancel() {
         return state.cancel();
     }
 
-    /// Returns a stage completed after the transport releases attempt resources.
     public CompletionStage<@Nullable Void> transportReleased() {
         return released.thenApply(ignored -> null);
     }

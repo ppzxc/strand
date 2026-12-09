@@ -7,13 +7,11 @@ import java.util.Objects;
 import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.NullMarked;
 
-/// Computes the minimum buffer space needed for progress.
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NettyMinimumProgress {
     private NettyMinimumProgress() {}
 
-    /// Derives the minimum progress space for the supplied settings.
     @SuppressWarnings("PMD.ShortMethodName")
     public static MinimumProgressSpace of(
             final NettySecurity security,

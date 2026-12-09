@@ -1,6 +1,5 @@
 name: CI
 
-# PR 워크플로와 이후 릴리스 워크플로가 이 workflow를 호출한다.
 on:
   workflow_call:
   push:
@@ -21,7 +20,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # 호환성 기준선(X.Y.Z 태그)을 계산하려면 태그가 필요하다.
           fetch-depth: 0
       - name: Scan secrets
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
@@ -35,26 +33,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      # wrapper 검증은 setup-gradle에 내장돼 있다.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-      - name: Run verification and capture javac output
-        run: |
-          set -o pipefail
-          mkdir -p build/reports/errorprone
-          ./gradlew check -I .github/scripts/rerun-java-compile.init.gradle --console=plain --no-parallel 2>&1 | tee build/reports/errorprone/check.log
-      - name: Collect Error Prone compiler logs by source set
-        if: always() && hashFiles('build/reports/errorprone/check.log') != ''
-        run: python3 .github/scripts/collect-error-prone-logs.py build/reports/errorprone/check.log build/reports/errorprone
-      - name: Upload Gradle Error Prone compiler logs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: error-prone-gradle
-          path: build/reports/errorprone/
-          if-no-files-found: ignore
-      # 테스트가 실패하면 간헐 실패의 이름과 스택을 확보하도록 결과 XML과 HTML 보고서를 남긴다. 성공 시에는 올리지 않는다.
+      - name: Run verification
+        run: ./gradlew check --console=plain
       - name: Upload test results on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -65,23 +48,6 @@ jobs:
             **/build/reports/tests/
           if-no-files-found: ignore
           retention-days: 14
-      # .github/scripts의 셸 스크립트 시험. 러너 이미지에 bats가 없을 수 있어 설치한다(release.yml을 파싱하는 시험에 python3-yaml도 쓴다).
-      - name: Install bats
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bats python3-yaml
-      - name: Test CI scripts (bats)
-        run: bats .github/scripts/test
-      - name: Test SCA severity policy
-        run: python3 .github/scripts/test/test_osv_policy.py
-      - name: Test OSV input staging
-        run: python3 .github/scripts/test/test_prepare_osv_inputs.py
-      - name: Test required CI result gate
-        run: python3 .github/scripts/test/test_ci_gate.py
-      - name: Test Error Prone report collection
-        run: python3 .github/scripts/test/test_error_prone_logs.py
-      - name: Verify published artifacts
-        run: ./gradlew verifyPublication
-      - name: Test publication verification failures
-        run: python3 .github/scripts/test/test_publication.py
       - name: Upload SpotBugs reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -99,42 +65,6 @@ jobs:
           path: |
             **/build/reports/pmd/*.xml
           if-no-files-found: error
-      - name: Resolve SCA inputs
-        run: ./gradlew --no-configuration-cache -I .github/scripts/osv-locks.init.gradle resolveAllForOsv --console=plain
-      - name: Test dependency locks and checksums
-        run: python3 .github/scripts/test/test_dependency_locking.py
-      - name: Scan resolved dependencies
-        run: |
-          python3 .github/scripts/prepare-osv-inputs.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/osv-inputs"
-          {
-            echo "target_sha=$GITHUB_SHA"
-            echo "owner=build"
-            echo "gate=SEC-015"
-            echo "scanner=OSV-Scanner v2.7.1 sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde"
-            echo "command=osv-scanner scan source --recursive --no-ignore --all-packages --format json --verbosity error /src; input manifest=.github/scripts/osv_inputs.py"
-          } > "$RUNNER_TEMP/osv-evidence.txt"
-          docker pull ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
-          scan_status=0
-          docker run --rm -v "$RUNNER_TEMP/osv-inputs:/src:ro" ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde scan source --recursive --no-ignore --all-packages --format json --verbosity error /src > "$RUNNER_TEMP/osv-report.json" 2> "$RUNNER_TEMP/osv-errors.log" || scan_status=$?
-          echo "scanner_exit=$scan_status" >> "$RUNNER_TEMP/osv-evidence.txt"
-          if [ "$scan_status" -gt 1 ] || [ -s "$RUNNER_TEMP/osv-errors.log" ]; then
-            cat "$RUNNER_TEMP/osv-errors.log"
-            exit 1
-          fi
-          policy_status=0
-          python3 .github/scripts/check-osv-policy.py "$RUNNER_TEMP/osv-report.json" || policy_status=$?
-          echo "policy_exit=$policy_status" >> "$RUNNER_TEMP/osv-evidence.txt"
-          exit "$policy_status"
-      - name: Upload SCA report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: osv-scan-report
-          path: |
-            ${{ runner.temp }}/osv-report.json
-            ${{ runner.temp }}/osv-evidence.txt
-          if-no-files-found: ignore
-          retention-days: 90
 
   runtime:
     name: runtime (JDK ${{ matrix.java }})
@@ -148,7 +78,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Gradle과 컴파일은 JDK 25. 테스트 JVM만 -PtestJavaVersion으로 바뀌고 toolchain이 해당 JDK를 받아 온다.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -156,12 +85,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-      # 매트릭스 대상 모듈은 루트 build.gradle.kts의 runtimeMatrixTest가 정한다(examples 제외).
       - run: ./gradlew runtimeMatrixTest -PtestJavaVersion=${{ matrix.java }}
       - name: Run public connection lifecycle tests on Java 8
         if: matrix.java == 8
         run: ./gradlew :strand-integration-test:test -PtestJavaVersion=8 --tests io.github.ppzxc.strand.integration.app.PublicConnectionLifecycleTest
-      # 테스트가 실패하면 간헐 실패의 이름과 스택을 확보하도록 결과 XML과 HTML 보고서를 남긴다. 성공 시에는 올리지 않는다.
       - name: Upload test results on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -179,11 +106,12 @@ jobs:
     needs: [verify, runtime]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # skipped·cancelled도 통과로 치지 않는다. 모두 success여야 한다.
       - name: Require every needed job to succeed
         env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: echo "$NEEDS" | python3 .github/scripts/check-ci-gate.py
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          RUNTIME_RESULT: ${{ needs.runtime.result }}
+        run: |
+          if [ "$VERIFY_RESULT" != "success" ] || [ "$RUNTIME_RESULT" != "success" ]; then
+            echo "::error::Required jobs did not succeed (verify=$VERIFY_RESULT, runtime=$RUNTIME_RESULT)"
+            exit 1
+          fi

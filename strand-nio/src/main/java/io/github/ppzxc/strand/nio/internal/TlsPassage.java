@@ -8,7 +8,6 @@ import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLException;
 import org.jspecify.annotations.NullMarked;
 
-/** Implements TLS over a transport passage. */
 @NullMarked
 public final class TlsPassage extends TlsPump implements Passage {
     public TlsPassage(final Passage transport, final SSLEngine engine, final TlsSizes sizes) throws SSLException {

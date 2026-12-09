@@ -14,7 +14,6 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Owns the socket accept loop for an NIO server. */
 @NullMarked
 public final class Listener {
     private final ServerSocketChannel server;
@@ -95,19 +94,16 @@ public final class Listener {
         }
     }
 
-    /** Returns the address bound by this listener. */
     public SocketAddress localAddress() {
         return localAddressValue;
     }
 
-    /** Stops accepting new connections and closes the listening socket. */
     public void close() {
         if (closedFlag.compareAndSet(false, true)) {
             closeServerQuietly();
         }
     }
 
-    /** Returns a stage completed after the accept loop stops. */
     public CompletionStage<@Nullable Void> closed() {
         return closedStage.thenApply(done -> null);
     }

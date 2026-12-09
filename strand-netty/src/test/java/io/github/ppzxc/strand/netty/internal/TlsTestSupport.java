@@ -20,17 +20,14 @@ public final class TlsTestSupport {
 
     private TlsTestSupport() {}
 
-    /// Returns the test server TLS context.
     public static SSLContext server() {
         return Holder.CONTEXTS.server;
     }
 
-    /// Returns the test client TLS context.
     public static SSLContext client() {
         return Holder.CONTEXTS.client;
     }
 
-    /// Returns a TLS context that does not trust the test server.
     public static SSLContext stranger() {
         return Holder.CONTEXTS.stranger;
     }

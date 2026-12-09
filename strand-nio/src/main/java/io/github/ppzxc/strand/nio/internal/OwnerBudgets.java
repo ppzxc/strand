@@ -10,7 +10,6 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NullMarked;
 
-/** Tracks resource limits shared by one NIO endpoint and its connections. */
 @NullMarked
 public final class OwnerBudgets {
 

@@ -6,7 +6,6 @@ import io.github.ppzxc.strand.core.internal.Endpoint;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Derives the memory needed for protocol progress.
 @NullMarked
 public final class ProgressSpace {
     static final long CONTROL_UNIT = Endpoint.FRAME_HEADER_SIZE + Integer.BYTES + Long.BYTES;

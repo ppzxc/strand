@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.net.URI;
 import org.jspecify.annotations.NullMarked;
 
-/// Encodes and decodes WebSocket transport messages.
 @NullMarked
 public final class WebSocketWire extends WebSocketIo {
     public static final String SUBPROTOCOL = "strand";

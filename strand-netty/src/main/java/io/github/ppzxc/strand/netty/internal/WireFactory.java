@@ -4,7 +4,6 @@ import java.net.URI;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/// Creates the wire implementation for a transport.
 @NullMarked
 public final class WireFactory {
     private static final String[] REQUIRED = {

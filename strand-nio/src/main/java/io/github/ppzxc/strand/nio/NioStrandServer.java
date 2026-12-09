@@ -22,7 +22,6 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Accepts incoming NIO-backed Strand connections. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
 @NullMarked
 public final class NioStrandServer {
@@ -48,12 +47,10 @@ public final class NioStrandServer {
         this.lifecycle = common.newOwnerShutdown(unreleased);
     }
 
-    /** Creates a builder for an NIO server. */
     public static Builder builder() {
         return new Builder();
     }
 
-    /** Builds an NIO server and its connection settings. */
     public static final class Builder extends CommonSettings<Builder> {
         private @Nullable CredentialVerifier verifier;
         private @Nullable RequestHandler handlerValue;
@@ -113,7 +110,6 @@ public final class NioStrandServer {
         }
     }
 
-    /** Binds a listener to the address and completes with the active listener. */
     @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
     public CompletionStage<Listener> listen(final SocketAddress address) {
         Objects.requireNonNull(address, "address");
@@ -275,28 +271,22 @@ public final class NioStrandServer {
         }
     }
 
-    /** Returns handlers the application has not yet claimed after preparation
-     * timed out. */
     public List<UnreleasedHandler> unreleasedHandlers() {
         return unreleased.snapshot();
     }
 
-    /** Returns the current and peak usage of an owner-scoped resource. */
     public ResourceUsage resourceUsage(final Resource resource) {
         return common.resourceUsage(resource);
     }
 
-    /** Stops accepting connections and closes this server's resources. */
     public CompletionStage<@Nullable Void> shutdown() {
         return lifecycle.shutdown();
     }
 
-    /** Returns the final outcome of this server's shutdown. */
     public Result<ShutdownResult> shutdownResult() {
         return lifecycle.result();
     }
 
-    /** Returns a stage that completes after all server resources are released. */
     public CompletionStage<@Nullable Void> resourcesTerminated() {
         return lifecycle.terminated();
     }

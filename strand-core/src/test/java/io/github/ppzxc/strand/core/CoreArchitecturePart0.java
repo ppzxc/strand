@@ -7,7 +7,6 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
-import com.tngtech.archunit.library.freeze.FreezingArchRule;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Assertions;
@@ -63,15 +62,11 @@ abstract class CoreArchitecturePart0 {
         return classes;
     }
 
-    static ArchRule freeze(final ArchRule rule) {
-        return FreezingArchRule.freeze(rule);
-    }
-
     @Test
     void coreHasNoTransportDependencies() {
         final JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
 
-        freeze(coreDoesNotDependOnTransportModules()).check(classes);
+        coreDoesNotDependOnTransportModules().check(classes);
     }
 
     @Test

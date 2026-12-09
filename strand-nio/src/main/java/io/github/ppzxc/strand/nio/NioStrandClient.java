@@ -20,7 +20,6 @@ import java.util.concurrent.CompletionStage;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Creates NIO-backed connections to a Strand server. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
 @NullMarked
 public final class NioStrandClient {
@@ -50,12 +49,10 @@ public final class NioStrandClient {
         EndpointConfig create();
     }
 
-    /** Creates a builder for an NIO client. */
     public static Builder builder() {
         return new Builder();
     }
 
-    /** Builds an NIO client and its connection settings. */
     public static final class Builder extends CommonSettings<Builder> {
         private @Nullable Credentials credentialsValue;
         private @Nullable RequestHandler handlerValue;
@@ -92,7 +89,6 @@ public final class NioStrandClient {
             return this;
         }
 
-        /** Builds the client using the configured authentication and request handler. */
         public NioStrandClient build() {
             final Common common = validate();
             final Credentials auth = credentialsValue;
@@ -108,13 +104,10 @@ public final class NioStrandClient {
         }
     }
 
-    /** Connects to a server and completes when connection preparation succeeds
-     * or fails. */
     public CompletionStage<NioStrandConnection> connect(final SocketAddress address) {
         return connectAttempt(address).result();
     }
 
-    /** Starts a connection attempt and exposes its result and transport-release stages. */
     public NioConnectAttempt connectAttempt(final SocketAddress address) {
         return new ConnectAttempt().open(address);
     }
@@ -265,22 +258,18 @@ public final class NioStrandClient {
         }
     }
 
-    /** Returns current and peak usage for an owner-scoped resource. */
     public ResourceUsage resourceUsage(final Resource resource) {
         return common.resourceUsage(resource);
     }
 
-    /** Stops new connection attempts and begins client shutdown. */
     public CompletionStage<@Nullable Void> shutdown() {
         return lifecycle.shutdown();
     }
 
-    /** Returns the final outcome of client shutdown. */
     public Result<ShutdownResult> shutdownResult() {
         return lifecycle.result();
     }
 
-    /** Returns a stage that completes after all client resources are released. */
     public CompletionStage<@Nullable Void> resourcesTerminated() {
         return lifecycle.terminated();
     }

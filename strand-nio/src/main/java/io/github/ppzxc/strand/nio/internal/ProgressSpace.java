@@ -6,7 +6,6 @@ import io.github.ppzxc.strand.core.internal.Endpoint;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Derives the minimum resource space required for forward progress. */
 @NullMarked
 public final class ProgressSpace extends ProgressQueries {
 

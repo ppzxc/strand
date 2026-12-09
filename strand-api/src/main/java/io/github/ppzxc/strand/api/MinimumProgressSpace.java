@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.api;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Minimum per-resource reservation needed for protocol progress. */
 @NullMarked
 public final class MinimumProgressSpace {
     private final long frame;
@@ -27,7 +26,6 @@ public final class MinimumProgressSpace {
         this.tlsControl = tlsControl;
     }
 
-    /// Creates a non-negative per-resource progress reservation.
     @SuppressWarnings("PMD.ShortMethodName")
     public static MinimumProgressSpace of(
             final long frame,
@@ -42,7 +40,6 @@ public final class MinimumProgressSpace {
         return new MinimumProgressSpace(frame, control, result, plaintext, ciphertext, tlsControl);
     }
 
-    /// Returns the required progress reservation for a resource.
     public long get(final Resource resource) {
         final long minimum;
         switch (resource) {

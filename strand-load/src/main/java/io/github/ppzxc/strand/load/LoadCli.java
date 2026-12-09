@@ -10,19 +10,16 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
-/// Command-line entry point for load generation and result reporting.
 @NullMarked
 public final class LoadCli {
     private LoadCli() {}
 
-    /// Starts the load command with the process streams.
     @SuppressWarnings({"SystemOut"})
     public static void main(final String[] args) {
         final int exit = execute(Arrays.asList(args), System.out, System.err);
         System.exit(exit);
     }
 
-    /// Runs a load command with injectable input and output streams.
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     public static int execute(final List<String> args, final PrintStream out, final PrintStream err) {
         int status = 1;

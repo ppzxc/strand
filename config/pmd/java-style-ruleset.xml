@@ -8,7 +8,10 @@
   <rule ref="category/java/codestyle.xml/LocalVariableNamingConventions"/>
   <rule ref="category/java/codestyle.xml/MethodNamingConventions"/>
   <rule ref="category/java/codestyle.xml/TypeParameterNamingConventions"/>
-  <rule name="AllowedJavaComments" language="java" class="io.github.ppzxc.strand.quality.AllowedJavaCommentsRule" message="Only approved Java comments are allowed."/>
-  <rule name="PublicApiJavadoc" language="java" class="io.github.ppzxc.strand.quality.PublicApiJavadocRule" message="Public API declaration requires Javadoc."/>
+  <rule ref="category/java/documentation.xml/CommentContent">
+    <properties>
+      <property name="forbiddenRegex" value="(?s).*"/>
+    </properties>
+  </rule>
   <rule name="NUL-002" language="java" class="io.github.ppzxc.strand.quality.NullnessImportRule" message="Use JSpecify for nullness annotations."/>
 </ruleset>

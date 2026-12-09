@@ -7,7 +7,6 @@ import java.nio.channels.spi.SelectorProvider;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 
-/// Adapts a Netty server socket to the Strand listener.
 @NullMarked
 public final class StrandServerChannel extends NioServerSocketChannel {
     public StrandServerChannel() {

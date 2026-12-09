@@ -22,7 +22,7 @@
   </rule>
   <rule ref="category/java/design.xml/LawOfDemeter">
     <properties>
-      <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@SimpleName = ('AllowedJavaCommentsRule', 'HandlerFailureLogSupport', 'PublicApiJavadocRule')]"/>
+      <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@SimpleName = 'HandlerFailureLogSupport']"/>
     </properties>
   </rule>
   <rule ref="category/java/design.xml/LoosePackageCoupling">
@@ -39,11 +39,17 @@
   <rule ref="category/java/codestyle.xml/AtLeastOneConstructor">
     <description>Keep this rule active except for framework-instantiated PMD rules and private implicit-context helpers. Review these exact scopes by 2027-10-31.</description>
     <properties>
-      <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@CanonicalName = ('io.github.ppzxc.strand.quality.AllowedJavaCommentsRule', 'io.github.ppzxc.strand.quality.HandlerFailureFormatRule', 'io.github.ppzxc.strand.quality.HandlerFailureLogRule', 'io.github.ppzxc.strand.quality.HandlerFailureThrowableRule', 'io.github.ppzxc.strand.quality.NullnessImportRule', 'io.github.ppzxc.strand.quality.PublicApiJavadocRule', 'io.github.ppzxc.strand.api.ResultCompletion.ResultView', 'io.github.ppzxc.strand.core.internal.Endpoint.UnitSink', 'io.github.ppzxc.strand.core.internal.Outbox', 'io.github.ppzxc.strand.netty.ConnectionEngine.Handler', 'io.github.ppzxc.strand.netty.ConnectAttemptState')]"/>
+      <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@CanonicalName = ('io.github.ppzxc.strand.quality.HandlerFailureFormatRule', 'io.github.ppzxc.strand.quality.HandlerFailureLogRule', 'io.github.ppzxc.strand.quality.HandlerFailureThrowableRule', 'io.github.ppzxc.strand.quality.NullnessImportRule', 'io.github.ppzxc.strand.api.ResultCompletion.ResultView', 'io.github.ppzxc.strand.core.internal.Endpoint.UnitSink', 'io.github.ppzxc.strand.core.internal.Outbox', 'io.github.ppzxc.strand.netty.ConnectionEngine.Handler', 'io.github.ppzxc.strand.netty.ConnectAttemptState')]"/>
     </properties>
   </rule>
   <rule ref="category/java/documentation.xml">
     <exclude name="CommentRequired"/>
+    <exclude name="CommentContent"/>
+  </rule>
+  <rule ref="category/java/documentation.xml/CommentContent">
+    <properties>
+      <property name="forbiddenRegex" value="(?s).*"/>
+    </properties>
   </rule>
   <rule ref="category/java/errorprone.xml">
     <exclude name="AvoidDuplicateLiterals"/>

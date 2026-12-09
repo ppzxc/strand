@@ -9,7 +9,6 @@ import io.github.ppzxc.strand.core.internal.Status;
 import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 
-/// Represents a request received by a Netty server.
 @NullMarked
 public final class IncomingRequest {
     private final ConnectionEngine engine;
@@ -40,27 +39,22 @@ public final class IncomingRequest {
         this.endedValue = ended.asResult();
     }
 
-    /// Returns this request's message type.
     public int type() {
         return typeValue;
     }
 
-    /// Returns a copy of this request's payload.
     public byte[] payload() {
         return payloadValue.clone();
     }
 
-    /// Returns extensions attached to this request.
     public Extensions extensions() {
         return extensionsValue;
     }
 
-    /// Returns the connection that received this request.
     public NettyStrandConnection connection() {
         return connectionValue;
     }
 
-    /// Responds to this request with the supplied status and body.
     public Result<ResponseAcceptance> respond(final int status, final byte[] body) {
         if (!Status.isValid(status)) {
             throw new IllegalArgumentException("status는 0~16이어야 한다: " + status);
@@ -68,7 +62,6 @@ public final class IncomingRequest {
         return engine.respond(this, status, Objects.requireNonNull(body, "body"));
     }
 
-    /// Returns the result that completes when this request ends.
     public Result<RequestEnd> ended() {
         return endedValue;
     }

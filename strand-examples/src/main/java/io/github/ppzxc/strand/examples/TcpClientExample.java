@@ -17,7 +17,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
-/** Connects to the TCP server example, sends one request, and reports its result. */
 @NullMarked
 public final class TcpClientExample {
 

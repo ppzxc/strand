@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 
-/** Receive, time, and flush steps for an endpoint driver. */
 @NullMarked
 public abstract class DriverTransport extends DriverSession {
     DriverTransport(final Endpoint endpoint) {

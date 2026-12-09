@@ -1,3 +1,7 @@
+import io.github.ppzxc.gradle.StrandCompatExtension
+import io.github.ppzxc.gradle.compatBaselineVersion
+import io.github.ppzxc.gradle.compatHasBaseline
+import io.github.ppzxc.gradle.compatPatchOnly
 import japicmp.cmp.JApiCmpArchive
 import japicmp.cmp.JarArchiveComparator
 import japicmp.cmp.JarArchiveComparatorOptions
@@ -9,7 +13,6 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.PathSensitivity
 
-// 기준선 jar 대비 공개 API 호환성. PATCH만 올랐으면 위반 시 실패, MINOR 이상이면 보고만 한다.
 plugins {
   `java-library`
   id("strand.compat-baseline")
@@ -96,7 +99,6 @@ val japicmp = tasks.register("japicmp") {
       accessModifier = AccessModifier.PUBLIC
     }
 
-    // StdoutOutputGenerator.generate()는 OutputFilter로 AccessModifier.PUBLIC과 onlyModified 필터링을 in-place 적용한다.
     val reportText = StdoutOutputGenerator(reportOptions, jApiClasses).generate()
     reportFile.parentFile.mkdirs()
     reportFile.writeText(reportText, Charsets.UTF_8)

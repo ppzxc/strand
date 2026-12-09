@@ -8,7 +8,6 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Tracks this connection's own requests from queue through response. */
 @NullMarked
 public final class OwnRequestLedger extends LedgerAdmission {
 

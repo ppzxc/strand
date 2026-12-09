@@ -4,7 +4,6 @@ import io.github.ppzxc.strand.core.internal.CloseReason;
 import java.io.IOException;
 import org.jspecify.annotations.NullMarked;
 
-/** Provides non-blocking transport operations to the NIO engine. */
 @NullMarked
 public interface Passage extends AutoCloseable {
 

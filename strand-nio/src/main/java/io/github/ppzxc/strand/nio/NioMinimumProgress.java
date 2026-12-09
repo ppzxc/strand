@@ -7,14 +7,11 @@ import java.util.Objects;
 import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.NullMarked;
 
-/** Defines the minimum resource space needed for NIO progress. */
 @SuppressWarnings("PMD.LoosePackageCoupling")
 @NullMarked
 public final class NioMinimumProgress {
     private NioMinimumProgress() {}
 
-    /** Derives the minimum progress capacity for the configured frame and
-     * request limits. */
     @SuppressWarnings("PMD.ShortMethodName")
     public static MinimumProgressSpace of(
             final NioSecurity security,

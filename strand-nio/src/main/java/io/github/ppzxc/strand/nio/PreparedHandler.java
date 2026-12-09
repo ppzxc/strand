@@ -4,7 +4,6 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.NullMarked;
 
-/** Owns a prepared request handler and its disposal action. */
 @NullMarked
 public final class PreparedHandler {
     private final RequestHandler handlerValue;
@@ -16,25 +15,21 @@ public final class PreparedHandler {
         this.disposal = disposal;
     }
 
-    /** Creates a prepared handler with a disposal action. */
     @SuppressWarnings("PMD.ShortMethodName")
     public static PreparedHandler of(final RequestHandler handler, final Runnable disposal) {
         return new PreparedHandler(
                 Objects.requireNonNull(handler, "handler"), Objects.requireNonNull(disposal, "disposal"));
     }
 
-    /** Creates a prepared handler with no disposal action. */
     @SuppressWarnings("PMD.ShortMethodName")
     public static PreparedHandler of(final RequestHandler handler) {
         return of(handler, () -> {});
     }
 
-    /** Returns the prepared request handler. */
     public RequestHandler handler() {
         return handlerValue;
     }
 
-    /** Runs the disposal action at most once. */
     public void dispose() {
         if (disposed.compareAndSet(false, true)) {
             disposal.run();

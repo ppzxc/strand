@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.api;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Resource limits shared by requests on one connection. */
 @NullMarked
 public final class ConnectionLimits {
     private final long[] values;
@@ -11,7 +10,6 @@ public final class ConnectionLimits {
         this.values = values;
     }
 
-    /** Returns the configured limit for a connection-scoped resource. */
     public long get(final Resource resource) {
         final long value = values[resource.slot()];
         if (value == LimitBuilder.UNCONFIGURED) {
@@ -20,7 +18,6 @@ public final class ConnectionLimits {
         return value;
     }
 
-    /** Verifies that configured limits reserve enough space for protocol progress. */
     public void requireProgress(
             final long frame,
             final long control,
@@ -46,12 +43,10 @@ public final class ConnectionLimits {
         }
     }
 
-    /// Creates a builder for per-connection resource limits.
     public static Builder builder() {
         return new Builder();
     }
 
-    /// Builds immutable resource limits for one connection.
     public static final class Builder extends LimitBuilder<Builder> {
         @Override
         Builder self() {

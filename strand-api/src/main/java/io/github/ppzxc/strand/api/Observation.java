@@ -5,14 +5,12 @@ import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Tracks completion and callback failure for one result observation. */
 @NullMarked
 public final class Observation {
     private final ReentrantLock lock;
     private boolean done;
     private @Nullable Throwable failure;
 
-    /// Creates an observation that is not complete.
     public Observation() {
         lock = new ReentrantLock();
     }
@@ -27,7 +25,6 @@ public final class Observation {
         }
     }
 
-    /** Returns whether this observation has completed. */
     public boolean isDone() {
         lock.lock();
         try {
@@ -37,7 +34,6 @@ public final class Observation {
         }
     }
 
-    /** Returns the callback or executor failure after completion. */
     public Optional<Throwable> failureNow() {
         lock.lock();
         try {

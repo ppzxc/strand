@@ -10,7 +10,6 @@ import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Outbound bytes, deadlines, and peer request admission. */
 @NullMarked
 public class EndpointOutbound extends EndpointLocalFailure {
 

@@ -4,7 +4,6 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Close frames and own-request endings. */
 @NullMarked
 public class EndpointCloseSend extends EndpointSettlement {
 

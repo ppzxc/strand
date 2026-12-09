@@ -11,14 +11,11 @@ import java.util.jar.Manifest;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Reads the Strand version recorded in the packaged artifact manifest. */
 @NullMarked
 public final class StrandVersion {
 
     private StrandVersion() {}
 
-    /** Returns the packaged Strand version, or null when no manifest version is
-     * available. */
     @SuppressWarnings("PMD.LawOfDemeter")
     public static @Nullable String get() {
         final CodeSource source =

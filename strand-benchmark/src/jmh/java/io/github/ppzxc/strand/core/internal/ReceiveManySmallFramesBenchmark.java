@@ -7,7 +7,6 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
-/// Benchmarks receiving many small request frames.
 @State(Scope.Benchmark)
 @NullMarked
 public class ReceiveManySmallFramesBenchmark {
@@ -21,7 +20,6 @@ public class ReceiveManySmallFramesBenchmark {
     private Endpoint endpoint;
     private byte[] chunk;
 
-    /// Prepares many small request frames for each invocation.
     @Setup
     public void setup() {
         endpoint = BenchSupport.establish(EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE))[1];
@@ -38,7 +36,6 @@ public class ReceiveManySmallFramesBenchmark {
         }
     }
 
-    /// Measures receiving many small request frames.
     @Benchmark
     public void receive() {
         BenchSupport.receive(endpoint, chunk);

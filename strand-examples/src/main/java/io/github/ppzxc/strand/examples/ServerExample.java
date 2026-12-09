@@ -17,7 +17,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NullMarked;
 
-/** Runs a TCP server that responds to application requests with an echo. */
 @NullMarked
 public final class ServerExample {
 

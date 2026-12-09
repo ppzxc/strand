@@ -2,11 +2,9 @@ package io.github.ppzxc.strand.nio.internal;
 
 import org.jspecify.annotations.NullMarked;
 
-/** Represents input bytes or end-of-input from a passage. */
 @NullMarked
 public final class Inbound {
 
-    /** Identifies the kind of input represented by an inbound value. */
     public enum Kind {
         NONE,
 

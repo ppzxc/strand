@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.api.CloseNotice;
 import org.jspecify.annotations.NullMarked;
 
-/** Reports that a connection ended during preparation. */
 @NullMarked
 public final class ConnectionEndedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
@@ -15,7 +14,6 @@ public final class ConnectionEndedException extends RuntimeException {
         this.closeNotice = closeNotice;
     }
 
-    /** Returns the notice that ended connection preparation. */
     public CloseNotice notice() {
         return closeNotice;
     }

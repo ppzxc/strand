@@ -1,6 +1,6 @@
 # strand-load
 
-nio와 netty 전송을 실제 소켓 위에서 비교하는 부하 하네스(#422, 스펙 #430). 배포하지 않는 모듈이며 JMH 기반 `strand-benchmark`(core 내부 증가율)와 분리되어 있다. 측정 결과의 해석은 [`docs/research/transport-load-comparison.md`](../docs/research/transport-load-comparison.md), 측정이 필요한 이유는 [`docs/research/netty-adoption.md`](../docs/research/netty-adoption.md)에 있다.
+nio와 netty 전송을 실제 소켓 위에서 비교하는 부하 하네스(#422, 스펙 #430). 배포하지 않는 모듈이며 JMH 기반 `strand-benchmark`(core 내부 증가율)와 분리되어 있다.
 
 서버(nio 또는 netty)와 부하 생성기는 **별도 프로세스**로 뜬다. 부하 생성기 코드 경로는 서버 전송과 무관하게 고정(기본 nio 클라이언트)이라 **서버 전송이 유일한 변수**다. 측정 때마다 두 프로세스를 새로 띄우고, 끝나면 정리한다(남는 프로세스가 없다).
 
@@ -89,7 +89,7 @@ java -cp "$LOAD/*" io.github.ppzxc.strand.load.LoadCli table --input core-matrix
 
 ## 결과
 
-JSON이 원본이다(`schemaVersion`, `metadata`(JDK·OS·코어 수·git SHA·설정), `runs`, `summary`; 행렬은 `cells`). 표는 항상 JSON에서 만든다. 결과는 커밋하지 않는다. 머신 종속 수치가 저장소를 오염하기 때문이다. 해석만 `docs/research/`에 문서로 남긴다.
+JSON이 원본이다(`schemaVersion`, `metadata`(JDK·OS·코어 수·git SHA·설정), `runs`, `summary`; 행렬은 `cells`). 표는 항상 JSON에서 만든다. 결과는 커밋하지 않는다. 머신 종속 수치가 저장소를 오염하기 때문이다.
 
 ## 재현 조건
 

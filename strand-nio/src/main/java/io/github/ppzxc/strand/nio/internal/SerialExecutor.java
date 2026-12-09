@@ -8,7 +8,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 
-/** Runs submitted tasks one at a time on a backing executor. */
 @NullMarked
 public final class SerialExecutor implements Executor {
     private final Executor backing;

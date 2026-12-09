@@ -5,7 +5,6 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Combines per-connection and per-owner resource limits. */
 @NullMarked
 public final class ResourceLimits {
     private final ConnectionLimits connection;
@@ -16,17 +15,14 @@ public final class ResourceLimits {
         this.owner = owner;
     }
 
-    /// Returns limits shared by each connection independently.
     public ConnectionLimits perConnection() {
         return connection;
     }
 
-    /// Returns limits shared by all connections owned by one strand.
     public OwnerLimits perOwner() {
         return owner;
     }
 
-    /// Validates that the configured scopes can make progress on every resource.
     public void requireProgress(
             final long frame,
             final long control,
@@ -52,12 +48,10 @@ public final class ResourceLimits {
         }
     }
 
-    /// Creates a builder that requires limits for both ownership scopes.
     public static Builder builder() {
         return new Builder();
     }
 
-    /// Builds the combined limits for connection and owner scopes.
     public static final class Builder {
         private @Nullable ConnectionLimits connection;
         private @Nullable OwnerLimits owner;

@@ -12,7 +12,6 @@ import java.nio.channels.SocketChannel;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.NullMarked;
 
-/** Implements a non-blocking passage over a TCP socket. */
 @NullMarked
 public final class TcpPassage implements Passage {
 

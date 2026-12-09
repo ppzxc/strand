@@ -4,13 +4,11 @@ import java.util.OptionalLong;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Protocol event emitted by an endpoint. */
 @NullMarked
 public final class Event extends EventView {
 
     static final int RESPONSE_MISMATCH = Status.INTERNAL;
 
-    /** Kind of protocol event. */
     public enum Kind {
         RESULT,
 

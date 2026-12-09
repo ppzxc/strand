@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.core.internal;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import org.jspecify.annotations.NullMarked;
 
-/** Clock advance and connection errors. */
 @NullMarked
 public class EndpointClock extends EndpointPing {
 

@@ -9,7 +9,6 @@ import java.util.OptionalLong;
 import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 
-/** Shared endpoint fields and collection budgets. */
 @NullMarked
 public class EndpointBudget {
 
