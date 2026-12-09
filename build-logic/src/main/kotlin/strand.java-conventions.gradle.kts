@@ -1,3 +1,5 @@
+import org.gradle.api.GradleException
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import net.ltgt.gradle.errorprone.errorprone
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
@@ -9,25 +11,33 @@ plugins {
   id("net.ltgt.errorprone")
 }
 
-private val catalog = libsCatalog
+val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
+fun lib(alias: String) = libs.findLibrary(alias).orElseThrow { IllegalStateException("libs 카탈로그에 라이브러리 '$alias'가 없다") }
+fun ver(alias: String) = libs.findVersion(alias).orElseThrow { IllegalStateException("libs 카탈로그에 버전 '$alias'가 없다") }.requiredVersion
+val pluginClass = object {}.javaClass
+val errorProneArguments = checkNotNull(pluginClass.getResourceAsStream("/errorprone/checks.cfg")) {
+  "Missing Error Prone policy: checks.cfg"
+}.bufferedReader().useLines { lines ->
+  lines.map { it.substringBefore('#').trim() }.filter(String::isNotEmpty).toList()
+}
 
 repositories {
   mavenCentral()
 }
 
-apply(from = requireNotNull(StrandBuild::class.java.getResource("/strand/spotbugs.gradle")).toURI())
+apply(from = requireNotNull(pluginClass.getResource("/strand/spotbugs.gradle")).toURI())
 
 java {
   toolchain {
-    languageVersion = JavaLanguageVersion.of(StrandBuild.TOOLCHAIN_JAVA_VERSION)
+    languageVersion = JavaLanguageVersion.of(25)
   }
 }
 
 tasks.withType<JavaCompile>().configureEach {
-  options.release = StrandBuild.JAVA_RELEASE
+  options.release = 8
   options.encoding = "UTF-8"
   options.compilerArgs.addAll(listOf("-Xlint:all,-options", "-Xmaxwarns", "0"))
-  options.errorprone.errorproneArgs.addAll(ErrorProneCollection.arguments)
+  options.errorprone.errorproneArgs.addAll(errorProneArguments)
 }
 
 tasks.named<JavaCompile>("compileTestJava") {
@@ -35,12 +45,12 @@ tasks.named<JavaCompile>("compileTestJava") {
 }
 
 dependencies {
-  errorprone(catalog.library("errorprone-core"))
-  testImplementation(platform(catalog.library("junit-bom")))
-  testImplementation(catalog.library("junit-jupiter"))
-  testImplementation(catalog.library("assertj-core"))
-  testImplementation(catalog.library("jqwik"))
-  testRuntimeOnly(catalog.library("junit-platform-launcher"))
+  errorprone(lib("errorprone-core"))
+  testImplementation(platform(lib("junit-bom")))
+  testImplementation(lib("junit-jupiter"))
+  testImplementation(lib("assertj-core"))
+  testImplementation(lib("jqwik"))
+  testRuntimeOnly(lib("junit-platform-launcher"))
 }
 
 configurations.configureEach {
@@ -59,12 +69,29 @@ fun resolvedComponents(configurationName: String): Provider<Set<String>> {
   }
 }
 
-val verifyTestDependencies = tasks.register<VerifyTestDependencies>("verifyTestDependencies") {
+val verifyTestDependencies = tasks.register("verifyTestDependencies") {
   group = "verification"
   description = "jqwik is present only on the test classpath and Instancio is absent from the resolved graphs."
-  testRuntimeComponents.set(resolvedComponents("testRuntimeClasspath"))
-  compileComponents.set(resolvedComponents("compileClasspath"))
-  runtimeComponents.set(resolvedComponents("runtimeClasspath"))
+  val testRuntimeComponents = resolvedComponents("testRuntimeClasspath")
+  val compileComponents = resolvedComponents("compileClasspath")
+  val runtimeComponents = resolvedComponents("runtimeClasspath")
+  inputs.property("testRuntimeComponents", testRuntimeComponents)
+  inputs.property("compileComponents", compileComponents)
+  inputs.property("runtimeComponents", runtimeComponents)
+  doLast {
+    val instancio = testRuntimeComponents.get().filter { it.startsWith("org.instancio:") }
+    if (instancio.isNotEmpty()) {
+      throw GradleException("Instancio dependency is forbidden: ${instancio.sorted()}")
+    }
+    if (testRuntimeComponents.get().none { it.startsWith("net.jqwik:jqwik-engine:") }) {
+      throw GradleException("jqwik engine is missing from testRuntimeClasspath")
+    }
+    val mainJqwik = (compileComponents.get() + runtimeComponents.get()).filter { it.startsWith("net.jqwik:") }
+    if (mainJqwik.isNotEmpty()) {
+      throw GradleException("jqwik must remain test-only: ${mainJqwik.sorted()}")
+    }
+    logger.lifecycle("jqwik engine is present on testRuntimeClasspath")
+  }
 }
 
 tasks.test {
@@ -90,6 +117,6 @@ spotless {
     val config = providers.fileContents(rootProject.layout.projectDirectory.file("config/spotless/spotless.properties"))
       .asText.map { text -> Properties().apply { load(text.reader()) } }.get()
     check(config.getProperty("formatter") == "palantir") { "Unsupported Spotless formatter" }
-    palantirJavaFormat(catalog.version("palantir-java-format"))
+    palantirJavaFormat(ver("palantir-java-format"))
   }
 }

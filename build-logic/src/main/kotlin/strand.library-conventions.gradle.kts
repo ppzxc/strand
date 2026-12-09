@@ -4,6 +4,8 @@ import com.vanniktech.maven.publish.SourcesJar
 import net.ltgt.gradle.errorprone.errorprone
 import net.ltgt.gradle.nullaway.nullaway
 import org.gradle.external.javadoc.StandardJavadocDocletOptions
+import org.gradle.api.GradleException
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.publish.PublishingExtension
 import java.time.LocalDate
 
@@ -16,7 +18,9 @@ plugins {
   id("org.cyclonedx.bom")
 }
 
-private val catalog = libsCatalog
+private val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
+private fun lib(alias: String) = libs.findLibrary(alias).orElseThrow { IllegalStateException("libs 카탈로그에 라이브러리 '$alias'가 없다") }
+private fun ver(alias: String) = libs.findVersion(alias).orElseThrow { IllegalStateException("libs 카탈로그에 버전 '$alias'가 없다") }.requiredVersion
 private val artifactName = project.name
 private val moduleName = "io.github.ppzxc.strand.${project.name.removePrefix("strand-")}"
 private val minimumCoverage = "0.90".toBigDecimal()
@@ -29,8 +33,8 @@ extensions.configure<PublishingExtension> {
 }
 
 dependencies {
-  errorprone(catalog.library("nullaway"))
-  compileOnlyApi(catalog.library("jspecify"))
+  errorprone(lib("nullaway"))
+  compileOnlyApi(lib("jspecify"))
 }
 
 nullaway {
@@ -59,7 +63,7 @@ tasks.named<JavaCompile>("compileJava") {
     sourceSets.main.get().java.srcDirs.map { it.absolutePath },
     taskName = "compileJava",
     sourceSet = "main",
-    targetRelease = StrandBuild.JAVA_RELEASE,
+    targetRelease = 8,
     exceptions = listOf(
       CompilerWarningException(
         "unknown enum constant ElementType.MODULE",
@@ -140,7 +144,7 @@ tasks.jar {
 }
 
 jacoco {
-  toolVersion = catalog.version("jacoco")
+  toolVersion = ver("jacoco")
 }
 
 tasks.jacocoTestCoverageVerification {
@@ -160,7 +164,7 @@ tasks.jacocoTestCoverageVerification {
   }
 }
 
-val verifyDependencies = tasks.register<VerifyDependencyAllowlist>("verifyDependencies") {
+val verifyDependencies = tasks.register("verifyDependencies") {
   group = "verification"
   description = "외부 런타임 의존성 0, 컴파일 의존성은 JSpecify만 허용하는지 검사한다(같은 저장소의 strand-core 프로젝트는 예외)."
   fun resolved(configurationName: String): Provider<Set<String>> {
@@ -169,37 +173,63 @@ val verifyDependencies = tasks.register<VerifyDependencyAllowlist>("verifyDepend
       result.allComponents.filter { it != root }.map { it.id.displayName }.toSet()
     }
   }
-  modulePath.set(project.path)
-  runtimeComponents.set(resolved("runtimeClasspath"))
-  compileComponents.set(resolved("compileClasspath"))
-  val jspecify = catalog.library("jspecify").get()
+  val modulePath = project.path
+  val runtimeComponents = resolved("runtimeClasspath")
+  val compileComponents = resolved("compileClasspath")
+  val allowedRuntime = objects.setProperty<String>()
+  val allowedCompile = objects.setProperty<String>()
+  val passedMarker = layout.buildDirectory.file("verifyDependencies/ok")
+  val jspecify = lib("jspecify").get()
   allowedCompile.add("${jspecify.module.group}:${jspecify.module.name}:${jspecify.versionConstraint.requiredVersion}")
   // 전송 모듈(strand-nio)은 core와 공통 앱 API(strand-api)에만 의존하고 함께 배포한다. 같은 저장소의 두 프로젝트만 허용한다.
   allowedRuntime.add("project ':strand-core'")
   allowedCompile.add("project ':strand-core'")
   // core는 공통 앱 API에 의존하지 않는다(#312). strand-api 의존은 전송 모듈에만 허용한다.
-  if (project.path == ":strand-nio" || project.path == ":strand-netty") {
+  if (modulePath == ":strand-nio" || modulePath == ":strand-netty") {
     allowedRuntime.add("project ':strand-api'")
     allowedCompile.add("project ':strand-api'")
     // Transport modules use paired SpotBugs suppression annotations; keep their types compile-only and out of runtime/POM metadata.
     allowedCompile.add("com.github.spotbugs:spotbugs-annotations:4.10.5")
     allowedCompile.add("com.google.code.findbugs:jsr305:3.0.2")
   }
-  if (project.path == ":strand-nio" || project.path == ":strand-netty") {
-    val annotations = catalog.library("errorprone-annotations").get()
+  if (modulePath == ":strand-nio" || modulePath == ":strand-netty") {
+    val annotations = lib("errorprone-annotations").get()
     // Transport builders use CanIgnoreReturnValue; the annotation stays compile-only and out of the POM.
     allowedCompile.add("${annotations.module.group}:${annotations.module.name}:${annotations.versionConstraint.requiredVersion}")
   }
-  if (project.path == ":strand-api" || project.path == ":strand-core") {
-    val annotations = catalog.library("errorprone-annotations").get()
+  if (modulePath == ":strand-api" || modulePath == ":strand-core") {
+    val annotations = lib("errorprone-annotations").get()
     // Public API and core builders use CanIgnoreReturnValue; the annotation stays compile-only and out of the POM.
     allowedCompile.add("${annotations.module.group}:${annotations.module.name}:${annotations.versionConstraint.requiredVersion}")
   }
   // Netty 전송 모듈은 앱이 제공하는 Netty를 컴파일에만 쓴다(compileOnlyApi). 런타임 의존성은 여전히 허용하지 않는다.
-  if (project.path == ":strand-netty") {
+  if (modulePath == ":strand-netty") {
     allowedCompile.addAll(resolved("compileClasspath").map { components -> components.filter { it.startsWith("io.netty:") }.toSet() })
   }
-  passedMarker.set(layout.buildDirectory.file("verifyDependencies/ok"))
+  inputs.property("runtimeComponents", runtimeComponents)
+  inputs.property("compileComponents", compileComponents)
+  inputs.property("allowedRuntime", allowedRuntime)
+  inputs.property("allowedCompile", allowedCompile)
+  outputs.file(passedMarker)
+  outputs.cacheIf { true }
+  doLast {
+    val problems = mutableListOf<String>()
+    val runtime = runtimeComponents.get() - allowedRuntime.get()
+    if (runtime.isNotEmpty()) {
+      problems += "runtimeClasspath에는 ${allowedRuntime.get().sorted()}만 허용된다. 허용 외: ${runtime.sorted()}"
+    }
+    val unexpected = compileComponents.get() - allowedCompile.get()
+    if (unexpected.isNotEmpty()) {
+      problems += "compileClasspath에는 ${allowedCompile.get().sorted()}만 허용된다. 허용 외: ${unexpected.sorted()}"
+    }
+    if (problems.isNotEmpty()) {
+      throw GradleException("$modulePath 의존성 0 검사 실패\n" + problems.joinToString("\n") { "  - $it" })
+    }
+    passedMarker.get().asFile.apply {
+      parentFile.mkdirs()
+      writeText("ok\n")
+    }
+  }
 }
 
 // POM description은 POM 생성 시점에야 읽혀 늦게 실패하므로, check에서 먼저 누락을 드러낸다.

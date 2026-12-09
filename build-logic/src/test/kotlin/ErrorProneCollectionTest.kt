@@ -2,11 +2,18 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class ErrorProneCollectionTest {
+  private fun errorProneArguments(): List<String> =
+    checkNotNull(javaClass.getResourceAsStream("/errorprone/checks.cfg")) { "Missing Error Prone policy: checks.cfg" }
+      .bufferedReader().useLines { lines ->
+        lines.map { it.substringBefore('#').trim() }.filter(String::isNotEmpty).toList()
+      }
+
   @Test
   fun `collected checks fail the build`() {
-    val rules = ErrorProneCollection.arguments.filter { it.startsWith("-Xep:") }
+    val arguments = errorProneArguments()
+    val rules = arguments.filter { it.startsWith("-Xep:") }
 
-    assertThat(ErrorProneCollection.arguments)
+    assertThat(arguments)
       .doesNotContain("-XepAllErrorsAsWarnings", "-XepAllDisabledChecksAsWarnings", "-XepAllSuggestionsAsWarnings")
     assertThat(rules).isNotEmpty
     assertThat(rules).allSatisfy { rule ->

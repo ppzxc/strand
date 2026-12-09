@@ -10,6 +10,6 @@ plugins {
 }
 
 tasks.withType<JavaCompile>().configureEach {
-  options.release = StrandBuild.TOOLCHAIN_JAVA_VERSION
+  options.release.set(java.toolchain.languageVersion.map { it.asInt() })
   options.errorprone.errorproneArgs.add("-Xep:Java8ApiChecker:OFF")
 }
