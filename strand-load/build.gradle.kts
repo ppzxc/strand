@@ -8,7 +8,7 @@ plugins {
 val nettyVersion = providers.gradleProperty("nettyVersion")
 
 dependencies {
-  testImplementation(libsCatalog.library("archunit"))
+  testImplementation(libs.archunit)
   implementation(project(":strand-nio"))
   implementation(project(":strand-netty"))
   implementation("io.netty:netty-transport:${nettyVersion.get()}")

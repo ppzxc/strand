@@ -32,20 +32,39 @@ class JavaStyleCheckTest {
 
   @Test
   fun `matching style baseline permits one existing finding`() {
-    assertThat(unapprovedJavaStyleFindings(listOf("existing"), listOf("existing")))
-      .isEmpty()
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot("docs/quality/java-style-baseline.txt", "src/Sample.java:1: AllowedJavaComments\n")
+    fixture.writeAtRepoRoot("src/Sample.java", "class Sample { // line\n}\n")
+
+    val result = fixture.run("checkJavaComments")
+
+    assertThat(result.task(":checkJavaComments")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
   }
 
   @Test
   fun `removing an old style finding does not offset a new one`() {
-    assertThat(unapprovedJavaStyleFindings(listOf("new"), listOf("old")))
-      .containsExactly("new")
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot("docs/quality/java-style-baseline.txt", "src/Old.java:1: AllowedJavaComments\n")
+    fixture.writeAtRepoRoot("src/Sample.java", "class Sample { // line\n}\n")
+
+    val result = fixture.fail("checkJavaComments")
+
+    assertThat(result.output)
+      .contains("Java 스타일 위반 1개")
+      .contains("src/Sample.java:1: AllowedJavaComments")
   }
 
   @Test
   fun `style baseline preserves duplicate findings at one location`() {
-    assertThat(unapprovedJavaStyleFindings(listOf("same", "same"), listOf("same")))
-      .containsExactly("same")
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot("docs/quality/java-style-baseline.txt", "src/Sample.java:1: AllowedJavaComments\n")
+    fixture.writeAtRepoRoot("src/Sample.java", "class Sample { /* a */ /* b */\n}\n")
+
+    val result = fixture.fail("checkJavaComments")
+
+    assertThat(result.output)
+      .contains("Java 스타일 위반 1개")
+      .contains("src/Sample.java:1: AllowedJavaComments")
   }
 
   @Test
@@ -227,6 +246,26 @@ class JavaStyleCheckTest {
     val result = fixture.run("checkJavaComments")
 
     assertThat(result.output).contains("BUILD SUCCESSFUL")
+  }
+
+  private fun javaCommentsFixture(): BuildFixture {
+    val fixture = BuildFixture(
+      Files.createTempDirectory("java-comments").toFile(),
+      "java",
+      usesCompatExtension = false,
+      gitRepository = false,
+    )
+    fixture.writeAtRepoRoot(
+      "build.gradle.kts",
+      """
+      plugins {
+        id("java")
+        id("strand.java-comments")
+      }
+      """.trimIndent() + "\n",
+    )
+    fixture.writeEmptyJavaStyleBaselines()
+    return fixture
   }
 
   private fun BuildFixture.writeEmptyJavaStyleBaselines() {

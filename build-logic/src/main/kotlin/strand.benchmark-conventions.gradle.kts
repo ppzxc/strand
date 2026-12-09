@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.VersionCatalogsExtension
+
 // 배포하지 않는 JMH 벤치마크 모듈용 컨벤션. 벤치마크는 CI에서 측정하지 않고 컴파일만 확인한다(#200).
 // 측정은 로컬에서 ./gradlew :<모듈>:jmh로 돌린다.
 plugins {
@@ -5,10 +7,14 @@ plugins {
   id("me.champeau.jmh")
 }
 
-private val catalog = libsCatalog
+private val jmhToolVersion = extensions.getByType<VersionCatalogsExtension>()
+  .named("libs")
+  .findVersion("jmh")
+  .orElseThrow { IllegalStateException("libs 카탈로그에 버전 'jmh'가 없다") }
+  .requiredVersion
 
 jmh {
-  jmhVersion = catalog.version("jmh")
+  jmhVersion = jmhToolVersion
   fork = 1
   warmup = "1s"
   warmupIterations = 3

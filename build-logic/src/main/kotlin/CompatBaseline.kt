@@ -1,4 +1,3 @@
-import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
@@ -6,10 +5,6 @@ import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
-import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.Optional
-import org.gradle.api.tasks.TaskAction
-import org.gradle.api.tasks.UntrackedTask
 import org.gradle.process.ExecOperations
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
@@ -131,21 +126,5 @@ fun Project.compatPatchOnly(): Provider<Boolean> {
   val projectVersion = provider { version.toString() }
   return compatBaselineVersion().zip(projectVersion) { baseline, current ->
     isPatchOnlyIncrease(SemVer.parseVersion(current)!!, SemVer.parseTag(baseline)!!)
-  }
-}
-
-/** 기준선이 없으면 공개 API 비교를 건너뛰는 이유를 출력한다. */
-@UntrackedTask(because = "git 태그 상태를 출력만 한다")
-abstract class CompatBaselineTask : DefaultTask() {
-  @get:Input
-  @get:Optional
-  abstract val baseline: Property<String>
-
-  @TaskAction
-  fun print() {
-    logger.lifecycle(
-      if (baseline.isPresent) "기준선 ${baseline.get()}"
-      else "비교 가능한 이전 안정 기준선이 없습니다. 공개 API 비교를 건너뜁니다.",
-    )
   }
 }

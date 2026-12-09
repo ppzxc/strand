@@ -20,9 +20,6 @@ class PolicyRegistryTaskTest {
         base
         id("strand.java-comments")
       }
-      tasks.named<VerifyPolicyRegistry>("verifyPolicyRegistry") {
-        today.set("2027-02-23")
-      }
       """.trimIndent() + "\n",
     )
     fixture.writeAtRepoRoot("config/spotbugs/exclude-filter.xml", "<FindBugsFilter/>\n")
@@ -37,13 +34,9 @@ class PolicyRegistryTaskTest {
       """.trimIndent() + "\n",
     )
 
-    assertThat(fixture.run("verifyPolicyRegistry").output).contains("BUILD SUCCESSFUL")
+    assertThat(fixture.run("verifyPolicyRegistry", "-Pstrand.policy.today=2027-02-23").output).contains("BUILD SUCCESSFUL")
 
-    fixture.writeAtRepoRoot(
-      "build.gradle.kts",
-      fixture.dir.resolve("build.gradle.kts").readText().replace("2027-02-23", "2027-02-24"),
-    )
-    assertThat(fixture.fail("verifyPolicyRegistry").output)
+    assertThat(fixture.fail("verifyPolicyRegistry", "-Pstrand.policy.today=2027-02-24").output)
       .contains("reviewBy 2027-02-23 has expired")
   }
 

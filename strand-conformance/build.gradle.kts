@@ -7,7 +7,7 @@ plugins {
 val nettyVersion = providers.gradleProperty("nettyVersion")
 
 dependencies {
-  testCompileOnly(libsCatalog.library("errorprone-annotations"))
+  testCompileOnly(libs.errorprone.annotations)
   testImplementation(project(":strand-core"))
   // 적합성 netty 경로: 제품 WebSocket 통로(strand-netty)와 그 코덱을 EmbeddedChannel로 돌린다.
   testImplementation(project(":strand-netty"))
