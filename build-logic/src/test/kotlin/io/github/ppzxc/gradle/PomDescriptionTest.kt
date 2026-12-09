@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
+/** POM description 누락이 POM 생성 시점이 아니라 `check`에서 일찍 드러나는지의 기능 테스트. */
 class PomDescriptionTest {
   @TempDir
   lateinit var dir: File

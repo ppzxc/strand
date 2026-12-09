@@ -104,6 +104,7 @@ abstract class VerifySpotBugsReport extends DefaultTask {
 
   @TaskAction
   void verifyReport() {
+    // The Gradle plugin ignores missing classes and other failures in warning mode.
     def file = reportFile.get().asFile
     if (!file.isFile()) {
       throw new GradleException("Missing SpotBugs report: ${file}")

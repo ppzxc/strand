@@ -6,10 +6,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
+/** 기준선 태그의 벡터를 현재 코드로 다시 실행하는 검사의 기능 테스트. */
 class VectorCompatTest {
   @TempDir
   lateinit var dir: File
 
+  // 현재 core 대역: 디렉터리의 json 중 "FAIL"이 들어 있는 벡터를 거부한다.
   private val runnerTest = """
     import java.nio.file.*;
     import java.util.stream.*;
@@ -158,7 +160,7 @@ class VectorCompatTest {
     f.write("src/test/java/VectorConformanceTest.java", runnerTest)
     f.writeAtRepoRoot("strand-conformance/vectors/v.json", "ok")
     f.commitAndTag("0.0.1")
-    f.writeAtRepoRoot("strand-conformance/vectors/v.json", "FAIL")
+    f.writeAtRepoRoot("strand-conformance/vectors/v.json", "FAIL") // 작업 트리 벡터는 실패지만 기준선은 통과
 
     val result = f.run("baselineVectorTest")
 

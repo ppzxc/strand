@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
+/** Test-runtime dependency and jqwik-engine requirements for Java modules. */
 class TestDependencyPolicyTest {
   @TempDir
   lateinit var dir: File

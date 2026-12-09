@@ -1,7 +1,10 @@
 name: Release
 
+# X.Y.Z 태그를 밀면: 게이트 -> Central Portal 업로드(VALIDATED에서 정지) -> SBOM·서명 -> draft GitHub Release.
+# Publish(Portal)와 Release 공개는 사람이 한다.
 on:
   push:
+    # 태그 필터는 glob이라 0.0.1-rc1 같은 태그도 통과할 수 있다. 첫 잡이 정규식으로 다시 검사한다.
     tags:
       - '[0-9]*.[0-9]*.[0-9]*'
 
@@ -50,6 +53,7 @@ jobs:
             fi
           done
 
+  # 게이트는 PR CI와 같은 reusable workflow다.
   gate:
     name: gate
     needs: preflight
@@ -60,6 +64,7 @@ jobs:
     needs: [preflight, gate]
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # 같은 태그의 중복 실행이 Portal에 같은 버전을 두 번 올리지 않게 직렬화한다. 진행 중인 실행은 취소하지 않는다.
     concurrency:
       group: release-${{ github.ref_name }}
       cancel-in-progress: false
@@ -76,27 +81,90 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Verify publication artifacts before upload
-        run: ./gradlew verifyPublication --console=plain
-      - name: Publish to Maven Central
+
+      - name: Verify publication artifacts and record checksums
+        run: |
+          ./gradlew verifyPublication --console=plain
+          artifacts=()
+          for module in strand-core strand-api strand-nio strand-netty; do
+            for suffix in "" -sources -javadoc; do
+              filename="$module-$VERSION$suffix.jar"
+              verified="build/publication-verification/repository/io/github/ppzxc/$module/$VERSION/$filename"
+              upload="$module/build/libs/$filename"
+              cmp -s "$verified" "$upload" || { echo "::error::consumer-verified and upload JAR differ: $upload"; exit 1; }
+              artifacts+=("$verified" "$upload")
+            done
+          done
+          sha256sum "${artifacts[@]}" > "$RUNNER_TEMP/validated-jars.sha256"
+
+      # Central Portal에 서명해 업로드한다. automaticRelease=false(USER_MANAGED)라 Publish는 사람이 한다.
+      - name: Upload to Central Portal
+        id: upload
+        shell: bash
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralUsername }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralPassword }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKey }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyId }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyPassword }}
-        run: ./gradlew publishToMavenCentral --console=plain
+        run: |
+          sha256sum -c "$RUNNER_TEMP/validated-jars.sha256" --quiet
+          ./gradlew publishToMavenCentral --console=plain 2>&1 | tee "$RUNNER_TEMP/upload.log"
+          id="$(sed -n 's/.*Uploaded bundle to Central Portal as [A-Z_]*, deployment id: \([0-9a-zA-Z-]*\).*/\1/p' "$RUNNER_TEMP/upload.log" | head -n1)"
+          [ -n "$id" ] || { echo "::error::deployment id가 비어 있다"; exit 1; }
+          echo "deployment-id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for VALIDATED
+        env:
+          PORTAL_USERNAME: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralUsername }}
+          PORTAL_PASSWORD: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralPassword }}
+          DEPLOYMENT_ID: ${{ steps.upload.outputs.deployment-id }}
+        run: |
+          token="$(printf '%s:%s' "$PORTAL_USERNAME" "$PORTAL_PASSWORD" | base64 -w0)"
+          echo "::add-mask::$token"
+          deadline=$((SECONDS + 1800))
+          while :; do
+            state="$(curl -fsS --connect-timeout 10 --max-time 30 -X POST -K - \
+              "https://central.sonatype.com/api/v1/publisher/status?id=$DEPLOYMENT_ID" \
+              <<<"header = \"Authorization: Bearer $token\"" | jq -r '.deploymentState // empty')" || state=""
+            echo "deployment $DEPLOYMENT_ID: ${state:-조회 실패}"
+            case "$state" in
+              VALIDATED) exit 0 ;;
+              PUBLISHING|PUBLISHED|FAILED) echo "::error::deployment $DEPLOYMENT_ID 상태가 $state 다"; exit 1 ;;
+            esac
+            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::VALIDATED 타임아웃"; exit 1; }
+            sleep 10
+          done
+
       - name: Generate SBOM
         run: ./gradlew :strand-core:cyclonedxBom :strand-api:cyclonedxBom :strand-nio:cyclonedxBom :strand-netty:cyclonedxBom --console=plain
-      - name: Collect SBOM assets
+
+      - name: Collect and sign release assets
+        env:
+          SIGNING_KEY: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKey }}
+          SIGNING_PASSWORD: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyPassword }}
+          SIGNING_KEY_ID: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyId }}
         run: |
           mkdir -p release-assets
           for module in strand-core strand-api strand-nio strand-netty; do
+            cp "$module/build/libs/$module-$VERSION.jar" \
+               "$module/build/libs/$module-$VERSION-sources.jar" \
+               "$module/build/libs/$module-$VERSION-javadoc.jar" release-assets/
             cp "$module/build/reports/cyclonedx/bom.json" "release-assets/$module-$VERSION-cyclonedx.json"
           done
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          trap 'gpgconf --kill gpg-agent 2>/dev/null || true; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s' "$SIGNING_KEY" | base64 -d | gpg --batch --quiet --import
+          for f in release-assets/*; do
+            gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+              --local-user "$SIGNING_KEY_ID" --armor --detach-sign --output "$f.asc" "$f" 3<<<"$SIGNING_PASSWORD"
+          done
+
       - name: Create draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$VERSION" --draft --verify-tag --title "$VERSION" \
-            --generate-notes release-assets/*
+            --notes "strand-core·strand-api·strand-nio·strand-netty $VERSION. Central Portal에서 Publish한 뒤 이 draft를 공개한다." \
+            release-assets/*

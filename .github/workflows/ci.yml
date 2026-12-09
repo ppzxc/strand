@@ -1,5 +1,6 @@
 name: CI
 
+# PR 워크플로와 이후 릴리스 워크플로가 이 workflow를 호출한다.
 on:
   workflow_call:
   push:
@@ -20,6 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # 호환성 기준선(X.Y.Z 태그)을 계산하려면 태그가 필요하다.
           fetch-depth: 0
       - name: Scan secrets
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
@@ -33,11 +35,13 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+      # wrapper 검증은 setup-gradle에 내장돼 있다.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       - name: Run verification
         run: ./gradlew check --console=plain
+      # 테스트가 실패하면 간헐 실패의 이름과 스택을 확보하도록 결과 XML과 HTML 보고서를 남긴다. 성공 시에는 올리지 않는다.
       - name: Upload test results on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -48,6 +52,8 @@ jobs:
             **/build/reports/tests/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Verify published artifacts
+        run: ./gradlew verifyPublication --console=plain
       - name: Upload SpotBugs reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -78,6 +84,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Gradle과 컴파일은 JDK 25. 테스트 JVM만 -PtestJavaVersion으로 바뀌고 toolchain이 해당 JDK를 받아 온다.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -85,10 +92,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      # 매트릭스 대상 모듈은 루트 build.gradle.kts의 runtimeMatrixTest가 정한다(examples 제외).
       - run: ./gradlew runtimeMatrixTest -PtestJavaVersion=${{ matrix.java }}
       - name: Run public connection lifecycle tests on Java 8
         if: matrix.java == 8
         run: ./gradlew :strand-integration-test:test -PtestJavaVersion=8 --tests io.github.ppzxc.strand.integration.app.PublicConnectionLifecycleTest
+      # 테스트가 실패하면 간헐 실패의 이름과 스택을 확보하도록 결과 XML과 HTML 보고서를 남긴다. 성공 시에는 올리지 않는다.
       - name: Upload test results on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -106,6 +115,7 @@ jobs:
     needs: [verify, runtime]
     runs-on: ubuntu-latest
     steps:
+      # skipped·cancelled도 통과로 치지 않는다. 모두 success여야 한다.
       - name: Require every needed job to succeed
         env:
           VERIFY_RESULT: ${{ needs.verify.result }}

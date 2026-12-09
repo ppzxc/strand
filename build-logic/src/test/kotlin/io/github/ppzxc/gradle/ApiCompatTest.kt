@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
+/** 기준선 태스크와 japicmp 검사의 기능 테스트. 모든 빌드는 configuration cache를 켠 채 돈다. */
 class ApiCompatTest {
   @TempDir
   lateinit var dir: File
@@ -143,6 +144,7 @@ class ApiCompatTest {
     f.commitAndTag("0.0.1")
     val sub = "package p.internal.sub;\npublic class Deep { public void d() {} }"
     f.publishBaselineJar("0.0.1", baselineSources + ("p/internal/sub/Deep.java" to sub))
+    // 현재 소스에는 p.internal.sub.Deep이 없다.
 
     val result = f.run("check")
 
@@ -260,6 +262,7 @@ class ApiCompatTest {
   fun `git은 있는데 실행할 수 없으면 기준선 없음으로 삼키지 않고 빌드가 실패한다`() {
     val f = fixture("0.0.2")
     f.commitAndTag("0.0.1")
+    // 실행 권한이 없는 파일이라 프로세스 시작이 EACCES(error=13)로 실패한다.
     val broken = File(dir, "broken-git").apply { writeText("#!/bin/sh\n"); setExecutable(false) }
     f.buildScript("0.0.2", "strandCompat { gitExecutable = \"${broken.path}\" }")
 

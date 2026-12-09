@@ -5,6 +5,10 @@ import org.gradle.api.GradleException
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
+/**
+ * 병렬 빌드에서 다른 태스크의 출력이 섞여 들어와도 자기 소스의 경고만 센다.
+ * (CI에서 strand-nio:compileJava가 병렬로 돈 strand-core:compileTestJava의 경고로 실패한 결함의 회귀 시험.)
+ */
 class CompilerWarningCollectorTest {
   private val mine = "/w/strand-nio/src/main/java"
   private val foreign =

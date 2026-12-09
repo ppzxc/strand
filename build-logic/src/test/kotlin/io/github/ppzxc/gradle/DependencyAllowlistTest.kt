@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
+/** 의존성 0 검사(`verifyDependencies`)의 기능 테스트. 실제 `strand.library-conventions`를 적용한다. */
 class DependencyAllowlistTest {
   @TempDir
   lateinit var dir: File

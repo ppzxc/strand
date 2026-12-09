@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
+/** main 컴파일 경고 실패(`compileJava`)가 프로젝트의 main 소스 경로에 실제로 연결되어 있는지의 기능 테스트. */
 class MainWarningFailureTest {
   @TempDir
   lateinit var dir: File

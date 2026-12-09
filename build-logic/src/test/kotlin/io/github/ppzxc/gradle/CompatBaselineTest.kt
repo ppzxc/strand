@@ -3,6 +3,7 @@ package io.github.ppzxc.gradle
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
+/** PATCH만 증가했는지 판정하는 순수 함수의 단위 테스트. */
 class CompatBaselineTest {
   private fun v(text: String) = SemVer.parseTag(text)!!
 
