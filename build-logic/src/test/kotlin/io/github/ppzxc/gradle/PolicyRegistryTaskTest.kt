@@ -20,7 +20,7 @@ class PolicyRegistryTaskTest {
       """
       plugins {
         base
-        id("strand.repository-policy")
+        id("strand.policy-registry")
       }
       """.trimIndent() + "\n",
     )
@@ -55,7 +55,7 @@ class PolicyRegistryTaskTest {
       """
       plugins {
         base
-        id("strand.repository-policy")
+        id("strand.policy-registry")
       }
       """.trimIndent() + "\n",
     )

@@ -7,8 +7,6 @@ import org.w3c.dom.Element
 
 const val MAIN_SOURCE_SET = "main"
 const val TEST_SOURCE_SET = "test"
-const val SPOTBUGS_FILTER = "config/spotbugs/exclude.xml"
-const val SPOTBUGS_TEST_FILTER = "config/spotbugs/exclude-test.xml"
 
 data class Approval(
     val rule: String,

@@ -136,13 +136,10 @@ class JavaStyleCheckTest {
       """
       plugins {
         id("java")
-        id("strand.repository-policy")
+        id("strand.java-style")
       }
       """.trimIndent() + "\n",
     )
-    fixture.writeAtRepoRoot("config/policy/policy-exceptions.xml", "<policyExceptions/>\n")
-    fixture.writeAtRepoRoot("config/spotbugs/exclude-filter.xml", "<FindBugsFilter/>\n")
-    fixture.writeAtRepoRoot("config/pmd/pmd-java.xml", "<ruleset/>\n")
     return fixture
   }
 }

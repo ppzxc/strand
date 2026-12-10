@@ -2,7 +2,8 @@ import io.github.ppzxc.gradle.VerifyPublicationTask
 
 plugins {
   base
-  id("strand.repository-policy")
+  id("strand.java-style")
+  id("strand.policy-registry")
 }
 
 allprojects {
