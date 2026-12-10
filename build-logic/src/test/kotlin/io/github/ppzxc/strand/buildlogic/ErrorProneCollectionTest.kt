@@ -1,4 +1,4 @@
-package io.github.ppzxc.gradle
+package io.github.ppzxc.strand.buildlogic
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test

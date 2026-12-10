@@ -1,4 +1,4 @@
-package io.github.ppzxc.gradle
+package io.github.ppzxc.strand.buildlogic
 
 import java.io.File
 import java.nio.file.Files

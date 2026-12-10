@@ -1,4 +1,4 @@
-package io.github.ppzxc.gradle
+package io.github.ppzxc.strand.buildlogic
 
 import org.gradle.api.GradleException
 import org.gradle.api.Project

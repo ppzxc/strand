@@ -1,4 +1,4 @@
-package io.github.ppzxc.gradle.policy
+package io.github.ppzxc.strand.buildlogic.policy
 
 import com.sun.source.tree.AnnotationTree
 import com.sun.source.tree.AssignmentTree

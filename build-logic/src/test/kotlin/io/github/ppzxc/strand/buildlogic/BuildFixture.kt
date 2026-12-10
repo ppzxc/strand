@@ -1,4 +1,4 @@
-package io.github.ppzxc.gradle
+package io.github.ppzxc.strand.buildlogic
 
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner

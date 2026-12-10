@@ -1,4 +1,4 @@
-package io.github.ppzxc.gradle
+package io.github.ppzxc.strand.buildlogic
 
 import java.nio.file.Files
 import java.time.LocalDate

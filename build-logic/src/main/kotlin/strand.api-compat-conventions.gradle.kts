@@ -1,7 +1,7 @@
-import io.github.ppzxc.gradle.StrandCompatExtension
-import io.github.ppzxc.gradle.compatBaselineVersion
-import io.github.ppzxc.gradle.compatHasBaseline
-import io.github.ppzxc.gradle.compatPatchOnly
+import io.github.ppzxc.strand.buildlogic.StrandCompatExtension
+import io.github.ppzxc.strand.buildlogic.compatBaselineVersion
+import io.github.ppzxc.strand.buildlogic.compatHasBaseline
+import io.github.ppzxc.strand.buildlogic.compatPatchOnly
 import japicmp.cmp.JApiCmpArchive
 import japicmp.cmp.JarArchiveComparator
 import japicmp.cmp.JarArchiveComparatorOptions

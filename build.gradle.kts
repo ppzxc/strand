@@ -1,4 +1,4 @@
-import io.github.ppzxc.gradle.VerifyPublicationTask
+import io.github.ppzxc.strand.buildlogic.VerifyPublicationTask
 
 plugins {
   base

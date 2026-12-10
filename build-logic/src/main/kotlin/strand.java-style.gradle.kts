@@ -1,4 +1,4 @@
-import io.github.ppzxc.gradle.repositoryJavaSources
+import io.github.ppzxc.strand.buildlogic.repositoryJavaSources
 import java.io.File
 import java.nio.file.Path
 import net.sourceforge.pmd.PMDConfiguration

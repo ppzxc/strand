@@ -1,4 +1,4 @@
-package io.github.ppzxc.gradle.policy
+package io.github.ppzxc.strand.buildlogic.policy
 
 import java.io.File
 import org.jetbrains.kotlin.CoreEnvironmentDeprecation
