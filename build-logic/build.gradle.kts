@@ -16,9 +16,6 @@ tasks.processResources {
   from("../config/spotbugs/spotbugs.gradle") {
     into("strand")
   }
-  from("../config/pmd") {
-    include("*.xml")
-  }
   from("../config/errorprone") {
     into("errorprone")
   }
@@ -47,13 +44,14 @@ dependencies {
   implementation(libs.plugins.nullaway.asDependency())
   implementation(libs.plugins.spotless.asDependency())
   implementation(libs.plugins.maven.publish.asDependency())
+  // Guava: used for string/theme/collect utilities. See OSV threshold for known vulnerabilities.
   implementation(libs.guava)
   implementation(libs.plugins.cyclonedx.asDependency())
   implementation(libs.plugins.jmh.asDependency())
   // 버전 카탈로그에 고정한 japicmp 코어를 직접 사용한다.
   implementation(libs.japicmp)
   implementation(libs.pmd.java)
-  implementation(libs.archunit)
+  implementation(libs.jspecify)
   implementation(kotlin("compiler-embeddable", embeddedKotlinVersion))
 
   testImplementation(gradleTestKit())

@@ -40,10 +40,6 @@ tasks.withType<JavaCompile>().configureEach {
   options.errorprone.errorproneArgs.addAll(errorProneArguments)
 }
 
-tasks.named<JavaCompile>("compileTestJava") {
-  // test는 -Werror 없이 린트 경고만 보여 준다.
-}
-
 dependencies {
   errorprone(lib("errorprone-core"))
   testImplementation(platform(lib("junit-bom")))

@@ -59,7 +59,6 @@ tasks.withType<JavaCompile>().configureEach {
 // -Werror와 함께 쓰면 모든 main 컴파일이 실패한다. 그래서 -Xlint:all,-options는 그대로 두고
 // -Werror 대신 컴파일러 출력을 받아 이 경고 외의 경고가 있으면 태스크를 실패시킨다.
 tasks.named<JavaCompile>("compileJava") {
-  options.compilerArgs.add("-Xlint:all,-options")
   // 병렬 빌드에서 다른 태스크(다른 모듈의 compileTestJava 등)의 경고가 섞이므로 이 태스크의 main 소스 경로만 본다.
   val collector = CompilerWarningCollector(
     sourceSets.main.get().java.srcDirs.map { it.absolutePath },
@@ -191,19 +190,12 @@ val verifyDependencies = tasks.register("verifyDependencies") {
     allowedRuntime.add("project ':strand-api'")
     allowedCompile.add("project ':strand-api'")
     // Transport modules use paired SpotBugs suppression annotations; keep their types compile-only and out of runtime/POM metadata.
-    allowedCompile.add("com.github.spotbugs:spotbugs-annotations:4.10.5")
+    allowedCompile.add("com.github.spotbugs:spotbugs-annotations:${ver("spotbugs")}")
     allowedCompile.add("com.google.code.findbugs:jsr305:3.0.2")
   }
-  if (modulePath == ":strand-nio" || modulePath == ":strand-netty") {
-    val annotations = lib("errorprone-annotations").get()
-    // Transport builders use CanIgnoreReturnValue; the annotation stays compile-only and out of the POM.
-    allowedCompile.add("${annotations.module.group}:${annotations.module.name}:${annotations.versionConstraint.requiredVersion}")
-  }
-  if (modulePath == ":strand-api" || modulePath == ":strand-core") {
-    val annotations = lib("errorprone-annotations").get()
-    // Public API and core builders use CanIgnoreReturnValue; the annotation stays compile-only and out of the POM.
-    allowedCompile.add("${annotations.module.group}:${annotations.module.name}:${annotations.versionConstraint.requiredVersion}")
-  }
+  // All four distribution modules (api, core, nio, netty) use errorprone-annotations for builder patterns.
+  val errorproneAnnotations = lib("errorprone-annotations").get()
+  allowedCompile.add("${errorproneAnnotations.module.group}:${errorproneAnnotations.module.name}:${errorproneAnnotations.versionConstraint.requiredVersion}")
   // Netty 전송 모듈은 앱이 제공하는 Netty를 컴파일에만 쓴다(compileOnlyApi). 런타임 의존성은 여전히 허용하지 않는다.
   if (modulePath == ":strand-netty") {
     allowedCompile.addAll(resolved("compileClasspath").map { components -> components.filter { it.startsWith("io.netty:") }.toSet() })

@@ -9,10 +9,10 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-class PmdWarningsTest {
+class PmdSuppressionScopeTest {
     private final PMDConfiguration configuration;
 
-    PmdWarningsTest() {
+    PmdSuppressionScopeTest() {
         configuration = new PMDConfiguration();
     }
 
