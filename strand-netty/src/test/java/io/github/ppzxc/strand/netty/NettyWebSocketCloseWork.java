@@ -1,7 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.github.ppzxc.strand.core.testing.TrackedResources;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.NullMarked;
 

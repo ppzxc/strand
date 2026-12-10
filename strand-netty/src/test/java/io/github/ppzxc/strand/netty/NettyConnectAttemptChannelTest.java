@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.core.testing.TrackedResources;
+import io.github.ppzxc.strand.core.TrackedResources;
 import io.netty.buffer.UnpooledByteBufAllocator;
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;

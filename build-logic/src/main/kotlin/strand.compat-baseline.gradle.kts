@@ -5,7 +5,7 @@ import io.github.ppzxc.strand.buildlogic.compatBaselineVersion
 val compat = extensions.create<StrandCompatExtension>("strandCompat")
 compat.baselineRepository.convention(providers.gradleProperty("strand.compat.baselineRepository").orElse("central"))
 compat.gitExecutable.convention("git")
-compat.vectorsPath.convention("strand-conformance/vectors")
+compat.vectorsPath.convention("strand-test-conformance/vectors")
 
 tasks.register("compatBaseline") {
   group = "verification"

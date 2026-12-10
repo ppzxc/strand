@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.core.testing.TrackedResources;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.util.logging.Logger;
 import org.jspecify.annotations.NullMarked;
 
