@@ -1,7 +1,7 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-# To regenerate this file, run: ./gradlew :dependencies --write-locks
+# To regenerate this file, run: ./gradlew :build-logic:dependencies --write-locks
 aopalliance:aopalliance:1.0=mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.diffplug.durian:durian-collect:1.2.0=mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.diffplug.durian:durian-core:1.2.0=mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
@@ -61,7 +61,6 @@ com.squareup.retrofit2:converter-scalars:3.0.0=mainPmdAuxClasspath,precompiledSc
 com.squareup.retrofit2:retrofit:3.0.0=mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.sun.istack:istack-commons-runtime:3.0.8=compileClasspath,mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.sun.xml.fastinfoset:FastInfoset:1.2.16=compileClasspath,mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-com.tngtech.archunit:archunit:1.5.1=compileClasspath,mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.vanniktech.maven.publish:com.vanniktech.maven.publish.gradle.plugin:0.37.0=compileClasspath,mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.vanniktech:central-portal:0.37.0=mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.vanniktech:gradle-maven-publish-plugin:0.37.0=compileClasspath,mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
@@ -196,8 +195,8 @@ org.pcollections:pcollections:5.0.0=annotationProcessor,testAnnotationProcessor
 org.safere:safere:1.1.0=annotationProcessor,testAnnotationProcessor
 org.slf4j:jcl-over-slf4j:2.0.19=mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
 org.slf4j:jul-to-slf4j:1.7.36=compileClasspath,mainPmdAuxClasspath,pmd,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-org.slf4j:slf4j-api:2.0.17=spotbugsSlf4j
-org.slf4j:slf4j-api:2.0.19=compileClasspath,mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+org.slf4j:slf4j-api:2.0.17=compileClasspath,spotbugsSlf4j,testCompileClasspath
+org.slf4j:slf4j-api:2.0.19=mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testPmdAuxClasspath,testRuntimeClasspath
 org.slf4j:slf4j-api:2.0.20=spotbugs
 org.slf4j:slf4j-simple:2.0.17=spotbugsSlf4j
 org.tukaani:xz:1.9=mainPmdAuxClasspath,precompiledScriptPluginAccessorsGenerationClasspath,runtimeClasspath,testPmdAuxClasspath,testRuntimeClasspath

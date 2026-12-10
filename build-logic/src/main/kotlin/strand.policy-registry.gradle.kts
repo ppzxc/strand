@@ -4,6 +4,7 @@ import io.github.ppzxc.gradle.policy.PolicyRegistryParser
 import io.github.ppzxc.gradle.policy.PolicyVerifier
 import io.github.ppzxc.gradle.policy.SpotBugsFilterParser
 import io.github.ppzxc.gradle.policy.SuppressionScanner
+import io.github.ppzxc.gradle.repositoryJavaSources
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -11,25 +12,12 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.PathSensitivity
 
-val repositoryJavaSources = fileTree(rootDir) {
-  include("**/*.java")
-  exclude(
-    "**/build/**",
-    "**/.gradle/**",
-    ".git/**",
-    "**/generated/**",
-    "**/vendor/**",
-    "**/third-party/**",
-    "**/third_party/**",
-  )
-}
-
 val verifyPolicyRegistry = tasks.register("verifyPolicyRegistry") {
   group = "verification"
   description = "Checks analyzer suppressions against the policy exception registry."
   val registry = layout.projectDirectory.file("config/policy/policy-exceptions.xml")
   val spotbugsFilter = layout.projectDirectory.file("config/spotbugs/exclude-filter.xml")
-  val javaSources: FileCollection = objects.fileCollection().from(repositoryJavaSources)
+  val javaSources: FileCollection = objects.fileCollection().from(repositoryJavaSources())
   val pmdRuleSets: FileCollection = objects.fileCollection().from(fileTree("config/pmd") { include("*.xml") })
   val kotlinSources: FileCollection = objects.fileCollection().from(
     fileTree(rootDir) {

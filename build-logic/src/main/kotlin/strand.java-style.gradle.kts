@@ -1,3 +1,4 @@
+import io.github.ppzxc.gradle.repositoryJavaSources
 import java.io.File
 import java.nio.file.Path
 import net.sourceforge.pmd.PMDConfiguration
@@ -6,23 +7,10 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.PathSensitivity
 
-val repositoryJavaSources = fileTree(rootDir) {
-  include("**/*.java")
-  exclude(
-    "**/build/**",
-    "**/.gradle/**",
-    ".git/**",
-    "**/generated/**",
-    "**/vendor/**",
-    "**/third-party/**",
-    "**/third_party/**",
-  )
-}
-
 val checkJavaComments = tasks.register("checkJavaComments") {
   group = "verification"
   description = "Checks repository Java style and forbids Java comments and Javadocs."
-  val sourceFiles: FileCollection = objects.fileCollection().from(repositoryJavaSources)
+  val sourceFiles: FileCollection = objects.fileCollection().from(repositoryJavaSources())
   val ruleSetFile = layout.projectDirectory.file("config/pmd/java-style-ruleset.xml")
   val projectRoot = layout.projectDirectory.asFile
   inputs.files(sourceFiles).withPathSensitivity(PathSensitivity.RELATIVE)
