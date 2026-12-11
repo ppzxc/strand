@@ -22,7 +22,7 @@ class AuthSpecTest {
     static final Path ROOT = RequirementIndex.repositoryRoot();
     static final Path SPEC = RequirementIndex.specificationFile();
     static final Path FORMAT = ROOT.resolve("docs/specification/STRAND_CONFORMANCE_VECTORS.md");
-    static final Path SCHEMA = ROOT.resolve("strand-conformance/schema/vector-format-2.schema.json");
+    static final Path SCHEMA = ROOT.resolve("strand-test-conformance/schema/vector-format-2.schema.json");
     static final Path GLOSSARY = ROOT.resolve("GLOSSARY.md");
 
     static final Pattern HEADING = Pattern.compile("^(#{2,4}) (\\d+(?:\\.\\d+)*)\\.?\\s(.*)$");
