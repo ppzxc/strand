@@ -25,6 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class UnreleasedPreparedResourceTest {
     private static final Resource[] TRACKED_RESOURCES = {
         Resource.PREPARING_CONNECTIONS,

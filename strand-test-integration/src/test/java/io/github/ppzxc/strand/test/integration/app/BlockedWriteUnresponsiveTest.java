@@ -24,6 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class BlockedWriteUnresponsiveTest {
 
     private static final long UNRESPONSIVE = 6;

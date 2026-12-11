@@ -7,7 +7,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 
 @NullMarked
-@SuppressWarnings("PMD.TestClassWithoutTestCases")
+@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
 class HandshakeIntegrationTest {
 
     @TransportTest

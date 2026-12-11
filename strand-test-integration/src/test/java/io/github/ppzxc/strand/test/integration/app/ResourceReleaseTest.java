@@ -32,6 +32,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class ResourceReleaseTest {
     private final TrackedResources closeables = new TrackedResources();
 

@@ -18,7 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 @NullMarked
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling"})
+@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class RequestVolumeIntegrationTest {
 
     private static final int TOTAL_REQUESTS = 1000;

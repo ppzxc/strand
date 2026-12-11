@@ -31,6 +31,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class PublicConnectionLifecycleTest {
     private static final Resource[] OWNER_RESOURCES = {
         Resource.OUTGOING_REQUESTS,
