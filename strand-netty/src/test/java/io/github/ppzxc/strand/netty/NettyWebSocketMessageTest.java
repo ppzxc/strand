@@ -23,6 +23,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
     @Test
     void aTextMessageIsAConnectionError()

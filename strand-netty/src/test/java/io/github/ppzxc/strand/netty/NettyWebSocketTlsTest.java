@@ -21,7 +21,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.LoosePackageCoupling")
+@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
     @Test
     void tlsWebSocketServerAndClientExchangeRequestsWithoutAlpn()

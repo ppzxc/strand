@@ -11,6 +11,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyWebSocketIdlePingTest extends NettyWebSocketCloseWork3 {
     @Test
     void webSocketPingsDoNotReplaceTheIdleStrandPing()

@@ -13,6 +13,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyStrandPreparationFailureMore2Test extends NettyStrandPreparationFailureWork2 {
     @Test
     void aFactoryThatReturnsNothingIsAFactoryStageFailure()

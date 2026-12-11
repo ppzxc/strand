@@ -25,7 +25,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.LoosePackageCoupling")
+@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class NettyStrandPreparationFailureTest extends NettyStrandPreparationFailureWork2 {
     static final class NonTcpSocketAddress extends SocketAddress {
         private static final long serialVersionUID = 1L;

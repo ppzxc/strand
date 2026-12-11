@@ -26,6 +26,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyConnectAttemptTest extends NettyConnectAttemptWork4 {
     @Test
     void cancellingAnAttemptStuckInAuthenticationFailsItAsCancelledAndReleasesTheTransport()

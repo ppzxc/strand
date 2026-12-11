@@ -23,6 +23,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyWebSocketTest extends NettyWebSocketWork3 {
     static final class RecordingClassLoader extends ClassLoader {
         private final Set<String> loaded = new HashSet<>();

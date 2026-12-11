@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.LoosePackageCoupling")
+@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class NettyStrandShutdownTest extends NettyStrandShutdownWork2 {
     static final class SwallowingExecutor implements Executor {
         private final Executor delegate;
