@@ -27,7 +27,7 @@ NettyStrandConnection connection =
         client.connect(new InetSocketAddress("example.com", 8000), Transport.webSocket("/strand")).get();
 ```
 
-같은 포트에서 두 전송을 함께 받는 포트 공유는 지원하지 않는다. 코드는 `strand-examples`의 `NettyWebSocketExample`을 본다.
+같은 포트에서 두 전송을 함께 받는 포트 공유는 지원하지 않는다. 코드는 `strand-support-examples`의 `NettyWebSocketExample`을 본다.
 
 ## 이벤트 루프와 실행기
 

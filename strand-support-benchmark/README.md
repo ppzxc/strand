@@ -1,4 +1,4 @@
-# strand-benchmark
+# strand-support-benchmark
 
 `strand-core` 내부 비용의 증가율을 재는 JMH 벤치마크. 배포하지 않는다. #200에서 만들었다.
 
@@ -9,11 +9,11 @@
 ## 실행
 
 ```sh
-./gradlew :strand-benchmark:jmh                              # 전체
-./gradlew :strand-benchmark:jmh -PjmhIncludes=OutboxBenchmark   # 정규식으로 일부만
+./gradlew :strand-support-benchmark:jmh                              # 전체
+./gradlew :strand-support-benchmark:jmh -PjmhIncludes=OutboxBenchmark   # 정규식으로 일부만
 ```
 
-결과는 `strand-benchmark/build/results/jmh/results.json`에 남는다.
+결과는 `strand-support-benchmark/build/results/jmh/results.json`에 남는다.
 
 | 벤치마크 | 보는 것 |
 |---|---|

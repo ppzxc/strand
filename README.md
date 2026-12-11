@@ -13,7 +13,7 @@ Strand는 서버 간 장기 연결에서 여러 요청과 응답을 한 연결�
 | `strand-nio` | TCP, TLS | [NIO 안내](strand-nio/README.md) |
 | `strand-netty` | TCP, WebSocket | [Netty 안내](strand-netty/README.md) |
 
-Netty 모듈의 의존성 및 전송 선택 방법은 Netty 안내를 참고하세요. 실행 가능한 예제는 [`strand-examples`](strand-examples/src/main/java/io/github/ppzxc/strand/examples/)에서 볼 수 있습니다.
+Netty 모듈의 의존성 및 전송 선택 방법은 Netty 안내를 참고하세요. 실행 가능한 예제는 [`strand-support-examples`](strand-support-examples/src/main/java/io/github/ppzxc/strand/examples/)에서 볼 수 있습니다.
 
 ## 빌드 검증
 

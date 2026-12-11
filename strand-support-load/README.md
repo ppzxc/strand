@@ -1,4 +1,4 @@
-# strand-load
+# strand-support-load
 
 nio와 netty 전송을 실제 소켓 위에서 비교하는 부하 하네스(#422, 스펙 #430). 배포하지 않는 모듈이며 JMH 기반 `strand-benchmark`(core 내부 증가율)와 분리되어 있다.
 
@@ -9,10 +9,10 @@ nio와 netty 전송을 실제 소켓 위에서 비교하는 부하 하네스(#42
 필요한 것: JDK 25(빌드 toolchain), `keytool`(JDK에 포함), `kill`(쓰기 정체 시나리오). 서버와 부하 생성기가 코어를 다투지 않도록 코어가 넉넉한 머신에서 돌린다.
 
 ```
-./gradlew :strand-load:installDist
-LOAD=strand-load/build/install/strand-load/lib
-java -cp "$LOAD/*" io.github.ppzxc.strand.load.LoadCli matrix --output core-matrix.json
-java -cp "$LOAD/*" io.github.ppzxc.strand.load.LoadCli table --input core-matrix.json
+./gradlew :strand-support-load:installDist
+LOAD=strand-support-load/build/install/strand-support-load/lib
+java -cp "$LOAD/*" io.github.ppzxc.strand.support.load.LoadCli matrix --output core-matrix.json
+java -cp "$LOAD/*" io.github.ppzxc.strand.support.load.LoadCli table --input core-matrix.json
 ```
 
 `matrix`는 핵심 행렬 8셀(연결 {1, 100} × 본문 {64B, 1KiB} × {nio, netty} × TLS 켬)을 한 명령으로 돌린다. 셀마다
@@ -47,7 +47,7 @@ java -cp "$LOAD/*" io.github.ppzxc.strand.load.LoadCli table --input core-matrix
 | `--repetitions` | 3 | 반복 횟수. 중앙값과 범위를 `summary`에 낸다 |
 | `--plaintext` | (TLS 켬) | 평문 대조군(아래) |
 | `--binding` / `--loadgen-transport` | `tcp` / `nio` | netty WebSocket 비교용. `--binding websocket`은 양쪽 netty가 필요하다 |
-| `--jfr` / `--profile-dir` | 끔 / `strand-load-profiles` | 프로세스별 JFR 기록을 남긴다 |
+| `--jfr` / `--profile-dir` | 끔 / `strand-support-load-profiles` | 프로세스별 JFR 기록을 남긴다 |
 | `--async-profiler <lib>` | 끔 | 선택 사항. `libasyncProfiler` 경로를 주면 프로세스별 프로파일을 남긴다 |
 | `--output` | 표준 출력 | 결과 JSON 경로 |
 
