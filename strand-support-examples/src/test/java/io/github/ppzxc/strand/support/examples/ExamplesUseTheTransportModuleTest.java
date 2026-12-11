@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 class ExamplesUseTheTransportModuleTest {
 
-    private static final Path SOURCES = Paths.get("src", "main", "java", "io", "github", "ppzxc", "strand", "support", "examples");
+    private static final Path SOURCES =
+            Paths.get("src", "main", "java", "io", "github", "ppzxc", "strand", "support", "examples");
 
     private static final Pattern DIRECT_CALL =
             Pattern.compile("Endpoint\\.client\\(|Endpoint\\.server\\(|\\.receive\\(|\\.receiveMessage\\(|"
