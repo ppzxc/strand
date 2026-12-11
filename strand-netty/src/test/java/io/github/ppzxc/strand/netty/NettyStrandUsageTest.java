@@ -53,12 +53,12 @@ class NettyStrandUsageTest extends NettyStrandUsageWork2 {
             }
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void flush() {}
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void close() {}
     }
 

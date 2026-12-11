@@ -16,7 +16,6 @@ class LoadTlsTest {
     Path temp;
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void deleteTreeRemovesNestedFilesAndDirectories() throws IOException {
         final Path root = Files.createDirectory(temp.resolve("keystore"));
         final Path nested = Files.createDirectories(root.resolve("nested/deeper"));

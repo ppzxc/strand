@@ -33,14 +33,14 @@ class EnginePart2 extends EngineHold {
         }
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings({"PMD.AvoidCatchingGenericException", "EmptyCatch"})
     void notifyFailed(final PreparationFailure failure) {
         try {
             connectionParams.executeApplication(() -> connectionParams.notifyFailed(failure));
         } catch (RuntimeException | Error e) {
             try {
                 failure.cause().addSuppressed(e);
-            } catch (IllegalArgumentException sameAsCause) {
+            } catch (IllegalArgumentException ignored) {
             }
             connectionParams.notifyRejected(failure);
         }

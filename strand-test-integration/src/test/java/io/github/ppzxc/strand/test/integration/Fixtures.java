@@ -17,19 +17,12 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class Fixtures {
-
     static final long TIMEOUT_MS = 5000L;
-
     static final int APPLICATION_TYPE = 256;
-
     static final int PING_TYPE = 2;
-
     static final int CLOSE_TYPE = 3;
-
     static final int STATUS_OK = 0;
-
     static final int UNAVAILABLE = 14;
-
     static final int CLOSE_FRAME_BYTES = 32;
 
     private Fixtures() {}
@@ -57,7 +50,6 @@ final class Fixtures {
         }
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<Long, Integer> requestTypeByStream(
             final List<ControlledPassage.Frame> frames, final boolean sentByClient) {
         final Map<Long, Integer> typeByStream = new HashMap<>();

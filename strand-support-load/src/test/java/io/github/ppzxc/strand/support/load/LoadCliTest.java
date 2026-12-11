@@ -74,7 +74,6 @@ class LoadCliTest {
         return json.getAsJsonArray("runs").get(0).getAsJsonObject();
     }
 
-    @SuppressWarnings("PMD.AvoidDuplicateLiterals")
     private static String[] invalidLoadgenArguments(final String invalidPort) {
         return Objects.equals(invalidPort, "missing")
                 ? new String[] {"loadgen"}
@@ -91,7 +90,6 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"missing", "empty", "not-a-number", "zero", "too-large"})
-    @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
     void invalidLoadgenPortIsReportedAsConfigurationError(final String invalidPort) {
         final String[] args = invalidLoadgenArguments(invalidPort);
         final Outcome outcome = execute(args);
@@ -112,7 +110,6 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     void smokeRunEndsWithoutErrorsAndRecordsTheServerTransport(final String transport)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("result.json");
@@ -162,7 +159,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     void processesAreGoneAfterTheRun()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("result.json");
@@ -181,7 +177,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void invalidConfigurationFailsBeforeAnyProcessStarts() {
         final Path result = dir.resolve("result.json");
 
@@ -193,7 +188,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void unknownTransportFailsWithAClearMessage() {
         final Outcome outcome = run("run", "--transport", "carrier-pigeon");
 
@@ -202,7 +196,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void unknownOptionFailsWithAClearMessage() {
         final Outcome outcome = run("run", "--no-such-option", "1");
 
@@ -211,7 +204,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     void abnormalServerExitFailsTheWholeRunAndLeavesNoPartialResult() {
         final Path result = dir.resolve("result.json");
 
@@ -231,7 +223,6 @@ class LoadCliTest {
         assertThat(result).doesNotExist();
     }
 
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals"})
     private JsonObject openRun(final String... extra)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("open.json");
@@ -263,7 +254,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     void openLoopReportsPercentilesAndKeepsTheScheduledRate()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = openRun();
@@ -286,7 +276,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void openLoopP99ReflectsInjectedServerDelay()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject delayed = openRun("--server-delay", "100ms");
@@ -300,7 +289,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     void repetitionsAreSummarizedAsMedianAndRange()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("reps.json");
@@ -336,7 +324,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void rateAsPercentOfSaturationIsResolvedFromAClosedLoopRun()
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = openRun("--rate", "50%");
@@ -361,7 +348,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void openLoopWithoutRateIsAConfigurationError() {
         final Outcome outcome = run("run", "--load-model", "open");
 
@@ -371,7 +357,6 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     void tlsSmokeRunEndsWithoutErrorsAndRecordsTheNegotiatedParameters(final String transport)
             throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("tls-" + transport + ".json");
@@ -404,7 +389,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void plaintextIsMarkedAsAHarnessOnlyControl() throws IOException {
         final Path result = dir.resolve("plain.json");
 
@@ -419,7 +403,6 @@ class LoadCliTest {
                 .isFalse();
     }
 
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals"})
     private JsonObject plan(final String... extra)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("plan.json");
@@ -431,7 +414,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     void coreMatrixPlanIsTheEightTlsCells()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = plan();
@@ -459,7 +441,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void extendedMatrixAddsThousandConnectionsLargeBodiesAndPlaintext()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final JsonObject json = plan("--extended");
@@ -478,7 +459,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     void matrixRunProducesCellsWithMedianRangeErrorsAndATableFromTheJson()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("matrix.json");
@@ -532,7 +512,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void tableOfAMissingFileFailsWithAClearMessage() {
         final Outcome outcome =
                 execute("table", "--input", dir.resolve("absent.json").toString());
@@ -543,7 +522,6 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void resultCarriesResourceUsageNextToThroughput(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("resources.json");
@@ -583,7 +561,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void jfrOptionRecordsBothProcesses() throws IOException, InterruptedException {
         final Path result = dir.resolve("jfr.json");
         final Path profiles = dir.resolve("profiles");
@@ -613,7 +590,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void missingAsyncProfilerLibraryFailsWithAClearMessage() {
         final Outcome outcome = run(
                 "run", "--async-profiler", dir.resolve("libasyncProfiler.so").toString());
@@ -624,7 +600,6 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void stallScenarioDetectsAPeerThatStoppedReadingWithTheExistingTimers(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("stall-" + transport + ".json");
@@ -660,7 +635,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void stallScenarioFailsWhenTheStalledPeerIsNeverDetected() {
 
         final Outcome outcome = run("stall", "--idle-ping", "0s", "--ack-timeout", "1s", "--max-wait", "4s");
@@ -670,7 +644,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.AvoidDuplicateLiterals", "PMD.UnitTestContainsTooManyAsserts"})
     void soakDefaultsToOneHourAndLongSelectsEightHours()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path normal = dir.resolve("soak-plan.json");
@@ -695,7 +668,6 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"nio", "netty"})
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void soakRecordsResourceTrendsAndLeakCount(final String transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("soak-" + transport + ".json");
@@ -735,7 +707,6 @@ class LoadCliTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"tcp", "websocket"})
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void nettyBindingsRunWithANettyClientAndRecordTheBinding(final String binding)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("binding-" + binding + ".json");
@@ -770,7 +741,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void websocketBindingNeedsNettyOnBothSides() {
         final Outcome outcome = run("run", "--transport", "nio", "--binding", "websocket");
 
@@ -810,7 +780,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void tcpAndWebSocketBindingsComeOutInTheSameSchema()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Path result = dir.resolve("bindings.json");
@@ -851,7 +820,6 @@ class LoadCliTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void tableOfAPlanFileIsAConfigurationError() throws IOException, InterruptedException {
         final Path plan = dir.resolve("plan-for-table.json");
         assertThat(execute("matrix", "--plan", "--output", plan.toString()).exit)

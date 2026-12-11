@@ -18,9 +18,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-@SuppressWarnings("PMD.UseConcurrentHashMap")
 final class StepKind {
-
     static final String TAG = "kind";
     static final String REQUEST_NAME = "request";
     static final String CANCEL_NAME = "cancel";
@@ -39,9 +37,7 @@ final class StepKind {
 
     enum Inbound {
         NONE,
-
         STREAM,
-
         MESSAGE
     }
 
@@ -49,10 +45,7 @@ final class StepKind {
             .require(TAG, FieldCheck.DEFERRED)
             .require(SEND, VectorSchemaChecks::frames)
             .require(EVENTS, VectorSchemaChecks::events);
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static final Map<String, StepKind> REGISTRY = new LinkedHashMap<>();
-
     static final Map<String, Shape> SHAPES_BY_NAME;
 
     static {
@@ -63,7 +56,6 @@ final class StepKind {
                                 driver.receiveStream(Bytes.fromHex(step.get(HEX).getAsString())))
                 .inbound(Inbound.STREAM)
                 .onlyOnTransport(VectorSchema.TCP);
-
         StepSpec.define(
                         "recv_message",
                         BASE.require("opcode", FieldCheck.oneOf(Arrays.asList("binary", "text")))
@@ -77,14 +69,12 @@ final class StepKind {
                         })
                 .inbound(Inbound.MESSAGE)
                 .onlyOnTransport(VectorSchema.WEBSOCKET);
-
         StepSpec.define(
                         "ping",
                         BASE.require(PAYLOAD, CheckText::pingPayload),
                         (driver, step) -> driver.endpoint()
                                 .ping(Bytes.fromHex(step.get(PAYLOAD).getAsString())))
                 .pingSending();
-
         StepSpec.register(
                         REQUEST_NAME,
                         BASE.require("type", VectorSchema.APP_TYPE)
@@ -114,7 +104,6 @@ final class StepKind {
                     }
                     return unsupported;
                 });
-
         StepSpec.define(
                 "respond",
                 BASE.require(VectorSchema.STREAM_ID_FIELD, VectorSchema.STREAM_ID)
@@ -126,7 +115,6 @@ final class StepKind {
                                 streamId(step.get(VectorSchema.STREAM_ID_FIELD)),
                                 statusCode(step.get("status")),
                                 Bytes.fromHex(VectorSchema.hexOrEmpty(step, PAYLOAD))));
-
         StepSpec.register(
                 CANCEL_NAME,
                 BASE.allow(VectorSchema.STREAM_ID_FIELD, VectorSchema.STREAM_ID).allow(REQUEST_NAME, CheckText::string),
@@ -139,7 +127,6 @@ final class StepKind {
                         driver.endpoint().cancel(streamId(step.get(VectorSchema.STREAM_ID_FIELD)));
                     }
                 });
-
         StepSpec.define(
                 "close",
                 BASE.require("error_code", VectorSchema.ERROR_CODE).allow("reason", CheckText::string),
@@ -147,20 +134,16 @@ final class StepKind {
                         .close(
                                 errorCode(step.get("error_code")),
                                 step.has("reason") ? step.get("reason").getAsString() : ""));
-
         StepSpec.define(CRED_EXPIRED, BASE, (driver, step) -> driver.endpoint().credentialExpired())
                 .credentialNotification();
-
         StepSpec.define(CRED_REVOKED, BASE, (driver, step) -> driver.endpoint().credentialRevoked())
                 .credentialNotification();
-
         StepSpec.define(
                         "advance",
                         BASE.require(TIME_MS_FIELD, VectorSchema.POSITIVE_U32),
                         (driver, step) -> driver.advanceMilliseconds(
                                 step.get(TIME_MS_FIELD).getAsLong()))
                 .timeAdvancing();
-
         StepSpec.define("disconnect", BASE, (driver, step) -> driver.endpoint().disconnect())
                 .connectionEnding();
         final Map<String, Shape> shapes = new LinkedHashMap<>();

@@ -15,10 +15,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 class FrameKindTest {
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     private static final Map<String, String[]> SAMPLES = new LinkedHashMap<>();
 
     static {
@@ -78,7 +75,6 @@ class FrameKindTest {
 
     @Test
     void anApplicationFrameRendersTheSameFromJsonAndBytes() {
-
         final String request = "{\"type\":256,\"stream_id\":\"1\",\"payload\":\"abcd\"}";
         final String response = "{\"type\":300,\"stream_id\":\"2\",\"status\":\"NOT_FOUND\",\"payload\":\"\"}";
         final String reserved = "{\"type\":256,\"stream_id\":\"4\",\"status\":99}";
@@ -94,7 +90,6 @@ class FrameKindTest {
     void theServerRoleSkipsStatusOnEvenStreamsAndShowsItOnOddOnes() {
         final JsonObject own = json("{\"type\":256,\"stream_id\":\"2\",\"payload\":\"\"}");
         final JsonObject peers = json("{\"type\":256,\"stream_id\":\"1\",\"status\":\"OK\",\"payload\":\"\"}");
-
         assertSoftly(softly -> {
             softly.assertThat(FrameDescribe.describe(FrameQuery.encode(own), false, false))
                     .containsExactly(FrameQuery.expected(own));
@@ -122,7 +117,6 @@ class FrameKindTest {
     @Test
     void aWebSocketCloseHasNoBytesAndRendersFromItsCode() {
         final JsonObject close = json(SAMPLES.get("WEBSOCKET_CLOSE")[0]);
-
         assertSoftly(softly -> {
             softly.assertThat(FrameQuery.webSocketClose(1000)).isEqualTo(FrameQuery.expected(close));
             softly.assertThatThrownBy(() -> FrameQuery.encode(close)).isInstanceOf(IllegalArgumentException.class);
@@ -132,21 +126,16 @@ class FrameKindTest {
     @Test
     void aFrameOfNoKnownKindRendersItsRawTypeNumber() {
         final byte[] bytes = Bytes.fromHex("00000010" + "0010" + "00" + "00" + "0000000000000000" + "00000000");
-
         assertThat(FrameDescribe.describe(bytes, false, true))
                 .containsExactly("type=0x0010 flags=- stream_id=0 payload=");
     }
 
     @Test
     void malformedSentBytesFailAsReadableAssertions() {
-
         final byte[] tooShort = Bytes.fromHex("00000004" + "00000000");
-
         final byte[] tooLong = Bytes.fromHex("80000000" + "0010" + "00" + "00" + "0000000000000000" + "00000000");
-
         final byte[] badExtensions =
                 Bytes.fromHex("00000010" + "0010" + "00" + "00" + "0000000000000000" + "00ff" + "0000");
-
         assertSoftly(softly -> {
             softly.assertThatThrownBy(() -> FrameDescribe.describe(tooShort, false, true))
                     .isInstanceOf(AssertionError.class);

@@ -76,8 +76,8 @@ public final class NettyStrandClient {
             return this;
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         void collectMissing(List<String> missing) {}
 
         @CanIgnoreReturnValue

@@ -20,7 +20,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 @NullMarked
 class RawVectorsTest {
-
     @Test
     void invalidJsonRetainsTheParserCause() {
         assertThatThrownBy(() -> StrictJson.read("broken.json", "{"))
@@ -48,11 +47,9 @@ class RawVectorsTest {
     }
 
     @Test
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     void aDuplicateKeyIsRejected() {
         final Map<String, JsonObject> target = new LinkedHashMap<>();
         RawVectors.put(target, "f/a", vector("a"));
-
         assertSoftly(softly -> {
             softly.assertThatThrownBy(() -> RawVectors.put(target, "f/a", vector("a")))
                     .isInstanceOf(IllegalStateException.class)

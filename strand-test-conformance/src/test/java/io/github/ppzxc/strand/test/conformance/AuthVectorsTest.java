@@ -17,10 +17,8 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 class AuthVectorsTest {
-
     static final String SETUP_FIELD = "setup";
     static final String STEPS_FIELD = "steps";
-
     static final List<String> REQUIRED = Arrays.asList(
             "auth/server-auth-anonymous-passes-and-gate-opens",
             "auth/server-auth-with-credentials-passes",
@@ -59,8 +57,6 @@ class AuthVectorsTest {
             "auth/server-auth-expired-notification-closes-no-error",
             "auth/server-auth-expired-before-revoked-first-notification-wins",
             "auth/server-auth-revoked-before-expired-first-notification-wins");
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static final Map<String, String> FRAME_SECTIONS = new HashMap<>();
 
     static JsonObject vector(final String key) {

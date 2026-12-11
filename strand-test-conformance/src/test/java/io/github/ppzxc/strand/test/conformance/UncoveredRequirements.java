@@ -18,16 +18,11 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class UncoveredRequirements {
-
     private static final int MIN_PARTS = 3;
-
     static final String UNOBSERVABLE = "관측불가";
     static final String UNSUPPORTED = "형식미지원";
     static final List<String> CATEGORIES = Collections.unmodifiableList(Arrays.asList(UNOBSERVABLE, UNSUPPORTED));
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     private final Map<String, String[]> entries = new LinkedHashMap<>();
-
     private final List<String> problemLines = new ArrayList<>();
 
     private UncoveredRequirements() {}

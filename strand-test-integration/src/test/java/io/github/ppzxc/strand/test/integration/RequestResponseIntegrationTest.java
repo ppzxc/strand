@@ -17,17 +17,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
 class RequestResponseIntegrationTest {
-
     private static final int FIRST_TYPE = APPLICATION_TYPE;
     private static final int SECOND_TYPE = APPLICATION_TYPE + 1;
-
     private static final int STATUS_FOR_FIRST = 0;
-
     private static final int STATUS_FOR_SECOND = 1;
 
     @TransportTest
     @DisplayName("겹쳐 낸 요청마다 응답이 자기 stream_id로 돌아온다 (규격 4.2)")
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     void eachOverlappingRequestGetsItsOwnResponse(final Transport transport) throws InterruptedException {
         try (TcpServer server =
                         TcpServer.start(transport, type -> type == FIRST_TYPE ? STATUS_FOR_FIRST : STATUS_FOR_SECOND);
@@ -37,19 +33,15 @@ class RequestResponseIntegrationTest {
                     client.request(FIRST_TYPE, Fixtures.payload("first")).result();
             final CompletableFuture<RequestResult> second =
                     client.request(SECOND_TYPE, Fixtures.payload("second")).result();
-
             final RequestResult firstResult = Fixtures.await(first);
             final RequestResult secondResult = Fixtures.await(second);
-
             assertThat(firstResult.certainty()).isEqualTo(Certainty.RESPONSE);
             assertThat(firstResult.status()).isEqualTo(STATUS_FOR_FIRST);
             assertThat(secondResult.certainty()).isEqualTo(Certainty.RESPONSE);
             assertThat(secondResult.status()).isEqualTo(STATUS_FOR_SECOND);
-
             if (!transport.observesPassage()) {
                 return;
             }
-
             final Map<Integer, Long> streamByType = new HashMap<>();
             Fixtures.requestTypeByStream(serverSide.passage().readFrames(), true)
                     .forEach((streamId, type) -> streamByType.put(type, streamId));
@@ -64,7 +56,6 @@ class RequestResponseIntegrationTest {
                 WirePeer client = WirePeer.connect(transport, server.port(), null)) {
             final RequestResult result = Fixtures.await(
                     client.request(FIRST_TYPE, Fixtures.payload("first")).result());
-
             assertThat(result.certainty()).isEqualTo(Certainty.RESPONSE);
             assertThat(result.payload()).isEqualTo(Fixtures.payload("ok"));
         }

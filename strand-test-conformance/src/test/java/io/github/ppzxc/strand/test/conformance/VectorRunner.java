@@ -25,11 +25,9 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 final class VectorRunner {
-
     private final boolean client;
     private final boolean webSocket;
     private final Transmission transmission;
-
     private final Endpoint endpoint;
     private final EndpointDriver driver;
     private final VirtualCredentialLifetime credentialExpiry;
@@ -92,7 +90,6 @@ final class VectorRunner {
     }
 
     interface Medium {
-
         List<String> unsupportedSetup(JsonObject setup);
 
         boolean carriesFrame(JsonObject frame);
@@ -206,15 +203,12 @@ final class VectorRunner {
         return outcome;
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     private static void runSupported(final ConformanceVector vector, final Medium medium) {
         final JsonObject setup = vector.setup();
-
         final boolean client = Objects.equals(setup.get("role").getAsString(), "client");
         final AuthScenario auth = AuthScenario.from(setup);
         final boolean webSocket = VectorPreflight.isWebSocket(setup);
         final EndpointConfig config = VectorLaunch.configOf(setup, auth);
-
         final Transmission transmission = medium.open(
                 client,
                 webSocket,
@@ -228,7 +222,6 @@ final class VectorRunner {
                 auth.lifetimeSeconds,
                 auth,
                 transmission);
-
         List<OutboundMessage> opening = runner.driver.flush();
         if (setup.get("established").getAsBoolean()) {
             runner.establish(opening, setup.getAsJsonObject("peer_hello"), auth);
@@ -243,7 +236,6 @@ final class VectorRunner {
             runner.advanceVirtualCredentialClock(step);
             final List<OutboundMessage> sent = VectorLaunch.copiedMessages(opening);
             if (!Steps.holdsOutput(step)) {
-
                 sent.addAll(runner.driver.flush(VectorLaunch.writeLimit(step)));
             }
             runner.credentialExpiry.observeSentMessages(sent);
@@ -277,7 +269,6 @@ final class VectorRunner {
         final JsonObject authFrame = VectorLaunch.control("AUTH", false);
         authFrame.addProperty("mechanism", auth.mechanism);
         authFrame.addProperty("credentials", auth.credentialsHex);
-
         List<OutboundMessage> hello = opening;
         if (!client) {
             deliver(FrameQuery.encode(VectorLaunch.control("PREFACE", false)));
@@ -287,7 +278,6 @@ final class VectorRunner {
         deliver(FrameQuery.encode(peerHelloFrame));
         final List<String> afterPeerHello = describeMessages(driver.flush(), false);
         if (client) {
-
             assertThat(afterPeerHello)
                     .as("수립: 상대 HELLO에 대한 ACK와 AUTH")
                     .containsExactly(FrameQuery.expected(helloAck), FrameQuery.expected(authFrame));

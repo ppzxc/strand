@@ -12,9 +12,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
-
     @Test
     void reportCountsOutcomesAndFailsOnFailureOrUnsupported() {
         final ConformanceReport report = ConformanceReport.forPath(
@@ -27,7 +25,6 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
     }
 
     @Test
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     void integratedResultPassesIfAnyPathPassesUnlessAnotherPathFails() {
         final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
         outcomes.put(ConformanceReport.CORE_PATH, Arrays.asList(VectorOutcome.pass("v")));
@@ -39,18 +36,15 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
     }
 
     @Test
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     void integratedResultKeepsEveryPathFailureAndCause() {
         final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
         outcomes.put(ConformanceReport.CORE_PATH, Arrays.asList(VectorOutcome.failed("v", "wrong close")));
         outcomes.put(ConformanceReport.NIO_PATH, Arrays.asList(VectorOutcome.failed("v", "missing reset")));
-
         final ConformanceReport integrated = ConformanceReport.integrated(outcomes);
         VectorRunnerCases.assertIntegratedFailuresAndCauses(integrated);
     }
 
     @Test
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     void integratedResultIsUnsupportedWhenEveryPathIsUnsupported() {
         final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
         outcomes.put(
@@ -58,9 +52,7 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
                 Arrays.asList(VectorOutcome.unsupported("v", Arrays.asList("write limit"))));
         outcomes.put(
                 ConformanceReport.NIO_PATH, Arrays.asList(VectorOutcome.unsupported("v", Arrays.asList("websocket"))));
-
         final ConformanceReport integrated = ConformanceReport.integrated(outcomes);
-
         assertSoftly(softly -> {
             softly.assertThat(integrated.count(VectorOutcome.Status.UNSUPPORTED))
                     .isEqualTo(1);
@@ -78,7 +70,6 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
                         VectorRunnerTest.NO_ERROR_FIELD,
                         "[" + VectorRunnerTest.CLOSE_NO_ERROR + "," + VectorRunnerTest.WS_CLOSE_1000 + "]",
                         "[{\"event\":\"closed\"}]"));
-
         assertThatCode(() -> ExecutionPaths.NETTY.run(vector)).doesNotThrowAnyException();
     }
 
@@ -91,7 +82,6 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
                         VectorRunnerTest.NO_ERROR_FIELD,
                         "[" + VectorRunnerTest.CLOSE_NO_ERROR + "]",
                         "[{\"event\":\"closed\"}]"));
-
         assertThatThrownBy(() -> ExecutionPaths.NETTY.run(vector)).isInstanceOf(AssertionError.class);
     }
 
@@ -104,7 +94,6 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
                         VectorRunnerTest.NO_ERROR_FIELD,
                         "[" + VectorRunnerTest.WS_CLOSE_1000 + "," + VectorRunnerTest.CLOSE_NO_ERROR + "]",
                         "[{\"event\":\"closed\"}]"));
-
         assertThatThrownBy(() -> ExecutionPaths.NETTY.run(vector)).isInstanceOf(AssertionError.class);
     }
 
@@ -117,7 +106,6 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
                         VectorRunnerTest.NO_ERROR_FIELD,
                         "[" + VectorRunnerTest.CLOSE_NO_ERROR + "," + VectorRunnerTest.WS_CLOSE_1000 + "]",
                         "[{\"event\":\"closed\"}]"));
-
         assertSoftly(softly -> {
             softly.assertThat(VectorPreflight.unsupportedFeatures(vector)).containsExactly("프레임 \"WEBSOCKET_CLOSE\"");
             softly.assertThat(VectorRunner.evaluate(vector).status()).isEqualTo(VectorOutcome.Status.UNSUPPORTED);

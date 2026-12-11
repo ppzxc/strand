@@ -18,12 +18,10 @@ import org.junit.jupiter.api.Test;
 
 @NullMarked
 class NewVectorCoverageTest {
-
     static final String SETUP_FIELD = "setup";
     static final String STEPS_FIELD = "steps";
     static final String CONFIG_FIELD = "config";
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<Integer, List<String>> required() throws IOException {
         final Map<Integer, List<String>> result = new LinkedHashMap<>();
         for (final String line : UncoveredRequirements.dataLines("/required-vectors.txt")) {

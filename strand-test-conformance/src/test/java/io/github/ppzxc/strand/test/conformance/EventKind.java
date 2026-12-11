@@ -13,11 +13,8 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 final class EventKind {
-
     static final String TAG = "event";
-
     private static final Shape BASE = Shape.EMPTY.require(TAG, FieldCheck.DEFERRED);
-
     private static final EventKind RESULT_KIND = new EventKind(
             "result",
             Event.Kind.RESULT,
@@ -34,7 +31,6 @@ final class EventKind {
                     event.streamId() == 0 ? null : String.valueOf(event.streamId()),
                     ProtocolCodes.nameOfStatus(event.status()),
                     event.certainty().orElseThrow(AssertionError::new).name().toLowerCase(Locale.ROOT)));
-
     private static final EventKind REQUEST_KIND = new EventKind(
             "request_received",
             Event.Kind.REQUEST_RECEIVED,
@@ -43,12 +39,9 @@ final class EventKind {
                     Protocol.streamId(event.get(VectorSchema.STREAM_ID_FIELD)),
                     event.get("type").getAsInt()),
             event -> requestReceived(event.streamId(), event.type()));
-
     private static final EventKind CLOSED =
             new EventKind("closed", Event.Kind.CLOSED, BASE, event -> "closed", event -> "closed");
-
     private static final EventKind[] ALL = {RESULT_KIND, REQUEST_KIND, CLOSED};
-
     private final String eventName;
     private final Event.Kind coreKind;
     private final Shape shape;
@@ -68,7 +61,6 @@ final class EventKind {
         this.actualFormatter = actual;
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     private static Map<String, Shape> shapes() {
         final Map<String, Shape> shapes = new LinkedHashMap<>();
         for (final EventKind kind : ALL) {

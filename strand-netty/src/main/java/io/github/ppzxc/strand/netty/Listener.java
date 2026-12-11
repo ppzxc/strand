@@ -87,7 +87,7 @@ public final class Listener {
         return terminationResult;
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
+    @SuppressWarnings("EmptyCatch")
     private void settleWhenReleased(final EventLoop loop) {
         if (channel.socketHeld() && !loop.isShuttingDown()) {
             try {
@@ -98,7 +98,7 @@ public final class Listener {
                             }
                         });
                 return;
-            } catch (RejectedExecutionException e) {
+            } catch (RejectedExecutionException ignored) {
             }
         }
         settle();

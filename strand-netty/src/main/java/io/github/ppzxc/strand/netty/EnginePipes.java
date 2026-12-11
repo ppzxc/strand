@@ -260,8 +260,8 @@ class EnginePipes extends EnginePart5 {
                 return true;
             }
 
-            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
             @Override
+            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
             public void release() {}
 
             @Override
@@ -655,8 +655,8 @@ class EnginePipes extends EnginePart5 {
                 return flushed;
             }
 
-            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
             @Override
+            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
             public void release() {}
         }
     }

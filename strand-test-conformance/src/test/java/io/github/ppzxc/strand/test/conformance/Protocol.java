@@ -13,18 +13,12 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-@SuppressWarnings("PMD.UseConcurrentHashMap")
 final class Protocol {
-
     static final String PREFACE_HEAD = "c0de53545230";
-
     static final String PREFACE_HEX = PREFACE_HEAD + "0000";
-
     static final int HEADER_SIZE = 20;
     static final int HEADER_HEX = HEADER_SIZE * 2;
-
     static final int LENGTH_SIZE = 4;
-
     static final int LENGTH_HEX = LENGTH_SIZE * 2;
     static final int TYPE_AT = 4;
     static final int TYPE_HEX_AT = TYPE_AT * 2;
@@ -35,41 +29,26 @@ final class Protocol {
     static final int EXT_LEN_AT = 16;
     static final int EXT_LEN_HEX_AT = EXT_LEN_AT * 2;
     static final int RESERVED_AT = 18;
-
     static final int MIN_FRAME_LENGTH = 16;
-
     static final int CLOSE_SIZE = 12;
-
     static final int RESET_SIZE = 4;
-
     static final int PING_PAYLOAD_SIZE = 8;
-
     static final int ACK_FLAG = 0x01;
     static final int TYPE_HELLO = 0x0001;
     static final int TYPE_PING = 0x0002;
     static final int TYPE_CLOSE = 0x0003;
     static final int TYPE_RESET = 0x0004;
     static final int TYPE_AUTH = 0x0005;
-
     static final int FIRST_APP_TYPE = 256;
-
     static final int NORMAL_CLOSURE = 1000;
-
     static final String ANON_MECH = "ANONYMOUS";
-
     static final Map<Integer, String> HELLO_PARAM_NAMES;
-
     static final Map<String, Long> HELLO_DEFAULTS;
-
     static final int PARAM_ENTRY_SIZE = 6;
-
     static final int CRED_LIFETIME_ID = 1;
-
     static final Map<String, Long> CONFIG_DEFAULTS;
-
     static final String ACK_TIMEOUT_MS = "ack_timeout_ms";
     static final String AUTH_TIMEOUT_MS = "auth_timeout_ms";
-
     static final List<String> STATUS_NAMES = Arrays.asList(
             "OK",
             "CANCELLED",
@@ -88,7 +67,6 @@ final class Protocol {
             "UNAVAILABLE",
             "DATA_LOSS",
             "UNAUTHENTICATED");
-
     static final List<String> ERROR_CODE_NAMES = Arrays.asList(
             "NO_ERROR",
             "PROTOCOL_ERROR",

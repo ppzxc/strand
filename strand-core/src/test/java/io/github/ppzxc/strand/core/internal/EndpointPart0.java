@@ -6,7 +6,6 @@ import java.util.Locale;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 abstract class EndpointPart0 {
 
     static final int MIN_FRAME_SIZE = 16_384;

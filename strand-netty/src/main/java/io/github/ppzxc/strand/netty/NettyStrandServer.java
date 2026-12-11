@@ -204,8 +204,8 @@ public final class NettyStrandServer {
                 }
             }
 
-            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
             @Override
+            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
             public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
         }
 
@@ -236,8 +236,8 @@ public final class NettyStrandServer {
                                         common.nanoClock),
                                 ConnectionAssemblies.tail(
                                         new ConnectionParams.PreparationObserver() {
-                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                                             @Override
+                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                                             public void ready(NettyStrandConnection connection) {}
 
                                             @Override
@@ -245,8 +245,8 @@ public final class NettyStrandServer {
                                                 deliver(failure);
                                             }
 
-                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                                             @Override
+                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                                             public void rejected(PreparationFailure failure) {}
                                         },
                                         handler,

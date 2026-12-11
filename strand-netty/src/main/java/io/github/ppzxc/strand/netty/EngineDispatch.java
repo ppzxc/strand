@@ -205,8 +205,8 @@ class EngineDispatch extends EnginePipes {
             call.accept(loop.endpoint());
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void abandon() {}
     }
 
@@ -257,8 +257,8 @@ class EngineDispatch extends EnginePipes {
             loop.endpoint().cancelRequest(entry.ticket);
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void abandon() {}
     }
 
@@ -327,8 +327,8 @@ class EngineDispatch extends EnginePipes {
             loop.cancelAttempt();
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void abandon() {}
     }
 
@@ -371,8 +371,8 @@ class EngineDispatch extends EnginePipes {
             }
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void abandon() {}
     }
 

@@ -11,7 +11,6 @@ import org.jspecify.annotations.Nullable;
 final class FrameQuery {
     private FrameQuery() {}
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, Shape> shapesByName() {
         final Map<String, Shape> shapes = new LinkedHashMap<>();
         for (final FrameKind kind : FrameCatalog.NAMED) {

@@ -12,12 +12,10 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 final class ConformanceReport {
-
     static final String CORE_PATH = "core";
     static final String NIO_PATH = "nio";
     static final String NETTY_PATH = "netty";
     static final String INTEGRATED_PATH = "integrated";
-
     private final PathOutcomes[] byPath;
 
     private ConformanceReport(final Map<String, List<VectorOutcome>> byPath) {
@@ -30,14 +28,12 @@ final class ConformanceReport {
         this.byPath = copy;
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static ConformanceReport forPath(final String path, final List<VectorOutcome> outcomes) {
         final Map<String, List<VectorOutcome>> result = new LinkedHashMap<>();
         result.put(path, outcomes);
         return new ConformanceReport(result);
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static ConformanceReport integrated(final Map<String, List<VectorOutcome>> outcomesByPath) {
         final Map<String, Map<String, VectorOutcome>> vectorsByPath = new LinkedHashMap<>();
         final Set<String> ids = new LinkedHashSet<>();
@@ -60,7 +56,6 @@ final class ConformanceReport {
         return new LinkedHashMap<>();
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static VectorOutcome integratedOutcome(final String vectorId, final VectorOutcome core, final VectorOutcome nio) {
         final Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
         byPath.put(CORE_PATH, Collections.singletonMap(vectorId, core));
@@ -68,7 +63,6 @@ final class ConformanceReport {
         return integrate(vectorId, byPath);
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static VectorOutcome integratedOutcome(
             final String vectorId, final VectorOutcome core, final VectorOutcome nio, final VectorOutcome netty) {
         final Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
@@ -157,7 +151,6 @@ final class ConformanceReport {
 
     private static final class PathOutcomes {
         final String name;
-
         final VectorOutcome[] outcomes;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")

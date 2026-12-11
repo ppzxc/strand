@@ -12,17 +12,14 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 abstract class EndpointStreamSplitPart0 {
-
     static final String GOLDEN_RESOURCE = "stream-split-golden.txt";
     static final int REQUEST_TYPE = 0x0100;
     static final int RESERVED_TYPE = 0x0006;
     static final int MAX_FRAME_SIZE = 1_048_576;
-
     static final int EXHAUSTIVE_LIMIT = 2000;
 
     static final class SplitCase {
         final Supplier<Endpoint> endpoint;
-
         final byte[] stream;
 
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
@@ -58,7 +55,6 @@ abstract class EndpointStreamSplitPart0 {
                 Frames.auth("ANONYMOUS", new byte[0]));
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, SplitCase> cases() {
         final EndpointConfig defaults = EndpointConfig.defaults();
         final EndpointConfig big = EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE);
@@ -84,7 +80,6 @@ abstract class EndpointStreamSplitPart0 {
                         server(defaults), join(established, Frames.request(REQUEST_TYPE, 1, filled(40, 3)), new byte[] {
                             0, 0, 0, 5, 0x01, 0x00, 0, 0, 0, 0
                         })));
-
         cases.put(
                 "bad-length-close",
                 new SplitCase(
@@ -122,7 +117,6 @@ abstract class EndpointStreamSplitPart0 {
                                 Frames.request(REQUEST_TYPE, 2, filled(50, 4)),
                                 Frames.control(FrameType.PING, 0, new byte[8]),
                                 Frames.request(REQUEST_TYPE, 4, filled(2000, 5)))));
-
         cases.put(
                 "big-frame-then-small",
                 new SplitCase(

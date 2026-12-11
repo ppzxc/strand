@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 @NullMarked
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 class StreamNumbersAboveTwoToThe53AreReadExactlyTest {
 
     @Test

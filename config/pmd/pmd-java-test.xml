@@ -3,9 +3,20 @@
          xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
-  <description>Strand Java rules for tests; omit only AtLeastOneConstructor.</description>
+  <description>
+    Strand Java rules for tests.
+    
+    Exclusions:
+    - AtLeastOneConstructor: Test classes don't need explicit constructors
+    - AvoidDuplicateLiterals: Test fixtures often use repeated literal values for clarity
+    - UnitTestContainsTooManyAsserts: Scenario tests require multiple assertions
+    - UseConcurrentHashMap: Tests run in single-threaded context
+  </description>
   <rule ref="pmd-java.xml">
     <exclude name="AtLeastOneConstructor"/>
+    <exclude name="AvoidDuplicateLiterals"/>
+    <exclude name="UnitTestContainsTooManyAsserts"/>
+    <exclude name="UseConcurrentHashMap"/>
   </rule>
   <rule ref="category/java/errorprone.xml/CloseResource">
     <properties>

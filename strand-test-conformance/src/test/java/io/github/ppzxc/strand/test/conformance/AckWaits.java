@@ -14,7 +14,6 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 final class AckWaits {
-
     static final int AUTH_REQUEST = 0x10005;
 
     private AckWaits() {}
@@ -79,7 +78,6 @@ final class AckWaits {
         return result;
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static int maxLimitsCrossedInOneAdvance(final JsonObject vector) {
         final Map<Integer, Set<String>> crossed = new HashMap<>();
         int max = 0;

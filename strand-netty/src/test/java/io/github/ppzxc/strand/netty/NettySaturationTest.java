@@ -45,8 +45,8 @@ class NettySaturationTest extends NettySaturationWork2 {
             records.add(record);
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void flush() {}
 
         @Override

@@ -10,8 +10,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0 {
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, Endpoint> endedClients() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>();
         final Endpoint beforeHello = Endpoint.client(EndpointConfig.defaults());
@@ -37,7 +35,6 @@ abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0
         return ended;
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, Endpoint> endedServers() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>();
         final EndpointConfig timed =
@@ -64,7 +61,6 @@ abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0
         return ended;
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, Endpoint> endedEndpoints() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>(endedClients());
         ended.putAll(endedServers());

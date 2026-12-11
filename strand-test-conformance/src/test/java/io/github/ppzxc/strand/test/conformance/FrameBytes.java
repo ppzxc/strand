@@ -40,7 +40,6 @@ final class FrameBytes {
         return params.toString();
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static String paramsText(final byte[] payload) {
         final Map<String, Long> filled = new LinkedHashMap<>(Protocol.HELLO_DEFAULTS);
         for (int at = 0; at + Protocol.PARAM_ENTRY_SIZE <= payload.length; at += Protocol.PARAM_ENTRY_SIZE) {

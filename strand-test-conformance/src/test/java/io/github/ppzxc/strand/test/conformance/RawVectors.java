@@ -26,14 +26,11 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 final class RawVectors {
-
     private static final SnapshotHolder SNAPSHOT = new SnapshotHolder();
-
     private static final ReentrantLock CACHE_LOCK = new ReentrantLock();
 
     private RawVectors() {}
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, JsonObject> byKey() {
         CACHE_LOCK.lock();
         try {
@@ -133,8 +130,6 @@ final class RawVectors {
     private static final class Snapshot {
         final Path directory;
         final List<Path> files;
-
-        @SuppressWarnings("PMD.UseConcurrentHashMap")
         final Map<Path, List<JsonObject>> vectorsByFile = new HashMap<>();
 
         @Nullable

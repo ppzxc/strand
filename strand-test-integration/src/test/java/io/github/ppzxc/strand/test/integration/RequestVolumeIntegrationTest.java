@@ -20,11 +20,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class RequestVolumeIntegrationTest {
-
     private static final int TOTAL_REQUESTS = 1000;
-
     private static final int MAX_OUTSTANDING = 50;
-
     private static final int STATUS_CYCLE = 8;
 
     private static String payloadText(final ControlledPassage.Frame frame) {
@@ -33,7 +30,6 @@ class RequestVolumeIntegrationTest {
 
     @TransportTest
     @DisplayName("요청 1,000개를 이어 보내도 각 stream_id의 응답이 자기 요청에 매핑된다 (규격 4.2)")
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     void sequentialRequestsKeepStreamNumbersAndResponses(final Transport transport) throws InterruptedException {
         try (TcpServer server = TcpServer.start(transport, type -> type - APPLICATION_TYPE);
                 WirePeer client = WirePeer.connect(transport, server.port(), null)) {
@@ -52,12 +48,10 @@ class RequestVolumeIntegrationTest {
                 assertThat(result.status()).as("%d번째 요청의 status", received).isEqualTo(received % STATUS_CYCLE);
                 received++;
             }
-
             if (!transport.observesPassage()) {
                 return;
             }
             final Map<String, Long> streamByBody = new HashMap<>();
-
             for (final ControlledPassage.Frame frame : serverSide.passage().readFrames()) {
                 if (frame.type() >= APPLICATION_TYPE) {
                     streamByBody.put(payloadText(frame), frame.streamId());

@@ -114,8 +114,8 @@ class TlsEnginesTest {
             this.delegate = delegate;
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         protected void engineInit(
                 final KeyManager[] keyManagers, final TrustManager[] trustManagers, final SecureRandom secureRandom) {}
 

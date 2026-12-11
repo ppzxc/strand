@@ -24,7 +24,6 @@ import org.junit.jupiter.api.TestReporter;
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 class VectorConformanceTest {
-
     static void writeFile(final Path dir, final String name, final String... ids) throws IOException {
         final String vectors = Stream.of(ids)
                 .map(id -> String.format(
@@ -68,7 +67,6 @@ class VectorConformanceTest {
     }
 
     @Test
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     void integratedExecutionPathReportHasNoFailuresOrUnsupportedVectors(final TestReporter reporter) {
         Assumptions.assumeTrue(Objects.equals(executionPath(), "integrated"));
         final List<VectorOutcome> coreOutcomes = new ArrayList<>();
@@ -91,12 +89,10 @@ class VectorConformanceTest {
         final ConformanceReport nioReport = ConformanceReport.forPath(ConformanceReport.NIO_PATH, nioOutcomes);
         final ConformanceReport nettyReport = ConformanceReport.forPath(ConformanceReport.NETTY_PATH, nettyOutcomes);
         final ConformanceReport integrated = ConformanceReport.integrated(outcomesByPath);
-
         reporter.publishEntry(ConformanceReport.CORE_PATH, coreReport.summary());
         reporter.publishEntry(ConformanceReport.NIO_PATH, nioReport.summary());
         reporter.publishEntry(ConformanceReport.NETTY_PATH, nettyReport.summary());
         reporter.publishEntry(ConformanceReport.INTEGRATED_PATH, "전체 적합성 결과: " + integrated.summary());
-
         final int vectorCount = VectorSuite.jsonFiles(VectorSuite.defaultDirectory()).stream()
                 .mapToInt(file -> VectorLoader.load(file).size())
                 .sum();
@@ -182,7 +178,6 @@ class VectorConformanceTest {
         }
         final ConformanceReport report = ConformanceReport.forPath(path, outcomes);
         reporter.publishEntry(path, report.summary());
-
         assertThat(report.passes())
                 .as("%s 실행 경로 적합성 결과: %s", path, report.summary())
                 .isTrue();

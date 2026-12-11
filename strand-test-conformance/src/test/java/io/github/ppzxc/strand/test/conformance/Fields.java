@@ -8,8 +8,6 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class Fields {
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     private final Map<String, String> pairs = new LinkedHashMap<>();
 
     @CanIgnoreReturnValue

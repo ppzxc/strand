@@ -8,7 +8,6 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 abstract class EndpointDeferredAuthenticationPart0 {
 
     static final String ACK_NO_TTL = "0000001000050100000000000000000000000000";

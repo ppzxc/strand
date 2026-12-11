@@ -21,19 +21,11 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 final class RequirementIndex {
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     final Map<String, Requirement> requirementsById = new LinkedHashMap<>();
-
     final List<Problem> problemList = new ArrayList<>();
-
     static final String SPEC_PROP = "strand.conformance.spec.file";
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     private static final Map<Path, RequirementIndex> BY_FILE = new HashMap<>();
-
     private static final ReentrantLock SPEC_LOCK = new ReentrantLock();
-
     Optional<String> section = Optional.empty();
 
     enum Keyword {
@@ -41,7 +33,6 @@ final class RequirementIndex {
         MUST_NOT("MUST NOT", true),
         SHOULD("SHOULD", false),
         SHOULD_NOT("SHOULD NOT", false);
-
         private final String text;
         private final boolean isMandatory;
 
@@ -67,16 +58,11 @@ final class RequirementIndex {
 
     enum ProblemKind {
         KEYWORD_NO_ANCHOR,
-
         ANCHORLESS_ITEM,
-
         ORPHAN_ANCHOR,
-
         KEYWORD_OUTSIDE,
         DUPLICATE_ANCHOR,
-
         INVALID_ANCHOR,
-
         EMPTY_ENUMERATION
     }
 

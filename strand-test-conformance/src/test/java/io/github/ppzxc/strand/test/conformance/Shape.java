@@ -9,10 +9,8 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class Shape {
-
     static final Shape EMPTY =
             new Shape(Collections.<String, FieldCheck>emptyMap(), Collections.<String, FieldCheck>emptyMap());
-
     private final Map<String, FieldCheck> required;
     private final Map<String, FieldCheck> optional;
 
@@ -21,14 +19,12 @@ final class Shape {
         this.optional = optional;
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     Shape require(final String name, final FieldCheck check) {
         final Map<String, FieldCheck> next = new LinkedHashMap<>(required);
         next.put(name, check);
         return new Shape(next, optional);
     }
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     Shape allow(final String name, final FieldCheck check) {
         final Map<String, FieldCheck> next = new LinkedHashMap<>(optional);
         next.put(name, check);

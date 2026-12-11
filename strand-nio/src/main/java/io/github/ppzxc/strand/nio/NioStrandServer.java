@@ -236,7 +236,7 @@ public final class NioStrandServer {
             return new ConnectionParams.PreparationObserver() {
                 @Override
                 @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                public void ready(NioStrandConnection connection) {}
+                public void ready(NioStrandConnection ignored) {}
 
                 @Override
                 public void failed(final PreparationFailure failure) {
@@ -245,7 +245,7 @@ public final class NioStrandServer {
 
                 @Override
                 @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-                public void rejected(PreparationFailure failure) {}
+                public void rejected(PreparationFailure ignored) {}
             };
         }
 

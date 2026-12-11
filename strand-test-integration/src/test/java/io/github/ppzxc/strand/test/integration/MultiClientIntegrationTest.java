@@ -22,9 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class MultiClientIntegrationTest {
-
     private static final int CLIENT_COUNT = 16;
-
     private static final long FIRST_CLIENT_ID = 1L;
 
     private static TcpServer startServer(final Transport transport) {
@@ -33,7 +31,6 @@ class MultiClientIntegrationTest {
 
     @TransportTest
     @DisplayName("클라이언트 16개가 동시에 연결해도 응답이 자기 연결로만 돌아온다 (규격 4.2)")
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     void concurrentClientsEachGetTheirOwnResponse(final Transport transport) throws InterruptedException {
         final ExecutorService pool = Executors.newFixedThreadPool(CLIENT_COUNT);
         try (TcpServer server = startServer(transport)) {
@@ -44,17 +41,14 @@ class MultiClientIntegrationTest {
                 results.add(pool.submit(() -> connectAndRequest(transport, server.port(), index, start)));
             }
             start.countDown();
-
             for (int i = 0; i < CLIENT_COUNT; i++) {
                 final RequestResult result = Fixtures.await(results.get(i));
                 assertThat(result.certainty()).as("클라이언트 %d의 결과 확정성", i).isEqualTo(Certainty.RESPONSE);
                 assertThat(result.status()).as("클라이언트 %d의 status", i).isEqualTo(i);
             }
-
             if (!transport.observesPassage()) {
                 return;
             }
-
             final Map<Integer, Long> streamByType = new HashMap<>();
             for (int i = 0; i < CLIENT_COUNT; i++) {
                 final WirePeer serverSide = server.awaitPeer();
