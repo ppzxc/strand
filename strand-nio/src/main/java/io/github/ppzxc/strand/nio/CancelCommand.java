@@ -16,6 +16,7 @@ final class CancelCommand implements EngineCommand {
     }
 
     @Override
-    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-    public void abandon() {}
+    public void abandon() {
+        // Abandoning a queued cancellation owns no resource.
+    }
 }
