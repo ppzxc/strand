@@ -94,7 +94,6 @@ class EnginePart4 extends EngineRequest {
         return denied;
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
     void complete() {
         if (Objects.requireNonNull(channel.get()).socketHeld() && !loop.isShuttingDown()) {
             try {
@@ -105,7 +104,8 @@ class EnginePart4 extends EngineRequest {
                             }
                         });
                 return;
-            } catch (RejectedExecutionException e) {
+            } catch (RejectedExecutionException ignored) {
+                // A rejected retry means the event loop is stopping; completion runs next.
             }
         }
         finishClosed();

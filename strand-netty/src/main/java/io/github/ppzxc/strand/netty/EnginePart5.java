@@ -77,8 +77,6 @@ class EnginePart5 extends EnginePart4 {
 
     @SuppressWarnings({
         "FutureReturnValueIgnored",
-        "EmptyCatch",
-        "PMD.EmptyCatchBlock",
         "PMD.AvoidCatchingGenericException"
     })
     void armPreparationTimer() {
@@ -94,7 +92,8 @@ class EnginePart5 extends EnginePart4 {
                     },
                     remaining / NANOS_PER_MILLI + 1,
                     TimeUnit.MILLISECONDS);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException ignored) {
+            // A rejected deadline timer means the loop is stopping; close handles it.
         }
     }
 

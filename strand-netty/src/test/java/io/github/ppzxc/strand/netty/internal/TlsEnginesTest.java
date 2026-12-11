@@ -114,10 +114,11 @@ class TlsEnginesTest {
             this.delegate = delegate;
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
         protected void engineInit(
-                final KeyManager[] keyManagers, final TrustManager[] trustManagers, final SecureRandom secureRandom) {}
+                final KeyManager[] keyManagers, final TrustManager[] trustManagers, final SecureRandom secureRandom) {
+            // Delegated context is already initialized.
+        }
 
         @Override
         protected SSLSocketFactory engineGetSocketFactory() {

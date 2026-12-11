@@ -87,7 +87,6 @@ public final class Listener {
         return terminationResult;
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
     private void settleWhenReleased(final EventLoop loop) {
         if (channel.socketHeld() && !loop.isShuttingDown()) {
             try {
@@ -98,7 +97,8 @@ public final class Listener {
                             }
                         });
                 return;
-            } catch (RejectedExecutionException e) {
+            } catch (RejectedExecutionException ignored) {
+                // A rejected release poll means the event loop is shutting down.
             }
         }
         settle();
