@@ -22,10 +22,12 @@ final class NotOpenedPassage implements Passage {
     }
 
     @Override
-    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-    public void wakeup() {}
+    public void wakeup() {
+        // The not-opened passage has no transport to wake.
+    }
 
     @Override
-    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-    public void close() {}
+    public void close() {
+        // The not-opened passage owns no resource to close.
+    }
 }

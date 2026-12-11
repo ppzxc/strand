@@ -74,8 +74,9 @@ public final class NioStrandClient {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
-        void collectMissing(List<String> missing) {}
+        void collectMissing(List<String> missing) {
+            // Client builder has no extra required configuration to collect.
+        }
 
         @CanIgnoreReturnValue
         public Builder credentials(final Credentials value) {

@@ -125,22 +125,20 @@ public final class TcpPassage implements Passage {
     }
 
     @Override
-    @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
     public void wakeup() {
         try {
             selector.wakeup();
-        } catch (ClosedSelectorException e) {
-
+        } catch (ClosedSelectorException ignored) {
+            // Wakeup after close is harmless with no recovery action.
         }
     }
 
     @Override
-    @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
     public void shutdownOutput() {
         try {
             channel.shutdownOutput();
-        } catch (IOException | NotYetConnectedException e) {
-
+        } catch (IOException | NotYetConnectedException ignored) {
+            // Output shutdown is best effort; close() releases resources.
         }
     }
 
@@ -153,12 +151,11 @@ public final class TcpPassage implements Passage {
         closeQuietly(selector);
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.EmptyCatchBlock"})
     private static void closeQuietly(final Closeable closeable) {
         try {
             closeable.close();
-        } catch (IOException e) {
-
+        } catch (IOException ignored) {
+            // Quiet cleanup must not replace the primary I/O failure.
         }
     }
 }
