@@ -11,7 +11,6 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 abstract class EndpointPart30 extends EndpointPart29 {
 
     @Test

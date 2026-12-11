@@ -28,7 +28,6 @@ class ObservationMonitorTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void slotExhaustionIsReportedOnceWithoutRunningTheResultCallback() throws InterruptedException {
         final ObservationBudget connectionBudget = new ObservationBudget(1);
         final ObservationBudget ownerBudget = new ObservationBudget(1);
@@ -42,7 +41,6 @@ class ObservationMonitorTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void delayedCallbackSubmissionRejectionIsReportedOnce() throws InterruptedException {
         final ObservationBudget connectionBudget = new ObservationBudget(1);
         final ObservationBudget ownerBudget = new ObservationBudget(1);

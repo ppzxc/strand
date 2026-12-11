@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 class MeasurementWindowTest {
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void includesStartAndExcludesEnd() {
         assertThat(LoadLatencyMetrics.inMeasurementWindow(100, 100, 200)).isTrue();
         assertThat(LoadLatencyMetrics.inMeasurementWindow(199, 100, 200)).isTrue();

@@ -8,7 +8,6 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 class VectorRunnerTest {
 
     static final String PING = "00000018 00020000 0000000000000000 00000000 0102030405060708";

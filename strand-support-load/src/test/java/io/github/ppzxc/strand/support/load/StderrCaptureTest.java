@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 @NullMarked
 class StderrCaptureTest {
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void countsLeaksBeyondRetainedLogAndLeakExamples() throws IOException, InterruptedException {
         final StringBuilder input = new StringBuilder(2_048);
         for (int i = 0; i < 100; i++) {
@@ -29,7 +28,6 @@ class StderrCaptureTest {
     }
 
     @Test
-    @SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts"})
     void truncatesAnUnterminatedOversizedLineWhileDetectingLeakMarker() throws IOException, InterruptedException {
         final String input = "x".repeat(50_000) + "LEAK: oversized";
         final StderrCapture capture =

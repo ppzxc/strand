@@ -6,6 +6,8 @@
   <description>Strand Java rules for tests; omit only AtLeastOneConstructor.</description>
   <rule ref="pmd-java.xml">
     <exclude name="AtLeastOneConstructor"/>
+    <exclude name="AvoidDuplicateLiterals"/>
+    <exclude name="UnitTestContainsTooManyAsserts"/>
   </rule>
   <rule ref="category/java/errorprone.xml/CloseResource">
     <properties>
