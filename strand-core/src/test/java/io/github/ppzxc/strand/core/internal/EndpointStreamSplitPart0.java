@@ -1,5 +1,4 @@
 package io.github.ppzxc.strand.core.internal;
-
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import java.util.Collections;
@@ -8,40 +7,31 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.jspecify.annotations.NullMarked;
-
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 abstract class EndpointStreamSplitPart0 {
-
     static final String GOLDEN_RESOURCE = "stream-split-golden.txt";
     static final int REQUEST_TYPE = 0x0100;
     static final int RESERVED_TYPE = 0x0006;
     static final int MAX_FRAME_SIZE = 1_048_576;
-
     static final int EXHAUSTIVE_LIMIT = 2000;
-
     static final class SplitCase {
         final Supplier<Endpoint> endpoint;
-
         final byte[] stream;
-
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
         SplitCase(final Supplier<Endpoint> endpoint, final byte[] stream) {
             this.endpoint = endpoint;
             this.stream = stream;
         }
     }
-
     static Supplier<Endpoint> server(final EndpointConfig config) {
         return () -> Drive.server(config);
     }
-
     static byte[] filled(final int size, final int value) {
         final byte[] bytes = new byte[size];
         Arrays.fill(bytes, (byte) value);
         return bytes;
     }
-
     static byte[] join(final byte[]... parts) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (final byte[] part : parts) {
@@ -49,7 +39,6 @@ abstract class EndpointStreamSplitPart0 {
         }
         return out.toByteArray();
     }
-
     static byte[] establishing(final EndpointConfig peer) {
         return join(
                 Frames.preface(),
@@ -57,8 +46,6 @@ abstract class EndpointStreamSplitPart0 {
                 Frames.control(FrameType.HELLO, Flags.ACK, new byte[0]),
                 Frames.auth("ANONYMOUS", new byte[0]));
     }
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, SplitCase> cases() {
         final EndpointConfig defaults = EndpointConfig.defaults();
         final EndpointConfig big = EndpointConfig.defaults().maxFrameSize(MAX_FRAME_SIZE);
@@ -84,7 +71,6 @@ abstract class EndpointStreamSplitPart0 {
                         server(defaults), join(established, Frames.request(REQUEST_TYPE, 1, filled(40, 3)), new byte[] {
                             0, 0, 0, 5, 0x01, 0x00, 0, 0, 0, 0
                         })));
-
         cases.put(
                 "bad-length-close",
                 new SplitCase(
@@ -122,7 +108,6 @@ abstract class EndpointStreamSplitPart0 {
                                 Frames.request(REQUEST_TYPE, 2, filled(50, 4)),
                                 Frames.control(FrameType.PING, 0, new byte[8]),
                                 Frames.request(REQUEST_TYPE, 4, filled(2000, 5)))));
-
         cases.put(
                 "big-frame-then-small",
                 new SplitCase(
@@ -136,7 +121,6 @@ abstract class EndpointStreamSplitPart0 {
                                 Frames.close(ErrorCode.NO_ERROR, 0))));
         return cases;
     }
-
     static String observe(final Endpoint endpoint) {
         final StringBuilder out = new StringBuilder(19);
         for (final Event event : Drive.drainEvents(endpoint)) {
@@ -155,7 +139,6 @@ abstract class EndpointStreamSplitPart0 {
         }
         return out.toString();
     }
-
     static String receivedAs(final SplitCase testCase, final List<Integer> sizes, final boolean overwriteEach) {
         final Endpoint endpoint = testCase.endpoint.get();
         int offset = 0;
@@ -169,10 +152,8 @@ abstract class EndpointStreamSplitPart0 {
         }
         return observe(endpoint);
     }
-
     static String receivedWhole(final SplitCase testCase) {
         return receivedAs(testCase, Collections.singletonList(testCase.stream.length), false);
     }
-
     abstract boolean isEndpointStreamSplitPart0();
 }

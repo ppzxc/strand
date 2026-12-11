@@ -1,8 +1,6 @@
 package io.github.ppzxc.strand.test.conformance;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -20,11 +18,9 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.TestReporter;
-
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 class VectorConformanceTest {
-
     static void writeFile(final Path dir, final String name, final String... ids) throws IOException {
         final String vectors = Stream.of(ids)
                 .map(id -> String.format(
@@ -36,11 +32,9 @@ class VectorConformanceTest {
         Files.write(
                 dir.resolve(name), ("{\"format\":2,\"vectors\":[" + vectors + "]}").getBytes(StandardCharsets.UTF_8));
     }
-
     static List<String> names(final Path dir) {
         return VectorSuite.dynamicTests(dir).map(DynamicTest::getDisplayName).collect(Collectors.toList());
     }
-
     @Test
     void realVectorFilesPassTheLoader() {
         final List<Path> files = VectorSuite.jsonFiles(VectorSuite.defaultDirectory());
@@ -53,7 +47,6 @@ class VectorConformanceTest {
             }
         });
     }
-
     @TestFactory
     Stream<DynamicTest> vectors() {
         assertThat(executionPath())
@@ -66,9 +59,7 @@ class VectorConformanceTest {
                 .filter(ConformanceReport.INTEGRATED_PATH::equals)
                 .flatMap(path -> VectorSuite.dynamicTests(VectorSuite.defaultDirectory()));
     }
-
     @Test
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     void integratedExecutionPathReportHasNoFailuresOrUnsupportedVectors(final TestReporter reporter) {
         Assumptions.assumeTrue(Objects.equals(executionPath(), "integrated"));
         final List<VectorOutcome> coreOutcomes = new ArrayList<>();
@@ -91,12 +82,10 @@ class VectorConformanceTest {
         final ConformanceReport nioReport = ConformanceReport.forPath(ConformanceReport.NIO_PATH, nioOutcomes);
         final ConformanceReport nettyReport = ConformanceReport.forPath(ConformanceReport.NETTY_PATH, nettyOutcomes);
         final ConformanceReport integrated = ConformanceReport.integrated(outcomesByPath);
-
         reporter.publishEntry(ConformanceReport.CORE_PATH, coreReport.summary());
         reporter.publishEntry(ConformanceReport.NIO_PATH, nioReport.summary());
         reporter.publishEntry(ConformanceReport.NETTY_PATH, nettyReport.summary());
         reporter.publishEntry(ConformanceReport.INTEGRATED_PATH, "전체 적합성 결과: " + integrated.summary());
-
         final int vectorCount = VectorSuite.jsonFiles(VectorSuite.defaultDirectory()).stream()
                 .mapToInt(file -> VectorLoader.load(file).size())
                 .sum();
@@ -118,7 +107,6 @@ class VectorConformanceTest {
                     .isTrue();
         });
     }
-
     @Test
     void nettyPathPassesEveryWebSocketVectorAndReportsTheRestUnsupported() {
         assertSoftly(softly -> {
@@ -141,7 +129,6 @@ class VectorConformanceTest {
             softly.assertThat(webSocketVectors).contains(true);
         });
     }
-
     @Test
     void webSocketCloseVectorsAreUnsupportedOnCoreAndPassOnNetty() {
         assertSoftly(softly -> {
@@ -166,7 +153,6 @@ class VectorConformanceTest {
             softly.assertThat(closeVectors).isPositive();
         });
     }
-
     @Test
     void selectedExecutionPathReportHasNoFailuresOrUnsupportedVectors(final TestReporter reporter) {
         final String path = executionPath();
@@ -182,16 +168,13 @@ class VectorConformanceTest {
         }
         final ConformanceReport report = ConformanceReport.forPath(path, outcomes);
         reporter.publishEntry(path, report.summary());
-
         assertThat(report.passes())
                 .as("%s 실행 경로 적합성 결과: %s", path, report.summary())
                 .isTrue();
     }
-
     static String executionPath() {
         return System.getProperty("strand.conformance.execution.path", ConformanceReport.INTEGRATED_PATH);
     }
-
     @Test
     void defaultDirectoryIsAnAbsolutePathPassedByTheBuild() {
         assertThat(VectorSuite.defaultDirectory()).isAbsolute().isDirectory().hasFileName("vectors");

@@ -1,5 +1,4 @@
 package io.github.ppzxc.strand.test.conformance;
-
 import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.core.internal.Event;
 import java.util.Arrays;
@@ -10,14 +9,10 @@ import java.util.Map;
 import java.util.function.Function;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-
 @NullMarked
 final class EventKind {
-
     static final String TAG = "event";
-
     private static final Shape BASE = Shape.EMPTY.require(TAG, FieldCheck.DEFERRED);
-
     private static final EventKind RESULT_KIND = new EventKind(
             "result",
             Event.Kind.RESULT,
@@ -34,7 +29,6 @@ final class EventKind {
                     event.streamId() == 0 ? null : String.valueOf(event.streamId()),
                     ProtocolCodes.nameOfStatus(event.status()),
                     event.certainty().orElseThrow(AssertionError::new).name().toLowerCase(Locale.ROOT)));
-
     private static final EventKind REQUEST_KIND = new EventKind(
             "request_received",
             Event.Kind.REQUEST_RECEIVED,
@@ -43,18 +37,14 @@ final class EventKind {
                     Protocol.streamId(event.get(VectorSchema.STREAM_ID_FIELD)),
                     event.get("type").getAsInt()),
             event -> requestReceived(event.streamId(), event.type()));
-
     private static final EventKind CLOSED =
             new EventKind("closed", Event.Kind.CLOSED, BASE, event -> "closed", event -> "closed");
-
     private static final EventKind[] ALL = {RESULT_KIND, REQUEST_KIND, CLOSED};
-
     private final String eventName;
     private final Event.Kind coreKind;
     private final Shape shape;
     private final Function<JsonObject, String> expectedFormatter;
     private final Function<Event, String> actualFormatter;
-
     private EventKind(
             final String name,
             final Event.Kind coreKind,
@@ -67,8 +57,6 @@ final class EventKind {
         this.expectedFormatter = expected;
         this.actualFormatter = actual;
     }
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     private static Map<String, Shape> shapes() {
         final Map<String, Shape> shapes = new LinkedHashMap<>();
         for (final EventKind kind : ALL) {
@@ -76,15 +64,12 @@ final class EventKind {
         }
         return Collections.unmodifiableMap(shapes);
     }
-
     static Map<String, Shape> shapesByName() {
         return shapes();
     }
-
     static boolean isSupported(final String name) {
         return find(name) != null;
     }
-
     static String expected(final JsonObject event) {
         final EventKind kind = find(event.get(TAG).getAsString());
         if (kind == null) {
@@ -92,7 +77,6 @@ final class EventKind {
         }
         return kind.expectedFormatter.apply(event);
     }
-
     static @Nullable String actual(final Event event) {
         String actual = null;
         boolean matched = false;
@@ -118,7 +102,6 @@ final class EventKind {
         }
         return actual;
     }
-
     private static @Nullable EventKind find(final String name) {
         EventKind found = null;
         for (final EventKind kind : ALL) {
@@ -129,12 +112,10 @@ final class EventKind {
         }
         return found;
     }
-
     private static String result(final @Nullable String streamId, final String status, final String certainty) {
         return "result stream_id=" + (streamId == null ? "-" : streamId) + " status=" + status + " certainty="
                 + certainty;
     }
-
     private static String requestReceived(final long streamId, final int type) {
         return "request_received stream_id=" + streamId + " type=" + type;
     }

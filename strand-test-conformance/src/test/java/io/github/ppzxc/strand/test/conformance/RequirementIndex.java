@@ -1,5 +1,4 @@
 package io.github.ppzxc.strand.test.conformance;
-
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -18,42 +17,28 @@ import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-
 @NullMarked
 final class RequirementIndex {
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     final Map<String, Requirement> requirementsById = new LinkedHashMap<>();
-
     final List<Problem> problemList = new ArrayList<>();
-
     static final String SPEC_PROP = "strand.conformance.spec.file";
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     private static final Map<Path, RequirementIndex> BY_FILE = new HashMap<>();
-
     private static final ReentrantLock SPEC_LOCK = new ReentrantLock();
-
     Optional<String> section = Optional.empty();
-
     enum Keyword {
         MUST("MUST", true),
         MUST_NOT("MUST NOT", true),
         SHOULD("SHOULD", false),
         SHOULD_NOT("SHOULD NOT", false);
-
         private final String text;
         private final boolean isMandatory;
-
         Keyword(final String text, final boolean mandatory) {
             this.text = text;
             this.isMandatory = mandatory;
         }
-
         boolean mandatory() {
             return isMandatory;
         }
-
         @SuppressWarnings("PMD.ShortMethodName")
         static Keyword of(final String text) {
             for (final Keyword keyword : values()) {
@@ -64,84 +49,64 @@ final class RequirementIndex {
             throw new IllegalArgumentException(text);
         }
     }
-
     enum ProblemKind {
         KEYWORD_NO_ANCHOR,
-
         ANCHORLESS_ITEM,
-
         ORPHAN_ANCHOR,
-
         KEYWORD_OUTSIDE,
         DUPLICATE_ANCHOR,
-
         INVALID_ANCHOR,
-
         EMPTY_ENUMERATION
     }
-
     static final class Requirement {
         private final String requirementId;
         private final String sectionName;
         private final Keyword parsedKeyword;
-
         Requirement(final String requirementId, final String section, final Keyword keyword) {
             this.requirementId = requirementId;
             this.sectionName = section;
             this.parsedKeyword = keyword;
         }
-
         @SuppressWarnings("PMD.ShortMethodName")
         String id() {
             return requirementId;
         }
-
         String section() {
             return sectionName;
         }
-
         Keyword keyword() {
             return parsedKeyword;
         }
     }
-
     static final class Problem {
         private final ProblemKind problemKind;
         private final int lineNumber;
         private final String detailText;
-
         Problem(final ProblemKind kind, final int line, final String detail) {
             this.problemKind = kind;
             this.lineNumber = line;
             this.detailText = detail;
         }
-
         ProblemKind kind() {
             return problemKind;
         }
-
         int line() {
             return lineNumber;
         }
-
         String detail() {
             return detailText;
         }
-
         @Override
         public String toString() {
             return problemKind + " " + lineNumber + "행: " + detailText;
         }
     }
-
     private RequirementIndex() {}
-
     static RequirementIndex parse(final String markdown) {
         final RequirementIndex index = new RequirementIndex();
         RequirementScan.scan(index, markdown.split("\r?\n", -1));
         return index;
     }
-
     static RequirementIndex ofSpecification() {
         SPEC_LOCK.lock();
         try {
@@ -151,7 +116,6 @@ final class RequirementIndex {
             SPEC_LOCK.unlock();
         }
     }
-
     static Path specificationFile() {
         final String property = System.getProperty(SPEC_PROP);
         @Nullable Path file = null;
@@ -171,11 +135,9 @@ final class RequirementIndex {
         }
         return file;
     }
-
     static Path repositoryRoot() {
         return repositoryRoot(specificationFile());
     }
-
     static Path repositoryRoot(final Path specification) {
         final Path parent = specification.getParent();
         final Path docs = parent == null ? null : parent.getParent();
@@ -184,7 +146,6 @@ final class RequirementIndex {
         }
         return docs.getParent();
     }
-
     private static RequirementIndex readSpecification(final Path spec) {
         try {
             return parse(new String(Files.readAllBytes(spec), StandardCharsets.UTF_8));
@@ -192,16 +153,13 @@ final class RequirementIndex {
             throw new UncheckedIOException(e);
         }
     }
-
     Collection<Requirement> requirements() {
         return Collections.unmodifiableCollection(requirementsById.values());
     }
-
     @Nullable
     Requirement requirement(final String requirementId) {
         return requirementsById.get(requirementId);
     }
-
     List<String> sectionsOf(final String owner, final List<String> ids) {
         final List<String> sections = new ArrayList<>();
         for (final String requirementId : ids) {
@@ -213,7 +171,6 @@ final class RequirementIndex {
         }
         return sections;
     }
-
     List<Problem> problems() {
         return Collections.unmodifiableList(problemList);
     }

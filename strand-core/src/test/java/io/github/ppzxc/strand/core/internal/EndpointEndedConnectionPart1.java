@@ -1,17 +1,12 @@
 package io.github.ppzxc.strand.core.internal;
-
 import static org.assertj.core.api.Assertions.assertThat;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jspecify.annotations.NullMarked;
-
 @NullMarked
 abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0 {
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, Endpoint> endedClients() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>();
         final Endpoint beforeHello = Endpoint.client(EndpointConfig.defaults());
@@ -36,8 +31,6 @@ abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0
         ended.put("연결 오류로 닫음", badFrame);
         return ended;
     }
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, Endpoint> endedServers() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>();
         final EndpointConfig timed =
@@ -63,15 +56,12 @@ abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0
         ended.put("서버 응답 대기 중 끊김", pendingResponse);
         return ended;
     }
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, Endpoint> endedEndpoints() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>(endedClients());
         ended.putAll(endedServers());
         ended.values().forEach(EndpointEndedConnectionTest::settle);
         return ended;
     }
-
     static void forEachEnded(final Consumer<Endpoint> check) {
         endedEndpoints().forEach((name, endpoint) -> {
             try {
@@ -81,12 +71,10 @@ abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0
             }
         });
     }
-
     static void assertSilent(final Endpoint endpoint) {
         assertThat(Drive.drainMessages(endpoint)).isEmpty();
         assertThat(Drive.drainEvents(endpoint)).isEmpty();
     }
-
     static Endpoint serverEndedInsideAuthCallback(final AuthAction onCallback) {
         final AtomicReference<Endpoint> self = new AtomicReference<>();
         final Endpoint server = Drive.server(EndpointConfig.defaults(), (mechanism, credentials) -> {
@@ -102,19 +90,15 @@ abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0
         Drive.receive(server, bytes(AUTH_ANONYMOUS));
         return server;
     }
-
     static byte[] emptyBody() {
         return new byte[0];
     }
-
     static AtomicReference<Endpoint> endpointRef() {
         return new AtomicReference<>();
     }
-
     @Override
     boolean isEndpointEndedConnectionPart0() {
         return true;
     }
-
     abstract boolean isEndpointEndedConnectionPart1();
 }

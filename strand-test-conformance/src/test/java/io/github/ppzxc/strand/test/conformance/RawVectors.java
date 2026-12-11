@@ -1,5 +1,4 @@
 package io.github.ppzxc.strand.test.conformance;
-
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -22,18 +21,12 @@ import java.util.TreeSet;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 final class RawVectors {
-
     private static final SnapshotHolder SNAPSHOT = new SnapshotHolder();
-
     private static final ReentrantLock CACHE_LOCK = new ReentrantLock();
-
     private RawVectors() {}
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, JsonObject> byKey() {
         CACHE_LOCK.lock();
         try {
@@ -56,13 +49,11 @@ final class RawVectors {
             CACHE_LOCK.unlock();
         }
     }
-
     static void put(final Map<String, JsonObject> target, final String key, final JsonObject vector) {
         if (target.put(key, vector) != null) {
             throw new IllegalStateException("벡터 키가 겹친다: " + key);
         }
     }
-
     static List<String> requirementsOf(final JsonObject vector) {
         if (!vector.has("requirements")) {
             throw new IllegalStateException("requirements가 없는 벡터: " + vector.get("id"));
@@ -73,7 +64,6 @@ final class RawVectors {
         }
         return ids;
     }
-
     static Map<String, List<String>> requirementsByKey() {
         final SortedMap<String, List<String>> result = new TreeMap<>();
         for (final Map.Entry<String, JsonObject> vector : byKey().entrySet()) {
@@ -81,11 +71,9 @@ final class RawVectors {
         }
         return result;
     }
-
     static SortedSet<String> referencedRequirements() {
         return referencedIn(requirementsByKey());
     }
-
     static SortedSet<String> referencedIn(final Map<String, List<String>> byVector) {
         final SortedSet<String> result = new TreeSet<>();
         for (final List<String> ids : byVector.values()) {
@@ -93,7 +81,6 @@ final class RawVectors {
         }
         return result;
     }
-
     static List<Path> files() {
         CACHE_LOCK.lock();
         try {
@@ -102,7 +89,6 @@ final class RawVectors {
             CACHE_LOCK.unlock();
         }
     }
-
     static List<JsonObject> vectors(final Path file) {
         CACHE_LOCK.lock();
         try {
@@ -111,7 +97,6 @@ final class RawVectors {
             CACHE_LOCK.unlock();
         }
     }
-
     private static Snapshot current() {
         CACHE_LOCK.lock();
         try {
@@ -124,32 +109,24 @@ final class RawVectors {
             CACHE_LOCK.unlock();
         }
     }
-
     private static final class SnapshotHolder {
         @Nullable
         Snapshot snapshot;
     }
-
     private static final class Snapshot {
         final Path directory;
         final List<Path> files;
-
-        @SuppressWarnings("PMD.UseConcurrentHashMap")
         final Map<Path, List<JsonObject>> vectorsByFile = new HashMap<>();
-
         @Nullable
         Map<String, JsonObject> byKey;
-
         Snapshot(final Path directory) {
             this.directory = directory;
             this.files = Collections.unmodifiableList(VectorSuite.jsonFiles(directory));
         }
-
         List<JsonObject> vectors(final Path file) {
             return vectorsByFile.computeIfAbsent(file, RawVectors::read);
         }
     }
-
     private static List<JsonObject> read(final Path file) {
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             final List<JsonObject> result = new ArrayList<>();

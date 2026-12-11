@@ -1,17 +1,13 @@
 package io.github.ppzxc.strand.test.conformance;
-
 import com.google.gson.JsonObject;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-
 @NullMarked
 final class FrameQuery {
     private FrameQuery() {}
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     static Map<String, Shape> shapesByName() {
         final Map<String, Shape> shapes = new LinkedHashMap<>();
         for (final FrameKind kind : FrameCatalog.NAMED) {
@@ -19,11 +15,9 @@ final class FrameQuery {
         }
         return Collections.unmodifiableMap(shapes);
     }
-
     static Shape applicationShape() {
         return FrameCatalog.APPLICATION_KIND.shape;
     }
-
     @SuppressWarnings("PMD.LawOfDemeter")
     static boolean isSupported(final JsonObject frame) {
         final String type = VectorSchema.frameType(frame);
@@ -40,13 +34,11 @@ final class FrameQuery {
         }
         return supported;
     }
-
     static boolean hasSupportedFlags(final JsonObject frame) {
         return !frame.has(FrameCatalog.FIELD_FLAGS)
                 || frame.getAsJsonArray(FrameCatalog.FIELD_FLAGS).size() == 0
                 || VectorSchema.hasFlag(frame, FrameCatalog.ACK_FLAG_TEXT);
     }
-
     static @Nullable FrameKind byName(final String name) {
         @Nullable FrameKind found = null;
         for (final FrameKind kind : FrameCatalog.NAMED) {
@@ -57,7 +49,6 @@ final class FrameQuery {
         }
         return found;
     }
-
     @SuppressWarnings("PMD.ShortMethodName")
     static FrameKind of(final JsonObject frame) {
         final String type = VectorSchema.frameType(frame);
@@ -73,13 +64,11 @@ final class FrameQuery {
         }
         return result;
     }
-
     @SuppressWarnings("PMD.LawOfDemeter")
     static String expected(final JsonObject frame) {
         final FrameKind kind = of(frame);
         return FrameDescribe.format(kind.name, kind.expectedFields.apply(frame));
     }
-
     @SuppressWarnings("PMD.LawOfDemeter")
     static byte[] encode(final JsonObject frame) {
         final FrameKind kind = of(frame);
@@ -88,11 +77,9 @@ final class FrameQuery {
         }
         return kind.encoder.apply(frame);
     }
-
     static String webSocketClose(final int code) {
         return FrameDescribe.format(FrameCatalog.WEBSOCKET_CLOSE, webSocketCloseFields(code));
     }
-
     static Fields webSocketCloseFields(final int code) {
         return new Fields().with("code", String.valueOf(code));
     }

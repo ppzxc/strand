@@ -8,6 +8,7 @@
     <exclude name="AtLeastOneConstructor"/>
     <exclude name="AvoidDuplicateLiterals"/>
     <exclude name="UnitTestContainsTooManyAsserts"/>
+    <exclude name="UseConcurrentHashMap"/>
   </rule>
   <rule ref="category/java/errorprone.xml/CloseResource">
     <properties>
