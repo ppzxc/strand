@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -11,9 +13,11 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
+
 @NullMarked
 class FrameKindTest {
     private static final Map<String, String[]> SAMPLES = new LinkedHashMap<>();
+
     static {
         SAMPLES.put("PREFACE", new String[] {"{\"type\":\"PREFACE\"}"});
         SAMPLES.put("HELLO", new String[] {
@@ -40,14 +44,17 @@ class FrameKindTest {
         SAMPLES.put("RESET", new String[] {"{\"type\":\"RESET\",\"stream_id\":\"3\",\"error_code\":\"CANCEL\"}"});
         SAMPLES.put("WEBSOCKET_CLOSE", new String[] {"{\"type\":\"WEBSOCKET_CLOSE\",\"code\":1000}"});
     }
+
     private static JsonObject json(final String text) {
         return JsonParser.parseString(text).getAsJsonObject();
     }
+
     @Test
     void everyNamedFrameKindHasASample() {
         assertThat(SAMPLES.keySet())
                 .containsExactlyInAnyOrderElementsOf(FrameQuery.shapesByName().keySet());
     }
+
     @Test
     void renderingTheExpectedJsonEqualsRenderingItsEncodedBytes() {
         final List<Map.Entry<String, String[]>> frames = SAMPLES.entrySet().stream()
@@ -65,6 +72,7 @@ class FrameKindTest {
             }
         }
     }
+
     @Test
     void anApplicationFrameRendersTheSameFromJsonAndBytes() {
         final String request = "{\"type\":256,\"stream_id\":\"1\",\"payload\":\"abcd\"}";
@@ -77,6 +85,7 @@ class FrameKindTest {
                     .containsExactly(FrameQuery.expected(frame));
         }
     }
+
     @Test
     void theServerRoleSkipsStatusOnEvenStreamsAndShowsItOnOddOnes() {
         final JsonObject own = json("{\"type\":256,\"stream_id\":\"2\",\"payload\":\"\"}");
@@ -88,6 +97,7 @@ class FrameKindTest {
                     .containsExactly(FrameQuery.expected(peers));
         });
     }
+
     @Test
     void renderingKeepsTheDocumentedFormatForFixedFrames() {
         final byte[] withExtensions =
@@ -103,6 +113,7 @@ class FrameKindTest {
                     .containsExactly("PING flags=0x02 stream_id=0 extensions=2 payload=");
         });
     }
+
     @Test
     void aWebSocketCloseHasNoBytesAndRendersFromItsCode() {
         final JsonObject close = json(SAMPLES.get("WEBSOCKET_CLOSE")[0]);
@@ -111,12 +122,14 @@ class FrameKindTest {
             softly.assertThatThrownBy(() -> FrameQuery.encode(close)).isInstanceOf(IllegalArgumentException.class);
         });
     }
+
     @Test
     void aFrameOfNoKnownKindRendersItsRawTypeNumber() {
         final byte[] bytes = Bytes.fromHex("00000010" + "0010" + "00" + "00" + "0000000000000000" + "00000000");
         assertThat(FrameDescribe.describe(bytes, false, true))
                 .containsExactly("type=0x0010 flags=- stream_id=0 payload=");
     }
+
     @Test
     void malformedSentBytesFailAsReadableAssertions() {
         final byte[] tooShort = Bytes.fromHex("00000004" + "00000000");
@@ -132,6 +145,7 @@ class FrameKindTest {
                     .isInstanceOf(AssertionError.class);
         });
     }
+
     private static JsonArray singleFrame(final JsonObject frame) {
         final JsonArray expectedSend = new JsonArray();
         expectedSend.add(frame);

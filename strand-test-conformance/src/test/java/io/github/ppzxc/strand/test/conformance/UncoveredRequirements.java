@@ -1,4 +1,5 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
+
 @NullMarked
 final class UncoveredRequirements {
     private static final int MIN_PARTS = 3;
@@ -22,7 +24,9 @@ final class UncoveredRequirements {
     static final List<String> CATEGORIES = Collections.unmodifiableList(Arrays.asList(UNOBSERVABLE, UNSUPPORTED));
     private final Map<String, String[]> entries = new LinkedHashMap<>();
     private final List<String> problemLines = new ArrayList<>();
+
     private UncoveredRequirements() {}
+
     static UncoveredRequirements parse(final List<String> lines) {
         final UncoveredRequirements result = new UncoveredRequirements();
         for (final String line : significant(lines)) {
@@ -47,21 +51,26 @@ final class UncoveredRequirements {
         }
         return result;
     }
+
     private static String[] categoryAndReason(final String... parts) {
         return new String[] {parts[1], parts[2]};
     }
+
     static UncoveredRequirements load() throws IOException {
         return parse(resourceLines("/uncovered-requirements.txt"));
     }
+
     static List<String> dataLines(final String name) throws IOException {
         return significant(resourceLines(name));
     }
+
     private static List<String> significant(final List<String> lines) {
         return lines.stream()
                 .map(String::trim)
                 .filter(line -> !line.isEmpty() && !line.startsWith("#"))
                 .collect(Collectors.toList());
     }
+
     static List<String> resourceLines(final String name) throws IOException {
         try (InputStream stream = UncoveredRequirements.class.getResourceAsStream(name)) {
             if (stream == null) {
@@ -73,15 +82,19 @@ final class UncoveredRequirements {
             }
         }
     }
+
     List<String> problems() {
         return Collections.unmodifiableList(problemLines);
     }
+
     Set<String> ids() {
         return Collections.unmodifiableSet(entries.keySet());
     }
+
     String category(final String requirementId) {
         return entries.get(requirementId)[0];
     }
+
     String reason(final String requirementId) {
         return entries.get(requirementId)[1];
     }

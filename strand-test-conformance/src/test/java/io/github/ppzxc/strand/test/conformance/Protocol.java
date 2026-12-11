@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import static org.assertj.core.api.Assertions.assertThat;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Arrays;
@@ -9,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+
 @NullMarked
 final class Protocol {
     static final String PREFACE_HEAD = "c0de53545230";
@@ -73,6 +76,7 @@ final class Protocol {
             "EXCESSIVE_USE",
             "UNRESPONSIVE",
             "UNAUTHENTICATED");
+
     static {
         final Map<Integer, String> names = new LinkedHashMap<>();
         final Map<String, Long> defaults = new LinkedHashMap<>();
@@ -82,19 +86,24 @@ final class Protocol {
         HELLO_PARAM_NAMES = Collections.unmodifiableMap(names);
         HELLO_DEFAULTS = Collections.unmodifiableMap(defaults);
     }
+
     static {
         final Map<String, Long> defaults = new LinkedHashMap<>();
         defaults.put(ACK_TIMEOUT_MS, 5000L);
         defaults.put(AUTH_TIMEOUT_MS, 10_000L);
         CONFIG_DEFAULTS = Collections.unmodifiableMap(defaults);
     }
+
     private Protocol() {}
+
     static int frameType(final byte[] bytes) {
         return ((bytes[TYPE_AT] & 0xFF) << Byte.SIZE) | (bytes[TYPE_AT + 1] & 0xFF);
     }
+
     static int frameFlags(final byte[] bytes) {
         return bytes[FLAGS_AT] & 0xFF;
     }
+
     static String streamIdFromFrame(final byte[] bytes) {
         long streamId = 0;
         for (int i = STREAM_ID_AT; i < STREAM_ID_AT + Long.BYTES; i++) {
@@ -102,6 +111,7 @@ final class Protocol {
         }
         return Long.toUnsignedString(streamId);
     }
+
     private static void helloParam(
             final Map<Integer, String> names,
             final Map<String, Long> defaults,
@@ -111,6 +121,7 @@ final class Protocol {
         names.put(parameterId, name);
         defaults.put(name, fallback);
     }
+
     private static long defaultLimit(final String name) {
         final Long fallback = CONFIG_DEFAULTS.get(name);
         if (fallback == null) {
@@ -118,11 +129,13 @@ final class Protocol {
         }
         return fallback;
     }
+
     static long configLimit(final JsonObject setup, final String name) {
         return setup.has("config") && setup.getAsJsonObject("config").has(name)
                 ? setup.getAsJsonObject("config").get(name).getAsLong()
                 : defaultLimit(name);
     }
+
     static Map<String, Long> helloParams(final @Nullable JsonObject given) {
         final Map<String, Long> params = new LinkedHashMap<>(HELLO_DEFAULTS);
         if (given != null) {
@@ -132,6 +145,7 @@ final class Protocol {
         }
         return params;
     }
+
     static long streamId(final JsonElement element) {
         assertThat(element.getAsJsonPrimitive().isString())
                 .as("스트림 번호는 문자열이다: %s", element)

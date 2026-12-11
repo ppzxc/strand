@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
@@ -12,6 +14,7 @@ import java.util.Objects;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
+
 @NullMarked
 class AuthVectorsTest {
     static final String SETUP_FIELD = "setup";
@@ -55,11 +58,13 @@ class AuthVectorsTest {
             "auth/server-auth-expired-before-revoked-first-notification-wins",
             "auth/server-auth-revoked-before-expired-first-notification-wins");
     static final Map<String, String> FRAME_SECTIONS = new HashMap<>();
+
     static JsonObject vector(final String key) {
         final JsonObject vector = RawVectors.byKey().get(key);
         assertThat(vector).as(key).isNotNull();
         return vector;
     }
+
     @Test
     void everyRequiredAuthVectorExists() {
         assertThat(REQUIRED).isNotEmpty();
@@ -67,6 +72,7 @@ class AuthVectorsTest {
             vector(key);
         }
     }
+
     @Test
     void theAuthFileHoldsNothingBesidesTheRequiredVectors() {
         final List<String> inFile = new ArrayList<>();
@@ -75,10 +81,12 @@ class AuthVectorsTest {
                 .forEach(inFile::add);
         assertThat(inFile).containsExactlyInAnyOrderElementsOf(REQUIRED);
     }
+
     static {
         FRAME_SECTIONS.put("auth/client-receives-unauthenticated-close", "3.5");
         FRAME_SECTIONS.put("auth/server-auth-stream-id-nonzero-closes", "2.2.5");
     }
+
     @Test
     void everyAuthVectorPointsToTheAuthSectionsOrTheFramesItChecks() {
         final RequirementIndex index = RequirementIndex.ofSpecification();
@@ -93,6 +101,7 @@ class AuthVectorsTest {
             });
         });
     }
+
     @Test
     void theWebSocketAuthVectorUsesBinaryMessages() {
         final JsonObject vector = vector("auth/websocket-auth-passes");
@@ -106,6 +115,7 @@ class AuthVectorsTest {
             }
         });
     }
+
     @Test
     void theAuthWaitTimeoutVectorUsesAuthTimeoutMsAndTheClockOnly() {
         final JsonObject vector = vector("auth/server-auth-wait-times-out-closes-unauthenticated");
@@ -126,6 +136,7 @@ class AuthVectorsTest {
                     .isEqualTo("UNAUTHENTICATED");
         });
     }
+
     @Test
     void rejectionVectorsSetTheAcceptedCredentialsInSetupAuth() {
         final JsonObject setup = vector("auth/server-wrong-credentials-closes-unauthenticated")
@@ -136,6 +147,7 @@ class AuthVectorsTest {
             softly.assertThat(setup.get("credentials").getAsString()).isNotEmpty();
         });
     }
+
     static String typeAt(final String key, final int step) {
         final String hex = vector(key)
                 .getAsJsonArray(STEPS_FIELD)
@@ -145,6 +157,7 @@ class AuthVectorsTest {
                 .getAsString();
         return Bytes.compactHex(hex).substring(8, 12);
     }
+
     static List<String> sentFrames(final JsonObject step) {
         final List<String> sent = new ArrayList<>();
         for (final JsonElement item : step.getAsJsonArray("send")) {
@@ -155,6 +168,7 @@ class AuthVectorsTest {
         }
         return sent;
     }
+
     static int checkServerGate(final SoftAssertions softly, final String key, final JsonObject vector) {
         boolean gateOpen = false;
         int seen = 0;

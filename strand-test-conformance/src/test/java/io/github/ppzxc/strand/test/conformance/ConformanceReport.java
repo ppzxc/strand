@@ -1,4 +1,5 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -7,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.NullMarked;
+
 @NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 final class ConformanceReport {
@@ -15,6 +17,7 @@ final class ConformanceReport {
     static final String NETTY_PATH = "netty";
     static final String INTEGRATED_PATH = "integrated";
     private final PathOutcomes[] byPath;
+
     private ConformanceReport(final Map<String, List<VectorOutcome>> byPath) {
         final PathOutcomes[] copy = new PathOutcomes[byPath.size()];
         int index = 0;
@@ -24,11 +27,13 @@ final class ConformanceReport {
         }
         this.byPath = copy;
     }
+
     static ConformanceReport forPath(final String path, final List<VectorOutcome> outcomes) {
         final Map<String, List<VectorOutcome>> result = new LinkedHashMap<>();
         result.put(path, outcomes);
         return new ConformanceReport(result);
     }
+
     static ConformanceReport integrated(final Map<String, List<VectorOutcome>> outcomesByPath) {
         final Map<String, Map<String, VectorOutcome>> vectorsByPath = new LinkedHashMap<>();
         final Set<String> ids = new LinkedHashSet<>();
@@ -46,15 +51,18 @@ final class ConformanceReport {
         }
         return forPath(INTEGRATED_PATH, integrated);
     }
+
     private static Map<String, VectorOutcome> outcomesById() {
         return new LinkedHashMap<>();
     }
+
     static VectorOutcome integratedOutcome(final String vectorId, final VectorOutcome core, final VectorOutcome nio) {
         final Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
         byPath.put(CORE_PATH, Collections.singletonMap(vectorId, core));
         byPath.put(NIO_PATH, Collections.singletonMap(vectorId, nio));
         return integrate(vectorId, byPath);
     }
+
     static VectorOutcome integratedOutcome(
             final String vectorId, final VectorOutcome core, final VectorOutcome nio, final VectorOutcome netty) {
         final Map<String, Map<String, VectorOutcome>> byPath = new LinkedHashMap<>();
@@ -63,6 +71,7 @@ final class ConformanceReport {
         byPath.put(NETTY_PATH, Collections.singletonMap(vectorId, netty));
         return integrate(vectorId, byPath);
     }
+
     private static VectorOutcome integrate(
             final String vectorId, final Map<String, Map<String, VectorOutcome>> vectorsByPath) {
         final List<String> failures = new ArrayList<>();
@@ -99,6 +108,7 @@ final class ConformanceReport {
         }
         return result;
     }
+
     int count(final VectorOutcome.Status status) {
         int count = 0;
         for (final PathOutcomes path : byPath) {
@@ -110,6 +120,7 @@ final class ConformanceReport {
         }
         return count;
     }
+
     List<VectorOutcome> outcomes() {
         final List<VectorOutcome> outcomes = new ArrayList<>();
         for (final PathOutcomes path : byPath) {
@@ -119,9 +130,11 @@ final class ConformanceReport {
         }
         return Collections.unmodifiableList(outcomes);
     }
+
     boolean passes() {
         return count(VectorOutcome.Status.FAIL) == 0 && count(VectorOutcome.Status.UNSUPPORTED) == 0;
     }
+
     String summary() {
         final List<String> details = new ArrayList<>();
         for (final PathOutcomes path : byPath) {
@@ -135,9 +148,11 @@ final class ConformanceReport {
         return "pass=" + count(VectorOutcome.Status.PASS) + ", fail=" + count(VectorOutcome.Status.FAIL)
                 + ", unsupported=" + count(VectorOutcome.Status.UNSUPPORTED) + "; " + details;
     }
+
     private static final class PathOutcomes {
         final String name;
         final VectorOutcome[] outcomes;
+
         @SuppressWarnings("PMD.ArrayIsStoredDirectly")
         PathOutcomes(final String name, final VectorOutcome... outcomes) {
             this.name = name;

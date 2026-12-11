@@ -1,4 +1,5 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import com.google.gson.JsonObject;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -6,14 +7,17 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.NullMarked;
+
 @NullMarked
 final class FrameBytes {
     private FrameBytes() {}
+
     static byte[] reasonBytes(final JsonObject close) {
         return close.has(FrameCatalog.FIELD_REASON)
                 ? close.get(FrameCatalog.FIELD_REASON).getAsString().getBytes(StandardCharsets.UTF_8)
                 : new byte[0];
     }
+
     static String flagsText(final int flags) {
         final String text;
         if (flags == 0) {
@@ -25,14 +29,17 @@ final class FrameBytes {
         }
         return text;
     }
+
     static Fields controlHead(final boolean ack) {
         return new Fields()
                 .with(FrameCatalog.FIELD_FLAGS, flagsText(ack ? Protocol.ACK_FLAG : 0))
                 .with(FrameCatalog.FIELD_STREAM_ID, "0");
     }
+
     static String paramsText(final Map<String, Long> params) {
         return params.toString();
     }
+
     static String paramsText(final byte[] payload) {
         final Map<String, Long> filled = new LinkedHashMap<>(Protocol.HELLO_DEFAULTS);
         for (int at = 0; at + Protocol.PARAM_ENTRY_SIZE <= payload.length; at += Protocol.PARAM_ENTRY_SIZE) {
@@ -44,6 +51,7 @@ final class FrameBytes {
         }
         return paramsText(filled);
     }
+
     static String authParamsText(final byte[] payload) {
         final StringBuilder text = new StringBuilder(21);
         if (payload.length == 0) {
@@ -62,6 +70,7 @@ final class FrameBytes {
         }
         return text.toString();
     }
+
     static byte[] helloPayload(final JsonObject frame) {
         final Map<String, Long> params = Protocol.helloParams(frame.getAsJsonObject(FrameCatalog.FIELD_PARAMS));
         final ByteArrayOutputStream payload = new ByteArrayOutputStream();
@@ -71,6 +80,7 @@ final class FrameBytes {
         }
         return payload.toByteArray();
     }
+
     static byte[] authAckPayload(final JsonObject frame) {
         final ByteArrayOutputStream payload = new ByteArrayOutputStream();
         if (frame.has(FrameCatalog.FIELD_PARAMS)
@@ -84,9 +94,11 @@ final class FrameBytes {
         }
         return payload.toByteArray();
     }
+
     static byte[] control(final int type, final boolean ack, final byte[] payload) {
         return Bytes.concat(header(type, ack ? Protocol.ACK_FLAG : 0, 0, 0L, payload.length), payload);
     }
+
     static byte[] header(
             final int type, final int flags, final int status, final long streamId, final int payloadSize) {
         final ByteArrayOutputStream header = new ByteArrayOutputStream();

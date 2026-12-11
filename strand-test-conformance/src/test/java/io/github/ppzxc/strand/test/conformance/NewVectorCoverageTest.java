@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.io.IOException;
@@ -13,11 +15,13 @@ import java.util.TreeSet;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
+
 @NullMarked
 class NewVectorCoverageTest {
     static final String SETUP_FIELD = "setup";
     static final String STEPS_FIELD = "steps";
     static final String CONFIG_FIELD = "config";
+
     static Map<Integer, List<String>> required() throws IOException {
         final Map<Integer, List<String>> result = new LinkedHashMap<>();
         for (final String line : UncoveredRequirements.dataLines("/required-vectors.txt")) {
@@ -28,14 +32,17 @@ class NewVectorCoverageTest {
         }
         return result;
     }
+
     static List<String> vectorNames(final Integer requirementNumber) {
         return new ArrayList<>();
     }
+
     static JsonObject vector(final String key) {
         final JsonObject vector = RawVectors.byKey().get(key);
         assertThat(vector).as(key).isNotNull();
         return vector;
     }
+
     @Test
     void everyBItemExceptTheExcludedOnesHasVectors() throws IOException {
         final Set<Integer> expected = new TreeSet<>();
@@ -46,6 +53,7 @@ class NewVectorCoverageTest {
         expected.remove(32);
         assertThat(required().keySet()).containsExactlyInAnyOrderElementsOf(expected);
     }
+
     @Test
     void everyRequiredVectorExists() throws IOException {
         final Map<String, JsonObject> vectors = RawVectors.byKey();
@@ -55,6 +63,7 @@ class NewVectorCoverageTest {
             }
         }
     }
+
     @Test
     void aVectorUsesKnownTypesAndExpectsUnimplementedWithoutClosing() {
         final JsonObject vector = vector("request-checks/unknown-type-request-is-answered-unimplemented");
@@ -65,6 +74,7 @@ class NewVectorCoverageTest {
             softly.assertThat(eventNames(vector)).doesNotContain("closed").contains("request_received");
         });
     }
+
     static List<String> sentFrames(final JsonObject vector) {
         final List<String> frames = new ArrayList<>();
         for (final JsonElement step : vector.getAsJsonArray(STEPS_FIELD)) {
@@ -78,6 +88,7 @@ class NewVectorCoverageTest {
         }
         return frames;
     }
+
     static List<String> eventNames(final JsonObject vector) {
         final List<String> names = new ArrayList<>();
         for (final JsonElement step : vector.getAsJsonArray(STEPS_FIELD)) {
@@ -87,6 +98,7 @@ class NewVectorCoverageTest {
         }
         return names;
     }
+
     @Test
     void aVectorUsesTheWebSocketTransport() {
         final JsonObject setup =
@@ -101,6 +113,7 @@ class NewVectorCoverageTest {
             softly.assertThat(kinds).contains("recv_message").doesNotContain("recv");
         });
     }
+
     static boolean checkTimeoutVector(final SoftAssertions softly, final String key, final JsonObject vector) {
         final JsonObject setup = vector.getAsJsonObject(SETUP_FIELD);
         final boolean hasAckTimeout =

@@ -1,7 +1,9 @@
 package io.github.ppzxc.strand.test.integration;
+
 import static io.github.ppzxc.strand.test.integration.Fixtures.APPLICATION_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
+
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestResult;
 import java.util.HashMap;
@@ -10,6 +12,7 @@ import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
+
 @NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
@@ -18,6 +21,7 @@ class RequestResponseIntegrationTest {
     private static final int SECOND_TYPE = APPLICATION_TYPE + 1;
     private static final int STATUS_FOR_FIRST = 0;
     private static final int STATUS_FOR_SECOND = 1;
+
     @TransportTest
     @DisplayName("겹쳐 낸 요청마다 응답이 자기 stream_id로 돌아온다 (규격 4.2)")
     void eachOverlappingRequestGetsItsOwnResponse(final Transport transport) throws InterruptedException {
@@ -44,6 +48,7 @@ class RequestResponseIntegrationTest {
             assertThat(streamByType).containsOnly(entry(FIRST_TYPE, 1L), entry(SECOND_TYPE, 3L));
         }
     }
+
     @TransportTest
     @DisplayName("응답을 받은 요청의 결과 확정성은 응답 받음이다 (규격 1.3)")
     void answeredRequestHasResponseCertainty(final Transport transport) throws InterruptedException {

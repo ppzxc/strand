@@ -1,7 +1,9 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import static io.github.ppzxc.strand.test.conformance.Protocol.streamId;
 import static io.github.ppzxc.strand.test.conformance.ProtocolCodes.errorCode;
 import static io.github.ppzxc.strand.test.conformance.ProtocolCodes.statusCode;
+
 import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.core.internal.EndpointDriver;
 import java.util.ArrayList;
@@ -14,6 +16,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+
 @NullMarked
 final class StepKind {
     static final String TAG = "kind";
@@ -31,17 +34,20 @@ final class StepKind {
     static final String HOLD_OUTPUT_FIELD = "hold_output";
     static final String TIME_MS_FIELD = "ms";
     static final String LABEL = "단계 kind";
+
     enum Inbound {
         NONE,
         STREAM,
         MESSAGE
     }
+
     private static final Shape BASE = Shape.EMPTY
             .require(TAG, FieldCheck.DEFERRED)
             .require(SEND, VectorSchemaChecks::frames)
             .require(EVENTS, VectorSchemaChecks::events);
     static final Map<String, StepKind> REGISTRY = new LinkedHashMap<>();
     static final Map<String, Shape> SHAPES_BY_NAME;
+
     static {
         StepSpec.define(
                         "recv",
@@ -146,6 +152,7 @@ final class StepKind {
         }
         SHAPES_BY_NAME = Collections.unmodifiableMap(shapes);
     }
+
     private final String stepName;
     private final Shape shape;
     private final StepExecution execution;
@@ -154,24 +161,31 @@ final class StepKind {
     boolean connectionEnds;
     boolean sendsPingFlag;
     boolean credentialNotice;
+
     @Nullable
     String requiredTransport;
+
     Function<JsonObject, List<String>> unsupportedCheck = step -> Collections.emptyList();
+
     StepKind(final String name, final Shape shape, final StepExecution execution) {
         this.stepName = name;
         this.shape = shape;
         this.execution = execution;
     }
+
     Inbound inbound() {
         return inboundKind;
     }
+
     @Nullable
     String onlyOnTransport() {
         return requiredTransport;
     }
+
     List<String> unsupportedParts(final JsonObject step) {
         return unsupportedCheck.apply(step);
     }
+
     @SuppressWarnings("PMD.ShortMethodName")
     static StepKind of(final JsonObject step) {
         final String name = step.get(TAG).getAsString();
@@ -181,27 +195,35 @@ final class StepKind {
         }
         return kind;
     }
+
     static @Nullable StepKind named(final String name) {
         return REGISTRY.get(name);
     }
+
     String name() {
         return stepName;
     }
+
     void execute(final EndpointDriver driver, final JsonObject step, final Map<String, Long> requestTickets) {
         execution.execute(driver, step, requestTickets);
     }
+
     boolean advancesTime() {
         return advancesTimeFlag;
     }
+
     boolean endsConnection() {
         return connectionEnds;
     }
+
     boolean sendsPing() {
         return sendsPingFlag;
     }
+
     boolean isCredentialNotification() {
         return credentialNotice;
     }
+
     @FunctionalInterface
     interface StepExecution {
         void execute(EndpointDriver driver, JsonObject step, Map<String, Long> requestTickets);

@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
+
 @NullMarked
 class AuthSpecTest {
     static final Path ROOT = RequirementIndex.repositoryRoot();
@@ -21,9 +24,11 @@ class AuthSpecTest {
     static final Path SCHEMA = ROOT.resolve("strand-test-conformance/schema/vector-format-2.schema.json");
     static final Path GLOSSARY = ROOT.resolve("GLOSSARY.md");
     static final Pattern HEADING = Pattern.compile("^(#{2,4}) (\\d+(?:\\.\\d+)*)\\.?\\s(.*)$");
+
     static String read(final Path file) throws IOException {
         return String.join("\n", Files.readAllLines(file, StandardCharsets.UTF_8));
     }
+
     static Map<String, String> sections() throws IOException {
         final Map<String, String> result = new LinkedHashMap<>();
         String current = null;
@@ -42,14 +47,17 @@ class AuthSpecTest {
         result.put(current, body.toString());
         return result;
     }
+
     static StringBuilder sectionBody() {
         return new StringBuilder();
     }
+
     static String section(final String number) throws IOException {
         final String text = sections().get(number);
         assertThat(text).as("%s절", number).isNotNull();
         return text;
     }
+
     static List<String> sectionsContaining(final String needle) throws IOException {
         final List<String> found = new ArrayList<>();
         for (final Map.Entry<String, String> e : sections().entrySet()) {
@@ -59,6 +67,7 @@ class AuthSpecTest {
         }
         return found;
     }
+
     @Test
     void authFrameTypeIsDefinedOnceAndTheReservedRangeMovesUp() throws IOException {
         final String spec = read(SPEC);
@@ -72,6 +81,7 @@ class AuthSpecTest {
             softly.assertThat(mechanismSections).containsExactly("3.3.1");
         });
     }
+
     @Test
     void authSectionDefinesPayloadsMechanismsOutcomesAndTheSaslDisclaimer() throws IOException {
         final String auth = section("3.3.1");
@@ -91,6 +101,7 @@ class AuthSpecTest {
             softly.assertThat(auth).contains("PLAIN", "EXTERNAL", "OAUTHBEARER", "SCRAM", "GSSAPI");
         });
     }
+
     @Test
     void establishmentSectionPutsTheAuthGateOnTopOfTheAckGate() throws IOException {
         final String establishment = section("3.3");
@@ -101,11 +112,13 @@ class AuthSpecTest {
                 .contains("HELLO·AUTH·CLOSE")
                 .contains("sequenceDiagram");
     }
+
     @Test
     void closeSectionAndAuthSectionAgreeOnWhenUnauthenticatedIsSent() throws IOException {
         final String close = section("3.5");
         assertThat(close).contains("UNAUTHENTICATED").contains("3.3.1절").contains("자격 증명을 폐기했다면");
     }
+
     @Test
     void connectionErrorSetListsTheAuthItems() throws IOException {
         final String checks = section("5.1");

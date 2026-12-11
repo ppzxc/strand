@@ -1,13 +1,16 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
+
 @NullMarked
 class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
     @Test
@@ -20,6 +23,7 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
                         VectorOutcome.unsupported("skipped", Arrays.asList("setup.future"))));
         VectorRunnerCases.assertReportCounts(report);
     }
+
     @Test
     void integratedResultPassesIfAnyPathPassesUnlessAnotherPathFails() {
         final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
@@ -30,6 +34,7 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
         final ConformanceReport failing = ConformanceReport.integrated(outcomes);
         VectorRunnerCases.assertIntegratedPassingRules(passing, failing);
     }
+
     @Test
     void integratedResultKeepsEveryPathFailureAndCause() {
         final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
@@ -38,6 +43,7 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
         final ConformanceReport integrated = ConformanceReport.integrated(outcomes);
         VectorRunnerCases.assertIntegratedFailuresAndCauses(integrated);
     }
+
     @Test
     void integratedResultIsUnsupportedWhenEveryPathIsUnsupported() {
         final Map<String, List<VectorOutcome>> outcomes = new LinkedHashMap<>();
@@ -54,6 +60,7 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
             softly.assertThat(integrated.summary()).contains("write limit", "websocket");
         });
     }
+
     @Test
     void webSocketCloseItemIsComparedAfterTheCloseFrameOnTheNettyPath() {
         final ConformanceVector vector = VectorRunnerCases.vector(
@@ -65,6 +72,7 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
                         "[{\"event\":\"closed\"}]"));
         assertThatCode(() -> ExecutionPaths.NETTY.run(vector)).doesNotThrowAnyException();
     }
+
     @Test
     void aMissingWebSocketCloseItemFailsOnTheNettyPath() {
         final ConformanceVector vector = VectorRunnerCases.vector(
@@ -76,6 +84,7 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
                         "[{\"event\":\"closed\"}]"));
         assertThatThrownBy(() -> ExecutionPaths.NETTY.run(vector)).isInstanceOf(AssertionError.class);
     }
+
     @Test
     void aWebSocketCloseItemBeforeTheCloseFrameFailsOnTheNettyPath() {
         final ConformanceVector vector = VectorRunnerCases.vector(
@@ -87,6 +96,7 @@ class ReportCountsOutcomesAndFailsOnFailureOrUnsupportedTest {
                         "[{\"event\":\"closed\"}]"));
         assertThatThrownBy(() -> ExecutionPaths.NETTY.run(vector)).isInstanceOf(AssertionError.class);
     }
+
     @Test
     void theCoreRunnerNoLongerObservesWebSocketClose() {
         final ConformanceVector vector = VectorRunnerCases.vector(

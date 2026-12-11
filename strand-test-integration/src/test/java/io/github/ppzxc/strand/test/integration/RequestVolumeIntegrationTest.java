@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.test.integration;
+
 import static io.github.ppzxc.strand.test.integration.Fixtures.APPLICATION_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
+
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
@@ -13,6 +15,7 @@ import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
+
 @NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling", "PMD.CloseResource"})
@@ -20,9 +23,11 @@ class RequestVolumeIntegrationTest {
     private static final int TOTAL_REQUESTS = 1000;
     private static final int MAX_OUTSTANDING = 50;
     private static final int STATUS_CYCLE = 8;
+
     private static String payloadText(final ControlledPassage.Frame frame) {
         return new String(frame.payload(), StandardCharsets.UTF_8);
     }
+
     @TransportTest
     @DisplayName("요청 1,000개를 이어 보내도 각 stream_id의 응답이 자기 요청에 매핑된다 (규격 4.2)")
     void sequentialRequestsKeepStreamNumbersAndResponses(final Transport transport) throws InterruptedException {

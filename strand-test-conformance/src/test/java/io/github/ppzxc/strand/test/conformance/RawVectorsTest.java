@@ -1,7 +1,9 @@
 package io.github.ppzxc.strand.test.conformance;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
@@ -15,6 +17,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
 @NullMarked
 class RawVectorsTest {
     @Test
@@ -24,9 +27,11 @@ class RawVectorsTest {
                 .isInstanceOf(InvalidVectorException.class)
                 .hasCauseInstanceOf(IOException.class);
     }
+
     private static JsonObject vector(final String vectorId) {
         return JsonParser.parseString("{\"id\":\"" + vectorId + "\"}").getAsJsonObject();
     }
+
     private static void withVectorDirectory(
             final Path directory, final @Nullable String original, final Runnable action) {
         try {
@@ -40,6 +45,7 @@ class RawVectorsTest {
             }
         }
     }
+
     @Test
     void aDuplicateKeyIsRejected() {
         final Map<String, JsonObject> target = new LinkedHashMap<>();
@@ -51,10 +57,12 @@ class RawVectorsTest {
             softly.assertThat(target).hasSize(1);
         });
     }
+
     @Test
     void filesAreServedFromTheCachePerVectorDirectory() {
         assertThat(RawVectors.files()).isSameAs(RawVectors.files());
     }
+
     @Test
     void vectorsOfAFileAreServedFromTheCache() {
         final List<Path> files = RawVectors.files();
@@ -65,6 +73,7 @@ class RawVectorsTest {
                     .forEach(file -> softly.assertThat(RawVectors.vectors(file)).isSameAs(RawVectors.vectors(file)));
         });
     }
+
     @Test
     void aChangedVectorDirectoryIsReadAgain(@TempDir final Path other) throws IOException {
         Files.write(other.resolve("only.json"), "{\"vectors\":[{\"id\":\"x\"}]}".getBytes(StandardCharsets.UTF_8));
