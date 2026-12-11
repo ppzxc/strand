@@ -76,9 +76,10 @@ public final class NettyStrandClient {
             return this;
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
-        void collectMissing(List<String> missing) {}
+        void collectMissing(List<String> missing) {
+            // No effect; adding behavior would violate contract.
+        }
 
         @CanIgnoreReturnValue
         public Builder credentials(final Credentials value) {

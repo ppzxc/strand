@@ -205,9 +205,10 @@ class EngineDispatch extends EnginePipes {
             call.accept(loop.endpoint());
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
-        public void abandon() {}
+        public void abandon() {
+            // No effect; adding behavior would violate contract.
+        }
     }
 
     private final class RequestCommand implements Command {
@@ -257,9 +258,10 @@ class EngineDispatch extends EnginePipes {
             loop.endpoint().cancelRequest(entry.ticket);
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
-        public void abandon() {}
+        public void abandon() {
+            // No effect; adding behavior would violate contract.
+        }
     }
 
     private final class RespondCommand implements Command {
@@ -327,9 +329,10 @@ class EngineDispatch extends EnginePipes {
             loop.cancelAttempt();
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
-        public void abandon() {}
+        public void abandon() {
+            // No effect; adding behavior would violate contract.
+        }
     }
 
     private final class AuthenticationCompleteCommand implements Command {
@@ -371,9 +374,10 @@ class EngineDispatch extends EnginePipes {
             }
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
-        public void abandon() {}
+        public void abandon() {
+            // No effect; adding behavior would violate contract.
+        }
     }
 
     private final class FactoryCompleteCommand implements Command {

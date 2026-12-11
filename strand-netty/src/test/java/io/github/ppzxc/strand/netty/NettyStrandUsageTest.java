@@ -53,13 +53,15 @@ class NettyStrandUsageTest extends NettyStrandUsageWork2 {
             }
         }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
-        public void flush() {}
+        public void flush() {
+            // No buffered output to flush.
+        }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
-        public void close() {}
+        public void close() {
+            // Test handler owns no resources to close.
+        }
     }
 
     @ParameterizedTest

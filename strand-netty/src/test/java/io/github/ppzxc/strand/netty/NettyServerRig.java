@@ -35,13 +35,15 @@ final class NettyServerRig implements AutoCloseable {
     private enum IgnoredPreparationObserver implements ConnectionParams.PreparationObserver {
         INSTANCE;
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
-        public void ready(final NettyStrandConnection value) {}
+        public void ready(final NettyStrandConnection value) {
+            // Test observer ignores readiness.
+        }
 
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         @Override
-        public void failed(final PreparationFailure failure) {}
+        public void failed(final PreparationFailure failure) {
+            // Test observer ignores failure.
+        }
     }
 
     final AppFixture fixture = AppFixture.plain();

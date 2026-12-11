@@ -204,9 +204,10 @@ public final class NettyStrandServer {
                 }
             }
 
-            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
             @Override
-            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
+            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+                // No effect; adding behavior would violate contract.
+            }
         }
 
         @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
@@ -236,18 +237,20 @@ public final class NettyStrandServer {
                                         common.nanoClock),
                                 ConnectionAssemblies.tail(
                                         new ConnectionParams.PreparationObserver() {
-                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                                             @Override
-                                            public void ready(NettyStrandConnection connection) {}
+                                            public void ready(NettyStrandConnection connection) {
+                                                // No effect; server readiness tracked by lifecycle.
+                                            }
 
                                             @Override
                                             public void failed(final PreparationFailure failure) {
                                                 deliver(failure);
                                             }
 
-                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                                             @Override
-                                            public void rejected(PreparationFailure failure) {}
+                                            public void rejected(PreparationFailure failure) {
+                                                // No effect; server rejection handled by lifecycle cleanup.
+                                            }
                                         },
                                         handler,
                                         factory,
