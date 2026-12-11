@@ -235,9 +235,8 @@ public final class NioStrandServer {
         private ConnectionParams.PreparationObserver observer() {
             return new ConnectionParams.PreparationObserver() {
                 @Override
-                public void ready(NioStrandConnection ignored) {
-                    // Connection readiness is tracked by lifecycle, not an observer callback.
-                }
+                @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                public void ready(NioStrandConnection ignored) {}
 
                 @Override
                 public void failed(final PreparationFailure failure) {
@@ -245,9 +244,8 @@ public final class NioStrandServer {
                 }
 
                 @Override
-                public void rejected(PreparationFailure ignored) {
-                    // Rejection handling is owned by connection and listener lifecycle cleanup.
-                }
+                @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                public void rejected(PreparationFailure ignored) {}
             };
         }
 

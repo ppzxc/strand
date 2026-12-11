@@ -261,9 +261,8 @@ class EnginePipes extends EnginePart5 {
             }
 
             @Override
-            public void release() {
-                // No effect; adding behavior would violate contract.
-            }
+            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+            public void release() {}
 
             @Override
             public void process() throws IOException {
@@ -657,9 +656,8 @@ class EnginePipes extends EnginePart5 {
             }
 
             @Override
-            public void release() {
-                // No effect; adding behavior would violate contract.
-            }
+            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+            public void release() {}
         }
     }
 }

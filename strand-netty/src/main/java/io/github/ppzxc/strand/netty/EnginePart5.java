@@ -75,10 +75,7 @@ class EnginePart5 extends EnginePart4 {
         return registration;
     }
 
-    @SuppressWarnings({
-        "FutureReturnValueIgnored",
-        "PMD.AvoidCatchingGenericException"
-    })
+    @SuppressWarnings({"FutureReturnValueIgnored", "PMD.AvoidCatchingGenericException", "EmptyCatch"})
     void armPreparationTimer() {
         final long remaining = Math.max(0, connectionParams.prepareByNanos - connectionParams.nanoTime());
         try {
@@ -93,7 +90,6 @@ class EnginePart5 extends EnginePart4 {
                     remaining / NANOS_PER_MILLI + 1,
                     TimeUnit.MILLISECONDS);
         } catch (RuntimeException ignored) {
-            // A rejected deadline timer means the loop is stopping; close handles it.
         }
     }
 

@@ -358,9 +358,8 @@ abstract class EnginePrep extends EngineState {
         }
 
         @Override
-        public void abandon() {
-            // Authentication work releases its reservation before completion is queued.
-        }
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        public void abandon() {}
     }
 
     private final class FactoryCompleteCommand implements EngineCommand {

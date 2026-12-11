@@ -206,9 +206,8 @@ class EngineDispatch extends EnginePipes {
         }
 
         @Override
-        public void abandon() {
-            // No effect; adding behavior would violate contract.
-        }
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        public void abandon() {}
     }
 
     private final class RequestCommand implements Command {
@@ -259,9 +258,8 @@ class EngineDispatch extends EnginePipes {
         }
 
         @Override
-        public void abandon() {
-            // No effect; adding behavior would violate contract.
-        }
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        public void abandon() {}
     }
 
     private final class RespondCommand implements Command {
@@ -330,9 +328,8 @@ class EngineDispatch extends EnginePipes {
         }
 
         @Override
-        public void abandon() {
-            // No effect; adding behavior would violate contract.
-        }
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        public void abandon() {}
     }
 
     private final class AuthenticationCompleteCommand implements Command {
@@ -375,9 +372,8 @@ class EngineDispatch extends EnginePipes {
         }
 
         @Override
-        public void abandon() {
-            // No effect; adding behavior would violate contract.
-        }
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        public void abandon() {}
     }
 
     private final class FactoryCompleteCommand implements Command {

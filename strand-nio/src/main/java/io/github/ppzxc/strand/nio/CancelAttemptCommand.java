@@ -18,7 +18,6 @@ final class CancelAttemptCommand implements EngineCommand {
     }
 
     @Override
-    public void abandon() {
-        // Connection teardown already owns cancellation cleanup for an abandoned command.
-    }
+    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+    public void abandon() {}
 }

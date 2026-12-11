@@ -46,9 +46,8 @@ class NettySaturationTest extends NettySaturationWork2 {
         }
 
         @Override
-        public void flush() {
-            // No buffered output to flush.
-        }
+        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+        public void flush() {}
 
         @Override
         public void close() {

@@ -205,9 +205,8 @@ public final class NettyStrandServer {
             }
 
             @Override
-            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-                // No effect; adding behavior would violate contract.
-            }
+            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
         }
 
         @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
@@ -238,9 +237,8 @@ public final class NettyStrandServer {
                                 ConnectionAssemblies.tail(
                                         new ConnectionParams.PreparationObserver() {
                                             @Override
-                                            public void ready(NettyStrandConnection connection) {
-                                                // No effect; server readiness tracked by lifecycle.
-                                            }
+                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                                            public void ready(NettyStrandConnection connection) {}
 
                                             @Override
                                             public void failed(final PreparationFailure failure) {
@@ -248,9 +246,8 @@ public final class NettyStrandServer {
                                             }
 
                                             @Override
-                                            public void rejected(PreparationFailure failure) {
-                                                // No effect; server rejection handled by lifecycle cleanup.
-                                            }
+                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
+                                            public void rejected(PreparationFailure failure) {}
                                         },
                                         handler,
                                         factory,
