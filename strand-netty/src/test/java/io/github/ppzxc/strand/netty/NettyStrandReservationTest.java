@@ -21,6 +21,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyStrandReservationTest extends NettyStrandReservationWork2 {
     @Test
     void aFirstRequestSentRightAfterConnectingIsHeldUntilTheHandlerFactoryFinishes()

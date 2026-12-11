@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
-import io.github.ppzxc.strand.core.testing.TrackedResources;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyPreparationBytesTest {
 
     private static final String MECHANISM = "TOKEN";

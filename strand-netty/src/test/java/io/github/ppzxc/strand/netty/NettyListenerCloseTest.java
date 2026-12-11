@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
-@SuppressWarnings("PMD.LoosePackageCoupling")
+@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class NettyListenerCloseTest extends NettyListenerCloseWork2 {
     @Test
     void closedIsNotDoneBeforeCloseAndCompletesAfterTheListeningSocketIsReleased()

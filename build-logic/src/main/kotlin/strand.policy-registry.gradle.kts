@@ -1,10 +1,10 @@
-import io.github.ppzxc.gradle.policy.KotlinSuppressionScanner
-import io.github.ppzxc.gradle.policy.PmdXPathParser
-import io.github.ppzxc.gradle.policy.PolicyRegistryParser
-import io.github.ppzxc.gradle.policy.PolicyVerifier
-import io.github.ppzxc.gradle.policy.SpotBugsFilterParser
-import io.github.ppzxc.gradle.policy.SuppressionScanner
-import io.github.ppzxc.gradle.repositoryJavaSources
+import io.github.ppzxc.strand.buildlogic.policy.KotlinSuppressionScanner
+import io.github.ppzxc.strand.buildlogic.policy.PmdXPathParser
+import io.github.ppzxc.strand.buildlogic.policy.PolicyRegistryParser
+import io.github.ppzxc.strand.buildlogic.policy.PolicyVerifier
+import io.github.ppzxc.strand.buildlogic.policy.SpotBugsFilterParser
+import io.github.ppzxc.strand.buildlogic.policy.SuppressionScanner
+import io.github.ppzxc.strand.buildlogic.repositoryJavaSources
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneOffset

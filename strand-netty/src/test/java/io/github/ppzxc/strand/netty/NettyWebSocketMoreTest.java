@@ -15,6 +15,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyWebSocketMoreTest extends NettyWebSocketWork3 {
     @Test
     void clientRequestsTheStrandSubprotocolPathAndHost()

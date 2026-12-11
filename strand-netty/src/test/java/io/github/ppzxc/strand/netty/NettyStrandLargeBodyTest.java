@@ -7,7 +7,7 @@ import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.core.testing.TrackedResources;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Random;
@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyStrandLargeBodyTest {
 
     private final TrackedResources closeables = new TrackedResources();

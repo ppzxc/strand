@@ -6,7 +6,7 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.core.testing.TrackedResources;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
@@ -26,6 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyWebSocketLifecycleTest {
     private final TrackedResources closeables = new TrackedResources();
 

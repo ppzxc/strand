@@ -1,8 +1,8 @@
 import com.vanniktech.maven.publish.JavaLibrary
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.SourcesJar
-import io.github.ppzxc.gradle.CompilerWarningCollector
-import io.github.ppzxc.gradle.CompilerWarningException
+import io.github.ppzxc.strand.buildlogic.CompilerWarningCollector
+import io.github.ppzxc.strand.buildlogic.CompilerWarningException
 import net.ltgt.gradle.errorprone.errorprone
 import net.ltgt.gradle.nullaway.nullaway
 import org.gradle.external.javadoc.StandardJavadocDocletOptions

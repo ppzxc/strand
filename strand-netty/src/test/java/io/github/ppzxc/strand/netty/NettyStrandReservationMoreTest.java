@@ -24,6 +24,7 @@ import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @NullMarked
+@SuppressWarnings("PMD.CloseResource")
 class NettyStrandReservationMoreTest extends NettyStrandReservationWork2 {
     @Test
     void respondingToARequestThePeerAlreadyCancelledReportsRequestEnded()

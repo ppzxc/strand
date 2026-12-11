@@ -26,13 +26,13 @@
     <Bug pattern="EI_EXPOSE_REP"/>
   </Match>
   <Match>
-    <Class name="io.github.ppzxc.strand.integration.netty.TlsOutputDriver"/>
-    <Method name="handshakeClient" params="javax.net.ssl.SSLContext,io.github.ppzxc.strand.integration.netty.BoundaryChannel,java.lang.String"/>
+    <Class name="io.github.ppzxc.strand.test.integration.netty.TlsOutputDriver"/>
+    <Method name="handshakeClient" params="javax.net.ssl.SSLContext,io.github.ppzxc.strand.test.integration.netty.BoundaryChannel,java.lang.String"/>
     <Bug pattern="SF_SWITCH_FALLTHROUGH"/>
   </Match>
   <Match>
-    <Class name="io.github.ppzxc.strand.integration.netty.TlsProbe"/>
-    <Method name="drive" params="javax.net.ssl.SSLContext,io.github.ppzxc.strand.integration.netty.BoundaryChannel,byte[],java.util.concurrent.atomic.AtomicReference,byte[],boolean[]"/>
+    <Class name="io.github.ppzxc.strand.test.integration.netty.TlsProbe"/>
+    <Method name="drive" params="javax.net.ssl.SSLContext,io.github.ppzxc.strand.test.integration.netty.BoundaryChannel,byte[],java.util.concurrent.atomic.AtomicReference,byte[],boolean[]"/>
     <Bug pattern="SF_SWITCH_FALLTHROUGH"/>
   </Match>
   <Match>
