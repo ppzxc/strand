@@ -60,7 +60,7 @@ class CorePreflightReportsWriteLimitOnAMessageTransportAsUnsupportedTest {
 
     @Test
     void runnerSourcesDoNotUseTheBatchDrivingMode() throws IOException {
-        final Path dir = Paths.get("src/test/java/io/github/ppzxc/strand/conformance");
+        final Path dir = Paths.get("src/test/java/io/github/ppzxc/strand/test/conformance");
         for (final String file : VectorRunnerCases.runnerSources()) {
             final String source = VectorRunnerCases.sourceOf(dir, file);
             assertThat(source)
