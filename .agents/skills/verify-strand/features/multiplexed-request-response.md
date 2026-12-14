@@ -4,7 +4,7 @@ A developer can issue overlapping requests on one long-lived connection and rece
 
 ## Sub-features
 
-- `request-echo` sends a typed request payload and receives the matching response body.
+- `request-echo` sends a typed request payload and receives the matching response payload.
 - `request-overlap` keeps concurrent requests and their responses matched by stream id.
 - `request-bidirectional` lets the server issue a request on the same connection while client requests are active.
 - `request-many-clients` isolates sixteen simultaneous client connections.

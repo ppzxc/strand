@@ -38,14 +38,13 @@ Observable proof:
 - `SaturationCrossFlowTest` proves per-connection and owner-wide saturation: the excess request has `RESOURCE_EXHAUSTED`, `NOT_PROCESSED`, and `Resource.OUTGOING_REQUESTS`; rejection and high-water observations advance; a later request remains pending until capacity exists.
 - The same test proves cancellation still returns `CANCELLED`, a valid response remains `RESPONSE`, disconnect completes pending results with the expected certainty, and current usage returns to zero.
 - `ResourceReleaseTest` proves listener, connection, and owner resource release on close and abort paths.
-- `ReservedStatusTest` proves reserved status/resource behavior remains distinguishable from application responses.
 - Evidence is in `build/strand-verification/$STRAND_VERIFY_RUN_ID/resource-limits/`, including JUnit XML and `exit-code.txt` containing `0`.
 
 Clean up with `.agents/skills/verify-strand/scripts/strand-verify cleanup` after inspecting the evidence.
 
 ## Gotchas
 
-- `AppRig` and `AppTypes` are test adapters over the public API, not a separate product API. Do not replace their assertions with direct `core` or `internal` calls.
+- `AppRig` and `AppTypes` are test harnesses over the public API, not a separate product API. Do not replace their assertions with direct `core` or `internal` calls.
 - `SaturationCrossFlowTest` runs all `RigKind` transports, including TLS variants. A single green transport is not the whole matrix.
 - Do not raise the small configured limits to avoid refusal. The refusal and subsequent progress are the behavior under test.
 - `RESOURCE_EXHAUSTED` can be a local refusal with `NOT_PROCESSED`; it can also appear in other contexts. Read certainty and resource rather than relying on status alone.

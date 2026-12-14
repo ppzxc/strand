@@ -26,12 +26,7 @@ Commands:
   help                           Show this help.
 
 Features:
-  connect-and-authenticate
-  multiplexed-request-response
-  cancel-and-deadline
-  close-and-release
-  resource-limits
-  all
+$(printf '  %s\n' $FEATURES)
 
 Set STRAND_VERIFY_RUN_ID to one safe id for launch, doctor, run, and cleanup.
 Evidence is written to build/strand-verification/<run-id>/.
@@ -95,6 +90,11 @@ ensure_run_dirs() {
     mkdir -p "$EVIDENCE_DIR" "$SCRATCH_DIR" || fail 'cannot create run directories'
 }
 
+reset_run_dirs() {
+    rm -rf "$EVIDENCE_DIR" "$SCRATCH_DIR"
+    mkdir -p "$EVIDENCE_DIR" "$SCRATCH_DIR" || fail 'cannot create run directories'
+}
+
 write_environment() {
     {
         printf 'run_id=%s\n' "$RUN_ID"
@@ -112,20 +112,13 @@ write_environment() {
     } >"$EVIDENCE_DIR/environment.txt"
 }
 
-modules_for_feature() {
-    case "$FEATURE" in
-        resource-limits)
-            MODULES=(strand-test-integration)
-            ;;
-        *)
-            MODULES=(strand-support-examples strand-test-integration)
-            ;;
-    esac
-}
-
-gradle_for() {
+configure_feature() {
+    MODULES=()
+    GRADLE_ARGS=()
+    PROOF_CONTRACT=
     case "$FEATURE" in
         connect-and-authenticate)
+            MODULES=(strand-support-examples strand-test-integration)
             GRADLE_ARGS=(
                 :strand-support-examples:test
                 --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
@@ -133,8 +126,12 @@ gradle_for() {
                 --tests io.github.ppzxc.strand.test.integration.AuthIntegrationTest
                 --tests io.github.ppzxc.strand.test.integration.HandshakeIntegrationTest
             )
+            PROOF_CONTRACT='Public NIO and Netty clients complete listener, transport preparation, HELLO, and AUTH before use.
+The server observes principal demo-client, and application bytes do not cross before the AUTH gate opens.
+Coverage includes NIO TCP/TLS and Netty TCP/TLS/WebSocket/WSS; NIO WebSocket is intentionally unsupported.'
             ;;
         multiplexed-request-response)
+            MODULES=(strand-support-examples strand-test-integration)
             GRADLE_ARGS=(
                 :strand-support-examples:test
                 --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
@@ -145,96 +142,81 @@ gradle_for() {
                 --tests io.github.ppzxc.strand.test.integration.RequestVolumeIntegrationTest
                 --tests io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest.perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation
             )
+            PROOF_CONTRACT='Overlapping and bidirectional requests retain their own status, payload, certainty, and stream id.
+Public examples prove echo:hello, from-server/ack, and reverse flow; integration proofs cover 16 clients,
+1,000 sequential requests with up to 50 outstanding, and per-connection request isolation.'
             ;;
         cancel-and-deadline)
+            MODULES=(strand-support-examples strand-test-integration)
             GRADLE_ARGS=(
                 :strand-support-examples:test
                 --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
                 :strand-test-integration:test
                 --tests io.github.ppzxc.strand.test.integration.app.PublicConnectionLifecycleTest.requestDeadlineCloseNoticeAndResourceReleaseWorkOverPublicConnections
+                --tests io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest.perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation
             )
+            PROOF_CONTRACT='Cancellation retains CANCELLED. A request deadline retains DEADLINE_EXCEEDED with UNKNOWN certainty.
+The first retained result wins, and a later request on the same connection still receives its response.'
             ;;
         close-and-release)
+            MODULES=(strand-support-examples strand-test-integration)
             GRADLE_ARGS=(
                 :strand-support-examples:test
                 --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
                 :strand-test-integration:test
                 --tests io.github.ppzxc.strand.test.integration.app.PublicConnectionLifecycleTest
                 --tests io.github.ppzxc.strand.test.integration.CloseIntegrationTest
+                --tests io.github.ppzxc.strand.test.integration.CloseRaceIntegrationTest
                 --tests io.github.ppzxc.strand.test.integration.TransportFailureIntegrationTest
             )
+            PROOF_CONTRACT='Local and peer CLOSE notices retain kind CLOSE and sender LOCAL/PEER. Shutdown completes, transport
+resources terminate, and configured resource usage returns to zero after the connection ends.'
             ;;
         resource-limits)
+            MODULES=(strand-test-integration)
             GRADLE_ARGS=(
                 :strand-test-integration:test
                 --tests io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest
                 --tests io.github.ppzxc.strand.test.integration.app.ResourceReleaseTest
-                --tests io.github.ppzxc.strand.test.integration.app.ReservedStatusTest
             )
+            PROOF_CONTRACT='At a configured limit the excess request is RESOURCE_EXHAUSTED with NOT_PROCESSED certainty and the
+exhausted resource named. Rejection and high-water observations advance, cancellation and CLOSE still
+progress, and all resource reservations return to zero.'
             ;;
         all)
+            MODULES=(strand-support-examples strand-test-integration)
             GRADLE_ARGS=(
                 :strand-support-examples:test
                 :strand-test-integration:test
             )
+            PROOF_CONTRACT='Every mapped feature ran in one Gradle invocation. Read each feature file for its exact proof contract.'
             ;;
     esac
 }
 
-proof_contract() {
-    case "$FEATURE" in
-        connect-and-authenticate)
-            cat <<'EOF'
-Public NIO and Netty clients complete listener, transport preparation, HELLO, and AUTH before use.
-The server observes principal demo-client, and application bytes do not cross before the AUTH gate opens.
-Coverage includes NIO TCP/TLS and Netty TCP/TLS/WebSocket/WSS; NIO WebSocket is intentionally unsupported.
-EOF
-            ;;
-        multiplexed-request-response)
-            cat <<'EOF'
-Overlapping and bidirectional requests retain their own status, payload, certainty, and stream id.
-Public examples prove echo:hello, from-server/ack, and reverse flow; integration proofs cover 16 clients,
-1,000 sequential requests with up to 50 outstanding, and per-connection request isolation.
-EOF
-            ;;
-        cancel-and-deadline)
-            cat <<'EOF'
-Cancellation retains CANCELLED. A request deadline retains DEADLINE_EXCEEDED with UNKNOWN certainty.
-The first retained result wins, and a later request on the same connection still receives its response.
-EOF
-            ;;
-        close-and-release)
-            cat <<'EOF'
-Local and peer CLOSE notices retain kind CLOSE and sender LOCAL/PEER. Shutdown completes, transport
-resources terminate, and configured resource usage returns to zero after the connection ends.
-EOF
-            ;;
-        resource-limits)
-            cat <<'EOF'
-At a configured limit the excess request is RESOURCE_EXHAUSTED with NOT_PROCESSED certainty and the
-exhausted resource named. Rejection and high-water observations advance, cancellation and CLOSE still
-progress, and all resource reservations return to zero.
-EOF
-            ;;
-        all)
-            cat <<'EOF'
-Every mapped feature ran in one Gradle invocation. Read each feature file for its exact proof contract.
-EOF
-            ;;
-    esac
+read_lock_owner() {
+    LOCK_OWNER_RUN=
+    LOCK_OWNER_PID=
+    if [ -f "$LOCK_DIR/owner" ]; then
+        LOCK_OWNER_RUN=$(sed -n '1p' "$LOCK_DIR/owner")
+        LOCK_OWNER_PID=$(sed -n '2p' "$LOCK_DIR/owner")
+    fi
 }
 
 acquire_lock() {
     mkdir -p "$EVIDENCE_ROOT"
     if [ -d "$LOCK_DIR" ]; then
-        local owner_run=
-        local owner_pid=
-        if [ -f "$LOCK_DIR/owner" ]; then
-            owner_run=$(sed -n '1p' "$LOCK_DIR/owner")
-            owner_pid=$(sed -n '2p' "$LOCK_DIR/owner")
+        read_lock_owner
+        if [ -z "$LOCK_OWNER_RUN" ] || [ -z "$LOCK_OWNER_PID" ]; then
+            fail "verification drive lock is incomplete: $LOCK_DIR; remove it only after confirming no drive is active"
         fi
-        if [ -n "$owner_pid" ] && kill -0 "$owner_pid" 2>/dev/null; then
-            fail "another verification drive is active (run '$owner_run', pid $owner_pid); do not drive the shared Gradle test outputs concurrently"
+        case "$LOCK_OWNER_PID" in
+            *[!0-9]*)
+                fail "verification drive lock has an invalid pid: $LOCK_OWNER_PID"
+                ;;
+        esac
+        if kill -0 "$LOCK_OWNER_PID" 2>/dev/null; then
+            fail "another verification drive is active (run '$LOCK_OWNER_RUN', pid $LOCK_OWNER_PID); do not drive the shared Gradle test outputs concurrently"
         fi
         rm -rf "$LOCK_DIR"
     fi
@@ -243,11 +225,20 @@ acquire_lock() {
 }
 
 release_lock() {
-    if [ -f "$LOCK_DIR/owner" ] \
-        && [ "$(sed -n '1p' "$LOCK_DIR/owner")" = "$RUN_ID" ] \
-        && [ "$(sed -n '2p' "$LOCK_DIR/owner")" = "$$" ]; then
-        rm -rf "$LOCK_DIR"
+    if [ -f "$LOCK_DIR/owner" ]; then
+        read_lock_owner
+        if [ "$LOCK_OWNER_RUN" = "$RUN_ID" ] && [ "$LOCK_OWNER_PID" = "$$" ]; then
+            rm -rf "$LOCK_DIR"
+        fi
     fi
+}
+
+begin_drive() {
+    trap 'rm -rf "$SCRATCH_DIR"' EXIT
+    acquire_lock
+    trap 'release_lock; rm -rf "$SCRATCH_DIR"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' HUP TERM
 }
 
 copy_test_results() {
@@ -255,7 +246,7 @@ copy_test_results() {
     local destination=$2
     if [ -d "$REPO_ROOT/$module/build/test-results/test" ]; then
         mkdir -p "$destination"
-        find "$REPO_ROOT/$module/build/test-results/test" -maxdepth 1 -type f -name '*.xml' \
+        find "$REPO_ROOT/$module/build/test-results/test" -type f -name '*.xml' \
             -exec cp {} "$destination" \;
     fi
 }
@@ -264,12 +255,10 @@ launch() {
     validate_run_id
     set_paths
     ensure_run_dirs
+    begin_drive
+    rm -rf "$EVIDENCE_DIR" "$SCRATCH_DIR"
+    mkdir -p "$EVIDENCE_DIR" "$SCRATCH_DIR" || fail 'cannot create run directories'
     write_environment
-    trap 'rm -rf "$SCRATCH_DIR"' EXIT
-    acquire_lock
-    trap 'release_lock; rm -rf "$SCRATCH_DIR"' EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' HUP TERM
     printf 'Launching Strand verification harness for run %s\n' "$RUN_ID"
     (
         cd "$REPO_ROOT" && ./gradlew \
@@ -367,14 +356,10 @@ run_feature() {
     validate_run_id
     set_paths
     ensure_run_dirs
+    rm -f "$EVIDENCE_DIR/cleanup.txt"
     write_environment
-    gradle_for
-    modules_for_feature
-    trap 'rm -rf "$SCRATCH_DIR"' EXIT
-    acquire_lock
-    trap 'release_lock; rm -rf "$SCRATCH_DIR"' EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' HUP TERM
+    configure_feature
+    begin_drive
 
     local module
     for module in "${MODULES[@]}"; do
@@ -382,6 +367,7 @@ run_feature() {
     done
 
     local feature_dir="$EVIDENCE_DIR/$FEATURE"
+    rm -rf "$feature_dir"
     mkdir -p "$feature_dir"
     local started_at
     started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -394,7 +380,7 @@ run_feature() {
         printf '%q ' ./gradlew "${GRADLE_ARGS[@]}" --console=plain -Dorg.gradle.caching=false
         printf '\n'
     } >"$feature_dir/manifest.txt"
-    proof_contract >"$feature_dir/proof-contract.txt"
+    printf '%s\n' "$PROOF_CONTRACT" >"$feature_dir/proof-contract.txt"
 
     printf 'Running feature %s for run %s\n' "$FEATURE" "$RUN_ID"
     (
@@ -423,13 +409,12 @@ cleanup() {
     if [ ! -d "$EVIDENCE_DIR" ]; then
         fail "evidence directory does not exist: $EVIDENCE_DIR"
     fi
-    if [ -d "$LOCK_DIR" ] && [ -f "$LOCK_DIR/owner" ]; then
-        local owner_run
-        local owner_pid
-        owner_run=$(sed -n '1p' "$LOCK_DIR/owner")
-        owner_pid=$(sed -n '2p' "$LOCK_DIR/owner")
-        if [ "$owner_run" = "$RUN_ID" ] && [ -n "$owner_pid" ] && kill -0 "$owner_pid" 2>/dev/null; then
-            fail "run '$RUN_ID' is still active as pid $owner_pid; refusing to clean up a live drive"
+    if [ -d "$LOCK_DIR" ]; then
+        read_lock_owner
+        if [ "$LOCK_OWNER_RUN" = "$RUN_ID" ] \
+            && [ -n "$LOCK_OWNER_PID" ] \
+            && kill -0 "$LOCK_OWNER_PID" 2>/dev/null; then
+            fail "run '$RUN_ID' is still active as pid $LOCK_OWNER_PID; refusing to clean up a live drive"
         fi
     fi
     rm -rf "$SCRATCH_DIR"
@@ -439,10 +424,13 @@ cleanup() {
         printf 'scratch_removed=%s\n' "$SCRATCH_DIR"
         printf 'evidence_preserved=%s\n' "$EVIDENCE_DIR"
     } >"$EVIDENCE_DIR/cleanup.txt"
-    if [ -f "$LOCK_DIR/owner" ] \
-        && [ "$(sed -n '1p' "$LOCK_DIR/owner")" = "$RUN_ID" ] \
-        && ! kill -0 "$(sed -n '2p' "$LOCK_DIR/owner")" 2>/dev/null; then
-        rm -rf "$LOCK_DIR"
+    if [ -f "$LOCK_DIR/owner" ]; then
+        read_lock_owner
+        if [ "$LOCK_OWNER_RUN" = "$RUN_ID" ] \
+            && [ -n "$LOCK_OWNER_PID" ] \
+            && ! kill -0 "$LOCK_OWNER_PID" 2>/dev/null; then
+            rm -rf "$LOCK_DIR"
+        fi
     fi
     printf 'Scratch removed. Evidence preserved: %s\n' "$EVIDENCE_DIR"
 }
