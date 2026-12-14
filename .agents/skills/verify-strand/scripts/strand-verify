@@ -1,0 +1,493 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+PROGRAM=${0##*/}
+SKILL_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$SKILL_DIR/../../.." && pwd)
+EVIDENCE_ROOT="$REPO_ROOT/build/strand-verification"
+SCRATCH_ROOT="${TMPDIR:-/tmp}/strand-verification"
+LOCK_DIR="$EVIDENCE_ROOT/.drive.lock"
+RUN_ID=${STRAND_VERIFY_RUN_ID:-}
+FEATURE=
+COMMAND=
+
+FEATURES='connect-and-authenticate multiplexed-request-response cancel-and-deadline close-and-release resource-limits all'
+
+usage() {
+    cat <<EOF
+Usage: $PROGRAM <command> [arguments]
+
+Commands:
+  launch                         Compile the public example and integration test harnesses.
+  doctor                         Check the checkout, JDK, build outputs, and evidence location.
+  run <feature>                  Run one mapped feature and capture its evidence.
+  cleanup [run-id]               Remove scratch state and keep the evidence.
+  self-test                      Run the helper's fast CLI contract tests.
+  help                           Show this help.
+
+Features:
+  connect-and-authenticate
+  multiplexed-request-response
+  cancel-and-deadline
+  close-and-release
+  resource-limits
+  all
+
+Set STRAND_VERIFY_RUN_ID to one safe id for launch, doctor, run, and cleanup.
+Evidence is written to build/strand-verification/<run-id>/.
+Scratch state is written to \${TMPDIR:-/tmp}/strand-verification/<run-id>/.
+EOF
+}
+
+fail() {
+    printf '%s: %s\n' "$PROGRAM" "$*" >&2
+    exit 2
+}
+
+validate_run_id() {
+    if [ -z "$RUN_ID" ]; then
+        fail 'run id required; set STRAND_VERIFY_RUN_ID or pass one to cleanup'
+    fi
+    case "$RUN_ID" in
+        .*|*[!A-Za-z0-9._-]*)
+            fail "invalid run id '$RUN_ID'; use letters, digits, dot, underscore, or hyphen"
+            ;;
+    esac
+    if [ "${#RUN_ID}" -gt 120 ]; then
+        fail 'invalid run id; use at most 120 characters'
+    fi
+}
+
+validate_feature() {
+    case " $FEATURES " in
+        *" $FEATURE "*) ;;
+        *)
+            fail "unknown feature '$FEATURE'; choose one of: $FEATURES"
+            ;;
+    esac
+}
+
+parse_run_id_option() {
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --run-id)
+                [ "$#" -ge 2 ] || fail '--run-id requires a value'
+                RUN_ID=$2
+                shift 2
+                ;;
+            --run-id=*)
+                RUN_ID=${1#--run-id=}
+                shift
+                ;;
+            *)
+                fail "unknown option '$1'"
+                ;;
+        esac
+    done
+}
+
+set_paths() {
+    EVIDENCE_DIR="$EVIDENCE_ROOT/$RUN_ID"
+    SCRATCH_DIR="$SCRATCH_ROOT/$RUN_ID"
+}
+
+ensure_run_dirs() {
+    mkdir -p "$EVIDENCE_DIR" "$SCRATCH_DIR" || fail 'cannot create run directories'
+}
+
+write_environment() {
+    {
+        printf 'run_id=%s\n' "$RUN_ID"
+        printf 'repo_root=%s\n' "$REPO_ROOT"
+        printf 'git_sha=%s\n' "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || printf 'unknown')"
+        printf 'git_branch=%s\n' "$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null || printf 'unknown')"
+        if [ -n "$(git -C "$REPO_ROOT" status --porcelain 2>/dev/null)" ]; then
+            printf 'git_dirty=true\n'
+        else
+            printf 'git_dirty=false\n'
+        fi
+        printf 'java_path=%s\n' "$(command -v java 2>/dev/null || printf 'missing')"
+        java -version 2>&1 | sed 's/^/java_version: /'
+        printf 'recorded_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    } >"$EVIDENCE_DIR/environment.txt"
+}
+
+modules_for_feature() {
+    case "$FEATURE" in
+        resource-limits)
+            MODULES=(strand-test-integration)
+            ;;
+        *)
+            MODULES=(strand-support-examples strand-test-integration)
+            ;;
+    esac
+}
+
+gradle_for() {
+    case "$FEATURE" in
+        connect-and-authenticate)
+            GRADLE_ARGS=(
+                :strand-support-examples:test
+                --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
+                :strand-test-integration:test
+                --tests io.github.ppzxc.strand.test.integration.AuthIntegrationTest
+                --tests io.github.ppzxc.strand.test.integration.HandshakeIntegrationTest
+            )
+            ;;
+        multiplexed-request-response)
+            GRADLE_ARGS=(
+                :strand-support-examples:test
+                --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
+                :strand-test-integration:test
+                --tests io.github.ppzxc.strand.test.integration.RequestResponseIntegrationTest
+                --tests io.github.ppzxc.strand.test.integration.BidirectionalIntegrationTest
+                --tests io.github.ppzxc.strand.test.integration.MultiClientIntegrationTest
+                --tests io.github.ppzxc.strand.test.integration.RequestVolumeIntegrationTest
+                --tests io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest.perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation
+            )
+            ;;
+        cancel-and-deadline)
+            GRADLE_ARGS=(
+                :strand-support-examples:test
+                --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
+                :strand-test-integration:test
+                --tests io.github.ppzxc.strand.test.integration.app.PublicConnectionLifecycleTest.requestDeadlineCloseNoticeAndResourceReleaseWorkOverPublicConnections
+            )
+            ;;
+        close-and-release)
+            GRADLE_ARGS=(
+                :strand-support-examples:test
+                --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
+                :strand-test-integration:test
+                --tests io.github.ppzxc.strand.test.integration.app.PublicConnectionLifecycleTest
+                --tests io.github.ppzxc.strand.test.integration.CloseIntegrationTest
+                --tests io.github.ppzxc.strand.test.integration.TransportFailureIntegrationTest
+            )
+            ;;
+        resource-limits)
+            GRADLE_ARGS=(
+                :strand-test-integration:test
+                --tests io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest
+                --tests io.github.ppzxc.strand.test.integration.app.ResourceReleaseTest
+                --tests io.github.ppzxc.strand.test.integration.app.ReservedStatusTest
+            )
+            ;;
+        all)
+            GRADLE_ARGS=(
+                :strand-support-examples:test
+                :strand-test-integration:test
+            )
+            ;;
+    esac
+}
+
+proof_contract() {
+    case "$FEATURE" in
+        connect-and-authenticate)
+            cat <<'EOF'
+Public NIO and Netty clients complete listener, transport preparation, HELLO, and AUTH before use.
+The server observes principal demo-client, and application bytes do not cross before the AUTH gate opens.
+Coverage includes NIO TCP/TLS and Netty TCP/TLS/WebSocket/WSS; NIO WebSocket is intentionally unsupported.
+EOF
+            ;;
+        multiplexed-request-response)
+            cat <<'EOF'
+Overlapping and bidirectional requests retain their own status, payload, certainty, and stream id.
+Public examples prove echo:hello, from-server/ack, and reverse flow; integration proofs cover 16 clients,
+1,000 sequential requests with up to 50 outstanding, and per-connection request isolation.
+EOF
+            ;;
+        cancel-and-deadline)
+            cat <<'EOF'
+Cancellation retains CANCELLED. A request deadline retains DEADLINE_EXCEEDED with UNKNOWN certainty.
+The first retained result wins, and a later request on the same connection still receives its response.
+EOF
+            ;;
+        close-and-release)
+            cat <<'EOF'
+Local and peer CLOSE notices retain kind CLOSE and sender LOCAL/PEER. Shutdown completes, transport
+resources terminate, and configured resource usage returns to zero after the connection ends.
+EOF
+            ;;
+        resource-limits)
+            cat <<'EOF'
+At a configured limit the excess request is RESOURCE_EXHAUSTED with NOT_PROCESSED certainty and the
+exhausted resource named. Rejection and high-water observations advance, cancellation and CLOSE still
+progress, and all resource reservations return to zero.
+EOF
+            ;;
+        all)
+            cat <<'EOF'
+Every mapped feature ran in one Gradle invocation. Read each feature file for its exact proof contract.
+EOF
+            ;;
+    esac
+}
+
+acquire_lock() {
+    mkdir -p "$EVIDENCE_ROOT"
+    if [ -d "$LOCK_DIR" ]; then
+        local owner_run=
+        local owner_pid=
+        if [ -f "$LOCK_DIR/owner" ]; then
+            owner_run=$(sed -n '1p' "$LOCK_DIR/owner")
+            owner_pid=$(sed -n '2p' "$LOCK_DIR/owner")
+        fi
+        if [ -n "$owner_pid" ] && kill -0 "$owner_pid" 2>/dev/null; then
+            fail "another verification drive is active (run '$owner_run', pid $owner_pid); do not drive the shared Gradle test outputs concurrently"
+        fi
+        rm -rf "$LOCK_DIR"
+    fi
+    mkdir "$LOCK_DIR" 2>/dev/null || fail 'cannot acquire the verification drive lock'
+    printf '%s\n%s\n' "$RUN_ID" "$$" >"$LOCK_DIR/owner"
+}
+
+release_lock() {
+    if [ -f "$LOCK_DIR/owner" ] \
+        && [ "$(sed -n '1p' "$LOCK_DIR/owner")" = "$RUN_ID" ] \
+        && [ "$(sed -n '2p' "$LOCK_DIR/owner")" = "$$" ]; then
+        rm -rf "$LOCK_DIR"
+    fi
+}
+
+copy_test_results() {
+    local module=$1
+    local destination=$2
+    if [ -d "$REPO_ROOT/$module/build/test-results/test" ]; then
+        mkdir -p "$destination"
+        find "$REPO_ROOT/$module/build/test-results/test" -maxdepth 1 -type f -name '*.xml' \
+            -exec cp {} "$destination" \;
+    fi
+}
+
+launch() {
+    validate_run_id
+    set_paths
+    ensure_run_dirs
+    write_environment
+    trap 'rm -rf "$SCRATCH_DIR"' EXIT
+    acquire_lock
+    trap 'release_lock; rm -rf "$SCRATCH_DIR"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' HUP TERM
+    printf 'Launching Strand verification harness for run %s\n' "$RUN_ID"
+    (
+        cd "$REPO_ROOT" && ./gradlew \
+            :strand-support-examples:testClasses \
+            :strand-test-integration:testClasses \
+            --console=plain
+    ) >"$EVIDENCE_DIR/launch.stdout.log" 2>"$EVIDENCE_DIR/launch.stderr.log"
+    local status=$?
+    cat "$EVIDENCE_DIR/launch.stdout.log"
+    cat "$EVIDENCE_DIR/launch.stderr.log" >&2
+    printf '%s\n' "$status" >"$EVIDENCE_DIR/launch.exit-code.txt"
+    if [ "$status" -ne 0 ]; then
+        printf 'Launch failed; evidence: %s\n' "$EVIDENCE_DIR" >&2
+        return "$status"
+    fi
+    printf 'Launch ready. Run doctor next. Evidence: %s\n' "$EVIDENCE_DIR"
+}
+
+doctor() {
+    validate_run_id
+    set_paths
+    ensure_run_dirs
+    write_environment
+    local failures=0
+    {
+        printf 'Strand verification doctor\n'
+        printf 'run_id=%s\n' "$RUN_ID"
+        printf 'checked_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        for required in settings.gradle.kts gradlew .agents/skills/verify-strand/scripts/strand-verify; do
+            if [ -e "$REPO_ROOT/$required" ]; then
+                printf 'ok file %s\n' "$required"
+            else
+                printf 'missing file %s\n' "$required"
+                failures=$((failures + 1))
+            fi
+        done
+        if [ -x "$REPO_ROOT/gradlew" ]; then
+            printf 'ok gradlew executable\n'
+        else
+            printf 'not executable gradlew\n'
+            failures=$((failures + 1))
+        fi
+        if command -v java >/dev/null 2>&1; then
+            local version_line
+            local major
+            version_line=$(java -version 2>&1 | sed -n '1p')
+            major=$(printf '%s\n' "$version_line" | sed -n 's/.*version "\([0-9][0-9]*\).*/\1/p')
+            printf 'java %s\n' "$version_line"
+            if [ -n "$major" ] && [ "$major" -ge 25 ]; then
+                printf 'ok JDK 25 or newer\n'
+            else
+                printf 'JDK 25 or newer is required for the documented check path\n'
+                failures=$((failures + 1))
+            fi
+        else
+            printf 'java is missing\n'
+            failures=$((failures + 1))
+        fi
+        for output in \
+            strand-support-examples/build/classes/java/test \
+            strand-test-integration/build/classes/java/test; do
+            if [ -d "$REPO_ROOT/$output" ]; then
+                printf 'ok build output %s\n' "$output"
+            else
+                printf 'missing build output %s; run launch first\n' "$output"
+                failures=$((failures + 1))
+            fi
+        done
+        if [ -w "$EVIDENCE_DIR" ]; then
+            printf 'ok evidence directory %s\n' "$EVIDENCE_DIR"
+        else
+            printf 'evidence directory is not writable %s\n' "$EVIDENCE_DIR"
+            failures=$((failures + 1))
+        fi
+        if [ -d "$LOCK_DIR" ]; then
+            printf 'drive lock present: %s\n' "$(tr '\n' ' ' <"$LOCK_DIR/owner" 2>/dev/null)"
+        else
+            printf 'ok no active drive lock\n'
+        fi
+        printf 'No long-lived server or fixed port is used; each test JVM binds loopback port 0.\n'
+        printf 'doctor_failures=%s\n' "$failures"
+    } | tee "$EVIDENCE_DIR/doctor.txt"
+    local status=${PIPESTATUS[0]}
+    if [ "$status" -ne 0 ]; then
+        return "$status"
+    fi
+    if grep -q '^doctor_failures=[1-9]' "$EVIDENCE_DIR/doctor.txt"; then
+        return 1
+    fi
+    printf 'Doctor passed. Evidence: %s\n' "$EVIDENCE_DIR"
+}
+
+run_feature() {
+    validate_feature
+    validate_run_id
+    set_paths
+    ensure_run_dirs
+    write_environment
+    gradle_for
+    modules_for_feature
+    trap 'rm -rf "$SCRATCH_DIR"' EXIT
+    acquire_lock
+    trap 'release_lock; rm -rf "$SCRATCH_DIR"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' HUP TERM
+
+    local module
+    for module in "${MODULES[@]}"; do
+        rm -rf "$REPO_ROOT/$module/build/test-results/test"
+    done
+
+    local feature_dir="$EVIDENCE_DIR/$FEATURE"
+    mkdir -p "$feature_dir"
+    local started_at
+    started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    {
+        printf 'run_id=%s\n' "$RUN_ID"
+        printf 'feature=%s\n' "$FEATURE"
+        printf 'started_at=%s\n' "$started_at"
+        printf 'git_sha=%s\n' "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || printf 'unknown')"
+        printf 'command='
+        printf '%q ' ./gradlew "${GRADLE_ARGS[@]}" --console=plain -Dorg.gradle.caching=false
+        printf '\n'
+    } >"$feature_dir/manifest.txt"
+    proof_contract >"$feature_dir/proof-contract.txt"
+
+    printf 'Running feature %s for run %s\n' "$FEATURE" "$RUN_ID"
+    (
+        cd "$REPO_ROOT" && ./gradlew "${GRADLE_ARGS[@]}" --console=plain -Dorg.gradle.caching=false
+    ) >"$feature_dir/stdout.log" 2>"$feature_dir/stderr.log"
+    local status=$?
+    cat "$feature_dir/stdout.log"
+    cat "$feature_dir/stderr.log" >&2
+    printf '%s\n' "$status" >"$feature_dir/exit-code.txt"
+    printf 'finished_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$feature_dir/manifest.txt"
+    printf 'exit_code=%s\n' "$status" >>"$feature_dir/manifest.txt"
+    for module in "${MODULES[@]}"; do
+        copy_test_results "$module" "$feature_dir/junit/$module"
+    done
+
+    if [ "$status" -ne 0 ]; then
+        printf 'Feature %s failed; evidence: %s\n' "$FEATURE" "$feature_dir" >&2
+        return "$status"
+    fi
+    printf 'Feature %s verified. Evidence: %s\n' "$FEATURE" "$feature_dir"
+}
+
+cleanup() {
+    validate_run_id
+    set_paths
+    if [ ! -d "$EVIDENCE_DIR" ]; then
+        fail "evidence directory does not exist: $EVIDENCE_DIR"
+    fi
+    if [ -d "$LOCK_DIR" ] && [ -f "$LOCK_DIR/owner" ]; then
+        local owner_run
+        local owner_pid
+        owner_run=$(sed -n '1p' "$LOCK_DIR/owner")
+        owner_pid=$(sed -n '2p' "$LOCK_DIR/owner")
+        if [ "$owner_run" = "$RUN_ID" ] && [ -n "$owner_pid" ] && kill -0 "$owner_pid" 2>/dev/null; then
+            fail "run '$RUN_ID' is still active as pid $owner_pid; refusing to clean up a live drive"
+        fi
+    fi
+    rm -rf "$SCRATCH_DIR"
+    {
+        printf 'cleaned_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        printf 'run_id=%s\n' "$RUN_ID"
+        printf 'scratch_removed=%s\n' "$SCRATCH_DIR"
+        printf 'evidence_preserved=%s\n' "$EVIDENCE_DIR"
+    } >"$EVIDENCE_DIR/cleanup.txt"
+    if [ -f "$LOCK_DIR/owner" ] \
+        && [ "$(sed -n '1p' "$LOCK_DIR/owner")" = "$RUN_ID" ] \
+        && ! kill -0 "$(sed -n '2p' "$LOCK_DIR/owner")" 2>/dev/null; then
+        rm -rf "$LOCK_DIR"
+    fi
+    printf 'Scratch removed. Evidence preserved: %s\n' "$EVIDENCE_DIR"
+}
+
+if [ ! -f "$REPO_ROOT/settings.gradle.kts" ]; then
+    fail "cannot locate the Strand repository from $SKILL_DIR"
+fi
+
+COMMAND=${1:-}
+if [ "$#" -gt 0 ]; then
+    shift
+fi
+
+case "$COMMAND" in
+    launch)
+        parse_run_id_option "$@"
+        launch
+        ;;
+    doctor)
+        parse_run_id_option "$@"
+        doctor
+        ;;
+    run)
+        [ "$#" -gt 0 ] || fail "feature required; choose one of: $FEATURES"
+        FEATURE=$1
+        shift
+        parse_run_id_option "$@"
+        run_feature
+        ;;
+    cleanup)
+        if [ "$#" -gt 0 ] && [ "${1#--}" = "$1" ]; then
+            RUN_ID=$1
+            shift
+        fi
+        parse_run_id_option "$@"
+        cleanup
+        ;;
+    self-test)
+        exec "$SKILL_DIR/tests/strand-verify-test.sh"
+        ;;
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
