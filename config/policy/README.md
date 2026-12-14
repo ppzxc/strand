@@ -353,7 +353,7 @@ ADR-0001의 재검토 조건은 다음 셋이다. 이 중 하나가 발생할 �
 | `pmd-java-test.xml` | `test`, `testFixtures` | 기본 제외에 더해 `AtLeastOneConstructor`, `AvoidDuplicateLiterals`, `UnitTestContainsTooManyAsserts`, `UseConcurrentHashMap` |
 | `pmd-java-jmh.xml` | `jmh` | 기본 제외에 더해 `AtLeastOneConstructor` |
 
-`DoNotUseThreads`의 설명에는 Strand가 J2EE 웹 애플리케이션이 아닌 독립 라이브러리라는 사유와 2027-10-31 재검토일이 규칙 세트에 직접 적혀 있다. `CommentRequired`·`CommentContent` 제외는 저장소의 Java 주석·Javadoc 금지 정책과 충돌하지 않게 하는 설정이다. 테스트 규칙의 제외 사유는 `pmd-java-test.xml`의 설명에, JMH의 `AtLeastOneConstructor` 제외 사유는 `pmd-java-jmh.xml`의 설명에 있다.
+`DoNotUseThreads`의 설명에는 Strand가 J2EE 웹 애플리케이션이 아닌 독립 라이브러리라는 사유와 2027-10-31 재검토일이 규칙 세트에 직접 적혀 있다. 이 재검토일은 CI가 만료를 강제하지 않는 설정 설명상 날짜이며, 담당자가 만료 전에 직접 재검토한다. `CommentRequired`·`CommentContent` 제외는 저장소의 Java 주석·Javadoc 금지 정책과 충돌하지 않게 하는 설정이다. 테스트 규칙의 제외 사유는 `pmd-java-test.xml`의 설명에, JMH의 `AtLeastOneConstructor` 제외 사유는 `pmd-java-jmh.xml`의 설명에 있다.
 
 다음 네 규칙은 카테고리에서 제외한 뒤 별도 설정으로 다시 활성화했으므로 **전역 제외가 아니다**.
 
@@ -379,7 +379,7 @@ ADR-0001의 재검토 조건은 다음 셋이다. 이 중 하나가 발생할 �
 | `BooleanParameter` | 제안하는 인라인 주석이 저장소 주석 금지 정책과 충돌 |
 | `MissingJavadoc` | 모든 Javadoc과 주석을 금지하는 저장소 정책과 충돌 |
 
-`Varifier`·`TraditionalJavadocToMarkdown`·`BooleanParameter`의 설정 주석에는 승인 `ppzxc (#512)`와 재검토일 2027-02-23이 적혀 있다. 이 날짜는 XML 레지스트리의 `reviewBy`가 아니라 전역 Error Prone 설정의 재검토일이다.
+`Varifier`·`TraditionalJavadocToMarkdown`·`BooleanParameter`의 설정 주석에는 승인 `ppzxc (#512)`와 재검토일 2027-02-23이 적혀 있다. 이 날짜는 XML 레지스트리의 `reviewBy`가 아니라 전역 Error Prone 설정의 재검토일이며, CI가 만료를 강제하지 않는다. 담당자가 만료 전에 설정 주석과 사유를 직접 재검토한다.
 
 그 밖에 Error Prone에는 다음 전역 범위 설정이 있다.
 
@@ -400,7 +400,7 @@ ADR-0001의 재검토 조건은 다음 셋이다. 이 중 하나가 발생할 �
 | `[options] target value 8 is obsolete and will be removed in a future release` | 의도한 Java 8 target을 javac가 알림 | `ppzxc (#478)`, 2027-02-23 |
 | `[options] To suppress warnings about obsolete options, use -Xlint:-options.` | 의도한 Java 8 target을 javac가 알림 | `ppzxc (#478)`, 2027-02-23 |
 
-이 네 예외는 `compileJava`·main 소스 세트·release 8·진단 문자열이 모두 일치할 때만 적용되고, `reviewBy`가 지나면 자동으로 무효가 된다. 개별 소스 승인이 아니므로 642개에 포함하지 않으며, 승인 근거의 위치도 XML이 아니라 빌드 로직이다.
+이 네 예외는 `compileJava`·main 소스 세트·release 8·진단 문자열이 모두 일치할 때만 적용되고, `reviewBy`가 지나면 자동으로 무효가 된다. 개별 소스 승인이 아니므로 642개에 포함하지 않으며, 승인 근거의 위치도 XML이 아니라 빌드 로직이다. `reviewBy` 2027-02-23은 첫 정기 검토 2027-03-31보다 빠르므로 담당자가 만료 전에 별도로 처리한다(아래 전역 설정 만료 처리).
 
 ### 분석 대상 경로 제외
 
@@ -410,8 +410,110 @@ ADR-0001의 재검토 조건은 다음 셋이다. 이 중 하나가 발생할 �
 
 - `./gradlew verifyPolicyRegistry`는 XML의 모든 레코드를 실제 소스 억제, SpotBugs 필터, PMD XPath와 대조하고 사유·승인자·`reviewBy`를 검사한다. `check`가 이 검증을 포함한다.
 - 기준선을 갱신할 때는 같은 커밋에서 세 요소 수, SpotBugs `<Match>` 수, PMD `violationSuppressXPath` 수를 다시 세고 이 문서의 기준 커밋·집계일·표를 함께 고친다.
+- 기준선·분류·개별 판단 색인을 바꾸면 아래 수동 산술·색인 검증을 저장소 루트에서 실행하고, 재분류 사유는 사람이 다시 판정한다.
 - 전역 제외가 바뀌면 해당 설정과 이 문서의 전역 제외 절을 함께 갱신하되, 전역 제외를 개별 레코드 수에 더하지 않는다.
 - 이 문서에 642개 전체 목록이나 두 번째 승인 대장을 만들지 않는다.
+
+### 수동 산술·색인 검증
+
+아래 스니펫은 CI가 아니라 유지관리자가 저장소 루트에서 직접 실행하는 읽기 전용 Python 3 수동 검사다. 표준 라이브러리만 쓰며 저장소를 바꾸지 않는다. 레지스트리 종류별 수, 규칙별 표의 행·총계와 그룹 합계, 재분류 합계, 그룹 총계, 개별 판단 색인의 안정 키 유일성과 XML 해석을 확인한다. 반대로 사유를 어느 그룹으로 판정했는지가 타당한지 같은 사람의 분류 의미론은 검증하지 않으므로, 통과해도 재분류 사유는 사람이 다시 판정한다.
+
+```bash
+python3 - <<'PY'
+import re
+import xml.etree.ElementTree as ET
+from collections import Counter
+from pathlib import Path
+
+GROUPS = ("api", "tool", "language", "arch", "policy", "judgment")
+EXPECTED_TYPES = {"entry": 624, "spotbugs": 15, "pmdXPath": 3}
+EXPECTED_GROUPS = dict(zip(GROUPS, (76, 128, 12, 332, 10, 84)))
+TOTAL = 642
+RECLASSIFIED = 173
+
+
+def data_rows(table):
+    return [row for row in table[1:]
+            if any(row) and not all(re.fullmatch(r":?-+:?", c) for c in row if c)]
+
+
+text = Path("config/policy/README.md").read_text(encoding="utf-8")
+tables, current = [], []
+for line in text.splitlines():
+    if line.startswith("|"):
+        current.append([c.strip().replace("`", "").replace("*", "")
+                        for c in line.strip().strip("|").split("|")])
+    elif current:
+        tables.append(current)
+        current = []
+if current:
+    tables.append(current)
+
+
+def table(header):
+    return next(t for t in tables if t[0] == header)
+
+
+root = ET.parse("config/policy/policy-exceptions.xml").getroot()
+xml_types = Counter(e.tag for e in root)
+assert dict(xml_types) == EXPECTED_TYPES, xml_types
+assert sum(xml_types.values()) == TOTAL
+
+doc_types = {}
+for kind, element, count, _ in data_rows(
+        table(["레코드 종류", "XML 요소", "건수", "적용 대상과 의미"])):
+    element = element.strip("<>")
+    if element in EXPECTED_TYPES:
+        doc_types[element] = int(count)
+    if kind == "합계":
+        assert int(count) == TOTAL
+assert doc_types == EXPECTED_TYPES, doc_types
+
+group_totals = {}
+for label, count in data_rows(table(["그룹", "건수"])):
+    if label == "합계":
+        assert int(count) == TOTAL
+    else:
+        group_totals[next(g for g in GROUPS if g in label.lower())] = int(count)
+assert group_totals == EXPECTED_GROUPS, group_totals
+assert sum(group_totals.values()) == TOTAL
+
+xml_rules = Counter(e.get("rule") for e in root)
+seen, group_sums, reclassified = set(), Counter(), 0
+for rule, total, _default, *rest in data_rows(
+        table(["규칙", "총계", "기본", *GROUPS, "재분류"])):
+    if rule == "합계":
+        assert int(total) == TOTAL
+        assert list(map(int, rest[:6])) == [EXPECTED_GROUPS[g] for g in GROUPS]
+        assert int(rest[6]) == RECLASSIFIED
+        continue
+    counts = dict(zip(GROUPS, map(int, rest[:6])))
+    assert rule not in seen, rule
+    seen.add(rule)
+    assert int(total) == xml_rules[rule], (rule, total, xml_rules[rule])
+    assert sum(counts.values()) == int(total), rule
+    group_sums.update(counts)
+    reclassified += int(rest[6])
+assert seen == set(xml_rules), seen ^ set(xml_rules)
+assert sum(xml_rules.values()) == TOTAL
+assert dict(group_sums) == EXPECTED_GROUPS, group_sums
+assert reclassified == RECLASSIFIED, reclassified
+
+index = data_rows(table(["규칙", "위치·멤버"]))
+assert len(index) == 84, len(index)
+keys = []
+for rule, location in index:
+    path, sep, member = location.rpartition(" — ")
+    assert sep and path and member, location
+    keys.append((rule, path, member))
+assert len(set(keys)) == len(keys), "duplicate stable keys"
+xml_keys = Counter((e.get("rule"), e.get("path"), e.get("member"))
+                   for e in root if e.get("path") and e.get("member"))
+assert all(xml_keys[key] == 1 for key in keys), \
+    [key for key in keys if xml_keys[key] != 1]
+print("OK: registry 624/15/3=642, rule/group/reclassification arithmetic, 84 stable keys")
+PY
+```
 
 ## 운영 규칙과 재검토
 
@@ -435,11 +537,17 @@ ADR-0001의 재검토 조건은 다음 셋이다. 이 중 하나가 발생할 �
 
 ### 첫 정기 검토와 결과 기록
 
-첫 정기 검토는 **2027-03-31**까지 끝낸다. 이 날짜는 642개 레지스트리 레코드 중 가장 이른 `reviewBy` 만료일이며, 그날 만료되는 71건을 CI가 막히기 전에 재승인하거나 제거하기 위한 것이다. 이후 분기별 도구·프레임워크 검토도 같은 월말 주기를 사용한다.
-
-전역 설정의 재검토일은 이 정기 검토와 별개다. Error Prone·컴파일러 전역 설정의 2027-02-23과 PMD `DoNotUseThreads`의 2027-10-31은 각 설정 파일에서 관리하며, 첫 정기 검토일 2027-03-31이 모든 전역 설정 재검토보다 앞선다는 의미가 아니다.
+첫 정기 검토는 **2027-03-31**까지 끝낸다. 이 날짜는 642개 레지스트리 레코드 중 가장 이른 `reviewBy` 만료일이며, 그날 만료되는 71건을 CI가 막히기 전에 재승인하거나 제거하기 위한 것이다. 이후 도구·프레임워크 생명주기 정기 검토는 **2027-06-30**, **2027-09-30**, **2027-12-31**에 하고, 그 뒤에도 같은 분기 월말 주기를 유지한다.
 
 정기 검토 결과는 GitHub 이슈에 남긴다. 상시 문서의 이력표에는 검토일과 결과 이슈 링크만 추가하고, 사유·승인·후속 조치의 상세를 복사하지 않는다. 정기 검토마다 ADR을 만들지 않는다. 실제 아키텍처 결정을 바꿀 때만 새 ADR을 작성하거나 기존 ADR을 갱신한다.
+
+### 전역 설정 만료 처리
+
+전역 설정의 재검토일은 642개 레지스트리의 `reviewBy` 및 첫 정기 검토와 별개로, 담당자 `ppzxc`가 만료 전에 각 설정 파일에서 직접 처리한다. 첫 정기 검토일 2027-03-31이 모든 전역 설정 재검토보다 앞선다는 의미가 아니다.
+
+- 컴파일러 경고 전역 허용 네 건은 빌드 로직이 `CompilerWarningException`의 `reviewBy` 2027-02-23을 UTC 날짜로 검사한다. 날짜가 지나면 예외가 자동으로 무효가 되어 해당 javac 진단이 다시 `compileJava`를 실패시키므로, 첫 정기 검토보다 빠른 이 만료는 담당자가 그전에 빌드 로직에서 재승인하거나 예외를 제거해 처리한다.
+- Error Prone `Varifier`·`TraditionalJavadocToMarkdown`·`BooleanParameter`(#512)의 2027-02-23도 첫 정기 검토보다 빠르다. 이 날짜는 `checks.cfg` 주석의 재검토일이며 XML `reviewBy`나 컴파일러 예외와 달리 CI가 만료를 강제하지 않으므로, 담당자가 만료 전에 설정 주석과 사유를 직접 재검토해 날짜를 갱신하거나 제외를 해제한다.
+- PMD `DoNotUseThreads` 전역 제외의 2027-10-31은 `pmd-java.xml` 설명의 재검토일이다. 이 날짜도 CI가 강제하지 않으며, 담당자가 만료 전에 규칙 세트 설명과 사유를 직접 재검토한다.
 
 ### 검토 이력
 
