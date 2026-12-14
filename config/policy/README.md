@@ -7,7 +7,7 @@
 - 개별 승인의 **사유·승인자·`reviewBy`의 정본은 같은 디렉터리의 [`policy-exceptions.xml`](policy-exceptions.xml)이다.** 이 문서의 수치나 설명이 XML과 다르면 XML을 기준으로 이 문서를 고친다.
 - 이 문서는 642개 레코드를 다시 나열하지 않는다. 개별 위치·멤버·규칙·승인 내역은 XML과 실제 억제 설정에서 확인한다.
 - 카테고리·소유자·개선 상태를 위한 XML 속성이나 레코드 종류를 새로 만들지 않는다. 이 문서는 XML 레지스트리를 대체하지 않는다.
-- #556은 기준선과 문서 골격을 고정한다. 사유 기반 분류와 카테고리별 재검토 운영 규칙은 #557·#558에서 확장한다.
+- #556은 기준선과 문서 골격을, #557은 642개 전체의 사유 기반 분류와 ADR 제약 연결을 고정한다. 카테고리별 재검토 운영 규칙은 #558에서 확장한다.
 
 ## 기준선
 
@@ -33,6 +33,306 @@
 일반 항목 624개에는 PMD뿐 아니라 Error Prone과 컴파일러 관련 억제도 있으므로, 624개를 PMD 예외로 부르지 않는다. SpotBugs 전용 15개와 PMD XPath 3개를 일반 항목에 더하면 전체 642개가 되며, 전역 제외는 여기에 포함하지 않는다.
 
 642개 레코드 모두 사유·승인자·`reviewBy`를 갖는다. `reviewBy` 범위는 2027-03-31부터 2027-10-31까지이고, 가장 이른 만료일은 2027-03-31이다(71건).
+
+## 사유 기반 분류
+
+이 절은 642개 레코드를 규칙명이 아니라 각 레코드의 `reason`에 따라 여섯 그룹으로 나눈 결과다. 분류 ID는 `policy-exceptions.xml` 루트 자식 순서(1–642)이며, 개별 판단 목록의 ID로 원문 사유를 찾을 수 있다. 전역 제외는 이 642개에 포함하지 않으며 뒤의 전역 제외 절에서만 센다.
+
+### 판정 기준과 방법
+
+- 규칙별로 지배적인 사유를 **기본 그룹**으로 정한 뒤, 사유가 다른 레코드만 **재분류**했다. 기본 그룹에 남은 레코드도 규칙명으로 일괄 처리한 것이 아니라 사유를 확인한 결과다.
+- 642개 모두 정확히 한 그룹에 속한다. 기본 그룹 유지 469건과 재분류 173건의 합은 642건이다.
+- `언어·런타임 기준선`은 사유에 Java 8을 명시한 12건으로 엄격히 제한한다. Java 8과 무관한 JDK 런타임 API 형태는 이 그룹으로 넓히지 않고 도구·프레임워크 생명주기로 분류한다.
+- 개별 판단 필요는 미분류가 아니라 여섯 그룹 중 하나다. 외부 계약·도구·기준선·아키텍처·저장소 정책으로 환원되지 않는 국소 판단을 억지로 다른 그룹에 넣지 않는다.
+
+| 그룹 | 판정 기준 |
+| --- | --- |
+| API·프로토콜 계약 | 공개 API 이름·시그니처·상속 구조, 콜백의 checked exception 계약, 직렬화 호환성, 규격·프로토콜 식별자, 호출자에게 보이는 실패·취소 의미를 보존하는 사유. |
+| 도구·프레임워크 생명주기 | JUnit·JMH·jqwik·ArchUnit·AssertJ·Netty 등 프레임워크 생명주기·API, JDK 런타임 API(SSLEngine/JSSE, Process, ManagementFactory, 리플렉션, ProtectionDomain, ServerSocketChannel, Runnable 계약 등 25건), PMD·SpotBugs의 오탐·분석 한계, 커스텀 PMD 규칙의 AST·프레임워크 제약. |
+| 언어·런타임 기준선 | 사유에 Java 8이 명시된 12건만 포함한다: 익명 클래스 diamond 3, ExecutorService·이벤트 루프의 try-with-resources 제약 4와 `ExecutorService.close` 부재 1, 선언형 try-with-resources 변수 2, Java 8 비호환 자원 별칭 2. |
+| 아키텍처·자원 소유권 | `internal` 패키지·모듈 경계, core·전송 경계, 소유권 이전, 스레드 confinement·직렬화, identity 비교, 안전한 공개, 자원 정리·실패 격리. |
+| 프로젝트 정책 충돌 | 저장소 고유 정책과 분석 규칙의 충돌: 일반 주석 금지(STYLE-011), Guava 등 의존성 추가 억제, PMD 메서드 수·빈 생성자 규칙과 API·구현 구조의 충돌. |
+| 개별 판단 필요 | 위 다섯 그룹의 외부 제약으로 환원되지 않는 국소 설계·테스트 구조·가독성·성능 판단. 목록으로 남겨 개별 검토한다. |
+
+### 그룹 총계
+
+| 그룹 | 건수 |
+| --- | ---: |
+| API·프로토콜 계약 (API/protocol contract) | 76 |
+| 도구·프레임워크 생명주기 (tool/framework lifecycle) | 128 |
+| 언어·런타임 기준선 (language/runtime baseline) | 12 |
+| 아키텍처·자원 소유권 (architecture/resource ownership) | 332 |
+| 프로젝트 정책 충돌 (project-policy conflict) | 15 |
+| 개별 판단 필요 (individual judgment) | 79 |
+| **합계** | **642** |
+
+검산: `76 + 128 + 12 + 332 + 15 + 79 = 642`. 레코드 종류별 합과도 다음과 같이 일치한다.
+
+| 레코드 종류 | api | tool | language | arch | policy | judgment | 합계 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `<entry>` | 67 | 123 | 12 | 328 | 15 | 79 | 624 |
+| `<spotbugs>` | 9 | 2 | 0 | 4 | 0 | 0 | 15 |
+| `<pmdXPath>` | 0 | 3 | 0 | 0 | 0 | 0 | 3 |
+| **합계** | **76** | **128** | **12** | **332** | **15** | **79** | **642** |
+
+### 규칙별 소계와 기본 그룹
+
+`기본`은 규칙의 지배적 사유로 정한 그룹, `재분류`는 기본 그룹과 최종 그룹이 다른 레코드 수다. 각 행의 여섯 그룹 합은 총계와 같고, 모든 행의 총계 합은 642다.
+
+| 규칙 | 총계 | 기본 | api | tool | language | arch | policy | judgment | 재분류 |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `PMD.LoosePackageCoupling` | 113 | arch | 0 | 0 | 0 | 113 | 0 | 0 | 0 |
+| `PMD.AvoidCatchingGenericException` | 80 | arch | 7 | 2 | 0 | 69 | 0 | 2 | 11 |
+| `PMD.CloseResource` | 79 | arch | 0 | 54 | 5 | 20 | 0 | 0 | 59 |
+| `PMD.LawOfDemeter` | 68 | judgment | 3 | 33 | 0 | 0 | 0 | 32 | 36 |
+| `PMD.UncommentedEmptyMethodBody` | 38 | arch | 0 | 4 | 0 | 17 | 10 | 7 | 21 |
+| `PMD.ShortMethodName` | 26 | api | 14 | 0 | 0 | 0 | 0 | 12 | 12 |
+| `EmptyCatch` | 22 | arch | 2 | 0 | 0 | 20 | 0 | 0 | 2 |
+| `PMD.UseConcurrentHashMap` | 22 | arch | 0 | 0 | 0 | 22 | 0 | 0 | 0 |
+| `PMD.LongVariable` | 15 | api | 11 | 0 | 0 | 0 | 0 | 4 | 4 |
+| `PMD.ArrayIsStoredDirectly` | 14 | arch | 0 | 0 | 0 | 13 | 0 | 1 | 1 |
+| `PMD.AvoidInstantiatingObjectsInLoops` | 13 | arch | 0 | 0 | 0 | 6 | 0 | 7 | 7 |
+| `PMD.PublicMemberInNonPublicType` | 13 | api | 7 | 0 | 0 | 4 | 2 | 0 | 6 |
+| `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` | 12 | api | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `FutureReturnValueIgnored` | 11 | arch | 1 | 0 | 0 | 10 | 0 | 0 | 1 |
+| `UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR` | 11 | tool | 0 | 11 | 0 | 0 | 0 | 0 | 0 |
+| `EI_EXPOSE_REP` | 8 | api | 4 | 0 | 0 | 4 | 0 | 0 | 4 |
+| `PMD.CompareObjectsWithEquals` | 8 | arch | 0 | 0 | 0 | 8 | 0 | 0 | 0 |
+| `PMD.TestClassWithoutTestCases` | 8 | tool | 0 | 8 | 0 | 0 | 0 | 0 | 0 |
+| `PMD.OnlyOneReturn` | 7 | arch | 0 | 2 | 0 | 4 | 0 | 1 | 3 |
+| `PMD.UseTryWithResources` | 7 | arch | 0 | 0 | 2 | 5 | 0 | 0 | 2 |
+| `PMD.SignatureDeclareThrowsException` | 6 | api | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `PMD.TooManyMethods` | 6 | judgment | 2 | 0 | 0 | 0 | 0 | 4 | 2 |
+| `THROWS_METHOD_THROWS_RUNTIMEEXCEPTION` | 5 | arch | 2 | 0 | 0 | 3 | 0 | 0 | 2 |
+| `try` | 5 | tool | 0 | 5 | 0 | 0 | 0 | 0 | 0 |
+| `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` | 4 | arch | 0 | 0 | 0 | 4 | 0 | 0 | 0 |
+| `PMD.LooseCoupling` | 3 | tool | 0 | 3 | 0 | 0 | 0 | 0 | 0 |
+| `PMD.UseDiamondOperator` | 3 | language | 0 | 0 | 3 | 0 | 0 | 0 | 0 |
+| `CT_CONSTRUCTOR_THROW` | 2 | arch | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
+| `DMI_RANDOM_USED_ONLY_ONCE` | 2 | judgment | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| `EI_EXPOSE_REP2` | 2 | arch | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
+| `ImmutableMemberCollection` | 2 | policy | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| `PMD.ExcessiveImports` | 2 | judgment | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| `PMD.ShortVariable` | 2 | api | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `SF_SWITCH_FALLTHROUGH` | 2 | tool | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
+| `TryWithResourcesVariable` | 2 | language | 0 | 0 | 2 | 0 | 0 | 0 | 0 |
+| `ForEachIterable` | 1 | tool | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| `NullAway.Init` | 1 | arch | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `PMD.AtLeastOneConstructor` | 1 | policy | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
+| `PMD.AvoidStringBufferField` | 1 | arch | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `PMD.AvoidUsingVolatile` | 1 | arch | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `PMD.CognitiveComplexity` | 1 | judgment | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| `PMD.CyclomaticComplexity` | 1 | judgment | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| `PMD.DataClass` | 1 | api | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `PMD.GodClass` | 1 | judgment | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| `PMD.MissingStaticMethodInNonInstantiatableClass` | 1 | judgment | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| `PMD.NullAssignment` | 1 | arch | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `PMD.PreserveStackTrace` | 1 | api | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `PMD.UseVarargs` | 1 | judgment | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| `ReferenceEquality` | 1 | arch | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `SystemOut` | 1 | arch | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `category/java/bestpractices.xml/LooseCoupling` | 1 | tool | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| `category/java/codestyle.xml/AtLeastOneConstructor` | 1 | tool | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| `category/java/design.xml/LawOfDemeter` | 1 | tool | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| `serial` | 1 | api | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **합계** | **642** | | **76** | **128** | **12** | **332** | **15** | **79** | **173** |
+
+### 재분류 상세
+
+아래는 기본 그룹과 다른 173건의 규칙별 건수와 사유 패턴이다. 규칙별 기본 그룹과 재분류 수는 위 소계표와 같으며, 레코드별 ID·위치·사유는 이 문서에 복사하지 않고 정본 XML에서 확인한다.
+
+| 규칙 | 기본 | 재분류 | 사유 패턴 |
+| --- | --- | ---: | --- |
+| `PMD.AvoidCatchingGenericException` | arch | 11 | api 7(공개 리스너·콜백·실패 의미 보존); tool 2(`Runnable`의 JDK 계약); judgment 2(테스트 결과 변환) |
+| `PMD.CloseResource` | arch | 59 | tool 54(JUnit fixture 정리와 PMD cleanup 추적 한계); language 5(Java 8 명시) |
+| `PMD.LawOfDemeter` | judgment | 36 | api 3(공개 접근자·API 동작 검증); tool 33(JDK·Netty·JUnit·AssertJ·JSSE API 직접 사용) |
+| `PMD.UncommentedEmptyMethodBody` | arch | 21 | tool 4(JSSE 위임과 Netty `ChannelInitializer` 생명주기); policy 10(주석 금지 정책); judgment 7(국소 no-op 구현) |
+| `PMD.ShortMethodName` | api | 12 | judgment 12(내부 `of`·`id` 명명 관행) |
+| `EmptyCatch` | arch | 2 | api 2(`ResultCompletion` 리스너 의미 보존) |
+| `PMD.LongVariable` | api | 4 | judgment 4(내부 진단명·명확성) |
+| `PMD.ArrayIsStoredDirectly` | arch | 1 | judgment 1(테스트 전용 private varargs 배열) |
+| `PMD.AvoidInstantiatingObjectsInLoops` | arch | 7 | judgment 7(국소 테스트·시나리오 설계) |
+| `PMD.PublicMemberInNonPublicType` | api | 6 | arch 4(내부 테스트 fixture 제어 API); policy 2(PMD 메서드 수 제한과의 충돌) |
+| `FutureReturnValueIgnored` | arch | 1 | api 1(`ResultCompletion` 취소 의미 보존) |
+| `EI_EXPOSE_REP` | api | 4 | arch 4(테스트 fixture의 가변 엔드포인트 노출) |
+| `PMD.OnlyOneReturn` | arch | 3 | tool 2(JDK 코드 소스·패키지 메타데이터 API); judgment 1(테스트 accept 결과 표현) |
+| `PMD.UseTryWithResources` | arch | 2 | language 2(Java 8 비호환 자원 별칭) |
+| `PMD.TooManyMethods` | judgment | 2 | api 2(공개 API 표면 유지) |
+| `THROWS_METHOD_THROWS_RUNTIMEEXCEPTION` | arch | 2 | api 2(호출자에게 보이는 resolver 실패 동일성) |
+
+### 중점 검토
+
+#### `CloseResource` 79건
+
+규칙 전체를 Java 8 탓으로 돌리지 않았다. 사유에 Java 8이 명시된 5건만 언어·런타임 기준선이다.
+
+| 최종 그룹 | 건수 | 사유 |
+| --- | ---: | --- |
+| language | 5 | 118, 120, 122, 124, 483. Java 8의 `ExecutorService`·이벤트 루프 try-with-resources 제약과 `ExecutorService.close` 부재. |
+| tool | 54 | 51건은 테스트 fixture가 try-with-resources 또는 테스트 메서드 종료 후 닫히는 JUnit 생명주기, 2건은 PMD가 cleanup list·`@AfterEach`를 추적하지 못하는 한계, 1건은 `@AfterEach`가 닫는 TLS passage로의 이전. |
+| arch | 20 | 소켓·통로·이벤트 루프의 소유권 이전, 대여, 레지스트리 관리, 정리 순서, 실패 시 close. |
+| **합계** | **79** | |
+
+#### `LoosePackageCoupling` 113건
+
+113건 모두 `internal` 패키지·모듈 경계를 사유로 하는 아키텍처·자원 소유권이다. `core`만의 문제가 아니며, 실제 위치는 다음과 같다.
+
+| 모듈 | 건수 | 주요 사유 |
+| --- | ---: | --- |
+| `strand-netty` | 46 | `netty.internal`의 채널·budget·progress·serial executor·TLS·WebSocket 타입 접근. |
+| `strand-nio` | 46 | NIO facade와 전송 구현이 자신의 `nio.internal` passage·budget·progress 타입에 접근. |
+| `strand-test-integration` | 15 | 테스트가 `nio.internal`의 `ControlledPassage`·`NioTestSupport`·TLS 지원을 의도적으로 사용. |
+| `strand-core` | 3 | `CoreArchitectureTest`와 위반 표본이 NIO·Netty `internal` 참조를 검사. 제품 `core` 구현의 예외가 아니다. |
+| `strand-test-conformance` | 2 | 적합성 하네스가 NIO·Netty 내부 wire 타입을 의도적으로 구동. |
+| `strand-support-examples` | 1 | 교차 전송 TLS 테스트가 NIO testFixtures를 사용. |
+| **합계** | **113** | |
+
+#### 콜백 checked exception 18건
+
+`THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` 12건(일반 6 + SpotBugs 6)과 `PMD.SignatureDeclareThrowsException` 6건은 모두 API·프로토콜 계약이다. NIO·Netty의 `ConnectionHandlerFactory.create`, `CredentialVerifier.verify`, `RequestHandler.handle`는 실제로 `throws Exception`을 선언한다. 엔진은 이 checked application·provider failure를 preparation·authentication·request 실패 경로로 보고하므로, 시그니처를 좁히면 지원하는 콜백 구현이 깨진다.
+
+#### JUnit·JMH·jqwik·Netty 생명주기
+
+- `UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR` 11건: JMH `@Setup` 7건, JUnit이 생성한 테스트 인스턴스의 fixture 할당 4건. 모두 도구·프레임워크 생명주기다.
+- `PMD.TestClassWithoutTestCases` 8건: `@TransportTest`가 JUnit `@ParameterizedTest` 합성 애너테이션이라는 7건과 jqwik `@Property` 1건. PMD가 테스트 엔진·합성 애너테이션을 인식하지 못하는 도구 한계다.
+- `CloseResource`의 fixture 정리 54건과 `UncommentedEmptyMethodBody`의 Netty `ChannelInitializer` 3건(640, 641, 642)도 같은 그룹이다.
+- `LawOfDemeter`의 JUnit·AssertJ·Netty·JDK·JSSE 직접 호출 33건도 프레임워크·런타임 API 제약으로 같은 그룹이다.
+
+### 개별 판단 필요 79건
+
+규칙명만으로 분류하기 어렵고 사유를 읽어도 외부 계약·도구·기준선·아키텍처·저장소 정책으로 환원되지 않는 항목이다. 아래 79건은 개별 판단 필요로 집계하며, ID와 위치·멤버만 나열한다. 사유 원문은 정본 XML에서 ID로 확인하며 이 문서에 복사하지 않는다.
+
+| ID | 규칙 | 위치·멤버 |
+| ---: | --- | --- |
+| 25 | `PMD.TooManyMethods` | `strand-support-benchmark/src/jmh/java/io/github/ppzxc/strand/core/internal/BenchSupport.java — BenchSupport` |
+| 35 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/ConformanceReport.java — ConformanceReport` |
+| 36 | `PMD.ArrayIsStoredDirectly` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/ConformanceReport.java — ConformanceReport.PathOutcomes#<init>(String,VectorOutcome[])` |
+| 38 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/FrameDescribe.java — FrameDescribe#describeFrame(DecodedFrame,boolean)` |
+| 39 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/FrameQuery.java — FrameQuery#encode(JsonObject)` |
+| 40 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/FrameQuery.java — FrameQuery#expected(JsonObject)` |
+| 41 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/FrameQuery.java — FrameQuery#isSupported(JsonObject)` |
+| 42 | `PMD.ShortMethodName` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/FrameQuery.java — FrameQuery#of(JsonObject)` |
+| 47 | `PMD.AvoidCatchingGenericException` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/NioVectorRunner.java — NioVectorRunner#evaluate(ConformanceVector,String)` |
+| 49 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/RawVectors.java — RawVectors` |
+| 50 | `PMD.ShortMethodName` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/RequirementIndex.java — RequirementIndex.Keyword#of(String)` |
+| 52 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/RequirementRecords.java — RequirementRecords` |
+| 53 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/RequirementScan.java — RequirementScan` |
+| 54 | `PMD.ShortMethodName` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/StepKind.java — StepKind#of(JsonObject)` |
+| 55 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/StepSpec.java — StepSpec#inbound(StepKind.Inbound)` |
+| 56 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/StepSpec.java — StepSpec#unsupportedParts(Function<JsonObject,List<String>>)` |
+| 59 | `PMD.LawOfDemeter` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/VectorRunner.java — VectorRunner` |
+| 60 | `PMD.AvoidCatchingGenericException` | `strand-test-conformance/src/test/java/io/github/ppzxc/strand/test/conformance/VectorRunner.java — VectorRunner#evaluate(ConformanceVector,String,Medium)` |
+| 65 | `PMD.ShortMethodName` | `strand-core/src/main/java/io/github/ppzxc/strand/core/internal/CollectionSpace.java — CollectionSpace#of(int,int)` |
+| 68 | `PMD.LongVariable` | `strand-core/src/main/java/io/github/ppzxc/strand/core/internal/EndpointConfig.java — EndpointConfig#DEFAULT_FRAME_SIZE` |
+| 69 | `PMD.ShortMethodName` | `strand-core/src/main/java/io/github/ppzxc/strand/core/internal/EndpointOutput.java — EndpointOutput#id()` |
+| 75 | `PMD.LongVariable` | `strand-core/src/main/java/io/github/ppzxc/strand/core/internal/HelloParams.java — HelloParams#MAX_FRAME_SIZE_UPPER_LIMIT` |
+| 82 | `PMD.ShortMethodName` | `strand-core/src/main/java/io/github/ppzxc/strand/core/internal/OutboundMessage.java — OutboundMessage#of(byte[])` |
+| 90 | `PMD.LongVariable` | `strand-core/src/main/java/io/github/ppzxc/strand/core/internal/OwnRequestLedger.java — OwnRequestLedger.RequestState#NUMBERED_UNWRITTEN` |
+| 91 | `PMD.LongVariable` | `strand-core/src/main/java/io/github/ppzxc/strand/core/internal/OwnRequestLedger.java — OwnRequestLedger.RequestState#QUEUED_WITHOUT_NUMBER` |
+| 95 | `PMD.ShortMethodName` | `strand-core/src/main/java/io/github/ppzxc/strand/core/internal/WriteQueueLimit.java — WriteQueueLimit#of(long,long,long,long)` |
+| 100 | `DMI_RANDOM_USED_ONLY_ONCE` | `strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointOutboxOrderTest.java — EndpointOutboxOrderTest.Scenario#<init>(long)` |
+| 101 | `PMD.AvoidInstantiatingObjectsInLoops` | `strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointOutboxOrderTest.java — EndpointOutboxOrderTest.Scenario#run()` |
+| 102 | `PMD.LawOfDemeter` | `strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitPart0.java — EndpointStreamSplitPart0` |
+| 104 | `PMD.LawOfDemeter` | `strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitTest.java — EndpointStreamSplitTest` |
+| 105 | `DMI_RANDOM_USED_ONLY_ONCE` | `strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointTicketOrderTest.java — EndpointTicketOrderTest.Scenario#<init>(long)` |
+| 106 | `PMD.LawOfDemeter` | `strand-core/src/test/java/io/github/ppzxc/strand/core/internal/FramePropertiesPart2.java — FramePropertiesPart2` |
+| 108 | `PMD.LawOfDemeter` | `strand-core/src/test/java/io/github/ppzxc/strand/core/internal/OwnRequestLedgerPart0.java — OwnRequestLedgerPart0` |
+| 109 | `PMD.LawOfDemeter` | `strand-core/src/test/java/io/github/ppzxc/strand/core/internal/OwnRequestLedgerPart1.java — OwnRequestLedgerPart1` |
+| 110 | `PMD.LawOfDemeter` | `strand-core/src/test/java/io/github/ppzxc/strand/core/internal/OwnRequestLedgerPart2.java — OwnRequestLedgerPart2` |
+| 117 | `PMD.ExcessiveImports` | `strand-support-examples/src/main/java/io/github/ppzxc/strand/support/examples/NettyAppExample.java — NettyAppExample` |
+| 119 | `PMD.CognitiveComplexity` | `strand-support-examples/src/main/java/io/github/ppzxc/strand/support/examples/NettyAppExample.java — NettyAppExample#run(NettySecurity,NettySecurity,Transport)` |
+| 121 | `PMD.ExcessiveImports` | `strand-support-examples/src/main/java/io/github/ppzxc/strand/support/examples/NioAppExample.java — NioAppExample` |
+| 126 | `PMD.AvoidInstantiatingObjectsInLoops` | `strand-support-examples/src/test/java/io/github/ppzxc/strand/support/examples/ExamplesUseTheTransportModuleTest.java — ExamplesUseTheTransportModuleTest#noExampleCallsTheEndpointDirectly()` |
+| 127 | `PMD.AvoidInstantiatingObjectsInLoops` | `strand-support-examples/src/test/java/io/github/ppzxc/strand/support/examples/ExamplesUseTheTransportModuleTest.java — ExamplesUseTheTransportModuleTest#noExampleImportsAnInternalPackage()` |
+| 128 | `PMD.AvoidInstantiatingObjectsInLoops` | `strand-support-examples/src/test/java/io/github/ppzxc/strand/support/examples/ExamplesUseTheTransportModuleTest.java — ExamplesUseTheTransportModuleTest#noExampleReferencesTheEndpointTypeItself()` |
+| 147 | `PMD.MissingStaticMethodInNonInstantiatableClass` | `strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/AppTypes.java — AppTypes` |
+| 152 | `PMD.LawOfDemeter` | `strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/NettyRig.java — NettyRig#client(ClientSetup)` |
+| 153 | `PMD.LawOfDemeter` | `strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/NettyRig.java — NettyRig#server(ServerSetup)` |
+| 156 | `PMD.LawOfDemeter` | `strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/NioRig.java — NioRig#client(ClientSetup)` |
+| 157 | `PMD.LawOfDemeter` | `strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/NioRig.java — NioRig#server(ServerSetup)` |
+| 166 | `PMD.TooManyMethods` | `strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TcpFixture.java — TcpFixture` |
+| 168 | `PMD.TooManyMethods` | `strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsFixture.java — TlsFixture` |
+| 172 | `PMD.LawOfDemeter` | `strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsProbe.java — TlsProbe.CloseResult#<init>(Result,boolean[])` |
+| 185 | `PMD.CyclomaticComplexity` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/LoadCli.java — LoadCli#dispatch(List<String>,PrintStream,PrintStream)` |
+| 189 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/LoadPacer.java — LoadPacer#runOpen(List<LoadClientSide.LoadConnection>)` |
+| 190 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/LoadProcessRunner.java — LoadProcessRunner#awaitLoadGen(Process,ChildProcess.Lines,StderrCapture,Process,ChildProcess.Lines,StderrCapture)` |
+| 191 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/LoadProcessRunner.java — LoadProcessRunner#recordLoadGenLine(String,Process,ChildProcess.Lines,StderrCapture,LoadGenProgress)` |
+| 192 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/LoadProcessRunner.java — LoadProcessRunner#sampleSoakIfDue(Process,ChildProcess.Lines,StderrCapture,LoadGenProgress)` |
+| 194 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/LoadRunReport.java — LoadRunReport#buildResult(RunConfig,List<JsonObject>,Double,double)` |
+| 196 | `PMD.AvoidInstantiatingObjectsInLoops` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/LoadRunReport.java — LoadRunReport#seriesJson(List<JsonObject>)` |
+| 197 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/LoadSoakCommand.java — LoadSoakCommand#plan(RunConfig,PrintStream)` |
+| 202 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/Orchestrator.java — Orchestrator#executeSoak()` |
+| 204 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/ServerRole.java — ServerRole#respondAfterDelay(RunConfig,Runnable)` |
+| 207 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/StallProbe.java — StallProbe#detectStall(Process,Process,ChildProcess.Lines,StderrCapture,long)` |
+| 208 | `PMD.LawOfDemeter` | `strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/StallProbe.java — StallProbe#stallJson(StallMeasurement)` |
+| 209 | `PMD.GodClass` | `strand-support-load/src/test/java/io/github/ppzxc/strand/support/load/LoadCliTest.java — LoadCliTest` |
+| 210 | `PMD.TooManyMethods` | `strand-support-load/src/test/java/io/github/ppzxc/strand/support/load/LoadCliTest.java — LoadCliTest` |
+| 311 | `PMD.ShortMethodName` | `strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/TlsSizes.java — TlsSizes#of(SSLContext)` |
+| 318 | `PMD.ShortMethodName` | `strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/WebSocketStatus.java — WebSocketStatus#of(CloseReason)` |
+| 442 | `PMD.ShortMethodName` | `strand-nio/src/main/java/io/github/ppzxc/strand/nio/internal/TcpPassage.java — TcpPassage#of(SocketChannel)` |
+| 444 | `PMD.ShortMethodName` | `strand-nio/src/main/java/io/github/ppzxc/strand/nio/internal/TcpPassage.java — TcpPassage#of(SocketChannel,int)` |
+| 447 | `PMD.ShortMethodName` | `strand-nio/src/main/java/io/github/ppzxc/strand/nio/internal/TlsSizes.java — TlsSizes#of(SSLContext)` |
+| 450 | `PMD.AvoidInstantiatingObjectsInLoops` | `strand-nio/src/test/java/io/github/ppzxc/strand/nio/CloseAbortRace.java — CloseAbortRace#run(List<NioStrandConnection>)` |
+| 458 | `PMD.UseVarargs` | `strand-nio/src/test/java/io/github/ppzxc/strand/nio/ConnectionEngineFailureTest.java — ConnectionEngineFailureTest#connectionWith(ConnectionParams.PassageOpener,Observed,OwnerBudgets[])` |
+| 479 | `PMD.OnlyOneReturn` | `strand-nio/src/test/java/io/github/ppzxc/strand/nio/NioConnectAttemptFixture.java — NioConnectAttemptFixture#socketWasAccepted(ServerSocket)` |
+| 486 | `PMD.AvoidInstantiatingObjectsInLoops` | `strand-nio/src/test/java/io/github/ppzxc/strand/nio/NioUnreleasedHandlerTest.java — NioUnreleasedHandlerTest#concurrentClaimsTransferTheOwnershipToExactlyOneCaller()` |
+| 602 | `PMD.UncommentedEmptyMethodBody` | `strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyStrandClient.java — NettyStrandClient.Builder#collectMissing(List<String>)` |
+| 606 | `PMD.UncommentedEmptyMethodBody` | `strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettySaturationTest.java — NettySaturationTest.CapturingHandler#flush()` |
+| 607 | `PMD.UncommentedEmptyMethodBody` | `strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyServerRig.java — NettyServerRig.IgnoredPreparationObserver#ready(NettyStrandConnection)` |
+| 608 | `PMD.UncommentedEmptyMethodBody` | `strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyServerRig.java — NettyServerRig.IgnoredPreparationObserver#failed(PreparationFailure)` |
+| 609 | `PMD.UncommentedEmptyMethodBody` | `strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandUsageTest.java — NettyStrandUsageTest.CapturingHandler#flush()` |
+| 610 | `PMD.UncommentedEmptyMethodBody` | `strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandUsageTest.java — NettyStrandUsageTest.CapturingHandler#close()` |
+| 616 | `PMD.UncommentedEmptyMethodBody` | `strand-nio/src/main/java/io/github/ppzxc/strand/nio/NioStrandClient.java — NioStrandClient.Builder#collectMissing(List<String>)` |
+
+### 애매한 경계와 채택한 판정
+
+다음은 두 그룹에 걸칠 수 있는 경계다. 총계는 아래 채택 판정으로 확정한 값이며, 대안을 채택하지 않았다는 뜻이다. 관련 변경이 생기면 해당 항목을 개별 재검토한다.
+
+1. **JDK 런타임 API 25건과 인터럽트 1건**: `LawOfDemeter`의 JDK·JSSE 직접 호출 20건, `OnlyOneReturn`의 JDK 메타데이터 2건(61, 64), `UncommentedEmptyMethodBody`의 JSSE 위임 1건(611), `AvoidCatchingGenericException`의 `Runnable` 계약 2건(325, 341)은 Java 8과 무관하므로 언어·런타임 기준선으로 넓히지 않고 도구·프레임워크 생명주기에 둔다. `OnlyOneReturn` 48의 인터럽트 상태 복원은 스레드 상태 소유권으로 보아 아키텍처·자원 소유권에 둔다.
+2. **`LawOfDemeter` 테스트 전용·무경계 32건**: `no product boundary is crossed`류를 PMD 오탐으로 보지 않고 국소 테스트 설계로 보아 개별 판단 필요에 둔다.
+3. **`CloseResource` 509**: loopback 채널이 TLS passage로 이전되고 `@AfterEach`가 닫는 fixture 정리로 보아 도구·프레임워크 생명주기에 둔다. 소유권 이전만 강조하면 아키텍처·자원 소유권으로 읽을 수 있다.
+4. **내부 명명 16건**: `ShortMethodName`의 내부 `of`·`id` 12건과 `LongVariable`의 내부 진단명 4건은 공개 계약이 아닌 명명 관행으로 보아 개별 판단 필요에 둔다.
+5. **`PublicMemberInNonPublicType` 테스트 fixture 4건(514, 517, 518, 522)**: 테스트 전용 설계가 아니라 내부 패키지의 테스트 제어 API로 보아 아키텍처·자원 소유권에 둔다.
+6. **`AvoidInstantiatingObjectsInLoops` 126–128**: 소스 파일을 독립적으로 디코딩·검사하는 테스트 구현 필요로 보아 개별 판단 필요에 둔다. 사유가 저장소 테스트 독립성 정책을 명시하지 않으므로 프로젝트 정책 충돌로 세지 않는다.
+7. **`ForEachIterable` 162**: `avoids PMD.CloseResource on EventExecutor owners`를 PMD 오탐 회피로 보아 도구·프레임워크 생명주기에 둔다. 분석 규칙 간 충돌로 볼 여지는 남긴다.
+8. **`SystemOut` 187과 `LoadCli`의 `AvoidCatchingGenericException` 186**: 프로세스 표준 스트림과 CLI 경계를 아키텍처·자원 소유권에 둔다. CLI 국소 설계로 보면 개별 판단 필요로 읽을 수 있다.
+9. **재현성 관련 3건**: `DMI_RANDOM_USED_ONLY_ONCE` 100·105와 golden trace의 `AvoidInstantiatingObjectsInLoops` 101은 사유가 재현성 정책(VER-014/DET-002)을 명시하지 않으므로 개별 판단 필요에 둔다.
+10. **`TooManyMethods` 166·168**: 테스트 fixture의 seam 유지라는 국소 테스트 설계로 보아 개별 판단 필요에 둔다.
+
+## ADR 제약과 분류의 경계
+
+이 분류는 기존 아키텍처 결정을 바꾸지 않는다. 아래 ADR이 정한 제약은 그대로이며, 분류는 관련 예외를 해당 결정과 연결할 뿐이다.
+
+### ADR-0001: Java 8 기준선
+
+[ADR-0001](../../docs/adr/0001-java-8-baseline.md)은 `examples`를 뺀 전 모듈의 `--release 8`과 대외 Java 8 이상 지원을 유지한다. 언어·런타임 기준선 12건은 모두 사유에 Java 8을 명시한 항목이며 이 결정에 직접 연결된다: `CloseResource` 5, `UseDiamondOperator` 3, `TryWithResourcesVariable` 2, `UseTryWithResources` 2다.
+
+ADR-0001의 재검토 조건은 다음 셋이다. 이 중 하나가 발생할 때 기준선을 다시 결정한다.
+
+1. 고정한 컴파일 JDK의 후속 LTS에서 `--release 8`이 제거된다.
+2. JUnit 5.x 유지보수가 끝난다.
+3. 2030-12 벤더 지원 종료에 이른다.
+
+이 문서는 Java 11 이상 상향을 제안하거나 승인하지 않는다.
+
+### ADR-0003: `core` 구현은 `internal` 패키지
+
+[ADR-0003](../../docs/adr/0003-core-구현은-internal-패키지에-둔다.md)은 `strand-core` 상태 기계 구현을 `io.github.ppzxc.strand.core.internal`에 두고, 그 클래스를 공개 API가 아닌 것으로 규정한다. 적합성 러너 접근을 위해 `public`이어도 호환성 약속 대상이 아니며, japicmp는 `*.internal`·`*.internal.*`을 제외한다. `module-info.java` 없이 패키지 이름으로만 구분한다.
+
+`LoosePackageCoupling` 113건은 이 `internal` 경계와 연결된다. 다만 `core` 제품 코드만의 문제가 아니라 NIO·Netty의 내부 패키지와 전송 모듈 경계, 테스트·적합성 하네스의 의도적 내부 접근이 대부분이다. 내부 클래스를 공개로 승격하거나 `module-info`를 도입할 때 ADR-0003을 갱신하며, 이 문서는 그 승격이나 도입을 결정하지 않는다.
+
+### ADR-0006: `core`는 사용 환경을 모른다
+
+[ADR-0006](../../docs/adr/0006-core는-사용-환경을-모른다.md)은 `core`를 바이트 상태 기계로 제한하고 입력을 스트림 입력과 단위 입력으로만 둔다. TCP·WebSocket이라는 사용 환경 지식과 WebSocket Close·텍스트 구분·조각 모으기는 전송 모듈의 책임이다.
+
+아키텍처·자원 소유권의 core·전송 경계 항목은 이 결정을 전제로 한다. 경고를 없애려고 사용 환경 지식을 `core`로 옮기거나 전송 모듈 경계를 바꾸지 않는다. 새 통로를 붙이거나 core·전송 경계를 실제로 바꾸는 설계 변경이 있을 때 관련 ADR을 갱신한다.
+
+### 이 문서가 결정하지 않는 것
+
+- Java 11 이상 상향 또는 그 실행 계획
+- API v2, `Result<T, E>` 도입, 내부 API 공개, `module-info.java` 도입
+- `core`에 사용 환경 지식 추가 또는 전송 모듈 경계 변경
+- PMD·SpotBugs·Error Prone 규칙 추가·제거, 전역 제외 변경, 정책 레지스트리 스키마·분석 규칙 변경
 
 ## 전역 제외
 
@@ -114,4 +414,5 @@
 - [#555](https://github.com/ppzxc/strand/pull/555): #543의 실행 결과를 병합한 PR. 일반 `<entry>`는 733개에서 624개로 순감 109개였다(제거 156건, 복원·조정 47건). 이 수치는 #543의 결과이며, 이 문서의 전체 642개와 구분한다.
 - [#544](https://github.com/ppzxc/strand/issues/544): 실행 항목이 아닌 구조적 제약과 상시 정책을 다루는 상위 스펙.
 - [#556](https://github.com/ppzxc/strand/issues/556): 이 기준선과 정책 문서 골격을 만든 티켓.
-- [#557](https://github.com/ppzxc/strand/issues/557), [#558](https://github.com/ppzxc/strand/issues/558): 사유 기반 분류와 재검토 운영 규칙을 추가하는 후속 티켓.
+- [#557](https://github.com/ppzxc/strand/issues/557): 642개 전체의 사유 기반 분류와 ADR 제약 연결을 추가한 티켓.
+- [#558](https://github.com/ppzxc/strand/issues/558): 카테고리별 재검토 운영 규칙을 추가하는 후속 티켓.
