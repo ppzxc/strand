@@ -32,6 +32,112 @@ skip() {
   printf 'ok %d - %s # SKIP %s\n' "$checks" "$description" "$reason"
 }
 
+feature_definitions_complete() {
+  local definition
+  local name
+  for definition in "$ROOT/.agents/skills/verify-strand/harness/"*.tests; do
+    [ -f "$definition" ] || return 1
+    name=${definition##*/}
+    name=${name%.tests}
+    [ -f "${definition%.tests}.contract" ] || return 1
+    if [ "$name" != "all" ] && [ ! -f "$ROOT/.agents/skills/verify-strand/features/$name.md" ]; then
+      return 1
+    fi
+  done
+}
+
+live_lock_is_refused() {
+  local lock_dir="$ROOT/build/strand-verification/.drive.lock"
+  local lock_id="test-lock-$$"
+  local lock_evidence="$ROOT/build/strand-verification/$lock_id"
+  local lock_scratch="${TMPDIR:-/tmp}/strand-verification/$lock_id"
+  local output
+  local status
+  rm -rf "$lock_evidence" "$lock_scratch"
+  mkdir "$lock_dir" 2>/dev/null || return 1
+  printf 'other-run\n%s\n' "$$" >"$lock_dir/owner"
+  output=$(STRAND_VERIFY_RUN_ID="$lock_id" "$HELPER" run connect-and-authenticate 2>&1)
+  status=$?
+  if [ "$status" -eq 2 ] \
+    && printf '%s' "$output" | grep -q 'another verification drive is active' \
+    && [ ! -e "$lock_scratch" ]; then
+    rm -rf "$lock_dir" "$lock_evidence" "$lock_scratch"
+    return 0
+  fi
+  rm -rf "$lock_evidence" "$lock_scratch"
+  return 1
+}
+
+stale_lock_is_refused_then_cleaned() {
+  local lock_dir="$ROOT/build/strand-verification/.drive.lock"
+  local stale_id="test-stale-$$"
+  local evidence_dir="$ROOT/build/strand-verification/$stale_id"
+  local scratch_dir="${TMPDIR:-/tmp}/strand-verification/$stale_id"
+  local dead_pid
+  local status
+  rm -rf "$lock_dir" "$evidence_dir" "$scratch_dir"
+  mkdir -p "$lock_dir" "$evidence_dir"
+  sleep 30 &
+  dead_pid=$!
+  kill "$dead_pid" 2>/dev/null
+  wait "$dead_pid" 2>/dev/null
+  printf '%s\n%s\n' "$stale_id" "$dead_pid" >"$lock_dir/owner"
+  (
+    source "$HELPER"
+    RUN_ID="$stale_id"
+    acquire_lock
+  ) >/dev/null 2>&1
+  status=$?
+  if [ "$status" -eq 0 ]; then
+    rm -rf "$lock_dir" "$evidence_dir" "$scratch_dir"
+    return 1
+  fi
+  STRAND_VERIFY_RUN_ID="$stale_id" "$HELPER" cleanup >/dev/null 2>&1
+  status=$?
+  if [ "$status" -eq 0 ] && [ ! -e "$lock_dir" ]; then
+    rm -rf "$lock_dir" "$evidence_dir" "$scratch_dir"
+    return 0
+  fi
+  rm -rf "$lock_dir" "$evidence_dir" "$scratch_dir"
+  return 1
+}
+
+incomplete_lock_is_refused() {
+  local lock_dir="$ROOT/build/strand-verification/.drive.lock"
+  local status
+  rm -rf "$lock_dir"
+  mkdir -p "$lock_dir"
+  (
+    source "$HELPER"
+    RUN_ID="test-incomplete-$$"
+    acquire_lock
+  ) >/dev/null 2>&1
+  status=$?
+  rm -rf "$lock_dir"
+  [ "$status" -ne 0 ]
+}
+
+launch_preserves_existing_evidence() {
+  local launch_id="test-launch-$$"
+  local evidence_dir="$ROOT/build/strand-verification/$launch_id"
+  local scratch_dir="${TMPDIR:-/tmp}/strand-verification/$launch_id"
+  local output
+  local status
+  rm -rf "$evidence_dir" "$scratch_dir"
+  mkdir -p "$evidence_dir"
+  printf 'keep\n' >"$evidence_dir/keep.txt"
+  output=$(STRAND_VERIFY_RUN_ID="$launch_id" "$HELPER" launch 2>&1)
+  status=$?
+  if [ "$status" -eq 2 ] \
+    && printf '%s' "$output" | grep -q 'already has evidence' \
+    && [ -f "$evidence_dir/keep.txt" ]; then
+    rm -rf "$evidence_dir" "$scratch_dir"
+    return 0
+  fi
+  rm -rf "$evidence_dir" "$scratch_dir"
+  return 1
+}
+
 check "helper is executable" test -x "$HELPER"
 
 if [ ! -x "$HELPER" ]; then
@@ -40,6 +146,7 @@ if [ ! -x "$HELPER" ]; then
 fi
 
 check "help prints the public command contract" bash -c '"$1" --help 2>&1 | grep -q "^Usage:"' _ "$HELPER"
+check "feature definitions are complete" feature_definitions_complete
 
 invalid_output=$(STRAND_VERIFY_RUN_ID="test-invalid-$$" "$HELPER" run not-a-feature 2>&1)
 invalid_status=$?
@@ -58,34 +165,15 @@ else
   record "run ids cannot escape the evidence directory" 1
 fi
 
-lock_id="test-lock-$$"
 lock_dir="$ROOT/build/strand-verification/.drive.lock"
-lock_evidence="$ROOT/build/strand-verification/$lock_id"
-lock_scratch="${TMPDIR:-/tmp}/strand-verification/$lock_id"
-rm -rf "$lock_evidence" "$lock_scratch"
-mkdir -p "$ROOT/build/strand-verification"
 if [ -e "$lock_dir" ]; then
-  skip "a live drive lock is refused without scratch leakage" "a drive lock is already present"
-elif mkdir "$lock_dir" 2>/dev/null; then
-  printf 'other-run\n%s\n' "$$" >"$lock_dir/owner"
-  lock_output=$(STRAND_VERIFY_RUN_ID="$lock_id" "$HELPER" run connect-and-authenticate 2>&1)
-  lock_status=$?
-  if [ "$lock_status" -eq 2 ] \
-    && printf '%s' "$lock_output" | grep -q 'another verification drive is active' \
-    && [ ! -e "$lock_scratch" ]; then
-    record "a live drive lock is refused without scratch leakage" 0
-  else
-    record "a live drive lock is refused without scratch leakage" 1
-  fi
-  if [ -f "$lock_dir/owner" ] \
-    && [ "$(sed -n '1p' "$lock_dir/owner")" = "other-run" ] \
-    && [ "$(sed -n '2p' "$lock_dir/owner")" = "$$" ]; then
-    rm -rf "$lock_dir"
-  fi
+  skip "drive lock handling" "a drive lock is already present"
 else
-  skip "a live drive lock is refused without scratch leakage" "could not create a test lock"
+  check "a live drive lock is refused without scratch leakage" live_lock_is_refused
+  check "a stale drive lock is refused, then cleanup removes it" stale_lock_is_refused_then_cleaned
+  check "an incomplete drive lock is refused" incomplete_lock_is_refused
+  check "launch preserves existing evidence" launch_preserves_existing_evidence
 fi
-rm -rf "$lock_evidence" "$lock_scratch"
 
 cleanup_id="test-cleanup-$$"
 evidence_dir="$ROOT/build/strand-verification/$cleanup_id"

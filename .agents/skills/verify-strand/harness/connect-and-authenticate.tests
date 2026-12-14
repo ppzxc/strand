@@ -1,0 +1,8 @@
+:strand-support-examples:test
+--tests
+io.github.ppzxc.strand.support.examples.AppExamplesTest
+:strand-test-integration:test
+--tests
+io.github.ppzxc.strand.test.integration.AuthIntegrationTest
+--tests
+io.github.ppzxc.strand.test.integration.HandshakeIntegrationTest

@@ -2,7 +2,7 @@
 set -uo pipefail
 
 PROGRAM=${0##*/}
-SKILL_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+SKILL_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SKILL_DIR/../../.." && pwd)
 EVIDENCE_ROOT="$REPO_ROOT/build/strand-verification"
 SCRATCH_ROOT="${TMPDIR:-/tmp}/strand-verification"
@@ -10,8 +10,12 @@ LOCK_DIR="$EVIDENCE_ROOT/.drive.lock"
 RUN_ID=${STRAND_VERIFY_RUN_ID:-}
 FEATURE=
 COMMAND=
-
-FEATURES='connect-and-authenticate multiplexed-request-response cancel-and-deadline close-and-release resource-limits all'
+FEATURES=
+for definition in "$SKILL_DIR"/harness/*.tests; do
+    [ -f "$definition" ] || continue
+    name=${definition##*/}
+    FEATURES="${FEATURES:+$FEATURES }${name%.tests}"
+done
 
 usage() {
     cat <<EOF
@@ -90,13 +94,10 @@ ensure_run_dirs() {
     mkdir -p "$EVIDENCE_DIR" "$SCRATCH_DIR" || fail 'cannot create run directories'
 }
 
-reset_run_dirs() {
-    rm -rf "$EVIDENCE_DIR" "$SCRATCH_DIR"
-    mkdir -p "$EVIDENCE_DIR" "$SCRATCH_DIR" || fail 'cannot create run directories'
-}
-
 write_environment() {
+    local stage=$1
     {
+        printf 'stage=%s\n' "$stage"
         printf 'run_id=%s\n' "$RUN_ID"
         printf 'repo_root=%s\n' "$REPO_ROOT"
         printf 'git_sha=%s\n' "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || printf 'unknown')"
@@ -109,89 +110,30 @@ write_environment() {
         printf 'java_path=%s\n' "$(command -v java 2>/dev/null || printf 'missing')"
         java -version 2>&1 | sed 's/^/java_version: /'
         printf 'recorded_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    } >"$EVIDENCE_DIR/environment.txt"
+        printf '\n'
+    } >>"$EVIDENCE_DIR/environment.txt"
 }
 
 configure_feature() {
     MODULES=()
     GRADLE_ARGS=()
-    PROOF_CONTRACT=
-    case "$FEATURE" in
-        connect-and-authenticate)
-            MODULES=(strand-support-examples strand-test-integration)
-            GRADLE_ARGS=(
-                :strand-support-examples:test
-                --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
-                :strand-test-integration:test
-                --tests io.github.ppzxc.strand.test.integration.AuthIntegrationTest
-                --tests io.github.ppzxc.strand.test.integration.HandshakeIntegrationTest
-            )
-            PROOF_CONTRACT='Public NIO and Netty clients complete listener, transport preparation, HELLO, and AUTH before use.
-The server observes principal demo-client, and application bytes do not cross before the AUTH gate opens.
-Coverage includes NIO TCP/TLS and Netty TCP/TLS/WebSocket/WSS; NIO WebSocket is intentionally unsupported.'
-            ;;
-        multiplexed-request-response)
-            MODULES=(strand-support-examples strand-test-integration)
-            GRADLE_ARGS=(
-                :strand-support-examples:test
-                --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
-                :strand-test-integration:test
-                --tests io.github.ppzxc.strand.test.integration.RequestResponseIntegrationTest
-                --tests io.github.ppzxc.strand.test.integration.BidirectionalIntegrationTest
-                --tests io.github.ppzxc.strand.test.integration.MultiClientIntegrationTest
-                --tests io.github.ppzxc.strand.test.integration.RequestVolumeIntegrationTest
-                --tests io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest.perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation
-            )
-            PROOF_CONTRACT='Overlapping and bidirectional requests retain their own status, payload, certainty, and stream id.
-Public examples prove echo:hello, from-server/ack, and reverse flow; integration proofs cover 16 clients,
-1,000 sequential requests with up to 50 outstanding, and per-connection request isolation.'
-            ;;
-        cancel-and-deadline)
-            MODULES=(strand-support-examples strand-test-integration)
-            GRADLE_ARGS=(
-                :strand-support-examples:test
-                --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
-                :strand-test-integration:test
-                --tests io.github.ppzxc.strand.test.integration.app.PublicConnectionLifecycleTest.requestDeadlineCloseNoticeAndResourceReleaseWorkOverPublicConnections
-                --tests io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest.perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation
-            )
-            PROOF_CONTRACT='Cancellation retains CANCELLED. A request deadline retains DEADLINE_EXCEEDED with UNKNOWN certainty.
-The first retained result wins, and a later request on the same connection still receives its response.'
-            ;;
-        close-and-release)
-            MODULES=(strand-support-examples strand-test-integration)
-            GRADLE_ARGS=(
-                :strand-support-examples:test
-                --tests io.github.ppzxc.strand.support.examples.AppExamplesTest
-                :strand-test-integration:test
-                --tests io.github.ppzxc.strand.test.integration.app.PublicConnectionLifecycleTest
-                --tests io.github.ppzxc.strand.test.integration.CloseIntegrationTest
-                --tests io.github.ppzxc.strand.test.integration.CloseRaceIntegrationTest
-                --tests io.github.ppzxc.strand.test.integration.TransportFailureIntegrationTest
-            )
-            PROOF_CONTRACT='Local and peer CLOSE notices retain kind CLOSE and sender LOCAL/PEER. Shutdown completes, transport
-resources terminate, and configured resource usage returns to zero after the connection ends.'
-            ;;
-        resource-limits)
-            MODULES=(strand-test-integration)
-            GRADLE_ARGS=(
-                :strand-test-integration:test
-                --tests io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest
-                --tests io.github.ppzxc.strand.test.integration.app.ResourceReleaseTest
-            )
-            PROOF_CONTRACT='At a configured limit the excess request is RESOURCE_EXHAUSTED with NOT_PROCESSED certainty and the
-exhausted resource named. Rejection and high-water observations advance, cancellation and CLOSE still
-progress, and all resource reservations return to zero.'
-            ;;
-        all)
-            MODULES=(strand-support-examples strand-test-integration)
-            GRADLE_ARGS=(
-                :strand-support-examples:test
-                :strand-test-integration:test
-            )
-            PROOF_CONTRACT='Every mapped feature ran in one Gradle invocation. Read each feature file for its exact proof contract.'
-            ;;
-    esac
+    CONTRACT_FILE="$SKILL_DIR/harness/$FEATURE.contract"
+    local definition="$SKILL_DIR/harness/$FEATURE.tests"
+    if [ ! -f "$definition" ] || [ ! -f "$CONTRACT_FILE" ]; then
+        fail "feature definition missing for '$FEATURE'"
+    fi
+    local line
+    local module
+    while IFS= read -r line || [ -n "$line" ]; do
+        [ -n "$line" ] || continue
+        GRADLE_ARGS+=("$line")
+        case "$line" in
+            *:test)
+                module=${line%:test}
+                MODULES+=("${module#:}")
+                ;;
+        esac
+    done <"$definition"
 }
 
 read_lock_owner() {
@@ -218,7 +160,7 @@ acquire_lock() {
         if kill -0 "$LOCK_OWNER_PID" 2>/dev/null; then
             fail "another verification drive is active (run '$LOCK_OWNER_RUN', pid $LOCK_OWNER_PID); do not drive the shared Gradle test outputs concurrently"
         fi
-        rm -rf "$LOCK_DIR"
+        fail "stale verification drive lock (run '$LOCK_OWNER_RUN', pid $LOCK_OWNER_PID); confirm no drive is active, then remove $LOCK_DIR or run STRAND_VERIFY_RUN_ID='$LOCK_OWNER_RUN' $PROGRAM cleanup"
     fi
     mkdir "$LOCK_DIR" 2>/dev/null || fail 'cannot acquire the verification drive lock'
     printf '%s\n%s\n' "$RUN_ID" "$$" >"$LOCK_DIR/owner"
@@ -234,7 +176,6 @@ release_lock() {
 }
 
 begin_drive() {
-    trap 'rm -rf "$SCRATCH_DIR"' EXIT
     acquire_lock
     trap 'release_lock; rm -rf "$SCRATCH_DIR"' EXIT
     trap 'exit 130' INT
@@ -254,11 +195,12 @@ copy_test_results() {
 launch() {
     validate_run_id
     set_paths
-    ensure_run_dirs
     begin_drive
-    rm -rf "$EVIDENCE_DIR" "$SCRATCH_DIR"
-    mkdir -p "$EVIDENCE_DIR" "$SCRATCH_DIR" || fail 'cannot create run directories'
-    write_environment
+    ensure_run_dirs
+    if [ -n "$(ls -A "$EVIDENCE_DIR" 2>/dev/null)" ]; then
+        fail "run id '$RUN_ID' already has evidence; use a fresh run id, or use 'run <feature>' to add a feature"
+    fi
+    write_environment launch
     printf 'Launching Strand verification harness for run %s\n' "$RUN_ID"
     (
         cd "$REPO_ROOT" && ./gradlew \
@@ -281,7 +223,7 @@ doctor() {
     validate_run_id
     set_paths
     ensure_run_dirs
-    write_environment
+    write_environment doctor
     local failures=0
     {
         printf 'Strand verification doctor\n'
@@ -340,12 +282,9 @@ doctor() {
         fi
         printf 'No long-lived server or fixed port is used; each test JVM binds loopback port 0.\n'
         printf 'doctor_failures=%s\n' "$failures"
-    } | tee "$EVIDENCE_DIR/doctor.txt"
-    local status=${PIPESTATUS[0]}
-    if [ "$status" -ne 0 ]; then
-        return "$status"
-    fi
-    if grep -q '^doctor_failures=[1-9]' "$EVIDENCE_DIR/doctor.txt"; then
+    } >"$EVIDENCE_DIR/doctor.txt"
+    cat "$EVIDENCE_DIR/doctor.txt"
+    if [ "$failures" -ne 0 ]; then
         return 1
     fi
     printf 'Doctor passed. Evidence: %s\n' "$EVIDENCE_DIR"
@@ -355,11 +294,10 @@ run_feature() {
     validate_feature
     validate_run_id
     set_paths
-    ensure_run_dirs
-    rm -f "$EVIDENCE_DIR/cleanup.txt"
-    write_environment
     configure_feature
     begin_drive
+    ensure_run_dirs
+    rm -f "$EVIDENCE_DIR/cleanup.txt"
 
     local module
     for module in "${MODULES[@]}"; do
@@ -369,6 +307,7 @@ run_feature() {
     local feature_dir="$EVIDENCE_DIR/$FEATURE"
     rm -rf "$feature_dir"
     mkdir -p "$feature_dir"
+    write_environment "run-$FEATURE"
     local started_at
     started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     {
@@ -377,14 +316,14 @@ run_feature() {
         printf 'started_at=%s\n' "$started_at"
         printf 'git_sha=%s\n' "$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || printf 'unknown')"
         printf 'command='
-        printf '%q ' ./gradlew "${GRADLE_ARGS[@]}" --console=plain -Dorg.gradle.caching=false
+        printf '%q ' ./gradlew "${GRADLE_ARGS[@]}" --console=plain --no-build-cache -Dorg.gradle.caching=false
         printf '\n'
     } >"$feature_dir/manifest.txt"
-    printf '%s\n' "$PROOF_CONTRACT" >"$feature_dir/proof-contract.txt"
+    cp "$CONTRACT_FILE" "$feature_dir/proof-contract.txt"
 
     printf 'Running feature %s for run %s\n' "$FEATURE" "$RUN_ID"
     (
-        cd "$REPO_ROOT" && ./gradlew "${GRADLE_ARGS[@]}" --console=plain -Dorg.gradle.caching=false
+        cd "$REPO_ROOT" && ./gradlew "${GRADLE_ARGS[@]}" --console=plain --no-build-cache -Dorg.gradle.caching=false
     ) >"$feature_dir/stdout.log" 2>"$feature_dir/stderr.log"
     local status=$?
     cat "$feature_dir/stdout.log"
@@ -435,47 +374,53 @@ cleanup() {
     printf 'Scratch removed. Evidence preserved: %s\n' "$EVIDENCE_DIR"
 }
 
-if [ ! -f "$REPO_ROOT/settings.gradle.kts" ]; then
-    fail "cannot locate the Strand repository from $SKILL_DIR"
-fi
+main() {
+    if [ ! -f "$REPO_ROOT/settings.gradle.kts" ]; then
+        fail "cannot locate the Strand repository from $SKILL_DIR"
+    fi
 
-COMMAND=${1:-}
-if [ "$#" -gt 0 ]; then
-    shift
-fi
-
-case "$COMMAND" in
-    launch)
-        parse_run_id_option "$@"
-        launch
-        ;;
-    doctor)
-        parse_run_id_option "$@"
-        doctor
-        ;;
-    run)
-        [ "$#" -gt 0 ] || fail "feature required; choose one of: $FEATURES"
-        FEATURE=$1
+    COMMAND=${1:-}
+    if [ "$#" -gt 0 ]; then
         shift
-        parse_run_id_option "$@"
-        run_feature
-        ;;
-    cleanup)
-        if [ "$#" -gt 0 ] && [ "${1#--}" = "$1" ]; then
-            RUN_ID=$1
+    fi
+
+    case "$COMMAND" in
+        launch)
+            parse_run_id_option "$@"
+            launch
+            ;;
+        doctor)
+            parse_run_id_option "$@"
+            doctor
+            ;;
+        run)
+            [ "$#" -gt 0 ] || fail "feature required; choose one of: $FEATURES"
+            FEATURE=$1
             shift
-        fi
-        parse_run_id_option "$@"
-        cleanup
-        ;;
-    self-test)
-        exec "$SKILL_DIR/tests/strand-verify-test.sh"
-        ;;
-    help|-h|--help)
-        usage
-        ;;
-    *)
-        usage >&2
-        exit 2
-        ;;
-esac
+            parse_run_id_option "$@"
+            run_feature
+            ;;
+        cleanup)
+            if [ "$#" -gt 0 ] && [ "${1#--}" = "$1" ]; then
+                RUN_ID=$1
+                shift
+            fi
+            parse_run_id_option "$@"
+            cleanup
+            ;;
+        self-test)
+            exec "$SKILL_DIR/tests/strand-verify-test.sh"
+            ;;
+        help|-h|--help)
+            usage
+            ;;
+        *)
+            usage >&2
+            exit 2
+            ;;
+    esac
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    main "$@"
+fi

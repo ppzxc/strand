@@ -14,6 +14,7 @@ This directory is the maintained source for verifying Strand's user-facing libra
   ```
 
 - Require both commands to exit `0`. Launch compiles the harnesses; doctor confirms the JDK, build outputs, evidence directory, and lock state.
+- Use a fresh run id for each launch. `launch` refuses a run id that already has evidence; use `run <feature>` to add a feature to an existing run instead.
 - Use only listeners created by the current test JVM. They bind loopback port `0`; never attach to a developer's process or use `ServerExample`'s default port `9000`.
 - Do not run two `strand-verify run` commands concurrently, and do not run another Gradle test task that writes these modules' results during a drive. The helper holds `build/strand-verification/.drive.lock` because Gradle test result directories are shared.
 
@@ -56,7 +57,7 @@ Each feature file starts with an H1 and one paragraph describing user-visible be
 3. `Driving it with strand-verify` starts with `Preconditions:` and pairs exact commands with observable results.
 4. `Gotchas` lists traps that invalidate a run.
 
-Keep implementation details out of the map except where they identify a public entry point, a real command, required state, or observable proof.
+Keep implementation details out of the map except where they identify a public entry point, a real command, required state, or observable proof. Exact Gradle filters and machine-readable proof contracts live in `harness/<feature>.tests` and `harness/<feature>.contract`; keep those files in step with the feature documents.
 
 ## Features
 

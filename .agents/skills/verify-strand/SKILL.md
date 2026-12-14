@@ -13,12 +13,14 @@ All commands below run from the repository root. The helper resolves the root fr
 
 ## Launch
 
-Use one run id for the whole launch, doctor, drive, and cleanup sequence:
+Use a fresh run id for each launch, then reuse it for the doctor, drive, and cleanup sequence:
 
 ```bash
 export STRAND_VERIFY_RUN_ID="verify-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 .agents/skills/verify-strand/scripts/strand-verify launch
 ```
+
+`launch` refuses a run id that already has evidence, so a new launch cannot erase an earlier proof. To add another feature to an existing run, reuse its run id with `run <feature>` instead of launching again.
 
 Launch compiles the existing public example and integration harnesses with:
 
@@ -28,11 +30,11 @@ Launch compiles the existing public example and integration harnesses with:
 
 There is no server to keep alive. The usable state is compiled harness classes, a JDK 25+ runtime, and writable evidence directories. A drive starts fresh test JVMs; listeners bind loopback port `0`, so no fixed port or shared application instance is involved.
 
-Launch writes `environment.txt`, `launch.stdout.log`, `launch.stderr.log`, and `launch.exit-code.txt` under `build/strand-verification/$STRAND_VERIFY_RUN_ID/`.
+Launch starts `environment.txt` with a `stage=launch` record and writes `launch.stdout.log`, `launch.stderr.log`, and `launch.exit-code.txt` under `build/strand-verification/$STRAND_VERIFY_RUN_ID/`. Doctor and each drive append their own stage records to the same environment file, so earlier stages are not overwritten.
 
 ## Doctor
 
-Run doctor after launch, whenever a drive fails, and before reusing a run id:
+Run doctor after launch, whenever a drive fails, and before adding a feature to an existing run id:
 
 ```bash
 .agents/skills/verify-strand/scripts/strand-verify doctor
@@ -40,7 +42,7 @@ Run doctor after launch, whenever a drive fails, and before reusing a run id:
 
 Doctor is read-only with respect to the application. It checks the repository files, executable Gradle wrapper, JDK 25+, compiled test outputs, evidence directory, and drive lock. It does not start a listener or mutate a connection. Its report is `doctor.txt` in the run's evidence directory.
 
-If a build output is missing, run `launch` again. If the drive lock names a live process, wait for that run; never kill it by process name. If the lock is stale, `run` reclaims it only after the recorded PID is gone.
+If a build output is missing, run `launch` again. If the drive lock names a live process, wait for that run; never kill it by process name. A stale lock is never reclaimed automatically, because two processes could race while removing it. Confirm the recorded PID is gone, then remove the lock with `STRAND_VERIFY_RUN_ID=<run-id> strand-verify cleanup` when that run has evidence, or remove the lock directory manually.
 
 ## Drive
 
@@ -56,9 +58,9 @@ Read [features/README.md](features/README.md), then the feature file being verif
 
 `run all` executes the complete example and integration modules. A successful `all` run does not excuse reporting a feature whose own entry point or transport was not exercised.
 
-The helper serializes drives because Gradle's module-level `build/test-results/test` directories are shared. It refuses a second live drive instead of corrupting another run's evidence. Before each drive it removes the selected modules' old test results and runs Gradle with `-Dorg.gradle.caching=false`, so the copied XML comes from this drive's executed tests rather than a stale or cached run. The application paths inside the tests remain isolated by fresh JVMs and ephemeral loopback ports.
+The helper serializes drives because Gradle's module-level `build/test-results/test` directories are shared. It refuses a second live drive instead of corrupting another run's evidence. Before each drive it removes the selected modules' old test results and runs Gradle with `--no-build-cache -Dorg.gradle.caching=false`, so the copied XML comes from this drive's executed tests rather than a stale or cached run. The system property also overrides this repository's `org.gradle.caching=true`. The application paths inside the tests remain isolated by fresh JVMs and ephemeral loopback ports.
 
-The feature-to-Gradle mapping is in `scripts/strand-verify`. The primary public API proofs come from `strand-support-examples` and `io.github.ppzxc.strand.test.integration.app`. The raw transport tests supplement those proofs where wire ordering matters.
+Feature definitions live in `harness/<feature>.tests` and `harness/<feature>.contract`; `scripts/strand-verify` reads them. The primary public API proofs come from `strand-support-examples` and `io.github.ppzxc.strand.test.integration.app`. The raw transport tests supplement those proofs where wire ordering matters.
 
 ## Evidence
 
@@ -83,7 +85,7 @@ build/strand-verification/<run-id>/
         └── strand-test-integration/
 ```
 
-`manifest.txt` records the feature, run id, Git SHA, exact Gradle command, start time, finish time, and exit code. `junit/` contains the test-case XML copied after the drive. Only modules selected by the feature have a JUnit directory. A zero `exit-code.txt` plus passing JUnit XML is the proof of the assertions named in `proof-contract.txt`.
+`manifest.txt` records the feature, run id, Git SHA, exact Gradle command, start time, finish time, and exit code. `proof-contract.txt` is copied from the feature's `harness/<feature>.contract` file. `junit/` contains the test-case XML copied after the drive. Only modules selected by the feature have a JUnit directory. A zero `exit-code.txt` plus passing JUnit XML is the proof of the assertions named in `proof-contract.txt`.
 
 Proof standards:
 
@@ -102,7 +104,7 @@ Run cleanup after every drive, including failed iterations:
 .agents/skills/verify-strand/scripts/strand-verify cleanup
 ```
 
-Cleanup removes only the run's scratch directory and stale lock, writes `cleanup.txt`, and preserves the evidence directory. It never kills by process name and never removes evidence. A failed drive releases its lock and scratch state through the helper's exit trap; `cleanup` remains safe to run afterward.
+Cleanup removes only the run's scratch directory and a stale lock recorded for the same run id, writes `cleanup.txt`, and preserves the evidence directory. It never kills by process name and never removes evidence. A failed drive releases its lock and scratch state through the helper's exit trap; `cleanup` remains safe to run afterward.
 
 After cleanup, confirm the proof still exists:
 
@@ -120,7 +122,7 @@ The executable helper and its fast contract tests are:
 .agents/skills/verify-strand/scripts/strand-verify self-test
 ```
 
-The self-test checks the public CLI contract, rejection of unknown features, run-id path safety, live-drive lock exclusion, and evidence-preserving cleanup. It does not replace a live feature drive.
+The self-test checks feature definitions, the public CLI contract, rejection of unknown features, run-id path safety, stale and live lock handling, evidence-preserving launch, and cleanup. It does not replace a live feature drive.
 
 For a completely fresh proof, use a new run id:
 
@@ -134,4 +136,4 @@ export STRAND_VERIFY_RUN_ID="verify-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 
 ## Maintenance
 
-Use `/maintain-verification-skill` after public API or transport changes to compare every feature file with source and exercise the map live. Keep product regressions out of the verification skill: report the behavior and preserve the failing evidence rather than weakening a journey.
+Use `/maintain-verification-skill` after public API or transport changes to compare every feature file with source and exercise the map live. That is a pstack user-level skill in this OpenCode setup; it is not vendored in this repository. If it is unavailable, perform the same source review and live pass manually. Keep product regressions out of the verification skill: report the behavior and preserve the failing evidence rather than weakening a journey.

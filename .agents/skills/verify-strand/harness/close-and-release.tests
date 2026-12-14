@@ -1,0 +1,12 @@
+:strand-support-examples:test
+--tests
+io.github.ppzxc.strand.support.examples.AppExamplesTest
+:strand-test-integration:test
+--tests
+io.github.ppzxc.strand.test.integration.app.PublicConnectionLifecycleTest
+--tests
+io.github.ppzxc.strand.test.integration.CloseIntegrationTest
+--tests
+io.github.ppzxc.strand.test.integration.CloseRaceIntegrationTest
+--tests
+io.github.ppzxc.strand.test.integration.TransportFailureIntegrationTest

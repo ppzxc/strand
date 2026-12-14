@@ -1,0 +1,4 @@
+Local and peer CLOSE notices retain kind CLOSE and sender LOCAL/PEER. Shutdown completes, transport
+resources terminate, and configured resource usage returns to zero after the connection ends.
+CloseIntegrationTest observes one CLOSE notification per side; CloseRaceIntegrationTest covers
+simultaneous and crossed CLOSE paths.

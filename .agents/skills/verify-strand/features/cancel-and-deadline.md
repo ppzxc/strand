@@ -35,9 +35,9 @@ Run:
 
 Observable proof:
 
-- `AppExamplesTest` proves `cancelledStatus() == CANCELLED` and `deadlineStatus() == DEADLINE_EXCEEDED` over NIO TCP/TLS, Netty TCP/TLS, and Netty WebSocket/WSS.
-- `PublicConnectionLifecycleTest.requestDeadlineCloseNoticeAndResourceReleaseWorkOverPublicConnections` proves on NIO/Netty TCP that deadline certainty is `UNKNOWN`, a later request on the same connection returns `Status.OK`, and resource usage is empty after close.
-- `SaturationCrossFlowTest.perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation` proves the retained cancellation result is the same instance after later response, disconnect, and close events; a cancellation request alone is not treated as proof.
+- The helper reads exact Gradle filters from `harness/cancel-and-deadline.tests` and the proof contract from `harness/cancel-and-deadline.contract`.
+- Cancellation retains `CANCELLED`; a request deadline retains `DEADLINE_EXCEEDED` with `UNKNOWN` certainty. The retained cancellation result is the same instance after later response, disconnect, and close events.
+- A later request on the same connection still returns `Status.OK`, and resource usage is empty after close. A cancellation request alone is not treated as proof.
 - Evidence is in `build/strand-verification/$STRAND_VERIFY_RUN_ID/cancel-and-deadline/`, including `proof-contract.txt`, JUnit XML, and `exit-code.txt` containing `0`.
 
 Clean up with `.agents/skills/verify-strand/scripts/strand-verify cleanup` after inspecting the evidence.

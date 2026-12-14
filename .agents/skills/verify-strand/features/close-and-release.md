@@ -34,11 +34,10 @@ Run:
 
 Observable proof:
 
-- `AppExamplesTest` proves local close kind `CLOSE`, server and client shutdown kind `COMPLETED`, and released state over NIO TCP/TLS, Netty TCP/TLS, and Netty WebSocket/WSS.
-- `PublicConnectionLifecycleTest` proves on NIO/Netty TCP that the client notice has sender `LOCAL`, the server notice has sender `PEER`, and all owner resource usages are zero after shutdown.
-- `CloseIntegrationTest` proves a CLOSE exchange notifies each side exactly once, with kind `CLOSE` and sender `LOCAL` or `PEER`, on real transports.
-- `CloseRaceIntegrationTest` proves simultaneous and crossed CLOSE paths send one CLOSE per side, and a CLOSE with a pending response waits for that response.
-- `TransportFailureIntegrationTest` proves disconnect/failure paths are reported separately from a CLOSE exchange.
+- The helper reads exact Gradle filters from `harness/close-and-release.tests` and the proof contract from `harness/close-and-release.contract`.
+- Public examples prove local close kind `CLOSE`, server and client shutdown kind `COMPLETED`, and released state over NIO TCP/TLS, Netty TCP/TLS, and Netty WebSocket/WSS.
+- The client notice has sender `LOCAL`, the server notice has sender `PEER`, and owner resource usages are zero after shutdown. Simultaneous and crossed CLOSE paths send one CLOSE per side, and a CLOSE with a pending response waits for that response.
+- Disconnect and failure paths are reported separately from a CLOSE exchange.
 - Evidence is in `build/strand-verification/$STRAND_VERIFY_RUN_ID/close-and-release/`, including JUnit XML and `exit-code.txt` containing `0`.
 
 Clean up with `.agents/skills/verify-strand/scripts/strand-verify cleanup` after inspecting the evidence.

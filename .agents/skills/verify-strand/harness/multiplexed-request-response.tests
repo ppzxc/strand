@@ -1,0 +1,14 @@
+:strand-support-examples:test
+--tests
+io.github.ppzxc.strand.support.examples.AppExamplesTest
+:strand-test-integration:test
+--tests
+io.github.ppzxc.strand.test.integration.RequestResponseIntegrationTest
+--tests
+io.github.ppzxc.strand.test.integration.BidirectionalIntegrationTest
+--tests
+io.github.ppzxc.strand.test.integration.MultiClientIntegrationTest
+--tests
+io.github.ppzxc.strand.test.integration.RequestVolumeIntegrationTest
+--tests
+io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest.perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation

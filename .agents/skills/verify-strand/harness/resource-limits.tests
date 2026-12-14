@@ -1,0 +1,5 @@
+:strand-test-integration:test
+--tests
+io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest
+--tests
+io.github.ppzxc.strand.test.integration.app.ResourceReleaseTest

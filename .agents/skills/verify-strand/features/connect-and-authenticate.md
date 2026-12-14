@@ -34,10 +34,9 @@ Run:
 
 Observable proof:
 
-- `AppExamplesTest` passes for NIO TCP, NIO TLS, Netty TCP, Netty TLS, plain WebSocket, and TLS WebSocket.
-- The public example server observes authenticated principal `demo-client`; echo and reverse requests complete only after that connection is usable.
-- `HandshakeIntegrationTest` proves HELLO/parameter negotiation on real transports.
-- `AuthIntegrationTest` proves that application request bytes wait for the AUTH acknowledgment, for both client-initiated and server-initiated requests.
+- The helper reads exact Gradle filters from `harness/connect-and-authenticate.tests` and the proof contract from `harness/connect-and-authenticate.contract`.
+- Public NIO and Netty clients complete listener setup, transport preparation, HELLO, and AUTH before use over NIO TCP/TLS, Netty TCP/TLS, and Netty WebSocket/WSS.
+- The server observes authenticated principal `demo-client`; application request bytes wait for the AUTH acknowledgment for both client-initiated and server-initiated requests.
 - Evidence is in `build/strand-verification/$STRAND_VERIFY_RUN_ID/connect-and-authenticate/`, including copied JUnit XML and `exit-code.txt` containing `0`.
 
 Clean up with `.agents/skills/verify-strand/scripts/strand-verify cleanup` after inspecting the evidence.

@@ -1,0 +1,3 @@
+Overlapping and bidirectional requests retain their own status, payload, certainty, and stream id.
+Public examples prove echo:hello, from-server/ack, and reverse flow; integration proofs cover 16 clients,
+1,000 sequential requests with up to 50 outstanding, and per-connection request isolation.
