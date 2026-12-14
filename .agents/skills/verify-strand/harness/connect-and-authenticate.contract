@@ -1,0 +1,3 @@
+Public NIO and Netty clients complete listener, transport preparation, HELLO, and AUTH before use.
+The server observes principal demo-client, and application bytes do not cross before the AUTH gate opens.
+Coverage includes NIO TCP/TLS and Netty TCP/TLS/WebSocket/WSS; NIO WebSocket is intentionally unsupported.

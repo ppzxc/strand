@@ -1,0 +1,3 @@
+At a configured limit the excess request is RESOURCE_EXHAUSTED with NOT_PROCESSED certainty and the
+exhausted resource named. Rejection and high-water observations advance, cancellation and CLOSE still
+progress, and all resource reservations return to zero.
