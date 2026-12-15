@@ -122,6 +122,29 @@ class JavaStyleCheckTest {
   }
 
   @Test
+  fun `verifyNullMarkedPackages rejects duplicate test package-info when main provides it`() {
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot(
+      "strand-api/src/main/java/p/package-info.java",
+      "@org.jspecify.annotations.NullMarked\npackage p;\n",
+    )
+    fixture.writeAtRepoRoot(
+      "strand-api/src/test/java/p/package-info.java",
+      "@org.jspecify.annotations.NullMarked\npackage p;\n",
+    )
+    fixture.writeAtRepoRoot(
+      "strand-api/src/test/java/p/SampleTest.java",
+      "package p;\nclass SampleTest {}\n",
+    )
+
+    val result = fixture.fail("verifyNullMarkedPackages")
+
+    assertThat(result.output)
+      .contains("strand-api/src/test/java/p/package-info.java")
+      .contains("redundant package-info.java")
+  }
+
+  @Test
   fun `checkJavaComments rejects non JSpecify nullness imports`() {
     val fixture = javaCommentsFixture()
     fixture.writeAtRepoRoot(

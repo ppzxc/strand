@@ -16,6 +16,11 @@ object NullMarkedPackageCheck {
     val fileName: String,
   )
 
+  private data class PackageInfoFile(
+    val path: String,
+    val content: String,
+  )
+
   fun verify(sources: Map<String, String>): List<NullMarkedViolation> {
     val parsedSources = sources.mapNotNull { (path, content) -> parse(path)?.let { it to content } }
     val sourceDirs = parsedSources
@@ -25,30 +30,26 @@ object NullMarkedPackageCheck {
       .toSet()
     val packageInfos = parsedSources
       .filter { (source, _) -> source.fileName == "package-info.java" }
-      .associate { (source, content) -> source.key to Pair(source.path, content) }
+      .associate { (source, content) -> source.key to PackageInfoFile(source.path, content) }
     val violations = mutableListOf<NullMarkedViolation>()
 
     for ((key, info) in packageInfos) {
-      val (path, content) = info
-      if (key.sourceSet != "main" && mainKey(key)?.let(packageInfos::get) != null) {
+      if (hasMainPackageInfo(key, packageInfos)) {
         violations += NullMarkedViolation(
-          path,
+          info.path,
           "redundant package-info.java: main package-info.java already declares package ${packageName(key)}",
         )
       }
-      if (!isValidPackageInfo(content, packageName(key))) {
+      if (!isValidPackageInfo(info.content, packageName(key))) {
         violations += NullMarkedViolation(
-          path,
+          info.path,
           "package-info.java must declare package ${packageName(key)} with JSpecify @NullMarked",
         )
       }
     }
 
     for (key in sourceDirs) {
-      val sameDirInfo = packageInfos[key]
-      if (sameDirInfo != null) continue
-      val mainInfo = mainKey(key)?.let(packageInfos::get)
-      if (key.sourceSet != "main" && mainInfo != null) continue
+      if (key in packageInfos || hasMainPackageInfo(key, packageInfos)) continue
       val expectedPath = expectedPackageInfoPath(key)
       violations += NullMarkedViolation(
         expectedPath,
@@ -58,6 +59,9 @@ object NullMarkedPackageCheck {
 
     return violations.sortedBy { it.path }
   }
+
+  private fun hasMainPackageInfo(key: SourceKey, packageInfos: Map<SourceKey, PackageInfoFile>): Boolean =
+    key.sourceSet != "main" && mainKey(key)?.let(packageInfos::containsKey) == true
 
   private fun parse(path: String): SourceFile? {
     val match = sourcePath.matchEntire(path) ?: return null

@@ -33,7 +33,7 @@ class RequiredErrorProneChecksTest {
 
     val result = f.fail("compileJava")
 
-    assertThat(result.output).contains("error: [NullAway]")
+    assertThat(result.output).contains("error: [NullAway]").doesNotContain("AddNullMarkedToClass")
     assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
   }
 
