@@ -12,9 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class Fixtures {
     static final long TIMEOUT_MS = 5000L;

@@ -4,9 +4,7 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import java.util.Objects;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class Budget {
     private final Resource resourceValue;
     private final long limit;

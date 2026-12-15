@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 abstract class DriverSession {
     final Endpoint endpointUnderTest;
     final List<Event> events = new ArrayList<>();

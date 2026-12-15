@@ -4,10 +4,8 @@ import java.util.HashSet;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.regex.Pattern;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class EndpointConfig extends EndpointConfigChecks {
 
     private static final long MIN_STREAM_ID = 1L;

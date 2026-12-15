@@ -7,9 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public class EndpointBudget {
 
     public static final int FRAME_HEADER_SIZE = Frames.HEADER_SIZE;

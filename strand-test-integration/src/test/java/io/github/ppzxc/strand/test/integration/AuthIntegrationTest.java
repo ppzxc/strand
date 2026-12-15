@@ -15,10 +15,8 @@ import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 
-@NullMarked
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
 class AuthIntegrationTest {
 

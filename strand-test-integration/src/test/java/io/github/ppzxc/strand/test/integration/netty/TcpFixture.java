@@ -17,9 +17,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.TooManyMethods")
 final class TcpFixture implements AutoCloseable {
     final NioEventLoopGroup group = new NioEventLoopGroup(1);

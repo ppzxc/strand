@@ -4,9 +4,7 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public class EndpointRequests extends EndpointAuthGate {
 
     protected EndpointRequests(final boolean server, final EndpointConfig config) {

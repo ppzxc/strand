@@ -6,9 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class FrameBytes {
     private FrameBytes() {}
 

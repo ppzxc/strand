@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.api;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public interface Result<T> {
     boolean isDone();
 

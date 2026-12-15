@@ -10,9 +10,7 @@ import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.TrustManagerFactory;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class TlsProbeKeys {
     private TlsProbeKeys() {}
 

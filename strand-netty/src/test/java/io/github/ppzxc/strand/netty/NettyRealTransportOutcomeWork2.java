@@ -10,10 +10,8 @@ import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyRealTransportOutcomeWork2 extends NettyRealTransportOutcomeWork {
     @AfterEach
     void tearDown() {

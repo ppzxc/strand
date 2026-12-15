@@ -17,10 +17,8 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
     @Test

@@ -6,9 +6,7 @@ import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import java.util.EnumMap;
 import java.util.Map;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class ConnectionBudgets {
 
     static final Resource[] SHARED = {

@@ -4,10 +4,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyListenerCloseWork2 extends NettyListenerCloseWork {
     @AfterEach
     void cleanUp() throws IOException {

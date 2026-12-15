@@ -5,11 +5,9 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class EngineClosedFinishFixture {
     static final long LIMIT_MS = 5000;
     static final long ACK_TIMEOUT_MS = 1000;

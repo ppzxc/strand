@@ -17,9 +17,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class AppFixture extends AppFixtureWork6 {
     static final class ToggleExecutor implements Executor {

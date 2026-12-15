@@ -9,9 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class TcpOutputDriver {
     private final BoundaryChannel channel;
     private final Endpoint endpoint;

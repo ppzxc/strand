@@ -4,9 +4,7 @@ import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.nio.Credentials;
 import java.nio.charset.StandardCharsets;
 import java.util.logging.Logger;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class ExampleSupport {
 
     private static final Logger LOGGER = Logger.getLogger(ExampleSupport.class.getName());

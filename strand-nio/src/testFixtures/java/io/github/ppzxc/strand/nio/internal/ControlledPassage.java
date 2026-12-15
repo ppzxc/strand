@@ -4,9 +4,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class ControlledPassage extends ControlledObservation implements Passage {
 
     private static final int HEADER_BYTES = 20;

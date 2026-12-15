@@ -8,11 +8,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import org.assertj.core.api.Assertions;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class OutputReferenceReturnFixture {
     @SuppressFBWarnings(
             value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",

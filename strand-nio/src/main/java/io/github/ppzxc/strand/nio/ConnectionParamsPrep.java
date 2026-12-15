@@ -2,11 +2,9 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 import java.util.concurrent.CompletableFuture;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 class ConnectionParamsPrep extends ConnectionParamsState {
     ConnectionParamsPrep(
             final ConnectionRuntime runtime,

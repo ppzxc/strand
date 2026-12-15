@@ -6,9 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class PeerLinkWork3 extends PeerLinkWork2 implements AutoCloseable {
     byte[] runDetached(final Consumer<Endpoint> action) {
         final byte[] detached;

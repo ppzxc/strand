@@ -9,11 +9,9 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class EngineBlockedWriteFixture {
     static final long ACK_TIMEOUT_MS = 1000;
     static final long IDLE_INTERVAL_MS = 3000;

@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.api;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class OwnerLimits {
     private final long[] values;
 

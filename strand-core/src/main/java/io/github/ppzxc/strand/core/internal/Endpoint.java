@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class Endpoint extends EndpointDispatch {
 
     private final UnitSink unitSink = new UnitSink();

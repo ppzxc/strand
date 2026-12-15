@@ -8,10 +8,8 @@ import io.github.ppzxc.strand.nio.internal.ProgressSpace;
 import io.github.ppzxc.strand.nio.internal.SerialExecutor;
 import java.io.IOException;
 import java.net.SocketAddress;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class ConnectionParams extends ConnectionParamsPeers {
     private final Role connectionRole;
     final EndpointConfig config;

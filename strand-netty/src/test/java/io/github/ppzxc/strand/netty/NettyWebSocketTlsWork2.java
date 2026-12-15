@@ -8,11 +8,9 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyWebSocketTlsWork2 extends NettyWebSocketTlsWork {
     @AfterEach
     void cleanUp() throws IOException {

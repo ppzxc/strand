@@ -5,9 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.math.BigInteger;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class VectorSchemaChecks {
 
     private VectorSchemaChecks() {}

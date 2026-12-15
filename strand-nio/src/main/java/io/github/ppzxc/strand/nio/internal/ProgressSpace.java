@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.nio.internal;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.Endpoint;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class ProgressSpace extends ProgressQueries {
 
     static final long CONTROL_UNIT = Endpoint.FRAME_HEADER_SIZE + Integer.BYTES + Long.BYTES;

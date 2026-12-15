@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.Locale;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 abstract class EndpointPart26 extends EndpointPart25 {
 
     @Test

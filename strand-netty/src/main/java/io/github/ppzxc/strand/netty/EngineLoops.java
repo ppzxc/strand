@@ -17,10 +17,8 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EngineLoops extends EngineDispatch {
     EngineLoops(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {

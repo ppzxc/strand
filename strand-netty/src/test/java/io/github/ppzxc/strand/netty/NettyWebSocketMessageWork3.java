@@ -7,9 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyWebSocketMessageWork3 extends NettyWebSocketMessageWork2 {
     int startServer() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         return startServer(closeables.track(AppFixture.plain()));

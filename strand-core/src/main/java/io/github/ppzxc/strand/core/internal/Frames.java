@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.core.internal;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class Frames extends FrameRead.FrameWrite {
 
     @SuppressWarnings("PMD.LongVariable")

@@ -12,9 +12,7 @@ import java.util.concurrent.TimeUnit;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class TlsTestSupport {
     private static final char[] PASSWORD = "changeit".toCharArray();
 

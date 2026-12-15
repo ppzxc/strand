@@ -6,9 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0 {
     static Map<String, Endpoint> endedClients() {
         final Map<String, Endpoint> ended = new LinkedHashMap<>();

@@ -5,10 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EndpointRequestExtensionsTest extends EndpointRequestExtensionsPart0 {
     @Override
     boolean isEndpointRequestExtensionsPart0() {

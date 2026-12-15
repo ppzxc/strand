@@ -5,13 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.ApplicationSend;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.Phase;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@NullMarked
 class ConnectionPhaseTest extends ConnectionPhasePart3 {
     @Override
     boolean isConnectionPhasePart3() {

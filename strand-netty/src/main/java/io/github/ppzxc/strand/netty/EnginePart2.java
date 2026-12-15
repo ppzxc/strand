@@ -7,9 +7,7 @@ import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePart2 extends EngineHold {
     EnginePart2(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {

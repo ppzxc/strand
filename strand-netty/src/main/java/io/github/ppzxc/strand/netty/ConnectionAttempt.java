@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.netty;
 
 import io.netty.util.concurrent.Promise;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class ConnectionAttempt extends ConnectionSignals {
     @Nullable
     ConnectAttemptState attempt;

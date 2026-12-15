@@ -14,9 +14,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class AppExampleSupport {
 
     static final int ECHO_TYPE = 256;

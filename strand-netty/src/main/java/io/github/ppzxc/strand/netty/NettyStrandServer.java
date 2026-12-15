@@ -23,10 +23,8 @@ import java.net.SocketAddress;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NettyStrandServer {
     private final CommonSettings.Common common;

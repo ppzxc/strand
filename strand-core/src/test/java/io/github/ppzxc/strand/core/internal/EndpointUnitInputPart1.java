@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.Arrays;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 abstract class EndpointUnitInputPart1 extends EndpointUnitInputPart0 {
 
     @Test

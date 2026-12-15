@@ -7,10 +7,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 abstract class EndpointPart30 extends EndpointPart29 {
 
     @Test

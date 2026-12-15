@@ -14,4 +14,5 @@
     </properties>
   </rule>
   <rule name="JSpecifyNullness" language="java" class="io.github.ppzxc.strand.quality.NullnessImportRule" message="Use JSpecify for nullness annotations."/>
+  <rule name="NullMarkedPlacement" language="java" class="io.github.ppzxc.strand.quality.NullMarkedPlacementRule" message="Declare @NullMarked on package-info.java, not on types or executables."/>
 </ruleset>

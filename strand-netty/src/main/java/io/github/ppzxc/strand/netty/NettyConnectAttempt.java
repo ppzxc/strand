@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.netty;
 
 import io.netty.util.concurrent.Future;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class NettyConnectAttempt {
     private final Future<NettyStrandConnection> connectionResult;
     private final Future<@Nullable Void> released;

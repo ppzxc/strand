@@ -5,9 +5,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class PeerLinkWork2 extends PeerLinkWork {
     void writeRaw(final byte[] bytes) throws IOException {
         lock.lock();

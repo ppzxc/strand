@@ -10,9 +10,7 @@ import java.util.Base64;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyWebSocketWork3 extends NettyWebSocketWork2 {
     static void answerUpgradeWithoutSubprotocol(final ServerSocket fake) {
         try (Socket socket = fake.accept()) {

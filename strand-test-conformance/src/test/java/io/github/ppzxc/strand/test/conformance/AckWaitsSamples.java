@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.test.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonObject;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class AckWaitsSamples {
     private AckWaitsSamples() {}
 

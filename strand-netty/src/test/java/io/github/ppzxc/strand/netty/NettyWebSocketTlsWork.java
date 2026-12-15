@@ -5,9 +5,7 @@ import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.core.TrackedResources;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyWebSocketTlsWork {
     final TrackedResources closeables = new TrackedResources();
 

@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.netty;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.logging.Logger;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class NettyRealRigWork {
     static final Logger LOGGER = Logger.getLogger(NettyRealRig.class.getName());
 

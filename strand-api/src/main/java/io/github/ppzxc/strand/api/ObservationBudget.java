@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.api;
 
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class ObservationBudget {
     private final ReentrantLock lock = new ReentrantLock();
     private final long limit;

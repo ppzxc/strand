@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.core;
 
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class RequestedRuntimeAssertions {
 
     private RequestedRuntimeAssertions() {}

@@ -13,11 +13,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class NioPreparationDeadlineTest extends NioTestFixture {
     @Test
     void theClientPreparationDeadlineCountsFromTheConnectCallAndEndsAStuckAuthentication()

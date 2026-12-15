@@ -4,9 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Locale;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class Steps {
 
     private Steps() {}

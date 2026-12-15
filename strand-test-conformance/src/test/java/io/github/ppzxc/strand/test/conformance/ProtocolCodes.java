@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.test.conformance;
 
 import com.google.gson.JsonElement;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class ProtocolCodes {
 
     private ProtocolCodes() {}

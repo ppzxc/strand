@@ -4,10 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.OptionalLong;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EndpointUnsentIdlePingTest extends EndpointUnsentIdlePingPart0 {
     @Override
     boolean isEndpointUnsentIdlePingPart0() {

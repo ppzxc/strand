@@ -9,9 +9,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class RealRig implements AutoCloseable {
     private final AppFixture appFixture;
     private final RealRigServer serverSide;

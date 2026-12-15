@@ -6,10 +6,8 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import java.time.Duration;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
     @Test
     void aClientWithEveryRequiredSettingBuildsAndWritesTheDocumentedDefaults() {

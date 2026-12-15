@@ -7,9 +7,7 @@ import io.github.ppzxc.strand.api.Result;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyRealRigWork3 extends NettyRealRigWork2 implements AutoCloseable {
     long serverCurrentUsage(final Resource resource) {
         return server.resourceUsage(resource).current();

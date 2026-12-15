@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class Event extends EventView {
 
     static final int RESPONSE_MISMATCH = Status.INTERNAL;

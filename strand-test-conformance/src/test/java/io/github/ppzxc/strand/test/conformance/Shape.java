@@ -5,9 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class Shape {
     static final Shape EMPTY =
             new Shape(Collections.<String, FieldCheck>emptyMap(), Collections.<String, FieldCheck>emptyMap());

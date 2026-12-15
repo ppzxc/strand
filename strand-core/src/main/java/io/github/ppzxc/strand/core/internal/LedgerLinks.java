@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.core.internal;
 import io.github.ppzxc.strand.core.internal.OwnRequestLedger.Outcome;
 import io.github.ppzxc.strand.core.internal.OwnRequestLedger.Record;
 import io.github.ppzxc.strand.core.internal.OwnRequestLedger.RequestState;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class LedgerLinks extends LedgerQuery {
 
     LedgerLinks(final Outbox outbox, final long firstStreamId, final int ownParity) {

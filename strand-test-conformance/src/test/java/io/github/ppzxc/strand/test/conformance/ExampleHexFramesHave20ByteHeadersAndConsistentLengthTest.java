@@ -9,10 +9,8 @@ import java.io.IOException;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class ExampleHexFramesHave20ByteHeadersAndConsistentLengthTest {
 
     @Test

@@ -8,10 +8,8 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class CoreTcpDeliveryTest {
     private static byte[] pingPayload() {
         return new byte[] {1, 2, 3, 4, 5, 6, 7, 8};

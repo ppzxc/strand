@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.Optional;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class CloseReason {
 
     public enum Kind {

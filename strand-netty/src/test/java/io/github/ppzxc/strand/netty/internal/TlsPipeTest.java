@@ -10,10 +10,8 @@ import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class TlsPipeTest extends TlsPipeWork4 {
     static final class CapturedWire implements TlsPipe.WriteSink {
         private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();

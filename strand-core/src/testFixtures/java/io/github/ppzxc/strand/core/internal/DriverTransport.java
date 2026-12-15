@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public abstract class DriverTransport extends DriverSession {
     DriverTransport(final Endpoint endpoint) {
         super(endpoint);

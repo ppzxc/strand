@@ -5,9 +5,7 @@ import java.io.IOException;
 import java.nio.channels.SocketChannel;
 import java.nio.channels.spi.SelectorProvider;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class StrandServerChannel extends NioServerSocketChannel {
     public StrandServerChannel() {
         super(SelectorProvider.provider());

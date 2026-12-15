@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class PreparationBytes {
     private final ConnectionBudgets budgets;
 

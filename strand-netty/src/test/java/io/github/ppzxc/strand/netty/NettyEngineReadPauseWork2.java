@@ -9,10 +9,8 @@ import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.UnaryOperator;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyEngineReadPauseWork2 extends NettyEngineReadPauseWork {
     @AfterEach
     void tearDown() throws IOException {

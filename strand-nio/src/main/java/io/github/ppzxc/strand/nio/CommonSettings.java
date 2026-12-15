@@ -17,11 +17,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
 import javax.net.ssl.SSLContext;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.PublicMemberInNonPublicType"})
-@NullMarked
 abstract class CommonSettings<B extends CommonSettings<B>> extends CommonChannelSettings<B> {
 
     static final long QUEUE_DEFAULT = WriteQueueLimit.DEFAULT_LIMIT;

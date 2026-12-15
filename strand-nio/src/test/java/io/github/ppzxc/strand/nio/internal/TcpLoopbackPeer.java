@@ -4,9 +4,7 @@ import java.io.IOException;
 import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
 import java.nio.channels.SocketChannel;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class TcpLoopbackPeer {
     private final SocketChannel socketChannel;
 

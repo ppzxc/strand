@@ -1,11 +1,9 @@
 package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class AttemptControl {
     @Nullable
     ConnectAttemptState attempt;

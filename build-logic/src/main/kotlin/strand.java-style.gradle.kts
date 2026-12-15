@@ -1,3 +1,4 @@
+import io.github.ppzxc.strand.buildlogic.NullMarkedPackageCheck
 import io.github.ppzxc.strand.buildlogic.repositoryJavaSources
 import java.io.File
 import java.nio.file.Path
@@ -31,6 +32,28 @@ val checkJavaComments = tasks.register("checkJavaComments") {
     }
     if (findings.isNotEmpty()) {
       throw GradleException("Java 스타일 위반 ${findings.size}개:\n${findings.sorted().joinToString("\n") { "  - $it" }}")
+    }
+  }
+}
+
+val verifyNullMarkedPackages = tasks.register("verifyNullMarkedPackages") {
+  group = "verification"
+  description = "Checks that every Java source package has a package-info.java with JSpecify @NullMarked."
+  val sourceFiles: FileCollection = objects.fileCollection().from(repositoryJavaSources())
+  val projectRoot = layout.projectDirectory.asFile
+  inputs.files(sourceFiles).withPathSensitivity(PathSensitivity.RELATIVE)
+  doLast {
+    val rootPath = projectRoot.toPath()
+    val sources = sourceFiles.files.associate { file ->
+      val relativePath = rootPath.relativize(file.toPath()).toString().replace('\\', '/')
+      relativePath to file.readText()
+    }
+    val violations = NullMarkedPackageCheck.verify(sources)
+    if (violations.isNotEmpty()) {
+      throw GradleException(
+        "NullMarked 패키지 위반 ${violations.size}개:\n" +
+          violations.joinToString("\n") { "  - ${it.path}: ${it.message}" },
+      )
     }
   }
 }
@@ -69,5 +92,5 @@ val verifySuppressionBaseline = tasks.register<Exec>("verifySuppressionBaseline"
 }
 
 tasks.named("check") {
-  dependsOn(checkJavaComments, verifySuppressionBaseline)
+  dependsOn(checkJavaComments, verifyNullMarkedPackages, verifySuppressionBaseline)
 }

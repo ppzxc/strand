@@ -7,12 +7,10 @@ import io.github.ppzxc.strand.nio.internal.ControlledPassage;
 import java.time.Duration;
 import java.util.List;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-@NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class FrameSizeIntegrationTest {

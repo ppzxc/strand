@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import java.net.SocketAddress;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class AuthenticatedPeer {
     private final Object principalValue;
     private final SocketAddress peerAddress;

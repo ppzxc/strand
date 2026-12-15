@@ -5,9 +5,7 @@ import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.Combinators;
 import net.jqwik.api.Provide;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class FramePropertiesPart0 {
 
     static final int FIRST_APP_TYPE = 0x0100;

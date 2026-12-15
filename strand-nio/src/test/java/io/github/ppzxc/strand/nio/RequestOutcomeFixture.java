@@ -11,11 +11,9 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class RequestOutcomeFixture {
     static final Duration DEADLINE = Duration.ofMillis(10);
     static final byte[] BODY = new byte[200];

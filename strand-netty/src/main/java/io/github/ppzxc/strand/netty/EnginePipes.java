@@ -26,10 +26,8 @@ import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ScheduledFuture;
 import javax.net.ssl.SSLEngine;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePipes extends EnginePart5 {
     EnginePipes(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {

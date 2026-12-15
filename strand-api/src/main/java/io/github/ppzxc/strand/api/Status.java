@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.api;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 @SuppressWarnings({"PMD.DataClass", "PMD.LongVariable", "PMD.ShortVariable"})
 public final class Status {
     public static final int OK = 0;

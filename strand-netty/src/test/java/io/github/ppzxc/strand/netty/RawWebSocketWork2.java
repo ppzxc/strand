@@ -11,10 +11,8 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Locale;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class RawWebSocketWork2 extends RawWebSocketWork {
     static final int CONTINUATION = 0x0;
     static final int TEXT = 0x1;

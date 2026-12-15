@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.test.conformance;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 final class Java8Strings {
 
     private Java8Strings() {}

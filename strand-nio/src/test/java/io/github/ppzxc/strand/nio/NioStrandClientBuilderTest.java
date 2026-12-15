@@ -3,11 +3,9 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.api.Resource;
 import java.time.Duration;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class NioStrandClientBuilderTest extends NioStrandBuilderFixture {
     @Nested
     class ClientValidation {

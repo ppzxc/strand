@@ -9,9 +9,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class WsPeerWork3 extends WsPeerWork2 {
     static WsPeer connect(final int port, final String path)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {

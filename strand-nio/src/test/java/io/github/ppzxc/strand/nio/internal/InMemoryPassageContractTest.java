@@ -2,11 +2,9 @@ package io.github.ppzxc.strand.nio.internal;
 
 import java.io.IOException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class InMemoryPassageContractTest {
     private static final long BLOCKED_AFTER = 4096;
 

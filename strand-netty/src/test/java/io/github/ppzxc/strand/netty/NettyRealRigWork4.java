@@ -7,9 +7,7 @@ import io.github.ppzxc.strand.api.Status;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyRealRigWork4 extends NettyRealRigWork3 {
     void awaitServerHandler() throws InterruptedException {
         for (int attempt = 0; attempt < 100; attempt++) {

@@ -8,10 +8,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.math.BigInteger;
 import java.util.Arrays;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class FieldCheckTest {
 
     private static final Check CHECK = Check.forFile("f.json");

@@ -6,9 +6,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class ToggleExecutor implements Executor {
     private final Executor delegate;
     private final List<Runnable> stalledTasks = new ArrayList<>();

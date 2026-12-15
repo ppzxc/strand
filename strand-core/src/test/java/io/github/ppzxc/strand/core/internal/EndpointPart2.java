@@ -6,9 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class EndpointPart2 extends EndpointPart1 {
 
     static Endpoint establishedClientWithPeerFrameSize(final int maxFrameSize) {

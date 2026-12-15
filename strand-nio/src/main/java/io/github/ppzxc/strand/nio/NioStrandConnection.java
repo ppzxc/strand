@@ -6,10 +6,8 @@ import io.github.ppzxc.strand.api.RequestOptions;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicReference;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class NioStrandConnection extends ConnectionShell {
     private final AtomicReference<@Nullable AuthenticatedPeer> peer = new AtomicReference<>();
     private final AtomicReference<OptionalLong> authLifetime = new AtomicReference<>(OptionalLong.empty());

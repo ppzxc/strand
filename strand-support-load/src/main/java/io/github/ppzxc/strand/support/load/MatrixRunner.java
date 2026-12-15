@@ -13,10 +13,8 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class MatrixRunner {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private final RunOptions options;

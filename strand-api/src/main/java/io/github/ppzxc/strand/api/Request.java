@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.api;
 
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class Request {
     private final int requestType;
     private final byte[] requestPayload;

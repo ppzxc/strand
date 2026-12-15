@@ -8,11 +8,9 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LooseCoupling"})
-@NullMarked
 class MatrixDtoTest {
     @Test
     void matrixCellIsARecordInTheJava25LoadSourceSet() {

@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class NettyEngineReadPauseWork {
     static final int PING_TYPE = 0x0002;
     static final int HEADER = 20;

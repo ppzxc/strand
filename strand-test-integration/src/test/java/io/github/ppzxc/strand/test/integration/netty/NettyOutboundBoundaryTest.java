@@ -19,10 +19,8 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class NettyOutboundBoundaryTest {
     @Test
     void channelReportsSocketProgressBeforeReleasingOutboundBuffer() throws IOException, InterruptedException {

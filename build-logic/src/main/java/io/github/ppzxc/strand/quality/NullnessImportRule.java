@@ -4,9 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import net.sourceforge.pmd.lang.java.ast.ASTImportDeclaration;
 import net.sourceforge.pmd.lang.java.rule.AbstractJavaRule;
 import net.sourceforge.pmd.reporting.RuleContext;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class NullnessImportRule extends AbstractJavaRule {
     private static final ImmutableSet<String> NULLNESS_TYPES = ImmutableSet.of(
             "CheckForNull",

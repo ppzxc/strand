@@ -10,10 +10,8 @@ import io.github.ppzxc.strand.nio.internal.TlsTestSupport;
 import java.util.Arrays;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class AppExamplesTest {
 

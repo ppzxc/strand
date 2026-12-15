@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.io.ByteArrayOutputStream;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class FrameRead {
 
     private FrameRead() {}

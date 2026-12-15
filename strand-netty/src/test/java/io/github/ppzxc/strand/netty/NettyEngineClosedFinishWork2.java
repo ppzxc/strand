@@ -5,10 +5,8 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyEngineClosedFinishWork2 extends NettyEngineClosedFinishWork {
     @AfterEach
     void tearDown() throws IOException {

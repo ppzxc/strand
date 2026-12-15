@@ -6,10 +6,8 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.Admission;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.Phase;
 import java.util.stream.Stream;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.params.provider.Arguments;
 
-@NullMarked
 abstract class ConnectionPhasePart0 {
 
     static final int APP = FrameType.FIRST_APPLICATION;

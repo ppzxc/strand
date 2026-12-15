@@ -5,10 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.ObservationBudget;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.ResultCompletion;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class IncomingStateTest {
 
     @Test

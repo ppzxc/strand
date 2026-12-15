@@ -5,10 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.core.internal.LivenessTimers.Expiry;
 import io.github.ppzxc.strand.core.internal.LivenessTimers.Kind;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 abstract class LivenessTimersPart2 extends LivenessTimersPart1 {
 
     @Test

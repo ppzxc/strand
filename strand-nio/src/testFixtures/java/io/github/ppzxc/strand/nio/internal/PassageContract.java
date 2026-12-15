@@ -12,12 +12,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LawOfDemeter"})
-@NullMarked
 public abstract class PassageContract extends PassageContractReads {
 
     public static void writeFully(final Passage passage, final OutboundMessage message) throws IOException {

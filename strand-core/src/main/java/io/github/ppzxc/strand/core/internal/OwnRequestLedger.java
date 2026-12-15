@@ -5,10 +5,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class OwnRequestLedger extends LedgerAdmission {
 
     private static final Comparator<Record> EXPIRY_ORDER = (a, b) -> {

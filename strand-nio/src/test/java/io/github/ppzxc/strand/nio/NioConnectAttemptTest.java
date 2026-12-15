@@ -23,12 +23,10 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("PMD.CloseResource")
-@NullMarked
 class NioConnectAttemptTest extends NioConnectAttemptFixture {
 
     private static final String AUTH_SCHEME = "TOKEN";

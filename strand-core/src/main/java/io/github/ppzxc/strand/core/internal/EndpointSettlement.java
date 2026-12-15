@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.Iterator;
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public class EndpointSettlement extends EndpointOutbound {
 
     protected EndpointSettlement(final boolean server, final EndpointConfig config) {

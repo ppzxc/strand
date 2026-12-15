@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.test.integration;
 
 import java.util.Locale;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 enum Transport {
     NIO,
     NETTY;

@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public class EndpointAuthGate extends EndpointPeerFrames {
 
     protected EndpointAuthGate(final boolean server, final EndpointConfig config) {

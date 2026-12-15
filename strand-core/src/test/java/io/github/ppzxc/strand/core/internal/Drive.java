@@ -6,9 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.WeakHashMap;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class Drive {
     private static final Map<Endpoint, EndpointDriver> DRIVERS = Collections.synchronizedMap(new WeakHashMap<>());
 

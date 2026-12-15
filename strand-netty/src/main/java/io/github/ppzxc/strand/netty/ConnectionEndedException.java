@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class ConnectionEndedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 

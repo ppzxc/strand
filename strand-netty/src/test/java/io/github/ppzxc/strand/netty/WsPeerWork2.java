@@ -15,9 +15,7 @@ import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class WsPeerWork2 extends WsPeerWork {
     @SuppressWarnings({"PMD.CloseResource", "PMD.UseTryWithResources"})
     static WsPeer connect(final int port, final String path, final EndpointConfig config, final boolean sendPreface)

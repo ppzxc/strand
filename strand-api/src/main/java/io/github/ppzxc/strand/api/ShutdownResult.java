@@ -4,9 +4,7 @@ import java.io.Serializable;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class ShutdownResult implements Serializable {
     private static final long serialVersionUID = 1L;
     private final ShutdownKind shutdownKind;

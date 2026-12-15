@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class UnreleasedHandler {
     private final PreparedHandler prepared;
     private final UnreleasedHandlers registry;

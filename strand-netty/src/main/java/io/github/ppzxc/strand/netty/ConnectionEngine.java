@@ -23,9 +23,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.logging.Logger;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class ConnectionEngine extends EngineLoops {
     static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.netty");

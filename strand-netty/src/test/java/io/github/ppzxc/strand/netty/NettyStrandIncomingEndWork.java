@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.netty;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class NettyStrandIncomingEndWork {
     static final int FIRST_COUNT = 1;
 

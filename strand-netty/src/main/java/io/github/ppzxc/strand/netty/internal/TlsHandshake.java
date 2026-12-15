@@ -7,9 +7,7 @@ import java.util.ArrayDeque;
 import java.util.Optional;
 import java.util.Queue;
 import javax.net.ssl.SSLEngine;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
 class TlsHandshake {
     final SSLEngine engine;

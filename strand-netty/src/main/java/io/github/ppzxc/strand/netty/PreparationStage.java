@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 public enum PreparationStage {
     CONNECTION,
     SECURITY,

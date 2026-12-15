@@ -6,11 +6,9 @@ import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.function.LongSupplier;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.PublicMemberInNonPublicType"})
-@NullMarked
 abstract class CommonChannelSettings<B extends CommonChannelSettings<B>> {
     @Nullable
     NioSecurity securityValue;

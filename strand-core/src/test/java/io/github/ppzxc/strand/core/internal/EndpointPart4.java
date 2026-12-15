@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.List;
 import java.util.Locale;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class EndpointPart4 extends EndpointPart3 {
 
     static Endpoint serverWithDeferredRequest() {

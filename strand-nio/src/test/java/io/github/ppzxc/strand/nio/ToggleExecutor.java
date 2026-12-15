@@ -9,9 +9,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class ToggleExecutor implements Executor {
     private static final int CONTEXT_LIMIT = 160;
 

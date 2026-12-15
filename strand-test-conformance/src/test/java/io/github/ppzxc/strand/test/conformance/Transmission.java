@@ -6,9 +6,7 @@ import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.util.List;
 import java.util.Map;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 interface Transmission {
 
     void deliver(EndpointDriver driver, byte[] bytes);

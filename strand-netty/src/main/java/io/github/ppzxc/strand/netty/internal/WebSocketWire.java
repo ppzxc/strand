@@ -9,9 +9,7 @@ import io.netty.handler.codec.http.websocketx.WebSocketDecoderConfig;
 import io.netty.handler.codec.http.websocketx.WebSocketFrameAggregator;
 import java.io.IOException;
 import java.net.URI;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class WebSocketWire extends WebSocketIo {
     public static final String SUBPROTOCOL = "strand";
 

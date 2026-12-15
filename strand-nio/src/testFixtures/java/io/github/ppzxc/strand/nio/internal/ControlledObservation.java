@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.nio.internal;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@NullMarked
 class ControlledObservation extends ControlledCapacity {
     ControlledObservation(final Passage delegate) {
         super(delegate);

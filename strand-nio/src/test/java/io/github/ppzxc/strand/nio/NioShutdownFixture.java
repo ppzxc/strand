@@ -5,9 +5,7 @@ import java.time.Duration;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NioShutdownFixture extends NioTestFixture {
     static final String EXECUTOR_PREFIX = "app-executor-";
 

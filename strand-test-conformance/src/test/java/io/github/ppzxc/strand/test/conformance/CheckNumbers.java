@@ -5,9 +5,7 @@ import com.google.gson.JsonObject;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.regex.Pattern;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 final class CheckNumbers {
 

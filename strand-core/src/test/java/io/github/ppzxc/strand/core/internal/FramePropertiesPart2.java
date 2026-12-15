@@ -7,9 +7,7 @@ import java.util.List;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.statistics.Statistics;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 abstract class FramePropertiesPart2 extends FramePropertiesPart1 {
 

@@ -8,10 +8,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.OptionalLong;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class EndpointLocalFailure extends EndpointFrameBytes {
 
     protected EndpointLocalFailure(final boolean server, final EndpointConfig config) {

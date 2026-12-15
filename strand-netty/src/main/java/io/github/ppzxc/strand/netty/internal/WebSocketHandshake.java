@@ -27,9 +27,7 @@ import io.netty.util.ReferenceCountUtil;
 import java.net.URI;
 import java.util.Objects;
 import java.util.function.Supplier;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class WebSocketHandshake {
     private static final int MAX_HTTP_BYTES = 16 * 1024;
 

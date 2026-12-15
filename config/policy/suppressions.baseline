@@ -390,7 +390,6 @@ java|strand-support-examples/src/main/java/io/github/ppzxc/strand/support/exampl
 java|strand-support-examples/src/main/java/io/github/ppzxc/strand/support/examples/NettyAppExample.java|PMD.ExcessiveImports|1
 java|strand-support-examples/src/main/java/io/github/ppzxc/strand/support/examples/NettyWebSocketExample.java|PMD.CloseResource|1
 java|strand-support-examples/src/main/java/io/github/ppzxc/strand/support/examples/NioAppExample.java|PMD.CloseResource|1
-java|strand-support-examples/src/main/java/io/github/ppzxc/strand/support/examples/NioAppExample.java|PMD.ExcessiveImports|1
 java|strand-support-examples/src/main/java/io/github/ppzxc/strand/support/examples/ServerExample.java|PMD.AvoidCatchingGenericException|1
 java|strand-support-examples/src/main/java/io/github/ppzxc/strand/support/examples/TcpClientExample.java|PMD.CloseResource|1
 java|strand-support-examples/src/test/java/io/github/ppzxc/strand/support/examples/AppExamplesTest.java|PMD.LoosePackageCoupling|1

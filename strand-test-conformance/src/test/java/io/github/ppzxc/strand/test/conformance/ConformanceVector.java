@@ -5,9 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.UnaryOperator;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class ConformanceVector {
 
     private final String identifier;

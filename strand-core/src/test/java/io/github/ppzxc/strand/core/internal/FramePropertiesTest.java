@@ -6,9 +6,7 @@ import java.util.Arrays;
 import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
 class FramePropertiesTest extends FramePropertiesPart2 {
     @Override

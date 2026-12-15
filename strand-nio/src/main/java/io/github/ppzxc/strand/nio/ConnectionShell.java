@@ -5,10 +5,8 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import io.github.ppzxc.strand.api.Result;
 import java.net.SocketAddress;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings({"PMD.PublicMemberInNonPublicType", "NullAway.Init"})
-@NullMarked
 class ConnectionShell {
     ConnectionEngine engine;
     private final SocketAddress peerAddress;

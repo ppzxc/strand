@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.test.conformance;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 final class RequirementScan {
 

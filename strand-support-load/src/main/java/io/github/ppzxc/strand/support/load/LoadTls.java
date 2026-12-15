@@ -23,9 +23,7 @@ import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSession;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManagerFactory;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class LoadTls {
     static final String PROTOCOL = "TLSv1.3";
     static final String CIPHER_SUITE = "TLS_AES_128_GCM_SHA256";

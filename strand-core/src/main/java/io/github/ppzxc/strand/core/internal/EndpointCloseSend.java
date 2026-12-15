@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public class EndpointCloseSend extends EndpointSettlement {
 
     protected EndpointCloseSend(final boolean server, final EndpointConfig config) {

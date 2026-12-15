@@ -11,9 +11,7 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class EngineIngress extends EnginePrep {
     static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.nio");
 

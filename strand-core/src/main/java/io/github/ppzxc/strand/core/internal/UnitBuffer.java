@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.Arrays;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class UnitBuffer {
 
     static final int PREFIX_LENGTH = 6;

@@ -10,10 +10,8 @@ import io.netty.channel.EventLoop;
 import java.net.SocketAddress;
 import java.util.Objects;
 import javax.net.ssl.SSLContext;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class ConnectionParams extends ConnectionAttempt {
     private final Role connectionRole;

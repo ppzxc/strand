@@ -38,6 +38,52 @@ class RequiredErrorProneChecksTest {
   }
 
   @Test
+  fun `패키지 NullMarked만으로 클래스가 컴파일된다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.source("p/package-info.java", "@org.jspecify.annotations.NullMarked\npackage p;\n")
+    f.source("p/Clean.java", "package p;\npublic class Clean { public String value() { return \"ok\"; } }\n")
+
+    val result = f.run("compileJava")
+
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+  }
+
+  @Test
+  fun `패키지 마킹이 없으면 RequireExplicitNullMarking으로 컴파일이 실패한다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.source("p/Missing.java", "package p;\npublic class Missing {}\n")
+
+    val result = f.fail("compileJava")
+
+    assertThat(result.output).contains("error: [RequireExplicitNullMarking]")
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
+  fun `package-info에 NullMarked가 없으면 AddNullMarkedToPackageInfo로 컴파일이 실패한다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.source("p/package-info.java", "package p;\n")
+    f.source("p/Missing.java", "package p;\npublic class Missing {}\n")
+
+    val result = f.fail("compileJava")
+
+    assertThat(result.output).contains("error: [AddNullMarkedToPackageInfo]")
+  }
+
+  @Test
+  fun `테스트 소스도 패키지 NullMarked가 없으면 컴파일이 실패한다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.source("p/package-info.java", "@org.jspecify.annotations.NullMarked\npackage p;\n")
+    f.source("p/Clean.java", "package p;\npublic class Clean {}\n")
+    f.write("src/test/java/q/MissingTest.java", "package q;\nclass MissingTest {}\n")
+
+    val result = f.fail("compileTestJava")
+
+    assertThat(result.output).contains("error: [RequireExplicitNullMarking]")
+    assertThat(result.task(":compileTestJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
   fun `javac 컴파일 오류는 경고 수집 중에도 컴파일을 실패시킨다`() {
     val f = BuildFixture(dir, "strand.internal-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
     f.source("p/Broken.java", "package p;\npublic class Broken { String value() { return 123; } }\n")

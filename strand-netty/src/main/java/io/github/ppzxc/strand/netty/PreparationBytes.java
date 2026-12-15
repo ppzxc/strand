@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class PreparationBytes {
     private final ReentrantLock lock = new ReentrantLock();

@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.support.load;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class LoadCliArguments {
 
     private LoadCliArguments() {}

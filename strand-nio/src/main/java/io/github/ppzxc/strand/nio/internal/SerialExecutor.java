@@ -6,9 +6,7 @@ import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class SerialExecutor implements Executor {
     private final Executor backing;
     private final Deque<Runnable> queue = new ArrayDeque<>();

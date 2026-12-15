@@ -14,14 +14,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.TestReporter;
 
-@NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 class VectorConformanceTest {
     static void writeFile(final Path dir, final String name, final String... ids) throws IOException {

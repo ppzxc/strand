@@ -17,13 +17,11 @@ import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class TlsPassageTest {
     private static final String LOCALHOST = "localhost";
 
@@ -177,7 +175,6 @@ class TlsPassageTest {
     }
 
     @Nested
-    @NullMarked
     class HandshakeTests {
         private void requireValidConsumption(final int consumed, final int remaining) {
             assertThat(consumed).isBetween(0, remaining);
@@ -278,7 +275,6 @@ class TlsPassageTest {
     }
 
     @Nested
-    @NullMarked
     class SecurityAndClosureTests {
         private void expectSslOrCompletion(final TlsPassage passage) {
             try {

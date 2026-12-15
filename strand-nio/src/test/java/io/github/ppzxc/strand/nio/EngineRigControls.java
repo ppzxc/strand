@@ -5,10 +5,8 @@ import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
 import io.github.ppzxc.strand.nio.internal.OwnerBudgets;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class EngineRigControls {
     private final EngineRigPassageControl passage;
     private final EngineRigGateControl gate;

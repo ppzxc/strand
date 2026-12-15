@@ -4,9 +4,7 @@ import io.github.ppzxc.strand.core.internal.Endpoint;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class PeerLinkWork4 extends PeerLinkWork3 {
     void readLoop() {
         final byte[] buffer = new byte[16 * 1024];

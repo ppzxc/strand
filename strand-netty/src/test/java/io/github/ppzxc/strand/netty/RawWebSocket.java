@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import java.nio.charset.StandardCharsets;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class RawWebSocket extends RawWebSocketWork4 {
     static final class Frame {
         final int opcode;

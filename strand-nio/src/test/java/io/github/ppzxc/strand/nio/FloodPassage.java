@@ -6,10 +6,8 @@ import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@NullMarked
 final class FloodPassage implements Passage {
     private Passage inner;
     private final AtomicInteger remainingFrames = new AtomicInteger();

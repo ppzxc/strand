@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.nio.internal;
 
 import io.github.ppzxc.strand.core.internal.CloseReason;
 import java.io.IOException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public interface Passage extends AutoCloseable {
 
     default Inbound await(final long timeoutMs) throws IOException {

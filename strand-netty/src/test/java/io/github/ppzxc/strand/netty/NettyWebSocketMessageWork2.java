@@ -6,10 +6,8 @@ import io.github.ppzxc.strand.core.internal.Event;
 import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyWebSocketMessageWork2 extends NettyWebSocketMessageWork {
     @AfterEach
     void cleanUp() throws IOException {

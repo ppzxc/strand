@@ -12,11 +12,9 @@ import io.github.ppzxc.strand.nio.internal.Passage;
 import io.github.ppzxc.strand.nio.internal.TlsPassage;
 import java.util.Objects;
 import java.util.Optional;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 abstract class EnginePrep extends EngineState {
     EnginePrep(final NioStrandConnection facade, final ConnectionParams params) {
         super(facade, params);

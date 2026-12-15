@@ -7,9 +7,7 @@ import io.github.ppzxc.strand.core.internal.EndpointDriver;
 import java.io.InputStream;
 import java.net.Socket;
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class WsPeer extends WsPeerWork4 {
     WsPeer(final Socket socket, final InputStream input, final EndpointConfig config, final boolean autoPump) {
         super();

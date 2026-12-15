@@ -6,9 +6,7 @@ import com.google.gson.JsonObject;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class VectorCrossCheck {
     private VectorCrossCheck() {}
 

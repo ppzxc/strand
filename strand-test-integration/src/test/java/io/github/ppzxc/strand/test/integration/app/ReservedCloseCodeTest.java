@@ -17,11 +17,9 @@ import java.net.SocketTimeoutException;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class ReservedCloseCodeTest {
     private static final int RESERVED_CODE = 99;

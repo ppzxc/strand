@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 class ConnectionHandshake extends ConnectionEnding {
 
     ConnectionHandshake(final boolean server, final ConnectionPhase.Phase established) {

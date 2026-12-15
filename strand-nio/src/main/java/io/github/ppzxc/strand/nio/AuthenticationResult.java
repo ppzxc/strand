@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import java.util.Objects;
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class AuthenticationResult {
     enum Kind {
         ACCEPTED,

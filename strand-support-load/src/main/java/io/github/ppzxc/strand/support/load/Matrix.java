@@ -9,10 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class Matrix {
     private static final List<Integer> CORE_CONNECTIONS = List.of(1, 100);
     private static final List<Integer> CORE_BODIES = List.of(64, 1024);

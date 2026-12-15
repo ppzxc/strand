@@ -16,10 +16,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class RequirementIndex {
     final Map<String, Requirement> requirementsById = new LinkedHashMap<>();
     final List<Problem> problemList = new ArrayList<>();

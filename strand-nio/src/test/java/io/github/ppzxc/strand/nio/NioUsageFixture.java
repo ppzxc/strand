@@ -11,9 +11,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NioUsageFixture extends NioTestFixture {
     static final String BODY = "body";
 

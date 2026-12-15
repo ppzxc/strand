@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.Optional;
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public class EventView extends EventPayload {
 
     EventView(

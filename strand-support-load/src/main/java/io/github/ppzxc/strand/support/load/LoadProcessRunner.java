@@ -8,10 +8,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class LoadProcessRunner {
     private static final String SERVER_ROLE = "server";
     private static final String LOADGEN_ROLE = "loadgen";

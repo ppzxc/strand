@@ -5,9 +5,7 @@ import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
 import java.util.concurrent.atomic.AtomicLong;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class LoadMetrics {
     private final LoadLatencyMetrics latency;
     private final AtomicLong sent = new AtomicLong();

@@ -5,9 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class EndpointPart6 extends EndpointPart5 {
 
     static String keyBytes(final int count) {

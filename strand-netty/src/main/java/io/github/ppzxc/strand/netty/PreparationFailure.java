@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import java.net.SocketAddress;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class PreparationFailure {
     private final SocketAddress peerAddress;
     private final PreparationStage failureStage;

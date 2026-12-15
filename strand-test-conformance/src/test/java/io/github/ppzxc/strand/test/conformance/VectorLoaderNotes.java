@@ -5,9 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.util.Map;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class VectorLoaderNotes {
     private VectorLoaderNotes() {}
 

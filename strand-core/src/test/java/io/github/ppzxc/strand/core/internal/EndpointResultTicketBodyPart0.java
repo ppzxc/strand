@@ -4,9 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Collections;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class EndpointResultTicketBodyPart0 {
 
     static final int REQUEST_TYPE = 0x0100;

@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import java.net.URI;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class WireFactory {
     private static final String[] REQUIRED = {
         "io.netty.handler.codec.http.HttpServerCodec",

@@ -9,12 +9,10 @@ import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.nio.internal.ControlledPassage;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-@NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class TransportFailureIntegrationTest {

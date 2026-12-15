@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 abstract class EndpointPart1 extends EndpointPart0 {
 
     static Endpoint serverAfterPreface(final EndpointConfig config) {

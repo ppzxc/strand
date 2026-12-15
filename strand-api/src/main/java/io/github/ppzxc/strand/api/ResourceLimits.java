@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.api;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class ResourceLimits {
     private final ConnectionLimits connection;
     private final OwnerLimits owner;

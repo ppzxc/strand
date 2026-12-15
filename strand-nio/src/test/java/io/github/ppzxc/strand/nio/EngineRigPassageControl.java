@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class EngineRigPassageControl {
     private final EngineRigPassageWriteControl writeControl;
     private final EngineRigPassageStateControl stateControl;

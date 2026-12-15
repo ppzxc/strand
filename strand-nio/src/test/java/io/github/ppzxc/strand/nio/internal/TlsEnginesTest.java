@@ -19,10 +19,8 @@ import javax.net.ssl.SSLSessionContext;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class TlsEnginesTest {
     private static final class DelegatingSslContextSpi extends SSLContextSpi {
         private final SSLContext delegate;

@@ -8,9 +8,7 @@ import io.github.ppzxc.strand.api.RequestHandle;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyEngineBlockedWriteWork2 extends NettyEngineBlockedWriteWork {
     static final long ACK_TIMEOUT_MS = 1000;
     static final long IDLE_INTERVAL_MS = 3000;

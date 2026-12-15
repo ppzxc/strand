@@ -7,10 +7,8 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyOutputReferenceReturnWork2 extends NettyOutputReferenceReturnWork {
     @AfterEach
     void tearDown() throws IOException {

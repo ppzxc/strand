@@ -14,10 +14,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class TcpConnectorBranchTest extends TcpConnectorBranchFixture {
     @Test
     void anEmptyResolutionFailsAsUnknownHost() {

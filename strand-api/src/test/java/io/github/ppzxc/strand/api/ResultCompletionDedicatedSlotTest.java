@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.concurrent.CompletableFuture;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class ResultCompletionDedicatedSlotTest {
     @Test
     void aDedicatedSlotLetsTheFirstObservationThroughWhileGeneralBudgetsAreFull() {

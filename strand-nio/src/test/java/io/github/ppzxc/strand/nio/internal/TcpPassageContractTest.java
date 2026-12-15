@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.nio.internal;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class TcpPassageContractTest extends PassageContract {
     private static final int SMALL_BUFFER = 4096;
 

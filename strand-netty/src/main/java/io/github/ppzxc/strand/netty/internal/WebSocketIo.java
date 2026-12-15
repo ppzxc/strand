@@ -14,10 +14,8 @@ import io.netty.util.ReferenceCountUtil;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Queue;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 abstract class WebSocketIo implements MessageWire {
     final int maxMessageBytes;
     final EmbeddedChannel handshake;

@@ -9,9 +9,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.IntPredicate;
 import java.util.regex.Pattern;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class FrameCatalog {
 
     static final String FIELD_FLAGS = "flags";

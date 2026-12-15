@@ -13,11 +13,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
 @SuppressWarnings("PMD.CloseResource")
-@NullMarked
 class NioConnectAttemptFixture {
     final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
 

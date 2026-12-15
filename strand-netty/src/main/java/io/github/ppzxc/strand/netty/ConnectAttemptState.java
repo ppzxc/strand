@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.netty;
 
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class ConnectAttemptState {
     private final ReentrantLock lock = new ReentrantLock();
     private boolean cancelRequested;

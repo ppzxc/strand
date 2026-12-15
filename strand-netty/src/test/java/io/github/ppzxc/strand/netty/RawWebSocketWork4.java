@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import java.io.IOException;
 import java.io.InputStream;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class RawWebSocketWork4 extends RawWebSocketWork3 {
     static RawWebSocket.Frame read(final InputStream input) throws IOException {
         final int first = readByte(input);

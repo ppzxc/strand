@@ -6,9 +6,7 @@ import io.github.ppzxc.strand.core.internal.EndpointDriver;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class StepSpec {
 
     private final StepKind kind;

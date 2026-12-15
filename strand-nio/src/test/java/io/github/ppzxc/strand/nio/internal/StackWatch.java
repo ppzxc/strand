@@ -4,9 +4,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Predicate;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class StackWatch {
 
     private static final long POLL_NANOS = TimeUnit.MICROSECONDS.toNanos(200);

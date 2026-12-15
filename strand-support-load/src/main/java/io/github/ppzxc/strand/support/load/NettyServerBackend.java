@@ -24,10 +24,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class NettyServerBackend implements ServerBackend {
     private final EventLoopGroup eventLoops = new NioEventLoopGroup(ServerRole.NETTY_EVENT_LOOPS);
     private final RunConfig config;

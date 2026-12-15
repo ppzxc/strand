@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.Objects;
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class AnonymousAuthentication implements EndpointDriver.Authentication {
     private final OptionalLong lifetime;
 

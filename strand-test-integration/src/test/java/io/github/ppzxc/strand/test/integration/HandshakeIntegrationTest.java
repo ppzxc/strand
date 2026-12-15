@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.test.integration;
 import static io.github.ppzxc.strand.test.integration.Fixtures.APPLICATION_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 
-@NullMarked
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
 class HandshakeIntegrationTest {
 

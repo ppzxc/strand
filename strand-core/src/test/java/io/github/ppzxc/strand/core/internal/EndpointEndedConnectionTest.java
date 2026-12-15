@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EndpointEndedConnectionTest extends EndpointEndedConnectionPart3 {
     @Override
     boolean isEndpointEndedConnectionPart3() {

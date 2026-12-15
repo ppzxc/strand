@@ -14,9 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class UncoveredRequirements {
     private static final int MIN_PARTS = 3;
     static final String UNOBSERVABLE = "관측불가";

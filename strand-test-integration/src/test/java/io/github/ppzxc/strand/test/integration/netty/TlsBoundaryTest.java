@@ -8,10 +8,8 @@ import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class TlsBoundaryTest {
     @Test
     void reportsPlaintextConsumptionSeparatelyFromActualCiphertextWrite()

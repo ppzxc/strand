@@ -6,10 +6,8 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.Arrays;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EventKindTest {
 
     private static JsonObject json(final String text) {

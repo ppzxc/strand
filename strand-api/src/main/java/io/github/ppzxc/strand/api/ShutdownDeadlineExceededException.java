@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.api;
 
 import java.util.Map;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class ShutdownDeadlineExceededException extends RuntimeException {
     private static final long serialVersionUID = 1L;
     private final ShutdownResult result;

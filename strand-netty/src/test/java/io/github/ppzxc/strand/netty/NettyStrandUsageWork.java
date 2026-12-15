@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.core.TrackedResources;
 import java.util.logging.Logger;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyStrandUsageWork {
     static final String BODY_PAYLOAD = "body";
     static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.netty");

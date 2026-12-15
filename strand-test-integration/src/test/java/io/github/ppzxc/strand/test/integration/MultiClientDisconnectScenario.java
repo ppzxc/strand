@@ -8,9 +8,7 @@ import io.github.ppzxc.strand.api.RequestResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class MultiClientDisconnectScenario {
     private static final int CLIENT_COUNT = 16;
 

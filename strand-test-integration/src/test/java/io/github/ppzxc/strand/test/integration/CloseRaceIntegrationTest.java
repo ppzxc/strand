@@ -14,12 +14,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-@NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class CloseRaceIntegrationTest {

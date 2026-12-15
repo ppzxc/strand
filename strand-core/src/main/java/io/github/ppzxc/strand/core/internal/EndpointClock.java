@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public class EndpointClock extends EndpointPing {
 
     protected EndpointClock(final boolean server, final EndpointConfig config) {

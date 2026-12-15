@@ -4,9 +4,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings({"PMD.PublicMemberInNonPublicType", "PMD.TooManyMethods"})
 abstract class LimitBuilder<B extends LimitBuilder<B>> {
     static final long UNCONFIGURED = Long.MIN_VALUE;

@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.nio.internal;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLSession;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class TlsSizes {
     private final int appSize;
     private final int packetSize;

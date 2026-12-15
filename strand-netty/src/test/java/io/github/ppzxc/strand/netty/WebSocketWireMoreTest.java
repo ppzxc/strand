@@ -6,10 +6,8 @@ import io.github.ppzxc.strand.netty.internal.WireUpgradeException;
 import java.io.IOException;
 import java.net.URI;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class WebSocketWireMoreTest extends WebSocketWireWork2 {
     @Test

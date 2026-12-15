@@ -15,12 +15,10 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@NullMarked
 class EngineConnectionEndFixture {
     static final byte[] BODY = new byte[20];
     static final long FINISH_MS = 100;

@@ -8,9 +8,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class AppFixtureWork {
     static final int TYPE = 0x0100;
     static final long WAIT_SECONDS = 15;

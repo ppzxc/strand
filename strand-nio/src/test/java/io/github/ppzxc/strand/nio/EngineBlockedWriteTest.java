@@ -18,10 +18,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EngineBlockedWriteTest extends EngineBlockedWriteFixture {
     @Test
     void aPeerThatDoesNotReadEndsTheConnectionWhenTheAckWaitRunsOut()
