@@ -1,15 +1,12 @@
 import com.vanniktech.maven.publish.JavaLibrary
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.SourcesJar
-import io.github.ppzxc.strand.buildlogic.CompilerWarningCollector
-import io.github.ppzxc.strand.buildlogic.CompilerWarningException
 import net.ltgt.gradle.errorprone.errorprone
 import net.ltgt.gradle.nullaway.nullaway
 import org.gradle.external.javadoc.StandardJavadocDocletOptions
 import org.gradle.api.GradleException
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.publish.PublishingExtension
-import java.time.LocalDate
 
 plugins {
   id("strand.java-conventions")
@@ -49,72 +46,6 @@ val nullawayOptions = providers.fileContents(rootProject.layout.projectDirectory
   .asText.map { text -> text.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toList() }
 tasks.withType<JavaCompile>().configureEach {
   options.errorprone.errorproneArgs.addAll(nullawayOptions)
-}
-
-// main 컴파일은 Error Prone 검사를 오류로 처리하고 javac 경고를 아래 수집기로 실패시킨다.
-//
-// `-Werror`를 직접 쓰지 못하는 이유: JSpecify의 @NullMarked는 @Target에 ElementType.MODULE(Java 9)을
-// 가지고 있어서 `--release 8`로 컴파일하면 javac(JDK 21, 25 확인)가 "unknown enum constant
-// ElementType.MODULE" 경고를 낸다. 이 경고는 -Xlint 범주가 아니라 끌 방법이 없고(-nowarn만 가능),
-// -Werror와 함께 쓰면 모든 main 컴파일이 실패한다. 그래서 -Xlint:all,-options는 그대로 두고
-// -Werror 대신 컴파일러 출력을 받아 이 경고 외의 경고가 있으면 태스크를 실패시킨다.
-tasks.named<JavaCompile>("compileJava") {
-  // 병렬 빌드에서 다른 태스크(다른 모듈의 compileTestJava 등)의 경고가 섞이므로 이 태스크의 main 소스 경로만 본다.
-  val collector = CompilerWarningCollector(
-    sourceSets.main.get().java.srcDirs.map { it.absolutePath },
-    taskName = "compileJava",
-    sourceSet = "main",
-    targetRelease = 8,
-    exceptions = listOf(
-      CompilerWarningException(
-        "unknown enum constant ElementType.MODULE",
-        taskName = "compileJava",
-        sourceSet = "main",
-        targetRelease = 8,
-        reason = "JSpecify @NullMarked targets MODULE, which is unavailable to --release 8.",
-        approvedBy = "ppzxc (#478)",
-        reviewBy = LocalDate.parse("2027-02-23"),
-      ),
-      CompilerWarningException(
-        "[options] source value 8 is obsolete and will be removed in a future release",
-        taskName = "compileJava",
-        sourceSet = "main",
-        targetRelease = 8,
-        reason = "Java 8 release options are reported by javac although the target is intentional.",
-        approvedBy = "ppzxc (#478)",
-        reviewBy = LocalDate.parse("2027-02-23"),
-      ),
-      CompilerWarningException(
-        "[options] target value 8 is obsolete and will be removed in a future release",
-        taskName = "compileJava",
-        sourceSet = "main",
-        targetRelease = 8,
-        reason = "Java 8 release options are reported by javac although the target is intentional.",
-        approvedBy = "ppzxc (#478)",
-        reviewBy = LocalDate.parse("2027-02-23"),
-      ),
-      CompilerWarningException(
-        "[options] To suppress warnings about obsolete options, use -Xlint:-options.",
-        taskName = "compileJava",
-        sourceSet = "main",
-        targetRelease = 8,
-        reason = "Java 8 release options are reported by javac although the target is intentional.",
-        approvedBy = "ppzxc (#478)",
-        reviewBy = LocalDate.parse("2027-02-23"),
-      ),
-    ),
-  )
-  doFirst {
-    logging.addStandardOutputListener(collector)
-    logging.addStandardErrorListener(collector)
-  }
-  // 리스너는 이 태스크의 LoggingManager에만 붙으므로 컴파일이 실패해 doLast가 안 돌아도 태스크가 끝나면
-  // Gradle이 정리한다. 컴파일 오류로 실패하면 경고 수집·판정은 건너뛰지만 그 빌드는 이미 실패다.
-  doLast {
-    logging.removeStandardOutputListener(collector)
-    logging.removeStandardErrorListener(collector)
-    collector.failIfAny()
-  }
 }
 
 // test 코드는 NullAway 대상이 아니다. @NullMarked는 main 패키지에 붙어 있어 같은 이름의 test 패키지에도 번지므로 끈다.

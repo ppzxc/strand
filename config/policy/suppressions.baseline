@@ -161,6 +161,7 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/WebSocketI
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/WebSocketStatus.java|PMD.ShortMethodName|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/AppFixture.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/AppFixtureWork5.java|PMD.LoosePackageCoupling|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/FailingCallbacks.java|TypeParameterUnusedInFormals|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyConnectAttemptChannelTest.java|PMD.CloseResource|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyConnectAttemptMoreTest.java|PMD.CloseResource|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyConnectAttemptTest.java|PMD.CloseResource|1
@@ -335,6 +336,7 @@ java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/EngineRigPassageWriteCo
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/EngineRigPeerWire.java|PMD.LoosePackageCoupling|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/EngineRigTuning.java|PMD.LoosePackageCoupling|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/EngineTcpTest.java|UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR|1
+java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/FailingCallbacks.java|TypeParameterUnusedInFormals|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/FloodPassage.java|PMD.LoosePackageCoupling|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/NioConnectAttemptFixture.java|PMD.CloseResource|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/NioConnectAttemptFixture.java|PMD.OnlyOneReturn|1

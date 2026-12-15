@@ -106,6 +106,93 @@ class MainWarningFailureTest {
     assertThat(result.output).doesNotContain("[ArrayEquals]")
   }
 
+  @Test
+  fun `생성 및 외부 소스의 javac 경고도 제외한다`() {
+    val f = fixture()
+    f.buildScript("0.0.1", """sourceSets.main { java.srcDirs("build/generated", "generated-sources", "vendor") }""")
+    f.source("p/package-info.java", NULL_MARKED)
+    val raw = "void use() { java.util.List list = new java.util.ArrayList(); }"
+    f.write("build/generated/p/Generated.java", "package p; class Generated { $raw }")
+    f.write("generated-sources/p/GeneratedSources.java", "package p; class GeneratedSources { $raw }")
+    f.write("vendor/p/External.java", "package p; class External { $raw }")
+
+    val result = f.run("compileJava")
+
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.output).doesNotContain("컴파일 경고")
+  }
+
+  @Test
+  fun `테스트 소스 경고는 compileTestJava를 실패시킨다`() {
+    val f = fixture()
+    f.source("p/package-info.java", NULL_MARKED)
+    f.source("p/Clean.java", "package p; public class Clean {}\n")
+    f.write(
+      "src/test/java/p/WarnTest.java",
+      "package p;\nclass WarnTest { void use() { java.util.List list = new java.util.ArrayList(); } }\n",
+    )
+
+    val result = f.fail("compileTestJava")
+
+    assertThat(result.task(":compileTestJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(result.output)
+      .contains("compileTestJava")
+      .contains("WarnTest.java")
+      .contains("rawtypes")
+  }
+
+  @Test
+  fun `testFixtures 소스 경고는 compileTestFixturesJava를 실패시킨다`() {
+    val f = fixture()
+    f.buildScript("0.0.1", """apply(plugin = "java-test-fixtures")""")
+    f.source("p/package-info.java", NULL_MARKED)
+    f.source("p/Clean.java", "package p; public class Clean {}\n")
+    f.write(
+      "src/testFixtures/java/p/FixtureWarn.java",
+      "package p;\nclass FixtureWarn { void use() { java.util.List list = new java.util.ArrayList(); } }\n",
+    )
+
+    val result = f.fail("compileTestFixturesJava")
+
+    assertThat(result.task(":compileTestFixturesJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(result.output)
+      .contains("compileTestFixturesJava")
+      .contains("FixtureWarn.java")
+      .contains("rawtypes")
+  }
+
+  @Test
+  fun `동적으로 추가한 소스 디렉터리의 경고도 잡는다`() {
+    val f = fixture()
+    f.buildScript("0.0.1", """sourceSets.main { java.srcDir("extra") }""")
+    f.source("p/package-info.java", NULL_MARKED)
+    f.source("p/Clean.java", "package p; public class Clean {}\n")
+    f.write(
+      "extra/p/Extra.java",
+      "package p;\nclass Extra { void use() { java.util.List list = new java.util.ArrayList(); } }\n",
+    )
+
+    val result = f.fail("compileJava")
+
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(result.output).contains("Extra.java").contains("rawtypes")
+  }
+
+  @Test
+  fun `java-conventions도 경고 게이트를 적용한다`() {
+    val f = BuildFixture(dir, "strand.java-conventions", usesCompatExtension = false)
+      .also { it.buildScript("0.0.1") }
+    f.source(
+      "Sample.java",
+      "class Sample { void use() { java.util.List list = new java.util.ArrayList(); } }\n",
+    )
+
+    val result = f.fail("compileJava")
+
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(result.output).contains("compileJava").contains("rawtypes")
+  }
+
   private companion object {
     const val NULL_MARKED = "@org.jspecify.annotations.NullMarked\npackage p;\n"
   }
