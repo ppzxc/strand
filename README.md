@@ -25,4 +25,3 @@ JDK 25에서 `./gradlew check`를 실행합니다. 저장소 정책상 Java 코�
 - [GLOSSARY.md](GLOSSARY.md): 도메인 용어
 - [docs/adr/](docs/adr/): 아키텍처 결정 기록
 - [docs/agents/](docs/agents/): 이슈 트래커, triage 라벨, 도메인 문서 규칙
-- [config/policy/README.md](config/policy/README.md): 정적 분석 예외 정책, 기준선, 전역 제외

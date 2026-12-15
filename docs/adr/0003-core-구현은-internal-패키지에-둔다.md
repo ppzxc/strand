@@ -4,14 +4,13 @@ status: accepted
 
 # core 구현은 internal 패키지에 둔다
 
-`strand-core`의 상태 기계 구현(`Endpoint`, `EndpointConfig`, `EndpointOutput`, `Event`, `OutboundMessage`, `Frames`, `Outbox`, `OutputProgress`, `OwnRequestLedger`, `UnitSlicer`, `WriteQueueLimit`, `LivenessTimers` 등)은 `io.github.ppzxc.strand.core.internal`에 둔다. 공개 패키지 `io.github.ppzxc.strand.core`에는 `StrandVersion`만 있다. 패키지 이름이 코드 밖에서는 드러나지 않는 약속이라 결정을 남긴다.
+`strand-core`의 상태 기계 구현(`Endpoint`, `Frames`, `Outbox` 등)은 `io.github.ppzxc.strand.core.internal`에 둔다. 공개 패키지 `io.github.ppzxc.strand.core`에는 `StrandVersion`만 있다. 패키지 이름이 코드 밖에서는 드러나지 않는 약속이라 결정을 남긴다.
 
 ## 결정
 
 - `internal`의 클래스는 공개 API가 아니다. 하위 호환을 약속하지 않는다.
 - `strand-conformance`의 러너가 직접 호출해야 하므로 일부 클래스는 `public`이다. `public`이어도 약속 대상이 아니다.
-- 호환성 검사(japicmp)는 `*.internal`과 `*.internal.*`을 제외한다(`strand.api-compat-conventions.gradle.kts`).
-- `module-info.java`는 없다. 모듈 수준에서 `internal`을 막지 않고, 패키지 이름으로만 구분한다.
+- 이 경계는 `CoreArchitectureTest`와 japicmp의 `*.internal` 제외 설정이 강제한다. `module-info.java` 없이 패키지 이름으로만 구분한다.
 
 ## 맥락
 
