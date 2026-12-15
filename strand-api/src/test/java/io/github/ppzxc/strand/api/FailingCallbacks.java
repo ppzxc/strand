@@ -37,7 +37,7 @@ final class FailingCallbacks {
         };
     }
 
-    private static <T, E extends Throwable> T failWith(final E failure) throws E {
+    private static <E extends Throwable> void failWith(final E failure) throws E {
         throw failure;
     }
 }

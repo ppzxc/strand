@@ -1,3 +1,6 @@
+import io.github.ppzxc.strand.buildlogic.CompilerWarningCollector
+import io.github.ppzxc.strand.buildlogic.CompilerWarningCollectorState
+import io.github.ppzxc.strand.buildlogic.CompilerWarningPolicy
 import org.gradle.api.GradleException
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
@@ -38,6 +41,39 @@ tasks.withType<JavaCompile>().configureEach {
   options.encoding = "UTF-8"
   options.compilerArgs.addAll(listOf("-Xlint:all,-options", "-Xmaxwarns", "0"))
   options.errorprone.errorproneArgs.addAll(errorProneArguments)
+}
+
+sourceSets.configureEach {
+  val sourceSet = this
+  val sourceSetName = name
+  tasks.named<JavaCompile>(compileJavaTaskName) {
+    val state = CompilerWarningCollectorState().apply {
+      sourceDirectories = sourceSet.java.sourceDirectories
+      projectRoot = project.projectDir.absolutePath
+      taskName = "$path ($sourceSetName)"
+    }
+    doFirst {
+      val collector = CompilerWarningCollector(
+        sourceRoots = state.sourceDirectories?.files?.map { it.absolutePath } ?: emptyList(),
+        projectRoot = state.projectRoot,
+        taskName = state.taskName,
+        targetRelease = options.release.orNull ?: 0,
+        exceptions = CompilerWarningPolicy.exceptions,
+      )
+      state.collector = collector
+      logging.addStandardOutputListener(collector)
+      logging.addStandardErrorListener(collector)
+    }
+    doLast {
+      val collector = state.collector
+      if (collector != null) {
+        logging.removeStandardOutputListener(collector)
+        logging.removeStandardErrorListener(collector)
+        state.collector = null
+        collector.failIfAny()
+      }
+    }
+  }
 }
 
 dependencies {
