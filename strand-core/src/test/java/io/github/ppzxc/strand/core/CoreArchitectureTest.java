@@ -1,14 +1,16 @@
 package io.github.ppzxc.strand.core;
 
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import io.github.ppzxc.strand.netty.NettyTransportViolationSample;
 import io.github.ppzxc.strand.netty.internal.NettyInternalViolationSample;
 import io.github.ppzxc.strand.nio.NioTransportViolationSample;
 import io.github.ppzxc.strand.nio.internal.NioInternalViolationSample;
+import java.util.stream.Collectors;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
@@ -24,15 +26,14 @@ class CoreArchitectureTest extends CoreArchitecturePart0 {
     @Test
     void coreImplementationStaysInInternalPackage() {
         final JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
+        final String publicPackage = StrandVersion.class.getPackage().getName();
 
-        noClasses()
-                .that()
-                .resideInAPackage("io.github.ppzxc.strand.core")
-                .and()
-                .areNotAssignableTo(StrandVersion.class)
-                .should()
-                .beAssignableTo(StrandVersion.class)
-                .check(classes);
+        assertThat(classes.stream()
+                        .filter(javaClass -> javaClass.getPackageName().equals(publicPackage))
+                        .map(JavaClass::getName)
+                        .filter(name -> !name.endsWith(".package-info"))
+                        .collect(Collectors.toList()))
+                .containsOnly(StrandVersion.class.getName());
     }
 
     @Test

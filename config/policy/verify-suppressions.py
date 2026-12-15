@@ -96,7 +96,10 @@ def split_args(tokens):
 
 def values_from_arg(tokens):
     inner = tokens
-    if len(tokens) >= 2 and tokens[0][0] == "{" and tokens[-1][0] == "}":
+    if len(tokens) >= 2 and (
+        (tokens[0][0] == "{" and tokens[-1][0] == "}")
+        or (tokens[0][0] == "[" and tokens[-1][0] == "]")
+    ):
         inner = tokens[1:-1]
     values = []
     for element in split_args(inner):
@@ -237,10 +240,12 @@ def scan_spotbugs(path, text):
     root = ET.fromstring(text)
     counts = Counter()
     for match in root.iter("Match"):
-        clazz = match.find("Class")
-        class_name = clazz.get("name", "") if clazz is not None else ""
-        if class_name.startswith("~"):
-            raise ValueError(f"{path}: wildcard SpotBugs class patterns are not allowed: {class_name}")
+        if match.get("classregex") is not None:
+            raise ValueError(f"{path}: wildcard SpotBugs class patterns are not allowed: classregex")
+        for clazz in match.iter("Class"):
+            class_name = clazz.get("name", "")
+            if class_name.startswith("~"):
+                raise ValueError(f"{path}: wildcard SpotBugs class patterns are not allowed: {class_name}")
         for bug in match.iter("Bug"):
             pattern = bug.get("pattern", "")
             if pattern in (".*", "^.*$", ".+", "^.+$"):
@@ -248,6 +253,22 @@ def scan_spotbugs(path, text):
         digest = hashlib.sha256(repr(canonical_xml(match)).encode("utf-8")).hexdigest()[:16]
         counts[("spotbugs", path, digest)] += 1
     return counts
+
+
+def pmd_property_value(path, element):
+    attribute = element.get("value")
+    children = [child for child in list(element) if child.tag.rsplit("}", 1)[-1] == "value"]
+    if attribute is not None and children:
+        raise ValueError(f"{path}: ambiguous property value with both attribute and child value")
+    if attribute is not None:
+        value = attribute
+    elif len(children) == 1 and not list(children[0]):
+        value = children[0].text or ""
+    else:
+        raise ValueError(f"{path}: unsupported property value representation")
+    if not value.strip():
+        raise ValueError(f"{path}: empty property value")
+    return value
 
 
 def scan_pmd_xpath(path, text):
@@ -263,7 +284,7 @@ def scan_pmd_xpath(path, text):
         while rule is not None and rule.tag.rsplit("}", 1)[-1] != "rule":
             rule = parents.get(rule)
         rule_ref = rule.get("ref", "") if rule is not None else ""
-        digest = hashlib.sha256((element.get("value") or "").encode("utf-8")).hexdigest()[:16]
+        digest = hashlib.sha256(pmd_property_value(path, element).encode("utf-8")).hexdigest()[:16]
         counts[("pmd-xpath", path, f"{rule_ref}:{digest}")] += 1
     return counts
 
