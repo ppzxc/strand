@@ -36,7 +36,7 @@ class NullnessImportRuleTest {
 
     private static long violations(final String source) {
         return report(source).getViolations().stream()
-                .filter(violation -> Objects.equals(violation.getRule().getName(), "NUL-002"))
+                .filter(violation -> Objects.equals(violation.getRule().getName(), "JSpecifyNullness"))
                 .count();
     }
 

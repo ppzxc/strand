@@ -13,5 +13,5 @@
       <property name="forbiddenRegex" value="(?s).*"/>
     </properties>
   </rule>
-  <rule name="NUL-002" language="java" class="io.github.ppzxc.strand.quality.NullnessImportRule" message="Use JSpecify for nullness annotations."/>
+  <rule name="JSpecifyNullness" language="java" class="io.github.ppzxc.strand.quality.NullnessImportRule" message="Use JSpecify for nullness annotations."/>
 </ruleset>

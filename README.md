@@ -17,7 +17,7 @@ Netty 모듈의 의존성 및 전송 선택 방법은 Netty 안내를 참고하�
 
 ## 빌드 검증
 
-JDK 25에서 `./gradlew check`를 실행합니다. 저장소 정책상 Java 코드의 주석과 Javadoc을 금지하므로 발행되는 `javadoc` JAR에는 문서 주석 없이 공개 API 시그니처만 포함됩니다. `./gradlew verifyPublication`은 임시 저장소에 발행한 산출물을 POM과 Gradle 메타데이터로 해석하고 classpath와 modulepath에서 실행합니다.
+JDK 25에서 `./gradlew check`를 실행합니다. 저장소 정책상 Java 코드의 주석과 Javadoc을 금지합니다([`java-style-ruleset.xml`](config/pmd/java-style-ruleset.xml)의 `CommentContent`, [`checkJavaComments`](build-logic/src/main/kotlin/strand.java-style.gradle.kts)). 발행되는 `javadoc` JAR에는 문서 주석 없이 공개 API 시그니처만 포함됩니다. `./gradlew verifyPublication`은 임시 저장소에 발행한 산출물을 POM과 Gradle 메타데이터로 해석하고 classpath와 modulepath에서 실행합니다.
 
 ## 저장소 문서
 
@@ -25,4 +25,3 @@ JDK 25에서 `./gradlew check`를 실행합니다. 저장소 정책상 Java 코�
 - [GLOSSARY.md](GLOSSARY.md): 도메인 용어
 - [docs/adr/](docs/adr/): 아키텍처 결정 기록
 - [docs/agents/](docs/agents/): 이슈 트래커, triage 라벨, 도메인 문서 규칙
-- [config/policy/README.md](config/policy/README.md): 정적 분석 예외 정책, 기준선, 전역 제외

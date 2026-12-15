@@ -77,7 +77,7 @@ class JavaStyleCheckTest {
 
     assertThat(result.output)
       .contains("Java 스타일 위반 1개")
-      .contains("NUL-002")
+      .contains("JSpecifyNullness")
       .contains("src/Sample.java:1")
   }
 

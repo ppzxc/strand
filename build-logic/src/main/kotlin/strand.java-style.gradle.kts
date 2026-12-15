@@ -5,6 +5,7 @@ import net.sourceforge.pmd.PMDConfiguration
 import net.sourceforge.pmd.PmdAnalysis
 import org.gradle.api.GradleException
 import org.gradle.api.file.FileCollection
+import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.PathSensitivity
 
 val checkJavaComments = tasks.register("checkJavaComments") {
@@ -34,6 +35,39 @@ val checkJavaComments = tasks.register("checkJavaComments") {
   }
 }
 
+val verifySuppressionBaseline = tasks.register<Exec>("verifySuppressionBaseline") {
+  group = "verification"
+  description = "Checks analyzer suppressions against the reviewed baseline."
+  val baseline = layout.projectDirectory.file("config/policy/suppressions.baseline")
+  val script = layout.projectDirectory.file("config/policy/verify-suppressions.py")
+  val sources = fileTree(rootDir) {
+    include("**/*.java", "**/*.kt", "**/*.kts", "config/spotbugs/exclude-filter.xml", "config/pmd/*.xml")
+    exclude(
+      "**/build/**",
+      "**/.gradle/**",
+      ".git/**",
+      "**/generated/**",
+      "**/vendor/**",
+      "**/third-party/**",
+      "**/third_party/**",
+    )
+  }
+  inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs.files(baseline, script).withPathSensitivity(PathSensitivity.RELATIVE)
+  val baselineFile = baseline.asFile
+  val scriptFile = script.asFile
+  val suppressionChecksEnabled = providers.gradleProperty("strand.suppressions.enabled").orNull != "false"
+  onlyIf("suppression baseline checks are enabled") { suppressionChecksEnabled }
+  commandLine(
+    "python3",
+    scriptFile.absolutePath,
+    "--root",
+    rootDir.absolutePath,
+    "--baseline",
+    baselineFile.absolutePath,
+  )
+}
+
 tasks.named("check") {
-  dependsOn(checkJavaComments)
+  dependsOn(checkJavaComments, verifySuppressionBaseline)
 }

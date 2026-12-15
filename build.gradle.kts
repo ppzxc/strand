@@ -3,7 +3,6 @@ import io.github.ppzxc.strand.buildlogic.VerifyPublicationTask
 plugins {
   base
   id("strand.java-style")
-  id("strand.policy-registry")
 }
 
 allprojects {
