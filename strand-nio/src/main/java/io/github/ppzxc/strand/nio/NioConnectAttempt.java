@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.nio;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class NioConnectAttempt {
     private final CompletionStage<NioStrandConnection> resultStage;
     private final CompletableFuture<@Nullable Void> released;

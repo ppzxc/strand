@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 public class EndpointPing extends EndpointCloseSend {
 
     protected EndpointPing(final boolean server, final EndpointConfig config) {

@@ -11,10 +11,8 @@ import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.logging.Level;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EngineRequest extends EnginePart3 {
     EngineRequest(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {

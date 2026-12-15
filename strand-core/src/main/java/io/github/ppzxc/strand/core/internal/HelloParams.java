@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 final class HelloParams {
 
     static final int HELLO_PARAM_SIZE = 6;

@@ -8,10 +8,8 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class PreparationBytesTest {
 

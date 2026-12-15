@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.test.conformance;
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import java.util.Locale;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class Bytes {
 
     private Bytes() {}

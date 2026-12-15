@@ -13,11 +13,9 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class NioPreparationSlotsTest extends NioTestFixture {
     @Test
     void anExecutorThatRejectsTheAuthenticationTaskFailsThePreparationAtThatStage()

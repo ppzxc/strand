@@ -13,10 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class AuthSpecTest {
     static final Path ROOT = RequirementIndex.repositoryRoot();
     static final Path SPEC = RequirementIndex.specificationFile();

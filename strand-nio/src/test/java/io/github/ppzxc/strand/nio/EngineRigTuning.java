@@ -6,10 +6,8 @@ import io.github.ppzxc.strand.nio.internal.Passage;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class EngineRigTuning {
     UnaryOperator<EndpointConfig> configTransform = c -> c;
     UnaryOperator<Passage> passageWrapper = p -> p;

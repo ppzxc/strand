@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.test.conformance;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DynamicTest;
 
-@NullMarked
 final class VectorLoaderCases {
     private VectorLoaderCases() {}
 

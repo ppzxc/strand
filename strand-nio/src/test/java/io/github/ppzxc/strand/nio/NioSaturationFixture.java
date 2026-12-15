@@ -7,9 +7,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NioSaturationFixture extends NioTestFixture {
     static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.nio");
     static final byte HOLDING_REQUEST = 'x';

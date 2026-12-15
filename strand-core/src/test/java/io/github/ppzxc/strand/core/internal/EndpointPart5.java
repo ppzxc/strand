@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
 import java.util.Locale;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class EndpointPart5 extends EndpointPart4 {
 
     static Endpoint serverWithPendingRequestAfterClose() {

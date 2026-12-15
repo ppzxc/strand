@@ -8,9 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class LoadCli {
     private LoadCli() {}
 

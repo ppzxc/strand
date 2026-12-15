@@ -14,9 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class Golden {
 
     private static final Path RESOURCE_DIR = Paths.get("src/test/resources/io/github/ppzxc/strand/core/internal");

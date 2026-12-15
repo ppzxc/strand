@@ -1,9 +1,6 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import org.jspecify.annotations.NullMarked;
-
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@NullMarked
 class InMemoryControls extends InMemoryState {
     InMemoryControls(final boolean messages) {
         super(messages);

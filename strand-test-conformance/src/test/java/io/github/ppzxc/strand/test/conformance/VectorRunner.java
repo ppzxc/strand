@@ -19,10 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 final class VectorRunner {
     private final boolean client;

@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 final class Deadlines {
 
     static final long NANOS_PER_MILLI = 1_000_000L;

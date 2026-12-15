@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.test.conformance;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class VectorOutcome {
 
     enum Status {

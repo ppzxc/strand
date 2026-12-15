@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import java.io.IOException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class WebSocketUpgradeException extends IOException {
     private static final long serialVersionUID = 1L;
 

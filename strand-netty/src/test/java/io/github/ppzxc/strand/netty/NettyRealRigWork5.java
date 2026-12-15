@@ -16,9 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class NettyRealRigWork5 extends NettyRealRigWork4 {
     void start(final boolean tls) throws IOException, InterruptedException, ExecutionException, TimeoutException {

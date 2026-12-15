@@ -5,9 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class EndpointPart3 extends EndpointPart2 {
 
     static void assertOpenAndSilent(final Endpoint endpoint) {

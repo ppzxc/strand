@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class EndpointEndedConnectionPart0 {
 
     static final String HELLO = "0000001000010000000000000000000000000000";

@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 abstract class EndpointCloseReasonPart0 {
 
     static final String HELLO = "0000001000010000000000000000000000000000";

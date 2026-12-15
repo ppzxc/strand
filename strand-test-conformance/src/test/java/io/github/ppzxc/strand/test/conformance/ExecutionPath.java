@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.test.conformance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 interface ExecutionPath {
 
     String name();

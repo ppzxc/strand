@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.nio;
 
 import java.util.Objects;
 import javax.net.ssl.SSLContext;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class NioSecurity {
     private final @Nullable SSLContext tlsContextValue;
 

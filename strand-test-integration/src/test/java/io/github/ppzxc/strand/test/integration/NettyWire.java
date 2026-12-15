@@ -18,10 +18,8 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.function.Function;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class NettyWire implements TransportWire {
 

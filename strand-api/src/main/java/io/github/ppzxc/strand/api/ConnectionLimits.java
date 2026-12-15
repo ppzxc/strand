@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.api;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 public final class ConnectionLimits {
     private final long[] values;
 

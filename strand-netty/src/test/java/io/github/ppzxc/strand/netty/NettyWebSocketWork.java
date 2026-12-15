@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.core.TrackedResources;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyWebSocketWork {
     static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     static final String WEBSOCKET_PATH = "/strand";

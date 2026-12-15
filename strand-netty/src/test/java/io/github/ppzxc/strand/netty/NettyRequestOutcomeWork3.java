@@ -6,10 +6,8 @@ import io.github.ppzxc.strand.api.RequestHandle;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class NettyRequestOutcomeWork3 extends NettyRequestOutcomeWork2 {
     RequestHandle sendWithWriteLimit(final long bytes, final @Nullable Duration deadline)
             throws InterruptedException, ExecutionException, TimeoutException {

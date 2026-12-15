@@ -7,15 +7,12 @@ import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
 import net.sourceforge.pmd.lang.document.FileId;
 import net.sourceforge.pmd.reporting.Report;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class NullnessImportRuleTest {
     @Test
     void allowsJSpecifyNullnessImportsAndUnrelatedAnnotations() {
         assertThat(violations("""
-                        import org.jspecify.annotations.NullMarked;
                         import org.jspecify.annotations.Nullable;
                         import javax.annotation.processing.Generated;
                         class Sample {}

@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.util.Arrays;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EndpointUnitInputTest extends EndpointUnitInputPart2 {
     @Override
     boolean isEndpointUnitInputPart2() {

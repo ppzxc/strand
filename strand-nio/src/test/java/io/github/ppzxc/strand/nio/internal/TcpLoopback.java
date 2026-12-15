@@ -6,9 +6,7 @@ import java.net.InetSocketAddress;
 import java.net.StandardSocketOptions;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class TcpLoopback implements AutoCloseable {
 
     final SocketChannel client;

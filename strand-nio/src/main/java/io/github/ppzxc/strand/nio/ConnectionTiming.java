@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.nio;
 
 import java.util.function.LongSupplier;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class ConnectionTiming {
     final long maxFrameSize;
     final long prepDeadlineAt;

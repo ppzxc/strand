@@ -9,9 +9,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class HeldExecutor implements Executor {
     private final Executor delegate;
     private final Queue<Runnable> held = new ArrayDeque<>();

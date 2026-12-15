@@ -5,10 +5,8 @@ import io.github.ppzxc.strand.nio.internal.ProgressSpace;
 import io.github.ppzxc.strand.nio.internal.TlsSizes;
 import java.util.Objects;
 import javax.net.ssl.SSLContext;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 public final class NioMinimumProgress {
     private NioMinimumProgress() {}
 

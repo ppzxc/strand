@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.netty;
 
 import java.util.Objects;
 import javax.net.ssl.SSLContext;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class NettySecurity {
     private final @Nullable SSLContext context;
 

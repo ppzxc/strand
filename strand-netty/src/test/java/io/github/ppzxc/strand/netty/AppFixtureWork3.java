@@ -5,9 +5,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class AppFixtureWork3 extends AppFixtureWork2 {
     AppFixtureWork3(
             final ResourceLimits limits, final NettySecurity serverSecurity, final NettySecurity clientSecurity) {

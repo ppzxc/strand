@@ -6,9 +6,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyRigWork4 extends NettyRigWork3 {
     <T> T result(final Result<T> result) throws InterruptedException, ExecutionException, TimeoutException {
         return fixture.result(result);

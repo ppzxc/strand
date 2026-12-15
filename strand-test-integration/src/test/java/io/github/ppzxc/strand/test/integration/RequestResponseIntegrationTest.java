@@ -9,11 +9,9 @@ import io.github.ppzxc.strand.api.RequestResult;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-@NullMarked
 @ExtendWith(PassageObservation.class)
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
 class RequestResponseIntegrationTest {

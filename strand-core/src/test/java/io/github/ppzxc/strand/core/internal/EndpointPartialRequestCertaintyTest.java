@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.core.internal;
 import java.util.Arrays;
 import java.util.List;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EndpointPartialRequestCertaintyTest {
     @Test
     void errorCloseAfterPartialProgressIsUnknownAndPeerReceivesTheRequest() {

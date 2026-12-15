@@ -6,9 +6,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyRealTransportOutcomeWork4 extends NettyRealTransportOutcomeWork3 {
     void receiveCancelledFrameAndProbeConnection(final SoftAssertions softly)
             throws InterruptedException, ExecutionException, TimeoutException {

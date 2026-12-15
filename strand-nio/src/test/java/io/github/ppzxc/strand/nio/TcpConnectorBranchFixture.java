@@ -9,11 +9,9 @@ import java.net.ServerSocket;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@NullMarked
 class TcpConnectorBranchFixture {
     static final long SECOND = TimeUnit.SECONDS.toNanos(1);
 

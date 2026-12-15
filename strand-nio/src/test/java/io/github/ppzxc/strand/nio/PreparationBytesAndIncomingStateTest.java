@@ -6,11 +6,9 @@ import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.nio.internal.OwnerBudgets;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@NullMarked
 class PreparationBytesAndIncomingStateTest {
     @Test
     void releasingEverythingTwiceReturnsTheReservationOnlyOnce() {

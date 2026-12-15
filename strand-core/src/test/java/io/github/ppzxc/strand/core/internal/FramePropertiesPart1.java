@@ -6,9 +6,7 @@ import java.util.List;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.Provide;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class FramePropertiesPart1 extends FramePropertiesPart0 {
 
     @Provide

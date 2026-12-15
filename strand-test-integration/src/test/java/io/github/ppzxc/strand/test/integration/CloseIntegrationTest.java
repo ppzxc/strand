@@ -5,10 +5,8 @@ import static io.github.ppzxc.strand.test.integration.Fixtures.STATUS_OK;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DisplayName;
 
-@NullMarked
 @SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
 class CloseIntegrationTest {
 

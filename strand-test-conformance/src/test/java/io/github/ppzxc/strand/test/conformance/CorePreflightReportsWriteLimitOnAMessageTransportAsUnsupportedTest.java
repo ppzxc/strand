@@ -6,10 +6,8 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class CorePreflightReportsWriteLimitOnAMessageTransportAsUnsupportedTest {
 
     @Test

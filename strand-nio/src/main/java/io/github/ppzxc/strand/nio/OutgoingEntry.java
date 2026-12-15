@@ -5,10 +5,8 @@ import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class OutgoingEntry {
     static final long NO_TICKET = -1L;
     static final long NO_STREAM = 0L;

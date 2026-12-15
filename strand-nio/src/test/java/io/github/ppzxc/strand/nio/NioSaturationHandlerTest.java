@@ -20,10 +20,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class NioSaturationHandlerTest extends NioSaturationFixture {
     @Test
     void aSaturatedCallerRunsExecutorDoesNotRunTheHandlerOnTheTransportThread()

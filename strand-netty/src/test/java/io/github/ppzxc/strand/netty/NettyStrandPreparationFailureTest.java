@@ -21,10 +21,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.SSLException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 @SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class NettyStrandPreparationFailureTest extends NettyStrandPreparationFailureWork2 {
     static final class NonTcpSocketAddress extends SocketAddress {

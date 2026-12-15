@@ -22,11 +22,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.LongSupplier;
 import javax.net.ssl.SSLContext;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class TcpConnector implements ConnectionParams.PassageOpener {
     private final ConnectionBudgets budgets;
     private final InetSocketAddress address;

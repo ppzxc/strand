@@ -13,10 +13,8 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
     @Test

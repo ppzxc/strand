@@ -3,11 +3,9 @@ package io.github.ppzxc.strand.nio;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
-@NullMarked
 class NioStrandBuilderFixture {
 
     ExecutorService executor;

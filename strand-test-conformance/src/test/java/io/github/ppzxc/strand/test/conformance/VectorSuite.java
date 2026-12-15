@@ -13,10 +13,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.DynamicTest;
 
-@NullMarked
 final class VectorSuite {
 
     static final String VECTORS_DIR_PROP = "strand.conformance.vectors.dir";

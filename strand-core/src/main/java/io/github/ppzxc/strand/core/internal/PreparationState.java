@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class PreparationState {
     private final AtomicBoolean preparing = new AtomicBoolean(true);
     private final AtomicBoolean slotHeld = new AtomicBoolean(true);

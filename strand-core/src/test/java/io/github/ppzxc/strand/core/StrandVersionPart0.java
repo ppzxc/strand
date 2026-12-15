@@ -17,12 +17,10 @@ import java.util.jar.Attributes;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 import java.util.zip.ZipEntry;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-@NullMarked
 abstract class StrandVersionPart0 {
 
     static final String CLASS_ENTRY = "io/github/ppzxc/strand/core/StrandVersion.class";

@@ -8,10 +8,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class StallProbe {
     private static final System.Logger LOGGER = System.getLogger(StallProbe.class.getName());
     private static final String SERVER_ROLE = "server";

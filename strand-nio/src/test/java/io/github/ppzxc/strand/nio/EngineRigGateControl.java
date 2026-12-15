@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.nio;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 final class EngineRigGateControl {
     private final EngineRigGatedPassage gate;
 

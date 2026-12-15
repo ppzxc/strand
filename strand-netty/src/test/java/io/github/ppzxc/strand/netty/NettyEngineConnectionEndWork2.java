@@ -8,10 +8,8 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyEngineConnectionEndWork2 extends NettyEngineConnectionEndWork {
     @AfterEach
     void tearDown() throws IOException {

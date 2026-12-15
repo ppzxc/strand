@@ -15,10 +15,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class CoreWithdrawalRaceTest {
     private static final int ITERATIONS = 60;
     private static final int FRAME_PAYLOAD = 256 * 1024;

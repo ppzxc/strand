@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.api;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 @SuppressWarnings("PMD.LongVariable")
 public enum Resource {
     OUTGOING_REQUESTS(0),

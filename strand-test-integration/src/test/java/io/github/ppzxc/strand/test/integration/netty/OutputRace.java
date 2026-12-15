@@ -8,9 +8,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.assertj.core.api.Assertions;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class OutputRace {
     private OutputRace() {}
 

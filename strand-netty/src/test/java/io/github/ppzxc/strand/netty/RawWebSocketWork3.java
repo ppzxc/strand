@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.netty;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class RawWebSocketWork3 extends RawWebSocketWork2 {
     static void readFully(final InputStream input, final byte[] into) throws IOException {
         int offset = 0;

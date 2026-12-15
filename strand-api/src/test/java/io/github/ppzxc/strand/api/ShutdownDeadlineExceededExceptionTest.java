@@ -5,10 +5,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.Collections;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class ShutdownDeadlineExceededExceptionTest {
     private static void throwFailure(final ShutdownDeadlineExceededException failure) {
         throw failure;

@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.nio;
 
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class ConnectionParamsPeers extends ConnectionParamsPrep {
     ConnectionParamsPeers(
             final ConnectionRuntime runtime,

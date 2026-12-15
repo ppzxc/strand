@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.netty.internal;
 import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class TlsPipeWork3 extends TlsPipeWork2 {
     void pipes() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         pipes(

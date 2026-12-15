@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EndpointDeferredAuthenticationTest extends EndpointDeferredAuthenticationPart1 {
     @Override
     boolean isEndpointDeferredAuthenticationPart1() {

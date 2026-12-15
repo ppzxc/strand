@@ -6,11 +6,9 @@ import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class EngineRigGatedPassage implements Passage {
     private final Passage delegate;
     private final AtomicReference<@Nullable CountDownLatch> gate = new AtomicReference<>();

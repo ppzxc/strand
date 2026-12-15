@@ -19,10 +19,8 @@ import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EngineDispatch extends EnginePipes {
     EngineDispatch(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {

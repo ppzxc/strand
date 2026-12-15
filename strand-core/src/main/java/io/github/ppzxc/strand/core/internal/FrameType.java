@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 final class FrameType {
 
     static final int HELLO = 0x0001;

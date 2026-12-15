@@ -11,9 +11,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.RejectedExecutionException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class ProgressChannel extends BoundaryChannel {
     private int zeroWriteCount;
 

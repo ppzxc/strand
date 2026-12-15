@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.test.integration.app;
 
 import java.util.stream.Stream;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class RigKind {
     private final boolean usesNetty;
     private final boolean tlsEnabled;

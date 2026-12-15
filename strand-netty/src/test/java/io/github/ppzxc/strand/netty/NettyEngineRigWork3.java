@@ -8,10 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class NettyEngineRigWork3 extends NettyEngineRigWork2 {
     NettyEngineRigWork3(
             final ConnectionParams.Role role,

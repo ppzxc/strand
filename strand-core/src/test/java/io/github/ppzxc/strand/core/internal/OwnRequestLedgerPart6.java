@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.core.internal;
 import java.util.List;
 import java.util.Objects;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 abstract class OwnRequestLedgerPart6 extends OwnRequestLedgerPart5 {
 
     @Test

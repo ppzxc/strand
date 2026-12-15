@@ -5,10 +5,8 @@ import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class IncomingState {
     final long streamId;
     final long reservedBytes;

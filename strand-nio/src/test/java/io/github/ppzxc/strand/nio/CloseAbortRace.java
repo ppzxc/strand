@@ -4,9 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class CloseAbortRace {
 
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")

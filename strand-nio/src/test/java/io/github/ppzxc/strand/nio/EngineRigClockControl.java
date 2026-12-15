@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class EngineRigClockControl {
     private final AtomicLong clock;
     private final InMemoryPassage passage;

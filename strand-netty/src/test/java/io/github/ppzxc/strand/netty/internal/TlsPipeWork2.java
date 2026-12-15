@@ -5,9 +5,7 @@ import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLEngine;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class TlsPipeWork2 extends TlsPipeWork {
     void pipes(final SSLEngine clientEngine, final SSLEngine serverEngine, final ByteBufAllocator clientAllocator)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {

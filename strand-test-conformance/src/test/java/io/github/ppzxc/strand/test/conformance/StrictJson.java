@@ -12,9 +12,7 @@ import com.google.gson.stream.JsonToken;
 import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class StrictJson {
 
     private StrictJson() {}

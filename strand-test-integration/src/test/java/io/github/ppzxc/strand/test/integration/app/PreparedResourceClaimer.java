@@ -10,9 +10,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class PreparedResourceClaimer {
     List<Optional<AppTypes.Prepared>> claim(final AppTypes.Unreleased unreleased, final int callers)
             throws InterruptedException, ExecutionException, TimeoutException {

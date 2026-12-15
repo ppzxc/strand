@@ -9,10 +9,8 @@ import io.github.ppzxc.strand.nio.internal.NioTestMessages;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class EngineRigPeerWire {
     private final InMemoryPassage passage;
     private final Endpoint endpoint;

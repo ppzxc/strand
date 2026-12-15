@@ -10,9 +10,7 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class TcpPassage implements Passage {
 
     @SuppressWarnings("PMD.LongVariable")

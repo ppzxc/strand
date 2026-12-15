@@ -5,9 +5,7 @@ import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class LimitSpec {
     long requestLimit = 8;
     long ownerLimit = 8;

@@ -18,13 +18,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings({"PMD.LoosePackageCoupling"})
-@NullMarked
 class NioStrandBuilderTest extends NioStrandBuilderFixture {
     private static final Resource[] PROGRESS = {
         Resource.FRAME_ASSEMBLY_BYTES,

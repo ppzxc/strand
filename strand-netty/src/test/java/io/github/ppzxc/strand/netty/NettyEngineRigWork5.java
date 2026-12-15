@@ -6,10 +6,8 @@ import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.IntFunction;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class NettyEngineRigWork5 extends NettyEngineRigWork4 implements AutoCloseable {
     NettyEngineRigWork5(
             final ConnectionParams.Role role,

@@ -10,10 +10,8 @@ import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class NettyRealTransportOutcomeWork3 extends NettyRealTransportOutcomeWork2 {
     RequestHandle blockWithAPartiallyWrittenRequest(final @Nullable Duration deadline)
             throws InterruptedException, ExecutionException, TimeoutException {

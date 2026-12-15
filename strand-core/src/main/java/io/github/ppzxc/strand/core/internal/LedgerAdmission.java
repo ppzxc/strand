@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.core.internal;
 import io.github.ppzxc.strand.core.internal.OwnRequestLedger.Admission;
 import io.github.ppzxc.strand.core.internal.OwnRequestLedger.Record;
 import io.github.ppzxc.strand.core.internal.OwnRequestLedger.RequestState;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class LedgerAdmission extends LedgerLinks {
 
     LedgerAdmission(final Outbox outbox, final long firstStreamId, final int ownParity) {

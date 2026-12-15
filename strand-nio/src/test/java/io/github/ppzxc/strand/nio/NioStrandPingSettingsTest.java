@@ -4,11 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class NioStrandPingSettingsTest extends NioStrandBuilderFixture {
     private static final String ACK_TIMEOUT_KEY = "ackTimeout";
 

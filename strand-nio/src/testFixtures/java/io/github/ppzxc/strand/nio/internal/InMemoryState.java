@@ -8,10 +8,8 @@ import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@NullMarked
 class InMemoryState {
     static final long UNLIMITED = Long.MAX_VALUE;
 

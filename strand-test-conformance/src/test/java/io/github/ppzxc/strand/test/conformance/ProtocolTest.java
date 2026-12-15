@@ -4,10 +4,8 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class ProtocolTest {
 
     @Test

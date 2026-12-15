@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 public final class EndpointOutput {
     private final long outputId;
     private final OutboundMessage outboundMessage;

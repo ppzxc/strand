@@ -9,10 +9,8 @@ import io.github.ppzxc.strand.core.internal.Endpoint;
 import java.security.NoSuchAlgorithmException;
 import javax.net.ssl.SSLContext;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class ProgressSpaceTest {
 
     private static final long MAX_FRAME = 65_536;

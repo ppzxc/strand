@@ -8,9 +8,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class OwnerBudgets {
     private static final Resource[] OWNER_ONLY = {
         Resource.PREPARING_CONNECTIONS,

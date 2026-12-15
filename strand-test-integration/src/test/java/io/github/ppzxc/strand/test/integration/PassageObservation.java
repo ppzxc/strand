@@ -5,13 +5,11 @@ import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class PassageObservation implements BeforeEachCallback, AfterEachCallback {
 

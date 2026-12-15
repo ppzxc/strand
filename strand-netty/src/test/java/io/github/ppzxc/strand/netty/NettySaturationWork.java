@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.core.TrackedResources;
 import java.util.logging.Logger;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettySaturationWork {
     static final String FIRST_PAYLOAD = "first";
     static final byte HOLD_BYTE = (byte) 'x';

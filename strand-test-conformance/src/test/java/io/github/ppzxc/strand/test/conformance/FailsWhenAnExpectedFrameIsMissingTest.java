@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.test.conformance;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class FailsWhenAnExpectedFrameIsMissingTest {
 
     @Test

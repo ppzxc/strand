@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.netty.internal;
 
 import io.github.ppzxc.strand.core.internal.CloseReason;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class WebSocketStatus {
     public static final int NONE = -1;
 

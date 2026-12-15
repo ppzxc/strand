@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.api;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 public final class ResourceUsage {
     private final long resourceLimit;
     private final long currentUsage;

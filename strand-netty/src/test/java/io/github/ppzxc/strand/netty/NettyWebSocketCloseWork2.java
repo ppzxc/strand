@@ -7,11 +7,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyWebSocketCloseWork2 extends NettyWebSocketCloseWork {
     @AfterEach
     void cleanUp() throws IOException {

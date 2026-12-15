@@ -9,10 +9,8 @@ import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePart5 extends EnginePart4 {
     EnginePart5(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {

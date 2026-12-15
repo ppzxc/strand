@@ -15,10 +15,8 @@ import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class EngineSession extends EngineIngress {
     EngineSession(final NioStrandConnection facade, final ConnectionParams params) {
         super(facade, params);

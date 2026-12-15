@@ -10,10 +10,8 @@ import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class TlsPassageEdgeTest {
     private static final class ScriptedTransport implements Passage {
         final Queue<Inbound> inbox = new ArrayDeque<>();

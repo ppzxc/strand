@@ -11,11 +11,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 
-@NullMarked
 class NettyStrandPreparationFailureWork2 extends NettyStrandPreparationFailureWork {
     @AfterEach
     void cleanUp() throws IOException {

@@ -7,9 +7,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class UnreleasedHandlers {
     private final ReentrantLock lock = new ReentrantLock();
     private final Set<UnreleasedHandler> entries;

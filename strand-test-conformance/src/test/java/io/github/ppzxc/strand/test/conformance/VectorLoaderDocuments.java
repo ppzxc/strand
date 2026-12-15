@@ -12,9 +12,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class VectorLoaderDocuments {
     private VectorLoaderDocuments() {}
 

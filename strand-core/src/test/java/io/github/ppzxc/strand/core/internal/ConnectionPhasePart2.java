@@ -6,12 +6,10 @@ import io.github.ppzxc.strand.core.internal.ConnectionPhase.Phase;
 import java.util.Collections;
 import java.util.Map;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@NullMarked
 abstract class ConnectionPhasePart2 extends ConnectionPhasePart1 {
 
     @ParameterizedTest

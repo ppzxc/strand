@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 class EndpointDispatch extends EndpointRequests {
 
     protected EndpointDispatch(final boolean server, final EndpointConfig config) {

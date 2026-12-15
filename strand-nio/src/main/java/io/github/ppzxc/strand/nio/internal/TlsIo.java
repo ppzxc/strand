@@ -10,9 +10,7 @@ import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLEngineResult.HandshakeStatus;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLSession;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class TlsIo {
     final Passage transport;
     final SSLEngine engine;

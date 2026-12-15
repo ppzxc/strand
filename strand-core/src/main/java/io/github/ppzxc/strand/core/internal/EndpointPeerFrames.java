@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 class EndpointPeerFrames extends EndpointClock {
 
     protected EndpointPeerFrames(final boolean server, final EndpointConfig config) {

@@ -10,9 +10,7 @@ import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.net.SocketAddress;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NettyStrandConnection extends ConnectionFacade {
     private final SocketAddress peerAddress;

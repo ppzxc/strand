@@ -6,9 +6,7 @@ import java.math.BigInteger;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class CheckArrays {
 
     private CheckArrays() {}

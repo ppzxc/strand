@@ -8,10 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class EventKind {
     static final String TAG = "event";
     private static final Shape BASE = Shape.EMPTY.require(TAG, FieldCheck.DEFERRED);

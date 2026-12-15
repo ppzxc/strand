@@ -10,10 +10,8 @@ import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class ANonZeroStatusOnAControlFrameFailsTest {
 
     @Test

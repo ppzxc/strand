@@ -7,9 +7,7 @@ import java.io.UncheckedIOException;
 import java.net.Socket;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class RelayPump {
     private RelayPump() {}
 

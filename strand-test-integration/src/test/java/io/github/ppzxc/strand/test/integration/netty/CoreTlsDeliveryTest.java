@@ -9,11 +9,9 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-@NullMarked
 class CoreTlsDeliveryTest {
     private static final byte[] PING = {1, 2, 3, 4, 5, 6, 7, 8};
 

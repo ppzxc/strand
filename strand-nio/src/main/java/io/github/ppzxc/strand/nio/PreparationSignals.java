@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.nio;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class PreparationSignals {
     private final Executor appExecutor;
     private final ConnectionParams.PreparationObserver observer;

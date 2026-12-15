@@ -23,10 +23,8 @@ import java.util.concurrent.Executor;
 import java.util.function.LongPredicate;
 import java.util.function.LongSupplier;
 import javax.net.ssl.SSLContext;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 abstract class CommonSettings<B extends CommonSettings<B>> extends DeadlineSettings<B> {
     static final long QUEUE_DEFAULT = WriteQueueLimit.DEFAULT_LIMIT;

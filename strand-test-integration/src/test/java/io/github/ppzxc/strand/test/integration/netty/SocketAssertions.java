@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.test.integration.netty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.Socket;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class SocketAssertions {
     private SocketAssertions() {}
 

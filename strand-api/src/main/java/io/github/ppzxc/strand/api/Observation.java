@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.api;
 
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class Observation {
     private final ReentrantLock lock;
     private boolean done;

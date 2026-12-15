@@ -10,9 +10,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class AppFixtureWork4 extends AppFixtureWork3 implements AutoCloseable {
     AppFixtureWork4(
             final ResourceLimits limits, final NettySecurity serverSecurity, final NettySecurity clientSecurity) {

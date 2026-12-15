@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import org.jspecify.annotations.NullMarked;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.Level;
 import org.openjdk.jmh.annotations.Param;
@@ -11,7 +10,6 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 
 @State(Scope.Benchmark)
-@NullMarked
 public class RespondBenchmark {
 
     private static final byte[] BODY = new byte[16];

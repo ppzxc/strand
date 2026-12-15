@@ -18,9 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class NioTestMessages {
 
     private static final int APPLICATION_TYPE = 256;

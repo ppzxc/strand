@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.netty;
 
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class Transport {
     public static final String DEFAULT_PATH = "/";
 

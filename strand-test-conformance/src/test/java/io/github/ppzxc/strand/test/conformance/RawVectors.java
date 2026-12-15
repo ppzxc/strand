@@ -20,10 +20,8 @@ import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 final class RawVectors {
     private static final SnapshotHolder SNAPSHOT = new SnapshotHolder();

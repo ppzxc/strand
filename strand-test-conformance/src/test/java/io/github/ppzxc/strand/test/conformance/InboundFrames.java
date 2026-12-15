@@ -4,9 +4,7 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class InboundFrames {
 
     private static final int PREFACE_HEX_LEN = Protocol.PREFACE_HEX.length();

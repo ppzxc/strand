@@ -6,9 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class WsPeerWork4 extends WsPeerWork3 implements AutoCloseable {
     void readLoop() {
         try {

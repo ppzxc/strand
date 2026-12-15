@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.core.internal;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 public final class WriteQueueLimit {
 
     public static final long DEFAULT_LIMIT = 64L * 1024 * 1024;

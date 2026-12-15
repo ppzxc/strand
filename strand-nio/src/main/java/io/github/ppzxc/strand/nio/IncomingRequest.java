@@ -7,9 +7,7 @@ import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.core.internal.Status;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class IncomingRequest {
     private final ConnectionEngine engine;
     private final NioStrandConnection connectionValue;

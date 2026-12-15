@@ -4,9 +4,7 @@ import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class EngineRigPeerControl {
     private final AppFixture fixture;
     private final Endpoint peer;

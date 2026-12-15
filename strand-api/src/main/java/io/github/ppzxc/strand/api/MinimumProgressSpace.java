@@ -1,8 +1,5 @@
 package io.github.ppzxc.strand.api;
 
-import org.jspecify.annotations.NullMarked;
-
-@NullMarked
 public final class MinimumProgressSpace {
     private final long frame;
     private final long control;

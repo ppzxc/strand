@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.test.conformance;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class ExecutionPaths {
 
     static final ExecutionPath CORE = new MediumPath(ConformanceReport.CORE_PATH, VectorRunner.DIRECT);

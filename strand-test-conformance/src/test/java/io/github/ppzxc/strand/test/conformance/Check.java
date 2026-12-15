@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.test.conformance;
 import com.google.gson.JsonElement;
 import java.util.Objects;
 import java.util.regex.Pattern;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class Check {
 
     static final String ROOT = "";

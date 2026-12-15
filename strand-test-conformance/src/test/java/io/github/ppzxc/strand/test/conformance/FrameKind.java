@@ -4,10 +4,8 @@ import com.google.gson.JsonObject;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class FrameKind {
     final String name;
 

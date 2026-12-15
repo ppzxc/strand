@@ -6,9 +6,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import javax.net.ssl.SSLEngine;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class TlsOutputStats {
     private final SSLEngine engine;
     private final Deque<ByteBuf> ciphertext;

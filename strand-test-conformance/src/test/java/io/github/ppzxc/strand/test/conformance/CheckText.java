@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.test.conformance;
 import com.google.gson.JsonElement;
 import java.util.List;
 import java.util.regex.Pattern;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class CheckText {
 
     private static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");

@@ -14,9 +14,7 @@ import io.github.ppzxc.strand.nio.NioStrandServer;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class NioTestSupport {
 
     public static final long REQUESTS_PER_CONN = 128;

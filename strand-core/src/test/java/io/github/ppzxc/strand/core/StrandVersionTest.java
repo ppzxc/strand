@@ -10,10 +10,8 @@ import java.security.CodeSource;
 import java.util.jar.JarOutputStream;
 import java.util.zip.ZipEntry;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class StrandVersionTest extends StrandVersionPart0 {
     private static CodeSource blockedCodeSource() {
         throw new SecurityException("blocked");

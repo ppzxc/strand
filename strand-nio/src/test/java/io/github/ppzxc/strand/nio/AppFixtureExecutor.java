@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.nio;
 
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class AppFixtureExecutor {
     private final ExecutorService pool;
     private final ToggleExecutor executor;

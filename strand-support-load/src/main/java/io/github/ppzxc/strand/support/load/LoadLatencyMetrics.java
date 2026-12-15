@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.support.load;
 import com.google.gson.JsonObject;
 import org.HdrHistogram.ConcurrentHistogram;
 import org.HdrHistogram.Histogram;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.AtLeastOneConstructor")
-@NullMarked
 final class LoadLatencyMetrics {
     static final long MAX_SEND_LAG_US = 5_000;
 

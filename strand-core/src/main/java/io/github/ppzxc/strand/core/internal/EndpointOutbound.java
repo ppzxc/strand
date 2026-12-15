@@ -7,10 +7,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public class EndpointOutbound extends EndpointLocalFailure {
 
     protected EndpointOutbound(final boolean server, final EndpointConfig config) {

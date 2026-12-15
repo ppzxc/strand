@@ -11,9 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class Extensions {
     private static final int HEADER_SIZE = 4;
     private static final int MAX_WIRE_SIZE = 8192;

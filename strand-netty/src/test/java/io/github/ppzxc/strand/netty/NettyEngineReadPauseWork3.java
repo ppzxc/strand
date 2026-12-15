@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import java.nio.ByteBuffer;
 import java.time.Duration;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class NettyEngineReadPauseWork3 extends NettyEngineReadPauseWork2 {
     static NettyEngineRig.Tuning tuning(final long ownStreams, final long peerStreams) {
         return new NettyEngineRig.Tuning()

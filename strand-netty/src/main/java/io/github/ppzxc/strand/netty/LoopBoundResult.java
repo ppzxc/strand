@@ -12,9 +12,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class LoopBoundResult implements Result<RequestResult> {
     private final ResultCompletion<RequestResult> delegate;
     private final EventLoop loop;

@@ -3,13 +3,11 @@ package io.github.ppzxc.strand.core.internal;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.Phase;
 import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@NullMarked
 abstract class ConnectionPhasePart1 extends ConnectionPhasePart0 {
 
     static ConnectionPhase closing(final Phase established) {

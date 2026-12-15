@@ -7,12 +7,10 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import java.time.Duration;
 import java.util.concurrent.Executors;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
-@NullMarked
 class NettyStrandBuilderWork2 extends NettyStrandBuilderWork {
     @BeforeEach
     void setUp() {

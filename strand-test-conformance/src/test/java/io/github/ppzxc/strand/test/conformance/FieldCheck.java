@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.test.conformance;
 import com.google.gson.JsonElement;
 import java.math.BigInteger;
 import java.util.List;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @FunctionalInterface
 interface FieldCheck {
 

@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class PreparedHandler {
     private final RequestHandler requestHandler;
     private final Runnable disposal;

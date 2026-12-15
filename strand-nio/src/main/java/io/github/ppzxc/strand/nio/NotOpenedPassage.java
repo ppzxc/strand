@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.nio.internal.Inbound;
 import io.github.ppzxc.strand.nio.internal.Passage;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class NotOpenedPassage implements Passage {
     static final NotOpenedPassage INSTANCE = new NotOpenedPassage();
 

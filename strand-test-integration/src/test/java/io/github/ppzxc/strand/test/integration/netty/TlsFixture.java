@@ -27,9 +27,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.TooManyMethods")
 final class TlsFixture implements AutoCloseable {
     final NioEventLoopGroup group = new NioEventLoopGroup(1);

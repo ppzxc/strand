@@ -8,10 +8,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.ToDoubleFunction;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class LoadRunReport {
     private static final System.Logger LOGGER = System.getLogger(LoadRunReport.class.getName());
     private static final int MIN_TREND_SAMPLES = 2;

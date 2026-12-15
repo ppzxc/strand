@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.api;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class RequestOptions {
     private final Optional<Duration> requestDeadline;
 

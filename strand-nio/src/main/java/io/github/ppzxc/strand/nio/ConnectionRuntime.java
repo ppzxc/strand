@@ -4,10 +4,8 @@ import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.nio.internal.ProgressSpace;
 import io.github.ppzxc.strand.nio.internal.SerialExecutor;
 import java.util.concurrent.Executor;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class ConnectionRuntime {
     final SerialExecutor executor;
     final Executor appExecutor;

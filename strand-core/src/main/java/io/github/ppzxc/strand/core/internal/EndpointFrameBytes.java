@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.Arrays;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public class EndpointFrameBytes extends EndpointBudget {
 
     protected EndpointFrameBytes(final boolean server, final EndpointConfig config) {

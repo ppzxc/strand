@@ -5,9 +5,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class RealRigServer {
     private final BlockingQueue<IncomingRequest> requestQueue = new LinkedBlockingQueue<>();
     private final NioStrandServer serverInstance;

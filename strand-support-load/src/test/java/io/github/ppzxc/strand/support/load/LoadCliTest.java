@@ -24,14 +24,12 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 import org.assertj.core.data.Offset;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @SuppressWarnings({"PMD.GodClass", "PMD.TooManyMethods"})
-@NullMarked
 class LoadCliTest {
     private static final String SERVER_ROLE = "server";
 

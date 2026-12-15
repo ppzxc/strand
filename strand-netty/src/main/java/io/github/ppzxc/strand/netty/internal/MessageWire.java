@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import java.io.IOException;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public interface MessageWire extends WireSession {
     void feed(byte[] bytes) throws IOException;
 

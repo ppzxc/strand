@@ -13,11 +13,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-@NullMarked
 @SuppressWarnings("PMD.LawOfDemeter")
 class CoreKnowsNoUsageEnvironmentTest {
 

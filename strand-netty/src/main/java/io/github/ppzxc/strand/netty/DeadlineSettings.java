@@ -4,10 +4,8 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import java.time.Duration;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
 abstract class DeadlineSettings<B extends DeadlineSettings<B>> extends GroupSettings<B> {
     @Nullable

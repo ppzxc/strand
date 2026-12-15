@@ -14,10 +14,8 @@ import java.net.Socket;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class CoalescingPeer implements AutoCloseable {
     private static final Logger LOGGER = Logger.getLogger(CoalescingPeer.class.getName());
 

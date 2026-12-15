@@ -7,10 +7,8 @@ import io.github.ppzxc.strand.core.internal.WriteQueueLimit;
 import io.netty.channel.EventLoopGroup;
 import java.util.Objects;
 import java.util.concurrent.Executor;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
 abstract class GroupSettings<B extends GroupSettings<B>> {
     @Nullable

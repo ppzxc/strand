@@ -9,10 +9,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class Protocol {
     static final String PREFACE_HEAD = "c0de53545230";
     static final String PREFACE_HEX = PREFACE_HEAD + "0000";

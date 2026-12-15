@@ -7,10 +7,8 @@ import io.github.ppzxc.strand.netty.internal.ProgressSpace;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.buffer.ByteBuf;
 import java.time.Duration;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePart1 extends EngineState {
     EnginePart1(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {

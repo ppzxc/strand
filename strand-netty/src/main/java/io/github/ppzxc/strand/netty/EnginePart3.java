@@ -10,10 +10,8 @@ import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePart3 extends EnginePart2 {
     EnginePart3(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {

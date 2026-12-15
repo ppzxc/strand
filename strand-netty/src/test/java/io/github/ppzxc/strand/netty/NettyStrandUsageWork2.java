@@ -13,10 +13,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 
-@NullMarked
 class NettyStrandUsageWork2 extends NettyStrandUsageWork {
     static <T> T awaitResult(final NettyStrandUsageTest.AwaitableResult<T> result) {
         try {

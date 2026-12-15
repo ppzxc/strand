@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.netty;
 
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class SaturatingTest {
 
     @Test

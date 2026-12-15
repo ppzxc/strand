@@ -56,6 +56,10 @@ class JavaStyleCheckTest {
   fun `checkJavaComments allows public API without javadoc`() {
     val fixture = javaCommentsFixture(configurationCache = false)
     fixture.writeAtRepoRoot(
+      "strand-api/src/main/java/p/package-info.java",
+      "@org.jspecify.annotations.NullMarked\npackage p;\n",
+    )
+    fixture.writeAtRepoRoot(
       "strand-api/src/main/java/p/Sample.java",
       "package p;\npublic class Sample { public String value() { return \"sample\"; } }\n",
     )
@@ -63,6 +67,81 @@ class JavaStyleCheckTest {
     val result = fixture.run("check")
 
     assertThat(result.task(":checkJavaComments")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":verifyNullMarkedPackages")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+  }
+
+  @Test
+  fun `verifyNullMarkedPackages rejects a package without package-info`() {
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot(
+      "strand-api/src/main/java/p/Sample.java",
+      "package p;\npublic class Sample {}\n",
+    )
+
+    val result = fixture.fail("verifyNullMarkedPackages")
+
+    assertThat(result.output)
+      .contains("strand-api/src/main/java/p/package-info.java")
+      .contains("package p requires package-info.java")
+  }
+
+  @Test
+  fun `verifyNullMarkedPackages rejects package-info without NullMarked`() {
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot(
+      "strand-api/src/main/java/p/package-info.java",
+      "package p;\n",
+    )
+    fixture.writeAtRepoRoot(
+      "strand-api/src/main/java/p/Sample.java",
+      "package p;\npublic class Sample {}\n",
+    )
+
+    val result = fixture.fail("verifyNullMarkedPackages")
+
+    assertThat(result.output)
+      .contains("strand-api/src/main/java/p/package-info.java")
+      .contains("must declare package p with JSpecify @NullMarked")
+  }
+
+  @Test
+  fun `verifyNullMarkedPackages allows test package inherited from main package-info`() {
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot(
+      "strand-api/src/main/java/p/package-info.java",
+      "@org.jspecify.annotations.NullMarked\npackage p;\n",
+    )
+    fixture.writeAtRepoRoot(
+      "strand-api/src/test/java/p/SampleTest.java",
+      "package p;\nclass SampleTest {}\n",
+    )
+
+    val result = fixture.run("verifyNullMarkedPackages")
+
+    assertThat(result.task(":verifyNullMarkedPackages")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+  }
+
+  @Test
+  fun `verifyNullMarkedPackages rejects duplicate test package-info when main provides it`() {
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot(
+      "strand-api/src/main/java/p/package-info.java",
+      "@org.jspecify.annotations.NullMarked\npackage p;\n",
+    )
+    fixture.writeAtRepoRoot(
+      "strand-api/src/test/java/p/package-info.java",
+      "@org.jspecify.annotations.NullMarked\npackage p;\n",
+    )
+    fixture.writeAtRepoRoot(
+      "strand-api/src/test/java/p/SampleTest.java",
+      "package p;\nclass SampleTest {}\n",
+    )
+
+    val result = fixture.fail("verifyNullMarkedPackages")
+
+    assertThat(result.output)
+      .contains("strand-api/src/test/java/p/package-info.java")
+      .contains("redundant package-info.java")
   }
 
   @Test

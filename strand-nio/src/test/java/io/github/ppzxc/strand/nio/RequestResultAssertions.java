@@ -4,9 +4,7 @@ import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Result;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class RequestResultAssertions {
     private RequestResultAssertions() {}
 

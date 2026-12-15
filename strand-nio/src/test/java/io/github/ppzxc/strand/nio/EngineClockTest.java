@@ -10,10 +10,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EngineClockTest extends EngineClockFixture {
     @Test
     void whenThePeerNeverAcknowledgesTheConnectionEndsAndEveryPendingRequestEnds()

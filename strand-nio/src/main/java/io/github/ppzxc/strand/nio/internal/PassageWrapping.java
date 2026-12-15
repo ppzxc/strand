@@ -1,9 +1,7 @@
 package io.github.ppzxc.strand.nio.internal;
 
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 public final class PassageWrapping {
 
     public enum Side {

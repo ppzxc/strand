@@ -9,9 +9,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class StderrCapture {
     private static final System.Logger LOGGER = System.getLogger(StderrCapture.class.getName());
     private static final char LINE_FEED = '\n';

@@ -12,10 +12,8 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class Orchestrator {
     private static final System.Logger LOGGER = System.getLogger(Orchestrator.class.getName());
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

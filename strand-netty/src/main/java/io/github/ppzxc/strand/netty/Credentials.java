@@ -2,9 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import java.util.Objects;
 import java.util.regex.Pattern;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class Credentials {
     private static final Pattern MECHANISM_PATTERN = Pattern.compile("[A-Z0-9_-]{1,20}");
 

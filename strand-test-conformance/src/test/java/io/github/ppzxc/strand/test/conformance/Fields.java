@@ -4,9 +4,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class Fields {
     private final Map<String, String> pairs = new LinkedHashMap<>();
 

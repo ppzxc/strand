@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.nio.internal;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class ExecutorHarness implements Executor, AutoCloseable {
     private final ExecutorService delegate;
 

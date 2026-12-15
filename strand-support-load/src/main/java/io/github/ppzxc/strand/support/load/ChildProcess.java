@@ -16,10 +16,8 @@ import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-@NullMarked
 final class ChildProcess {
     private static final System.Logger LOGGER = System.getLogger(ChildProcess.class.getName());
     private static final String ERROR_DETAILS = "): ";

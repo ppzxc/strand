@@ -5,9 +5,7 @@ import io.github.ppzxc.strand.netty.internal.ProgressSpace;
 import io.github.ppzxc.strand.netty.internal.TlsSizes;
 import java.util.Objects;
 import javax.net.ssl.SSLContext;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NettyMinimumProgress {
     private NettyMinimumProgress() {}

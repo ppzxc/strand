@@ -7,9 +7,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public final class SerialExecutor implements Executor {
     private final ReentrantLock lock = new ReentrantLock();
     private final Executor backing;

@@ -14,9 +14,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 final class CredentialPair {
     static final long EXCESSIVE_USE = 5;
     static final long UNAUTHENTICATED = 7;

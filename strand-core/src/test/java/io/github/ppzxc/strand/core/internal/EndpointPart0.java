@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.core.internal;
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Locale;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 abstract class EndpointPart0 {
 
     static final int MIN_FRAME_SIZE = 16_384;

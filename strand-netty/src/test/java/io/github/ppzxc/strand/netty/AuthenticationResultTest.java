@@ -3,10 +3,8 @@ package io.github.ppzxc.strand.netty;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.util.OptionalLong;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class AuthenticationResultTest {
 
     private static final String PEER_ID = "peer";

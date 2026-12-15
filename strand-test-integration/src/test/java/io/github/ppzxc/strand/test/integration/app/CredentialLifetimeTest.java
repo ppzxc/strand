@@ -11,12 +11,10 @@ import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.util.stream.Stream;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@NullMarked
 class CredentialLifetimeTest {
     private AppRig lastRig;
 

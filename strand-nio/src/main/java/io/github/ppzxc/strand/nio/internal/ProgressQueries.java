@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.nio.internal;
 
 import io.github.ppzxc.strand.core.internal.Endpoint;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@NullMarked
 class ProgressQueries {
     private final long span;
 

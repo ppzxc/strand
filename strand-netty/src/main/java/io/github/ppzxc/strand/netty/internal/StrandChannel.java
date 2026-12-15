@@ -5,9 +5,7 @@ import io.netty.channel.socket.nio.NioSocketChannel;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SocketChannel;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 public class StrandChannel extends NioSocketChannel {
     public StrandChannel() {
         super();

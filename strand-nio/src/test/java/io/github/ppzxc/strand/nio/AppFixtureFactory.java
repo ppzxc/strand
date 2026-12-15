@@ -2,10 +2,8 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.nio.internal.TlsTestSupport;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-@NullMarked
 final class AppFixtureFactory {
     private AppFixtureFactory() {}
 

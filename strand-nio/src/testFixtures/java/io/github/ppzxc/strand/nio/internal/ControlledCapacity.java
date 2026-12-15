@@ -11,10 +11,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jspecify.annotations.NullMarked;
 
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
-@NullMarked
 class ControlledCapacity {
     static final int PREFACE_BYTES = 8;
     static final long UNLIMITED = Long.MAX_VALUE;

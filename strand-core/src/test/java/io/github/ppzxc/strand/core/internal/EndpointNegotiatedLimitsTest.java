@@ -1,10 +1,8 @@
 package io.github.ppzxc.strand.core.internal;
 
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 
-@NullMarked
 class EndpointNegotiatedLimitsTest {
 
     private static final long DEFAULT_FRAME = 65_536;

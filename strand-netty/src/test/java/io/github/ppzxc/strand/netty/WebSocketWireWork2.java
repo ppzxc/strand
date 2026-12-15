@@ -5,9 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import org.jspecify.annotations.NullMarked;
 
-@NullMarked
 class WebSocketWireWork2 extends WebSocketWireWork {
     static byte[] clientFrame(final int opcode, final boolean fin, final byte[] payload) {
         return RawWebSocket.encode(opcode, fin, payload, true);
