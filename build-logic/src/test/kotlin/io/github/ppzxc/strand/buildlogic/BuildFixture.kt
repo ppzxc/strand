@@ -47,7 +47,7 @@ class BuildFixture(
       dependencyResolutionManagement { versionCatalogs { create("libs") { from(files("$catalog")) } } }
       """.trimIndent() + "\n",
     )
-    write("gradle.properties", "group=g\n")
+    write("gradle.properties", "group=g\nstrand.suppressions.enabled=false\n")
   }
 
   /** 빌드 스크립트를 쓴다. [extra]는 이후 [setVersion]에도 유지된다. */

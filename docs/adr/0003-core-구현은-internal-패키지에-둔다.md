@@ -10,7 +10,7 @@ status: accepted
 
 - `internal`의 클래스는 공개 API가 아니다. 하위 호환을 약속하지 않는다.
 - `strand-conformance`의 러너가 직접 호출해야 하므로 일부 클래스는 `public`이다. `public`이어도 약속 대상이 아니다.
-- 이 경계는 `CoreArchitectureTest`와 japicmp의 `*.internal` 제외 설정이 강제한다. `module-info.java` 없이 패키지 이름으로만 구분한다.
+- `CoreArchitectureTest`는 공개 패키지 `io.github.ppzxc.strand.core`에 `StrandVersion` 외 클래스가 들어오는 것을 막고, japicmp는 `*.internal`과 `*.internal.*`을 호환성 비교에서 제외한다. 두 검사 모두 다른 하위 패키지로 구현을 옮기는 것까지 막지는 않는다. `module-info.java` 없이 패키지 이름으로만 구분한다.
 
 ## 맥락
 

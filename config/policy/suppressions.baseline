@@ -1,6 +1,7 @@
 # Reviewed analyzer suppression baseline.
 # Format: kind|path|rule-or-hash|count
 # Regenerate: python3 config/policy/verify-suppressions.py --root . --baseline config/policy/suppressions.baseline --write
+# Scope: file/rule counts only; moving a suppression to another member in the same file is not detected.
 # Reasons, approvals, and expiry are intentionally not tracked here.
 java|strand-api/src/main/java/io/github/ppzxc/strand/api/AcceptanceKind.java|PMD.LongVariable|1
 java|strand-api/src/main/java/io/github/ppzxc/strand/api/Extensions.java|PMD.UseConcurrentHashMap|2
@@ -511,9 +512,9 @@ java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integrati
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsProbeRun.java|PMD.UncommentedEmptyMethodBody|2
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsProbeRun.java|PMD.UseDiamondOperator|2
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsProbeSend.java|PMD.LawOfDemeter|3
-pmd-xpath|config/pmd/pmd-java.xml|:64a41fa33b8ffeae|1
-pmd-xpath|config/pmd/pmd-java.xml|:d6223b74e8515d5d|1
-pmd-xpath|config/pmd/pmd-java.xml|:e533baef85c29791|1
+pmd-xpath|config/pmd/pmd-java.xml|category/java/bestpractices.xml/LooseCoupling:d6223b74e8515d5d|1
+pmd-xpath|config/pmd/pmd-java.xml|category/java/codestyle.xml/AtLeastOneConstructor:64a41fa33b8ffeae|1
+pmd-xpath|config/pmd/pmd-java.xml|category/java/design.xml/LawOfDemeter:e533baef85c29791|1
 spotbugs|config/spotbugs/exclude-filter.xml|094b267bf0c9ddc3|1
 spotbugs|config/spotbugs/exclude-filter.xml|16171c9943a94c97|1
 spotbugs|config/spotbugs/exclude-filter.xml|2fb991b0bfe2aa3c|1

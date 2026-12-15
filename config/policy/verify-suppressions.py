@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Compare analyzer suppressions with a reviewed baseline.
 
-The baseline records only language, path, rule, and occurrence count. It does not
-store reasons, approvals, or expiry dates. New, removed, or changed suppressions
-fail the check so they are visible in review.
+The baseline records language, path, rule, and occurrence count. It does not
+track the enclosing member, reasons, approvals, or expiry dates. New, removed,
+or changed suppressions fail the check so they are visible in review.
 """
 
 import argparse
@@ -34,8 +34,9 @@ def tokenize(source):
             i = n if end < 0 else end + 2
         elif source.startswith('"""', i):
             end = source.find('"""', i + 3)
+            content = source[i + 3:end] if end >= 0 else source[i + 3:]
+            tokens.append(("string", content))
             i = n if end < 0 else end + 3
-            tokens.append(("string", ""))
         elif c == '"':
             j = i + 1
             value = []
@@ -93,32 +94,39 @@ def split_args(tokens):
     return args
 
 
-def expression_key(tokens):
-    text = " ".join(f"{kind}:{value}" for kind, value in tokens)
-    return "expr:" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-
-
 def values_from_arg(tokens):
-    values = [value for kind, value in tokens if kind == "string"]
-    if values:
-        return values
-    if any(kind not in ("{", "}", "[", "]") for kind, _ in tokens):
-        return [expression_key(tokens)]
-    return []
+    inner = tokens
+    if len(tokens) >= 2 and tokens[0][0] == "{" and tokens[-1][0] == "}":
+        inner = tokens[1:-1]
+    values = []
+    for element in split_args(inner):
+        if not element:
+            continue
+        if all(kind == "string" for kind, _ in element):
+            values.extend(value for _, value in element)
+        else:
+            text = "".join(value for _, value in element)
+            raise ValueError(f"non-literal suppression value: {text}")
+    return values
 
 
 def annotation_values(name, body):
     args = split_args(body)
     selected = []
     if name == "SuppressFBWarnings":
-        for arg in args:
-            if len(arg) >= 2 and arg[0] == ("id", "value") and arg[1][0] == "=":
-                selected.append(arg[2:])
-        if not selected:
+        value_args = [
+            arg for arg in args
+            if len(arg) >= 2 and arg[0] == ("id", "value") and arg[1][0] == "="
+        ]
+        if value_args:
+            selected = [arg[2:] for arg in value_args]
+        else:
             positional = [
                 arg for arg in args
                 if not (len(arg) >= 2 and arg[0][0] == "id" and arg[1][0] == "=")
             ]
+            if not positional:
+                return ["*"]
             selected = positional
     else:
         named = []
@@ -129,7 +137,16 @@ def annotation_values(name, body):
     values = []
     for arg in selected:
         values.extend(values_from_arg(arg))
+    if name == "SuppressFBWarnings" and not values:
+        return ["*"]
     return values
+
+
+def annotation_attribute(body, attribute):
+    for arg in split_args(body):
+        if len(arg) >= 2 and arg[0] == ("id", attribute) and arg[1][0] == "=":
+            return "".join(value for _, value in arg[2:])
+    return None
 
 
 def kotlin_aliases(tokens):
@@ -168,10 +185,12 @@ def scan_source(path, text, language):
                 j += 1
                 continue
             break
+        name = parts[-1] if parts else ""
         if not parts or j >= len(tokens) or tokens[j][0] != "(":
+            if name == "SuppressFBWarnings":
+                counts[(language, path, "*")] += 1
             i += 1
             continue
-        name = parts[-1]
         depth = 0
         end = j
         while end < len(tokens):
@@ -187,8 +206,20 @@ def scan_source(path, text, language):
             i += 1
             continue
         if name in targets:
-            for rule in annotation_values(name, tokens[j + 1:end]):
-                counts[(language, path, rule)] += 1
+            body = tokens[j + 1:end]
+            try:
+                values = annotation_values(name, body)
+            except ValueError as error:
+                raise ValueError(f"{path}: {error}") from error
+            suffix = ""
+            if name == "SuppressFBWarnings":
+                match_type = annotation_attribute(body, "matchType")
+                if match_type:
+                    suffix = "#matchType:" + match_type
+            for rule in values:
+                if rule.lower() == "all" or rule in ("PMD", "PMD.*"):
+                    raise ValueError(f"{path}: blanket suppression is forbidden: {rule}")
+                counts[(language, path, rule + suffix)] += 1
         i = end + 1
     return counts
 
@@ -206,6 +237,14 @@ def scan_spotbugs(path, text):
     root = ET.fromstring(text)
     counts = Counter()
     for match in root.iter("Match"):
+        clazz = match.find("Class")
+        class_name = clazz.get("name", "") if clazz is not None else ""
+        if class_name.startswith("~"):
+            raise ValueError(f"{path}: wildcard SpotBugs class patterns are not allowed: {class_name}")
+        for bug in match.iter("Bug"):
+            pattern = bug.get("pattern", "")
+            if pattern in (".*", "^.*$", ".+", "^.+$"):
+                raise ValueError(f"{path}: blanket SpotBugs patterns are not allowed: {pattern}")
         digest = hashlib.sha256(repr(canonical_xml(match)).encode("utf-8")).hexdigest()[:16]
         counts[("spotbugs", path, digest)] += 1
     return counts
@@ -216,9 +255,13 @@ def scan_pmd_xpath(path, text):
     parents = {child: parent for parent in root.iter() for child in list(parent)}
     counts = Counter()
     for element in root.iter():
+        if element.get("name") == "violationSuppressRegex":
+            raise ValueError(f"{path}: violationSuppressRegex is not supported; use violationSuppressXPath")
         if element.get("name") != "violationSuppressXPath":
             continue
         rule = parents.get(element)
+        while rule is not None and rule.tag.rsplit("}", 1)[-1] != "rule":
+            rule = parents.get(rule)
         rule_ref = rule.get("ref", "") if rule is not None else ""
         digest = hashlib.sha256((element.get("value") or "").encode("utf-8")).hexdigest()[:16]
         counts[("pmd-xpath", path, f"{rule_ref}:{digest}")] += 1
@@ -246,6 +289,7 @@ def scan_repository(root):
 HEADER = """# Reviewed analyzer suppression baseline.
 # Format: kind|path|rule-or-hash|count
 # Regenerate: python3 config/policy/verify-suppressions.py --root . --baseline config/policy/suppressions.baseline --write
+# Scope: file/rule counts only; moving a suppression to another member in the same file is not detected.
 # Reasons, approvals, and expiry are intentionally not tracked here.
 """
 
@@ -275,7 +319,11 @@ def main():
     args = parser.parse_args()
     root = Path(args.root).resolve()
     baseline_path = Path(args.baseline)
-    current = scan_repository(root)
+    try:
+        current = scan_repository(root)
+    except ValueError as error:
+        print(f"suppression scan failed: {error}", file=sys.stderr)
+        return 2
     if args.write:
         baseline_path.parent.mkdir(parents=True, exist_ok=True)
         baseline_path.write_text(format_counts(current), encoding="utf-8")

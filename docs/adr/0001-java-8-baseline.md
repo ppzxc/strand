@@ -4,7 +4,7 @@ status: accepted
 
 # Java 8 기준선 유지
 
-2026년 기준으로 생태계는 Java 8을 떠나는 중이다(JUnit 6은 Java 17 바이트코드, javac 21/25는 `--release 8`에 폐기 경고, Google OSS 정책의 Java 8 보장은 최소 2026-09까지). 그래도 strand는 `examples`를 뺀 전 모듈의 `--release 8`과 대외 Java 8 이상 지원을 유지한다. core는 런타임 외부 의존성이 0이라 생태계 이탈이 런타임에 닿지 않고, 빌드·테스트 도구 영향은 toolchain과 의존성 고정으로 막는다. 첫 사용 환경(strand over WebSocket, strand over TCP) 중 strand over TCP 시스템은 Java 8에 남아 있을 수 있고, 주요 벤더가 2030-12까지 Java 8 런타임을 지원한다.
+2026년 기준으로 생태계는 Java 8을 떠나는 중이다(JUnit 6은 Java 17 바이트코드, javac 21/25는 `--release 8`에 폐기 경고, Google OSS 정책의 Java 8 보장은 최소 2026-09까지). 그래도 strand는 배포 모듈의 `--release 8`과 대외 Java 8 이상 지원을 유지한다. `strand-support-load`는 제품 코드가 아니라 toolchain 버전으로 컴파일한다. core는 런타임 외부 의존성이 0이라 생태계 이탈이 런타임에 닿지 않고, 빌드·테스트 도구 영향은 toolchain과 의존성 고정으로 막는다. 첫 사용 환경(strand over WebSocket, strand over TCP) 중 strand over TCP 시스템은 Java 8에 남아 있을 수 있고, 주요 벤더가 2030-12까지 Java 8 런타임을 지원한다.
 
 ## Considered Options
 

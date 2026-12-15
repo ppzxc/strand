@@ -56,7 +56,8 @@ val verifySuppressionBaseline = tasks.register<Exec>("verifySuppressionBaseline"
   inputs.files(baseline, script).withPathSensitivity(PathSensitivity.RELATIVE)
   val baselineFile = baseline.asFile
   val scriptFile = script.asFile
-  onlyIf("suppression baseline is present") { baselineFile.isFile && scriptFile.isFile }
+  val suppressionChecksEnabled = providers.gradleProperty("strand.suppressions.enabled").orNull != "false"
+  onlyIf("suppression baseline checks are enabled") { suppressionChecksEnabled }
   commandLine(
     "python3",
     scriptFile.absolutePath,
