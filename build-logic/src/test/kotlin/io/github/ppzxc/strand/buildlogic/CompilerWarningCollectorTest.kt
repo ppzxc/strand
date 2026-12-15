@@ -64,25 +64,13 @@ class CompilerWarningCollectorTest {
   }
 
   @Test
-  fun `경로 없는 Error Prone 경고도 실패시킨다`() {
+  fun `경로 없는 경고는 병렬 빌드 오탐을 막기 위해 세지 않는다`() {
     val c = collector()
 
     c.onOutput("warning: [MethodCanBeStatic] This method can be static\n")
-
-    assertThatThrownBy { c.failIfAny() }
-      .isInstanceOf(GradleException::class.java)
-      .hasMessageContaining("MethodCanBeStatic")
-  }
-
-  @Test
-  fun `경로 없는 승인되지 않은 경고는 실패시킨다`() {
-    val c = collector()
-
     c.onOutput("warning: [deprecation] deprecated API\n")
 
-    assertThatThrownBy { c.failIfAny() }
-      .isInstanceOf(GradleException::class.java)
-      .hasMessageContaining("deprecated API")
+    c.failIfAny()
   }
 
   @Test
@@ -120,22 +108,13 @@ class CompilerWarningCollectorTest {
   fun `정확한 JSpecify 진단의 승인 예외만 건너뛴다`() {
     val c = collector()
 
-    c.onOutput("warning: unknown enum constant ElementType.MODULE\n")
+    c.onOutput("$mine/p/Foo.java:3: warning: unknown enum constant ElementType.MODULE\n")
     c.failIfAny()
 
-    c.onOutput("warning: [options] source value 8 is obsolete and will be removed in a future release\n")
+    c.onOutput("$mine/p/Foo.java:3: warning: [options] source value 8 is obsolete and will be removed in a future release\n")
     assertThatThrownBy { c.failIfAny() }
       .isInstanceOf(GradleException::class.java)
       .hasMessageContaining("[options] source value 8 is obsolete")
-  }
-
-  @Test
-  fun `경로 없는 JSpecify 예외는 다른 태스크와 Java 타깃에도 적용한다`() {
-    val c = collector(taskName = "compileTestJava", targetRelease = 25)
-
-    c.onOutput("warning: unknown enum constant ElementType.MODULE\n")
-
-    c.failIfAny()
   }
 
   @Test
@@ -157,7 +136,7 @@ class CompilerWarningCollectorTest {
   fun `만료된 예외는 경고를 허용하지 않는다`() {
     val c = collector(reviewBy = LocalDate.parse("2020-01-01"))
 
-    c.onOutput("warning: unknown enum constant ElementType.MODULE\n")
+    c.onOutput("$mine/p/Foo.java:3: warning: unknown enum constant ElementType.MODULE\n")
 
     assertThatThrownBy { c.failIfAny() }
       .isInstanceOf(GradleException::class.java)
@@ -211,6 +190,34 @@ class CompilerWarningCollectorTest {
       )
 
     c.onOutput("/ci/build/project/src/main/java/p/Foo.java:10: warning: [Xlint] something\n")
+
+    assertThatThrownBy { c.failIfAny() }
+      .isInstanceOf(GradleException::class.java)
+      .hasMessageContaining("Foo.java:10")
+  }
+
+  @Test
+  fun `프로젝트 밖 소스 루트도 제외 세그먼트를 보존한다`() {
+    val c =
+      collector(
+        projectRoot = "/w/proj",
+        sourceRoots = listOf("/w/shared/vendor"),
+      )
+
+    c.onOutput("/w/shared/vendor/p/Foo.java:10: warning: [Xlint] something\n")
+
+    c.failIfAny()
+  }
+
+  @Test
+  fun `소스 루트 안 패키지 디렉터리 이름은 제외 대상이 아니다`() {
+    val c =
+      collector(
+        projectRoot = "/w/proj",
+        sourceRoots = listOf("/w/proj/src/main/java"),
+      )
+
+    c.onOutput("/w/proj/src/main/java/generated/p/Foo.java:10: warning: [Xlint] something\n")
 
     assertThatThrownBy { c.failIfAny() }
       .isInstanceOf(GradleException::class.java)

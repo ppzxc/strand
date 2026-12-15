@@ -48,13 +48,13 @@ sourceSets.configureEach {
   val sourceSetName = name
   tasks.named<JavaCompile>(compileJavaTaskName) {
     val state = CompilerWarningCollectorState().apply {
-      sourceRoots = sourceSet.java.srcDirs.map { it.absolutePath }
+      sourceDirectories = sourceSet.java.sourceDirectories
       projectRoot = project.projectDir.absolutePath
       taskName = "$path ($sourceSetName)"
     }
     doFirst {
       val collector = CompilerWarningCollector(
-        sourceRoots = state.sourceRoots,
+        sourceRoots = state.sourceDirectories?.files?.map { it.absolutePath } ?: emptyList(),
         projectRoot = state.projectRoot,
         taskName = state.taskName,
         targetRelease = options.release.orNull ?: 0,

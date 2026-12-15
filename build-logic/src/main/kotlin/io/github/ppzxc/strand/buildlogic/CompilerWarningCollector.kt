@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.buildlogic
 
 import org.gradle.api.GradleException
+import org.gradle.api.file.FileCollection
 import org.gradle.api.logging.StandardOutputListener
 import java.io.Serializable
 import java.time.LocalDate
@@ -23,32 +24,35 @@ class CompilerWarningCollector(
   }
 
   private fun ownsWarning(line: String): Boolean {
-    val match = SOURCE_WARNING.find(line)
-    val path = match?.groupValues?.get(1)?.let(::normalizePath)
-    if (match == null && !line.trimStart().startsWith("warning:")) return false
-    val diagnostic = (match?.groupValues?.get(2) ?: line.substringAfter("warning:")).trim()
-    if (exceptions.any { it.applies(diagnostic, path == null, targetRelease) }) return false
-    if (path == null) return true
-    if (isExcluded(path)) return false
-    return sourceRoots.any { root -> isUnder(path, normalizePath(root)) }
-  }
-
-  private fun isExcluded(path: String): Boolean =
-    relativePath(path).split('/').any { segment -> segment in EXCLUDED_SEGMENTS }
-
-  private fun relativePath(path: String): String {
-    val normalizedProjectRoot = normalizePath(projectRoot).trimEnd('/')
-    if (path == normalizedProjectRoot) return ""
-    if (path.startsWith("$normalizedProjectRoot/")) {
-      return path.substring(normalizedProjectRoot.length + 1)
-    }
+    // Gradle forwards every concurrently running task's output to each active task listener, so a
+    // warning without a source path cannot be attributed to this task. Never fail on pathless lines.
+    val match = SOURCE_WARNING.find(line) ?: return false
+    val path = normalizePath(match.groupValues[1])
+    val diagnostic = match.groupValues[2].trim()
+    if (exceptions.any { it.applies(diagnostic, targetRelease) }) return false
     val sourceRoot = sourceRoots
       .map(::normalizePath)
       .map { it.trimEnd('/') }
       .firstOrNull { root -> isUnder(path, root) }
-      ?: return path
-    if (path == sourceRoot) return ""
-    return path.substring(sourceRoot.length + 1)
+      ?: return false
+    if (isExcluded(sourceRoot)) return false
+    return true
+  }
+
+  private fun isExcluded(sourceRoot: String): Boolean =
+    relativeToProjectRoot(sourceRoot).split('/').any { segment -> segment in EXCLUDED_SEGMENTS }
+
+  private fun relativeToProjectRoot(path: String): String {
+    val normalizedRoot = normalizePath(projectRoot).trimEnd('/')
+    if (path == normalizedRoot) return ""
+    if (path.startsWith("$normalizedRoot/")) return path.substring(normalizedRoot.length + 1)
+    val pathSegments = path.split('/')
+    val rootSegments = normalizedRoot.split('/')
+    var common = 0
+    while (common < pathSegments.size && common < rootSegments.size && pathSegments[common] == rootSegments[common]) {
+      common++
+    }
+    return (List(rootSegments.size - common) { ".." } + pathSegments.drop(common)).joinToString("/")
   }
 
   private fun isUnder(path: String, root: String): Boolean =
@@ -84,7 +88,7 @@ class CompilerWarningCollector(
 
 class CompilerWarningCollectorState : Serializable {
   var collector: CompilerWarningCollector? = null
-  var sourceRoots: List<String> = emptyList()
+  var sourceDirectories: FileCollection? = null
   var projectRoot: String = ""
   var taskName: String = ""
 }
@@ -113,8 +117,8 @@ data class CompilerWarningException(
     require(approvedBy.isNotBlank())
   }
 
-  fun applies(diagnostic: String, pathless: Boolean, targetRelease: Int) =
+  fun applies(diagnostic: String, targetRelease: Int) =
     this.diagnostic == diagnostic &&
-      (pathless || this.targetRelease == targetRelease) &&
+      this.targetRelease == targetRelease &&
       !LocalDate.now(ZoneOffset.UTC).isAfter(reviewBy)
 }

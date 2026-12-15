@@ -179,6 +179,32 @@ class MainWarningFailureTest {
   }
 
   @Test
+  fun `태스크를 먼저 실체화해도 나중에 추가한 테스트 소스 디렉터리 경고를 잡는다`() {
+    val f = fixture()
+    f.buildScript(
+      "0.0.1",
+      """
+      tasks.named<JavaCompile>("compileTestJava").get()
+      sourceSets.test { java.srcDir("extra-test") }
+      """.trimIndent(),
+    )
+    f.source("p/package-info.java", NULL_MARKED)
+    f.source("p/Clean.java", "package p; public class Clean {}\n")
+    f.write(
+      "extra-test/p/ExtraTest.java",
+      "package p;\nclass ExtraTest { void use() { java.util.List list = new java.util.ArrayList(); } }\n",
+    )
+
+    val result = f.fail("compileTestJava")
+
+    assertThat(result.task(":compileTestJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(result.output)
+      .contains("compileTestJava")
+      .contains("ExtraTest.java")
+      .contains("rawtypes")
+  }
+
+  @Test
   fun `java-conventions도 경고 게이트를 적용한다`() {
     val f = BuildFixture(dir, "strand.java-conventions", usesCompatExtension = false)
       .also { it.buildScript("0.0.1") }
