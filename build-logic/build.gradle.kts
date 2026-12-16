@@ -64,6 +64,8 @@ dependencies {
 
 // TestKit 기능 테스트(JDK 25에서만 돈다). 배포 산출물이 아니라 --release 8 대상이 아니다.
 tasks.test {
+  // Error Prone 정책 검토일이 지나면 테스트가 UP-TO-DATE로 건너뛰지 않고 만료를 드러낸다.
+  doNotTrackState("Error Prone policy review dates must be checked on every build")
   useJUnitPlatform()
   testLogging {
     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
