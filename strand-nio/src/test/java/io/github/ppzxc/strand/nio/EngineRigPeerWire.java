@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineRigPeerWire {
     private final InMemoryPassage passage;
     private final Endpoint endpoint;

@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class NettyMessageWireHarness implements Transmission {
     private static final int RECEIVE_LIMIT = 1 << 26;
 

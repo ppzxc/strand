@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling", "NullAway.Init"})
+@SuppressWarnings("NullAway.Init")
 final class FloodPassage implements Passage {
     private Passage inner;
     private final AtomicInteger remainingFrames = new AtomicInteger();

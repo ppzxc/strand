@@ -16,7 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling", "PMD.CloseResource"})
+@SuppressWarnings("PMD.TestClassWithoutTestCases")
 class RequestVolumeIntegrationTest {
     private static final int TOTAL_REQUESTS = 1000;
     private static final int MAX_OUTSTANDING = 50;

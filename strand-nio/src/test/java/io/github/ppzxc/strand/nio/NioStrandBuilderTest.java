@@ -22,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling"})
 class NioStrandBuilderTest extends NioStrandBuilderFixture {
     private static final Resource[] PROGRESS = {
         Resource.FRAME_ASSEMBLY_BYTES,
@@ -48,8 +47,8 @@ class NioStrandBuilderTest extends NioStrandBuilderFixture {
                     .hasMessageContaining("바로 실행");
         }
 
-        @SuppressWarnings("PMD.CloseResource")
         @Test
+        @SuppressWarnings("PMD.CloseResource")
         void anExecutorThatRejectsEvenTheProbeTaskIsRejected() {
             final ExecutorService shut = Executors.newSingleThreadExecutor();
             shut.shutdown();

@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling", "NullAway.Init"})
+@SuppressWarnings("NullAway.Init")
 class NettyEngineRigWork {
     static final int TYPE = AppFixture.TYPE;
     static final int SMALL_BUFFER = 4096;

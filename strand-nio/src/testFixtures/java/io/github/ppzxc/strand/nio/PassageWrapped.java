@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.nio.internal.PassageWrapping;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 public final class PassageWrapped {
     private PassageWrapped() {}
 

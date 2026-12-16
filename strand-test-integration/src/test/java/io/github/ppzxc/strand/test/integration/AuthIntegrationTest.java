@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.DisplayName;
 
-@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
+@SuppressWarnings("PMD.TestClassWithoutTestCases")
 class AuthIntegrationTest {
 
     private static final int HEADER_BYTES = 20;

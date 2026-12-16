@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class CloseRaceIntegrationTest {
 
     private static final int REPEATS = 20;

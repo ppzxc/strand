@@ -9,7 +9,6 @@ import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyWebSocketIdlePingTest extends NettyWebSocketCloseWork3 {
     @Test
     void webSocketPingsDoNotReplaceTheIdleStrandPing()

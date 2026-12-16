@@ -20,7 +20,6 @@ import javax.net.ssl.SSLSocket;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
     @Test
     void tlsWebSocketServerAndClientExchangeRequestsWithoutAlpn()

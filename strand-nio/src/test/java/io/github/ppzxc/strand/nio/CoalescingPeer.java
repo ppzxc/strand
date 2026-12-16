@@ -16,7 +16,6 @@ import java.net.Socket;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class CoalescingPeer implements AutoCloseable {
 
     private final ServerSocket listener;
@@ -36,7 +35,6 @@ final class CoalescingPeer implements AutoCloseable {
         return new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort());
     }
 
-    @SuppressWarnings("PMD.CloseResource")
     private void serve(final int requestType) {
         try (Socket accepted = listener.accept();
                 InputStream input = accepted.getInputStream();
@@ -61,20 +59,17 @@ final class CoalescingPeer implements AutoCloseable {
                 }
             }
         } catch (IOException e) {
-            final Socket current = socket.get();
-            if (!listener.isClosed() && (current == null || !current.isClosed())) {
+            if (!listener.isClosed() && (socket.get() == null || !socket.get().isClosed())) {
                 throw new UncheckedIOException(e);
             }
         }
     }
 
-    @SuppressWarnings("PMD.CloseResource")
     @Override
     public void close() throws IOException {
         listener.close();
-        final Socket current = socket.get();
-        if (current != null) {
-            current.close();
+        if (socket.get() != null) {
+            socket.get().close();
         }
     }
 }

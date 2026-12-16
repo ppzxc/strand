@@ -20,7 +20,6 @@ import java.time.Duration;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class NettyWire implements TransportWire {
 
     private static final EventLoopGroup GROUP =

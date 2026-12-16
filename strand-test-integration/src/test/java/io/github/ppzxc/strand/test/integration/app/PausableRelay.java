@@ -109,12 +109,9 @@ final class PausableRelay implements AutoCloseable {
         }
     }
 
-    @SuppressWarnings("PMD.CloseResource")
     @Override
     public void close() throws IOException {
         server.close();
-        for (final Socket socket : sockets) {
-            closeQuietly(socket);
-        }
+        sockets.forEach(PausableRelay::closeQuietly);
     }
 }

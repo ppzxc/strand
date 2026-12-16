@@ -12,7 +12,6 @@ import java.util.Objects;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class WebSocketWireTest extends WebSocketWireWork2 {
     @Test
     void aBinaryMessageOwnsItsPayloadAndReturnsCopies() {

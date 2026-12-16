@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.ChannelOption;
-import io.netty.channel.EventLoop;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.util.concurrent.Future;
@@ -19,7 +18,6 @@ import org.junit.jupiter.api.Test;
 
 class NettyWriteBoundaryTest {
     @Test
-    @SuppressWarnings("PMD.CloseResource")
     void actualSocketWriteReportsBytesBeforeFrameIsComplete() throws IOException, InterruptedException {
         final EventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
@@ -32,8 +30,8 @@ class NettyWriteBoundaryTest {
                     .channel();
             try (Socket peer = listener.accept()) {
                 final byte[] payload = {1, 2, 3, 4};
-                final EventLoop eventLoop = channel.eventLoop();
-                final Future<Integer> write = eventLoop.submit(() -> channel.writeAttempt(ByteBuffer.wrap(payload)));
+                final Future<Integer> write =
+                        channel.eventLoop().submit(() -> channel.writeAttempt(ByteBuffer.wrap(payload)));
                 write.sync();
                 final int written = write.getNow();
                 SocketAssertions.requireCompleteWrite(written, payload.length);
@@ -49,7 +47,6 @@ class NettyWriteBoundaryTest {
     }
 
     @Test
-    @SuppressWarnings("PMD.CloseResource")
     void nonReadingPeerEventuallyProducesActualZeroAndPartialWrites() throws IOException, InterruptedException {
         final EventLoopGroup group = new NioEventLoopGroup(1);
         try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
@@ -64,8 +61,7 @@ class NettyWriteBoundaryTest {
                     .channel();
             try (Socket peer = listener.accept()) {
                 SocketAssertions.requireConnected(peer);
-                final EventLoop eventLoop = channel.eventLoop();
-                final Future<int[]> writeProgress = eventLoop.submit(() -> writeUntilBackpressure(channel));
+                final Future<int[]> writeProgress = channel.eventLoop().submit(() -> writeUntilBackpressure(channel));
                 writeProgress.sync();
                 final int[] progress = writeProgress.getNow();
                 assertThat(progress[0] > 0 && progress[1] == 1)

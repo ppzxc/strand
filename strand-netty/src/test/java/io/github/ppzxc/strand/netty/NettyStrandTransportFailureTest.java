@@ -22,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class NettyStrandTransportFailureTest {
     private static final Logger LOGGER = Logger.getLogger(NettyStrandTransportFailureTest.class.getName());
     private @Nullable AppFixture fixture;

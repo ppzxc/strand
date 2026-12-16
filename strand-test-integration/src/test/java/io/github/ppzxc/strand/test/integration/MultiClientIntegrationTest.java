@@ -18,7 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.LoosePackageCoupling", "PMD.CloseResource"})
+@SuppressWarnings("PMD.TestClassWithoutTestCases")
 class MultiClientIntegrationTest {
     private static final int CLIENT_COUNT = 16;
     private static final long FIRST_CLIENT_ID = 1L;

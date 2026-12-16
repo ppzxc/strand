@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.LooseCoupling"})
+@SuppressWarnings("PMD.LooseCoupling")
 class CoreArchitectureTest extends CoreArchitecturePart0 {
     private static final String NULL_MARKED = "org.jspecify.annotations.NullMarked";
 

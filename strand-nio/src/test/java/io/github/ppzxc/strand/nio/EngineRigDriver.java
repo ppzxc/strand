@@ -8,7 +8,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineRigDriver {
     private final InMemoryPassage passage;
     private final NioStrandConnection connection;

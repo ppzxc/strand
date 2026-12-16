@@ -22,7 +22,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyStrandReservationMoreTest extends NettyStrandReservationWork2 {
     @Test
     void respondingToARequestThePeerAlreadyCancelledReportsRequestEnded()

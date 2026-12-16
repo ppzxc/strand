@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class TransportFailureIntegrationTest {
 
     private static final String HELLO_PAYLOAD = "hello";

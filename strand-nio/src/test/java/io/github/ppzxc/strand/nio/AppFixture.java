@@ -23,7 +23,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class AppFixture implements AutoCloseable {
 
     final ExecutorService pool;

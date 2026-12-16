@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling", "NullAway.Init"})
+@SuppressWarnings("NullAway.Init")
 class NettyRigWork {
     static final int TYPE = AppFixture.TYPE;
     static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);

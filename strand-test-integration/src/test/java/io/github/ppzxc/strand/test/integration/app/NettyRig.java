@@ -21,7 +21,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class NettyRig extends AppRig {
     final EventLoopGroup group = new NioEventLoopGroup(2);
     private final NettySecurity serverSecurity;

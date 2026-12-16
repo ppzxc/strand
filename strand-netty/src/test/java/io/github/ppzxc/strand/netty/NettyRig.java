@@ -7,7 +7,6 @@ import java.nio.channels.SocketChannel;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class NettyRig extends NettyRigWork5 {
     static final class LimitedChannel extends StrandChannel {
         private final AtomicLong capacity = new AtomicLong(Long.MAX_VALUE);

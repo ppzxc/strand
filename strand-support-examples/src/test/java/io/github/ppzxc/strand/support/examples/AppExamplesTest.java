@@ -12,7 +12,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class AppExamplesTest {
 
     private static void assertFullFlow(final AppExampleSupport.Outcome outcome) {

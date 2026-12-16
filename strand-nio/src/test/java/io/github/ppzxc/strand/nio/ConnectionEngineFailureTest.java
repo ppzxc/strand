@@ -23,7 +23,7 @@ import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling", "NullAway.Init"})
+@SuppressWarnings("NullAway.Init")
 class ConnectionEngineFailureTest {
     private AppFixture fixture;
 

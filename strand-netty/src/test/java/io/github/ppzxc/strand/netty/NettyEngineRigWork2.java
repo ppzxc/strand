@@ -28,7 +28,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class NettyEngineRigWork2 extends NettyEngineRigWork {
     @SuppressFBWarnings(
             value = "CT_CONSTRUCTOR_THROW",

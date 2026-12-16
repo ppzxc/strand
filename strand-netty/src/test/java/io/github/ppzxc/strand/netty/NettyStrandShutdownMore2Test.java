@@ -17,7 +17,6 @@ import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyStrandShutdownMore2Test extends NettyStrandShutdownWork2 {
     @Test
     void anInterruptedSupervisorStillWaitsForTheRealEventsAndFinishes()

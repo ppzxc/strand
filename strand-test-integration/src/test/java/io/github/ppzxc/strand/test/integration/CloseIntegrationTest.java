@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.CloseNotice;
 import org.junit.jupiter.api.DisplayName;
 
-@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
+@SuppressWarnings("PMD.TestClassWithoutTestCases")
 class CloseIntegrationTest {
 
     @TransportTest

@@ -22,7 +22,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.IntUnaryOperator;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class WirePeer implements AutoCloseable {
 
     static final ExecutorService HANDLERS = NioTestSupport.newExecutor("integration-handler");

@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 class TlsPassageTest {
     private static final String LOCALHOST = "localhost";
 
+    private TcpLoopback link;
     private TlsPassage client;
     private TlsPassage server;
     private TlsSizes sizes;
@@ -39,26 +40,28 @@ class TlsPassageTest {
 
     @AfterEach
     @SuppressWarnings("RedundantNullCheck")
-    void close() {
+    void close() throws IOException {
         if (client != null) {
             client.close();
         }
         if (server != null) {
             server.close();
         }
+        if (link != null) {
+            link.close();
+        }
     }
 
-    @SuppressWarnings("PMD.CloseResource")
     private void openPair(final SSLContext clientContext, final String host)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-        final TcpLoopback pair = TcpLoopback.open();
+        link = TcpLoopback.open();
         sizes = TlsSizes.of(TlsTestSupport.client());
-        final int port = pair.clientPort();
+        final int port = link.clientPort();
         final SSLEngine clientEngine = TlsEngines.client(clientContext, host, port);
-        client = new TlsPassage(TcpPassage.of(pair.client, sizes.packetBufferSize()), clientEngine, sizes);
+        client = new TlsPassage(TcpPassage.of(link.client, sizes.packetBufferSize()), clientEngine, sizes);
         server = new TlsPassage(
-                TcpPassage.of(pair.peer().channel(), sizes.packetBufferSize()),
+                TcpPassage.of(link.peer().channel(), sizes.packetBufferSize()),
                 TlsEngines.server(TlsTestSupport.server()),
                 sizes);
     }

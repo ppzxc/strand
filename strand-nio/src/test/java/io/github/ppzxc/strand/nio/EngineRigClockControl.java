@@ -4,7 +4,6 @@ import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineRigClockControl {
     private final AtomicLong clock;
     private final InMemoryPassage passage;

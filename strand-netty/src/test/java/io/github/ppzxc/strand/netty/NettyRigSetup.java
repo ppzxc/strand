@@ -10,7 +10,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class NettyRigSetup {
     private final NettyRig.LimitedChannel channel;
     private final ConnectionParams params;

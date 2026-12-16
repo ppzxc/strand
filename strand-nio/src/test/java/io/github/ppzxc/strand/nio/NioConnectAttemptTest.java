@@ -26,7 +26,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NioConnectAttemptTest extends NioConnectAttemptFixture {
 
     private static final String AUTH_SCHEME = "TOKEN";
@@ -36,7 +35,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void cancellingAnAttemptStuckInAuthenticationFailsItAsCancelledAndReleasesTheTransport()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture fixture = track(AppFixtureFactory.plain());
+            final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
             final CountDownLatch entered = new CountDownLatch(1);
             final CountDownLatch hold = new CountDownLatch(1);
             final AtomicInteger factoryRuns = new AtomicInteger();
@@ -87,8 +86,8 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void aCancelThatArrivesAfterSuccessHasNoEffectAndTheConnectionStaysUsable()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture server = track(AppFixtureFactory.plain());
-            final AppFixture clientFixture = track(AppFixtureFactory.plain());
+            final AppFixture server = closeables.track(AppFixtureFactory.plain());
+            final AppFixture clientFixture = closeables.track(AppFixtureFactory.plain());
             final NioStrandServer app = accepting(server)
                     .handler(request -> request.respond(Status.OK, new byte[0]))
                     .build();
@@ -118,8 +117,8 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void addressesAreTriedOneAtATimeInOrderAndTheFirstThatConnectsWins()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture server = track(AppFixtureFactory.plain());
-            final AppFixture clientFixture = track(AppFixtureFactory.plain());
+            final AppFixture server = closeables.track(AppFixtureFactory.plain());
+            final AppFixture clientFixture = closeables.track(AppFixtureFactory.plain());
             final NioStrandServer app = accepting(server).handler(request -> {}).build();
             final Listener listener = listen(app);
             final int port = ((InetSocketAddress) listener.localAddress()).getPort();
@@ -145,7 +144,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void theLastAddressFailureIsReportedWhenEveryAddressFails()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture fixture = track(AppFixtureFactory.plain());
+            final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
             final NioStrandClient client = fixture.clientBuilder()
                     .resolver(host -> new InetAddress[] {
                         InetAddress.getByAddress(new byte[] {127, 0, 0, 2}),
@@ -167,7 +166,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void theDeadlineIncludesAddressResolutionAndALateResolutionNeverOpensASocket()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture fixture = track(AppFixtureFactory.plain());
+            final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
             final CountDownLatch hold = new CountDownLatch(1);
             try (ServerSocket watcher = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
                 watcher.setSoTimeout(700);
@@ -203,7 +202,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void cancellingWhileResolvingEndsTheAttemptAtOnceAndTheResolveSlotStaysUntilItReturns()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture fixture = track(AppFixtureFactory.plain());
+            final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
             final CountDownLatch entered = new CountDownLatch(1);
             final CountDownLatch hold = new CountDownLatch(1);
             final NioStrandClient client = fixture.clientBuilder()
@@ -242,7 +241,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void anExecutorThatRejectsTheResolutionFailsTheConnectionStageAndReturnsTheSlot()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture fixture = track(AppFixtureFactory.plain());
+            final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
             final NioStrandClient client = fixture.clientBuilder().build();
             fixture.execution().rejectAll();
 
@@ -262,8 +261,8 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void theClientReservesPreparationBytesBeforeResolvingAndReturnsThemWhenTheConnectionEnds()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture server = track(AppFixtureFactory.plain());
-            final AppFixture clientFixture = track(AppFixtureFactory.plain());
+            final AppFixture server = closeables.track(AppFixtureFactory.plain());
+            final AppFixture clientFixture = closeables.track(AppFixtureFactory.plain());
             final NioStrandServer app = accepting(server).handler(request -> {}).build();
             final Listener listener = listen(app);
             final byte[] secret = "client-secret".getBytes(StandardCharsets.UTF_8);
@@ -285,7 +284,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void aClientWithoutEnoughPreparationBytesFailsLocallyAndReservesNothing()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture fixture = track(new AppFixture.Builder()
+            final AppFixture fixture = closeables.track(new AppFixture.Builder()
                     .connection(settings -> settings.preparationBytes(4))
                     .preparation(settings -> settings.ownerBytes(4))
                     .plain());
@@ -318,8 +317,8 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void theServerReservesTheCredentialBytesBeforeCopyingThemAndReturnsThemWhenTheVerifierReturns()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture server = track(AppFixtureFactory.plain());
-            final AppFixture clientFixture = track(AppFixtureFactory.plain());
+            final AppFixture server = closeables.track(AppFixtureFactory.plain());
+            final AppFixture clientFixture = closeables.track(AppFixtureFactory.plain());
             final CountDownLatch entered = new CountDownLatch(1);
             final CountDownLatch hold = new CountDownLatch(1);
             final byte[] secret = "server-side-secret".getBytes(StandardCharsets.UTF_8);
@@ -356,11 +355,11 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void theServerRefusesPreparationWhenTheCredentialBytesDoNotFit()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture server = track(new AppFixture.Builder()
+            final AppFixture server = closeables.track(new AppFixture.Builder()
                     .connection(settings -> settings.preparationBytes(4))
                     .preparation(settings -> settings.ownerBytes(4))
                     .plain());
-            final AppFixture clientFixture = track(AppFixtureFactory.plain());
+            final AppFixture clientFixture = closeables.track(AppFixtureFactory.plain());
             final CompletableFuture<PreparationFailure> failures = new CompletableFuture<>();
             final AtomicInteger verified = new AtomicInteger();
             final NioStrandServer app = server.serverBuilder()
@@ -401,8 +400,8 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void whenTheExecutorRejectsTheNotificationTheStageFailsAndReleasesTheConnection()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture server = track(AppFixtureFactory.plain());
-            final AppFixture clientFixture = track(AppFixtureFactory.plain());
+            final AppFixture server = closeables.track(AppFixtureFactory.plain());
+            final AppFixture clientFixture = closeables.track(AppFixtureFactory.plain());
             final NioStrandServer app = accepting(server).handler(request -> {}).build();
             final Listener listener = listen(app);
             final NioStrandClient client = clientFixture.clientBuilder().build();
@@ -422,7 +421,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void aPeerRequestCoalescedWithTheAuthAckInOneReadNeverReachesTheClientHandlerAfterTheRejectedNotification()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture clientFixture = track(AppFixtureFactory.plain());
+            final AppFixture clientFixture = closeables.track(AppFixtureFactory.plain());
             final AtomicInteger handled = new AtomicInteger();
             try (CoalescingPeer peer = new CoalescingPeer(AppFixture.TYPE)) {
                 final NioStrandClient client = clientFixture
@@ -450,11 +449,10 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void aPeerRequestArrivingAfterTheRejectedReadyNotificationNeverReachesTheClientHandler()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture server = track(AppFixtureFactory.plain());
-            final AppFixture clientFixture = track(AppFixtureFactory.plain());
+            final AppFixture server = closeables.track(AppFixtureFactory.plain());
+            final AppFixture clientFixture = closeables.track(AppFixtureFactory.plain());
             final AtomicInteger handled = new AtomicInteger();
             final CountDownLatch stop = new CountDownLatch(1);
-            closeables.add(0, stop::countDown);
             final Request peerRequest = Request.of(AppFixture.TYPE, new byte[0]);
             final NioStrandServer app = accepting(server)
                     .handlerFactory(connection -> {
@@ -465,6 +463,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
                     })
                     .build();
             final Listener listener = listen(app);
+            closeables.track(stop::countDown);
             final NioStrandClient client = clientFixture
                     .clientBuilder()
                     .handler(request -> {
@@ -490,8 +489,8 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void aServerWhoseExecutorRejectsTheReadyNotificationKeepsTheConnection()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture server = track(AppFixtureFactory.plain());
-            final AppFixture clientFixture = track(AppFixtureFactory.plain());
+            final AppFixture server = closeables.track(AppFixtureFactory.plain());
+            final AppFixture clientFixture = closeables.track(AppFixtureFactory.plain());
             final NioStrandServer app = accepting(server)
                     .handlerFactory(
                             connection -> PreparedHandler.of(request -> request.respond(Status.OK, new byte[0])))
@@ -513,7 +512,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         @Test
         void aResolverThatThrowsFailsTheConnectionStageWithThatCauseAndReturnsTheSlot()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final AppFixture fixture = track(AppFixtureFactory.plain());
+            final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
             final IllegalStateException boom = new IllegalStateException("resolver bug");
             final NioStrandClient client = fixture.clientBuilder()
                     .resolver(host -> FailingCallbacks.failWith(boom))
@@ -535,7 +534,7 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
         void resolvedAddressesAreReservedAsPreparationBytesBeforeTheyAreKept()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-            final AppFixture fixture = track(new AppFixture.Builder()
+            final AppFixture fixture = closeables.track(new AppFixture.Builder()
                     .connection(settings -> settings.preparationBytes(4))
                     .preparation(settings -> settings.ownerBytes(4))
                     .plain());
