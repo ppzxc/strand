@@ -17,6 +17,8 @@ dependencies {
   // 앱 공개 API(NioStrandServer 등)가 공통 요청·결과 타입(strand-api)을 그대로 노출한다.
   api(project(":strand-api"))
   compileOnly(libs.errorprone.annotations)
+  testImplementation(testFixtures(project(":strand-core")))
+  testFixturesImplementation(testFixtures(project(":strand-core")))
   testFixturesApi(project(":strand-core"))
   testFixturesApi("com.github.spotbugs:spotbugs-annotations:4.10.5")
   compileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")

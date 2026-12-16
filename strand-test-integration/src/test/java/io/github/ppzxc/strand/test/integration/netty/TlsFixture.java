@@ -240,18 +240,15 @@ final class TlsFixture implements AutoCloseable {
         return sum;
     }
 
-    private void closePeerAndServer() throws IOException {
-        peer.close();
-        server.close();
-    }
-
     @Override
+    @SuppressWarnings("PMD.UseTryWithResources")
     public void close() throws IOException {
         try {
             channel.close().syncUninterruptibly();
         } finally {
             try {
-                closePeerAndServer();
+                peer.close();
+                server.close();
             } finally {
                 serverThread.shutdownNow();
                 group.shutdownGracefully(0, 1, TimeUnit.SECONDS).syncUninterruptibly();

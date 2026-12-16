@@ -23,6 +23,7 @@ final class RelayPump {
         thread.start();
     }
 
+    @SuppressWarnings("PMD.UseTryWithResources")
     private static void pump(
             final Socket from,
             final Socket destination,
@@ -41,13 +42,9 @@ final class RelayPump {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {
-            releaseSockets(from, destination);
+            closeQuietly(from);
+            closeQuietly(destination);
         }
-    }
-
-    private static void releaseSockets(final Socket first, final Socket second) {
-        closeQuietly(first);
-        closeQuietly(second);
     }
 
     private static void transfer(

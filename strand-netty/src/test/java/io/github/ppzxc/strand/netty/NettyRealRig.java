@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.core.OwnedResource;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.io.IOException;
 import java.io.InputStream;
@@ -98,8 +99,9 @@ final class NettyRealRig extends NettyRealRigWork5 {
                 while (!closed.get()) {
                     final Socket client = listener.accept();
                     final Socket server = new Socket();
-                    boolean transferred = false;
-                    try {
+                    try (OwnedResource<Socket> serverOwner = OwnedResource.own(server, PausableRelay::closeQuietly);
+                            OwnedResource<Socket> clientOwner =
+                                    OwnedResource.own(client, PausableRelay::closeQuietly)) {
                         server.connect(targetAddress);
                         client.setTcpNoDelay(true);
                         server.setTcpNoDelay(true);
@@ -112,11 +114,8 @@ final class NettyRealRig extends NettyRealRigWork5 {
                         }
                         pump(client, server, true);
                         pump(server, client, false);
-                        transferred = true;
-                    } finally {
-                        if (!transferred) {
-                            releaseRelaySockets(client, server);
-                        }
+                        clientOwner.transfer();
+                        serverOwner.transfer();
                     }
                 }
             } catch (IOException e) {
@@ -129,22 +128,19 @@ final class NettyRealRig extends NettyRealRigWork5 {
             final Thread thread = new Thread(
                     () -> {
                         final byte[] buffer = new byte[4096];
-                        try {
-                            try {
-                                final InputStream input = from.getInputStream();
-                                final OutputStream out = destinationSocket.getOutputStream();
-                                for (; ; ) {
-                                    while (upstream && paused.get() && !closed.get()) {
-                                        Thread.sleep(2);
-                                    }
-                                    final int count = input.read(buffer);
-                                    if (count < 0) {
-                                        break;
-                                    }
-                                    out.write(buffer, 0, count);
+                        try (OwnedResource<Socket> source = OwnedResource.own(from);
+                                OwnedResource<Socket> target = OwnedResource.own(destinationSocket)) {
+                            final InputStream input = source.resource().getInputStream();
+                            final OutputStream out = target.resource().getOutputStream();
+                            for (; ; ) {
+                                while (upstream && paused.get() && !closed.get()) {
+                                    Thread.sleep(2);
                                 }
-                            } finally {
-                                releaseRelaySockets(destinationSocket, from);
+                                final int count = input.read(buffer);
+                                if (count < 0) {
+                                    break;
+                                }
+                                out.write(buffer, 0, count);
                             }
                         } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
@@ -179,19 +175,6 @@ final class NettyRealRig extends NettyRealRigWork5 {
                 });
             } finally {
                 socketsLock.unlock();
-            }
-        }
-
-        static void releaseRelaySockets(final Socket first, final Socket second) {
-            try {
-                first.close();
-            } catch (IOException e) {
-                LOGGER.log(Level.FINE, "relay socket already closed", e);
-            }
-            try {
-                second.close();
-            } catch (IOException e) {
-                LOGGER.log(Level.FINE, "relay socket already closed", e);
             }
         }
 

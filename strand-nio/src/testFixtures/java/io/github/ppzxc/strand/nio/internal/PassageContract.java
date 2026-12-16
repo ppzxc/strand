@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import io.github.ppzxc.strand.core.OwnedResource;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -152,12 +153,13 @@ public abstract class PassageContract extends PassageContractReads {
     void closingEndsAnAwaitForWritabilityWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
-        try (Passage passage = createBlockable()) {
+        try (OwnedResource<Passage> ownedPassage = OwnedResource.own(createBlockable(), Passage::close)) {
+            final Passage passage = ownedPassage.resource();
             writeUntilBlocked(passage, messages);
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
             final boolean wasWaiting = !waiting.isDone();
 
-            ExplicitClose.close(passage);
+            passage.close();
 
             final Throwable failure = catchThrowable(() -> within(waiting));
             final boolean closedWithIoError =

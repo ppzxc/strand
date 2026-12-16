@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.core.OwnedResource;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -99,21 +100,21 @@ class TcpPassageTest extends TcpPassageTestFixture {
         final SoftAssertions softly = new SoftAssertions();
         final List<OutboundMessage> messages = NioTestMessages.largeRequests();
 
-        try (TcpLoopback link = TcpLoopback.open(SMALL_BUFFER)) {
-            try (Passage writer = TcpPassage.of(link.client)) {
-                final CompletableFuture<@Nullable Void> writing = inBackground(() -> {
-                    for (final OutboundMessage message : messages) {
-                        PassageContract.writeFully(writer, message);
-                    }
-                });
-                expectBlocked(softly, writing);
+        try (TcpLoopback link = TcpLoopback.open(SMALL_BUFFER);
+                OwnedResource<Passage> ownedWriter = OwnedResource.own(TcpPassage.of(link.client), Passage::close)) {
+            final Passage writer = ownedWriter.resource();
+            final CompletableFuture<@Nullable Void> writing = inBackground(() -> {
+                for (final OutboundMessage message : messages) {
+                    PassageContract.writeFully(writer, message);
+                }
+            });
+            expectBlocked(softly, writing);
 
-                ExplicitClose.close(writer);
+            writer.close();
 
-                softly.assertThatThrownBy(() -> within(writing)).hasCauseInstanceOf(IOException.class);
-                link.peer().close();
-                softly.assertAll();
-            }
+            softly.assertThatThrownBy(() -> within(writing)).hasCauseInstanceOf(IOException.class);
+            link.peer().close();
+            softly.assertAll();
         }
     }
 
@@ -228,17 +229,17 @@ class TcpPassageTest extends TcpPassageTestFixture {
     void closingWhileAwaitingEndsTheAwaitWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-        try (TcpLoopback link = TcpLoopback.open()) {
-            try (Passage passage = TcpPassage.of(link.client)) {
-                final CompletableFuture<Inbound> awaiting = new CompletableFuture<>();
-                final Thread thread = startAwait(passage, awaiting);
+        try (TcpLoopback link = TcpLoopback.open();
+                OwnedResource<Passage> ownedPassage = OwnedResource.own(TcpPassage.of(link.client), Passage::close)) {
+            final Passage passage = ownedPassage.resource();
+            final CompletableFuture<Inbound> awaiting = new CompletableFuture<>();
+            final Thread thread = startAwait(passage, awaiting);
 
-                StackWatch.awaitFrame(thread, StackWatch::inSelector);
-                ExplicitClose.close(passage);
+            StackWatch.awaitFrame(thread, StackWatch::inSelector);
+            passage.close();
 
-                assertThatThrownBy(() -> within(awaiting)).hasCauseInstanceOf(IOException.class);
-                link.peer().close();
-            }
+            assertThatThrownBy(() -> within(awaiting)).hasCauseInstanceOf(IOException.class);
+            link.peer().close();
         }
     }
 }

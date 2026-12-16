@@ -2,12 +2,13 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.Event;
+import java.io.Closeable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.function.Consumer;
 
-class WsPeerWork4 extends WsPeerWork3 implements AutoCloseable {
+class WsPeerWork4 extends WsPeerWork3 implements Closeable {
     void readLoop() {
         try {
             for (; ; ) {

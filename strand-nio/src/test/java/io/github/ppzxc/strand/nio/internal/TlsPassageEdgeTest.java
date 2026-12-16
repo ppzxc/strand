@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.nio.internal;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.core.OwnedResource;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Queue;
@@ -124,10 +125,11 @@ class TlsPassageEdgeTest {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
         try (ScriptedTransport transport = new ScriptedTransport();
-                TlsPassage passage = client(transport)) {
+                OwnedResource<TlsPassage> ownedPassage = OwnedResource.own(client(transport), TlsPassage::close)) {
+            final TlsPassage passage = ownedPassage.resource();
             passage.wakeup();
             passage.shutdownOutput();
-            ExplicitClose.close(passage);
+            passage.close();
 
             softly.assertThat(transport.woken).isTrue();
             softly.assertThat(transport.outputShutdown).isTrue();

@@ -367,6 +367,7 @@ java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RealRigClient.java|PMD.
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RealTransportOutcomeFixture.java|NullAway.Init|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RealTransportOutcomeFixture.java|RedundantNullCheck|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RecordingPassage.java|PMD.LoosePackageCoupling|1
+java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RelayPump.java|PMD.UseTryWithResources|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RequestOutcomeFixture.java|NullAway.Init|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RequestOutcomeFixture.java|RedundantNullCheck|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/TcpConnectorBranchFixture.java|PMD.LoosePackageCoupling|1
@@ -507,7 +508,9 @@ java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integrati
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/NettyWriteBoundaryTest.java|PMD.CloseResource|2
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/OpenEndpoint.java|PMD.LoosePackageCoupling|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TcpFixture.java|PMD.TooManyMethods|1
+java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TcpFixture.java|PMD.UseTryWithResources|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsFixture.java|PMD.TooManyMethods|1
+java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsFixture.java|PMD.UseTryWithResources|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsHandshake.java|PMD.LawOfDemeter|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsOutputDriver.java|PMD.LawOfDemeter|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsProbe.java|PMD.ArrayIsStoredDirectly|1
