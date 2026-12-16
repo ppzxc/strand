@@ -182,19 +182,51 @@ class PmdWarningsTest {
   }
 
   @Test
+  fun `LoosePackageCoupling is enforced on main sources and excluded from test source sets`() {
+    val fixture = fixture("plugins.apply(\"java-test-fixtures\")")
+    fixture.source(
+      "io/github/ppzxc/strand/nio/internal/InternalSample.java",
+      "package io.github.ppzxc.strand.nio.internal;\n\npublic final class InternalSample {\n  private final int value;\n\n  public InternalSample(final int value) {\n    this.value = value;\n  }\n\n  public int value() {\n    return value;\n  }\n}\n",
+    )
+    fixture.source(
+      "sample/MainSample.java",
+      "package sample;\n\nimport io.github.ppzxc.strand.nio.internal.InternalSample;\n\npublic final class MainSample {\n  private final InternalSample sample;\n\n  public MainSample(final InternalSample sample) {\n    this.sample = sample;\n  }\n\n  public int value() {\n    return sample.value();\n  }\n}\n",
+    )
+    fixture.write(
+      "src/test/java/sample/TestSample.java",
+      "package sample;\n\nimport io.github.ppzxc.strand.nio.internal.InternalSample;\n\nclass TestSample {\n  int value() {\n    return new InternalSample(1).value();\n  }\n}\n",
+    )
+    fixture.write(
+      "src/testFixtures/java/sample/FixtureSample.java",
+      "package sample;\n\nimport io.github.ppzxc.strand.nio.internal.InternalSample;\n\nfinal class FixtureSample {\n  int value() {\n    return new InternalSample(1).value();\n  }\n}\n",
+    )
+
+    val result = fixture.report("pmdMain", "pmdTest", "pmdTestFixtures", "--continue")
+
+    val mainReport = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    val testReport = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    val fixtureReport = File(fixture.dir, "build/reports/pmd/testFixtures.xml").readText()
+    assertThat(mainReport)
+      .contains("rule=\"LoosePackageCoupling\"", "MainSample")
+    assertThat(testReport).doesNotContain("rule=\"LoosePackageCoupling\"")
+    assertThat(fixtureReport).doesNotContain("rule=\"LoosePackageCoupling\"")
+    assertThat(result.output).doesNotContain("did not match any rule in ruleset")
+  }
+
+  @Test
   fun `PMD accepts resources transferred to the shared test registry`() {
     val fixture = fixture()
     fixture.write(
-      "src/test/java/io/github/ppzxc/strand/core/testing/OwnedResource.java",
-      "package io.github.ppzxc.strand.core.testing; final class OwnedResource implements AutoCloseable { private boolean closed; @Override public void close() { closed = true; } int value() { return closed ? 1 : 0; } }\n",
+      "src/test/java/io/github/ppzxc/strand/core/OwnedResource.java",
+      "package io.github.ppzxc.strand.core; final class OwnedResource implements AutoCloseable { private boolean closed; @Override public void close() { closed = true; } int value() { return closed ? 1 : 0; } }\n",
     )
     fixture.write(
-      "src/test/java/io/github/ppzxc/strand/core/testing/TrackedResources.java",
-      "package io.github.ppzxc.strand.core.testing; final class TrackedResources implements AutoCloseable { private final java.util.List<OwnedResource> owned = new java.util.ArrayList<>(); OwnedResource track(final OwnedResource value) { owned.add(value); return value; } @Override public void close() { owned.forEach(OwnedResource::close); } }\n",
+      "src/test/java/io/github/ppzxc/strand/core/TrackedResources.java",
+      "package io.github.ppzxc.strand.core; final class TrackedResources implements AutoCloseable { private final java.util.List<OwnedResource> owned = new java.util.ArrayList<>(); OwnedResource track(final OwnedResource value) { owned.add(value); return value; } @Override public void close() { owned.forEach(OwnedResource::close); } }\n",
     )
     fixture.write(
-      "src/test/java/io/github/ppzxc/strand/core/testing/Sample.java",
-      "package io.github.ppzxc.strand.core.testing; class Sample { void use() { try (TrackedResources resources = new TrackedResources()) { final OwnedResource resource = resources.track(new OwnedResource()); if (resource.value() < 0) { throw new IllegalStateException(); } } } }\n",
+      "src/test/java/io/github/ppzxc/strand/core/Sample.java",
+      "package io.github.ppzxc.strand.core; class Sample { void use() { try (TrackedResources resources = new TrackedResources()) { final OwnedResource resource = resources.track(new OwnedResource()); if (resource.value() < 0) { throw new IllegalStateException(); } } } }\n",
     )
 
     fixture.report("pmdTest")
@@ -207,10 +239,15 @@ class PmdWarningsTest {
   fun `PMD accepts resources owned by their parent fixture`() {
     val fixture = fixture()
     fixture.write(
-      "src/test/java/io/github/ppzxc/strand/integration/ResourceOwner.java",
-      """package io.github.ppzxc.strand.integration;
+      "src/test/java/io/github/ppzxc/strand/test/integration/TcpServer.java",
+      """package io.github.ppzxc.strand.test.integration;
         |final class Peer implements AutoCloseable { void use() {} public void close() {} }
         |final class TcpServer implements AutoCloseable { Peer awaitPeer() { return new Peer(); } public void close() {} }
+        |""".trimMargin(),
+    )
+    fixture.write(
+      "src/test/java/io/github/ppzxc/strand/test/integration/ResourceOwner.java",
+      """package io.github.ppzxc.strand.test.integration;
         |class ResourceOwner { void use() throws Exception { try (final TcpServer server = new TcpServer()) { final Peer peer = server.awaitPeer(); peer.use(); } } }
         |""".trimMargin(),
     )
@@ -219,6 +256,72 @@ class PmdWarningsTest {
 
     val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
     assertThat(report).doesNotContain("rule=\"CloseResource\"")
+  }
+
+  @Test
+  fun `PMD accepts wire passages owned by their peer`() {
+    val fixture = fixture()
+    fixture.write(
+      "src/test/java/io/github/ppzxc/strand/test/integration/WirePeer.java",
+      """package io.github.ppzxc.strand.test.integration;
+        |final class Passage implements AutoCloseable { void use() {} public void close() {} }
+        |final class WirePeer implements AutoCloseable { Passage passage() { return new Passage(); } public void close() {} }
+        |""".trimMargin(),
+    )
+    fixture.write(
+      "src/test/java/io/github/ppzxc/strand/test/integration/PassageObserver.java",
+      """package io.github.ppzxc.strand.test.integration;
+        |class PassageObserver { void use() throws Exception { try (final WirePeer peer = new WirePeer()) { final Passage passage = peer.passage(); passage.use(); } } }
+        |""".trimMargin(),
+    )
+
+    fixture.report("pmdTest")
+
+    val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    assertThat(report).doesNotContain("rule=\"CloseResource\"")
+  }
+
+  @Test
+  fun `PMD still reports unowned resources in test sources`() {
+    val fixture = fixture()
+    fixture.write(
+      "src/test/java/p/LeakSample.java",
+      """package p;
+        |import java.io.FileInputStream;
+        |class LeakSample {
+        |  void use() throws Exception {
+        |    final FileInputStream input = new FileInputStream("missing");
+        |    input.read();
+        |  }
+        |}
+        |""".trimMargin(),
+    )
+
+    fixture.report("pmdTest")
+
+    val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    assertThat(report).contains("rule=\"CloseResource\"")
+  }
+
+  @Test
+  fun `PMD test ruleset still fails on non-excluded violations`() {
+    val fixture = fixture()
+    fixture.write(
+      "src/test/java/p/Sample.java",
+      """package p;
+        |class Sample {
+        |  void unused() {
+        |    int value = 42;
+        |  }
+        |}
+        |""".trimMargin(),
+    )
+
+    val result = fixture.fail("pmdTest")
+
+    assertThat(result.task(":pmdTest")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+    val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    assertThat(report).contains("rule=\"UnusedLocalVariable\"")
   }
 
   @Test

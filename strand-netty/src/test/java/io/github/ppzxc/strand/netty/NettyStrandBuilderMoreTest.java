@@ -15,7 +15,6 @@ import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
     @Test
     void tlsMinimumProgressSpaceIsPositiveAndPlainIsZero()

@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class NioVectorRunner {
     private static final int REQUIRED_STEPS = 2;
     private static final int REQUEST_STEPS = 1;

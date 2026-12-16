@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import org.junit.jupiter.api.AfterEach;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling"})
 class TcpConnectorBranchFixture {
     static final long SECOND = TimeUnit.SECONDS.toNanos(1);
 

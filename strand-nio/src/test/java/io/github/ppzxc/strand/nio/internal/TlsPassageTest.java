@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 class TlsPassageTest {
     private static final String LOCALHOST = "localhost";
 
+    private final TrackedResources closeables = new TrackedResources();
     private TlsPassage client;
     private TlsPassage server;
     private TlsSizes sizes;
@@ -39,26 +41,26 @@ class TlsPassageTest {
 
     @AfterEach
     @SuppressWarnings("RedundantNullCheck")
-    void close() {
+    void close() throws IOException {
         if (client != null) {
             client.close();
         }
         if (server != null) {
             server.close();
         }
+        closeables.close();
     }
 
-    @SuppressWarnings("PMD.CloseResource")
     private void openPair(final SSLContext clientContext, final String host)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-        final TcpLoopback pair = TcpLoopback.open();
+        final TcpLoopback link = closeables.track(TcpLoopback.open());
         sizes = TlsSizes.of(TlsTestSupport.client());
-        final int port = pair.clientPort();
+        final int port = link.clientPort();
         final SSLEngine clientEngine = TlsEngines.client(clientContext, host, port);
-        client = new TlsPassage(TcpPassage.of(pair.client, sizes.packetBufferSize()), clientEngine, sizes);
+        client = new TlsPassage(TcpPassage.of(link.client, sizes.packetBufferSize()), clientEngine, sizes);
         server = new TlsPassage(
-                TcpPassage.of(pair.peer().channel(), sizes.packetBufferSize()),
+                TcpPassage.of(link.peer().channel(), sizes.packetBufferSize()),
                 TlsEngines.server(TlsTestSupport.server()),
                 sizes);
     }

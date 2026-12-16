@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class FrameSizeIntegrationTest {
 
     private static final int PAYLOAD_SIZE = 60_000;

@@ -22,7 +22,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyWebSocketTest extends NettyWebSocketWork3 {
     static final class RecordingClassLoader extends ClassLoader {
         private final Set<String> loaded = new HashSet<>();

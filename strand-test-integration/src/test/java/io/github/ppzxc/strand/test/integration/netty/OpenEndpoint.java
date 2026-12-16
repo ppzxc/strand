@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class OpenEndpoint {
 
     static final int REQUEST_TYPE = 257;

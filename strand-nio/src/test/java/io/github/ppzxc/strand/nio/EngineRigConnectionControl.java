@@ -9,7 +9,6 @@ import io.github.ppzxc.strand.nio.internal.OwnerBudgets;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineRigConnectionControl {
     private final AppFixture fixture;
     private final NioStrandConnection activeConnection;

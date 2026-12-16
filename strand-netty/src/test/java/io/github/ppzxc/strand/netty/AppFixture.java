@@ -18,7 +18,6 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class AppFixture extends AppFixtureWork6 {
     static final class ToggleExecutor implements Executor {
         private final Set<Integer> rejectedNumbers = ConcurrentHashMap.newKeySet();

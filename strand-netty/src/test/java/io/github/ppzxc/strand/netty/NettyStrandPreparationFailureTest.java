@@ -23,7 +23,6 @@ import javax.net.ssl.SSLException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class NettyStrandPreparationFailureTest extends NettyStrandPreparationFailureWork2 {
     static final class NonTcpSocketAddress extends SocketAddress {
         private static final long serialVersionUID = 1L;

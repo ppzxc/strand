@@ -8,7 +8,6 @@ import io.github.ppzxc.strand.nio.internal.OwnerBudgets;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling"})
 class PreparationBytesAndIncomingStateTest {
     @Test
     void releasingEverythingTwiceReturnsTheReservationOnlyOnce() {

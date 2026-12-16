@@ -20,7 +20,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
     @Test
     void aPeerRequestCoalescedWithTheAuthAckInOneReadNeverReachesTheClientHandlerAfterTheRejectedNotification()

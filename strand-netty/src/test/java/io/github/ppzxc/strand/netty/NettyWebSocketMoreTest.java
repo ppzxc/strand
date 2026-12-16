@@ -14,7 +14,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyWebSocketMoreTest extends NettyWebSocketWork3 {
     @Test
     void clientRequestsTheStrandSubprotocolPathAndHost()

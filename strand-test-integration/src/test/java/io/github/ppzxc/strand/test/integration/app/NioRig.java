@@ -18,7 +18,6 @@ import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class NioRig extends AppRig {
     private final NioSecurity serverSecurity;
     private final NioSecurity clientSecurity;

@@ -28,7 +28,6 @@ import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling", "PMD.CloseResource"})
 class NettyStrandShutdownTest extends NettyStrandShutdownWork2 {
     static final class SwallowingExecutor implements Executor {
         private final Executor delegate;

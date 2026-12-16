@@ -19,7 +19,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@SuppressWarnings("PMD.CloseResource")
 class HandlerReadinessTest {
     private final TrackedResources closeables = new TrackedResources();
 

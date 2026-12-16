@@ -11,7 +11,6 @@ import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyStrandPreparationFailureMore2Test extends NettyStrandPreparationFailureWork2 {
     @Test
     @SuppressWarnings("NullAway")

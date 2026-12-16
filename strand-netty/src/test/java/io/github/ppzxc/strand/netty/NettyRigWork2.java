@@ -22,7 +22,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class NettyRigWork2 extends NettyRigWork {
     NettyRigSetup setup() {
         final long resolveTaskLimit = fixture.resolveTaskLimit();

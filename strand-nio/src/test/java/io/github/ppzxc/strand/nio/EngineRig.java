@@ -16,7 +16,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineRig implements AutoCloseable {
     static final int TYPE = AppFixture.TYPE;
     private static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);
@@ -31,7 +30,6 @@ final class EngineRig implements AutoCloseable {
     private final CompletableFuture<NioStrandConnection> ready = new CompletableFuture<>();
     private final NioStrandConnection connection;
 
-    @SuppressWarnings("PMD.CloseResource")
     EngineRig(
             final ConnectionParams.Role role,
             final @Nullable RequestHandler handler,
@@ -41,11 +39,9 @@ final class EngineRig implements AutoCloseable {
         this.fixture = new AppFixture.Builder()
                 .connection(settings -> settings.limit(tuning.connLimit))
                 .plain();
-        final InMemoryPassage clientEnd = pair.first();
-        final InMemoryPassage peerEnd = pair.second();
-        clientEnd.manualTime();
-        this.clientPassage = clientEnd;
-        this.gate = new EngineRigGatedPassage(tuning.wrapPassage(clientEnd));
+        this.clientPassage = pair.first();
+        clientPassage.manualTime();
+        this.gate = new EngineRigGatedPassage(tuning.wrapPassage(clientPassage));
         final EndpointConfig config = tuning.transformConfig(EndpointConfig.defaults()
                 .knownTypes(Collections.singleton(TYPE))
                 .maxConcurrentStreams(8)
@@ -92,8 +88,8 @@ final class EngineRig implements AutoCloseable {
                                 ? credentials -> AuthenticationResult.accepted("peer")
                                 : null));
         this.connection = new NioStrandConnection(params);
-        this.controlAccess =
-                new EngineRigControls(fixture, clientPassage, gate, owner, peer, connection, ready, peerEnd, clock);
+        this.controlAccess = new EngineRigControls(
+                fixture, clientPassage, gate, owner, peer, connection, ready, pair.second(), clock);
     }
 
     EngineRigControls controls() {

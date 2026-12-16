@@ -24,7 +24,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyResultsTest extends NettyResultsWork2 {
     @Test
     void aResponseIsTheFutureSuccessValueOnTheConnectionEventLoop()

@@ -24,7 +24,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyConnectAttemptTest extends NettyConnectAttemptWork4 {
     @Test
     void cancellingAnAttemptStuckInAuthenticationFailsItAsCancelledAndReleasesTheTransport()

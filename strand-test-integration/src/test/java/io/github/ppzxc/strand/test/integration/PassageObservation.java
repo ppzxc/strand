@@ -10,7 +10,6 @@ import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 public final class PassageObservation implements BeforeEachCallback, AfterEachCallback {
 
     private static final Queue<ControlledPassage> CLIENT = new ConcurrentLinkedQueue<>();

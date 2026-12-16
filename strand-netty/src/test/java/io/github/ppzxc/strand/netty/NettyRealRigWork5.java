@@ -18,7 +18,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class NettyRealRigWork5 extends NettyRealRigWork4 {
     void start(final boolean tls) throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final AppFixture.LimitSpec spec =

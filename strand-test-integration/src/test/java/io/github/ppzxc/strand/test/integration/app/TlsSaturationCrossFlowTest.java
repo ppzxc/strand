@@ -23,7 +23,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@SuppressWarnings("PMD.CloseResource")
 class TlsSaturationCrossFlowTest {
     private static final int PAYLOAD = 8 * 1024;
     private static final int SENT = 3000;

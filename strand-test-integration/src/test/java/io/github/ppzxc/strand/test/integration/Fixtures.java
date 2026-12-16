@@ -13,7 +13,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class Fixtures {
     static final long TIMEOUT_MS = 5000L;
     static final int APPLICATION_TYPE = 256;

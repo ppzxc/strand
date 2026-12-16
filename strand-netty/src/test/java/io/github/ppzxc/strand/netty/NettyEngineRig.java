@@ -18,7 +18,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class NettyEngineRig extends NettyEngineRigWork8 {
     static final class StubChannel extends StrandChannel {
         private final AtomicLong capacityBytes = new AtomicLong(Long.MAX_VALUE);

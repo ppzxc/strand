@@ -9,7 +9,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineRigGatedPassage implements Passage {
     private final Passage delegate;
     private final AtomicReference<@Nullable CountDownLatch> gate = new AtomicReference<>();

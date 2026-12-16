@@ -16,7 +16,6 @@ import java.net.Socket;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class CoalescingPeer implements AutoCloseable {
 
     private final ServerSocket listener;
@@ -68,8 +67,8 @@ final class CoalescingPeer implements AutoCloseable {
         }
     }
 
-    @SuppressWarnings("PMD.CloseResource")
     @Override
+    @SuppressWarnings("PMD.CloseResource")
     public void close() throws IOException {
         listener.close();
         final Socket current = socket.get();

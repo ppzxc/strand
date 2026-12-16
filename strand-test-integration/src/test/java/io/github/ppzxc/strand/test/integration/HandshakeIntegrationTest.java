@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayName;
 
-@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
+@SuppressWarnings("PMD.TestClassWithoutTestCases")
 class HandshakeIntegrationTest {
 
     @TransportTest

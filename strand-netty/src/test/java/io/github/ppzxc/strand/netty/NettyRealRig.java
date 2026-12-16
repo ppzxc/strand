@@ -20,7 +20,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Level;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class NettyRealRig extends NettyRealRigWork5 {
     static final class ReadinessObserver implements ConnectionParams.PreparationObserver {
         private final CompletableFuture<NettyStrandConnection> readinessFuture;

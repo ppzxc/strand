@@ -5,7 +5,6 @@ import io.github.ppzxc.strand.nio.internal.Passage;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicLong;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class RecordingPassage implements Passage {
     private final Passage delegate;
     final AtomicLong consumed = new AtomicLong();

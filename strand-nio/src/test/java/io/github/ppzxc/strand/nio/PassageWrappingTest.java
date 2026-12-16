@@ -27,7 +27,6 @@ import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling"})
 class PassageWrappingTest {
     private static final class CountingPassage implements Passage {
         private final Passage delegate;

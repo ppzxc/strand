@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class AppFixtureWork5 extends AppFixtureWork4 {
     AppFixtureWork5(
             final ResourceLimits limits, final NettySecurity serverSecurity, final NettySecurity clientSecurity) {

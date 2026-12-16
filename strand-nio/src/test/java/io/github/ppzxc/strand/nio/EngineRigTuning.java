@@ -7,7 +7,6 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineRigTuning {
     UnaryOperator<EndpointConfig> configTransform = c -> c;
     UnaryOperator<Passage> passageWrapper = p -> p;

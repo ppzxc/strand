@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.nio.internal.TlsTestSupport;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class AppFixtureFactory {
     private AppFixtureFactory() {}
 

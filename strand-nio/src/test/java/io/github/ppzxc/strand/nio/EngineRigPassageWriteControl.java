@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
 import java.util.List;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineRigPassageWriteControl {
     private final InMemoryPassage passage;
 

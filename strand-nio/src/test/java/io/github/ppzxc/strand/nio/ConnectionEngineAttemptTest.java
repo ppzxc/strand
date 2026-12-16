@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.ppzxc.strand.core.TrackedResources;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
@@ -19,24 +20,24 @@ import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling"})
 class ConnectionEngineAttemptTest {
-    private final AppFixture fixture = AppFixtureFactory.plain();
+    private final TrackedResources closeables = new TrackedResources();
+    private final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
     private final ConnectAttemptState attempt = new ConnectAttemptState();
     private final CompletableFuture<PreparationFailure> failure = new CompletableFuture<>();
 
     @AfterEach
-    void tearDown() {
-        fixture.close();
+    void tearDown() throws IOException {
+        closeables.close();
     }
 
-    @SuppressWarnings("PMD.CloseResource")
     private NioStrandConnection silentPeerConnection() {
         final OwnerBudgets owner = new OwnerBudgets(fixture.resourceLimits);
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
         assertThat(ConnectionAdmission.admit(budgets, space)).isNull();
-        final InMemoryPassage passage = InMemoryPassage.streams().first();
+        final InMemoryPassage passage =
+                closeables.track(InMemoryPassage.streams().first());
         final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 EndpointConfig.defaults().maxConcurrentStreams(8),

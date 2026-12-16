@@ -14,7 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
+@SuppressWarnings("PMD.TestClassWithoutTestCases")
 class BidirectionalIntegrationTest {
 
     private static final int REQUESTS_PER_SIDE = 3;

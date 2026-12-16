@@ -6,7 +6,6 @@ import io.github.ppzxc.strand.nio.internal.OwnerBudgets;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineRigControls {
     private final EngineRigPassageControl passage;
     private final EngineRigGateControl gate;

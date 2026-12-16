@@ -28,7 +28,6 @@ import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling"})
 class OwnerShutdownBranchTest {
     private static final long SECOND = TimeUnit.SECONDS.toNanos(1);
 

@@ -8,7 +8,6 @@ import java.net.URI;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class WebSocketWireMoreTest extends WebSocketWireWork2 {
     @Test
     void aClientRejectsANon101ResponseAndGarbage() throws IOException {

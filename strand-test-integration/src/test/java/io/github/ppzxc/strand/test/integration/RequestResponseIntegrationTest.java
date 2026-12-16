@@ -13,7 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 @ExtendWith(PassageObservation.class)
-@SuppressWarnings({"PMD.TestClassWithoutTestCases", "PMD.CloseResource"})
+@SuppressWarnings("PMD.TestClassWithoutTestCases")
 class RequestResponseIntegrationTest {
     private static final int FIRST_TYPE = APPLICATION_TYPE;
     private static final int SECOND_TYPE = APPLICATION_TYPE + 1;

@@ -18,7 +18,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLContext;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class RealRigClient {
     private final NioStrandConnection activeConnection;
     private final RecordingPassage recordedPassage;

@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
     @Test
     void normalCloseEndsWithConnectionCloseThenWebSocketClose1000()

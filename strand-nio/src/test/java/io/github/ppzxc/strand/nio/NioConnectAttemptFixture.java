@@ -2,40 +2,30 @@ package io.github.ppzxc.strand.nio;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.SocketTimeoutException;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 
-@SuppressWarnings("PMD.CloseResource")
 class NioConnectAttemptFixture {
-    final List<AutoCloseable> closeables = new CopyOnWriteArrayList<>();
+    final TrackedResources closeables = new TrackedResources();
 
     @AfterEach
-    void cleanUp() throws Exception {
-        for (final AutoCloseable closeable : closeables) {
-            closeable.close();
-        }
-    }
-
-    @CanIgnoreReturnValue
-    AppFixture track(final AppFixture fixture) {
-        closeables.add(fixture);
-        return fixture;
+    void cleanUp() throws IOException {
+        closeables.close();
     }
 
     Listener listen(final NioStrandServer server)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Listener listener = AppFixtureSupport.get(server.listen(AppFixtureSupport.anyLoopback()));
-        closeables.add(listener::close);
+        closeables.track(listener::close);
         return listener;
     }
 

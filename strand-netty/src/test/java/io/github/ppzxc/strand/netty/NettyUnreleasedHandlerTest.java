@@ -18,7 +18,6 @@ import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettyUnreleasedHandlerTest {
 
     private final TrackedResources closeables = new TrackedResources();

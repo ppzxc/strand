@@ -29,7 +29,6 @@ import java.util.logging.LogRecord;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.CloseResource")
 class NettySaturationTest extends NettySaturationWork2 {
     static final class CapturingHandler extends Handler implements AutoCloseable {
         final List<LogRecord> records = new CopyOnWriteArrayList<>();

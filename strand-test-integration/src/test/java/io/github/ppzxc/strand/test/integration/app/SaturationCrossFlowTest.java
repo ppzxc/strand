@@ -26,7 +26,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@SuppressWarnings("PMD.CloseResource")
 class SaturationCrossFlowTest {
     private static final Resource[] REQUEST_RESOURCES = {
         Resource.OUTGOING_REQUESTS,

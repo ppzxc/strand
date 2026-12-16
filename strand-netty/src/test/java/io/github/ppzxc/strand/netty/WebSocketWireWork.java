@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.netty.internal.WireMessage;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 class WebSocketWireWork {
     static final String UPGRADE_HEADERS = "Upgrade: websocket\r\nConnection: Upgrade\r\n"
             + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Protocol: strand\r\n";
