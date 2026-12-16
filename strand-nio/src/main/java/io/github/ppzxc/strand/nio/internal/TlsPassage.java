@@ -71,7 +71,7 @@ public final class TlsPassage extends TlsPump implements Passage {
         transport.wakeup();
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     @Override
     public void shutdownOutput() {
         try {
@@ -79,7 +79,7 @@ public final class TlsPassage extends TlsPump implements Passage {
             engine.closeOutbound();
             pump();
         } catch (IOException | RuntimeException ignored) {
-
+            IgnoredFailure.acknowledge();
         }
         transport.shutdownOutput();
     }

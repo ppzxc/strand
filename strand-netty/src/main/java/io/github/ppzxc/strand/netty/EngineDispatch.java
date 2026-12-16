@@ -204,7 +204,6 @@ class EngineDispatch extends EnginePipes {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void abandon() {}
     }
 
@@ -256,7 +255,6 @@ class EngineDispatch extends EnginePipes {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void abandon() {}
     }
 
@@ -326,7 +324,6 @@ class EngineDispatch extends EnginePipes {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void abandon() {}
     }
 
@@ -370,7 +367,6 @@ class EngineDispatch extends EnginePipes {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void abandon() {}
     }
 

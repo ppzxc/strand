@@ -72,7 +72,6 @@ public final class NioStrandClient {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         void collectMissing(List<String> missing) {}
 
         @CanIgnoreReturnValue

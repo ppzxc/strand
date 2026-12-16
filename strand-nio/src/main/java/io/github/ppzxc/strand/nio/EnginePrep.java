@@ -356,7 +356,6 @@ abstract class EnginePrep extends EngineState {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void abandon() {}
     }
 

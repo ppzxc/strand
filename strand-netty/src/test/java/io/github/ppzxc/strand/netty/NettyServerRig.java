@@ -34,11 +34,9 @@ final class NettyServerRig implements AutoCloseable {
         INSTANCE;
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void ready(final NettyStrandConnection value) {}
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void failed(final PreparationFailure failure) {}
     }
 

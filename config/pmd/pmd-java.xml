@@ -3,7 +3,7 @@
          xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
-  <description>All eight PMD Java rule categories. DoNotUseThreads applies only to J2EE webapps; Strand is a standalone library, so this exception expires 2027-10-31. Approved LawOfDemeter AST-walker exceptions expire 2027-10-31.</description>
+  <description>All eight PMD Java rule categories. Documentation rules that require comments are excluded because comments are forbidden; checkJavaComments owns the comment policy. DoNotUseThreads applies only to J2EE webapps; Strand is a standalone library, so this exception expires 2027-10-31. Approved LawOfDemeter AST-walker exceptions expire 2027-10-31.</description>
   <rule ref="category/java/bestpractices.xml"/>
   <rule ref="category/java/codestyle.xml">
     <exclude name="CommentDefaultAccessModifier"/>
@@ -45,6 +45,7 @@
   <rule ref="category/java/documentation.xml">
     <exclude name="CommentRequired"/>
     <exclude name="CommentContent"/>
+    <exclude name="UncommentedEmptyMethodBody"/>
   </rule>
   <rule ref="category/java/errorprone.xml">
     <exclude name="AvoidDuplicateLiterals"/>

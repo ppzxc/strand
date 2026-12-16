@@ -16,6 +16,5 @@ final class EndpointCall implements EngineCommand {
     }
 
     @Override
-    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
     public void abandon() {}
 }

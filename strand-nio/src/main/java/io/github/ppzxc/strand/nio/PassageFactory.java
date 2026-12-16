@@ -59,12 +59,11 @@ final class PassageFactory {
         }
     }
 
-    @SuppressWarnings("EmptyCatch")
     static void closeQuietly(final SocketChannel channel) {
         try {
             channel.close();
         } catch (IOException ignored) {
-
+            IgnoredFailure.acknowledge();
         }
     }
 }

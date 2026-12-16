@@ -51,7 +51,6 @@ class ConnectionEngineAttemptTest {
                         System::nanoTime),
                 new ConnectionParams.PreparationObserver() {
                     @Override
-                    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                     public void ready(NioStrandConnection connection) {}
 
                     @Override

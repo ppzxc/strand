@@ -50,7 +50,7 @@ public final class SerialExecutor implements Executor {
         }
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     private void drain() {
         for (; ; ) {
             final Runnable task;
@@ -67,7 +67,7 @@ public final class SerialExecutor implements Executor {
             try {
                 task.run();
             } catch (RuntimeException | Error ignored) {
-
+                IgnoredFailure.acknowledge();
             }
         }
     }

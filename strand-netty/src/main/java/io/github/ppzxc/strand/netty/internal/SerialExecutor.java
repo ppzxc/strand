@@ -52,7 +52,7 @@ public final class SerialExecutor implements Executor {
         }
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.CompareObjectsWithEquals", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings({"PMD.CompareObjectsWithEquals", "PMD.AvoidCatchingGenericException"})
     private void drain(final Thread submitter) {
         if (Thread.currentThread() == submitter) {
             throw new RejectedExecutionException("실행기가 제출 스레드에서 바로 실행했다");
@@ -72,6 +72,7 @@ public final class SerialExecutor implements Executor {
             try {
                 task.run();
             } catch (Throwable ignored) {
+                IgnoredFailure.acknowledge();
             }
         }
     }
