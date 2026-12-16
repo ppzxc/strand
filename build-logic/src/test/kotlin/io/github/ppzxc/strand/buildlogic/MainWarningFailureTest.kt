@@ -77,18 +77,22 @@ class MainWarningFailureTest {
   }
 
   @Test
-  fun `final opposing Error Prone advice stays off while PMD requires final`() {
+  fun `PMD final 스타일을 따르는 Java 8 소스는 compileJava와 pmdMain을 함께 통과한다`() {
     val f = fixture()
+    val pmd = File("../config/pmd/pmd.gradle").absoluteFile.invariantSeparatorsPath
+    f.buildScript("0.0.1", "apply(from = \"$pmd\")")
     f.source("p/package-info.java", NULL_MARKED)
     f.source(
-      "p/FinalValue.java",
-      "package p;\nimport org.jspecify.annotations.NullMarked;\n/** Final fixture. */\n@NullMarked\npublic class FinalValue { String value() { final String value = \"ok\"; return value + hashCode(); } }\n",
+      "p/PolicyStyle.java",
+      "package p;\npublic final class PolicyStyle {\n  private final String prefix;\n  public PolicyStyle(final String prefix) { this.prefix = prefix; }\n  public boolean matches(final String input, final boolean enabled) {\n    final String value = prefix + input;\n    return enabled && value.length() > 0;\n  }\n}\n",
     )
 
-    val result = f.run("compileJava")
+    val compile = f.run("compileJava")
+    val pmdResult = f.run("pmdMain")
 
-    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
-    assertThat(result.output).doesNotContain("[UnnecessaryFinal]", "[Var] Unnecessary 'final' modifier", "[Varifier]")
+    assertThat(compile.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(pmdResult.task(":pmdMain")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(File(f.dir, "build/reports/pmd/main.xml").readText()).doesNotContain("<violation")
   }
 
   @Test
