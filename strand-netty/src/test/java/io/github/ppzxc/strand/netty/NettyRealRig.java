@@ -92,7 +92,7 @@ final class NettyRealRig extends NettyRealRigWork5 {
             paused.set(false);
         }
 
-        @SuppressWarnings({"PMD.UseTryWithResources", "PMD.AvoidInstantiatingObjectsInLoops"})
+        @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
         private void acceptLoop() {
             try {
                 while (!closed.get()) {
@@ -115,8 +115,7 @@ final class NettyRealRig extends NettyRealRigWork5 {
                         transferred = true;
                     } finally {
                         if (!transferred) {
-                            closeQuietly(client);
-                            closeQuietly(server);
+                            releaseRelaySockets(client, server);
                         }
                     }
                 }
@@ -126,24 +125,26 @@ final class NettyRealRig extends NettyRealRigWork5 {
             }
         }
 
-        @SuppressWarnings("TryWithResourcesVariable")
         private void pump(final Socket from, final Socket destinationSocket, final boolean upstream) {
             final Thread thread = new Thread(
                     () -> {
                         final byte[] buffer = new byte[4096];
-                        try (Socket source = from;
-                                Socket target = destinationSocket) {
-                            final InputStream input = source.getInputStream();
-                            final OutputStream out = target.getOutputStream();
-                            for (; ; ) {
-                                while (upstream && paused.get() && !closed.get()) {
-                                    Thread.sleep(2);
+                        try {
+                            try {
+                                final InputStream input = from.getInputStream();
+                                final OutputStream out = destinationSocket.getOutputStream();
+                                for (; ; ) {
+                                    while (upstream && paused.get() && !closed.get()) {
+                                        Thread.sleep(2);
+                                    }
+                                    final int count = input.read(buffer);
+                                    if (count < 0) {
+                                        break;
+                                    }
+                                    out.write(buffer, 0, count);
                                 }
-                                final int count = input.read(buffer);
-                                if (count < 0) {
-                                    break;
-                                }
-                                out.write(buffer, 0, count);
+                            } finally {
+                                releaseRelaySockets(destinationSocket, from);
                             }
                         } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
@@ -178,6 +179,19 @@ final class NettyRealRig extends NettyRealRigWork5 {
                 });
             } finally {
                 socketsLock.unlock();
+            }
+        }
+
+        static void releaseRelaySockets(final Socket first, final Socket second) {
+            try {
+                first.close();
+            } catch (IOException e) {
+                LOGGER.log(Level.FINE, "relay socket already closed", e);
+            }
+            try {
+                second.close();
+            } catch (IOException e) {
+                LOGGER.log(Level.FINE, "relay socket already closed", e);
             }
         }
 

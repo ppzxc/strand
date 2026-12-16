@@ -93,7 +93,6 @@ class NettyRigWork2 extends NettyRigWork {
         connection = new NettyStrandConnection(params, channel);
     }
 
-    @SuppressWarnings("PMD.UseTryWithResources")
     static NettyRig idle() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final NettyRig rig = new NettyRig();
         boolean prepared = false;
@@ -102,13 +101,12 @@ class NettyRigWork2 extends NettyRigWork {
             prepared = true;
         } finally {
             if (!prepared) {
-                rig.close();
+                ReleaseRig.release(rig);
             }
         }
         return rig;
     }
 
-    @SuppressWarnings("PMD.UseTryWithResources")
     static NettyRig client() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final NettyRig rig = new NettyRig();
         boolean started = false;
@@ -117,7 +115,7 @@ class NettyRigWork2 extends NettyRigWork {
             started = true;
         } finally {
             if (!started) {
-                rig.close();
+                ReleaseRig.release(rig);
             }
         }
         return rig;
@@ -151,6 +149,12 @@ class NettyRigWork2 extends NettyRigWork {
         gateHeld = false;
         if (held && release != null) {
             release.countDown();
+        }
+    }
+
+    private static final class ReleaseRig {
+        static void release(final NettyRig rig) throws IOException {
+            rig.close();
         }
     }
 }

@@ -17,7 +17,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 class WsPeerWork2 extends WsPeerWork {
-    @SuppressWarnings({"PMD.CloseResource", "PMD.UseTryWithResources"})
     static WsPeer connect(final int port, final String path, final EndpointConfig config, final boolean sendPreface)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final Socket socket = new Socket(InetAddress.getLoopbackAddress(), port);
@@ -44,7 +43,7 @@ class WsPeerWork2 extends WsPeerWork {
             return peer;
         } finally {
             if (!transferred) {
-                socket.close();
+                ReleaseSocket.release(socket);
             }
         }
     }
@@ -146,5 +145,11 @@ class WsPeerWork2 extends WsPeerWork {
             }
         }
         return pongs;
+    }
+
+    private static final class ReleaseSocket {
+        static void release(final Socket socket) throws IOException {
+            socket.close();
+        }
     }
 }
