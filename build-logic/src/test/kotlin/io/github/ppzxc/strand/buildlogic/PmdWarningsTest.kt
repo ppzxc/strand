@@ -201,7 +201,7 @@ class PmdWarningsTest {
       "package sample;\n\nimport io.github.ppzxc.strand.nio.internal.InternalSample;\n\nfinal class FixtureSample {\n  int value() {\n    return new InternalSample(1).value();\n  }\n}\n",
     )
 
-    val result = fixture.report("pmdMain", "pmdTest", "pmdTestFixtures")
+    val result = fixture.report("pmdMain", "pmdTest", "pmdTestFixtures", "--continue")
 
     val mainReport = File(fixture.dir, "build/reports/pmd/main.xml").readText()
     val testReport = File(fixture.dir, "build/reports/pmd/test.xml").readText()
