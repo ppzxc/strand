@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.core.OwnedResource;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.io.IOException;
 import java.io.InputStream;
@@ -92,14 +93,15 @@ final class NettyRealRig extends NettyRealRigWork5 {
             paused.set(false);
         }
 
-        @SuppressWarnings({"PMD.UseTryWithResources", "PMD.AvoidInstantiatingObjectsInLoops"})
+        @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
         private void acceptLoop() {
             try {
                 while (!closed.get()) {
                     final Socket client = listener.accept();
                     final Socket server = new Socket();
-                    boolean transferred = false;
-                    try {
+                    try (OwnedResource<Socket> serverOwner = OwnedResource.own(server, PausableRelay::closeQuietly);
+                            OwnedResource<Socket> clientOwner =
+                                    OwnedResource.own(client, PausableRelay::closeQuietly)) {
                         server.connect(targetAddress);
                         client.setTcpNoDelay(true);
                         server.setTcpNoDelay(true);
@@ -112,12 +114,8 @@ final class NettyRealRig extends NettyRealRigWork5 {
                         }
                         pump(client, server, true);
                         pump(server, client, false);
-                        transferred = true;
-                    } finally {
-                        if (!transferred) {
-                            closeQuietly(client);
-                            closeQuietly(server);
-                        }
+                        clientOwner.transfer();
+                        serverOwner.transfer();
                     }
                 }
             } catch (IOException e) {
@@ -126,15 +124,14 @@ final class NettyRealRig extends NettyRealRigWork5 {
             }
         }
 
-        @SuppressWarnings("TryWithResourcesVariable")
         private void pump(final Socket from, final Socket destinationSocket, final boolean upstream) {
             final Thread thread = new Thread(
                     () -> {
                         final byte[] buffer = new byte[4096];
-                        try (Socket source = from;
-                                Socket target = destinationSocket) {
-                            final InputStream input = source.getInputStream();
-                            final OutputStream out = target.getOutputStream();
+                        try (OwnedResource<Socket> source = OwnedResource.own(from);
+                                OwnedResource<Socket> target = OwnedResource.own(destinationSocket)) {
+                            final InputStream input = source.resource().getInputStream();
+                            final OutputStream out = target.resource().getOutputStream();
                             for (; ; ) {
                                 while (upstream && paused.get() && !closed.get()) {
                                     Thread.sleep(2);

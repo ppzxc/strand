@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.core.OwnedResource;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.Event;
@@ -17,12 +18,10 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 class WsPeerWork2 extends WsPeerWork {
-    @SuppressWarnings({"PMD.CloseResource", "PMD.UseTryWithResources"})
     static WsPeer connect(final int port, final String path, final EndpointConfig config, final boolean sendPreface)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final Socket socket = new Socket(InetAddress.getLoopbackAddress(), port);
-        boolean transferred = false;
-        try {
+        try (OwnedResource<Socket> owner = OwnedResource.own(new Socket(InetAddress.getLoopbackAddress(), port))) {
+            final Socket socket = owner.resource();
             socket.setTcpNoDelay(true);
             final String key = RawWebSocket.newKey();
             socket.getOutputStream()
@@ -40,12 +39,8 @@ class WsPeerWork2 extends WsPeerWork {
             if (sendPreface) {
                 peer.pump();
             }
-            transferred = true;
+            owner.transfer();
             return peer;
-        } finally {
-            if (!transferred) {
-                socket.close();
-            }
         }
     }
 

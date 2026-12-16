@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
+import io.github.ppzxc.strand.core.OwnedResource;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
@@ -93,34 +94,18 @@ class NettyRigWork2 extends NettyRigWork {
         connection = new NettyStrandConnection(params, channel);
     }
 
-    @SuppressWarnings("PMD.UseTryWithResources")
     static NettyRig idle() throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final NettyRig rig = new NettyRig();
-        boolean prepared = false;
-        try {
-            rig.prepare();
-            prepared = true;
-        } finally {
-            if (!prepared) {
-                rig.close();
-            }
+        try (OwnedResource<NettyRig> owner = OwnedResource.own(new NettyRig())) {
+            owner.resource().prepare();
+            return owner.transfer();
         }
-        return rig;
     }
 
-    @SuppressWarnings("PMD.UseTryWithResources")
     static NettyRig client() throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final NettyRig rig = new NettyRig();
-        boolean started = false;
-        try {
-            rig.start();
-            started = true;
-        } finally {
-            if (!started) {
-                rig.close();
-            }
+        try (OwnedResource<NettyRig> owner = OwnedResource.own(new NettyRig())) {
+            owner.resource().start();
+            return owner.transfer();
         }
-        return rig;
     }
 
     void advance(final Duration duration) {
