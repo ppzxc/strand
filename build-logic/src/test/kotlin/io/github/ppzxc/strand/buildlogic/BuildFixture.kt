@@ -53,6 +53,10 @@ class BuildFixture(
     )
   }
 
+  /** 이 픽스처 프로젝트에 저장소의 PMD 설정을 적용하는 build script 조각. */
+  fun pmdApplyScript(): String =
+    "apply(from = \"${File("../config/pmd/pmd.gradle").absoluteFile.invariantSeparatorsPath}\")"
+
   /** 빌드 스크립트를 쓴다. [extra]는 이후 [setVersion]에도 유지된다. */
   fun buildScript(version: String, extra: String = "") {
     extraScript = extra
