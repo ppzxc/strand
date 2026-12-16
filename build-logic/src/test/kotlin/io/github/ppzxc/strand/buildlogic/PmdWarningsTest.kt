@@ -304,6 +304,27 @@ class PmdWarningsTest {
   }
 
   @Test
+  fun `PMD test ruleset still fails on non-excluded violations`() {
+    val fixture = fixture()
+    fixture.write(
+      "src/test/java/p/Sample.java",
+      """package p;
+        |class Sample {
+        |  void unused() {
+        |    int value = 42;
+        |  }
+        |}
+        |""".trimMargin(),
+    )
+
+    val result = fixture.fail("pmdTest")
+
+    assertThat(result.task(":pmdTest")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+    val report = File(fixture.dir, "build/reports/pmd/test.xml").readText()
+    assertThat(report).contains("rule=\"UnusedLocalVariable\"")
+  }
+
+  @Test
   fun `PMD accepts socket streams owned by their socket`() {
     val fixture = fixture()
     fixture.write(

@@ -35,6 +35,7 @@ final class CoalescingPeer implements AutoCloseable {
         return new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort());
     }
 
+    @SuppressWarnings("PMD.CloseResource")
     private void serve(final int requestType) {
         try (Socket accepted = listener.accept();
                 InputStream input = accepted.getInputStream();
@@ -59,17 +60,20 @@ final class CoalescingPeer implements AutoCloseable {
                 }
             }
         } catch (IOException e) {
-            if (!listener.isClosed() && (socket.get() == null || !socket.get().isClosed())) {
+            final Socket current = socket.get();
+            if (!listener.isClosed() && (current == null || !current.isClosed())) {
                 throw new UncheckedIOException(e);
             }
         }
     }
 
     @Override
+    @SuppressWarnings("PMD.CloseResource")
     public void close() throws IOException {
         listener.close();
-        if (socket.get() != null) {
-            socket.get().close();
+        final Socket current = socket.get();
+        if (current != null) {
+            current.close();
         }
     }
 }

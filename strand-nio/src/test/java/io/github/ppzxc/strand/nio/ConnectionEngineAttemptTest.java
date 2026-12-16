@@ -21,14 +21,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class ConnectionEngineAttemptTest {
-    private final AppFixture fixture = AppFixtureFactory.plain();
     private final TrackedResources closeables = new TrackedResources();
+    private final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
     private final ConnectAttemptState attempt = new ConnectAttemptState();
     private final CompletableFuture<PreparationFailure> failure = new CompletableFuture<>();
 
     @AfterEach
     void tearDown() throws IOException {
-        fixture.close();
         closeables.close();
     }
 

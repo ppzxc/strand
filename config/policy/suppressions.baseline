@@ -248,6 +248,7 @@ java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/internal/TcpPassage.jav
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/internal/TlsPassage.java|PMD.AvoidCatchingGenericException|1
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/internal/TlsSizes.java|PMD.ShortMethodName|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/CloseAbortRace.java|PMD.AvoidInstantiatingObjectsInLoops|1
+java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/CoalescingPeer.java|PMD.CloseResource|2
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/ConnectionEngineFailureTest.java|NullAway.Init|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/ConnectionEngineFailureTest.java|PMD.UseVarargs|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/ConnectionEngineFailureTest.java|RedundantNullCheck|1
@@ -377,8 +378,9 @@ java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integrati
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/NettyRig.java|PMD.LawOfDemeter|2
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/NioAdapters.java|PMD.AvoidCatchingGenericException|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/NioRig.java|PMD.LawOfDemeter|2
-java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/PausableRelay.java|PMD.CloseResource|1
+java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/PausableRelay.java|PMD.CloseResource|2
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/ResourceProbe.java|ForEachIterable|1
+java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/NettyWriteBoundaryTest.java|PMD.CloseResource|2
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TcpFixture.java|PMD.TooManyMethods|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TcpFixture.java|PMD.UseTryWithResources|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsFixture.java|PMD.TooManyMethods|1
