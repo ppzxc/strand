@@ -172,8 +172,6 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyOutputReferenc
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyPreparationBytesTest.java|PMD.CloseResource|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|PMD.AvoidInstantiatingObjectsInLoops|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|PMD.LoosePackageCoupling|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|PMD.UseTryWithResources|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|TryWithResourcesVariable|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork3.java|RedundantNullCheck|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork5.java|PMD.LoosePackageCoupling|1
@@ -188,7 +186,6 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigSetup.java|
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork2.java|PMD.LoosePackageCoupling|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork2.java|PMD.UseTryWithResources|2
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork3.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettySaturationMoreTest.java|PMD.CloseResource|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettySaturationTest.java|PMD.CloseResource|1
@@ -236,8 +233,6 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/WebSocketWireMoreTe
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/WebSocketWireTest.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/WebSocketWireWork.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/WsPeerWork.java|NullAway.Init|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/WsPeerWork2.java|PMD.CloseResource|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/WsPeerWork2.java|PMD.UseTryWithResources|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/internal/TlsPipeTest.java|PMD.LawOfDemeter|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/internal/TlsPipeWork.java|NullAway.Init|1
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/AttemptControl.java|PMD.LoosePackageCoupling|1
@@ -372,16 +367,12 @@ java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RealRigClient.java|PMD.
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RealTransportOutcomeFixture.java|NullAway.Init|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RealTransportOutcomeFixture.java|RedundantNullCheck|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RecordingPassage.java|PMD.LoosePackageCoupling|1
-java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RelayPump.java|PMD.UseTryWithResources|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RequestOutcomeFixture.java|NullAway.Init|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/RequestOutcomeFixture.java|RedundantNullCheck|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/TcpConnectorBranchFixture.java|PMD.LoosePackageCoupling|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/internal/InMemoryPassageContractTest.java|NullAway.Init|2
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/internal/TcpLoopback.java|PMD.LawOfDemeter|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/internal/TcpPassageContractTest.java|NullAway.Init|1
-java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/internal/TcpPassageTest.java|try|2
-java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/internal/TcpPassageWriteBytesTest.java|try|1
-java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/internal/TlsPassageEdgeTest.java|try|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/internal/TlsPassageTest.java|NullAway.Init|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/internal/TlsPassageTest.java|PMD.CloseResource|1
 java|strand-nio/src/test/java/io/github/ppzxc/strand/nio/internal/TlsPassageTest.java|PMD.LawOfDemeter|4
@@ -397,7 +388,6 @@ java|strand-nio/src/testFixtures/java/io/github/ppzxc/strand/nio/internal/InMemo
 java|strand-nio/src/testFixtures/java/io/github/ppzxc/strand/nio/internal/InMemoryState.java|PMD.PublicMemberInNonPublicType|1
 java|strand-nio/src/testFixtures/java/io/github/ppzxc/strand/nio/internal/PartialWriteObservation.java|PMD.CloseResource|1
 java|strand-nio/src/testFixtures/java/io/github/ppzxc/strand/nio/internal/PassageContract.java|PMD.LawOfDemeter|1
-java|strand-nio/src/testFixtures/java/io/github/ppzxc/strand/nio/internal/PassageContract.java|try|1
 java|strand-nio/src/testFixtures/java/io/github/ppzxc/strand/nio/internal/PassageContractCore.java|PMD.AvoidCatchingGenericException|1
 java|strand-support-benchmark/src/jmh/java/io/github/ppzxc/strand/core/internal/BenchSupport.java|PMD.TooManyMethods|1
 java|strand-support-benchmark/src/jmh/java/io/github/ppzxc/strand/core/internal/DeadlineExpiryBenchmark.java|UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR|1
@@ -504,7 +494,6 @@ java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integrati
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/NioRig.java|PMD.LawOfDemeter|2
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/NioRig.java|PMD.LoosePackageCoupling|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/PausableRelay.java|PMD.CloseResource|2
-java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/PausableRelay.java|TryWithResourcesVariable|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/PreparationOverlapTest.java|PMD.CloseResource|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/PublicConnectionLifecycleTest.java|PMD.CloseResource|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/app/ReservedCloseCodeTest.java|PMD.CloseResource|1
@@ -518,9 +507,7 @@ java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integrati
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/NettyWriteBoundaryTest.java|PMD.CloseResource|2
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/OpenEndpoint.java|PMD.LoosePackageCoupling|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TcpFixture.java|PMD.TooManyMethods|1
-java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TcpFixture.java|PMD.UseTryWithResources|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsFixture.java|PMD.TooManyMethods|1
-java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsFixture.java|PMD.UseTryWithResources|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsHandshake.java|PMD.LawOfDemeter|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsOutputDriver.java|PMD.LawOfDemeter|1
 java|strand-test-integration/src/test/java/io/github/ppzxc/strand/test/integration/netty/TlsProbe.java|PMD.ArrayIsStoredDirectly|1
