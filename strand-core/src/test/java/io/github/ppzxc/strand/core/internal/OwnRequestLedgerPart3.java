@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.util.List;
+import java.util.Objects;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
@@ -18,8 +19,11 @@ abstract class OwnRequestLedgerPart3 extends OwnRequestLedgerPart2 {
         final SoftAssertions softly = new SoftAssertions();
         accept(1, 0);
         final long queuedTicket = ledger.queue(TYPE, new byte[0], null);
-        softly.assertThat(ledger.cancelTicket(0).numbered()).isTrue();
-        softly.assertThat(ledger.cancelTicket(queuedTicket).numbered()).isFalse();
+        softly.assertThat(Objects.requireNonNull(ledger.cancelTicket(0)).numbered())
+                .isTrue();
+        softly.assertThat(Objects.requireNonNull(ledger.cancelTicket(queuedTicket))
+                        .numbered())
+                .isFalse();
         softly.assertAll();
     }
 

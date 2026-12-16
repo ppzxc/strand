@@ -8,6 +8,7 @@ import io.github.ppzxc.strand.netty.internal.WebSocketWire;
 import io.github.ppzxc.strand.netty.internal.WireMessage;
 import io.github.ppzxc.strand.netty.internal.WireUpgradeException;
 import java.io.IOException;
+import java.util.Objects;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +29,7 @@ class WebSocketWireTest extends WebSocketWireWork2 {
         final WebSocketWire wire = WebSocketWire.established(false, MAX);
 
         wire.feed(clientFrame(RawWebSocket.BINARY, true, new byte[] {1, 2, 3}));
-        final WireMessage message = wire.pollMessage();
+        final WireMessage message = Objects.requireNonNull(wire.pollMessage());
         wire.sendMessage(new byte[] {9});
 
         softly.assertThat(message.kind()).isEqualTo(WireMessage.Kind.BINARY);
@@ -57,9 +58,11 @@ class WebSocketWireTest extends WebSocketWireWork2 {
         final WebSocketWire unmasked = WebSocketWire.established(false, MAX);
         unmasked.feed(RawWebSocket.encode(RawWebSocket.BINARY, true, new byte[] {1}, false));
 
-        softly.assertThat(text.pollMessage().kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
-        softly.assertThat(oversized.pollMessage().kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
-        softly.assertThat(unmasked.pollMessage().kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
+        softly.assertThat(Objects.requireNonNull(text.pollMessage()).kind()).isEqualTo(WireMessage.Kind.UNSUPPORTED);
+        softly.assertThat(Objects.requireNonNull(oversized.pollMessage()).kind())
+                .isEqualTo(WireMessage.Kind.UNSUPPORTED);
+        softly.assertThat(Objects.requireNonNull(unmasked.pollMessage()).kind())
+                .isEqualTo(WireMessage.Kind.UNSUPPORTED);
         text.feed(clientFrame(RawWebSocket.BINARY, true, new byte[] {1}));
         softly.assertThat(text.pollMessage()).isNull();
         softly.assertThat(WireMessage.unsupported().toString()).isEqualTo("UNSUPPORTED");
@@ -90,7 +93,7 @@ class WebSocketWireTest extends WebSocketWireWork2 {
 
         wire.feed(clientFrame(RawWebSocket.CLOSE, true, RawWebSocket.closePayload(1001)));
 
-        softly.assertThat(wire.pollMessage().kind()).isEqualTo(WireMessage.Kind.PEER_CLOSED);
+        softly.assertThat(Objects.requireNonNull(wire.pollMessage()).kind()).isEqualTo(WireMessage.Kind.PEER_CLOSED);
         final RawWebSocket.Frame echo = onlyFrame(wire.pollWire());
         softly.assertThat(echo.closeStatus()).isEqualTo(1001);
         softly.assertThat(echo.closeReason()).isEmpty();

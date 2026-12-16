@@ -60,10 +60,7 @@ tasks.check {
 }
 
 // 엔드포인트 구동 도구(EndpointDriver)를 core 테스트, netty 테스트, 적합성 러너가 함께 쓰도록 test fixtures로 낸다.
-// test fixtures는 test 코드처럼 NullAway 대상이 아니다.
-tasks.named<JavaCompile>("compileTestFixturesJava") {
-  options.errorprone.nullaway { disable() }
-}
+// test fixtures도 test 코드와 같은 NullAway 정책을 따른다.
 
 // test fixtures는 발행하지 않는다. java-test-fixtures가 java 컴포넌트에 붙이는 변형을 빼지 않으면 POM과 Gradle module metadata에
 // fixtures가 optional로 새어 나간다.

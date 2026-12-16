@@ -13,11 +13,11 @@ class NettyRigWork4 extends NettyRigWork3 {
     }
 
     byte[] detachedResponse(final long streamId, final int status, final byte[] body) {
-        return peer.runDetached(endpoint -> endpoint.respond(streamId, status, body));
+        return requirePeer().runDetached(endpoint -> endpoint.respond(streamId, status, body));
     }
 
     long used(final Resource resource) {
-        return connection.resourceUsage(resource).current();
+        return requireConnection().resourceUsage(resource).current();
     }
 
     static void awaitTrue(final BooleanSupplier condition) throws InterruptedException {

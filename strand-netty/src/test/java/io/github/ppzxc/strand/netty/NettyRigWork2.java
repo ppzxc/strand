@@ -34,11 +34,11 @@ class NettyRigWork2 extends NettyRigWork {
     }
 
     RequestHandle request(final Request request) {
-        return connection.request(request);
+        return requireConnection().request(request);
     }
 
     RequestHandle request(final Request request, final RequestOptions options) {
-        return connection.request(request, options);
+        return requireConnection().request(request, options);
     }
 
     void prepare() throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -54,7 +54,8 @@ class NettyRigWork2 extends NettyRigWork {
             throw new AssertionError("예약하지 못했다");
         }
         listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
-        target = new InetSocketAddress(InetAddress.getLoopbackAddress(), listener.getLocalPort());
+        target = new InetSocketAddress(
+                InetAddress.getLoopbackAddress(), requireListener().getLocalPort());
         params = new ConnectionParams(
                 ConnectionAssemblies.join(
                         ConnectionAssemblies.core(

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
@@ -98,7 +99,7 @@ class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
     void casesReachTheirBranches() {
         final SoftAssertions softly = new SoftAssertions();
         final Map<String, SplitCase> cases = cases();
-        softly.assertThat(receivedWhole(cases.get("valid-server")))
+        softly.assertThat(receivedWhole(Objects.requireNonNull(cases.get("valid-server"))))
                 .contains("event REQUEST_RECEIVED 1 ")
                 .contains("event REQUEST_RECEIVED 5 ");
         for (final String closing : new String[] {
@@ -110,10 +111,13 @@ class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
             "first-frame-not-hello",
             "first-frame-tiny-length"
         }) {
-            softly.assertThat(receivedWhole(cases.get(closing))).as(closing).contains("event CLOSED");
+            softly.assertThat(receivedWhole(Objects.requireNonNull(cases.get(closing))))
+                    .as(closing)
+                    .contains("event CLOSED");
         }
-        softly.assertThat(receivedWhole(cases.get("client-role"))).contains("event REQUEST_RECEIVED 2 ");
-        softly.assertThat(receivedWhole(cases.get("big-frame-then-small")))
+        softly.assertThat(receivedWhole(Objects.requireNonNull(cases.get("client-role"))))
+                .contains("event REQUEST_RECEIVED 2 ");
+        softly.assertThat(receivedWhole(Objects.requireNonNull(cases.get("big-frame-then-small"))))
                 .contains("event REQUEST_RECEIVED 1 ")
                 .contains("event REQUEST_RECEIVED 3 ")
                 .contains("event REQUEST_RECEIVED 5 ");

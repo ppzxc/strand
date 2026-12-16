@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 abstract class EndpointCloseReasonPart1 extends EndpointCloseReasonPart0 {
 
     @Test
+    @SuppressWarnings("NullAway")
     void closeRejectsANullReasonBeforeChangingConnectionState() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
@@ -21,6 +22,7 @@ abstract class EndpointCloseReasonPart1 extends EndpointCloseReasonPart0 {
     }
 
     @Test
+    @SuppressWarnings("NullAway")
     void closeRejectsANullReasonEvenAfterClosingStarted() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();

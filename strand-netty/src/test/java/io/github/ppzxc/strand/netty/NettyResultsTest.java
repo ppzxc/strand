@@ -254,6 +254,7 @@ class NettyResultsTest extends NettyResultsWork2 {
     }
 
     @Test
+    @SuppressWarnings("NullAway")
     void rejectsResultsThatAreNotFromThisTransport() {
         final SoftAssertions softly = new SoftAssertions();
 

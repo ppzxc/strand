@@ -8,6 +8,7 @@ import java.net.Socket;
 import java.nio.channels.ServerSocketChannel;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -15,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
+@SuppressWarnings({"PMD.LoosePackageCoupling", "NullAway.Init"})
 class NettyEngineRigWork {
     static final int TYPE = AppFixture.TYPE;
     static final int SMALL_BUFFER = 4096;
@@ -44,4 +45,12 @@ class NettyEngineRigWork {
 
     Socket serverSideSocket;
     final CompletableFuture<NettyStrandConnection> ready = new CompletableFuture<>();
+
+    PeerLink requirePeer() {
+        return Objects.requireNonNull(peer, "peer");
+    }
+
+    ServerSocket requireClientListener() {
+        return Objects.requireNonNull(clientListener, "clientListener");
+    }
 }

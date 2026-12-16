@@ -9,6 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 
+@SuppressWarnings("NullAway.Init")
 class WsPeerWork {
     Socket socket;
     InputStream input;

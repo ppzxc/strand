@@ -9,9 +9,9 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
+@SuppressWarnings("NullAway.Init")
 class EngineBlockedWriteFixture {
     static final long ACK_TIMEOUT_MS = 1000;
     static final long IDLE_INTERVAL_MS = 3000;
@@ -20,16 +20,14 @@ class EngineBlockedWriteFixture {
     static final long PLENTY = 1_000_000;
     static final byte[] BODY = new byte[50];
 
-    @Nullable
     EngineRig rig;
 
-    @Nullable
     EngineRigPassageWriteControl passage;
 
-    @Nullable
     EngineRigPeerControl peer;
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() {
         if (rig != null) {
             rig.close();

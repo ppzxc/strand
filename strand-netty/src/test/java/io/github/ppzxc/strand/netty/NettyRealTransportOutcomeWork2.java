@@ -7,6 +7,7 @@ import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -15,9 +16,7 @@ import org.junit.jupiter.api.AfterEach;
 class NettyRealTransportOutcomeWork2 extends NettyRealTransportOutcomeWork {
     @AfterEach
     void tearDown() {
-        if (rig != null) {
-            rig.close();
-        }
+        rig.close();
     }
 
     RequestHandle send(final byte[] body) {
@@ -37,7 +36,7 @@ class NettyRealTransportOutcomeWork2 extends NettyRealTransportOutcomeWork {
     IncomingRequest takeReceived() throws InterruptedException, ExecutionException, TimeoutException {
         final IncomingRequest request = rig.pollReceived(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(request).as("서버가 요청을 받았다").isNotNull();
-        return request;
+        return Objects.requireNonNull(request);
     }
 
     static void awaitEnded(final IncomingRequest request)

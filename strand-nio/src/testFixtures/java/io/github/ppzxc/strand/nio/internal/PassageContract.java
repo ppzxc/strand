@@ -62,7 +62,7 @@ public abstract class PassageContract extends PassageContractReads {
         try (Passage passage = createBlockable()) {
             final int total = NioTestMessages.totalBytes(messages);
             final CompletableFuture<@Nullable Void> writing =
-                    PassageContractSupport.start(() -> PassageContractSupport.writeAll(passage, messages));
+                    PassageContractSupport.startVoid(() -> PassageContractSupport.writeAll(passage, messages));
 
             final ByteArrayOutputStream received = new ByteArrayOutputStream();
             final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);

@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
 import java.io.IOException;
-import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
@@ -10,9 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 class NettyEngineClosedFinishWork2 extends NettyEngineClosedFinishWork {
     @AfterEach
     void tearDown() throws IOException {
-        if (rig != null) {
-            rig.close();
-        }
+        rig.close();
     }
 
     static NettyEngineRig.Tuning tuning() {
@@ -21,11 +18,11 @@ class NettyEngineClosedFinishWork2 extends NettyEngineClosedFinishWork {
     }
 
     CloseNotice ended() throws InterruptedException, ExecutionException, TimeoutException {
-        return Objects.requireNonNull(rig).closeNotice();
+        return rig.closeNotice();
     }
 
     void closeAndAwaitClosed() throws InterruptedException, ExecutionException, TimeoutException {
-        Objects.requireNonNull(rig).closeConnection();
-        Objects.requireNonNull(rig).awaitPeerEnded();
+        rig.closeConnection();
+        rig.awaitPeerEnded();
     }
 }

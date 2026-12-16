@@ -15,6 +15,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -128,7 +129,7 @@ class NettyWebSocketLifecycleTest {
                     .isEqualTo(-1);
         }
         NettyWebSocketTest.awaitNotNull(failure);
-        softly.assertThat(failure.get().stage()).isEqualTo(PreparationStage.UPGRADE);
+        softly.assertThat(Objects.requireNonNull(failure.get()).stage()).isEqualTo(PreparationStage.UPGRADE);
         softly.assertThat(failure.get().cause()).isInstanceOf(PreparationDeadlineExceededException.class);
         softly.assertAll();
     }

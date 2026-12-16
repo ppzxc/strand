@@ -52,6 +52,7 @@ class TransportTest {
     }
 
     @Test
+    @SuppressWarnings("NullAway")
     void rejectsNullPath() {
         assertThatThrownBy(() -> Transport.webSocket(null)).isInstanceOf(NullPointerException.class);
     }

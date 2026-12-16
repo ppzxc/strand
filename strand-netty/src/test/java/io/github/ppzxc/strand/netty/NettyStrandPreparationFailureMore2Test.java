@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 @SuppressWarnings("PMD.CloseResource")
 class NettyStrandPreparationFailureMore2Test extends NettyStrandPreparationFailureWork2 {
     @Test
+    @SuppressWarnings("NullAway")
     void aFactoryThatReturnsNothingIsAFactoryStageFailure()
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();

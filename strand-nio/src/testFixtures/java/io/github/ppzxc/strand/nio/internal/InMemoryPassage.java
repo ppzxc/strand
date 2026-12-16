@@ -4,6 +4,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.Nullable;
@@ -115,7 +116,7 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
         } finally {
             lock.unlock();
         }
-        peer.deliver(Inbound.end());
+        Objects.requireNonNull(peer).deliver(Inbound.end());
     }
 
     @Override
@@ -131,7 +132,7 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
         } finally {
             lock.unlock();
         }
-        peer.deliver(Inbound.end());
+        Objects.requireNonNull(peer).deliver(Inbound.end());
     }
 
     public static void awaitQuiescence(final InMemoryPassage... passages) {
@@ -301,9 +302,9 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
 
         private void send() {
             if (messageMode && complete) {
-                peer.deliver(Inbound.unit(whole));
+                Objects.requireNonNull(peer).deliver(Inbound.unit(whole));
             } else if (!messageMode) {
-                peer.deliver(Inbound.bytes(slice));
+                Objects.requireNonNull(peer).deliver(Inbound.bytes(slice));
             }
         }
     }

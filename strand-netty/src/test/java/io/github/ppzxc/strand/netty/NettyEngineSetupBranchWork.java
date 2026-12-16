@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -20,7 +21,7 @@ final class NettyEngineSetupBranchWork {
             ready.get();
             throw new AssertionError("준비가 실패해야 한다");
         } catch (ExecutionException e) {
-            return e.getCause();
+            return Objects.requireNonNull(e.getCause());
         } catch (InterruptedException e) {
             throw new AssertionError(e);
         }

@@ -84,7 +84,7 @@ public final class NioTestMessages {
 
     public static List<Event> drainEvents(final Endpoint endpoint) {
         settle(endpoint);
-        final List<Event> stash = STASH.get(endpoint);
+        final List<Event> stash = Objects.requireNonNull(STASH.get(endpoint), "endpoint stash");
         final List<Event> all = new ArrayList<>(stash);
         stash.clear();
         return all;

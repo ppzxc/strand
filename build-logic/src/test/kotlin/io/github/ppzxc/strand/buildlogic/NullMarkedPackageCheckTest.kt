@@ -86,6 +86,73 @@ class NullMarkedPackageCheckTest {
   }
 
   @Test
+  fun `testFixtures inherits main package-info for same package`() {
+    val violations = NullMarkedPackageCheck.verify(
+      mapOf(
+        "strand-core/src/main/java/p/package-info.java" to validPackageInfo,
+        "strand-core/src/testFixtures/java/p/Fixture.java" to "package p;\nclass Fixture {}\n",
+      ),
+    )
+
+    assertThat(violations).isEmpty()
+  }
+
+  @Test
+  fun `rejects testFixtures package without package-info`() {
+    val violations = NullMarkedPackageCheck.verify(
+      mapOf("strand-core/src/testFixtures/java/example/Fixture.java" to "package example;\nclass Fixture {}\n"),
+    )
+
+    assertThat(violations.map { it.path }).containsExactly("strand-core/src/testFixtures/java/example/package-info.java")
+  }
+
+  @Test
+  fun `does not require package-info in source sets without NullAway`() {
+    val violations = NullMarkedPackageCheck.verify(
+      mapOf(
+        "strand-test-integration/src/test/java/q/SampleTest.java" to "package q;\nclass SampleTest {}\n",
+        "strand-support-examples/src/main/java/q/Sample.java" to "package q;\nclass Sample {}\n",
+        "build-logic/src/main/java/q/Sample.java" to "package q;\nclass Sample {}\n",
+      ),
+    )
+
+    assertThat(violations).isEmpty()
+  }
+
+  @Test
+  fun `rejects NullMarked package-info in source sets without NullAway`() {
+    val violations = NullMarkedPackageCheck.verify(
+      mapOf(
+        "strand-test-integration/src/test/java/q/package-info.java" to validPackageInfo,
+        "strand-test-conformance/src/test/java/q/package-info.java" to validPackageInfo,
+        "strand-support-examples/src/main/java/q/package-info.java" to validPackageInfo,
+      ),
+    )
+
+    assertThat(violations.map { it.path }).containsExactly(
+      "strand-support-examples/src/main/java/q/package-info.java",
+      "strand-test-conformance/src/test/java/q/package-info.java",
+      "strand-test-integration/src/test/java/q/package-info.java",
+    )
+    assertThat(violations).allSatisfy { violation ->
+      assertThat(violation.message).contains("not checked by NullAway")
+    }
+  }
+
+  @Test
+  fun `accepts explicit NullUnmarked package-info in source sets without NullAway`() {
+    val violations = NullMarkedPackageCheck.verify(
+      mapOf(
+        "strand-test-integration/src/test/java/q/SampleTest.java" to "package q;\nclass SampleTest {}\n",
+        "strand-test-integration/src/test/java/q/package-info.java" to
+          "@NullUnmarked\npackage q;\n\nimport org.jspecify.annotations.NullUnmarked;\n",
+      ),
+    )
+
+    assertThat(violations).isEmpty()
+  }
+
+  @Test
   fun `ignores sources outside java source sets`() {
     val violations = NullMarkedPackageCheck.verify(
       mapOf(

@@ -182,6 +182,7 @@ class NioConnectionFailureTest extends NioTestFixture {
     }
 
     @Test
+    @SuppressWarnings("NullAway")
     void aFactoryThatReturnsNothingIsAFactoryStageFailure()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         try (AppFixture fixture = fixture(false)) {

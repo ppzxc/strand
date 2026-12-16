@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.nio.internal;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 
+@SuppressWarnings("NullAway.Init")
 class TcpPassageContractTest extends PassageContract {
     private static final int SMALL_BUFFER = 4096;
 

@@ -12,9 +12,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
+@SuppressWarnings("NullAway.Init")
 class EngineClockFixture {
     static final long ACK_TIMEOUT_MS = 1000;
     static final long IDLE_INTERVAL_MS = 3000;
@@ -26,10 +26,10 @@ class EngineClockFixture {
 
     final FloodPassage flood = new FloodPassage();
 
-    @Nullable
     EngineRig rig;
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() {
         if (rig != null) {
             rig.close();

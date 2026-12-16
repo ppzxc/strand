@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 
 @SuppressWarnings("PMD.LawOfDemeter")
@@ -36,7 +37,7 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
             assertThat(actual).as(context).isNull();
             return;
         }
-        assertOutcome(actual, request, Status.CANCELLED, Model.unfinished(request));
+        assertOutcome(Objects.requireNonNull(actual), request, Status.CANCELLED, Model.unfinished(request));
     }
 
     static void cancelStream(
@@ -51,7 +52,7 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
             return;
         }
         model.removeTicket(request.ticket);
-        assertOutcome(actual, request, Status.CANCELLED, Model.unfinished(request));
+        assertOutcome(Objects.requireNonNull(actual), request, Status.CANCELLED, Model.unfinished(request));
     }
 
     static void respondOrReset(
@@ -73,9 +74,12 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
             return;
         }
         model.removeTicket(request.ticket);
-        assertThat(actual.streamId).as(context).isEqualTo(streamId);
-        assertThat(actual.certainty).as(context).isEqualTo(response ? Certainty.RESPONSE : Certainty.UNKNOWN);
-        assertThat(actual.resetToSend).isFalse();
+        assertThat(actual).as(context).isNotNull();
+        if (actual != null) {
+            assertThat(actual.streamId).as(context).isEqualTo(streamId);
+            assertThat(actual.certainty).as(context).isEqualTo(response ? Certainty.RESPONSE : Certainty.UNKNOWN);
+            assertThat(actual.resetToSend).isFalse();
+        }
     }
 
     static void advance(final OwnRequestLedger ledger, final Model model, final int elapsedMs, final String context) {

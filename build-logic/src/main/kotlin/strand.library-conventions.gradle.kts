@@ -48,10 +48,9 @@ tasks.withType<JavaCompile>().configureEach {
   options.errorprone.errorproneArgs.addAll(nullawayOptions)
 }
 
-// test 코드는 NullAway 대상이 아니다. @NullMarked는 main 패키지에 붙어 있어 같은 이름의 test 패키지에도 번지므로 끈다.
-tasks.named<JavaCompile>("compileTestJava") {
-  options.errorprone.nullaway { disable() }
-}
+// NullAway는 main과 테스트 소스셋을 같은 정책으로 검사한다. @NullMarked 마커가 있는 패키지만 검사하고,
+// 검사 대상 소스셋의 패키지에는 package-info.java로 명시적 마커를 요구한다(NullAwayPolicy/NullMarkedPackageCheck).
+// main과 같은 이름의 test 패키지는 main package-info의 @NullMarked를 그대로 상속한다.
 
 base {
   archivesName = artifactName

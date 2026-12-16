@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.netty.internal;
 import io.netty.buffer.UnpooledByteBufAllocator;
 import java.nio.charset.StandardCharsets;
 
+@SuppressWarnings("NullAway.Init")
 class TlsPipeWork {
     static final String LOCALHOST = "localhost";
     static final byte[] HELLO = "hello strand".getBytes(StandardCharsets.UTF_8);

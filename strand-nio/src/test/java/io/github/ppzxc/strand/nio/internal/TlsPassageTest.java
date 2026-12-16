@@ -22,11 +22,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("NullAway.Init")
 class TlsPassageTest {
     private static final String LOCALHOST = "localhost";
 
-    private @Nullable TlsPassage client;
-    private @Nullable TlsPassage server;
+    private TlsPassage client;
+    private TlsPassage server;
     private TlsSizes sizes;
     private final byte[] inboundSource;
     private final Inbound inbound;
@@ -37,6 +38,7 @@ class TlsPassageTest {
     }
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void close() {
         if (client != null) {
             client.close();

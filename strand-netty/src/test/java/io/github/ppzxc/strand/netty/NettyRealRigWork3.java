@@ -38,6 +38,7 @@ class NettyRealRigWork3 extends NettyRealRigWork2 implements AutoCloseable {
     }
 
     @Override
+    @SuppressWarnings("RedundantNullCheck")
     public void close() {
         if (connection != null) {
             connection.abort();

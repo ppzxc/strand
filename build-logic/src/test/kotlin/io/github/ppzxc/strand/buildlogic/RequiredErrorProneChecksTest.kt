@@ -84,6 +84,79 @@ class RequiredErrorProneChecksTest {
   }
 
   @Test
+  fun `main과 같은 패키지의 테스트 NullAway 오류는 compileTestJava를 실패시킨다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.source("p/package-info.java", "@org.jspecify.annotations.NullMarked\npackage p;\n")
+    f.write(
+      "src/test/java/p/NullReturnTest.java",
+      "package p;\nclass NullReturnTest { String value() { return null; } }\n",
+    )
+
+    val result = f.fail("compileTestJava")
+
+    assertThat(result.output).contains("error: [NullAway]")
+    assertThat(result.task(":compileTestJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
+  fun `main과 같은 패키지의 깨끗한 테스트는 compileTestJava를 통과한다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.source("p/package-info.java", "@org.jspecify.annotations.NullMarked\npackage p;\n")
+    f.write(
+      "src/test/java/p/CleanTest.java",
+      "package p;\nclass CleanTest { String value() { return \"ok\"; } }\n",
+    )
+
+    val result = f.run("compileTestJava")
+
+    assertThat(result.task(":compileTestJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+  }
+
+  @Test
+  fun `테스트 전용 패키지 NullAway 오류는 compileTestJava를 실패시킨다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.write("src/test/java/q/package-info.java", "@org.jspecify.annotations.NullMarked\npackage q;\n")
+    f.write(
+      "src/test/java/q/NullReturnTest.java",
+      "package q;\nclass NullReturnTest { String value() { return null; } }\n",
+    )
+
+    val result = f.fail("compileTestJava")
+
+    assertThat(result.output).contains("error: [NullAway]")
+    assertThat(result.task(":compileTestJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
+  fun `테스트 전용 패키지 package-info에 NullMarked가 없으면 compileTestJava를 실패시킨다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.write("src/test/java/q/package-info.java", "package q;\n")
+    f.write("src/test/java/q/CleanTest.java", "package q;\nclass CleanTest {}\n")
+
+    val result = f.fail("compileTestJava")
+
+    assertThat(result.output).contains("error: [AddNullMarkedToPackageInfo]")
+    assertThat(result.task(":compileTestJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
+  fun `testFixtures도 같은 NullAway 규칙을 받는다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also {
+      it.buildScript("0.0.1", extra = "apply(plugin = \"java-test-fixtures\")")
+    }
+    f.source("p/package-info.java", "@org.jspecify.annotations.NullMarked\npackage p;\n")
+    f.write(
+      "src/testFixtures/java/p/NullReturnFixture.java",
+      "package p;\nclass NullReturnFixture { String value() { return null; } }\n",
+    )
+
+    val result = f.fail("compileTestFixturesJava")
+
+    assertThat(result.output).contains("error: [NullAway]")
+    assertThat(result.task(":compileTestFixturesJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
   fun `javac 컴파일 오류는 경고 수집 중에도 컴파일을 실패시킨다`() {
     val f = BuildFixture(dir, "strand.internal-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
     f.source("p/Broken.java", "package p;\npublic class Broken { String value() { return 123; } }\n")

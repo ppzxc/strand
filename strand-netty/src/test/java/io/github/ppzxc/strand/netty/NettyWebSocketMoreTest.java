@@ -5,6 +5,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -41,7 +42,7 @@ class NettyWebSocketMoreTest extends NettyWebSocketWork3 {
                     .isInstanceOf(ExecutionException.class)
                     .hasCauseInstanceOf(PreparationFailedException.class);
 
-            final String request = seen.get();
+            final String request = Objects.requireNonNull(seen.get());
             softly.assertThat(request).startsWith("GET /strand/v1 HTTP/1.1\r\n");
             softly.assertThat(request.toLowerCase(Locale.ROOT))
                     .contains("sec-websocket-protocol: strand\r\n")

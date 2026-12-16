@@ -9,11 +9,11 @@ import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@SuppressWarnings("NullAway.Init")
 class RealOutputReferenceTest {
     private static final byte[] BIG = new byte[900 * 1024];
 
@@ -21,9 +21,10 @@ class RealOutputReferenceTest {
             value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
             justification =
                     "Each parameterized test assigns this rig before helper use; SpotBugs does not model JUnit's per-test lifecycle.")
-    private @Nullable RealRig rig;
+    private RealRig rig;
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() {
         if (rig != null) {
             rig.close();

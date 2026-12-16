@@ -33,6 +33,7 @@ final class NettyEngineRig extends NettyEngineRigWork8 {
             super();
         }
 
+        @SuppressWarnings("NullAway")
         StubChannel(final SocketChannel accepted) {
             super(null, accepted);
         }
