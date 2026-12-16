@@ -26,6 +26,35 @@ class RequiredErrorProneChecksTest {
   }
 
   @Test
+  fun `주석 없는 빈 catch는 Error Prone이 실패시킨다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.source("p/package-info.java", "@org.jspecify.annotations.NullMarked\npackage p;\n")
+    f.source(
+      "p/EmptyCatchSample.java",
+      "package p;\npublic class EmptyCatchSample { void run() { try { System.nanoTime(); } catch (RuntimeException ignored) {} } }\n",
+    )
+
+    val result = f.fail("compileJava")
+
+    assertThat(result.output).contains("[EmptyCatch]")
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.FAILED)
+  }
+
+  @Test
+  fun `의도적 무시 호출이 있는 catch는 Error Prone을 통과한다`() {
+    val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
+    f.source("p/package-info.java", "@org.jspecify.annotations.NullMarked\npackage p;\n")
+    f.source(
+      "p/IgnoredCatchSample.java",
+      "package p;\npublic class IgnoredCatchSample { void run() { try { System.nanoTime(); } catch (RuntimeException ignored) { ignore(); } } static void ignore() {} }\n",
+    )
+
+    val result = f.run("compileJava")
+
+    assertThat(result.task(":compileJava")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+  }
+
+  @Test
   fun `NullAway 오류는 경고 수집 중에도 main 컴파일을 실패시킨다`() {
     val f = BuildFixture(dir, "strand.library-conventions", usesCompatExtension = false, strictErrorProne = true).also { it.buildScript("0.0.1") }
     f.source("p/package-info.java", "@org.jspecify.annotations.NullMarked\npackage p;\n")

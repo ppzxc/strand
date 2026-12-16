@@ -43,11 +43,9 @@ class NioStrandHandlerTest extends NioUsageFixture {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void flush() {}
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void close() {}
     }
 

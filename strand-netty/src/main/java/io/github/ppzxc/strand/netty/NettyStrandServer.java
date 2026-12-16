@@ -203,7 +203,6 @@ public final class NettyStrandServer {
             }
 
             @Override
-            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
             public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
         }
 
@@ -235,7 +234,6 @@ public final class NettyStrandServer {
                                 ConnectionAssemblies.tail(
                                         new ConnectionParams.PreparationObserver() {
                                             @Override
-                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                                             public void ready(NettyStrandConnection connection) {}
 
                                             @Override
@@ -244,7 +242,6 @@ public final class NettyStrandServer {
                                             }
 
                                             @Override
-                                            @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                                             public void rejected(PreparationFailure failure) {}
                                         },
                                         handler,
@@ -277,15 +274,16 @@ public final class NettyStrandServer {
             }
         }
 
-        @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
         private void report(final PreparationFailure failure) {
             try {
                 common.execute(() -> deliver(failure));
             } catch (RuntimeException ignored) {
+                IgnoredFailure.ignore();
             }
         }
 
-        @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
         private void deliver(final PreparationFailure failure) {
             final Consumer<PreparationFailure> listener = failureListener;
             if (listener == null) {
@@ -294,6 +292,7 @@ public final class NettyStrandServer {
             try {
                 listener.accept(failure);
             } catch (RuntimeException ignored) {
+                IgnoredFailure.ignore();
             }
         }
     }

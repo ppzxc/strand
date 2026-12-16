@@ -91,7 +91,7 @@ public final class ResultCompletion<T> implements Result<T> {
         return null;
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     public boolean complete(final T result) {
         Objects.requireNonNull(result);
         final boolean completed;
@@ -115,7 +115,7 @@ public final class ResultCompletion<T> implements Result<T> {
                 try {
                     listener.accept(result);
                 } catch (Throwable ignored) {
-
+                    IgnoredFailure.ignore();
                 }
             }
         }
@@ -211,7 +211,7 @@ public final class ResultCompletion<T> implements Result<T> {
         void cancel();
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     public Listening listen(final Consumer<? super T> listener) {
         Objects.requireNonNull(listener);
         final Runnable release = reserve();
@@ -222,7 +222,7 @@ public final class ResultCompletion<T> implements Result<T> {
             try {
                 listener.accept(result);
             } catch (Throwable ignored) {
-
+                IgnoredFailure.ignore();
             } finally {
                 release.run();
             }

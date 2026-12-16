@@ -123,20 +123,20 @@ public final class TcpPassage implements Passage {
     }
 
     @Override
-    @SuppressWarnings("EmptyCatch")
     public void wakeup() {
         try {
             selector.wakeup();
         } catch (ClosedSelectorException ignored) {
+            IgnoredFailure.ignore();
         }
     }
 
     @Override
-    @SuppressWarnings("EmptyCatch")
     public void shutdownOutput() {
         try {
             channel.shutdownOutput();
         } catch (IOException | NotYetConnectedException ignored) {
+            IgnoredFailure.ignore();
         }
     }
 
@@ -149,11 +149,11 @@ public final class TcpPassage implements Passage {
         closeQuietly(selector);
     }
 
-    @SuppressWarnings("EmptyCatch")
     private static void closeQuietly(final Closeable closeable) {
         try {
             closeable.close();
         } catch (IOException ignored) {
+            IgnoredFailure.ignore();
         }
     }
 }

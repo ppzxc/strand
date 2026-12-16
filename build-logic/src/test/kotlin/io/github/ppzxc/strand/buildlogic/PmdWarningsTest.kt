@@ -277,6 +277,31 @@ class PmdWarningsTest {
   }
 
   @Test
+  fun `PMD does not require comments on empty method bodies`() {
+    val fixture = fixture()
+    fixture.source("p/Sample.java", "package p; class Sample { void noop() {} }\n")
+
+    fixture.report("pmdMain")
+
+    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    assertThat(report).doesNotContain("rule=\"UncommentedEmptyMethodBody\"")
+  }
+
+  @Test
+  fun `PMD keeps empty catch block violation for non ignored exceptions`() {
+    val fixture = fixture()
+    fixture.source(
+      "p/Sample.java",
+      "package p; class Sample { void run() { try { throw new IllegalStateException(); } catch (IllegalStateException failure) {} } }\n",
+    )
+
+    fixture.report("pmdMain")
+
+    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    assertThat(report).contains("rule=\"EmptyCatchBlock\"")
+  }
+
+  @Test
   fun `PMD does not require block-leading locals without initialization`() {
     val fixture = fixture()
     fixture.source("Sample.java", "class Sample { int value() { int result = 42; return result; } }\n")

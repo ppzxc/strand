@@ -68,13 +68,14 @@ class EngineRequest extends EnginePart3 {
         releasePreparingSlot();
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     static void diagnoseHandlerFailure(final IncomingRequest request, final Throwable failure) {
         if (ConnectionEngine.LOGGER.isLoggable(Level.WARNING)) {
             try {
                 ConnectionEngine.LOGGER.log(
                         Level.WARNING, "받은 요청 핸들러가 예외를 던졌다(type=" + request.type() + ")", sanitizedFailure(failure));
             } catch (RuntimeException ignored) {
+                IgnoredFailure.ignore();
             }
         }
     }

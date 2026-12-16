@@ -56,7 +56,6 @@ final class TlsProbeRun {
                     .group(group)
                     .channel(outbound ? ProgressChannel.class : BoundaryChannel.class)
                     .handler(new ChannelInitializer<Channel>() {
-                        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                         @Override
                         protected void initChannel(Channel channel) {}
                     })
@@ -123,7 +122,6 @@ final class TlsProbeRun {
                     .channel(outbound ? ProgressChannel.class : BoundaryChannel.class)
                     .option(ChannelOption.SO_SNDBUF, 4096)
                     .handler(new ChannelInitializer<Channel>() {
-                        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
                         @Override
                         protected void initChannel(Channel channel) {}
                     })

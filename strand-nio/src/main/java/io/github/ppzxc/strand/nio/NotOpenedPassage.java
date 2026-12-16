@@ -20,10 +20,8 @@ final class NotOpenedPassage implements Passage {
     }
 
     @Override
-    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
     public void wakeup() {}
 
     @Override
-    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
     public void close() {}
 }

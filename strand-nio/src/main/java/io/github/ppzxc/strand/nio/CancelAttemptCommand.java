@@ -15,6 +15,5 @@ final class CancelAttemptCommand implements EngineCommand {
     }
 
     @Override
-    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
     public void abandon() {}
 }

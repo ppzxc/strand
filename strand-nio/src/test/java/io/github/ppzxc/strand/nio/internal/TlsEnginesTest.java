@@ -31,7 +31,6 @@ class TlsEnginesTest {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         protected void engineInit(
                 final KeyManager[] keyManagers, final TrustManager[] trustManagers, final SecureRandom random) {}
 

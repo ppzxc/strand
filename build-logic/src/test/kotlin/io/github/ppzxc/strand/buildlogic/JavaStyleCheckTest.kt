@@ -53,6 +53,19 @@ class JavaStyleCheckTest {
   }
 
   @Test
+  fun `checkJavaComments allows empty method and catch bodies without comments`() {
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot(
+      "src/Sample.java",
+      "class Sample { void noop() {} void run() { try { noop(); } catch (RuntimeException ignored) { } } }\n",
+    )
+
+    val result = fixture.run("checkJavaComments")
+
+    assertThat(result.task(":checkJavaComments")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+  }
+
+  @Test
   fun `checkJavaComments allows public API without javadoc`() {
     val fixture = javaCommentsFixture(configurationCache = false)
     fixture.writeAtRepoRoot(

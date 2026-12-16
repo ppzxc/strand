@@ -47,11 +47,9 @@ class ConnectionEngineFailureTest {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void wakeup() {}
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void close() {}
     }
 
@@ -63,7 +61,6 @@ class ConnectionEngineFailureTest {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void ready(NioStrandConnection connection) {}
 
         @Override

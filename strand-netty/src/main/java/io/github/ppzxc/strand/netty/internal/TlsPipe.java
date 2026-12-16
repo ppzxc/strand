@@ -109,13 +109,14 @@ public final class TlsPipe extends TlsHandshake {
         work.flush();
     }
 
-    @SuppressWarnings({"EmptyCatch", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     public void shutdownOutput() {
         try {
             closeNotified = true;
             engine.closeOutbound();
             pump();
         } catch (IOException | RuntimeException ignored) {
+            IgnoredFailure.ignore();
         }
     }
 

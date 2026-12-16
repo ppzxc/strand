@@ -61,12 +61,11 @@ public final class Listener {
         }
     }
 
-    @SuppressWarnings("EmptyCatch")
     private void closeServerQuietly() {
         try {
             server.close();
         } catch (IOException ignored) {
-
+            IgnoredFailure.ignore();
         }
     }
 

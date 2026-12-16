@@ -27,7 +27,6 @@ class NioSaturationFixture extends NioTestFixture {
         }
 
         @Override
-        @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
         public void flush() {}
 
         @Override
