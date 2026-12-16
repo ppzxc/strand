@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("NullAway.Init")
 class NettyEngineClockTest {
     private static final long ACK_TIMEOUT_MS = 1000;
     private static final long IDLE_INTERVAL_MS = 3000;
@@ -32,14 +33,12 @@ class NettyEngineClockTest {
     private static final int FLOOD_SIZE = 20_000;
     private static final byte[] BODY = new byte[20];
 
-    private @Nullable NettyEngineRig rig;
+    private NettyEngineRig rig;
     private final ByteArrayOutputStream swallowed = new ByteArrayOutputStream();
 
     @AfterEach
     void tearDown() throws IOException {
-        if (rig != null) {
-            rig.close();
-        }
+        rig.close();
     }
 
     private static NettyEngineRig.Tuning tuning(final UnaryOperator<EndpointConfig> config) {

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
 class InMemoryState {
@@ -32,6 +33,8 @@ class InMemoryState {
     long lastTimeoutMs = Long.MIN_VALUE;
     long activityCount;
     long awaitCallCount;
+
+    @Nullable
     InMemoryPassage peer;
 
     static final class ParkedWait {

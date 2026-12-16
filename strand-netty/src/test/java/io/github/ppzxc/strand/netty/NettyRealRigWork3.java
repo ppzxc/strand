@@ -39,18 +39,10 @@ class NettyRealRigWork3 extends NettyRealRigWork2 implements AutoCloseable {
 
     @Override
     public void close() {
-        if (connection != null) {
-            connection.abort();
-        }
-        if (relay != null) {
-            relay.close();
-        }
-        if (listener != null) {
-            listener.close();
-        }
-        if (fixture != null) {
-            fixture.close();
-        }
+        connection.abort();
+        relay.close();
+        listener.close();
+        fixture.close();
     }
 
     static byte[] emptyPayload() {

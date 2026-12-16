@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 
 class NettyOutputReferenceReturnWork2 extends NettyOutputReferenceReturnWork {
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() throws IOException {
         if (server != null) {
             server.close();

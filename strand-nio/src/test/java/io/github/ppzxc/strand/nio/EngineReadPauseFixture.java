@@ -13,9 +13,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
+@SuppressWarnings("NullAway.Init")
 class EngineReadPauseFixture {
     static final int PING_TYPE = 0x0002;
     static final int HEADER = 20;
@@ -36,10 +36,10 @@ class EngineReadPauseFixture {
 
     final FloodPassage flood = new FloodPassage();
 
-    @Nullable
     EngineRig rig;
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() {
         if (rig != null) {
             rig.close();

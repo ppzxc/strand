@@ -15,19 +15,18 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling"})
+@SuppressWarnings({"PMD.LoosePackageCoupling", "NullAway.Init"})
 class EngineConnectionEndFixture {
     static final byte[] BODY = new byte[20];
     static final long FINISH_MS = 100;
 
     final FaultyPassage faulty = new FaultyPassage();
 
-    @Nullable
     EngineRig rig;
 
+    @SuppressWarnings("NullAway.Init")
     static final class FaultyPassage implements Passage {
         private Passage inner;
         final AtomicBoolean failsAfterClose = new AtomicBoolean();
@@ -85,6 +84,7 @@ class EngineConnectionEndFixture {
     }
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() {
         if (rig != null) {
             rig.close();

@@ -134,12 +134,13 @@ abstract class OwnRequestLedgerPart0 {
     }
 
     static boolean matchesEnded(
-            final OwnRequestLedger.Outcome outcome,
+            final OwnRequestLedger.@Nullable Outcome outcome,
             final long streamId,
             final int status,
             final Certainty certainty,
             final boolean reset) {
-        return outcome.streamId == streamId
+        return outcome != null
+                && outcome.streamId == streamId
                 && outcome.status == status
                 && outcome.certainty == certainty
                 && outcome.resetToSend == reset;
@@ -155,11 +156,14 @@ abstract class OwnRequestLedgerPart0 {
     }
 
     static void assertOutcome(
-            final OwnRequestLedger.Outcome actual,
+            final OwnRequestLedger.@Nullable Outcome actual,
             final RequestModel expected,
             final int status,
             final Certainty certainty) {
         assertThat(actual).isNotNull();
+        if (actual == null) {
+            return;
+        }
         assertThat(actual.streamId).isEqualTo(expected.streamId);
         assertThat(actual.status).isEqualTo(status);
         assertThat(actual.certainty).isEqualTo(certainty);

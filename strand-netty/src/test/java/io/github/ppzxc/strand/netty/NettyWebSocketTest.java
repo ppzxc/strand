@@ -12,6 +12,7 @@ import java.net.ServerSocket;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -186,9 +187,10 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
         httpStatusLine(AppFixture.loopback(listener).getPort(), upgradeRequest("/other", SUBPROTOCOL));
         awaitNotNull(failure);
 
-        softly.assertThat(failure.get().stage()).isEqualTo(PreparationStage.UPGRADE);
-        softly.assertThat(failure.get().cause()).isInstanceOf(WebSocketUpgradeException.class);
-        softly.assertThat(failure.get().cause())
+        final PreparationFailure observed = Objects.requireNonNull(failure.get());
+        softly.assertThat(observed.stage()).isEqualTo(PreparationStage.UPGRADE);
+        softly.assertThat(observed.cause()).isInstanceOf(WebSocketUpgradeException.class);
+        softly.assertThat(observed.cause())
                 .isInstanceOf(WebSocketUpgradeException.class)
                 .extracting(cause -> ((WebSocketUpgradeException) cause).httpStatus())
                 .isEqualTo(404);

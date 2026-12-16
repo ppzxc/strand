@@ -14,23 +14,21 @@ import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
+@SuppressWarnings("NullAway.Init")
 class RequestOutcomeFixture {
     static final Duration DEADLINE = Duration.ofMillis(10);
     static final byte[] BODY = new byte[200];
 
-    @Nullable
     EngineRig rig;
 
-    @Nullable
     EngineRigPassageWriteControl passage;
 
-    @Nullable
     EngineRigGateControl gate;
 
-    @Nullable
     EngineRigPeerControl peer;
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() {
         if (rig != null) {
             rig.close();

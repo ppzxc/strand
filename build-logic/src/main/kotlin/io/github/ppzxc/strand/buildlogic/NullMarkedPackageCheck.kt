@@ -2,6 +2,14 @@ package io.github.ppzxc.strand.buildlogic
 
 data class NullMarkedViolation(val path: String, val message: String)
 
+object NullAwayPolicy {
+  private val checkedModules = setOf("strand-api", "strand-core", "strand-nio", "strand-netty")
+  private val checkedSourceSets = setOf("main", "test", "testFixtures")
+
+  fun isChecked(module: String?, sourceSet: String): Boolean =
+    module in checkedModules && sourceSet in checkedSourceSets
+}
+
 object NullMarkedPackageCheck {
   private val sourcePath = Regex("""^(?:([^/]+)/)?src/([^/]+)/java/(.*/)?([^/]+\.java)$""")
   private val qualifiedAnnotation = Regex("""@org\.jspecify\.annotations\.NullMarked\b""")
@@ -34,6 +42,15 @@ object NullMarkedPackageCheck {
     val violations = mutableListOf<NullMarkedViolation>()
 
     for ((key, info) in packageInfos) {
+      if (!NullAwayPolicy.isChecked(key.module, key.sourceSet)) {
+        if (declaresNullMarked(info.content)) {
+          violations += NullMarkedViolation(
+            info.path,
+            "source set ${checkedPath(key)} is not checked by NullAway and must not declare JSpecify @NullMarked",
+          )
+        }
+        continue
+      }
       if (hasMainPackageInfo(key, packageInfos)) {
         violations += NullMarkedViolation(
           info.path,
@@ -49,6 +66,7 @@ object NullMarkedPackageCheck {
     }
 
     for (key in sourceDirs) {
+      if (!NullAwayPolicy.isChecked(key.module, key.sourceSet)) continue
       if (key in packageInfos || hasMainPackageInfo(key, packageInfos)) continue
       val expectedPath = expectedPackageInfoPath(key)
       violations += NullMarkedViolation(
@@ -78,6 +96,11 @@ object NullMarkedPackageCheck {
 
   private fun packageName(key: SourceKey): String = key.packageDir.replace('/', '.')
 
+  private fun checkedPath(key: SourceKey): String {
+    val prefix = key.module?.let { "$it/" } ?: ""
+    return "${prefix}src/${key.sourceSet}/java"
+  }
+
   private fun expectedPackageInfoPath(key: SourceKey): String {
     val prefix = key.module?.let { "$it/" } ?: ""
     val packagePrefix = key.packageDir.takeIf { it.isNotEmpty() }?.let { "$it/" } ?: ""
@@ -85,9 +108,11 @@ object NullMarkedPackageCheck {
   }
 
   private fun isValidPackageInfo(content: String, packageName: String): Boolean {
-    val annotated = qualifiedAnnotation.containsMatchIn(content) ||
-      (simpleAnnotation.containsMatchIn(content) && importDeclaration.containsMatchIn(content))
     val packageDeclaration = Regex("""\bpackage\s+${Regex.escape(packageName)}\s*;""").containsMatchIn(content)
-    return annotated && packageDeclaration
+    return declaresNullMarked(content) && packageDeclaration
   }
+
+  private fun declaresNullMarked(content: String): Boolean =
+    qualifiedAnnotation.containsMatchIn(content) ||
+      (simpleAnnotation.containsMatchIn(content) && importDeclaration.containsMatchIn(content))
 }

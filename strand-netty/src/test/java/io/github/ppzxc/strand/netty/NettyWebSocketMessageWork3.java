@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -19,7 +20,7 @@ class NettyWebSocketMessageWork3 extends NettyWebSocketMessageWork2 {
             final String key = RawWebSocket.header(request, "sec-websocket-key");
             socket.getOutputStream()
                     .write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                                    + "Sec-WebSocket-Accept: " + RawWebSocket.acceptFor(key)
+                                    + "Sec-WebSocket-Accept: " + RawWebSocket.acceptFor(Objects.requireNonNull(key))
                                     + "\r\n"
                                     + "Sec-WebSocket-Protocol: strand\r\n\r\n")
                             .getBytes(StandardCharsets.US_ASCII));

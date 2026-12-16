@@ -3,11 +3,12 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.nio.internal.Inbound;
 import io.github.ppzxc.strand.nio.internal.Passage;
 import java.io.IOException;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 
-@SuppressWarnings({"PMD.LoosePackageCoupling"})
+@SuppressWarnings({"PMD.LoosePackageCoupling", "NullAway.Init"})
 final class FloodPassage implements Passage {
     private Passage inner;
     private final AtomicInteger remainingFrames = new AtomicInteger();
@@ -40,7 +41,7 @@ final class FloodPassage implements Passage {
         while (true) {
             if (waitForRead && remainingFrames.get() > 0) {
                 remainingFrames.decrementAndGet();
-                inbound = Inbound.bytes(frames.get().apply(deliveredFrames.getAndIncrement()));
+                inbound = Inbound.bytes(Objects.requireNonNull(frames.get()).apply(deliveredFrames.getAndIncrement()));
                 break;
             }
             inbound = inner.await(timeoutMs, waitForRead, waitForWrite);

@@ -73,9 +73,12 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
             return;
         }
         model.removeTicket(request.ticket);
-        assertThat(actual.streamId).as(context).isEqualTo(streamId);
-        assertThat(actual.certainty).as(context).isEqualTo(response ? Certainty.RESPONSE : Certainty.UNKNOWN);
-        assertThat(actual.resetToSend).isFalse();
+        assertThat(actual).as(context).isNotNull();
+        if (actual != null) {
+            assertThat(actual.streamId).as(context).isEqualTo(streamId);
+            assertThat(actual.certainty).as(context).isEqualTo(response ? Certainty.RESPONSE : Certainty.UNKNOWN);
+            assertThat(actual.resetToSend).isFalse();
+        }
     }
 
     static void advance(final OwnRequestLedger ledger, final Model model, final int elapsedMs, final String context) {

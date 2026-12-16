@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.core.internal;
 
+import java.util.Objects;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
@@ -31,9 +32,9 @@ class OwnRequestLedgerTest extends OwnRequestLedgerPart6 {
         accept(1, 0);
         accept(3, 1);
         accept(5, 2);
-        final Outbox.QueueNode first = outbox.first();
+        final Outbox.QueueNode first = Objects.requireNonNull(outbox.first());
         softly.assertThat(first).isNotNull();
-        final Outbox.QueueNode middle = first.next;
+        final Outbox.QueueNode middle = Objects.requireNonNull(first.next);
         softly.assertThat(middle).isNotNull();
         ledger.onWriteStarted(middle);
         ledger.onWriteStarted(middle);

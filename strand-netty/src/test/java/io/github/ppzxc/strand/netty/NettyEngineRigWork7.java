@@ -19,6 +19,6 @@ class NettyEngineRigWork7 extends NettyEngineRigWork6 {
     }
 
     void peerClose(final int code) throws InterruptedException, ExecutionException, TimeoutException {
-        inject(peer.runDetached(endpoint -> endpoint.close(code)));
+        inject(requirePeer().runDetached(endpoint -> endpoint.close(code)));
     }
 }

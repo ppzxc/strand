@@ -3,15 +3,13 @@ package io.github.ppzxc.strand.netty;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.jspecify.annotations.Nullable;
 
+@SuppressWarnings("NullAway.Init")
 class NettyStrandIncomingEndWork {
     static final int FIRST_COUNT = 1;
 
-    @Nullable
     AppFixture fixture;
 
-    @Nullable
     PeerLink peer;
 
     final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();

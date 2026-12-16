@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -84,7 +85,7 @@ abstract class EndpointEndedConnectionPart1 extends EndpointEndedConnectionPart0
     static Endpoint serverEndedInsideAuthCallback(final AuthAction onCallback) {
         final AtomicReference<Endpoint> self = new AtomicReference<>();
         final Endpoint server = Drive.server(EndpointConfig.defaults(), (mechanism, credentials) -> {
-            self.get().disconnect();
+            Objects.requireNonNull(self.get()).disconnect();
             return onCallback.decide();
         });
         self.set(server);

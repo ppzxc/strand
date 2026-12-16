@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.core.internal;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
@@ -92,7 +93,7 @@ abstract class EndpointEndedConnectionPart3 extends EndpointEndedConnectionPart2
         for (final int code : new int[] {ErrorCode.NO_ERROR, ErrorCode.PROTOCOL_ERROR}) {
             final AtomicReference<Endpoint> self = endpointRef();
             final Endpoint server = Drive.server(EndpointConfig.defaults(), (mechanism, credentials) -> {
-                self.get().close(code);
+                Objects.requireNonNull(self.get()).close(code);
                 return AuthDecision.PASS;
             });
             self.set(server);

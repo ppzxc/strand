@@ -5,9 +5,9 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
+@SuppressWarnings("NullAway.Init")
 class EngineClosedFinishFixture {
     static final long LIMIT_MS = 5000;
     static final long ACK_TIMEOUT_MS = 1000;
@@ -15,10 +15,10 @@ class EngineClosedFinishFixture {
     static final long UNRESPONSIVE_CODE = 6;
     static final long PLENTY = 1_000_000;
 
-    @Nullable
     EngineRig rig;
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() {
         if (rig != null) {
             rig.close();

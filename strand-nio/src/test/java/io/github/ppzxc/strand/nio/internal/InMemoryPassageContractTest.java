@@ -9,6 +9,7 @@ class InMemoryPassageContractTest {
     private static final long BLOCKED_AFTER = 4096;
 
     @Nested
+    @SuppressWarnings("NullAway.Init")
     class RealTime extends PassageContract {
         private InMemoryPassage peerPassage;
 
@@ -40,6 +41,7 @@ class InMemoryPassageContractTest {
     }
 
     @Nested
+    @SuppressWarnings("NullAway.Init")
     class ManualTime extends PassageContract {
         private InMemoryPassage peerPassage;
 

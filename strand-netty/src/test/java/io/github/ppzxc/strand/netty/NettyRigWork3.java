@@ -41,14 +41,14 @@ class NettyRigWork3 extends NettyRigWork2 {
     }
 
     List<Long> peerRequestStreams() {
-        final List<Long> streams = new ArrayList<>(peer.requestStreams());
+        final List<Long> streams = new ArrayList<>(requirePeer().requestStreams());
         streams.removeAll(sentinelStreams);
         return streams;
     }
 
     List<long[]> peerResets() {
         final List<long[]> resets = new ArrayList<>();
-        for (final long[] reset : peer.resets()) {
+        for (final long[] reset : requirePeer().resets()) {
             if (!sentinelStreams.contains(reset[0])) {
                 resets.add(reset);
             }
@@ -58,7 +58,7 @@ class NettyRigWork3 extends NettyRigWork2 {
 
     List<Event.Kind> peerEventKinds() {
         final List<Event.Kind> kinds = new ArrayList<>();
-        for (final Event event : peer.events()) {
+        for (final Event event : requirePeer().events()) {
             if (!sentinelStreams.contains(event.streamId())) {
                 kinds.add(event.kind());
             }
@@ -67,10 +67,10 @@ class NettyRigWork3 extends NettyRigWork2 {
     }
 
     void peerRespond(final long streamId, final int status, final byte[] body) {
-        peer.run(endpoint -> endpoint.respond(streamId, status, body));
+        requirePeer().run(endpoint -> endpoint.respond(streamId, status, body));
     }
 
     void peerHangsUp() {
-        peer.disconnect();
+        requirePeer().disconnect();
     }
 }

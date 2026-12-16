@@ -1,7 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import org.jspecify.annotations.Nullable;
-
+@SuppressWarnings("NullAway.Init")
 class NettyEngineReadPauseWork {
     static final int PING_TYPE = 0x0002;
     static final int HEADER = 20;
@@ -15,6 +14,5 @@ class NettyEngineReadPauseWork {
     static final long PLENTY = 100_000_000;
     static final int SOCKET_SLACK = 1500;
 
-    @Nullable
     NettyEngineRig rig;
 }

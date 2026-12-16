@@ -23,14 +23,14 @@ class NettyEngineRigWork4 extends NettyEngineRigWork3 {
     }
 
     byte[] receivePeer(final byte[] bytes) {
-        return peer.runDetached(endpoint -> EndpointFeed.receive(endpoint, bytes));
+        return requirePeer().runDetached(endpoint -> EndpointFeed.receive(endpoint, bytes));
     }
 
     void requestPeer(final byte[] body) {
         if (peer == null) {
             throw new AssertionError("peer is not started");
         }
-        peer.run(endpoint -> endpoint.request(TYPE, body));
+        requirePeer().run(endpoint -> endpoint.request(TYPE, body));
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
@@ -52,7 +52,7 @@ class NettyEngineRigWork4 extends NettyEngineRigWork3 {
     }
 
     void peerHangsUp() {
-        peer.disconnect();
+        requirePeer().disconnect();
     }
 
     int flooded() {
@@ -64,12 +64,12 @@ class NettyEngineRigWork4 extends NettyEngineRigWork3 {
     }
 
     List<Long> peerRequestStreams() {
-        final List<Long> streams = new ArrayList<>(peer.requestStreams());
+        final List<Long> streams = new ArrayList<>(requirePeer().requestStreams());
         streams.removeAll(ignoredStreams);
         return streams;
     }
 
     void peerRespond(final long streamId, final int status, final byte[] body) {
-        peer.run(endpoint -> endpoint.respond(streamId, status, body));
+        requirePeer().run(endpoint -> endpoint.respond(streamId, status, body));
     }
 }

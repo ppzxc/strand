@@ -18,6 +18,7 @@ import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 
+@SuppressWarnings("NullAway.Init")
 class RealTransportOutcomeFixture {
     static final byte[] BIG = new byte[900 * 1024];
     static final byte[] SMALL = {1, 2, 3};
@@ -27,10 +28,10 @@ class RealTransportOutcomeFixture {
 
     static final long CANCEL_CODE = 4;
 
-    @Nullable
     RealRig rig;
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() {
         if (rig != null) {
             rig.close();

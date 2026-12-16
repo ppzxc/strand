@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.Arguments;
 
 class NettyStrandIncomingEndWork2 extends NettyStrandIncomingEndWork {
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void cleanUp() {
         if (peer != null) {
             peer.close();

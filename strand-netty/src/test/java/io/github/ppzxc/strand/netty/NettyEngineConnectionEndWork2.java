@@ -13,9 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 class NettyEngineConnectionEndWork2 extends NettyEngineConnectionEndWork {
     @AfterEach
     void tearDown() throws IOException {
-        if (rig != null) {
-            rig.close();
-        }
+        rig.close();
     }
 
     NettyEngineRig client() throws IOException, InterruptedException, ExecutionException, TimeoutException {

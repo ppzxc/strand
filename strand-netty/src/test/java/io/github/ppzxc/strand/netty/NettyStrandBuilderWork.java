@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.Resource;
 import java.util.concurrent.ExecutorService;
 
+@SuppressWarnings("NullAway.Init")
 class NettyStrandBuilderWork {
     static final String ACK_TIMEOUT_KEY = "ackTimeout";
     static final Resource[] PROGRESS = {

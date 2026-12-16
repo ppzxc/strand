@@ -14,9 +14,9 @@ import java.util.concurrent.TimeoutException;
 class NettyRigWork5 extends NettyRigWork4 implements AutoCloseable {
     void start() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         prepare();
-        connection.startClient(target);
-        listener.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
-        peer = new PeerLink(Endpoint.server(config), listener.accept());
+        requireConnection().startClient(target);
+        requireListener().setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
+        peer = new PeerLink(Endpoint.server(config), requireListener().accept());
         ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -33,14 +33,14 @@ class NettyRigWork5 extends NettyRigWork4 implements AutoCloseable {
     }
 
     CloseNotice closeNotice() throws InterruptedException, ExecutionException, TimeoutException {
-        return result(connection.closed());
+        return result(requireConnection().closed());
     }
 
     void settle() throws InterruptedException, ExecutionException, TimeoutException {
-        final int before = peer.requestStreams().size();
-        final RequestHandle sentinel = connection.request(Request.of(TYPE, new byte[0]));
-        awaitTrue(() -> peer.requestStreams().size() > before);
-        final long stream = peer.requestStreams().get(before);
+        final int before = requirePeer().requestStreams().size();
+        final RequestHandle sentinel = requireConnection().request(Request.of(TYPE, new byte[0]));
+        awaitTrue(() -> requirePeer().requestStreams().size() > before);
+        final long stream = requirePeer().requestStreams().get(before);
         sentinelStreams.add(stream);
         peerRespond(stream, Status.OK, new byte[0]);
         awaitTrue(() -> sentinel.result().isDone());
@@ -50,13 +50,13 @@ class NettyRigWork5 extends NettyRigWork4 implements AutoCloseable {
     public void close() throws IOException {
         openGate();
         if (connection != null) {
-            connection.abort();
+            requireConnection().abort();
         }
         if (peer != null) {
-            peer.close();
+            requirePeer().close();
         }
         if (listener != null) {
-            listener.close();
+            requireListener().close();
         }
         fixture.close();
     }

@@ -16,9 +16,7 @@ import org.junit.jupiter.api.AfterEach;
 class NettyRequestOutcomeWork2 extends NettyRequestOutcomeWork {
     @AfterEach
     void tearDown() throws IOException {
-        if (rig != null) {
-            rig.close();
-        }
+        rig.close();
     }
 
     RequestHandle send(final Duration deadline) {

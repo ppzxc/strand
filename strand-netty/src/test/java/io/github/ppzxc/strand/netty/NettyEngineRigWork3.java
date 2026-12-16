@@ -21,7 +21,7 @@ class NettyEngineRigWork3 extends NettyEngineRigWork2 {
 
     List<Event.Kind> peerEventKinds() {
         final List<Event.Kind> kinds = new ArrayList<>();
-        for (final Event event : peer.events()) {
+        for (final Event event : requirePeer().events()) {
             kinds.add(event.kind());
         }
         return kinds;

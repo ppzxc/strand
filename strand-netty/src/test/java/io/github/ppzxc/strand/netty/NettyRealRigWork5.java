@@ -12,6 +12,7 @@ import io.netty.channel.ChannelOption;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -39,7 +40,10 @@ class NettyRealRigWork5 extends NettyRealRigWork4 {
         }
         final ConnectionParams.TlsSettings security = tls
                 ? new ConnectionParams.TlsSettings(
-                        TlsTestSupport.client(), sizes, relayAddress.getHostString(), relay.port())
+                        TlsTestSupport.client(),
+                        Objects.requireNonNull(sizes),
+                        relayAddress.getHostString(),
+                        relay.port())
                 : null;
         final CompletableFuture<NettyStrandConnection> ready = new CompletableFuture<>();
         final ConnectionParams params = new ConnectionParams(

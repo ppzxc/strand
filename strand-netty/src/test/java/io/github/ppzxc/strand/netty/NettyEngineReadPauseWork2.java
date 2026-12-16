@@ -14,9 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 class NettyEngineReadPauseWork2 extends NettyEngineReadPauseWork {
     @AfterEach
     void tearDown() throws IOException {
-        if (rig != null) {
-            rig.close();
-        }
+        rig.close();
     }
 
     static UnaryOperator<EndpointConfig> config(final long streamLimit) {

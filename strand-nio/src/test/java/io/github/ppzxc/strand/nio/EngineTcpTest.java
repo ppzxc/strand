@@ -16,10 +16,10 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("NullAway.Init")
 class EngineTcpTest {
     private static final byte[] SMALL = new byte[10];
 
@@ -27,9 +27,10 @@ class EngineTcpTest {
             value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
             justification =
                     "Each test assigns this rig before helper use; SpotBugs does not model JUnit's per-test lifecycle.")
-    private @Nullable RealRig rig;
+    private RealRig rig;
 
     @AfterEach
+    @SuppressWarnings("RedundantNullCheck")
     void tearDown() {
         if (rig != null) {
             rig.close();

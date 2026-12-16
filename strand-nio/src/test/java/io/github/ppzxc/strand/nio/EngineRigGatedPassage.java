@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.nio.internal.Inbound;
 import io.github.ppzxc.strand.nio.internal.Passage;
 import java.io.IOException;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -23,7 +24,7 @@ final class EngineRigGatedPassage implements Passage {
             throws IOException {
         final CountDownLatch current = gate.get();
         if (current != null) {
-            entered.get().countDown();
+            Objects.requireNonNull(entered.get()).countDown();
             try {
                 current.await();
             } catch (InterruptedException e) {

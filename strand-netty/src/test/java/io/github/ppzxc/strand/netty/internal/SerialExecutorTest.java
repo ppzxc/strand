@@ -8,6 +8,7 @@ import io.github.ppzxc.strand.netty.FailingCallbacks;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
@@ -91,7 +92,7 @@ class SerialExecutorTest {
         try (ExecutorHarness pool = ExecutorHarness.singleThreaded()) {
             final AtomicReference<Executor> backing =
                     new AtomicReference<>(task -> FailingCallbacks.failWith(new RejectedExecutionException("busy")));
-            final Executor flaky = task -> backing.get().execute(task);
+            final Executor flaky = task -> Objects.requireNonNull(backing.get()).execute(task);
             final SerialExecutor serial = new SerialExecutor(flaky);
             softly.assertThatThrownBy(() -> serial.execute(() -> {})).isInstanceOf(RejectedExecutionException.class);
             backing.set(pool);

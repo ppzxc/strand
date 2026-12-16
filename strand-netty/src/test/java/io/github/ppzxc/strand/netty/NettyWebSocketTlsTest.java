@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -95,7 +96,7 @@ class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
                 .cause()
                 .isInstanceOf(PreparationFailedException.class);
         NettyWebSocketTest.awaitNotNull(serverFailure);
-        softly.assertThat(serverFailure.get().stage()).isEqualTo(PreparationStage.SECURITY);
+        softly.assertThat(Objects.requireNonNull(serverFailure.get()).stage()).isEqualTo(PreparationStage.SECURITY);
         softly.assertAll();
     }
 
@@ -120,7 +121,7 @@ class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
                         cause -> ((PreparationFailedException) cause).failure().stage())
                 .isEqualTo(PreparationStage.SECURITY);
         NettyWebSocketTest.awaitNotNull(serverFailure);
-        softly.assertThat(serverFailure.get().stage()).isEqualTo(PreparationStage.UPGRADE);
+        softly.assertThat(Objects.requireNonNull(serverFailure.get()).stage()).isEqualTo(PreparationStage.UPGRADE);
         softly.assertAll();
     }
 

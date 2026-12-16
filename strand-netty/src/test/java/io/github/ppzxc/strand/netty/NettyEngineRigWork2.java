@@ -115,10 +115,12 @@ class NettyEngineRigWork2 extends NettyEngineRigWork {
 
     void start() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         if (role == ConnectionParams.Role.CLIENT) {
-            connection.startClient(
-                    new InetSocketAddress(InetAddress.getLoopbackAddress(), clientListener.getLocalPort()));
-            clientListener.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
-            peerSocket = clientListener.accept();
+            connection.startClient(new InetSocketAddress(
+                    InetAddress.getLoopbackAddress(),
+                    Objects.requireNonNull(clientListener).getLocalPort()));
+            Objects.requireNonNull(clientListener)
+                    .setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
+            peerSocket = Objects.requireNonNull(clientListener).accept();
             peerSocket.setSendBufferSize(SMALL_BUFFER);
             peer = new PeerLink(Endpoint.server(peerConfig), peerSocket);
             ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
@@ -126,8 +128,9 @@ class NettyEngineRigWork2 extends NettyEngineRigWork {
             connection.startServer();
             peerSocket = serverSideSocket;
             peer = new PeerLink(Endpoint.client(peerConfig), serverSideSocket);
-            peer.run(endpoint -> {});
-            NettyRig.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
+            requirePeer().run(endpoint -> {});
+            NettyRig.awaitTrue(
+                    () -> requirePeer().events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
         }
     }
 
@@ -170,6 +173,6 @@ class NettyEngineRigWork2 extends NettyEngineRigWork {
     }
 
     void awaitPeerEnded() throws InterruptedException {
-        NettyRig.awaitTrue(peer::ended);
+        NettyRig.awaitTrue(() -> requirePeer().ended());
     }
 }
