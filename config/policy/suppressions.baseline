@@ -188,6 +188,7 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|P
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|PMD.UseTryWithResources|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|TryWithResourcesVariable|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork.java|NullAway.Init|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork3.java|RedundantNullCheck|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork5.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealTransportOutcomeWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRequestOutcomeWork.java|NullAway.Init|1
