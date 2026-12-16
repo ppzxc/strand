@@ -115,7 +115,7 @@ public final class ResultCompletion<T> implements Result<T> {
                 try {
                     listener.accept(result);
                 } catch (Throwable ignored) {
-                    IgnoredFailure.ignore();
+                    IgnoredFailure.acknowledge();
                 }
             }
         }
@@ -222,7 +222,7 @@ public final class ResultCompletion<T> implements Result<T> {
             try {
                 listener.accept(result);
             } catch (Throwable ignored) {
-                IgnoredFailure.ignore();
+                IgnoredFailure.acknowledge();
             } finally {
                 release.run();
             }

@@ -149,7 +149,7 @@ public final class NioStrandServer {
         try {
             server.close();
         } catch (IOException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
     }
 
@@ -249,7 +249,7 @@ public final class NioStrandServer {
             try {
                 common.execute(() -> deliver(failure));
             } catch (RuntimeException ignored) {
-                IgnoredFailure.ignore();
+                IgnoredFailure.acknowledge();
             }
         }
 
@@ -260,7 +260,7 @@ public final class NioStrandServer {
                 try {
                     listener.accept(failure);
                 } catch (RuntimeException ignored) {
-                    IgnoredFailure.ignore();
+                    IgnoredFailure.acknowledge();
                 }
             }
         }

@@ -88,7 +88,7 @@ class EnginePart5 extends EnginePart4 {
                     remaining / NANOS_PER_MILLI + 1,
                     TimeUnit.MILLISECONDS);
         } catch (RuntimeException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
     }
 

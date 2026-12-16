@@ -116,7 +116,7 @@ public final class TlsPipe extends TlsHandshake {
             engine.closeOutbound();
             pump();
         } catch (IOException | RuntimeException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
     }
 

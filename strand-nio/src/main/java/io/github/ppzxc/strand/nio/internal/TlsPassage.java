@@ -79,7 +79,7 @@ public final class TlsPassage extends TlsPump implements Passage {
             engine.closeOutbound();
             pump();
         } catch (IOException | RuntimeException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
         transport.shutdownOutput();
     }

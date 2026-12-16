@@ -39,7 +39,7 @@ class EnginePart2 extends EngineHold {
             try {
                 failure.cause().addSuppressed(e);
             } catch (IllegalArgumentException ignored) {
-                IgnoredFailure.ignore();
+                IgnoredFailure.acknowledge();
             }
             connectionParams.notifyRejected(failure);
         }

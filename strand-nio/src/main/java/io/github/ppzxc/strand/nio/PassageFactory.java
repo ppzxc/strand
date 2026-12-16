@@ -63,7 +63,7 @@ final class PassageFactory {
         try {
             channel.close();
         } catch (IOException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
     }
 }

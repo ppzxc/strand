@@ -103,7 +103,7 @@ class EnginePart4 extends EngineRequest {
                         });
                 return;
             } catch (RejectedExecutionException ignored) {
-                IgnoredFailure.ignore();
+                IgnoredFailure.acknowledge();
             }
         }
         finishClosed();

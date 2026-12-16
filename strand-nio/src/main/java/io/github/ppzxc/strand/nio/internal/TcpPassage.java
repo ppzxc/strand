@@ -127,7 +127,7 @@ public final class TcpPassage implements Passage {
         try {
             selector.wakeup();
         } catch (ClosedSelectorException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
     }
 
@@ -136,7 +136,7 @@ public final class TcpPassage implements Passage {
         try {
             channel.shutdownOutput();
         } catch (IOException | NotYetConnectedException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
     }
 
@@ -153,7 +153,7 @@ public final class TcpPassage implements Passage {
         try {
             closeable.close();
         } catch (IOException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
     }
 }

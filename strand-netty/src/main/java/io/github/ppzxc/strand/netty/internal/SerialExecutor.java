@@ -72,7 +72,7 @@ public final class SerialExecutor implements Executor {
             try {
                 task.run();
             } catch (Throwable ignored) {
-                IgnoredFailure.ignore();
+                IgnoredFailure.acknowledge();
             }
         }
     }

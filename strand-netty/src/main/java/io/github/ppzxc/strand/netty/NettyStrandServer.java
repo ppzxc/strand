@@ -279,7 +279,7 @@ public final class NettyStrandServer {
             try {
                 common.execute(() -> deliver(failure));
             } catch (RuntimeException ignored) {
-                IgnoredFailure.ignore();
+                IgnoredFailure.acknowledge();
             }
         }
 
@@ -292,7 +292,7 @@ public final class NettyStrandServer {
             try {
                 listener.accept(failure);
             } catch (RuntimeException ignored) {
-                IgnoredFailure.ignore();
+                IgnoredFailure.acknowledge();
             }
         }
     }

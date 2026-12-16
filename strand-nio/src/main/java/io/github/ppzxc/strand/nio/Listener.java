@@ -65,7 +65,7 @@ public final class Listener {
         try {
             server.close();
         } catch (IOException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
     }
 

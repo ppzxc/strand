@@ -96,7 +96,7 @@ public final class Listener {
                         });
                 return;
             } catch (RejectedExecutionException ignored) {
-                IgnoredFailure.ignore();
+                IgnoredFailure.acknowledge();
             }
         }
         settle();

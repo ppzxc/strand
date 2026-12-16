@@ -156,7 +156,7 @@ class EngineIngress extends EnginePrep {
                 LOGGER.log(Level.WARNING, "받은 요청 핸들러가 예외를 던졌다(type=" + request.type() + ")", sanitizedFailure(failure));
             }
         } catch (RuntimeException ignored) {
-            IgnoredFailure.ignore();
+            IgnoredFailure.acknowledge();
         }
     }
 

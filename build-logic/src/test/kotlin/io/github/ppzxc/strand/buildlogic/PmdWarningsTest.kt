@@ -302,6 +302,20 @@ class PmdWarningsTest {
   }
 
   @Test
+  fun `PMD accepts catch bodies that acknowledge ignored failures`() {
+    val fixture = fixture()
+    fixture.source(
+      "p/Sample.java",
+      "package p; class Sample { void run() { try { throw new IllegalStateException(); } catch (IllegalStateException ignored) { acknowledge(); } } static void acknowledge() {} }\n",
+    )
+
+    fixture.report("pmdMain")
+
+    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    assertThat(report).doesNotContain("rule=\"EmptyCatchBlock\"")
+  }
+
+  @Test
   fun `PMD does not require block-leading locals without initialization`() {
     val fixture = fixture()
     fixture.source("Sample.java", "class Sample { int value() { int result = 42; return result; } }\n")
