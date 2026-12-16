@@ -33,9 +33,7 @@ class OwnRequestLedgerTest extends OwnRequestLedgerPart6 {
         accept(3, 1);
         accept(5, 2);
         final Outbox.QueueNode first = Objects.requireNonNull(outbox.first());
-        softly.assertThat(first).isNotNull();
         final Outbox.QueueNode middle = Objects.requireNonNull(first.next);
-        softly.assertThat(middle).isNotNull();
         ledger.onWriteStarted(middle);
         ledger.onWriteStarted(middle);
 

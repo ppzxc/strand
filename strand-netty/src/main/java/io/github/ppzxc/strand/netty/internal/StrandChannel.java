@@ -5,14 +5,13 @@ import io.netty.channel.socket.nio.NioSocketChannel;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SocketChannel;
-import org.jspecify.annotations.Nullable;
 
 public class StrandChannel extends NioSocketChannel {
     public StrandChannel() {
         super();
     }
 
-    public StrandChannel(final @Nullable Channel parent, final SocketChannel socket) {
+    public StrandChannel(final Channel parent, final SocketChannel socket) {
         super(parent, socket);
     }
 

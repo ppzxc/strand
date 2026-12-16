@@ -122,6 +122,38 @@ class JavaStyleCheckTest {
   }
 
   @Test
+  fun `verifyNullMarkedPackages does not require package-info in source sets without NullAway`() {
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot(
+      "strand-test-integration/src/test/java/q/SampleTest.java",
+      "package q;\nclass SampleTest {}\n",
+    )
+
+    val result = fixture.run("verifyNullMarkedPackages")
+
+    assertThat(result.task(":verifyNullMarkedPackages")!!.outcome).isEqualTo(TaskOutcome.SUCCESS)
+  }
+
+  @Test
+  fun `verifyNullMarkedPackages rejects NullMarked in source sets without NullAway`() {
+    val fixture = javaCommentsFixture()
+    fixture.writeAtRepoRoot(
+      "strand-test-integration/src/test/java/q/package-info.java",
+      "@org.jspecify.annotations.NullMarked\npackage q;\n",
+    )
+    fixture.writeAtRepoRoot(
+      "strand-test-integration/src/test/java/q/SampleTest.java",
+      "package q;\nclass SampleTest {}\n",
+    )
+
+    val result = fixture.fail("verifyNullMarkedPackages")
+
+    assertThat(result.output)
+      .contains("strand-test-integration/src/test/java/q/package-info.java")
+      .contains("not checked by NullAway")
+  }
+
+  @Test
   fun `verifyNullMarkedPackages rejects duplicate test package-info when main provides it`() {
     val fixture = javaCommentsFixture()
     fixture.writeAtRepoRoot(

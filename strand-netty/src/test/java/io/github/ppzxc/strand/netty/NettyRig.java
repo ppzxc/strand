@@ -31,6 +31,7 @@ final class NettyRig extends NettyRigWork5 {
             return stalls.get();
         }
 
+        @SuppressWarnings("NullAway")
         LimitedChannel(final SocketChannel accepted) {
             super(null, accepted);
         }

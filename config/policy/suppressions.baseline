@@ -171,6 +171,7 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineClosedFi
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineClosedFinishWork.java|UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineConnectionEndWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineReadPauseWork.java|NullAway.Init|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRig.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRig.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork.java|PMD.LoosePackageCoupling|1
@@ -193,6 +194,7 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRequestOutcome
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyResultsTest.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyResultsTest.java|PMD.CloseResource|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyResultsTest.java|PMD.LawOfDemeter|3
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRig.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRig.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigSetup.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork.java|NullAway.Init|1

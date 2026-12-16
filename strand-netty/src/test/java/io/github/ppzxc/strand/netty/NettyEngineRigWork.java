@@ -49,4 +49,8 @@ class NettyEngineRigWork {
     PeerLink requirePeer() {
         return Objects.requireNonNull(peer, "peer");
     }
+
+    ServerSocket requireClientListener() {
+        return Objects.requireNonNull(clientListener, "clientListener");
+    }
 }

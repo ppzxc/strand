@@ -116,11 +116,9 @@ class NettyEngineRigWork2 extends NettyEngineRigWork {
     void start() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         if (role == ConnectionParams.Role.CLIENT) {
             connection.startClient(new InetSocketAddress(
-                    InetAddress.getLoopbackAddress(),
-                    Objects.requireNonNull(clientListener).getLocalPort()));
-            Objects.requireNonNull(clientListener)
-                    .setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
-            peerSocket = Objects.requireNonNull(clientListener).accept();
+                    InetAddress.getLoopbackAddress(), requireClientListener().getLocalPort()));
+            requireClientListener().setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
+            peerSocket = requireClientListener().accept();
             peerSocket.setSendBufferSize(SMALL_BUFFER);
             peer = new PeerLink(Endpoint.server(peerConfig), peerSocket);
             ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
