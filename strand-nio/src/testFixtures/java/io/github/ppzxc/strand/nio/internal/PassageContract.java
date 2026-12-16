@@ -148,7 +148,6 @@ public abstract class PassageContract extends PassageContractReads {
         }
     }
 
-    @SuppressWarnings("try")
     @Test
     void closingEndsAnAwaitForWritabilityWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -158,7 +157,7 @@ public abstract class PassageContract extends PassageContractReads {
             final CompletableFuture<Inbound> waiting = awaitOnAnotherThread(passage, -1, false, true);
             final boolean wasWaiting = !waiting.isDone();
 
-            passage.close();
+            ExplicitClose.close(passage);
 
             final Throwable failure = catchThrowable(() -> within(waiting));
             final boolean closedWithIoError =

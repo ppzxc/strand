@@ -68,13 +68,12 @@ class TcpPassageWriteBytesTest {
         }
     }
 
-    @SuppressWarnings({"try"})
     @Test
     void failsOnAClosedPassage() throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
         try (TcpLoopback pair = TcpLoopback.open()) {
             try (TcpPassage passage = TcpPassage.of(pair.client)) {
-                passage.close();
+                ExplicitClose.close(passage);
                 pair.peer().close();
 
                 assertThatThrownBy(() -> passage.writeBytes(new byte[1], 0, 1)).isInstanceOf(IOException.class);

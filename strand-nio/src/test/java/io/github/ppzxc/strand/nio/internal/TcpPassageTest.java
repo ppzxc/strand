@@ -93,7 +93,6 @@ class TcpPassageTest extends TcpPassageTestFixture {
         }
     }
 
-    @SuppressWarnings("try")
     @Test
     void closingWhileAWriteIsBlockedEndsTheWriteWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -109,7 +108,7 @@ class TcpPassageTest extends TcpPassageTestFixture {
                 });
                 expectBlocked(softly, writing);
 
-                writer.close();
+                ExplicitClose.close(writer);
 
                 softly.assertThatThrownBy(() -> within(writing)).hasCauseInstanceOf(IOException.class);
                 link.peer().close();
@@ -225,7 +224,6 @@ class TcpPassageTest extends TcpPassageTestFixture {
         }
     }
 
-    @SuppressWarnings("try")
     @Test
     void closingWhileAwaitingEndsTheAwaitWithAnIoError()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -236,7 +234,7 @@ class TcpPassageTest extends TcpPassageTestFixture {
                 final Thread thread = startAwait(passage, awaiting);
 
                 StackWatch.awaitFrame(thread, StackWatch::inSelector);
-                passage.close();
+                ExplicitClose.close(passage);
 
                 assertThatThrownBy(() -> within(awaiting)).hasCauseInstanceOf(IOException.class);
                 link.peer().close();
