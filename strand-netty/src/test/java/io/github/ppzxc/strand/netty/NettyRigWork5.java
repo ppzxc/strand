@@ -6,12 +6,13 @@ import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.netty.buffer.Unpooled;
+import java.io.Closeable;
 import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-class NettyRigWork5 extends NettyRigWork4 implements AutoCloseable {
+class NettyRigWork5 extends NettyRigWork4 implements Closeable {
     void start() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         prepare();
         requireConnection().startClient(target);

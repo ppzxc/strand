@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
+import io.github.ppzxc.strand.core.OwnedResource;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
@@ -94,31 +95,17 @@ class NettyRigWork2 extends NettyRigWork {
     }
 
     static NettyRig idle() throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final NettyRig rig = new NettyRig();
-        boolean prepared = false;
-        try {
-            rig.prepare();
-            prepared = true;
-        } finally {
-            if (!prepared) {
-                ReleaseRig.release(rig);
-            }
+        try (OwnedResource<NettyRig> owner = OwnedResource.own(new NettyRig())) {
+            owner.resource().prepare();
+            return owner.transfer();
         }
-        return rig;
     }
 
     static NettyRig client() throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final NettyRig rig = new NettyRig();
-        boolean started = false;
-        try {
-            rig.start();
-            started = true;
-        } finally {
-            if (!started) {
-                ReleaseRig.release(rig);
-            }
+        try (OwnedResource<NettyRig> owner = OwnedResource.own(new NettyRig())) {
+            owner.resource().start();
+            return owner.transfer();
         }
-        return rig;
     }
 
     void advance(final Duration duration) {
@@ -149,12 +136,6 @@ class NettyRigWork2 extends NettyRigWork {
         gateHeld = false;
         if (held && release != null) {
             release.countDown();
-        }
-    }
-
-    private static final class ReleaseRig {
-        static void release(final NettyRig rig) throws IOException {
-            rig.close();
         }
     }
 }

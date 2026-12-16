@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.test.integration.app;
 
+import io.github.ppzxc.strand.core.OwnedResource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -74,9 +75,10 @@ final class PausableRelay implements AutoCloseable {
         final Thread thread = new Thread(
                 () -> {
                     final byte[] buffer = new byte[2048];
-                    try {
-                        final InputStream input = from.getInputStream();
-                        final OutputStream out = destinationSocket.getOutputStream();
+                    try (OwnedResource<Socket> source = OwnedResource.own(from);
+                            OwnedResource<Socket> target = OwnedResource.own(destinationSocket)) {
+                        final InputStream input = source.resource().getInputStream();
+                        final OutputStream out = target.resource().getOutputStream();
                         while (true) {
                             while (direction == Direction.CLIENT_TO_SERVER && paused.get()) {
                                 Thread.sleep(5);
@@ -92,18 +94,11 @@ final class PausableRelay implements AutoCloseable {
                         Thread.currentThread().interrupt();
                     } catch (IOException ended) {
                         LOGGER.log(Level.FINE, "relay pump stopped", ended);
-                    } finally {
-                        releaseSockets(destinationSocket, from);
                     }
                 },
                 direction.threadName);
         thread.setDaemon(true);
         thread.start();
-    }
-
-    private static void releaseSockets(final Socket first, final Socket second) {
-        closeQuietly(first);
-        closeQuietly(second);
     }
 
     private static void closeQuietly(final Socket socket) {

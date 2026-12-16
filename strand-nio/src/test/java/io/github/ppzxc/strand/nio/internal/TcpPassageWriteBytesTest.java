@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.nio.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.ppzxc.strand.core.OwnedResource;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.concurrent.ExecutionException;
@@ -71,13 +72,14 @@ class TcpPassageWriteBytesTest {
     @Test
     void failsOnAClosedPassage() throws IOException, InterruptedException, ExecutionException, TimeoutException {
 
-        try (TcpLoopback pair = TcpLoopback.open()) {
-            try (TcpPassage passage = TcpPassage.of(pair.client)) {
-                ExplicitClose.close(passage);
-                pair.peer().close();
+        try (TcpLoopback pair = TcpLoopback.open();
+                OwnedResource<TcpPassage> ownedPassage =
+                        OwnedResource.own(TcpPassage.of(pair.client), TcpPassage::close)) {
+            final TcpPassage passage = ownedPassage.resource();
+            passage.close();
+            pair.peer().close();
 
-                assertThatThrownBy(() -> passage.writeBytes(new byte[1], 0, 1)).isInstanceOf(IOException.class);
-            }
+            assertThatThrownBy(() -> passage.writeBytes(new byte[1], 0, 1)).isInstanceOf(IOException.class);
         }
     }
 }
