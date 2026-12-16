@@ -79,8 +79,7 @@ class MainWarningFailureTest {
   @Test
   fun `PMD final 스타일을 따르는 Java 8 소스는 compileJava와 pmdMain을 함께 통과한다`() {
     val f = fixture()
-    val pmd = File("../config/pmd/pmd.gradle").absoluteFile.invariantSeparatorsPath
-    f.buildScript("0.0.1", "apply(from = \"$pmd\")")
+    f.buildScript("0.0.1", f.pmdApplyScript())
     f.source("p/package-info.java", NULL_MARKED)
     f.source(
       "p/PolicyStyle.java",

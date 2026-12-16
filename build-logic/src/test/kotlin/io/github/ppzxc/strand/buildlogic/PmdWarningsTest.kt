@@ -358,8 +358,7 @@ class PmdWarningsTest {
       usesCompatExtension = false,
       gitRepository = false,
     )
-    val pmd = File("../config/pmd/pmd.gradle").absoluteFile.invariantSeparatorsPath
-    fixture.buildScript("1", "apply(from = \"$pmd\")\n$extra")
+    fixture.buildScript("1", "${fixture.pmdApplyScript()}\n$extra")
     return fixture
   }
 }
