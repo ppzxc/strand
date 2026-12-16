@@ -70,15 +70,13 @@ final class PausableRelay implements AutoCloseable {
         }
     }
 
-    @SuppressWarnings("TryWithResourcesVariable")
     private void pump(final Direction direction, final Socket from, final Socket destinationSocket) {
         final Thread thread = new Thread(
                 () -> {
                     final byte[] buffer = new byte[2048];
-                    try (Socket source = from;
-                            Socket target = destinationSocket) {
-                        final InputStream input = source.getInputStream();
-                        final OutputStream out = target.getOutputStream();
+                    try {
+                        final InputStream input = from.getInputStream();
+                        final OutputStream out = destinationSocket.getOutputStream();
                         while (true) {
                             while (direction == Direction.CLIENT_TO_SERVER && paused.get()) {
                                 Thread.sleep(5);
@@ -94,11 +92,18 @@ final class PausableRelay implements AutoCloseable {
                         Thread.currentThread().interrupt();
                     } catch (IOException ended) {
                         LOGGER.log(Level.FINE, "relay pump stopped", ended);
+                    } finally {
+                        releaseSockets(destinationSocket, from);
                     }
                 },
                 direction.threadName);
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private static void releaseSockets(final Socket first, final Socket second) {
+        closeQuietly(first);
+        closeQuietly(second);
     }
 
     private static void closeQuietly(final Socket socket) {
