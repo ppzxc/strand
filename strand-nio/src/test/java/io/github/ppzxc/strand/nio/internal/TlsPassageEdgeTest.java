@@ -119,7 +119,6 @@ class TlsPassageEdgeTest {
         }
     }
 
-    @SuppressWarnings({"try"})
     @Test
     void wakeupShutdownOutputAndCloseReachTheTransport()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -128,7 +127,7 @@ class TlsPassageEdgeTest {
                 TlsPassage passage = client(transport)) {
             passage.wakeup();
             passage.shutdownOutput();
-            passage.close();
+            ExplicitClose.close(passage);
 
             softly.assertThat(transport.woken).isTrue();
             softly.assertThat(transport.outputShutdown).isTrue();

@@ -141,15 +141,18 @@ final class TcpFixture implements AutoCloseable {
         onLoop(() -> null);
     }
 
+    private void closePeerAndListener() throws IOException {
+        peer.close();
+        listener.close();
+    }
+
     @Override
-    @SuppressWarnings("PMD.UseTryWithResources")
     public void close() throws IOException {
         try {
             channel.close().syncUninterruptibly();
         } finally {
             try {
-                peer.close();
-                listener.close();
+                closePeerAndListener();
             } finally {
                 group.shutdownGracefully(0, 1, TimeUnit.SECONDS).syncUninterruptibly();
             }
