@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.nio;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.net.SocketAddress;
 import java.util.Objects;
 
@@ -22,7 +23,9 @@ public final class PreparationFailure {
         return stageValue;
     }
 
-    @SuppressWarnings("EI_EXPOSE_REP")
+    @SuppressFBWarnings(
+            value = "EI_EXPOSE_REP",
+            justification = "The public API preserves the original throwable instance and subtype for callers.")
     public Throwable cause() {
         return causeValue;
     }

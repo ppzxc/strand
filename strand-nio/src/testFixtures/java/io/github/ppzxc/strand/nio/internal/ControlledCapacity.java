@@ -100,7 +100,6 @@ class ControlledCapacity {
         }
     }
 
-    @SuppressWarnings("EI_EXPOSE_REP2")
     ControlledCapacity(final Passage delegate) {
         this.delegate = delegate;
     }

@@ -1,8 +1,14 @@
 package io.github.ppzxc.strand.nio;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+
 @FunctionalInterface
 public interface CredentialVerifier {
 
-    @SuppressWarnings({"THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION", "PMD.SignatureDeclareThrowsException"})
+    @SuppressFBWarnings(
+            value = "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION",
+            justification =
+                    "The callback contract permits checked provider failures, which the engine reports through the authentication failure path.")
+    @SuppressWarnings("PMD.SignatureDeclareThrowsException")
     AuthenticationResult verify(Credentials credentials) throws Exception;
 }
