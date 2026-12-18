@@ -119,11 +119,15 @@ class PmdWarningsTest {
   }
 
   @Test
-  fun `AtLeastOneConstructor stays active outside exact framework exceptions`() {
+  fun `AtLeastOneConstructor keeps exact exceptions and rejects removed rule classes`() {
     val fixture = fixture()
     fixture.source(
       "io/github/ppzxc/strand/quality/HandlerFailureFormatRule.java",
       "package io.github.ppzxc.strand.quality; class HandlerFailureFormatRule {}\n",
+    )
+    fixture.source(
+      "io/github/ppzxc/strand/core/internal/Outbox.java",
+      "package io.github.ppzxc.strand.core.internal; class Outbox {}\n",
     )
     fixture.source("sample/Sample.java", "package sample; class Sample {}\n")
 
@@ -131,8 +135,23 @@ class PmdWarningsTest {
 
     val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
     assertThat(report)
-      .contains("class=\"Sample\"")
-      .doesNotContain("class=\"HandlerFailureFormatRule\"")
+      .contains("class=\"HandlerFailureFormatRule\"", "class=\"Sample\"")
+      .doesNotContain("class=\"Outbox\"")
+  }
+
+  @Test
+  fun `LooseCoupling stays active outside the exact NullnessImportRule exception`() {
+    val fixture = fixture()
+    fixture.source(
+      "sample/Sample.java",
+      "package sample; import java.util.ArrayList; class Sample { private final ArrayList<String> values = new ArrayList<>(); }\n",
+    )
+
+    fixture.report("pmdMain")
+
+    val report = File(fixture.dir, "build/reports/pmd/main.xml").readText()
+    assertThat(report)
+      .contains("rule=\"LooseCoupling\"", "class=\"Sample\"")
   }
 
   @Test

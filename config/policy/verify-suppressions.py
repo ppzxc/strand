@@ -227,32 +227,11 @@ def scan_source(path, text, language):
     return counts
 
 
-def canonical_xml(element):
-    return (
-        element.tag,
-        tuple(sorted(element.attrib.items())),
-        (element.text or "").strip(),
-        tuple(canonical_xml(child) for child in list(element)),
-    )
-
-
 def scan_spotbugs(path, text):
     root = ET.fromstring(text)
-    counts = Counter()
-    for match in root.iter("Match"):
-        if match.get("classregex") is not None:
-            raise ValueError(f"{path}: wildcard SpotBugs class patterns are not allowed: classregex")
-        for clazz in match.iter("Class"):
-            class_name = clazz.get("name", "")
-            if class_name.startswith("~"):
-                raise ValueError(f"{path}: wildcard SpotBugs class patterns are not allowed: {class_name}")
-        for bug in match.iter("Bug"):
-            pattern = bug.get("pattern", "")
-            if pattern in (".*", "^.*$", ".+", "^.+$"):
-                raise ValueError(f"{path}: blanket SpotBugs patterns are not allowed: {pattern}")
-        digest = hashlib.sha256(repr(canonical_xml(match)).encode("utf-8")).hexdigest()[:16]
-        counts[("spotbugs", path, digest)] += 1
-    return counts
+    if any(True for _ in root.iter("Match")):
+        raise ValueError(f"{path}: SpotBugs suppressions must use @SuppressFBWarnings in source; exclude-filter.xml must stay empty")
+    return Counter()
 
 
 def pmd_property_value(path, element):
@@ -312,6 +291,7 @@ HEADER = """# Reviewed analyzer suppression baseline.
 # Regenerate: python3 config/policy/verify-suppressions.py --root . --baseline config/policy/suppressions.baseline --write
 # Scope: file/rule counts only; moving a suppression to another member in the same file is not detected.
 # Reasons, approvals, and expiry are intentionally not tracked here.
+# SpotBugs suppressions live on source members; exclude-filter.xml must stay empty.
 """
 
 
