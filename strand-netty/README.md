@@ -13,6 +13,10 @@ Netty는 앱이 제공한다. 이 모듈은 Netty를 컴파일에만 쓰고 런�
 
 TCP만 쓰면 `netty-codec-http`가 클래스패스에 없어도 동작한다. WebSocket을 고른 `listen`·`connect`·`connectAttempt` 호출은 코덱이 없으면 `IllegalStateException`으로 곧바로 실패한다. 지원하는 Netty 하한은 4.1.141.Final이고 `-PnettyVersion=<버전>`으로 반복 검증한다.
 
+## 정적 분석 annotation
+
+공개 API의 일부 SpotBugs 억제는 소스의 `@SuppressFBWarnings`로 관리한다. 이 모듈의 jar를 컴파일할 때 `spotbugs-annotations`가 컴파일 클래스패스에 없으면 `-Xlint:classfile` 또는 `-Xlint:all`에서 classfile 경고가 발생할 수 있다. 이 경고를 오류로 처리하는 빌드는 컴파일 전용 의존성으로 `com.github.spotbugs:spotbugs-annotations:4.10.5`를 추가하거나 `-Xlint:-classfile`을 사용한다. 런타임 의존성으로는 필요 없다.
+
 ## 전송 고르기
 
 `listen`·`connect`·`connectAttempt`에 전송 값 `Transport`를 넘긴다. 인자가 없는 호출은 `Transport.tcp()`와 같다. 나머지 API(핸들러, 인증, 자원 한도, 종료)는 전송과 무관하다.

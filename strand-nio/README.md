@@ -6,6 +6,10 @@
 
 TCP(과 TLS)만 지원한다. **WebSocket은 지원하지 않는다.** 빠뜨린 기능이 아니라 의도한 범위다. Java 8 기준에서는 JDK의 `java.net.http.WebSocket`을 쓸 수 없고, 지원하려면 RFC 6455(핸드셰이크·프레이밍·마스킹·Close)를 직접 구현해야 하기 때문이다. 근거와 대안은 [ADR 0007](../docs/adr/0007-WebSocket은-strand-netty만-지원한다.md)에 있다. WebSocket이 필요하면 `strand-netty`를 쓴다.
 
+## 정적 분석 annotation
+
+공개 API의 일부 SpotBugs 억제는 소스의 `@SuppressFBWarnings`로 관리한다. 이 모듈의 jar를 컴파일할 때 `spotbugs-annotations`가 컴파일 클래스패스에 없으면 `-Xlint:classfile` 또는 `-Xlint:all`에서 classfile 경고가 발생할 수 있다. 이 경고를 오류로 처리하는 빌드는 컴파일 전용 의존성으로 `com.github.spotbugs:spotbugs-annotations:4.10.5`를 추가하거나 `-Xlint:-classfile`을 사용한다. 런타임 의존성으로는 필요 없다.
+
 
 ## 실행과 순서
 

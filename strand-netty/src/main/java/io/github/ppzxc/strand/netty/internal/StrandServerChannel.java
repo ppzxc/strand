@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import java.io.IOException;
 import java.nio.channels.SocketChannel;
@@ -12,12 +13,11 @@ public final class StrandServerChannel extends NioServerSocketChannel {
     }
 
     @Override
-    @SuppressWarnings({
-        "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
-        "PMD.CloseResource",
-        "PMD.OnlyOneReturn",
-        "PMD.AvoidCatchingGenericException"
-    })
+    @SuppressFBWarnings(
+            value = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
+            justification =
+                    "After closing an accepted socket the channel rethrows the original runtime failure for Netty event-loop handling.")
+    @SuppressWarnings({"PMD.CloseResource", "PMD.OnlyOneReturn", "PMD.AvoidCatchingGenericException"})
     protected int doReadMessages(final List<Object> buf) throws IOException {
         final SocketChannel accepted = javaChannel().accept();
         if (accepted == null) {

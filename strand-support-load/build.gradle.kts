@@ -16,6 +16,8 @@ dependencies {
   implementation("io.netty:netty-codec-http:${nettyVersion.get()}")
   implementation(libs.hdrhistogram)
   implementation(libs.gson)
+  // 공개 API의 @SuppressFBWarnings를 읽을 때 javac classfile 경고가 나지 않게 컴파일 전용 annotation을 제공한다.
+  compileOnly("com.github.spotbugs:spotbugs-annotations:4.10.5")
 }
 
 application {
