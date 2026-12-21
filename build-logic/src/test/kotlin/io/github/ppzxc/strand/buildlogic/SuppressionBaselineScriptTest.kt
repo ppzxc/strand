@@ -34,6 +34,44 @@ class SuppressionBaselineScriptTest {
   }
 
   @Test
+  fun `rejects SpotBugs filter root bug children`() {
+    Files.createDirectories(File(root, "config/spotbugs").toPath())
+    File(root, "config/spotbugs/exclude-filter.xml").writeText(
+      """<?xml version="1.0" encoding="UTF-8"?>
+        |<FindBugsFilter>
+        |  <Bug pattern="EI_EXPOSE_REP"/>
+        |</FindBugsFilter>
+        |""".trimMargin(),
+    )
+    val baseline = File(root, "suppressions.baseline").apply { writeText("") }
+
+    val result = run(baseline)
+
+    assertThat(result.exitCode).isEqualTo(2)
+    assertThat(result.output).contains("exclude-filter.xml must stay empty")
+  }
+
+  @Test
+  fun `rejects namespaced SpotBugs filter matches`() {
+    Files.createDirectories(File(root, "config/spotbugs").toPath())
+    File(root, "config/spotbugs/exclude-filter.xml").writeText(
+      """<?xml version="1.0" encoding="UTF-8"?>
+        |<FindBugsFilter xmlns="urn:spotbugs">
+        |  <Match>
+        |    <Bug pattern="EI_EXPOSE_REP"/>
+        |  </Match>
+        |</FindBugsFilter>
+        |""".trimMargin(),
+    )
+    val baseline = File(root, "suppressions.baseline").apply { writeText("") }
+
+    val result = run(baseline)
+
+    assertThat(result.exitCode).isEqualTo(2)
+    assertThat(result.output).contains("exclude-filter.xml must stay empty")
+  }
+
+  @Test
   fun `accepts an empty SpotBugs filter`() {
     Files.createDirectories(File(root, "config/spotbugs").toPath())
     File(root, "config/spotbugs/exclude-filter.xml").writeText(

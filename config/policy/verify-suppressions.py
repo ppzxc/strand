@@ -229,7 +229,7 @@ def scan_source(path, text, language):
 
 def scan_spotbugs(path, text):
     root = ET.fromstring(text)
-    if any(True for _ in root.iter("Match")):
+    if list(root):
         raise ValueError(f"{path}: SpotBugs suppressions must use @SuppressFBWarnings in source; exclude-filter.xml must stay empty")
     return Counter()
 
