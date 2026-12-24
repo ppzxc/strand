@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.LivenessTimersFixture.await;
+import static io.github.ppzxc.strand.core.internal.LivenessTimersFixture.ping;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.core.internal.LivenessTimers.Expiry;
@@ -7,46 +9,22 @@ import io.github.ppzxc.strand.core.internal.LivenessTimers.Kind;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-abstract class LivenessTimersPart1 extends LivenessTimersPart0 {
+class LivenessTimersWaitStateTest {
 
-    @Test
-    void ackOfAnotherKindEndsNothing() {
-        timers.started(await(Kind.AUTH), 0);
-
-        timers.ackReceived(Kind.HELLO, null);
-        timers.ackReceived(Kind.PING, ping(1));
-
-        assertThat(timers.expiry(1001)).isEqualTo(Expiry.UNRESPONSIVE);
-    }
-
-    @Test
-    void ackArrivingBeforeTheFrameIsHandedOverEndsTheWait() {
-        final long waitId = await(Kind.HELLO);
-
-        timers.ackReceived(Kind.HELLO, null);
-        timers.started(waitId, 0);
-
-        assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
-    }
-
-    @Test
-    void startingAWaitTwiceKeepsTheFirstDeadline() {
-        final long waitId = await(Kind.HELLO);
-        timers.started(waitId, 0);
-        timers.started(waitId, 900);
-
-        assertThat(timers.expiry(1001)).isEqualTo(Expiry.UNRESPONSIVE);
-    }
+    static final long ACK_TIMEOUT = 1000;
+    static final long AUTH_TIMEOUT = 5000;
+    static final long IDLE_INTERVAL = 3000;
+    final LivenessTimers timers = new LivenessTimers(ACK_TIMEOUT, AUTH_TIMEOUT, IDLE_INTERVAL);
 
     @Test
     void hasPingIgnoresOtherKinds() {
         final SoftAssertions softly = new SoftAssertions();
-        await(Kind.HELLO);
-        await(Kind.AUTH);
+        await(timers, Kind.HELLO);
+        await(timers, Kind.AUTH);
 
         softly.assertThat(timers.hasPing()).isFalse();
 
-        await(Kind.PING);
+        await(timers, Kind.PING);
 
         softly.assertThat(timers.hasPing()).isTrue();
         softly.assertAll();
@@ -73,7 +51,7 @@ abstract class LivenessTimersPart1 extends LivenessTimersPart0 {
 
     @Test
     void startingAnUnknownWaitChangesNothing() {
-        final long waitId = await(Kind.HELLO);
+        final long waitId = await(timers, Kind.HELLO);
         timers.ackReceived(Kind.HELLO, null);
 
         timers.started(waitId, 0);
@@ -85,9 +63,9 @@ abstract class LivenessTimersPart1 extends LivenessTimersPart0 {
     @Test
     void clearDropsEveryWait() {
         final SoftAssertions softly = new SoftAssertions();
-        final long waitId = await(Kind.PING);
+        final long waitId = await(timers, Kind.PING);
         timers.started(waitId, 0);
-        timers.started(await(Kind.HELLO), 0);
+        timers.started(await(timers, Kind.HELLO), 0);
 
         timers.clear();
 
@@ -121,10 +99,16 @@ abstract class LivenessTimersPart1 extends LivenessTimersPart0 {
         softly.assertAll();
     }
 
-    @Override
-    boolean isLivenessTimersPart0() {
-        return true;
-    }
+    @Test
+    void noExpiryIsJudgedAfterTheConnectionEnded() {
+        final SoftAssertions softly = new SoftAssertions();
+        timers.authWaitStarted(0);
+        timers.started(await(timers, Kind.HELLO), 0);
 
-    abstract boolean isLivenessTimersPart1();
+        timers.clear();
+
+        softly.assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
+        softly.assertThat(timers.hasPing()).isFalse();
+        softly.assertAll();
+    }
 }

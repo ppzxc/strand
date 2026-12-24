@@ -1,5 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.LivenessTimersFixture.await;
+import static io.github.ppzxc.strand.core.internal.LivenessTimersFixture.ping;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.core.internal.LivenessTimers.Expiry;
@@ -9,28 +11,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-abstract class LivenessTimersPart0 {
-
-    static final long ACK_TIMEOUT = 1000;
-
-    static final long AUTH_TIMEOUT = 5000;
-    static final long IDLE_INTERVAL = 3000;
+class LivenessTimersAckWaitTest {
 
     final LivenessTimers timers = new LivenessTimers(ACK_TIMEOUT, AUTH_TIMEOUT, IDLE_INTERVAL);
-
-    static byte[] ping(final int tag) {
-        return new byte[] {0, 0, 0, 0, 0, 0, 0, (byte) tag};
-    }
-
-    long await(final Kind kind) {
-        return timers.await(kind, kind == Kind.PING ? ping(1) : null);
-    }
+    static final long ACK_TIMEOUT = 1000;
+    static final long AUTH_TIMEOUT = 5000;
+    static final long IDLE_INTERVAL = 3000;
 
     @ParameterizedTest
     @EnumSource(Kind.class)
     void waitExpiresOnlyAfterTheDeadline(final Kind kind) {
         final SoftAssertions softly = new SoftAssertions();
-        timers.started(await(kind), 100);
+        timers.started(await(timers, kind), 100);
 
         softly.assertThat(timers.expiry(100 + ACK_TIMEOUT - 1)).isEqualTo(Expiry.NONE);
         softly.assertThat(timers.expiry(100 + ACK_TIMEOUT)).isEqualTo(Expiry.NONE);
@@ -41,7 +33,7 @@ abstract class LivenessTimersPart0 {
     @ParameterizedTest
     @EnumSource(Kind.class)
     void waitNotYetHandedOverNeverExpires(final Kind kind) {
-        await(kind);
+        await(timers, kind);
 
         assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
     }
@@ -49,9 +41,9 @@ abstract class LivenessTimersPart0 {
     @Test
     void waitStartedLaterCountsFromItsOwnStart() {
         final SoftAssertions softly = new SoftAssertions();
-        timers.started(await(Kind.HELLO), 0);
+        timers.started(await(timers, Kind.HELLO), 0);
         timers.ackReceived(Kind.HELLO, null);
-        timers.started(await(Kind.AUTH), 500);
+        timers.started(await(timers, Kind.AUTH), 500);
 
         softly.assertThat(timers.expiry(500 + ACK_TIMEOUT)).isEqualTo(Expiry.NONE);
         softly.assertThat(timers.expiry(500 + ACK_TIMEOUT + 1)).isEqualTo(Expiry.UNRESPONSIVE);
@@ -92,8 +84,8 @@ abstract class LivenessTimersPart0 {
     @Test
     void helloAndPingWaitsAreIndependent() {
         final SoftAssertions softly = new SoftAssertions();
-        timers.started(await(Kind.HELLO), 0);
-        timers.started(await(Kind.PING), 0);
+        timers.started(await(timers, Kind.HELLO), 0);
+        timers.started(await(timers, Kind.PING), 0);
 
         timers.ackReceived(Kind.PING, ping(1));
 
@@ -106,5 +98,32 @@ abstract class LivenessTimersPart0 {
         softly.assertAll();
     }
 
-    abstract boolean isLivenessTimersPart0();
+    @Test
+    void ackOfAnotherKindEndsNothing() {
+        timers.started(await(timers, Kind.AUTH), 0);
+
+        timers.ackReceived(Kind.HELLO, null);
+        timers.ackReceived(Kind.PING, ping(1));
+
+        assertThat(timers.expiry(1001)).isEqualTo(Expiry.UNRESPONSIVE);
+    }
+
+    @Test
+    void ackArrivingBeforeTheFrameIsHandedOverEndsTheWait() {
+        final long waitId = await(timers, Kind.HELLO);
+
+        timers.ackReceived(Kind.HELLO, null);
+        timers.started(waitId, 0);
+
+        assertThat(timers.expiry(Long.MAX_VALUE)).isEqualTo(Expiry.NONE);
+    }
+
+    @Test
+    void startingAWaitTwiceKeepsTheFirstDeadline() {
+        final long waitId = await(timers, Kind.HELLO);
+        timers.started(waitId, 0);
+        timers.started(waitId, 900);
+
+        assertThat(timers.expiry(1001)).isEqualTo(Expiry.UNRESPONSIVE);
+    }
 }
