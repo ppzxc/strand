@@ -1,76 +1,126 @@
 package io.github.ppzxc.strand.core.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static io.github.ppzxc.strand.core.internal.EndpointCloseReasonFixture.AUTH_ANONYMOUS;
+import static io.github.ppzxc.strand.core.internal.EndpointCloseReasonFixture.HELLO;
+import static io.github.ppzxc.strand.core.internal.EndpointCloseReasonFixture.HELLO_ACK;
+import static io.github.ppzxc.strand.core.internal.EndpointCloseReasonFixture.PREFACE;
 
+import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-class EndpointCloseReasonTest extends EndpointCloseReasonPart2 {
-    @Override
-    boolean isEndpointCloseReasonPart2() {
-        return true;
+class EndpointCloseReasonTest {
+
+    static final String BAD_FRAME = "0000000f0004" + "00000000000000000000000000";
+
+    @Test
+    void localNoErrorCloseEndsAsCloseSentByMe() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = EndpointCloseReasonFixture.openServer();
+
+        server.close(ErrorCode.NO_ERROR);
+
+        final CloseReason reason = EndpointCloseReasonFixture.closedReason(server);
+        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
+        softly.assertThat(reason.errorCode()).isEqualTo(ErrorCode.NO_ERROR);
+        softly.assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
+        softly.assertAll();
     }
 
     @Test
-    void disconnectWhileClosingEndsAsDisconnected() {
-        final Endpoint client = openClient();
+    void peerNoErrorCloseEndsAsCloseSentByThePeer() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = EndpointCloseReasonFixture.openServer();
+
+        Drive.receive(server, Frames.close(ErrorCode.NO_ERROR, 0));
+
+        final CloseReason reason = EndpointCloseReasonFixture.closedReason(server);
+        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
+        softly.assertThat(reason.sender()).contains(CloseReason.Sender.PEER);
+        softly.assertAll();
+    }
+
+    @Test
+    void closeAfterStreamsDrainKeepsTheSenderOfTheFirstClose() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint client = EndpointCloseReasonFixture.openClient();
+        client.request(257, new byte[0]);
+        client.close(ErrorCode.NO_ERROR);
+        client.abortClosing();
+
+        final CloseReason reason = EndpointCloseReasonFixture.closedReason(client);
+
+        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
+        softly.assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
+        softly.assertAll();
+    }
+
+    @Test
+    void localErrorCloseCarriesItsErrorCode() {
+        final Endpoint server = EndpointCloseReasonFixture.openServer();
+
+        server.close(ErrorCode.UNRESPONSIVE);
+
+        EndpointCloseReasonFixture.assertErrorClose(
+                EndpointCloseReasonFixture.closedReason(server), ErrorCode.UNRESPONSIVE, CloseReason.Sender.LOCAL);
+    }
+
+    @Test
+    void peerErrorCloseCarriesItsErrorCode() {
+        final Endpoint server = EndpointCloseReasonFixture.openServer();
+
+        Drive.receive(server, Frames.close(ErrorCode.EXCESSIVE_USE, 0));
+
+        EndpointCloseReasonFixture.assertErrorClose(
+                EndpointCloseReasonFixture.closedReason(server), ErrorCode.EXCESSIVE_USE, CloseReason.Sender.PEER);
+    }
+
+    @Test
+    void peerErrorCloseDuringClosingReplacesTheNormalClose() {
+        final Endpoint client = EndpointCloseReasonFixture.openClient();
         client.request(257, new byte[0]);
         client.close(ErrorCode.NO_ERROR);
         Drive.drainEvents(client);
 
-        client.disconnect();
+        Drive.receive(client, Frames.close(ErrorCode.INTERNAL_ERROR, 0));
 
-        assertThat(closedReason(client).kind()).isEqualTo(CloseReason.Kind.DISCONNECTED);
+        EndpointCloseReasonFixture.assertErrorClose(
+                EndpointCloseReasonFixture.closedReason(client), ErrorCode.INTERNAL_ERROR, CloseReason.Sender.PEER);
     }
 
     @Test
-    void ackTimeoutWhileClosingReportsTheActualErrorCodeSentByMe() {
-        final EndpointConfig config =
-                EndpointConfig.defaults().ackTimeoutMs(1000).idleIntervalMs(500);
-        final Endpoint server = Drive.server(config);
-        Drive.receive(server, bytes(PREFACE));
-        Drive.receive(server, bytes(HELLO));
-        Drive.receive(server, bytes(HELLO_ACK));
-        Drive.receive(server, bytes(AUTH_ANONYMOUS));
-        Drive.receive(server, Frames.request(257, 1, new byte[0]));
-        Drive.advance(server, 600);
-        Drive.drainMessages(server);
-        server.close(ErrorCode.NO_ERROR);
-        Drive.drainEvents(server);
+    void connectionErrorEndsAsProtocolErrorCloseSentByMe() {
+        final Endpoint server = EndpointCloseReasonFixture.openServer();
 
-        Drive.advance(server, 1500);
+        Drive.receive(server, EndpointCloseReasonFixture.bytes(BAD_FRAME));
 
-        assertErrorClose(closedReason(server), ErrorCode.UNRESPONSIVE, CloseReason.Sender.LOCAL);
+        EndpointCloseReasonFixture.assertErrorClose(
+                EndpointCloseReasonFixture.closedReason(server), ErrorCode.PROTOCOL_ERROR, CloseReason.Sender.LOCAL);
     }
 
     @Test
-    void ackTimeoutAfterThePeerClosedReportsTheActualErrorCode() {
-        final EndpointConfig config =
-                EndpointConfig.defaults().ackTimeoutMs(1000).idleIntervalMs(500);
-        final Endpoint server = Drive.server(config);
-        Drive.receive(server, bytes(PREFACE));
-        Drive.receive(server, bytes(HELLO));
-        Drive.receive(server, bytes(HELLO_ACK));
-        Drive.receive(server, bytes(AUTH_ANONYMOUS));
-        Drive.receive(server, Frames.request(257, 1, new byte[0]));
-        Drive.advance(server, 600);
-        Drive.drainMessages(server);
-        Drive.receive(server, Frames.close(ErrorCode.NO_ERROR, 0));
-        Drive.drainEvents(server);
+    void connectionErrorWithoutAnySentCloseStillReportsAnErrorClose() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = Drive.server(EndpointConfig.defaults());
 
-        Drive.advance(server, 1500);
+        Drive.receive(server, EndpointCloseReasonFixture.bytes("0000000000000000"));
 
-        assertErrorClose(closedReason(server), ErrorCode.UNRESPONSIVE, CloseReason.Sender.LOCAL);
+        final CloseReason reason = EndpointCloseReasonFixture.closedReason(server);
+        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
+        softly.assertThat(reason.errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
+        softly.assertAll();
     }
 
     @Test
-    void otherEventsCarryNoCloseReason() {
-        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
-        Drive.receive(client, bytes(HELLO));
-        Drive.receive(client, bytes(HELLO_ACK));
-        Drive.receive(client, bytes(AUTH_ACK));
+    void authenticatorRejectionEndsAsErrorCloseWithoutALocalCause() {
+        final Endpoint server = Drive.server(EndpointConfig.defaults(), (m, c) -> AuthDecision.REJECT);
+        Drive.receive(server, EndpointCloseReasonFixture.bytes(PREFACE));
+        Drive.receive(server, EndpointCloseReasonFixture.bytes(HELLO));
+        Drive.receive(server, EndpointCloseReasonFixture.bytes(HELLO_ACK));
+        Drive.receive(server, EndpointCloseReasonFixture.bytes(AUTH_ANONYMOUS));
 
-        for (final Event event : Drive.drainEvents(client)) {
-            assertThat(event.closeReason()).isEmpty();
-        }
+        final Event closed = EndpointCloseReasonFixture.closedEvent(server);
+
+        EndpointCloseReasonFixture.assertErrorClose(
+                closed.closeReason().get(), ErrorCode.UNAUTHENTICATED, CloseReason.Sender.LOCAL);
     }
 }

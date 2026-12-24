@@ -1,12 +1,29 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.EndpointCloseReasonFixture.PREFACE;
+import static io.github.ppzxc.strand.core.internal.EndpointCloseReasonFixture.bytes;
+import static io.github.ppzxc.strand.core.internal.EndpointCloseReasonFixture.openServer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-abstract class EndpointCloseReasonPart1 extends EndpointCloseReasonPart0 {
+class EndpointCloseReasonTextTest {
+
+    static StringBuilder newReason() {
+        return new StringBuilder();
+    }
+
+    @Test
+    void applicationCanAttachUtf8ReasonToClose() {
+        final Endpoint server = openServer();
+
+        server.close(ErrorCode.NO_ERROR, "hi");
+
+        assertThat(EndpointTest.hex(Drive.drainMessages(server).get(0).bytes()))
+                .isEqualTo("0000001e000300000000000000000000000000000000000000000000000000006869");
+    }
 
     @Test
     @SuppressWarnings("NullAway")
@@ -84,53 +101,4 @@ abstract class EndpointCloseReasonPart1 extends EndpointCloseReasonPart0 {
 
         assertThat(Drive.drainMessages(server).get(0).bytes()).hasSize(16_384);
     }
-
-    @Test
-    void localNoErrorCloseEndsAsCloseSentByMe() {
-        final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = openServer();
-
-        server.close(ErrorCode.NO_ERROR);
-
-        final CloseReason reason = closedReason(server);
-        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
-        softly.assertThat(reason.errorCode()).isEqualTo(ErrorCode.NO_ERROR);
-        softly.assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
-        softly.assertAll();
-    }
-
-    @Test
-    void peerNoErrorCloseEndsAsCloseSentByThePeer() {
-        final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = openServer();
-
-        Drive.receive(server, Frames.close(ErrorCode.NO_ERROR, 0));
-
-        final CloseReason reason = closedReason(server);
-        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
-        softly.assertThat(reason.sender()).contains(CloseReason.Sender.PEER);
-        softly.assertAll();
-    }
-
-    @Test
-    void closeAfterStreamsDrainKeepsTheSenderOfTheFirstClose() {
-        final SoftAssertions softly = new SoftAssertions();
-        final Endpoint client = openClient();
-        client.request(257, new byte[0]);
-        client.close(ErrorCode.NO_ERROR);
-        client.abortClosing();
-
-        final CloseReason reason = closedReason(client);
-
-        softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.CLOSE);
-        softly.assertThat(reason.sender()).contains(CloseReason.Sender.LOCAL);
-        softly.assertAll();
-    }
-
-    @Override
-    boolean isEndpointCloseReasonPart0() {
-        return true;
-    }
-
-    abstract boolean isEndpointCloseReasonPart1();
 }

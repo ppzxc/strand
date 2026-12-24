@@ -48,7 +48,7 @@ java|strand-core/src/test/java/io/github/ppzxc/strand/core/CoreArchitectureDepen
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/CoreArchitectureFixture.java|PMD.LooseCoupling|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/CoreArchitecturePackageTest.java|PMD.LooseCoupling|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/CoreKnowsNoUsageEnvironmentTest.java|PMD.LawOfDemeter|1
-java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointCloseReasonPart1.java|NullAway|2
+java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointCloseReasonTextTest.java|NullAway|2
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointOutboxOrderTest.java|DMI_RANDOM_USED_ONLY_ONCE|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointOutboxOrderTest.java|PMD.AvoidInstantiatingObjectsInLoops|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitFixture.java|PMD.ArrayIsStoredDirectly|1
