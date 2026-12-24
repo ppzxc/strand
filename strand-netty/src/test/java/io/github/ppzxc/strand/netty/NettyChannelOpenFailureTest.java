@@ -1,13 +1,19 @@
 package io.github.ppzxc.strand.netty;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.core.TrackedResources;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.ChannelException;
 import io.netty.util.concurrent.Future;
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.Iterator;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -70,5 +76,32 @@ class NettyChannelOpenFailureTest {
         softly.assertThat(stopped.join().await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isTrue();
         softly.assertAll();
+    }
+
+    @Test
+    void aFallbackAddressWhoseChannelCannotBeOpenedFailsTheAttempt()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture fixture = closeables.track(AppFixture.plain());
+        final ChannelException noDescriptors = new ChannelException("Too many open files");
+        final Iterator<ConnectionParams.ChannelSource> sources = Arrays.<ConnectionParams.ChannelSource>asList(
+                        StrandChannel::new, () -> FailingCallbacks.failWith(noDescriptors))
+                .iterator();
+        final NettyStrandClient client = fixture.clientBuilder()
+                .resolver(host -> new InetAddress[] {
+                    NettyConnectAttemptSupport.loopback(1), NettyConnectAttemptSupport.loopback(2)
+                })
+                .channels(() -> sources.next().open())
+                .build();
+
+        final PreparationFailure failure = NettyConnectAttemptSupport.failureOf(
+                client.connectAttempt(InetSocketAddress.createUnresolved("two-addresses", closedPort())));
+
+        assertThat(failure.cause()).isSameAs(noDescriptors);
+    }
+
+    private static int closedPort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            return socket.getLocalPort();
+        }
     }
 }
