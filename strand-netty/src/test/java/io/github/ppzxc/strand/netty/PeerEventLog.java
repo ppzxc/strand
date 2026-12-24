@@ -1,21 +1,16 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.core.internal.Event;
-import java.io.IOException;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 
-class PeerLinkWork2 extends PeerLinkWork {
-    void writeRaw(final byte[] bytes) throws IOException {
-        lock.lock();
-        try {
-            final OutputStream out = socket.getOutputStream();
-            out.write(bytes);
-            out.flush();
-        } finally {
-            lock.unlock();
-        }
+final class PeerEventLog {
+    private final List<Event> receivedEvents = new ArrayList<>();
+    private final ReentrantLock lock;
+
+    PeerEventLog(final ReentrantLock lock) {
+        this.lock = lock;
     }
 
     void appendEvents(final List<Event> received) {
@@ -63,23 +58,5 @@ class PeerLinkWork2 extends PeerLinkWork {
         } finally {
             lock.unlock();
         }
-    }
-
-    boolean ended() {
-        return connectionEnded.get();
-    }
-
-    void disconnect() {
-        try {
-            socket.close();
-        } catch (IOException e) {
-            connectionEnded.set(true);
-        }
-    }
-
-    static byte[] copyPrefix(final byte[] buffer, final int count) {
-        final byte[] chunk = new byte[count];
-        System.arraycopy(buffer, 0, chunk, 0, count);
-        return chunk;
     }
 }
