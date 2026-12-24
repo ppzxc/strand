@@ -7,8 +7,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
-final class NettyEngineSetupBranchWork {
-    private NettyEngineSetupBranchWork() {
+final class NettyEngineSetupBranchSupport {
+    private NettyEngineSetupBranchSupport() {
         throw new UnsupportedOperationException();
     }
 

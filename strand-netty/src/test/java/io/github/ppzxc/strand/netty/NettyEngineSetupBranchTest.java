@@ -24,7 +24,7 @@ class NettyEngineSetupBranchTest {
             rig.registerChannel();
             rig.onLoop(() -> channel.pipeline().fireExceptionCaught(new IOException("활성화 전 오류")));
 
-            assertThat(NettyEngineSetupBranchWork.failureOf(rig))
+            assertThat(NettyEngineSetupBranchSupport.failureOf(rig))
                     .isInstanceOf(IOException.class)
                     .hasMessage("활성화 전 오류");
         }
@@ -43,7 +43,7 @@ class NettyEngineSetupBranchTest {
                 channel.pipeline().fireExceptionCaught(new IOException("두 번째 원인"));
             });
 
-            assertThat(NettyEngineSetupBranchWork.failureOf(rig)).hasMessage("첫 원인");
+            assertThat(NettyEngineSetupBranchSupport.failureOf(rig)).hasMessage("첫 원인");
         }
     }
 
@@ -60,7 +60,7 @@ class NettyEngineSetupBranchTest {
 
             connection.startClient(rig.target);
 
-            softly.assertThat(NettyEngineSetupBranchWork.failureOf(rig))
+            softly.assertThat(NettyEngineSetupBranchSupport.failureOf(rig))
                     .isInstanceOf(ConnectionAttemptCancelledException.class);
             softly.assertAll();
         }
@@ -110,7 +110,7 @@ class NettyEngineSetupBranchTest {
                 rig.advance(Duration.ofHours(2));
             });
 
-            assertThat(NettyEngineSetupBranchWork.failureOf(rig))
+            assertThat(NettyEngineSetupBranchSupport.failureOf(rig))
                     .isInstanceOf(PreparationDeadlineExceededException.class);
         }
     }
@@ -124,7 +124,7 @@ class NettyEngineSetupBranchTest {
 
             connection.startClient(rig.target);
 
-            assertThat(NettyEngineSetupBranchWork.failureOf(rig)).isNotNull();
+            assertThat(NettyEngineSetupBranchSupport.failureOf(rig)).isNotNull();
         }
     }
 
@@ -137,7 +137,7 @@ class NettyEngineSetupBranchTest {
 
             connection.startServer();
 
-            assertThat(NettyEngineSetupBranchWork.failureOf(rig)).isNotNull();
+            assertThat(NettyEngineSetupBranchSupport.failureOf(rig)).isNotNull();
         }
     }
 
@@ -149,7 +149,7 @@ class NettyEngineSetupBranchTest {
             final NettyRigSetup setup = rig.setup();
             connection.startClient(setup.unresolvedTargetWithNoResolveCapacity("some-host"));
 
-            assertThat(NettyEngineSetupBranchWork.failureOf(rig)).isInstanceOf(IOException.class);
+            assertThat(NettyEngineSetupBranchSupport.failureOf(rig)).isInstanceOf(IOException.class);
         }
     }
 
@@ -163,7 +163,7 @@ class NettyEngineSetupBranchTest {
             rig.registerChannel();
             channel.close().sync();
 
-            assertThat(NettyEngineSetupBranchWork.failureOf(rig)).isInstanceOf(IllegalStateException.class);
+            assertThat(NettyEngineSetupBranchSupport.failureOf(rig)).isInstanceOf(IllegalStateException.class);
             connection.startClient(rig.target);
             rig.settleLoop();
 
