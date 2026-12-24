@@ -1,6 +1,15 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.ConnectionPhaseFixture.apply;
+import static io.github.ppzxc.strand.core.internal.ConnectionPhaseFixture.establishing;
+import static io.github.ppzxc.strand.core.internal.ConnectionPhaseFixture.server;
+import static io.github.ppzxc.strand.core.internal.ConnectionPhaseFixture.subjectsFor;
+
+import io.github.ppzxc.strand.core.internal.ConnectionPhase.ApplicationSend;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.Phase;
+import io.github.ppzxc.strand.core.internal.ConnectionPhaseFixture.Event;
+import java.util.Collections;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
@@ -8,46 +17,19 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-abstract class ConnectionPhasePart1 extends ConnectionPhasePart0 {
+class ConnectionPhaseEstablishmentTest {
 
-    static ConnectionPhase closing(final Phase established) {
-        final ConnectionPhase subject = server(established);
-        subject.closeSent(NO_ERROR);
-        return subject;
-    }
-
-    static ConnectionPhase ended(final Phase established) {
-        final ConnectionPhase subject = server(established);
-        subject.connectionFailed();
-        subject.transportClosed();
-        return subject;
-    }
-
-    static Stream<Arguments> closeTransitions() {
-        final Phase closing = Phase.CLOSING;
-        final Phase closed = Phase.CLOSED;
-
+    static Stream<Arguments> transitions() {
         return Stream.of(
-                Arguments.of(CloseEvent.CLOSE_SENT_OK, closing, false),
-                Arguments.of(CloseEvent.CLOSE_SENT_ERROR, closing, true),
-                Arguments.of(CloseEvent.CLOSE_RECV_OK, closing, false),
-                Arguments.of(CloseEvent.CLOSE_RECV_ERROR, closing, true),
-                Arguments.of(CloseEvent.CONNECTION_FAILED, closing, true),
-                Arguments.of(CloseEvent.DISCONNECTED, Phase.OPEN, true),
-                Arguments.of(CloseEvent.PENDING_EMPTY, Phase.OPEN, false),
-                Arguments.of(CloseEvent.TRANSPORT_CLOSED, closed, false));
+                Arguments.of(Phase.PREFACE, Event.PREFACE, Phase.FIRST_FRAME),
+                Arguments.of(Phase.FIRST_FRAME, Event.FIRST_FRAME, Phase.PEER_HELLO),
+                Arguments.of(Phase.PEER_HELLO, Event.PEER_HELLO, Phase.OWN_HELLO_ACK),
+                Arguments.of(Phase.OWN_HELLO_ACK, Event.OWN_HELLO_ACK, Phase.AUTH),
+                Arguments.of(Phase.AUTH, Event.AUTH_GATE, Phase.OPEN));
     }
 
-    static Stream<Arguments> secondCloses() {
-        return Stream.of(
-                Arguments.of(NO_ERROR, NO_ERROR),
-                Arguments.of(NO_ERROR, ERROR),
-                Arguments.of(ERROR, NO_ERROR),
-                Arguments.of(ERROR, ERROR));
-    }
-
-    static boolean[] ackFlags() {
-        return new boolean[] {false, true};
+    static Stream<Phase> establishingPhases() {
+        return Stream.of(establishing());
     }
 
     @Test
@@ -84,10 +66,18 @@ abstract class ConnectionPhasePart1 extends ConnectionPhasePart0 {
         softly.assertAll();
     }
 
-    @Override
-    boolean isConnectionPhasePart0() {
-        return true;
+    @Test
+    void sendsAreDeferredAndIdlePingSuppressedUntilTheGateOpens() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Map<Phase, ApplicationSend> openSend = Collections.singletonMap(Phase.OPEN, ApplicationSend.NOW);
+        for (final Phase phase : establishing()) {
+            final boolean open = phase == Phase.OPEN;
+            for (final ConnectionPhase subject : subjectsFor(phase)) {
+                softly.assertThat(subject.applicationSend())
+                        .isEqualTo(openSend.getOrDefault(phase, ApplicationSend.DEFER));
+            }
+            softly.assertThat(server(phase).mayIdlePing()).isEqualTo(open);
+        }
+        softly.assertAll();
     }
-
-    abstract boolean isConnectionPhasePart1();
 }

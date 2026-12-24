@@ -1,28 +1,24 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.ConnectionPhaseFixture.NO_ERROR;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.ppzxc.strand.core.internal.ConnectionPhase.ApplicationSend;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.Phase;
+import io.github.ppzxc.strand.core.internal.ConnectionPhaseFixture.CloseEvent;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.MethodSource;
 
-class ConnectionPhaseTest extends ConnectionPhasePart3 {
-    @Override
-    boolean isConnectionPhasePart3() {
-        return true;
-    }
+class ConnectionPhaseEndTest {
 
     @Test
     void isActiveOnlyWhileNoCloseExchanged() {
         final SoftAssertions softly = new SoftAssertions();
-        softly.assertThat(server(Phase.OPEN).isActive()).isTrue();
-        softly.assertThat(server(Phase.AUTH).isActive()).isTrue();
-        softly.assertThat(closing(Phase.OPEN).isActive()).isFalse();
-        softly.assertThat(ended(Phase.OPEN).isActive()).isFalse();
+        softly.assertThat(ConnectionPhaseFixture.server(Phase.OPEN).isActive()).isTrue();
+        softly.assertThat(ConnectionPhaseFixture.server(Phase.AUTH).isActive()).isTrue();
+        softly.assertThat(ConnectionPhaseFixture.closing(Phase.OPEN).isActive()).isFalse();
+        softly.assertThat(ConnectionPhaseFixture.ended(Phase.OPEN).isActive()).isFalse();
         softly.assertAll();
     }
 
@@ -30,7 +26,7 @@ class ConnectionPhaseTest extends ConnectionPhasePart3 {
     @EnumSource(CloseEvent.class)
     void endedConnectionIgnoresEveryEvent(final CloseEvent event) {
         final SoftAssertions softly = new SoftAssertions();
-        final ConnectionPhase subject = ended(Phase.OPEN);
+        final ConnectionPhase subject = ConnectionPhaseFixture.ended(Phase.OPEN);
         event.apply(subject);
         softly.assertThat(subject.phase()).isEqualTo(Phase.CLOSED);
         softly.assertThat(subject.isEnded()).isTrue();
@@ -39,23 +35,9 @@ class ConnectionPhaseTest extends ConnectionPhasePart3 {
         softly.assertAll();
     }
 
-    @ParameterizedTest
-    @MethodSource("establishingPhases")
-    void endedConnectionSendsNothing(final Phase established) {
-        final SoftAssertions softly = new SoftAssertions();
-        final ConnectionPhase subject = ended(established);
-        softly.assertThat(subject.mayIdlePing()).isFalse();
-        softly.assertThat(subject.applicationSend()).isEqualTo(ApplicationSend.REFUSE);
-        for (final int type :
-                new int[] {FrameType.CLOSE, FrameType.HELLO, FrameType.AUTH, FrameType.PING, FrameType.RESET, APP}) {
-            softly.assertThatThrownBy(() -> subject.admit(type, false)).isInstanceOf(IllegalStateException.class);
-        }
-        softly.assertAll();
-    }
-
     @Test
     void disconnectAfterDrainedIsNotANormalEnd() {
-        final ConnectionPhase subject = closing(Phase.OPEN);
+        final ConnectionPhase subject = ConnectionPhaseFixture.closing(Phase.OPEN);
         subject.pendingStreamsReachedZero();
         subject.transportDisconnected();
         assertThat(subject.shouldCloseTransport()).isTrue();
@@ -67,7 +49,7 @@ class ConnectionPhaseTest extends ConnectionPhasePart3 {
             names = {"CLOSE_SENT_OK", "CLOSE_RECV_OK", "CLOSE_SENT_ERROR", "CONNECTION_FAILED"})
     void closeExchangeAfterDisconnectMovesToClosingAsAnError(final CloseEvent event) {
         final SoftAssertions softly = new SoftAssertions();
-        final ConnectionPhase subject = server(Phase.OPEN);
+        final ConnectionPhase subject = ConnectionPhaseFixture.server(Phase.OPEN);
         subject.transportDisconnected();
         event.apply(subject);
         softly.assertThat(subject.phase()).isEqualTo(Phase.CLOSING);
@@ -79,12 +61,12 @@ class ConnectionPhaseTest extends ConnectionPhasePart3 {
     @Test
     void repeatedDisconnectIsIdempotentAndFailedStaysFailed() {
         final SoftAssertions softly = new SoftAssertions();
-        final ConnectionPhase subject = server(Phase.OPEN);
+        final ConnectionPhase subject = ConnectionPhaseFixture.server(Phase.OPEN);
         subject.transportDisconnected();
         subject.transportDisconnected();
         softly.assertThat(subject.closeExchanged()).isFalse();
         softly.assertThat(subject.phase()).isEqualTo(Phase.OPEN);
-        final ConnectionPhase failed = closing(Phase.OPEN);
+        final ConnectionPhase failed = ConnectionPhaseFixture.closing(Phase.OPEN);
         failed.connectionFailed();
         failed.pendingStreamsReachedZero();
         failed.transportDisconnected();
@@ -96,11 +78,23 @@ class ConnectionPhaseTest extends ConnectionPhasePart3 {
     @Test
     void pendingStreamsZeroDoesNotMakeADisconnectNormal() {
         final SoftAssertions softly = new SoftAssertions();
-        final ConnectionPhase disconnected = server(Phase.OPEN);
+        final ConnectionPhase disconnected = ConnectionPhaseFixture.server(Phase.OPEN);
         disconnected.transportDisconnected();
         disconnected.pendingStreamsReachedZero();
         softly.assertThat(disconnected.closeExchanged()).isFalse();
         softly.assertThat(disconnected.shouldCloseTransport()).isTrue();
+        softly.assertAll();
+    }
+
+    @Test
+    void errorEndStaysErrorEnd() {
+        final SoftAssertions softly = new SoftAssertions();
+        final ConnectionPhase subject = ConnectionPhaseFixture.server(Phase.OPEN);
+        subject.connectionFailed();
+        subject.closeReceived(NO_ERROR);
+
+        softly.assertThat(subject.closeReason().kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
+        softly.assertThat(subject.closeReason().errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
         softly.assertAll();
     }
 }

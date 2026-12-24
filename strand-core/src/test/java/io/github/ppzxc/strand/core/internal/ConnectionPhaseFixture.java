@@ -3,17 +3,16 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import io.github.ppzxc.strand.core.internal.ConnectionPhase.Admission;
 import io.github.ppzxc.strand.core.internal.ConnectionPhase.Phase;
-import java.util.stream.Stream;
-import org.junit.jupiter.params.provider.Arguments;
 
-abstract class ConnectionPhasePart0 {
+final class ConnectionPhaseFixture {
 
     static final int APP = FrameType.FIRST_APPLICATION;
     static final int RESERVED = 0x0006;
     static final long NO_ERROR = ErrorCode.NO_ERROR;
     static final long ERROR = ErrorCode.PROTOCOL_ERROR;
+
+    private ConnectionPhaseFixture() {}
 
     enum Event {
         PREFACE,
@@ -132,50 +131,20 @@ abstract class ConnectionPhasePart0 {
                 : new ConnectionPhase[] {server(phase), client(phase)};
     }
 
-    static Stream<Arguments> transitions() {
-        return Stream.of(
-                Arguments.of(Phase.PREFACE, Event.PREFACE, Phase.FIRST_FRAME),
-                Arguments.of(Phase.FIRST_FRAME, Event.FIRST_FRAME, Phase.PEER_HELLO),
-                Arguments.of(Phase.PEER_HELLO, Event.PEER_HELLO, Phase.OWN_HELLO_ACK),
-                Arguments.of(Phase.OWN_HELLO_ACK, Event.OWN_HELLO_ACK, Phase.AUTH),
-                Arguments.of(Phase.AUTH, Event.AUTH_GATE, Phase.OPEN));
+    static ConnectionPhase closing(final Phase established) {
+        final ConnectionPhase subject = server(established);
+        subject.closeSent(NO_ERROR);
+        return subject;
     }
 
-    static Stream<Phase> establishingPhases() {
-        return Stream.of(establishing());
+    static ConnectionPhase ended(final Phase established) {
+        final ConnectionPhase subject = server(established);
+        subject.connectionFailed();
+        subject.transportClosed();
+        return subject;
     }
 
-    static Stream<Arguments> admissions() {
-        final Admission allowed = Admission.ALLOW;
-        final Admission connectionError = Admission.CONNECTION_ERROR;
-        final Admission[] rejectedAuth = {connectionError, connectionError, connectionError, connectionError};
-        return Stream.of(
-                Arguments.of(
-                        Phase.PEER_HELLO,
-                        allowed,
-                        connectionError,
-                        rejectedAuth,
-                        connectionError,
-                        connectionError,
-                        connectionError),
-                Arguments.of(
-                        Phase.OWN_HELLO_ACK,
-                        connectionError,
-                        allowed,
-                        rejectedAuth,
-                        connectionError,
-                        connectionError,
-                        connectionError),
-                Arguments.of(
-                        Phase.AUTH,
-                        connectionError,
-                        connectionError,
-                        new Admission[] {allowed, connectionError, connectionError, allowed},
-                        connectionError,
-                        connectionError,
-                        connectionError),
-                Arguments.of(Phase.OPEN, connectionError, connectionError, rejectedAuth, allowed, allowed, allowed));
+    static boolean[] ackFlags() {
+        return new boolean[] {false, true};
     }
-
-    abstract boolean isConnectionPhasePart0();
 }
