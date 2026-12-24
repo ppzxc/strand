@@ -18,22 +18,24 @@ import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-class NettyEngineBlockedWriteTest extends NettyEngineBlockedWriteWork2 {
+class NettyEngineBlockedWriteTest {
+    final Duration ackSlice = Duration.ofMillis(400);
+
     @Test
     void aPeerThatDoesNotReadEndsTheConnectionWhenTheAckWaitRunsOut()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (NettyEngineRig rig = NettyEngineRig.client(tuning())) {
+        try (NettyEngineRig rig = NettyEngineRig.client(NettyEngineBlockedWriteSupport.tuning())) {
             final NettyEngineRig.StubChannel channel = rig.testChannel();
             final NettyStrandConnection connection = rig.testConnection();
             channel.capacity(10);
-            final RequestHandle handle = send(connection);
+            final RequestHandle handle = NettyEngineBlockedWriteSupport.send(connection);
             rig.awaitStalls(1);
 
-            softly.assertThat(unresponsiveNoticeAfterTheAckWait(rig))
+            softly.assertThat(NettyEngineBlockedWriteSupport.unresponsiveNoticeAfterTheAckWait(rig))
                     .extracting(CloseNotice::kind, CloseNotice::errorCode)
-                    .containsExactly(CloseNotice.Kind.ERROR_CLOSE, UNRESPONSIVE_CODE);
+                    .containsExactly(CloseNotice.Kind.ERROR_CLOSE, NettyEngineBlockedWriteSupport.UNRESPONSIVE_CODE);
 
             softly.assertThat(rig.result(handle.result()).status()).isEqualTo(Status.UNAVAILABLE);
             softly.assertThat(handle.result().resultNow().certainty()).isEqualTo(Certainty.UNKNOWN);
@@ -44,14 +46,14 @@ class NettyEngineBlockedWriteTest extends NettyEngineBlockedWriteWork2 {
     @Test
     void theIdlePingIsDueOnScheduleWhileTheWriteIsBlocked()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        try (NettyEngineRig rig = NettyEngineRig.client(tuning())) {
+        try (NettyEngineRig rig = NettyEngineRig.client(NettyEngineBlockedWriteSupport.tuning())) {
             final NettyEngineRig.StubChannel channel = rig.testChannel();
             channel.capacity(0);
 
-            final CloseNotice notice = unresponsiveNoticeAfterTheAckWait(rig);
+            final CloseNotice notice = NettyEngineBlockedWriteSupport.unresponsiveNoticeAfterTheAckWait(rig);
             assertThat(notice)
                     .extracting(CloseNotice::kind, CloseNotice::errorCode)
-                    .containsExactly(CloseNotice.Kind.ERROR_CLOSE, UNRESPONSIVE_CODE);
+                    .containsExactly(CloseNotice.Kind.ERROR_CLOSE, NettyEngineBlockedWriteSupport.UNRESPONSIVE_CODE);
         }
     }
 
@@ -60,12 +62,13 @@ class NettyEngineBlockedWriteTest extends NettyEngineBlockedWriteWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (NettyEngineRig rig = NettyEngineRig.client(tuning())) {
+        try (NettyEngineRig rig = NettyEngineRig.client(NettyEngineBlockedWriteSupport.tuning())) {
             final NettyEngineRig.StubChannel channel = rig.testChannel();
             final NettyStrandConnection connection = rig.testConnection();
             channel.capacity(10);
             final RequestHandle handle = connection.request(
-                    Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
+                    Request.of(NettyEngineRig.TYPE, NettyEngineBlockedWriteSupport.BODY),
+                    RequestOptions.deadlineAfter(Duration.ofMillis(100)));
             rig.awaitStalls(1);
 
             rig.tick(100);
@@ -83,12 +86,13 @@ class NettyEngineBlockedWriteTest extends NettyEngineBlockedWriteWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (NettyEngineRig rig = NettyEngineRig.client(tuning())) {
+        try (NettyEngineRig rig = NettyEngineRig.client(NettyEngineBlockedWriteSupport.tuning())) {
             final NettyEngineRig.StubChannel channel = rig.testChannel();
             final NettyStrandConnection connection = rig.testConnection();
             channel.capacity(0);
             final RequestHandle handle = connection.request(
-                    Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
+                    Request.of(NettyEngineRig.TYPE, NettyEngineBlockedWriteSupport.BODY),
+                    RequestOptions.deadlineAfter(Duration.ofMillis(100)));
             rig.awaitStalls(1);
 
             rig.tick(105);
@@ -104,17 +108,17 @@ class NettyEngineBlockedWriteTest extends NettyEngineBlockedWriteWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (NettyEngineRig rig = NettyEngineRig.client(tuning())) {
+        try (NettyEngineRig rig = NettyEngineRig.client(NettyEngineBlockedWriteSupport.tuning())) {
             final NettyEngineRig.StubChannel channel = rig.testChannel();
             final NettyStrandConnection connection = rig.testConnection();
             channel.capacity(0);
-            final RequestHandle handle = send(connection);
+            final RequestHandle handle = NettyEngineBlockedWriteSupport.send(connection);
             rig.awaitStalls(1);
-            rig.tick(ACK_TIMEOUT_MS - ackSlice.toMillis());
+            rig.tick(NettyEngineBlockedWriteSupport.ACK_TIMEOUT_MS - ackSlice.toMillis());
 
-            channel.addCapacity(PLENTY);
+            channel.addCapacity(NettyEngineBlockedWriteSupport.PLENTY);
             final long stream = rig.awaitPeerRequests(1).get(0);
-            rig.tick(ACK_TIMEOUT_MS - ackSlice.toMillis());
+            rig.tick(NettyEngineBlockedWriteSupport.ACK_TIMEOUT_MS - ackSlice.toMillis());
 
             softly.assertThat(rig.closed()).isFalse();
             softly.assertThat(rig.peerRequestStreams()).hasSize(1);
@@ -128,7 +132,7 @@ class NettyEngineBlockedWriteTest extends NettyEngineBlockedWriteWork2 {
     void thePeersMessagesAreStillReadWhileTheWriteIsBlocked()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
-        try (NettyEngineRig rig = NettyEngineRig.server(received::add, tuning())) {
+        try (NettyEngineRig rig = NettyEngineRig.server(received::add, NettyEngineBlockedWriteSupport.tuning())) {
             rig.testChannel().capacity(0);
             rig.requestPeer(new byte[] {1});
 
@@ -141,12 +145,12 @@ class NettyEngineBlockedWriteTest extends NettyEngineBlockedWriteWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (NettyEngineRig rig = NettyEngineRig.client(tuning())) {
+        try (NettyEngineRig rig = NettyEngineRig.client(NettyEngineBlockedWriteSupport.tuning())) {
             final NettyEngineRig.StubChannel channel = rig.testChannel();
             final NettyStrandConnection connection = rig.testConnection();
             channel.capacity(0);
 
-            final RequestHandle pending = send(connection);
+            final RequestHandle pending = NettyEngineBlockedWriteSupport.send(connection);
             rig.awaitStalls(1);
             connection.close();
             rig.settleLoop();
@@ -165,15 +169,15 @@ class NettyEngineBlockedWriteTest extends NettyEngineBlockedWriteWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        try (NettyEngineRig rig = NettyEngineRig.client(tuning())) {
+        try (NettyEngineRig rig = NettyEngineRig.client(NettyEngineBlockedWriteSupport.tuning())) {
             final NettyEngineRig.StubChannel channel = rig.testChannel();
             final NettyStrandConnection connection = rig.testConnection();
             channel.capacity(10);
-            final RequestHandle handle = send(connection);
+            final RequestHandle handle = NettyEngineBlockedWriteSupport.send(connection);
             rig.awaitStalls(1);
 
             channel.failWrites();
-            channel.addCapacity(PLENTY);
+            channel.addCapacity(NettyEngineBlockedWriteSupport.PLENTY);
 
             softly.assertThat(rig.result(handle.result()).status()).isEqualTo(Status.UNAVAILABLE);
             softly.assertThat(handle.result().resultNow().certainty()).isEqualTo(Certainty.NOT_PROCESSED);

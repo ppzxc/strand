@@ -9,13 +9,21 @@ import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
-class NettyEngineBlockedWriteWork2 extends NettyEngineBlockedWriteWork {
+final class NettyEngineBlockedWriteSupport {
+
     static final long ACK_TIMEOUT_MS = 1000;
+
     static final long IDLE_INTERVAL_MS = 3000;
+
     static final long FINISH_MS = 100;
+
     static final long UNRESPONSIVE_CODE = 6;
+
     static final long PLENTY = 1_000_000;
+
     static final byte[] BODY = new byte[50];
+
+    private NettyEngineBlockedWriteSupport() {}
 
     static NettyEngineRig.Tuning tuning() {
         return new NettyEngineRig.Tuning()
