@@ -7,6 +7,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.Nullable;
 
 public final class SerialExecutor implements Executor {
     private final ReentrantLock lock = new ReentrantLock();
@@ -27,11 +28,12 @@ public final class SerialExecutor implements Executor {
             if (!scheduled) {
                 scheduled = true;
                 boolean submitted = false;
+                final AtomicReference<@Nullable Thread> submitter = new AtomicReference<>(Thread.currentThread());
                 try {
-                    final Thread submitter = Thread.currentThread();
                     backing.execute(() -> drain(submitter));
                     submitted = true;
                 } finally {
+                    submitter.set(null);
                     if (!submitted) {
                         scheduled = false;
                         queue.remove(task);
@@ -53,8 +55,8 @@ public final class SerialExecutor implements Executor {
     }
 
     @SuppressWarnings({"PMD.CompareObjectsWithEquals", "PMD.AvoidCatchingGenericException"})
-    private void drain(final Thread submitter) {
-        if (Thread.currentThread() == submitter) {
+    private void drain(final AtomicReference<@Nullable Thread> submitter) {
+        if (Thread.currentThread() == submitter.get()) {
             throw new RejectedExecutionException("실행기가 제출 스레드에서 바로 실행했다");
         }
         for (; ; ) {
