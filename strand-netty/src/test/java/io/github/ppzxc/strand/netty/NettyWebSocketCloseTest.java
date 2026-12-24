@@ -42,8 +42,8 @@ class NettyWebSocketCloseTest {
 
         NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
         softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1000);
-        softly.assertThat(peer.closes().get(0).closeReason()).isEmpty();
-        final List<String> arrivals = peer.arrivals();
+        softly.assertThat(peer.frames().closes().get(0).closeReason()).isEmpty();
+        final List<String> arrivals = peer.frames().arrivals();
         softly.assertThat(arrivals.indexOf("CLOSE:1000")).isGreaterThan(arrivals.lastIndexOf("BINARY"));
         softly.assertThat(peer.events())
                 .anyMatch(event -> event.kind() == Event.Kind.CLOSED
@@ -60,7 +60,7 @@ class NettyWebSocketCloseTest {
         final WsPeer peer = closeables.track(server.peer());
         NettyWebSocketCloseSupport.awaitOpen(peer);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        final int before = peer.binaryMessages().size();
+        final int before = peer.frames().binaryMessages().size();
 
         for (int i = 0; i < 4; i++) {
             sendLarge(connection);
@@ -69,7 +69,7 @@ class NettyWebSocketCloseTest {
 
         NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
         softly.assertThat(NettyWebSocketCloseSupport.lastArrival(peer)).isEqualTo("CLOSE:1000");
-        softly.assertThat(peer.binaryMessages().size()).isGreaterThan(before);
+        softly.assertThat(peer.frames().binaryMessages().size()).isGreaterThan(before);
         softly.assertAll();
     }
 
@@ -95,7 +95,7 @@ class NettyWebSocketCloseTest {
         NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
         softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(expectedStatus);
         softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isNotEqualTo(1000);
-        softly.assertThat(peer.closes().get(0).closeReason()).isEmpty();
+        softly.assertThat(peer.frames().closes().get(0).closeReason()).isEmpty();
         softly.assertAll();
     }
 
@@ -113,7 +113,7 @@ class NettyWebSocketCloseTest {
 
         NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
         softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1008);
-        softly.assertThat(peer.closes().get(0).closeReason()).isEmpty();
+        softly.assertThat(peer.frames().closes().get(0).closeReason()).isEmpty();
         softly.assertAll();
     }
 
@@ -175,21 +175,21 @@ class NettyWebSocketCloseTest {
         final WsPeer peer = closeables.track(server.peer());
         NettyWebSocketCloseSupport.awaitOpen(peer);
 
-        peer.sendText("not binary");
+        WsPeerSupport.sendText(peer, "not binary");
 
         NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
         softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1002);
-        softly.assertThat(peer.closes().get(0).closeReason()).isEmpty();
+        softly.assertThat(peer.frames().closes().get(0).closeReason()).isEmpty();
         softly.assertAll();
     }
 
     @Test
     void aPrefaceErrorClosesWith1002() throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(closeables, accepted);
-        final WsPeer peer = closeables.track(
-                WsPeer.connect(server.port(), NettyWebSocketCloseSupport.PATH, EndpointConfig.defaults(), false));
+        final WsPeer peer = closeables.track(WsPeerSupport.connect(
+                server.port(), NettyWebSocketCloseSupport.PATH, EndpointConfig.defaults(), false));
 
-        peer.sendBinary(new byte[8]);
+        WsPeerSupport.sendBinary(peer, new byte[8]);
 
         NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
         assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1002);
@@ -204,10 +204,10 @@ class NettyWebSocketCloseTest {
         final WsPeer peer = closeables.track(server.peer());
         NettyWebSocketCloseSupport.awaitOpen(peer);
 
-        peer.sendPing(new byte[] {1, 2, 3});
+        WsPeerSupport.sendPing(peer, new byte[] {1, 2, 3});
 
-        WsPeer.await(() -> peer.arrivals().contains("PONG"));
-        softly.assertThat(peer.pongs().get(0).payload).containsExactly(1, 2, 3);
+        WsPeerSupport.await(() -> peer.frames().arrivals().contains("PONG"));
+        softly.assertThat(peer.frames().pongs().get(0).payload).containsExactly(1, 2, 3);
         softly.assertThat(peer.sawClosed()).isFalse();
         softly.assertAll();
     }

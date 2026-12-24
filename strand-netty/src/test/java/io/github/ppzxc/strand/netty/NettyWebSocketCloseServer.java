@@ -59,7 +59,7 @@ final class NettyWebSocketCloseServer {
     }
 
     WsPeer peer() throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        return WsPeer.connect(boundPort, NettyWebSocketCloseSupport.PATH);
+        return WsPeerSupport.connect(boundPort, NettyWebSocketCloseSupport.PATH);
     }
 
     int port() {

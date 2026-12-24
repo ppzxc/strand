@@ -14,20 +14,20 @@ final class NettyWebSocketCloseSupport {
 
     static void awaitOpen(final WsPeer peer)
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        WsPeer.await(() -> peer.events().stream().anyMatch(event -> event.kind() == Event.Kind.AUTHENTICATED));
+        WsPeerSupport.await(() -> peer.events().stream().anyMatch(event -> event.kind() == Event.Kind.AUTHENTICATED));
     }
 
     static void awaitWebSocketClose(final WsPeer peer)
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        WsPeer.await(() -> !peer.closes().isEmpty());
+        WsPeerSupport.await(() -> !peer.frames().closes().isEmpty());
     }
 
     static int status(final WsPeer peer) {
-        return peer.closes().get(0).closeStatus();
+        return peer.frames().closes().get(0).closeStatus();
     }
 
     static String lastArrival(final WsPeer peer) {
-        final List<String> arrivals = peer.arrivals();
+        final List<String> arrivals = peer.frames().arrivals();
         return arrivals.get(arrivals.size() - 1);
     }
 
@@ -54,6 +54,6 @@ final class NettyWebSocketCloseSupport {
     }
 
     static void pingEmpty(final WsPeer peer) throws IOException {
-        peer.sendPing(new byte[0]);
+        WsPeerSupport.sendPing(peer, new byte[0]);
     }
 }

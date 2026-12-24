@@ -28,7 +28,7 @@ class NettyWebSocketIdlePingTest {
                 null);
         final WsPeer peer = closeables.track(server.peer());
         NettyWebSocketCloseSupport.awaitOpen(peer);
-        final int framesBefore = peer.binaryMessages().size();
+        final int framesBefore = peer.frames().binaryMessages().size();
 
         final long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(900);
         while (System.nanoTime() < until) {
@@ -36,7 +36,7 @@ class NettyWebSocketIdlePingTest {
             Thread.sleep(40);
         }
 
-        softly.assertThat(peer.binaryMessages().size()).isGreaterThan(framesBefore);
+        softly.assertThat(peer.frames().binaryMessages().size()).isGreaterThan(framesBefore);
         softly.assertThat(peer.sawClosed()).isFalse();
         softly.assertAll();
     }

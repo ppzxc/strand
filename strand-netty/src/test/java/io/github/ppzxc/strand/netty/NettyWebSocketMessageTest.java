@@ -39,9 +39,9 @@ class NettyWebSocketMessageTest {
         final WsPeer peer = closeables.track(NettyWebSocketMessageServer.peer(server.port()));
         NettyWebSocketMessageServer.awaitOpen(peer);
 
-        peer.sendText("hello");
+        WsPeerSupport.sendText(peer, "hello");
 
-        WsPeer.await(peer::sawClosed);
+        WsPeerSupport.await(peer::sawClosed);
         final CloseReason reason = NettyWebSocketMessageServer.closedReason(peer);
         softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
         softly.assertThat(reason.errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
@@ -61,9 +61,9 @@ class NettyWebSocketMessageTest {
         twoFrames.write(ping);
         twoFrames.write(ping);
 
-        peer.sendBinary(twoFrames.toByteArray());
+        WsPeerSupport.sendBinary(peer, twoFrames.toByteArray());
 
-        WsPeer.await(peer::sawClosed);
+        WsPeerSupport.await(peer::sawClosed);
         assertThat(NettyWebSocketMessageServer.closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
@@ -76,9 +76,9 @@ class NettyWebSocketMessageTest {
         final byte[] ping = peer.runDetached(endpoint -> endpoint.ping(new byte[] {1, 2, 3, 4, 5, 6, 7, 8}))
                 .get(0);
 
-        peer.sendBinary(Arrays.copyOf(ping, ping.length - 1));
+        WsPeerSupport.sendBinary(peer, Arrays.copyOf(ping, ping.length - 1));
 
-        WsPeer.await(peer::sawClosed);
+        WsPeerSupport.await(peer::sawClosed);
         assertThat(NettyWebSocketMessageServer.closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
@@ -95,9 +95,9 @@ class NettyWebSocketMessageTest {
         final byte[] request = peer.runDetached(endpoint -> endpoint.request(AppFixture.TYPE, body))
                 .get(0);
 
-        peer.sendFragmented(request, 5);
+        WsPeerSupport.sendFragmented(peer, request, 5);
 
-        WsPeer.await(() -> peer.events().stream().anyMatch(event -> event.kind() == Event.Kind.RESULT));
+        WsPeerSupport.await(() -> peer.events().stream().anyMatch(event -> event.kind() == Event.Kind.RESULT));
         final Event result = peer.events().stream()
                 .filter(event -> event.kind() == Event.Kind.RESULT)
                 .findFirst()
@@ -117,7 +117,7 @@ class NettyWebSocketMessageTest {
 
         peer.sendRaw(RawWebSocket.headerClaiming(RawWebSocket.BINARY, true, server.maxFrameSize() + 1, true));
 
-        WsPeer.await(peer::sawClosed);
+        WsPeerSupport.await(peer::sawClosed);
         assertThat(NettyWebSocketMessageServer.closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
@@ -132,7 +132,7 @@ class NettyWebSocketMessageTest {
         peer.sendRaw(RawWebSocket.encode(RawWebSocket.BINARY, false, new byte[piece], true));
         peer.sendRaw(RawWebSocket.encode(RawWebSocket.CONTINUATION, false, new byte[piece], true));
 
-        WsPeer.await(peer::sawClosed);
+        WsPeerSupport.await(peer::sawClosed);
         assertThat(NettyWebSocketMessageServer.closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
@@ -144,13 +144,13 @@ class NettyWebSocketMessageTest {
         final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
         final int port = server.port();
         final WsPeer peer = closeables.track(
-                WsPeer.connect(port, NettyWebSocketMessageServer.PATH, EndpointConfig.defaults(), false));
+                WsPeerSupport.connect(port, NettyWebSocketMessageServer.PATH, EndpointConfig.defaults(), false));
 
-        peer.sendBinary(new byte[8]);
+        WsPeerSupport.sendBinary(peer, new byte[8]);
 
-        WsPeer.await(() -> !peer.closes().isEmpty());
+        WsPeerSupport.await(() -> !peer.frames().closes().isEmpty());
         softly.assertThat(peer.sawClosed()).isFalse();
-        softly.assertThat(peer.binaryMessages()).noneMatch(message -> message.length > 8);
+        softly.assertThat(peer.frames().binaryMessages()).noneMatch(message -> message.length > 8);
         softly.assertAll();
     }
 
@@ -164,12 +164,12 @@ class NettyWebSocketMessageTest {
         NettyWebSocketMessageServer.awaitOpen(peer);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 
-        peer.sendClose(1001);
+        WsPeerSupport.sendClose(peer, 1001);
 
         final CloseNotice notice = server.result(connection.closed());
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        WsPeer.await(() -> !peer.closes().isEmpty());
-        softly.assertThat(peer.closes().get(0).closeStatus()).isEqualTo(1001);
+        WsPeerSupport.await(() -> !peer.frames().closes().isEmpty());
+        softly.assertThat(peer.frames().closes().get(0).closeStatus()).isEqualTo(1001);
         softly.assertAll();
     }
 

@@ -58,12 +58,12 @@ final class NettyWebSocketMessageServer {
     }
 
     static WsPeer peer(final int port) throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        return WsPeer.connect(port, PATH);
+        return WsPeerSupport.connect(port, PATH);
     }
 
     static void awaitOpen(final WsPeer peer)
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        WsPeer.await(() -> peer.events().stream().anyMatch(event -> event.kind() == Event.Kind.AUTHENTICATED));
+        WsPeerSupport.await(() -> peer.events().stream().anyMatch(event -> event.kind() == Event.Kind.AUTHENTICATED));
     }
 
     static CloseReason closedReason(final WsPeer peer) {
