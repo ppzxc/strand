@@ -125,7 +125,7 @@ final class ConnectionEngine extends EngineSession {
         }
 
         private void drive() {
-            runCommands();
+            runSubmitted();
             collectEvents();
             while (!finished) {
                 step();
@@ -140,11 +140,7 @@ final class ConnectionEngine extends EngineSession {
                 transportFailed(e);
             }
             advanceClock();
-            runCommands();
-            if (abortRequested.get()) {
-                endpoint().disconnect();
-                finished = true;
-            }
+            runSubmitted();
             checkPreparation();
             collectEvents();
             try {
@@ -154,6 +150,14 @@ final class ConnectionEngine extends EngineSession {
             }
             collectEvents();
             finishClosing();
+        }
+
+        private void runSubmitted() {
+            runCommands();
+            if (abortRequested.get()) {
+                endpoint().disconnect();
+                finished = true;
+            }
         }
 
         private void receive() throws IOException {
