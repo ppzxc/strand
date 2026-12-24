@@ -161,12 +161,17 @@ final class SettingsChecks {
     private static Executor guard(final Executor appExecutor) {
         return task -> {
             final Thread caller = Thread.currentThread();
-            appExecutor.execute(() -> {
-                if (caller.equals(Thread.currentThread())) {
-                    throw new RejectedExecutionException("실행기가 호출 스레드에서 작업을 실행했다");
-                }
-                task.run();
-            });
+            final boolean[] submitting = {true};
+            try {
+                appExecutor.execute(() -> {
+                    if (caller.equals(Thread.currentThread()) && submitting[0]) {
+                        throw new RejectedExecutionException("실행기가 호출 스레드에서 작업을 실행했다");
+                    }
+                    task.run();
+                });
+            } finally {
+                submitting[0] = false;
+            }
         };
     }
 
