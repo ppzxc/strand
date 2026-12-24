@@ -1,38 +1,35 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.OwnRequestLedgerFixture.MAX_FRAME;
+import static io.github.ppzxc.strand.core.internal.OwnRequestLedgerFixture.SUCCESS_STATUS;
+import static io.github.ppzxc.strand.core.internal.OwnRequestLedgerFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.List;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-abstract class OwnRequestLedgerPart4 extends OwnRequestLedgerPart3 {
+class OwnRequestLedgerAdmissionTest {
+
+    final Outbox outbox = new Outbox();
+    final OwnRequestLedger ledger = new OwnRequestLedger(outbox, 1, 1);
 
     @Test
-    void deadlineSurvivesNumbering() {
+    void issueTicketHandsOutTicketsInOrder() {
         final SoftAssertions softly = new SoftAssertions();
-        ledger.queue(TYPE, new byte[0], 5L);
-        softly.assertThat(ledger.openQueued(Long.MAX_VALUE, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.ADMITTED);
-        final List<OwnRequestLedger.Outcome> ended = expire(ledger, 6);
-        softly.assertThat(ended).hasSize(1);
-        softly.assertThat(matchesEnded(ended.get(0), 1, Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED, false))
-                .isTrue();
-        softly.assertThat(drain()).isEmpty();
+        softly.assertThat(ledger.issueTicket()).isZero();
+        softly.assertThat(ledger.issueTicket()).isEqualTo(1);
+        softly.assertThat(ledger.nextTicket()).isEqualTo(2);
         softly.assertAll();
     }
 
     @Test
-    void queuedRequestsGetNumbersInTicketOrderBelowTheLimit() {
+    void ticketAndStreamLookupsFindTheSameRequest() {
         final SoftAssertions softly = new SoftAssertions();
-        final long ticketA = ledger.queue(TYPE, new byte[0], null);
-        final long ticketB = ledger.queue(TYPE, new byte[0], null);
-        final long ticketC = ledger.queue(TYPE, new byte[0], null);
-        softly.assertThat(ledger.openQueued(ticketC, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.ADMITTED);
-        softly.assertThat(ledger.openQueued(ticketC, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.ADMITTED);
-        softly.assertThat(ledger.openQueued(ticketC, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.NONE);
-        softly.assertThat(ledger.streamIdOf(ticketA)).isEqualTo(1L);
-        softly.assertThat(ledger.streamIdOf(ticketB)).isEqualTo(3L);
-        softly.assertThat(ledger.stateOfTicket(ticketC)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
+        OwnRequestLedgerFixture.accept(ledger, 1, 0);
+        softly.assertThat(ledger.streamIdOf(0)).isEqualTo(1L);
+        softly.assertThat(ledger.stateOfTicket(0)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
+        softly.assertThat(ledger.stateOfStream(1)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
+        softly.assertThat(ledger.openCount()).isEqualTo(1);
         softly.assertAll();
     }
 
@@ -40,11 +37,11 @@ abstract class OwnRequestLedgerPart4 extends OwnRequestLedgerPart3 {
     void refusalConsumesATicketButNoStreamNumber() {
         final SoftAssertions softly = new SoftAssertions();
         ledger.setPeerMaxConcurrentStreams(1);
-        accept(1, 0);
+        OwnRequestLedgerFixture.accept(ledger, 1, 0);
         softly.assertThat(ledger.open(TYPE, new byte[0], null, MAX_FRAME))
                 .isEqualTo(OwnRequestLedger.Admission.STREAM_LIMIT);
         softly.assertThat(ledger.nextTicket()).isEqualTo(2);
-        startWrite();
+        OwnRequestLedgerFixture.startWrite(outbox, ledger);
         softly.assertThat(ledger.onResponse(1, TYPE, SUCCESS_STATUS, new byte[0]))
                 .isNotNull();
         softly.assertThat(ledger.open(TYPE, new byte[0], null, MAX_FRAME))
@@ -71,7 +68,7 @@ abstract class OwnRequestLedgerPart4 extends OwnRequestLedgerPart3 {
         final OwnRequestLedger last = new OwnRequestLedger(lastOutbox, Long.MAX_VALUE, 1);
         last.setPeerMaxConcurrentStreams(1);
         softly.assertThat(last.open(TYPE, new byte[0], null, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.ADMITTED);
-        writeAll(lastOutbox, last);
+        OwnRequestLedgerFixture.writeAll(lastOutbox, last);
         softly.assertThat(last.onResponse(Long.MAX_VALUE, TYPE, SUCCESS_STATUS, new byte[0]))
                 .isNotNull();
         softly.assertThat(last.open(TYPE, new byte[0], null, MAX_FRAME))
@@ -87,33 +84,17 @@ abstract class OwnRequestLedgerPart4 extends OwnRequestLedgerPart3 {
     }
 
     @Test
-    void issueTicketHandsOutTicketsInOrder() {
+    void endedRequestIsInNoIndex() {
         final SoftAssertions softly = new SoftAssertions();
-        softly.assertThat(ledger.issueTicket()).isZero();
-        softly.assertThat(ledger.issueTicket()).isEqualTo(1);
-        softly.assertThat(ledger.nextTicket()).isEqualTo(2);
+        OwnRequestLedgerFixture.accept(ledger, 1, 0);
+        OwnRequestLedgerFixture.startWrite(outbox, ledger);
+        ledger.onResponse(1, TYPE, SUCCESS_STATUS, new byte[0]);
+        softly.assertThat(ledger.streamIdOf(0)).isNull();
+        softly.assertThat(ledger.stateOfTicket(0)).isNull();
+        softly.assertThat(ledger.stateOfStream(1)).isNull();
+        softly.assertThat(ledger.openCount()).isZero();
+        softly.assertThat(ledger.cancelTicket(0)).isNull();
+        softly.assertThat(ledger.cancelStream(1, Status.CANCELLED)).isNull();
         softly.assertAll();
     }
-
-    @Test
-    void closingEndsOnlyQueuedRequests() {
-        final SoftAssertions softly = new SoftAssertions();
-        accept(1, 0);
-        ledger.queue(TYPE, new byte[0], null);
-        ledger.queue(TYPE, new byte[0], null);
-        final List<OwnRequestLedger.Outcome> ended = ledger.onClosing();
-        softly.assertThat(ended).hasSize(2);
-        softly.assertThat(matchesEnded(ended.get(0), 0, Status.UNAVAILABLE, Certainty.NOT_PROCESSED, false))
-                .isTrue();
-        softly.assertThat(ledger.stateOfStream(1)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
-        softly.assertThat(ledger.openQueued(Long.MAX_VALUE, MAX_FRAME)).isEqualTo(OwnRequestLedger.Admission.NONE);
-        softly.assertAll();
-    }
-
-    @Override
-    boolean isOwnRequestLedgerPart3() {
-        return true;
-    }
-
-    abstract boolean isOwnRequestLedgerPart4();
 }

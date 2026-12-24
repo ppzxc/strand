@@ -1,14 +1,43 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.OwnRequestLedgerFixture.MAX_FRAME;
+import static io.github.ppzxc.strand.core.internal.OwnRequestLedgerFixture.SUCCESS_STATUS;
+import static io.github.ppzxc.strand.core.internal.OwnRequestLedgerFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.ppzxc.strand.core.internal.OwnRequestLedgerModel.Model;
+import io.github.ppzxc.strand.core.internal.OwnRequestLedgerModel.Phase;
+import io.github.ppzxc.strand.core.internal.OwnRequestLedgerModel.RequestModel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 
 @SuppressWarnings("PMD.LawOfDemeter")
-abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
+final class OwnRequestLedgerModelEvents {
+
+    private OwnRequestLedgerModelEvents() {}
+
+    static void submit(final OwnRequestLedger ledger, final Model model, final Random random, final String context) {
+        final long ticket = model.nextTicket;
+        assertThat(ledger.nextTicket()).as(context).isEqualTo(ticket);
+        final Long deadline = random.nextBoolean() ? model.now + 1 + random.nextInt(5) : null;
+        final byte[] payload = new byte[random.nextInt(3)];
+        if (!model.gate) {
+            assertThat(ledger.queue(TYPE, payload, deadline)).as(context).isEqualTo(ticket);
+            model.recordTicket(new RequestModel(ticket, deadline));
+            return;
+        }
+        final OwnRequestLedger.Admission expected = model.admission();
+        assertThat(ledger.open(TYPE, payload, deadline, MAX_FRAME)).as(context).isEqualTo(expected);
+        if (expected == OwnRequestLedger.Admission.ADMITTED) {
+            final RequestModel request = new RequestModel(ticket, deadline);
+            model.recordTicket(request);
+            OwnRequestLedgerModel.number(model, request);
+        } else {
+            model.recordTicket(Model.ABSENT_REQUEST);
+        }
+    }
 
     static void openQueued(final OwnRequestLedger ledger, final Model model, final long before, final String context) {
         while (true) {
@@ -22,9 +51,26 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
             final OwnRequestLedger.Admission expected = model.admission();
             assertThat(actual).as(context).isEqualTo(expected);
             if (expected == OwnRequestLedger.Admission.ADMITTED) {
-                number(model, head);
+                OwnRequestLedgerModel.number(model, head);
             } else {
                 model.removeTicket(head.ticket);
+            }
+        }
+    }
+
+    static void writeStarted(final OwnRequestLedger ledger, final Model model, final Outbox box, final String context) {
+        long unwritten = 0;
+        for (final RequestModel request : model.byTicket) {
+            if (request != Model.ABSENT_REQUEST && request.phase == Phase.UNWRITTEN) {
+                unwritten++;
+            }
+        }
+        assertThat(OwnRequestLedgerFixture.writeAll(box, ledger))
+                .as("쓰기 전 요청의 프레임만 쓰기 대기열에 있다 " + context)
+                .hasSize((int) unwritten);
+        for (final RequestModel request : model.byTicket) {
+            if (request != Model.ABSENT_REQUEST && request.phase == Phase.UNWRITTEN) {
+                request.phase = Phase.WRITTEN;
             }
         }
     }
@@ -37,7 +83,8 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
             assertThat(actual).as(context).isNull();
             return;
         }
-        assertOutcome(Objects.requireNonNull(actual), request, Status.CANCELLED, Model.unfinished(request));
+        OwnRequestLedgerModel.assertOutcome(
+                Objects.requireNonNull(actual), request, Status.CANCELLED, Model.unfinished(request));
     }
 
     static void cancelStream(
@@ -52,7 +99,8 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
             return;
         }
         model.removeTicket(request.ticket);
-        assertOutcome(Objects.requireNonNull(actual), request, Status.CANCELLED, Model.unfinished(request));
+        OwnRequestLedgerModel.assertOutcome(
+                Objects.requireNonNull(actual), request, Status.CANCELLED, Model.unfinished(request));
     }
 
     static void respondOrReset(
@@ -89,10 +137,11 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
         final List<RequestModel> dueNumbered = new ArrayList<>(model.numberedInStreamOrder());
         dueNumbered.removeIf(request -> request.deadlineAt == null || model.now <= request.deadlineAt);
         due.addAll(dueNumbered);
-        final List<OwnRequestLedger.Outcome> actual = expire(ledger, model.now);
+        final List<OwnRequestLedger.Outcome> actual = OwnRequestLedgerFixture.expire(ledger, model.now);
         assertThat(actual).as(context).hasSameSizeAs(due);
         for (int i = 0; i < due.size(); i++) {
-            assertOutcome(actual.get(i), due.get(i), Status.DEADLINE_EXCEEDED, Model.unfinished(due.get(i)));
+            OwnRequestLedgerModel.assertOutcome(
+                    actual.get(i), due.get(i), Status.DEADLINE_EXCEEDED, Model.unfinished(due.get(i)));
             model.removeTicket(due.get(i).ticket);
         }
     }
@@ -108,7 +157,8 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
             final List<OwnRequestLedger.Outcome> actual = ledger.endAfter(last);
             assertThat(actual).as(context).hasSameSizeAs(cut);
             for (int i = 0; i < cut.size(); i++) {
-                assertOutcome(actual.get(i), cut.get(i), Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
+                OwnRequestLedgerModel.assertOutcome(
+                        actual.get(i), cut.get(i), Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
                 model.removeTicket(cut.get(i).ticket);
             }
         }
@@ -116,36 +166,11 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
         final List<OwnRequestLedger.Outcome> actual = ledger.onClosing();
         assertThat(actual).as(context).hasSameSizeAs(queued);
         for (int i = 0; i < queued.size(); i++) {
-            assertOutcome(actual.get(i), queued.get(i), Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
+            OwnRequestLedgerModel.assertOutcome(
+                    actual.get(i), queued.get(i), Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
             model.removeTicket(queued.get(i).ticket);
         }
         model.closing = true;
-    }
-
-    static void assertInSync(final OwnRequestLedger ledger, final Model model, final String context) {
-        assertThat(ledger.openCount()).as(context).isEqualTo(model.numbered());
-        for (long t = 0; t < model.nextTicket; t++) {
-            final RequestModel request = model.byTicket.get((int) t);
-            if (request == Model.ABSENT_REQUEST) {
-                assertThat(ledger.stateOfTicket(t))
-                        .as(TICKET_CONTEXT, t, context)
-                        .isNull();
-                assertThat(ledger.streamIdOf(t)).as(TICKET_CONTEXT, t, context).isNull();
-                continue;
-            }
-            final OwnRequestLedger.RequestState state = request.phase == Phase.QUEUED
-                    ? OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER
-                    : request.phase == Phase.UNWRITTEN
-                            ? OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN
-                            : OwnRequestLedger.RequestState.WRITING_STARTED;
-            assertThat(ledger.stateOfTicket(t)).as(TICKET_CONTEXT, t, context).isEqualTo(state);
-            if (request.phase == Phase.QUEUED) {
-                assertThat(ledger.streamIdOf(t)).as(TICKET_CONTEXT, t, context).isNull();
-            } else {
-                assertThat(ledger.streamIdOf(t)).as(TICKET_CONTEXT, t, context).isEqualTo(request.streamId);
-                assertThat(ledger.stateOfStream(request.streamId)).as(context).isEqualTo(state);
-            }
-        }
     }
 
     static void transportClosed(final OwnRequestLedger ledger, final Model model, final String context) {
@@ -154,19 +179,15 @@ abstract class OwnRequestLedgerPart1 extends OwnRequestLedgerPart0 {
         final List<OwnRequestLedger.Outcome> actual = ledger.onTransportClosed(false);
         assertThat(actual).as(context).hasSameSizeAs(expected);
         for (int i = 0; i < expected.size(); i++) {
-            assertOutcome(actual.get(i), expected.get(i), Status.UNAVAILABLE, Model.unfinished(expected.get(i)));
+            OwnRequestLedgerModel.assertOutcome(
+                    actual.get(i), expected.get(i), Status.UNAVAILABLE, Model.unfinished(expected.get(i)));
         }
         for (int index = 0; index < model.byTicket.size(); index++) {
             model.byTicket.set(index, Model.ABSENT_REQUEST);
         }
-        assertInSync(ledger, model, context);
-        assertThat(expire(ledger, Long.MAX_VALUE)).as(context).isEmpty();
+        OwnRequestLedgerModel.assertInSync(ledger, model, context);
+        assertThat(OwnRequestLedgerFixture.expire(ledger, Long.MAX_VALUE))
+                .as(context)
+                .isEmpty();
     }
-
-    @Override
-    boolean isOwnRequestLedgerPart0() {
-        return true;
-    }
-
-    abstract boolean isOwnRequestLedgerPart1();
 }

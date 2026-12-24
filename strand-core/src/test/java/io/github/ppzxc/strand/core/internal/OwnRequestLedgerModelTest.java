@@ -1,13 +1,12 @@
 package io.github.ppzxc.strand.core.internal;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
-import java.util.ArrayList;
-import java.util.List;
+import io.github.ppzxc.strand.core.internal.OwnRequestLedgerModel.Model;
 import java.util.Random;
+import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("PMD.LawOfDemeter")
-abstract class OwnRequestLedgerPart2 extends OwnRequestLedgerPart1 {
+class OwnRequestLedgerModelTest {
 
     static boolean applyHigh(
             final int choice,
@@ -19,13 +18,15 @@ abstract class OwnRequestLedgerPart2 extends OwnRequestLedgerPart1 {
         boolean closed = false;
         switch (choice) {
             case 6:
-                cancelTicket(ledger, model, random.nextInt((int) model.nextTicket + 2) - 1, context);
+                OwnRequestLedgerModelEvents.cancelTicket(
+                        ledger, model, random.nextInt((int) model.nextTicket + 2) - 1, context);
                 break;
             case 7:
-                cancelStream(ledger, model, first + 2L * random.nextInt((int) model.nextTicket + 2), context);
+                OwnRequestLedgerModelEvents.cancelStream(
+                        ledger, model, first + 2L * random.nextInt((int) model.nextTicket + 2), context);
                 break;
             case 8:
-                respondOrReset(
+                OwnRequestLedgerModelEvents.respondOrReset(
                         ledger,
                         model,
                         first + 2L * random.nextInt((int) model.nextTicket + 2),
@@ -33,47 +34,19 @@ abstract class OwnRequestLedgerPart2 extends OwnRequestLedgerPart1 {
                         context);
                 break;
             case 9:
-                advance(ledger, model, 1 + random.nextInt(4), context);
+                OwnRequestLedgerModelEvents.advance(ledger, model, 1 + random.nextInt(4), context);
                 break;
             case 10:
-                close(ledger, model, random, context);
+                OwnRequestLedgerModelEvents.close(ledger, model, random, context);
                 break;
             default:
                 if (random.nextInt(6) == 0) {
-                    transportClosed(ledger, model, context);
+                    OwnRequestLedgerModelEvents.transportClosed(ledger, model, context);
                     closed = true;
                 }
                 break;
         }
         return closed;
-    }
-
-    static List<OutboundMessage> writeAll(final Outbox box, final OwnRequestLedger ledger) {
-        final List<OutboundMessage> written = new ArrayList<>();
-        for (Outbox.QueueNode node = box.first(); node != null; node = box.first()) {
-            written.add(node.message);
-            ledger.onWriteStarted(node);
-            box.removeForWriting(node);
-            ledger.onWriteCompleted(node);
-        }
-        return written;
-    }
-
-    static void writeStarted(final OwnRequestLedger ledger, final Model model, final Outbox box, final String context) {
-        long unwritten = 0;
-        for (final RequestModel request : model.byTicket) {
-            if (request != Model.ABSENT_REQUEST && request.phase == Phase.UNWRITTEN) {
-                unwritten++;
-            }
-        }
-        assertThat(writeAll(box, ledger))
-                .as("쓰기 전 요청의 프레임만 쓰기 대기열에 있다 " + context)
-                .hasSize((int) unwritten);
-        for (final RequestModel request : model.byTicket) {
-            if (request != Model.ABSENT_REQUEST && request.phase == Phase.UNWRITTEN) {
-                request.phase = Phase.WRITTEN;
-            }
-        }
     }
 
     static void applyLow(
@@ -87,17 +60,18 @@ abstract class OwnRequestLedgerPart2 extends OwnRequestLedgerPart1 {
             case 0:
             case 1:
             case 2:
-                submit(ledger, model, random, context);
+                OwnRequestLedgerModelEvents.submit(ledger, model, random, context);
                 break;
             case 3:
                 model.gate = true;
-                openQueued(ledger, model, Long.MAX_VALUE, context);
+                OwnRequestLedgerModelEvents.openQueued(ledger, model, Long.MAX_VALUE, context);
                 break;
             case 4:
-                openQueued(ledger, model, random.nextInt((int) model.nextTicket + 1), context);
+                OwnRequestLedgerModelEvents.openQueued(
+                        ledger, model, random.nextInt((int) model.nextTicket + 1), context);
                 break;
             default:
-                writeStarted(ledger, model, box, context);
+                OwnRequestLedgerModelEvents.writeStarted(ledger, model, box, context);
                 break;
         }
     }
@@ -133,7 +107,7 @@ abstract class OwnRequestLedgerPart2 extends OwnRequestLedgerPart1 {
             final String context = "seed " + seed + " step " + step;
             stopped = applyStep(ledger, model, box, random, first, context);
             if (!stopped) {
-                assertInSync(ledger, model, context);
+                OwnRequestLedgerModel.assertInSync(ledger, model, context);
             }
         }
         return stopped;
@@ -149,18 +123,15 @@ abstract class OwnRequestLedgerPart2 extends OwnRequestLedgerPart1 {
         ledger.setPeerMaxConcurrentStreams(limit);
         final Model model = new Model(first, limit);
         if (!runSteps(ledger, model, box, random, first, seed)) {
-            transportClosed(ledger, model, "seed " + seed + " end");
+            OwnRequestLedgerModelEvents.transportClosed(ledger, model, "seed " + seed + " end");
         }
     }
 
-    void startWrite() {
-        writeAll(outbox, ledger);
+    @Test
+    void ledgerAgreesWithModelUnderRandomEventOrder() {
+        for (long seed = 0; seed < 400; seed++) {
+            final long scenarioSeed = seed;
+            assertThatCode(() -> runScenario(scenarioSeed)).doesNotThrowAnyException();
+        }
     }
-
-    @Override
-    boolean isOwnRequestLedgerPart1() {
-        return true;
-    }
-
-    abstract boolean isOwnRequestLedgerPart2();
 }

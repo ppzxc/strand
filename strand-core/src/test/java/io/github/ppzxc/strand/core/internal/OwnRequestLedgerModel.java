@@ -5,19 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Random;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LawOfDemeter")
-abstract class OwnRequestLedgerPart0 {
+final class OwnRequestLedgerModel {
 
-    static final int TYPE = 0x0100;
-    static final int SUCCESS_STATUS = 0;
-    static final long MAX_FRAME = HelloParams.DEFAULT_MAX_FRAME_SIZE;
     static final String TICKET_CONTEXT = "ticket %d %s";
 
-    final Outbox outbox = new Outbox();
-    final OwnRequestLedger ledger = new OwnRequestLedger(outbox, 1, 1);
+    private OwnRequestLedgerModel() {}
 
     enum Phase {
         QUEUED,
@@ -116,43 +111,10 @@ abstract class OwnRequestLedgerPart0 {
         }
     }
 
-    static List<OwnRequestLedger.Outcome> expire(final OwnRequestLedger target, final long now) {
-        final List<OwnRequestLedger.Outcome> ended = new ArrayList<>();
-        target.expire(now, ended::add);
-        return ended;
-    }
-
-    void accept(final long streamId, final long ticket) {
-        accept(streamId, ticket, null);
-    }
-
-    void accept(final long streamId, final long ticket, final @Nullable Long deadlineAt) {
-        assertThat(ledger.nextTicket()).isEqualTo(ticket);
-        assertThat(ledger.open(TYPE, new byte[0], deadlineAt, MAX_FRAME))
-                .isEqualTo(OwnRequestLedger.Admission.ADMITTED);
-        assertThat(ledger.streamIdOf(ticket)).isEqualTo(streamId);
-    }
-
-    static boolean matchesEnded(
-            final OwnRequestLedger.@Nullable Outcome outcome,
-            final long streamId,
-            final int status,
-            final Certainty certainty,
-            final boolean reset) {
-        return outcome != null
-                && outcome.streamId == streamId
-                && outcome.status == status
-                && outcome.certainty == certainty
-                && outcome.resetToSend == reset;
-    }
-
-    static void verifyEnded(
-            final OwnRequestLedger.Outcome outcome,
-            final long streamId,
-            final int status,
-            final Certainty certainty,
-            final boolean reset) {
-        assertThat(matchesEnded(outcome, streamId, status, certainty, reset)).isTrue();
+    static void number(final Model model, final RequestModel request) {
+        request.phase = Phase.UNWRITTEN;
+        request.streamId = model.nextStream;
+        model.nextStream += 2;
     }
 
     static void assertOutcome(
@@ -166,32 +128,29 @@ abstract class OwnRequestLedgerPart0 {
         assertThat(actual.resetToSend).isEqualTo(certainty == Certainty.UNKNOWN && status != Status.UNAVAILABLE);
     }
 
-    static void number(final Model model, final RequestModel request) {
-        request.phase = Phase.UNWRITTEN;
-        request.streamId = model.nextStream;
-        model.nextStream += 2;
-    }
-
-    static void submit(final OwnRequestLedger ledger, final Model model, final Random random, final String context) {
-        final long ticket = model.nextTicket;
-        assertThat(ledger.nextTicket()).as(context).isEqualTo(ticket);
-        final Long deadline = random.nextBoolean() ? model.now + 1 + random.nextInt(5) : null;
-        final byte[] payload = new byte[random.nextInt(3)];
-        if (!model.gate) {
-            assertThat(ledger.queue(TYPE, payload, deadline)).as(context).isEqualTo(ticket);
-            model.recordTicket(new RequestModel(ticket, deadline));
-            return;
+    static void assertInSync(final OwnRequestLedger ledger, final Model model, final String context) {
+        assertThat(ledger.openCount()).as(context).isEqualTo(model.numbered());
+        for (long t = 0; t < model.nextTicket; t++) {
+            final RequestModel request = model.byTicket.get((int) t);
+            if (request == Model.ABSENT_REQUEST) {
+                assertThat(ledger.stateOfTicket(t))
+                        .as(TICKET_CONTEXT, t, context)
+                        .isNull();
+                assertThat(ledger.streamIdOf(t)).as(TICKET_CONTEXT, t, context).isNull();
+                continue;
+            }
+            final OwnRequestLedger.RequestState state = request.phase == Phase.QUEUED
+                    ? OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER
+                    : request.phase == Phase.UNWRITTEN
+                            ? OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN
+                            : OwnRequestLedger.RequestState.WRITING_STARTED;
+            assertThat(ledger.stateOfTicket(t)).as(TICKET_CONTEXT, t, context).isEqualTo(state);
+            if (request.phase == Phase.QUEUED) {
+                assertThat(ledger.streamIdOf(t)).as(TICKET_CONTEXT, t, context).isNull();
+            } else {
+                assertThat(ledger.streamIdOf(t)).as(TICKET_CONTEXT, t, context).isEqualTo(request.streamId);
+                assertThat(ledger.stateOfStream(request.streamId)).as(context).isEqualTo(state);
+            }
         }
-        final OwnRequestLedger.Admission expected = model.admission();
-        assertThat(ledger.open(TYPE, payload, deadline, MAX_FRAME)).as(context).isEqualTo(expected);
-        if (expected == OwnRequestLedger.Admission.ADMITTED) {
-            final RequestModel request = new RequestModel(ticket, deadline);
-            model.recordTicket(request);
-            number(model, request);
-        } else {
-            model.recordTicket(Model.ABSENT_REQUEST);
-        }
     }
-
-    abstract boolean isOwnRequestLedgerPart0();
 }
