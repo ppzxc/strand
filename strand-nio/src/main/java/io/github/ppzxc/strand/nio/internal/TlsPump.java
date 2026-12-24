@@ -103,6 +103,29 @@ class TlsPump extends TlsIo {
     }
 
     final void pump() throws IOException {
+        try {
+            advance();
+        } catch (SSLException e) {
+            offerAlert();
+            throw e;
+        }
+    }
+
+    private void offerAlert() {
+        try {
+            engine.closeOutbound();
+            boolean produced;
+            do {
+                wrapControl();
+                produced = controlOut.hasRemaining();
+                flush();
+            } while (produced && outQueue.isEmpty());
+        } catch (IOException ignored) {
+            IgnoredFailure.acknowledge();
+        }
+    }
+
+    private void advance() throws IOException {
         boolean progress;
         do {
             flush();
