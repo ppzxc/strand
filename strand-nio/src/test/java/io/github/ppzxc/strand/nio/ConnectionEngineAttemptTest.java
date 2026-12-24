@@ -35,17 +35,17 @@ class ConnectionEngineAttemptTest {
     }
 
     private NioStrandConnection silentPeerConnection() {
-        return silentPeerConnection(() -> {});
+        return silentPeerConnection(ConnectionParams.Role.CLIENT, () -> {});
     }
 
-    private NioStrandConnection silentPeerConnection(final Runnable whileOpening) {
+    private NioStrandConnection silentPeerConnection(final ConnectionParams.Role role, final Runnable whileOpening) {
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
         assertThat(ConnectionAdmission.admit(budgets, space)).isNull();
         final InMemoryPassage passage =
                 closeables.track(InMemoryPassage.streams().first());
         final ConnectionParams params = new ConnectionParams(
-                ConnectionParams.Role.CLIENT,
+                role,
                 EndpointConfig.defaults().maxConcurrentStreams(8),
                 remaining -> {
                     whileOpening.run();
@@ -68,7 +68,7 @@ class ConnectionEngineAttemptTest {
                         failure.complete(value);
                     }
                 },
-                new ConnectionHandlers(null, null, null));
+                new ConnectionHandlers(null, null, credentials -> AuthenticationResult.accepted("peer")));
         params.useAttempt(attempt);
         return new NioStrandConnection(params);
     }
@@ -92,8 +92,9 @@ class ConnectionEngineAttemptTest {
     void aCancelAcceptedWhileThePassageIsOpeningEndsTheConnectionAndReturnsItsSlots()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        final NioStrandConnection connection =
-                silentPeerConnection(() -> softly.assertThat(attempt.cancel()).isTrue());
+        final NioStrandConnection connection = silentPeerConnection(
+                ConnectionParams.Role.CLIENT,
+                () -> softly.assertThat(attempt.cancel()).isTrue());
 
         connection.start();
 
@@ -102,6 +103,22 @@ class ConnectionEngineAttemptTest {
         softly.assertThat(fixture.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         softly.assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isZero();
         softly.assertThat(owner.usage(Resource.PREPARING_CONNECTIONS).current()).isZero();
+        softly.assertAll();
+    }
+
+    @Test
+    void anAbortWhileTheServerPassageIsOpeningEndsTheConnectionWithoutWaitingForThePeerOrTheDeadline()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final CompletableFuture<NioStrandConnection> opening = new CompletableFuture<>();
+        final NioStrandConnection connection = silentPeerConnection(
+                ConnectionParams.Role.SERVER, () -> opening.join().abort());
+        opening.complete(connection);
+
+        connection.start();
+
+        softly.assertThat(fixture.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        softly.assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isZero();
         softly.assertAll();
     }
 
