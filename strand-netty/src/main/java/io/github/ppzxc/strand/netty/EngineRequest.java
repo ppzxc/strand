@@ -61,7 +61,7 @@ class EngineRequest extends EnginePart3 {
 
     void releaseSlots() {
         dropEarlyRequests(false);
-        returnAllHeldBytes();
+        requestBudgets.returnAllHeldBytes();
         connectionParams.releaseAllPreparationBytes();
         ConnectionAdmission.releaseProgress(
                 connectionParams.budgets(), connectionParams.space, ConnectionAdmission.progressKinds().length);
@@ -162,7 +162,7 @@ class EngineRequest extends EnginePart3 {
             if (heldStreamId != NO_STREAM && reserved) {
                 reserved = false;
                 connectionParams.budgets().release(Resource.OUTGOING_REQUESTS, 1);
-                holdBytes(heldStreamId, Resource.OUTGOING_BYTES, bytes);
+                requestBudgets.holdBytes(heldStreamId, Resource.OUTGOING_BYTES, bytes);
             } else {
                 returnReservation();
             }
@@ -186,7 +186,7 @@ class EngineRequest extends EnginePart3 {
         void returnReservation() {
             if (reserved) {
                 reserved = false;
-                releaseOutgoing(bytes);
+                requestBudgets.releaseOutgoing(bytes);
             }
         }
     }

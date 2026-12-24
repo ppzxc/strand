@@ -83,10 +83,9 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/DeadlineSettings.ja
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineDispatch.java|PMD.ArrayIsStoredDirectly|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineDispatch.java|PMD.AvoidCatchingGenericException|3
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineDispatch.java|PMD.LoosePackageCoupling|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineHold.java|PMD.AvoidCatchingGenericException|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineHold.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineLoops.java|PMD.AvoidCatchingGenericException|3
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineLoops.java|PMD.LoosePackageCoupling|1
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EnginePart1.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EnginePart1.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EnginePart2.java|PMD.AvoidCatchingGenericException|3
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EnginePart2.java|PMD.LoosePackageCoupling|1
@@ -103,7 +102,7 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineRequest.java|
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineRequest.java|PMD.AvoidCatchingGenericException|2
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineRequest.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineState.java|PMD.LoosePackageCoupling|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineState.java|PMD.UseConcurrentHashMap|3
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/EngineState.java|PMD.UseConcurrentHashMap|2
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/GroupSettings.java|PMD.PublicMemberInNonPublicType|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/IncomingRequest.java|PMD.ArrayIsStoredDirectly|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/Listener.java|FutureReturnValueIgnored|1
@@ -126,6 +125,7 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/OwnerShutdown.java|
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/PreparationBytes.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/PreparationFailure.java|EI_EXPOSE_REP|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/PreparedHandler.java|PMD.ShortMethodName|2
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/RequestBudgets.java|PMD.UseConcurrentHashMap|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/RequestHandler.java|PMD.SignatureDeclareThrowsException|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/RequestHandler.java|THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/ConnectionBudgets.java|PMD.UseConcurrentHashMap|1

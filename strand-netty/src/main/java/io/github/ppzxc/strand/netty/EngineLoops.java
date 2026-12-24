@@ -202,7 +202,7 @@ class EngineLoops extends EngineDispatch {
                 collectEvents();
             } finally {
                 outbound.release();
-                returnAllHeldBytes();
+                requestBudgets.returnAllHeldBytes();
                 inbound.release();
                 if (tls != null) {
                     tls.release();

@@ -68,8 +68,7 @@ class EngineState {
     @Nullable
     Throwable connectFailure;
 
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
-    final Map<Long, EngineHold.HeldBytes> heldBytes = new HashMap<>();
+    final RequestBudgets requestBudgets;
 
     EngineState(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super();
@@ -77,6 +76,7 @@ class EngineState {
         this.connectionParams = params;
         this.channel = new AtomicReference<>(channel);
         this.loop = params.eventLoop();
+        this.requestBudgets = new RequestBudgets(params);
         this.stage =
                 params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
         this.collectionSpace = CollectionSpace.of(

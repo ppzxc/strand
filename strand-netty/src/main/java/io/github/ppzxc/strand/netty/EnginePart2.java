@@ -9,7 +9,7 @@ import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Objects;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-class EnginePart2 extends EngineHold {
+class EnginePart2 extends EnginePart1 {
     EnginePart2(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
     }

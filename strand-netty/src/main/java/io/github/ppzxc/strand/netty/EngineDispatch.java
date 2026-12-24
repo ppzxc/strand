@@ -130,7 +130,7 @@ class EngineDispatch extends EnginePipes {
                     result, request.type(), ConnectionEngine.EMPTY, ConnectionEngine.EMPTY, bytes, deadlineAt);
             entry.finishLocally(Status.UNAVAILABLE, Certainty.NOT_PROCESSED, null);
         } else {
-            final Resource exhausted = reserveOutgoing(bytes);
+            final Resource exhausted = requestBudgets.reserveOutgoing(bytes);
             if (exhausted != null) {
                 entry = new OutgoingEntry(
                         result, request.type(), ConnectionEngine.EMPTY, ConnectionEngine.EMPTY, bytes, deadlineAt);
@@ -291,14 +291,14 @@ class EngineDispatch extends EnginePipes {
                     acceptance = ResponseAcceptance.accepted();
                 } else {
                     acceptance = ResponseAcceptance.requestEnded();
-                    returnIncoming(state);
+                    requestBudgets.returnIncoming(state);
                 }
             } catch (IllegalArgumentException e) {
                 assert status >= 0 && status <= 16 : "검증을 지난 status여야 한다: " + status;
                 acceptance = ResponseAcceptance.resourceExhausted(Resource.PEER_FRAME_SIZE);
             }
             if (accepted) {
-                holdBytes(state.streamId, Resource.RESPONSE_BYTES, body.length);
+                requestBudgets.holdBytes(state.streamId, Resource.RESPONSE_BYTES, body.length);
             } else {
                 connectionParams.budgets().release(Resource.RESPONSE_BYTES, body.length);
             }

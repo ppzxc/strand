@@ -451,7 +451,7 @@ class EnginePipes extends EnginePart5 {
                     final EndpointOutput output = coreEndpoint.nextOutput();
                     if (output == null) {
                         release();
-                        returnAllHeldBytes();
+                        requestBudgets.returnAllHeldBytes();
                         open = false;
                     } else {
                         final int count = emit(output);
@@ -527,7 +527,7 @@ class EnginePipes extends EnginePart5 {
                 writing = Optional.empty();
                 writingBytes = ConnectionEngine.EMPTY;
                 if (released.isPresent()) {
-                    returnHeldBytes(released.get().applicationStreamId());
+                    requestBudgets.returnHeldBytes(released.get().applicationStreamId());
                 }
                 if (writingBuffer.isPresent()) {
                     final ByteBuf buffer = writingBuffer.get();
@@ -561,14 +561,14 @@ class EnginePipes extends EnginePart5 {
                     if (flushed && established) {
                         final EndpointOutput output = coreEndpoint.nextOutput();
                         if (output == null) {
-                            returnAllHeldBytes();
+                            requestBudgets.returnAllHeldBytes();
                             result = true;
                             open = false;
                         } else {
                             final byte[] frame = output.readOnlyBytes();
                             messages.sendMessage(frame);
                             coreEndpoint.outputProgress(output.id(), frame.length);
-                            returnHeldBytes(output.applicationStreamId());
+                            requestBudgets.returnHeldBytes(output.applicationStreamId());
                             progressed = true;
                         }
                     } else if (flushed) {

@@ -12,12 +12,6 @@ class EnginePart1 extends EngineState {
         super(facade, params, channel);
     }
 
-    void returnIncomingBytes(final IncomingState state) {
-        if (state.claimBytesReturn()) {
-            connectionParams.budgets().release(Resource.INCOMING_BYTES, state.reservedBytes);
-        }
-    }
-
     long deadlineAfter(final Duration duration) {
         long nanos;
         try {
@@ -54,5 +48,28 @@ class EnginePart1 extends EngineState {
 
     void releasePreparingSlot() {
         preparation.releaseSlot(() -> connectionParams.budgets().releaseOwner(Resource.PREPARING_CONNECTIONS, 1));
+    }
+
+    void completeReleased() {
+        if (releasedNotified) {
+            return;
+        }
+        releasedNotified = connectionParams.completeReleased();
+    }
+
+    boolean attemptEnded() {
+        return connectFailure != null || tornDown.get();
+    }
+
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    void notifyReady(final ConnectionEngine.EngineLoop loop) {
+        try {
+            connectionParams.executeApplication(() -> connectionParams.notifyReady(facade));
+        } catch (RuntimeException | Error e) {
+            if (connectionParams.role() == ConnectionParams.Role.CLIENT) {
+                loop.abandon();
+                connectionParams.notifyRejected(new PreparationFailure(connectionParams.peerAddress(), stage, e));
+            }
+        }
     }
 }

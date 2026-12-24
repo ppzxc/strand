@@ -15,13 +15,6 @@ class EnginePart3 extends EnginePart2 {
         super(facade, params, channel);
     }
 
-    void returnIncoming(final IncomingState state) {
-        if (state.claimCountReturn()) {
-            connectionParams.budgets().release(Resource.INCOMING_REQUESTS, 1);
-        }
-        returnIncomingBytes(state);
-    }
-
     boolean holdEarlyRequest(final Event event) {
         if (!preparation.isPreparing()
                 || !connectionParams.budgets().tryReserve(Resource.PREPARATION_BYTES, earlyCost(event))) {
@@ -57,7 +50,7 @@ class EnginePart3 extends EnginePart2 {
 
     void finishIncoming(final IncomingState state, final RequestEnd end) {
         incoming.remove(state.streamId);
-        returnIncoming(state);
+        requestBudgets.returnIncoming(state);
         state.finish(end);
     }
 

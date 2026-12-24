@@ -36,7 +36,7 @@ class EnginePart4 extends EngineRequest {
             request.respond(Status.INTERNAL, ConnectionEngine.EMPTY);
         } finally {
             request.state().handlerSettled();
-            returnIncomingBytes(request.state());
+            requestBudgets.returnIncomingBytes(request.state());
             connectionParams.budgets().release(Resource.HANDLER_TASKS, 1);
         }
     }
@@ -106,7 +106,7 @@ class EnginePart4 extends EngineRequest {
         } catch (RuntimeException | Error e) {
             incoming.remove(streamId);
             state.handlerSettled();
-            returnIncoming(state);
+            requestBudgets.returnIncoming(state);
             connectionParams.budgets().release(Resource.HANDLER_TASKS, 1);
             loop.endpoint().refuseRequest(streamId);
         }
@@ -131,7 +131,7 @@ class EnginePart4 extends EngineRequest {
             final byte[] wireExtensions,
             final RequestHandler handler) {
         final long bytes = (long) body.length + wireExtensions.length;
-        if (reserveIncoming(bytes)) {
+        if (requestBudgets.reserveIncoming(bytes)) {
             deliverPreparedRequest(loop, event, streamId, body, wireExtensions, handler, bytes);
         } else {
             loop.endpoint().refuseRequest(streamId);
