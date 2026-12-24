@@ -37,6 +37,7 @@ class NettyHandlerFailureTest {
                 },
                 new NettyEngineRig.Tuning()));
         loop.complete(rig.eventLoop);
+        closeables.track(release::countDown);
 
         rig.peer().request(new byte[] {1});
         final IncomingRequest request = AppFixture.get(handled);
