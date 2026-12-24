@@ -85,8 +85,7 @@ abstract class WebSocketIo implements MessageWire {
             if (!upgradeComplete && upgradeFailure == null) {
                 upgradeFailure = new WireUpgradeException("업그레이드 중 입력을 해석하지 못했다", 0, e);
             } else if (upgradeComplete) {
-                broken = true;
-                messages.add(WireMessage.unsupported());
+                frames.rejectAfterDecoded();
             }
         }
     }
@@ -168,17 +167,25 @@ abstract class WebSocketIo implements MessageWire {
         }
 
         private void collect() {
-            Object next = inbound.readInbound();
-            while (next != null) {
-                try {
-                    takeFrame(next);
-                } finally {
-                    ReferenceCountUtil.release(next);
+            boolean more = !broken;
+            while (more) {
+                final Object next = inbound.readInbound();
+                if (next != null) {
+                    try {
+                        takeFrame(next);
+                    } finally {
+                        ReferenceCountUtil.release(next);
+                    }
                 }
-                if (broken) {
-                    break;
-                }
-                next = inbound.readInbound();
+                more = next != null && !broken;
+            }
+        }
+
+        private void rejectAfterDecoded() {
+            collect();
+            if (!broken) {
+                broken = true;
+                messages.add(WireMessage.unsupported());
             }
         }
 
