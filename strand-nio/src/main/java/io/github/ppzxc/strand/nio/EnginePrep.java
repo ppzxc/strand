@@ -238,10 +238,12 @@ abstract class EnginePrep extends EngineState {
                     ? ((TlsPassage) passage).peerPrincipalOr(params.peerAddress())
                     : params.peerAddress();
             facade.authenticated(new AuthenticatedPeer(principal, params.peerAddress()));
-            if (!params.confirmAttempt()) {
+            if (params.confirmAttempt()) {
+                if (preparation.finish()) {
+                    publishReady(this, params.handler());
+                }
+            } else {
                 cancelAttempt();
-            } else if (preparation.finish()) {
-                publishReady(this, params.handler());
             }
         }
 

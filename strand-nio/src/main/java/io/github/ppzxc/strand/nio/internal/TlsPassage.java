@@ -63,7 +63,7 @@ public final class TlsPassage extends TlsPump implements Passage {
 
     @Override
     public boolean pendingOutput() {
-        return hasQueuedOutput();
+        return !outQueue.isEmpty();
     }
 
     @Override
