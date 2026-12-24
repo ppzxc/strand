@@ -106,10 +106,7 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/Listener.java|PMD.L
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/LoopBoundResult.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/LoopClosing.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/LoopClosing.java|PMD.LoosePackageCoupling|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/LoopEvents.java|PMD.LoosePackageCoupling|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/LoopPreparation.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/LoopTimer.java|PMD.AvoidCatchingGenericException|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/LoopTimer.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/MessageInbound.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/MessageOutbound.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyMinimumProgress.java|PMD.LoosePackageCoupling|1

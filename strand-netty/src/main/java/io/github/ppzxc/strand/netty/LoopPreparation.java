@@ -1,35 +1,31 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.core.internal.Endpoint;
-import io.github.ppzxc.strand.netty.internal.TlsPipe;
-import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class LoopPreparation {
+    private final ConnectionLoop loop;
     private final EngineState state;
     private final ConnectionParams params;
     private final ConnectionPreparation preparing;
     private final LoopClosing closing;
     private final Endpoint endpoint;
     private final Inbound inbound;
-    private final @Nullable TlsPipe tls;
 
     LoopPreparation(
+            final ConnectionLoop loop,
             final EngineState state,
             final ConnectionParams params,
             final ConnectionPreparation preparing,
             final LoopClosing closing,
             final Endpoint endpoint,
-            final Inbound inbound,
-            final @Nullable TlsPipe tls) {
+            final Inbound inbound) {
+        this.loop = loop;
         this.state = state;
         this.params = params;
         this.preparing = preparing;
         this.closing = closing;
         this.endpoint = endpoint;
         this.inbound = inbound;
-        this.tls = tls;
     }
 
     void cancel() {
@@ -45,8 +41,7 @@ final class LoopPreparation {
         if (!state.isPreparing()) {
             return;
         }
-        if (state.isAtStage(PreparationStage.SECURITY)
-                && Objects.requireNonNull(tls).handshakeComplete()) {
+        if (state.isAtStage(PreparationStage.SECURITY) && loop.isHandshakeComplete()) {
             state.setStage(inbound.stageAfterSecurity());
         }
         if (state.isAtStage(PreparationStage.UPGRADE) && inbound.upgraded()) {

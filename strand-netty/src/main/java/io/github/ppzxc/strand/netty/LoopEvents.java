@@ -1,11 +1,8 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.core.internal.Event;
-import io.github.ppzxc.strand.netty.internal.TlsPipe;
 import java.util.List;
-import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class LoopEvents {
     private final NettyStrandConnection facade;
     private final ConnectionParams params;
@@ -30,20 +27,19 @@ final class LoopEvents {
         this.preparing = preparing;
     }
 
-    void collect(final ConnectionLoop loop, final LoopClosing closing, final @Nullable TlsPipe tls) {
+    void collect(final ConnectionLoop loop, final LoopClosing closing) {
         for (; ; ) {
             final List<Event> batch = loop.endpoint().drainEvents(1024);
             if (batch.isEmpty()) {
                 return;
             }
             for (final Event event : batch) {
-                dispatch(loop, closing, tls, event);
+                dispatch(loop, closing, event);
             }
         }
     }
 
-    private void dispatch(
-            final ConnectionLoop loop, final LoopClosing closing, final @Nullable TlsPipe tls, final Event event) {
+    private void dispatch(final ConnectionLoop loop, final LoopClosing closing, final Event event) {
         if (loop.isAbandoned() && event.kind() != Event.Kind.CLOSED && event.kind() != Event.Kind.RESULT) {
             return;
         }
@@ -52,7 +48,7 @@ final class LoopEvents {
                 || event.kind() == Event.Kind.REQUEST_RESET) {
             dispatchRequest(loop, event);
         } else {
-            dispatchSession(loop, closing, tls, event);
+            dispatchSession(loop, closing, event);
         }
     }
 
@@ -72,11 +68,10 @@ final class LoopEvents {
         }
     }
 
-    private void dispatchSession(
-            final ConnectionLoop loop, final LoopClosing closing, final @Nullable TlsPipe tls, final Event event) {
+    private void dispatchSession(final ConnectionLoop loop, final LoopClosing closing, final Event event) {
         switch (event.kind()) {
             case AUTHENTICATED:
-                onClientAuthenticated(loop, tls, event);
+                onClientAuthenticated(loop, event);
                 break;
             case AUTHENTICATION_REQUIRED:
                 authentication.onAuthenticationRequired(loop.endpoint(), event);
@@ -89,10 +84,9 @@ final class LoopEvents {
         }
     }
 
-    private void onClientAuthenticated(final ConnectionLoop loop, final @Nullable TlsPipe tls, final Event event) {
+    private void onClientAuthenticated(final ConnectionLoop loop, final Event event) {
         facade.announcedCredentialLifetime(event.credentialLifetime());
-        final Object principal = tls != null ? tls.peerPrincipalOr(params.peerAddress()) : params.peerAddress();
-        facade.authenticated(new AuthenticatedPeer(principal, params.peerAddress()));
+        facade.authenticated(new AuthenticatedPeer(loop.getPeerPrincipal(params.peerAddress()), params.peerAddress()));
         preparing.activate(loop, params.handler);
     }
 }

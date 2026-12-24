@@ -2,14 +2,11 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.WriteQueueLimit;
-import io.github.ppzxc.strand.netty.internal.TlsPipe;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.Nullable;
 
-@SuppressWarnings("PMD.LoosePackageCoupling")
 final class LoopTimer {
     private final ConnectionLoop loop;
     private final EngineState state;
@@ -17,7 +14,6 @@ final class LoopTimer {
     private final LoopClosing closing;
     private final Endpoint endpoint;
     private final Inbound inbound;
-    private final @Nullable TlsPipe tls;
     private final long origin;
     private long lastElapsed;
     private Optional<ScheduledFuture<?>> timer = Optional.empty();
@@ -31,7 +27,6 @@ final class LoopTimer {
             final LoopClosing closing,
             final Endpoint endpoint,
             final Inbound inbound,
-            final @Nullable TlsPipe tls,
             final long origin) {
         this.loop = loop;
         this.state = state;
@@ -39,7 +34,6 @@ final class LoopTimer {
         this.closing = closing;
         this.endpoint = endpoint;
         this.inbound = inbound;
-        this.tls = tls;
         this.origin = origin;
     }
 
@@ -89,10 +83,8 @@ final class LoopTimer {
     }
 
     void updateRead() {
-        final boolean want = !loop.isTransportGone()
-                && !inbound.hasPendingInput()
-                && (tls == null || tls.canAcceptRead())
-                && !backlogged();
+        final boolean want =
+                !loop.isTransportGone() && !inbound.hasPendingInput() && loop.isTlsAcceptingReads() && !backlogged();
         if (want != reading) {
             reading = want;
             state.currentChannel().config().setAutoRead(want);

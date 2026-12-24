@@ -5,6 +5,7 @@ import io.github.ppzxc.strand.netty.internal.MessageWire;
 import io.github.ppzxc.strand.netty.internal.TlsPipe;
 import java.io.EOFException;
 import java.io.IOException;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
@@ -54,8 +55,8 @@ final class ConnectionLoop {
             this.inbound = new MessageInbound(this, state, coreEndpoint, outbound, state.getCollectionSpace(), wire);
         }
         this.closing = new LoopClosing(this, state, params, preparing, teardown, coreEndpoint, outbound, tls);
-        this.timer = new LoopTimer(this, state, params, closing, coreEndpoint, inbound, tls, origin);
-        this.preparation = new LoopPreparation(state, params, preparing, closing, coreEndpoint, inbound, tls);
+        this.timer = new LoopTimer(this, state, params, closing, coreEndpoint, inbound, origin);
+        this.preparation = new LoopPreparation(this, state, params, preparing, closing, coreEndpoint, inbound);
     }
 
     Endpoint endpoint() {
@@ -126,7 +127,7 @@ final class ConnectionLoop {
     }
 
     void collectEvents() {
-        events.collect(this, closing, tls);
+        events.collect(this, closing);
     }
 
     void transportFailed(final Throwable cause) {
@@ -170,6 +171,18 @@ final class ConnectionLoop {
 
     boolean isBeingWritten(final long streamId) {
         return streamId > 0 && outbound.isWriting(streamId);
+    }
+
+    boolean isHandshakeComplete() {
+        return Objects.requireNonNull(tls).handshakeComplete();
+    }
+
+    boolean isTlsAcceptingReads() {
+        return tls == null || tls.canAcceptRead();
+    }
+
+    Object getPeerPrincipal(final Object fallback) {
+        return tls != null ? tls.peerPrincipalOr(fallback) : fallback;
     }
 
     boolean isClosedSeen() {
