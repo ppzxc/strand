@@ -9,10 +9,10 @@ class EndpointDeferredAuthenticationTest {
 
     static Endpoint authPending() {
         final Endpoint server = Endpoint.server(EndpointConfig.defaults());
-        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
+        Drive.receive(server, HexFrames.bytes("c0de535452300000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010100000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
         Drive.drainMessages(server);
         return server;
     }
@@ -21,10 +21,10 @@ class EndpointDeferredAuthenticationTest {
     void partialEventCollectionLeavesLaterRequestsEligibleForRefusal() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Endpoint.server(EndpointConfig.defaults());
-        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
+        Drive.receive(server, HexFrames.bytes("c0de535452300000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010100000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
         server.completeAuthentication(Drive.drainEvents(server).get(0).authenticationId(), AuthDecision.PASS);
         Drive.drainMessages(server);
         Drive.receive(server, Frames.request(257, 1, new byte[0]));
@@ -45,10 +45,10 @@ class EndpointDeferredAuthenticationTest {
     void boundedEventCollectionPreservesRemainingEventsInOrder() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Endpoint.server(EndpointConfig.defaults());
-        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        final byte[] auth = EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553");
+        Drive.receive(server, HexFrames.bytes("c0de535452300000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010100000000000000000000000000"));
+        final byte[] auth = HexFrames.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553");
         Drive.receive(server, auth);
         Drive.receive(server, auth);
 
@@ -64,10 +64,10 @@ class EndpointDeferredAuthenticationTest {
     void requestAfterAuthenticationIsReportedWithoutAnyAutomaticRefusal() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Endpoint.server(EndpointConfig.defaults());
-        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
+        Drive.receive(server, HexFrames.bytes("c0de535452300000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010100000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
         final long authenticationId = Drive.drainEvents(server).get(0).authenticationId();
         server.completeAuthentication(authenticationId, AuthDecision.PASS);
         Drive.drainMessages(server);
@@ -89,10 +89,10 @@ class EndpointDeferredAuthenticationTest {
     void lateAuthenticationDoesNotReopenClosedConnection() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Endpoint.server(EndpointConfig.defaults());
-        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
+        Drive.receive(server, HexFrames.bytes("c0de535452300000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010100000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
         final long authenticationId = Drive.drainEvents(server).get(0).authenticationId();
         server.close(ErrorCode.NO_ERROR);
         Drive.drainEvents(server);
@@ -108,10 +108,10 @@ class EndpointDeferredAuthenticationTest {
     @Test
     void duplicateAuthenticationWhileDecisionPendingClosesConnection() {
         final Endpoint server = Endpoint.server(EndpointConfig.defaults());
-        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        final byte[] auth = EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553");
+        Drive.receive(server, HexFrames.bytes("c0de535452300000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010100000000000000000000000000"));
+        final byte[] auth = HexFrames.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553");
         Drive.receive(server, auth);
         Drive.drainEvents(server);
         Drive.receive(server, auth);
@@ -123,11 +123,11 @@ class EndpointDeferredAuthenticationTest {
     void authenticationIsRequestedWithoutCallingUserCode() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Endpoint.server(EndpointConfig.defaults());
-        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("c0de535452300000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010100000000000000000000000000"));
         Drive.drainMessages(server);
-        Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
+        Drive.receive(server, HexFrames.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
 
         final Event event = Drive.drainEvents(server).get(0);
         softly.assertThat(event.kind()).isEqualTo(Event.Kind.AUTHENTICATION_REQUIRED);
@@ -150,7 +150,7 @@ class EndpointDeferredAuthenticationTest {
         Drive.drainMessages(server);
         Drive.drainEvents(server);
 
-        Drive.receive(server, EndpointTest.bytes("00000018 0002 00 00 0000000000000000 0000 0000 0102030405060708"));
+        Drive.receive(server, HexFrames.bytes("00000018 0002 00 00 0000000000000000 0000 0000 0102030405060708"));
 
         softly.assertThat(Drive.drainMessages(server))
                 .singleElement()

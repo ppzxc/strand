@@ -16,11 +16,11 @@ class EndpointResponseBeforeHandoffTest {
         for (final OutboundMessage message : Drive.drainMessages(endpoint)) {
             out.write(message.bytes(), 0, message.bytes().length);
         }
-        return EndpointTest.hex(out.toByteArray());
+        return HexFrames.hex(out.toByteArray());
     }
 
     static String requestFrameHex() {
-        return EndpointTest.hex(Frames.request(REQUEST_TYPE, STREAM, new byte[0]));
+        return HexFrames.hex(Frames.request(REQUEST_TYPE, STREAM, new byte[0]));
     }
 
     @Test

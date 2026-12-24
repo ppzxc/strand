@@ -38,7 +38,7 @@ class EndpointOutputProgressWithdrawalTest {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());
         final EndpointOutput preface = Drive.nextOutput(client);
-        softly.assertThat(preface.bytes()).isEqualTo(EndpointTest.bytes("c0de535452300000"));
+        softly.assertThat(preface.bytes()).isEqualTo(HexFrames.bytes("c0de535452300000"));
         client.outputProgress(preface.id(), 0);
         softly.assertThat(Drive.nextOutput(client).id()).isEqualTo(preface.id());
         client.outputProgress(preface.id(), preface.bytes().length);

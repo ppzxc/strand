@@ -11,7 +11,7 @@ final class EndpointNextDeadlineFixture {
     private EndpointNextDeadlineFixture() {}
 
     static byte[] bytes(final String hex) {
-        return EndpointTest.bytes(hex);
+        return HexFrames.bytes(hex);
     }
 
     static EndpointConfig quiet() {

@@ -39,10 +39,10 @@ class EndpointUnsentIdlePingHandOffTest {
     void aDrainedIdlePingKeepsTheAckWaitFromTheHandOff() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Drive.server(CONFIG);
-        Drive.receive(server, EndpointTest.bytes(PREFACE));
-        Drive.receive(server, EndpointTest.bytes(HELLO));
-        Drive.receive(server, EndpointTest.bytes(HELLO_ACK));
-        Drive.receive(server, EndpointTest.bytes(AUTH_ANONYMOUS));
+        Drive.receive(server, HexFrames.bytes(PREFACE));
+        Drive.receive(server, HexFrames.bytes(HELLO));
+        Drive.receive(server, HexFrames.bytes(HELLO_ACK));
+        Drive.receive(server, HexFrames.bytes(AUTH_ANONYMOUS));
         Drive.drainEvents(server);
         Drive.drainMessages(server);
         Drive.advance(server, 500);

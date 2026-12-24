@@ -21,7 +21,7 @@ class EndpointCloseReasonTextTest {
 
         server.close(ErrorCode.NO_ERROR, "hi");
 
-        assertThat(EndpointTest.hex(Drive.drainMessages(server).get(0).bytes()))
+        assertThat(HexFrames.hex(Drive.drainMessages(server).get(0).bytes()))
                 .isEqualTo("0000001e000300000000000000000000000000000000000000000000000000006869");
     }
 
@@ -67,7 +67,7 @@ class EndpointCloseReasonTextTest {
 
         final byte[] frame = Drive.drainMessages(server).get(0).bytes();
         softly.assertThat(frame).hasSize(65_534);
-        softly.assertThat(EndpointTest.hex(Arrays.copyOfRange(frame, frame.length - 3, frame.length)))
+        softly.assertThat(HexFrames.hex(Arrays.copyOfRange(frame, frame.length - 3, frame.length)))
                 .isEqualTo("eab080");
         softly.assertAll();
     }
