@@ -1,11 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.Extensions;
-import io.github.ppzxc.strand.api.RequestEnd;
-import io.github.ppzxc.strand.api.Resource;
-import io.github.ppzxc.strand.api.ResultCompletion;
-import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Objects;
 import java.util.concurrent.RejectedExecutionException;
@@ -22,23 +16,6 @@ class EnginePart4 extends EngineRequest {
         completeReleased();
         closeCompletion.complete(finalNotice);
         connectionParams.terminate();
-    }
-
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    void runHandler(final IncomingRequest request, final RequestHandler handler) {
-        try {
-            if (request.ended().isDone() || stopped.get()) {
-                return;
-            }
-            handler.handle(request);
-        } catch (Throwable t) {
-            diagnoseHandlerFailure(request, t);
-            request.respond(Status.INTERNAL, ConnectionEngine.EMPTY);
-        } finally {
-            request.state().handlerSettled();
-            requestBudgets.returnIncomingBytes(request.state());
-            connectionParams.budgets().release(Resource.HANDLER_TASKS, 1);
-        }
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
@@ -84,34 +61,6 @@ class EnginePart4 extends EngineRequest {
         finishClosed();
     }
 
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    void deliverPreparedRequest(
-            final ConnectionEngine.EngineLoop loop,
-            final Event event,
-            final long streamId,
-            final byte[] body,
-            final byte[] wireExtensions,
-            final RequestHandler handler,
-            final long bytes) {
-        final ResultCompletion<RequestEnd> ended = new ResultCompletion<>(
-                connectionParams.executor,
-                connectionParams.budgets().observationBudget(),
-                connectionParams.budgets().ownerObservationBudget());
-        final IncomingState state = new IncomingState(streamId, bytes, ended);
-        final IncomingRequest request = new IncomingRequest(
-                (ConnectionEngine) this, facade, state, event.type(), Extensions.fromWire(wireExtensions), body, ended);
-        incoming.put(streamId, request);
-        try {
-            connectionParams.executeConnection(() -> runHandler(request, handler));
-        } catch (RuntimeException | Error e) {
-            incoming.remove(streamId);
-            state.handlerSettled();
-            requestBudgets.returnIncoming(state);
-            connectionParams.budgets().release(Resource.HANDLER_TASKS, 1);
-            loop.endpoint().refuseRequest(streamId);
-        }
-    }
-
     @SuppressWarnings("FutureReturnValueIgnored")
     void closeChannel() {
         final StrandChannel current = Objects.requireNonNull(channel.get());
@@ -120,21 +69,6 @@ class EnginePart4 extends EngineRequest {
         } else {
             current.unsafe().closeForcibly();
             onChannelClosed();
-        }
-    }
-
-    void acceptPreparedRequest(
-            final ConnectionEngine.EngineLoop loop,
-            final Event event,
-            final long streamId,
-            final byte[] body,
-            final byte[] wireExtensions,
-            final RequestHandler handler) {
-        final long bytes = (long) body.length + wireExtensions.length;
-        if (requestBudgets.reserveIncoming(bytes)) {
-            deliverPreparedRequest(loop, event, streamId, body, wireExtensions, handler, bytes);
-        } else {
-            loop.endpoint().refuseRequest(streamId);
         }
     }
 }

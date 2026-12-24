@@ -109,7 +109,7 @@ class EnginePipes extends EnginePart5 {
         LoopCore() throws IOException {
             this.origin = connectionParams.nanoTime();
             this.coreEndpoint = openEndpoint();
-            loopEndpoint = this.coreEndpoint;
+            early.attach(this.coreEndpoint);
             this.tls = openTls();
             final MessageWire wire = openWire();
             if (wire == null) {

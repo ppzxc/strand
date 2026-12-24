@@ -1,14 +1,10 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Request;
-import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
-import io.github.ppzxc.strand.api.ResponseAcceptance;
-import io.github.ppzxc.strand.api.Result;
-import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.core.internal.AuthDecision;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
@@ -106,89 +102,6 @@ class EngineDispatch extends EnginePipes {
 
     RequestHandle request(final Request request, final RequestOptions options) {
         return outgoing.request(request, options);
-    }
-
-    Result<ResponseAcceptance> respond(final IncomingRequest request, final int status, final byte[] body) {
-        final IncomingState state = request.state();
-        final ResultCompletion<ResponseAcceptance> result = new ResultCompletion<>(
-                connectionParams.executor,
-                connectionParams.budgets().observationBudget(),
-                connectionParams.budgets().ownerObservationBudget());
-        final ResponseAcceptance ended = state.endedAcceptance();
-        if (ended != null) {
-            result.complete(ended);
-        } else if (state.tryStartResponding()) {
-            if (connectionParams.budgets().tryReserve(Resource.RESPONSE_BYTES, body.length)) {
-                commands.submit(new RespondCommand(state, status, body.clone(), result));
-            } else {
-                state.stopResponding();
-                final ResponseAcceptance nowEnded = state.endedAcceptance();
-                result.complete(
-                        nowEnded != null ? nowEnded : ResponseAcceptance.resourceExhausted(Resource.RESPONSE_BYTES));
-            }
-        } else {
-            result.complete(ResponseAcceptance.resourceExhausted(Resource.RESPONSE_BYTES));
-        }
-        return result;
-    }
-
-    private final class RespondCommand implements LoopCommand {
-        private final IncomingState state;
-        private final int status;
-
-        private final byte[] body;
-
-        private final ResultCompletion<ResponseAcceptance> result;
-
-        @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        RespondCommand(
-                final IncomingState state,
-                final int status,
-                final byte[] body,
-                final ResultCompletion<ResponseAcceptance> result) {
-            this.state = state;
-            this.status = status;
-            this.body = body;
-            this.result = result;
-        }
-
-        @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
-            ResponseAcceptance acceptance;
-            boolean accepted = false;
-            try {
-                if (state.responded) {
-                    acceptance = ResponseAcceptance.alreadyResponded();
-                } else if (loop.endpoint().respond(state.streamId, status, body)) {
-                    state.responded = true;
-                    accepted = true;
-                    acceptance = ResponseAcceptance.accepted();
-                } else {
-                    acceptance = ResponseAcceptance.requestEnded();
-                    requestBudgets.returnIncoming(state);
-                }
-            } catch (IllegalArgumentException e) {
-                assert status >= 0 && status <= 16 : "검증을 지난 status여야 한다: " + status;
-                acceptance = ResponseAcceptance.resourceExhausted(Resource.PEER_FRAME_SIZE);
-            }
-            if (accepted) {
-                requestBudgets.holdBytes(state.streamId, Resource.RESPONSE_BYTES, body.length);
-            } else {
-                connectionParams.budgets().release(Resource.RESPONSE_BYTES, body.length);
-            }
-            state.stopResponding();
-            if (accepted) {
-                finishIncoming(state, RequestEnd.responseAccepted());
-            }
-            result.complete(acceptance);
-        }
-
-        @Override
-        public void abandon() {
-            connectionParams.budgets().release(Resource.RESPONSE_BYTES, body.length);
-            state.stopResponding();
-            result.complete(ResponseAcceptance.requestEnded());
-        }
     }
 
     private static final class CancelAttemptCommand implements LoopCommand {

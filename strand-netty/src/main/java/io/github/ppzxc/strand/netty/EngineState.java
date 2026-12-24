@@ -5,16 +5,12 @@ import io.github.ppzxc.strand.api.ObservationBudget;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.core.internal.CollectionSpace;
-import io.github.ppzxc.strand.core.internal.Endpoint;
-import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.core.internal.PreparationState;
 import io.github.ppzxc.strand.netty.internal.ProgressSlots;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.EventLoop;
 import java.net.InetSocketAddress;
 import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -27,7 +23,6 @@ class EngineState {
     static final long WRITE_RETRY_NANOS = 1_000_000L;
     static final long NOTICE_SLOTS = 1;
     static final long NANOS_PER_MILLI = 1_000_000L;
-    static final long REQUEST_OVERHEAD = 64;
 
     final NettyStrandConnection facade;
     final ConnectionParams connectionParams;
@@ -36,26 +31,19 @@ class EngineState {
     final CollectionSpace collectionSpace;
     final ConnectionCommands commands;
     final OutgoingRequests outgoing;
+    final EarlyRequests early;
+    final IncomingRequests incoming;
     final ResultCompletion<CloseNotice> closeCompletion;
     final AtomicBoolean tornDown = new AtomicBoolean();
     final AtomicBoolean abortRequested = new AtomicBoolean();
     final AtomicBoolean stopped = new AtomicBoolean();
-    final AtomicReference<@Nullable RequestHandler> activeHandler = new AtomicReference<>();
-    final AtomicBoolean handlerPrepared = new AtomicBoolean();
     ConnectionEngine.@Nullable EngineLoop active;
     PreparationStage stage;
     final PreparationState preparation = new PreparationState();
-    final Queue<Event> earlyRequests = new ArrayDeque<>();
-
-    @Nullable
-    Endpoint loopEndpoint;
 
     boolean releasedNotified;
     long resolvedBytes;
     final Queue<InetSocketAddress> pendingTargets = new ArrayDeque<>();
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
-    final Map<Long, IncomingRequest> incoming = new HashMap<>();
 
     CloseNotice finalNotice = CloseNotice.disconnected(null);
 
@@ -73,6 +61,8 @@ class EngineState {
         this.requestBudgets = new RequestBudgets(params);
         this.commands = new ConnectionCommands(this, loop);
         this.outgoing = new OutgoingRequests(this, params, requestBudgets, commands);
+        this.early = new EarlyRequests(params, preparation);
+        this.incoming = new IncomingRequests(this, facade, params, requestBudgets, commands, early);
         this.stage =
                 params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
         this.collectionSpace = CollectionSpace.of(

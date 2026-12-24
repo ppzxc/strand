@@ -314,10 +314,10 @@ final class ConnectionEngine extends EngineLoops {
                     outgoing.onResult(this, event);
                     break;
                 case REQUEST_RECEIVED:
-                    onRequestReceived(this, event);
+                    incoming.onRequestReceived(this, event);
                     break;
                 case REQUEST_RESET:
-                    onRequestReset(event);
+                    incoming.onRequestReset(event);
                     break;
                 default:
                     break;

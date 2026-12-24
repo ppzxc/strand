@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
-import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Objects;
 
@@ -42,16 +41,6 @@ class EnginePart2 extends EnginePart1 {
             }
             connectionParams.notifyRejected(failure);
         }
-    }
-
-    static long earlyCost(final Event event) {
-        return (long) event.body().length + event.extensions().length + REQUEST_OVERHEAD;
-    }
-
-    static Throwable copyFailure(final Throwable failure) {
-        final Throwable copy = new Throwable(failure.getClass().getName());
-        copy.setStackTrace(failure.getStackTrace());
-        return copy;
     }
 
     void releaseResolvedBytes() {

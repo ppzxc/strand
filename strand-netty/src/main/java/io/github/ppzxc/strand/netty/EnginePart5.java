@@ -1,9 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.Resource;
-import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
@@ -29,24 +26,6 @@ class EnginePart5 extends EnginePart4 {
             fail.run();
         } else {
             runOnLoop(fail);
-        }
-    }
-
-    void onRequestReceived(final ConnectionEngine.EngineLoop loop, final Event event) {
-        final long streamId = event.streamId();
-        final byte[] body = event.body();
-        final byte[] wireExtensions = event.extensions();
-        if (handlerPrepared.get()) {
-            final RequestHandler handler = activeHandler.get();
-            if (handler == null) {
-                loop.endpoint().respond(streamId, Status.UNIMPLEMENTED, ConnectionEngine.EMPTY);
-            } else {
-                acceptPreparedRequest(loop, event, streamId, body, wireExtensions, handler);
-            }
-        } else {
-            if (!holdEarlyRequest(event)) {
-                loop.endpoint().refuseRequest(streamId);
-            }
         }
     }
 
@@ -93,16 +72,12 @@ class EnginePart5 extends EnginePart4 {
     }
 
     void publishReady(final ConnectionEngine.EngineLoop loop, final @Nullable RequestHandler handler) {
-        activeHandler.set(handler);
-        handlerPrepared.set(true);
+        incoming.useHandler(handler);
         confirmAttempt();
         releasePreparingSlot();
         completeReleased();
         notifyReady(loop);
-        for (Event early = earlyRequests.poll(); early != null; early = earlyRequests.poll()) {
-            connectionParams.budgets().release(Resource.PREPARATION_BYTES, earlyCost(early));
-            onRequestReceived(loop, early);
-        }
+        incoming.replayEarly(loop);
     }
 
     void startServer() {

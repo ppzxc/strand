@@ -9,7 +9,7 @@ import io.github.ppzxc.strand.core.internal.Status;
 import java.util.Objects;
 
 public final class IncomingRequest {
-    private final ConnectionEngine engine;
+    private final IncomingRequests requests;
     private final NettyStrandConnection connectionValue;
     private final IncomingState stateValue;
     private final int typeValue;
@@ -21,14 +21,14 @@ public final class IncomingRequest {
 
     @SuppressWarnings("PMD.ArrayIsStoredDirectly")
     IncomingRequest(
-            final ConnectionEngine engine,
+            final IncomingRequests requests,
             final NettyStrandConnection connection,
             final IncomingState state,
             final int type,
             final Extensions extensions,
             final byte[] payload,
             final ResultCompletion<RequestEnd> ended) {
-        this.engine = engine;
+        this.requests = requests;
         this.connectionValue = connection;
         this.stateValue = state;
         this.typeValue = type;
@@ -57,7 +57,7 @@ public final class IncomingRequest {
         if (!Status.isValid(status)) {
             throw new IllegalArgumentException("status는 0~16이어야 한다: " + status);
         }
-        return engine.respond(this, status, Objects.requireNonNull(body, "body"));
+        return requests.respond(this, status, Objects.requireNonNull(body, "body"));
     }
 
     public Result<RequestEnd> ended() {
