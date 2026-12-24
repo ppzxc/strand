@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
@@ -28,9 +28,9 @@ class NoCodecTest {
                     .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                     .handler(request -> request.respond(Status.OK, request.payload()))
                     .build();
-            final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+            final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
             final NettyStrandConnection connection =
-                    AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                    AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
             final RequestResult result = probeAndCleanup(fixture, connection, listener);
             assertSoftly(softly -> {
                 softly.assertThat(result.status()).isEqualTo(Status.OK);
@@ -47,7 +47,7 @@ class NoCodecTest {
                     .handler(request -> request.respond(Status.OK, request.payload()))
                     .build();
             final NettyStrandClient client = fixture.clientBuilder().build();
-            final InetSocketAddress address = AppFixture.anyLoopback();
+            final InetSocketAddress address = AppSupport.anyLoopback();
             final SoftAssertions softly = new SoftAssertions();
 
             softly.assertThatThrownBy(() -> server.listen(address, Transport.webSocket()))

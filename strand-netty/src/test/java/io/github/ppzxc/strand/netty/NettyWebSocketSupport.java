@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Certainty;
@@ -40,7 +40,7 @@ final class NettyWebSocketSupport {
 
     static Listener listen(final TrackedResources closeables, final NettyStrandServer server, final Transport transport)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), transport));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback(), transport));
         closeables.track(listener::close);
         return listener;
     }

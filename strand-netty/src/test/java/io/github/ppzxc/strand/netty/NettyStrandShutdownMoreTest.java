@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Certainty;
@@ -86,8 +86,11 @@ class NettyStrandShutdownMoreTest {
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection connection =
                 AppSupport.connect(closeables, clientFixture.clientBuilder().build(), listener);
-        clientFixture.requestWhenServed(
-                connection, Request.of(TYPE, AppSupport.bytes(NettyStrandShutdownSupport.HELD_PAYLOAD)), true);
+        AppFixtureResults.requestWhenServed(
+                clientFixture,
+                connection,
+                Request.of(TYPE, AppSupport.bytes(NettyStrandShutdownSupport.HELD_PAYLOAD)),
+                true);
         softly.assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
 
         final long first = System.nanoTime();
@@ -127,8 +130,11 @@ class NettyStrandShutdownMoreTest {
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection connection =
                 AppSupport.connect(closeables, clientFixture.clientBuilder().build(), listener);
-        clientFixture.requestWhenServed(
-                connection, Request.of(TYPE, AppSupport.bytes(NettyStrandShutdownSupport.HELD_PAYLOAD)), true);
+        AppFixtureResults.requestWhenServed(
+                clientFixture,
+                connection,
+                Request.of(TYPE, AppSupport.bytes(NettyStrandShutdownSupport.HELD_PAYLOAD)),
+                true);
         softly.assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
 
         final Future<@Nullable Void> stopped = server.shutdown();
@@ -170,11 +176,11 @@ class NettyStrandShutdownMoreTest {
                 })
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
-        clientFixture.clientBuilder().build().connectAttempt(AppFixture.loopback(listener));
+        clientFixture.clientBuilder().build().connectAttempt(AppSupport.loopback(listener));
         softly.assertThat(factoryEntered.await(15, TimeUnit.SECONDS)).isTrue();
         final Future<@Nullable Void> stopped = server.shutdown();
         AppSupport.awaitTrue(() -> server.shutdownResult().isDone());
-        serverFixture.rejectExecutorTasks();
+        serverFixture.applicationExecutor().rejectTasks();
         releaseFactory.countDown();
         AppSupport.awaitTrue(() -> server.unreleasedHandlers().size() == 1);
 
@@ -204,7 +210,7 @@ class NettyStrandShutdownMoreTest {
                 .handler(r -> {})
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
-        serverFixture.rejectExecutorTasks();
+        serverFixture.applicationExecutor().rejectTasks();
 
         final Future<@Nullable Void> stopped = server.shutdown();
 
@@ -236,8 +242,11 @@ class NettyStrandShutdownMoreTest {
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection clientSide =
                 AppSupport.connect(closeables, clientFixture.clientBuilder().build(), listener);
-        clientFixture.requestWhenServed(
-                clientSide, Request.of(TYPE, AppSupport.bytes(NettyStrandShutdownSupport.HELD_PAYLOAD)), true);
+        AppFixtureResults.requestWhenServed(
+                clientFixture,
+                clientSide,
+                Request.of(TYPE, AppSupport.bytes(NettyStrandShutdownSupport.HELD_PAYLOAD)),
+                true);
         softly.assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
         final NettyStrandConnection serverSide = accepted.get(15, TimeUnit.SECONDS);
 

@@ -85,7 +85,7 @@ class NettyWebSocketTest {
         final NettyStrandClient client = fixture.clientBuilder().build();
 
         final NettyStrandConnection connection = AppFixture.get(client.connect(
-                AppFixture.loopback(listener), Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH)));
+                AppSupport.loopback(listener), Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH)));
         closeables.track(connection::abort);
         final RequestResult result =
                 NettyWebSocketSupport.requestWhenReady(fixture, connection, AppSupport.bytes("hello"));
@@ -104,7 +104,7 @@ class NettyWebSocketTest {
                 closeables, NettyWebSocketSupport.echoServer(fixture, null), Transport.webSocket());
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener), Transport.webSocket());
+        final NettyConnectAttempt attempt = client.connectAttempt(AppSupport.loopback(listener), Transport.webSocket());
         final NettyStrandConnection connection = AppFixture.get(attempt.result());
         closeables.track(connection::abort);
 
@@ -118,11 +118,11 @@ class NettyWebSocketTest {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
         final NettyStrandServer server = NettyWebSocketSupport.echoServer(fixture, null);
-        final Listener tcpListener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener tcpListener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         closeables.track(tcpListener::close);
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(tcpListener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(tcpListener)));
         closeables.track(connection::abort);
 
         assertThat(NettyWebSocketSupport.requestWhenReady(fixture, connection, AppSupport.bytes("tcp"))
@@ -140,7 +140,7 @@ class NettyWebSocketTest {
                 closeables,
                 NettyWebSocketSupport.echoServer(fixture, null),
                 Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
-        final int port = AppFixture.loopback(listener).getPort();
+        final int port = AppSupport.loopback(listener).getPort();
 
         softly.assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(
                         port,
@@ -165,7 +165,7 @@ class NettyWebSocketTest {
                 closeables,
                 NettyWebSocketSupport.echoServer(fixture, null),
                 Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
-        final int port = AppFixture.loopback(listener).getPort();
+        final int port = AppSupport.loopback(listener).getPort();
 
         final String plain =
                 "GET " + NettyWebSocketSupport.WEBSOCKET_PATH + " HTTP/1.1" + NettyWebSocketHandshakeSupport.CRLF
@@ -185,7 +185,7 @@ class NettyWebSocketTest {
                 closeables,
                 NettyWebSocketSupport.echoServer(fixture, null),
                 Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
-        final int port = AppFixture.loopback(listener).getPort();
+        final int port = AppSupport.loopback(listener).getPort();
 
         softly.assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(
                         port,
@@ -207,7 +207,7 @@ class NettyWebSocketTest {
                 closeables,
                 NettyWebSocketSupport.echoServer(fixture, null),
                 Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
-        final int port = AppFixture.loopback(listener).getPort();
+        final int port = AppSupport.loopback(listener).getPort();
 
         assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(
                         port,
@@ -229,7 +229,7 @@ class NettyWebSocketTest {
                 Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
 
         NettyWebSocketHandshakeSupport.httpStatusLine(
-                AppFixture.loopback(listener).getPort(),
+                AppSupport.loopback(listener).getPort(),
                 NettyWebSocketHandshakeSupport.upgradeRequest("/other", NettyWebSocketSupport.SUBPROTOCOL));
         NettyWebSocketSupport.awaitNotNull(failure);
 
@@ -256,7 +256,7 @@ class NettyWebSocketTest {
             server.start();
             final NettyStrandClient client = fixture.clientBuilder().build();
 
-            final CompletableFuture<NettyStrandConnection> result = AppFixture.completionOf(client.connect(
+            final CompletableFuture<NettyStrandConnection> result = AppSupport.completionOf(client.connect(
                     new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort()),
                     Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH)));
 

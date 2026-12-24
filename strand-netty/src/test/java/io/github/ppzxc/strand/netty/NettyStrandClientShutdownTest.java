@@ -41,7 +41,7 @@ class NettyStrandClientShutdownTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
-        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NettyConnectAttempt attempt = client.connectAttempt(AppSupport.loopback(listener));
         softly.assertThat(authEntered.await(15, TimeUnit.SECONDS)).isTrue();
 
         AppFixture.get(client.shutdown());

@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -97,7 +97,7 @@ class NettyListenerCloseTest {
         final AppFixture fixture = closeables.track(AppFixture.plain());
         final Listener listener = AppSupport.listen(
                 closeables, AppSupport.acceptingServer(fixture).handler(r -> {}).build());
-        fixture.rejectExecutorTasks();
+        fixture.applicationExecutor().rejectTasks();
 
         listener.close();
 
@@ -118,7 +118,7 @@ class NettyListenerCloseTest {
                         .handler(request -> request.respond(Status.OK, AppSupport.bytes("still")))
                         .build());
         final NettyStrandClient client = clientFixture.clientBuilder().build();
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
         closeables.track(connection::abort);
 
         listener.close();
@@ -126,7 +126,7 @@ class NettyListenerCloseTest {
 
         softly.assertThat(connection.closed().isDone()).isFalse();
         final RequestResult result =
-                clientFixture.requestWhenServed(connection, Request.of(TYPE, AppSupport.bytes("q")));
+                AppFixtureResults.requestWhenServed(clientFixture, connection, Request.of(TYPE, AppSupport.bytes("q")));
         softly.assertThat(result.status()).isEqualTo(Status.OK);
         softly.assertThat(new String(result.payload(), StandardCharsets.UTF_8)).isEqualTo("still");
         softly.assertAll();
@@ -153,7 +153,7 @@ class NettyListenerCloseTest {
                         .build());
         final NettyStrandClient client = clientFixture.clientBuilder().build();
         final CompletableFuture<NettyStrandConnection> connecting =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
         softly.assertThat(authStarted.await(15, TimeUnit.SECONDS)).isTrue();
 
         listener.close();
@@ -178,7 +178,7 @@ class NettyListenerCloseTest {
         AppFixture.get(listener.closed());
         final NettyStrandClient client = clientFixture.clientBuilder().build();
 
-        assertThatThrownBy(() -> AppFixture.get(client.connect(AppFixture.loopback(listener))))
+        assertThatThrownBy(() -> AppFixture.get(client.connect(AppSupport.loopback(listener))))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(PreparationFailedException.class);
     }
@@ -214,7 +214,7 @@ class NettyListenerCloseTest {
 
         final AppFixture fixture = closeables.track(AppFixture.plain());
         final StrandServerChannel channel = new StrandServerChannel();
-        final Listener listener = new Listener(channel, fixture.nextEventLoop());
+        final Listener listener = new Listener(channel, fixture.loops().nextEventLoop());
 
         softly.assertThat(listener.closed().isDone()).isFalse();
         listener.close();

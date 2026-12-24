@@ -40,10 +40,10 @@ class NettyStrandShutdownIntakeTest {
         AppFixture.get(server.shutdown());
         AppFixture.get(client.shutdown());
 
-        softly.assertThatThrownBy(() -> AppFixture.get(server.listen(AppFixture.anyLoopback())))
+        softly.assertThatThrownBy(() -> AppFixture.get(server.listen(AppSupport.anyLoopback())))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(IllegalStateException.class);
-        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NettyConnectAttempt attempt = client.connectAttempt(AppSupport.loopback(listener));
         softly.assertThatThrownBy(() -> AppFixture.get(attempt.result()))
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(PreparationFailedException.class);
@@ -70,7 +70,7 @@ class NettyStrandShutdownIntakeTest {
         closeables.track(listening::finishAndReleaseAll);
         final ChannelHandlerContext context = listening.pipeline().context(acceptor);
         final ServerSocketChannel bound = closeables.track(ServerSocketChannel.open());
-        bound.bind(AppFixture.anyLoopback());
+        bound.bind(AppSupport.anyLoopback());
         final SocketChannel peer = closeables.track(SocketChannel.open(bound.getLocalAddress()));
         final SocketChannel accepted = closeables.track(bound.accept());
         AppFixture.get(server.shutdown());
@@ -96,8 +96,8 @@ class NettyStrandShutdownIntakeTest {
                 .handler(r -> {})
                 .build();
         final CountDownLatch release = new CountDownLatch(1);
-        serverFixture.blockEventLoops(release);
-        final Future<Listener> listening = server.listen(AppFixture.anyLoopback());
+        serverFixture.loops().blockEventLoops(release);
+        final Future<Listener> listening = server.listen(AppSupport.anyLoopback());
 
         final Future<@Nullable Void> stopped = server.shutdown();
         AppFixture.get(stopped);

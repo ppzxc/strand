@@ -1,15 +1,20 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.ResourceLimits;
+import io.netty.channel.EventLoop;
+import io.netty.channel.EventLoopGroup;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-class AppFixtureWork3 extends AppFixtureWork2 {
-    AppFixtureWork3(
-            final ResourceLimits limits, final NettySecurity serverSecurity, final NettySecurity clientSecurity) {
-        super(limits, serverSecurity, clientSecurity);
+final class AppFixtureLoops {
+    private final EventLoopGroup group;
+    private final ExecutorService pool;
+
+    AppFixtureLoops(final EventLoopGroup group, final ExecutorService pool) {
+        this.group = group;
+        this.pool = pool;
     }
 
     boolean groupIsShuttingDown() {
@@ -32,31 +37,19 @@ class AppFixtureWork3 extends AppFixtureWork2 {
         }));
     }
 
-    void rejectExecutorTasks() {
-        executor.rejectTasks();
-    }
-
-    void rejectExecutorTaskNumber(final int number) {
-        executor.rejectTaskNumber(number);
-    }
-
-    void rejectNextExecutorTask() {
-        executor.rejectNextTask();
-    }
-
-    void rejectNextReadyNotification() {
-        executor.rejectNextReadyNotification();
-    }
-
-    String executorJournal() {
-        return executor.journal();
-    }
-
     void shutdownEventLoops() {
         group.shutdownGracefully(0, 0, TimeUnit.SECONDS).awaitUninterruptibly(15, TimeUnit.SECONDS);
     }
 
     boolean eventLoopsTerminated() {
         return group.isTerminated();
+    }
+
+    EventLoop nextEventLoop() {
+        return group.next();
+    }
+
+    boolean poolIsShutdown() {
+        return pool.isShutdown();
     }
 }

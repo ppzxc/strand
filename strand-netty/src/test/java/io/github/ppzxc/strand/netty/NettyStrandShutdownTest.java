@@ -110,9 +110,9 @@ class NettyStrandShutdownTest {
         AppFixture.get(server.resourcesTerminated());
         softly.assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
                 .isZero();
-        softly.assertThat(serverFixture.poolIsShutdown()).isFalse();
-        softly.assertThat(serverFixture.groupIsShuttingDown()).isFalse();
-        softly.assertThat(serverFixture.eventLoopProbe()).isEqualTo("alive");
+        softly.assertThat(serverFixture.loops().poolIsShutdown()).isFalse();
+        softly.assertThat(serverFixture.loops().groupIsShuttingDown()).isFalse();
+        softly.assertThat(serverFixture.loops().eventLoopProbe()).isEqualTo("alive");
         softly.assertAll();
     }
 
@@ -161,7 +161,7 @@ class NettyStrandShutdownTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyConnectAttempt attempt =
-                clientFixture.clientBuilder().build().connectAttempt(AppFixture.loopback(listener));
+                clientFixture.clientBuilder().build().connectAttempt(AppSupport.loopback(listener));
         softly.assertThat(authEntered.await(15, TimeUnit.SECONDS)).isTrue();
 
         final Future<@Nullable Void> stopped = server.shutdown();
@@ -193,7 +193,7 @@ class NettyStrandShutdownTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
         final CountDownLatch release = new CountDownLatch(1);
-        serverFixture.blockEventLoops(release);
+        serverFixture.loops().blockEventLoops(release);
 
         final Future<@Nullable Void> stopped = server.shutdown();
 

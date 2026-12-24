@@ -56,10 +56,10 @@ class NettyUnreleasedHandlerTest {
                         return PreparedHandler.of(request -> {}, disposals::incrementAndGet);
                     })
                     .build();
-            final Listener listener = AppFixture.get(app.listen(AppFixture.anyLoopback()));
+            final Listener listener = AppFixture.get(app.listen(AppSupport.anyLoopback()));
             closeables.track(listener::close);
             clientConnection =
-                    AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                    AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
             assertThat(factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isTrue();
             clientConnection.abort();
@@ -67,7 +67,7 @@ class NettyUnreleasedHandlerTest {
         }
 
         void returnFactoryWhileExecutorRejects() {
-            server.rejectExecutorTasks();
+            server.applicationExecutor().rejectTasks();
             releaseFactory.countDown();
         }
 
@@ -196,10 +196,10 @@ class NettyUnreleasedHandlerTest {
                     });
                 })
                 .build();
-        final Listener listener = AppFixture.get(app.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(app.listen(AppSupport.anyLoopback()));
         closeables.track(listener::close);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         softly.assertThat(factoryEntered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isTrue();
         connection.abort();

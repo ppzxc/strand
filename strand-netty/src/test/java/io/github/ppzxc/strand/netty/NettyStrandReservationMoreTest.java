@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
@@ -38,7 +38,7 @@ class NettyStrandReservationMoreTest {
                 AppSupport.acceptingServer(server).handler(seen::add).build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         final RequestHandle first = connection.request(Request.of(TYPE, AppSupport.bytes("first")));
         final IncomingRequest cancelled = seen.poll(15, TimeUnit.SECONDS);
         first.cancel();
@@ -62,7 +62,7 @@ class NettyStrandReservationMoreTest {
                 AppSupport.acceptingServer(fixture).handler(seen::complete).build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         connection.request(Request.of(TYPE, AppSupport.bytes("q")));
         final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
 
@@ -81,7 +81,7 @@ class NettyStrandReservationMoreTest {
                 AppSupport.acceptingServer(fixture).handler(request -> {}).build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("slow")));
         final CountDownLatch release = new CountDownLatch(1);
         final Observation first = handle.result().observe(result -> AppSupport.await(release));
@@ -123,7 +123,7 @@ class NettyStrandReservationMoreTest {
                     request.respond(Status.OK, new byte[0]);
                 })
                 .build()
-                .connect(AppFixture.loopback(listener)));
+                .connect(AppSupport.loopback(listener)));
         accepted.get(15, TimeUnit.SECONDS).request(Request.of(TYPE, AppSupport.bytes("hold")));
         AppSupport.awaitTrue(() -> handlerEntered.getCount() == 0);
         final AtomicInteger observed = new AtomicInteger();
@@ -153,8 +153,8 @@ class NettyStrandReservationMoreTest {
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
 
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        clientFixture.rejectExecutorTasks();
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
+        clientFixture.applicationExecutor().rejectTasks();
         final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("x")));
         AppSupport.awaitTrue(() -> handle.result().isDone());
         final Observation rejected = handle.result().observe(result -> {});
@@ -181,10 +181,10 @@ class NettyStrandReservationMoreTest {
                 .onConnectionFailure(failures::add)
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
-        server.rejectExecutorTaskNumber(2);
+        server.applicationExecutor().rejectTaskNumber(2);
 
         final CompletableFuture<NettyStrandConnection> stage =
-                AppFixture.completionOf(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
 
         final PreparationFailure failure = NettyStrandReservationSupport.requireFailure(
                 failures.poll(15, TimeUnit.SECONDS), "authentication failure not reported");
@@ -205,7 +205,7 @@ class NettyStrandReservationMoreTest {
         final BlockingQueue<PreparationFailure> failures = new LinkedBlockingQueue<>();
         final NettyStrandServer app = server.serverBuilder()
                 .authenticate(c -> {
-                    server.rejectNextExecutorTask();
+                    server.applicationExecutor().rejectNextTask();
                     return AuthenticationResult.accepted("p");
                 })
                 .handlerFactory(connection -> PreparedHandler.of(request -> {}))
@@ -215,11 +215,13 @@ class NettyStrandReservationMoreTest {
 
         PreparationFailure failure = null;
         for (int attempt = 0; attempt < 50 && failure == null; attempt++) {
-            AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+            AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
             failure = failures.poll(500, TimeUnit.MILLISECONDS);
         }
         final PreparationFailure reportedFailure = NettyStrandReservationSupport.awaitFailure(
-                failure, failures, "factory failure not reported: " + server.executorJournal());
+                failure,
+                failures,
+                "factory failure not reported: " + server.applicationExecutor().journal());
         assertSoftly(softly -> {
             softly.assertThat(reportedFailure.stage()).isEqualTo(PreparationStage.HANDLER_FACTORY);
             softly.assertThat(reportedFailure.cause()).isInstanceOf(RejectedExecutionException.class);
@@ -247,12 +249,12 @@ class NettyStrandReservationMoreTest {
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
         final CompletableFuture<NettyStrandConnection> first =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
         AppSupport.awaitTrue(
                 () -> app.resourceUsage(Resource.AUTHENTICATION_TASKS).current() == 1);
 
         final CompletableFuture<NettyStrandConnection> second =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
         final PreparationFailure failure = NettyStrandReservationSupport.requireFailure(
                 failures.poll(15, TimeUnit.SECONDS), "authentication slot failure not reported");
         hold.countDown();
@@ -281,10 +283,10 @@ class NettyStrandReservationMoreTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
-        final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection first = AppFixture.get(client.connect(AppSupport.loopback(listener)));
         AppSupport.awaitTrue(() -> app.resourceUsage(Resource.FACTORY_TASKS).current() == 1);
 
-        final NettyStrandConnection second = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection second = AppFixture.get(client.connect(AppSupport.loopback(listener)));
         final PreparationFailure failure = NettyStrandReservationSupport.requireFailure(
                 failures.poll(15, TimeUnit.SECONDS), "factory slot failure not reported");
         hold.countDown();
@@ -315,12 +317,12 @@ class NettyStrandReservationMoreTest {
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
         final CompletableFuture<NettyStrandConnection> first =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
         AppSupport.awaitTrue(
                 () -> app.resourceUsage(Resource.PREPARING_CONNECTIONS).current() == 1);
 
         final CompletableFuture<NettyStrandConnection> second =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
         final PreparationFailure failure = NettyStrandReservationSupport.requireFailure(
                 failures.poll(15, TimeUnit.SECONDS), "preparing connection limit failure not reported");
         hold.countDown();

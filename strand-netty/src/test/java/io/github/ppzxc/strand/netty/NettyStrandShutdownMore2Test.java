@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.ShutdownKind;
@@ -42,8 +42,11 @@ class NettyStrandShutdownMore2Test {
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection connection =
                 AppSupport.connect(closeables, clientFixture.clientBuilder().build(), listener);
-        clientFixture.requestWhenServed(
-                connection, Request.of(TYPE, AppSupport.bytes(NettyStrandShutdownSupport.HELD_PAYLOAD)), true);
+        AppFixtureResults.requestWhenServed(
+                clientFixture,
+                connection,
+                Request.of(TYPE, AppSupport.bytes(NettyStrandShutdownSupport.HELD_PAYLOAD)),
+                true);
         softly.assertThat(handling.await(15, TimeUnit.SECONDS)).isTrue();
         final Set<Thread> before = NettyStrandShutdownSupport.supervisors();
         final Future<@Nullable Void> stopped = server.shutdown();

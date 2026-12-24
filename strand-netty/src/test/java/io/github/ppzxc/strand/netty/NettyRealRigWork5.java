@@ -27,7 +27,7 @@ class NettyRealRigWork5 extends NettyRealRigWork4 {
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handler(received::add)
                 .build();
-        listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         relay = new NettyRealRig.PausableRelay(((InetSocketAddress) listener.localAddress()).getPort());
         final InetSocketAddress relayAddress = new InetSocketAddress(InetAddress.getLoopbackAddress(), relay.port());
         final OwnerBudgets owner = new OwnerBudgets(fixture.resourceLimits);
@@ -53,7 +53,7 @@ class NettyRealRigWork5 extends NettyRealRigWork4 {
                                         .maxFrameSize(fixture.maxFrameSize)
                                         .maxConcurrentStreams(8),
                                 relayAddress,
-                                fixture.nextEventLoop(),
+                                fixture.loops().nextEventLoop(),
                                 new SerialExecutor(fixture.executor),
                                 fixture.executor,
                                 budgets,

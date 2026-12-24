@@ -40,7 +40,7 @@ class NettyConnectAttemptMoreTest {
                         request.respond(Status.OK, new byte[0]);
                     })
                     .build();
-            clientFixture.rejectNextReadyNotification();
+            clientFixture.applicationExecutor().rejectNextReadyNotification();
             final InetSocketAddress addr = peer.address();
 
             final PreparationFailure failure = NettyConnectAttemptSupport.failureOf(client.connectAttempt(addr));
@@ -82,10 +82,10 @@ class NettyConnectAttemptMoreTest {
                     request.respond(Status.OK, new byte[0]);
                 })
                 .build();
-        clientFixture.rejectNextReadyNotification();
+        clientFixture.applicationExecutor().rejectNextReadyNotification();
 
         final PreparationFailure failure =
-                NettyConnectAttemptSupport.failureOf(client.connectAttempt(AppFixture.loopback(listener)));
+                NettyConnectAttemptSupport.failureOf(client.connectAttempt(AppSupport.loopback(listener)));
         Thread.sleep(300);
         stop.countDown();
 
@@ -164,13 +164,13 @@ class NettyConnectAttemptMoreTest {
                 .handlerFactory(connection -> PreparedHandler.of(request -> request.respond(Status.OK, new byte[0])))
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
-        server.rejectExecutorTaskNumber(4);
+        server.applicationExecutor().rejectTaskNumber(4);
 
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
 
-        assertThat(clientFixture
-                        .requestWhenServed(connection, Request.of(AppFixture.TYPE, new byte[0]))
+        assertThat(AppFixtureResults.requestWhenServed(
+                                clientFixture, connection, Request.of(AppFixture.TYPE, new byte[0]))
                         .status())
                 .isEqualTo(Status.OK);
         connection.abort();

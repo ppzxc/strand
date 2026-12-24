@@ -38,10 +38,10 @@ final class NettyWebSocketCloseServer {
             builder.ackTimeout(ack);
         }
         final Listener listener = AppFixture.get(
-                builder.build().listen(AppFixture.anyLoopback(), Transport.webSocket(NettyWebSocketCloseSupport.PATH)));
+                builder.build().listen(AppSupport.anyLoopback(), Transport.webSocket(NettyWebSocketCloseSupport.PATH)));
         closeables.track(listener::close);
         return new NettyWebSocketCloseServer(
-                fixture, AppFixture.loopback(listener).getPort());
+                fixture, AppSupport.loopback(listener).getPort());
     }
 
     static NettyWebSocketCloseServer start(

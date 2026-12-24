@@ -40,7 +40,7 @@ class NettyWebSocketMoreTest {
                     new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort());
 
             final CompletableFuture<NettyStrandConnection> attempt =
-                    AppFixture.completionOf(client.connect(address, Transport.webSocket("/strand/v1")));
+                    AppSupport.completionOf(client.connect(address, Transport.webSocket("/strand/v1")));
             NettyWebSocketSupport.awaitNotNull(seen);
             softly.assertThatThrownBy(() -> attempt.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isInstanceOf(ExecutionException.class)

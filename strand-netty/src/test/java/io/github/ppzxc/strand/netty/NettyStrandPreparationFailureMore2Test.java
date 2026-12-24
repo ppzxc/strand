@@ -31,7 +31,7 @@ class NettyStrandPreparationFailureMore2Test {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
 
-        AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+        AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         final PreparationFailure failure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         softly.assertThat(failure).isNotNull();
@@ -52,7 +52,7 @@ class NettyStrandPreparationFailureMore2Test {
         final Listener listener = AppSupport.listen(closeables, server);
 
         final PreparationFailure failure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(fixture.clientBuilder().build().connect(AppSupport.loopback(listener))));
 
         softly.assertThat(failure.cause()).isInstanceOfSatisfying(ConnectionEndedException.class, cause -> {
             final CloseNotice notice = cause.notice();

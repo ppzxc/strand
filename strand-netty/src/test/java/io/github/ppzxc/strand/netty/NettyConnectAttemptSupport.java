@@ -52,7 +52,7 @@ final class NettyConnectAttemptSupport {
 
     static PreparationFailure failureOf(final NettyConnectAttempt attempt)
             throws InterruptedException, ExecutionException, TimeoutException {
-        return failureOf(AppFixture.completionOf(attempt.result()));
+        return failureOf(AppSupport.completionOf(attempt.result()));
     }
 
     static void awaitRelease(final CountDownLatch latch) {

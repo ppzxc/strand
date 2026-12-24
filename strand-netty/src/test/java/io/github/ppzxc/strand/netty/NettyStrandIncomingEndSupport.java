@@ -33,7 +33,7 @@ final class NettyStrandIncomingEndSupport {
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(handler)
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         return new PeerLink(
                 Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(8)),
                 new Socket(InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort()));

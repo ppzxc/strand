@@ -24,7 +24,7 @@ import java.util.concurrent.TimeoutException;
 
 class NettyRigWork2 extends NettyRigWork {
     NettyRigSetup setup() {
-        final long resolveTaskLimit = fixture.resolveTaskLimit();
+        final long resolveTaskLimit = AppFixtureLimits.resolveTaskLimit(fixture.resourceLimits);
         return new NettyRigSetup(
                 channel, params, ready, owner, target, resolveTaskLimit, fixture, Objects.requireNonNull(connection));
     }

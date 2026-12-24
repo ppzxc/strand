@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.ppzxc.strand.api.AcceptanceKind;
@@ -41,7 +41,7 @@ class NettyStrandReservationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         AppSupport.awaitTrue(() -> factoryStarted.getCount() == 0);
 
         final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("a")));
@@ -70,7 +70,7 @@ class NettyStrandReservationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
 
         final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("a")));
         Thread.sleep(200);
@@ -95,7 +95,7 @@ class NettyStrandReservationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         connection.request(Request.of(TYPE, AppSupport.bytes("a")));
         connection.request(Request.of(TYPE, AppSupport.bytes("b")));
         AppSupport.awaitTrue(() -> started.get() == 2);
@@ -125,7 +125,7 @@ class NettyStrandReservationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
 
         final RequestResult refused = clientFixture.result(
                 connection.request(Request.of(TYPE, AppSupport.bytes("12345"))).result());
@@ -161,7 +161,7 @@ class NettyStrandReservationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         final RequestHandle first = connection.request(Request.of(TYPE, AppSupport.bytes("a")));
         AppSupport.awaitTrue(() -> started.get() == 1);
 
@@ -190,8 +190,8 @@ class NettyStrandReservationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        server.rejectExecutorTasks();
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
+        server.applicationExecutor().rejectTasks();
 
         final RequestResult refused = clientFixture.result(
                 connection.request(Request.of(TYPE, AppSupport.bytes("a"))).result());
@@ -218,7 +218,7 @@ class NettyStrandReservationTest {
                 AppSupport.acceptingServer(fixture).handler(r -> {}).build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         final RequestResult rejected = fixture.result(
                 connection.request(Request.of(TYPE, new byte[11])).result());
@@ -244,7 +244,7 @@ class NettyStrandReservationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         final RequestResult rejected = fixture.result(
                 connection.request(Request.of(TYPE, new byte[20_000])).result());
@@ -271,7 +271,7 @@ class NettyStrandReservationTest {
                 AppSupport.acceptingServer(server).handler(seen::complete).build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("q")));
         final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
 
@@ -302,7 +302,7 @@ class NettyStrandReservationTest {
                 AppSupport.acceptingServer(server).handler(seen::complete).build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection = AppFixture.get(
-                clientFixture.clientBuilder().maxFrameSize(16_384).build().connect(AppFixture.loopback(listener)));
+                clientFixture.clientBuilder().maxFrameSize(16_384).build().connect(AppSupport.loopback(listener)));
         connection.request(Request.of(TYPE, AppSupport.bytes("q")));
         final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
 

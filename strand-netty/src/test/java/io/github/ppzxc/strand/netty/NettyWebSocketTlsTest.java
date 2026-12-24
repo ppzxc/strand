@@ -35,7 +35,7 @@ class NettyWebSocketTlsTest {
         final Listener listener = NettyWebSocketTlsSupport.listen(closeables, fixture, null);
 
         final NettyStrandConnection connection = AppFixture.get(
-                fixture.clientBuilder().build().connect(AppFixture.loopback(listener), Transport.webSocket("/s")));
+                fixture.clientBuilder().build().connect(AppSupport.loopback(listener), Transport.webSocket("/s")));
         closeables.track(connection::abort);
         RequestResult result = NettyWebSocketTlsSupport.probe(fixture, connection);
         final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
@@ -63,7 +63,7 @@ class NettyWebSocketTlsTest {
         try (SSLSocket socket = NettyWebSocketTlsSupport.requireTlsSocket(context.getSocketFactory()
                 .createSocket(
                         InetAddress.getLoopbackAddress(),
-                        AppFixture.loopback(listener).getPort()))) {
+                        AppSupport.loopback(listener).getPort()))) {
             socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
             final SSLParameters parameters = socket.getSSLParameters();
             parameters.setEndpointIdentificationAlgorithm("HTTPS");
@@ -96,7 +96,7 @@ class NettyWebSocketTlsTest {
         softly.assertThatThrownBy(() -> AppFixture.get(plain.clientBuilder()
                         .preparationDeadline(Duration.ofSeconds(5))
                         .build()
-                        .connect(AppFixture.loopback(listener), Transport.webSocket("/s"))))
+                        .connect(AppSupport.loopback(listener), Transport.webSocket("/s"))))
                 .isInstanceOf(ExecutionException.class)
                 .cause()
                 .isInstanceOf(PreparationFailedException.class);
@@ -118,7 +118,7 @@ class NettyWebSocketTlsTest {
         softly.assertThatThrownBy(() -> AppFixture.get(tls.clientBuilder()
                         .preparationDeadline(Duration.ofSeconds(5))
                         .build()
-                        .connect(AppFixture.loopback(listener), Transport.webSocket("/s"))))
+                        .connect(AppSupport.loopback(listener), Transport.webSocket("/s"))))
                 .isInstanceOf(ExecutionException.class)
                 .cause()
                 .isInstanceOf(PreparationFailedException.class)

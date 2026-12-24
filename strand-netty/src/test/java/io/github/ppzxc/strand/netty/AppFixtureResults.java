@@ -3,33 +3,19 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
-import io.github.ppzxc.strand.api.ResourceLimits;
+import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.Status;
-import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
-class AppFixtureWork5 extends AppFixtureWork4 {
-    AppFixtureWork5(
-            final ResourceLimits limits, final NettySecurity serverSecurity, final NettySecurity clientSecurity) {
-        super(limits, serverSecurity, clientSecurity);
-    }
+final class AppFixtureResults {
+    private AppFixtureResults() {}
 
-    static AppFixture plain(final long perConnection, final long owner, final long connections) {
-        return new AppFixture(
-                limits(perConnection, owner, connections, NettySecurity.externallySecured()),
-                NettySecurity.externallySecured(),
-                NettySecurity.externallySecured());
-    }
-
-    static AppFixture tls() {
-        final NettySecurity client = NettySecurity.tls(TlsTestSupport.client());
-        return new AppFixture(limits(8, 8, 4, client), NettySecurity.tls(TlsTestSupport.server()), client);
-    }
-
-    void requestWhenServed(final NettyStrandConnection connection, final Request request, boolean unanswered)
+    static void requestWhenServed(
+            final AppFixture fixture, final NettyStrandConnection connection, final Request request, boolean unanswered)
             throws InterruptedException {
         boolean served = false;
         for (int attempt = 0; attempt < 100; attempt++) {
@@ -43,11 +29,13 @@ class AppFixtureWork5 extends AppFixtureWork4 {
         requireServed(served);
     }
 
-    RequestResult requestWhenServed(final NettyStrandConnection connection, final Request request)
+    static RequestResult requestWhenServed(
+            final AppFixture fixture, final NettyStrandConnection connection, final Request request)
             throws InterruptedException, ExecutionException, TimeoutException {
         final List<RequestResult> found = new ArrayList<>();
         for (int attempt = 0; attempt < 100; attempt++) {
-            final RequestResult result = result(connection.request(request).result());
+            final RequestResult result =
+                    fixture.result(connection.request(request).result());
             if (result.status() != Status.UNAVAILABLE) {
                 found.add(result);
                 break;
@@ -55,5 +43,22 @@ class AppFixtureWork5 extends AppFixtureWork4 {
             Thread.sleep(20);
         }
         return requireResult(found);
+    }
+
+    static void requireServed(final boolean served) {
+        if (!served) {
+            throw new AssertionError("서버가 핸들러를 활성화하지 않았다");
+        }
+    }
+
+    static RequestResult requireResult(final List<RequestResult> found) {
+        if (found.isEmpty()) {
+            throw new AssertionError("서버가 핸들러를 활성화하지 않았다");
+        }
+        return found.get(0);
+    }
+
+    static <T> CompletableFuture<T> resultFuture(final AppFixture fixture, final Result<T> result) {
+        return result.toCompletionStage(fixture.pool).toCompletableFuture();
     }
 }

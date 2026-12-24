@@ -1,7 +1,11 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.core.TrackedResources;
+import io.netty.util.concurrent.Future;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -29,7 +33,7 @@ final class AppSupport {
 
     static Listener listen(final TrackedResources closeables, final NettyStrandServer server)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(anyLoopback()));
         closeables.track(listener::close);
         return listener;
     }
@@ -37,7 +41,7 @@ final class AppSupport {
     static NettyStrandConnection connect(
             final TrackedResources closeables, final NettyStrandClient client, final Listener listener)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(loopback(listener)));
         closeables.track(connection::abort);
         return connection;
     }
@@ -51,5 +55,26 @@ final class AppSupport {
             }
             Thread.sleep(10);
         }
+    }
+
+    static InetSocketAddress loopback(final Listener listener) {
+        return new InetSocketAddress(
+                InetAddress.getLoopbackAddress(), ((InetSocketAddress) listener.localAddress()).getPort());
+    }
+
+    static InetSocketAddress anyLoopback() {
+        return new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
+    }
+
+    static <T> CompletableFuture<T> completionOf(final Future<T> future) {
+        final CompletableFuture<T> result = new CompletableFuture<>();
+        future.addListener(done -> {
+            if (done.isSuccess()) {
+                result.complete(future.getNow());
+            } else {
+                result.completeExceptionally(done.cause());
+            }
+        });
+        return result;
     }
 }

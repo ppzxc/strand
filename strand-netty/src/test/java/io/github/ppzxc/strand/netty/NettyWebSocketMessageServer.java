@@ -39,10 +39,10 @@ final class NettyWebSocketMessageServer {
                     return PreparedHandler.of(request -> request.respond(Status.OK, request.payload()));
                 })
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket(PATH)));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback(), Transport.webSocket(PATH)));
         closeables.track(listener::close);
         return new NettyWebSocketMessageServer(
-                fixture, AppFixture.loopback(listener).getPort());
+                fixture, AppSupport.loopback(listener).getPort());
     }
 
     int port() {

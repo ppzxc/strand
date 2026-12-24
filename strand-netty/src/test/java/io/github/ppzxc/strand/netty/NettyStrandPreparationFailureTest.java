@@ -56,7 +56,7 @@ class NettyStrandPreparationFailureTest {
                 .handler(r -> {})
                 .build();
 
-        final CompletableFuture<Listener> stage = AppFixture.completionOf(second.listen(listener.localAddress()));
+        final CompletableFuture<Listener> stage = AppSupport.completionOf(second.listen(listener.localAddress()));
 
         assertThatThrownBy(() -> stage.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isInstanceOf(ExecutionException.class)
@@ -96,7 +96,7 @@ class NettyStrandPreparationFailureTest {
                 .build();
 
         final PreparationFailure clientFailure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         softly.assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
@@ -138,7 +138,7 @@ class NettyStrandPreparationFailureTest {
         final Listener listener = AppSupport.listen(closeables, server);
 
         final PreparationFailure clientFailure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(fixture.clientBuilder().build().connect(AppSupport.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         softly.assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
@@ -162,7 +162,7 @@ class NettyStrandPreparationFailureTest {
         final Listener listener = AppSupport.listen(closeables, server);
 
         final PreparationFailure clientFailure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(fixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(fixture.clientBuilder().build().connect(AppSupport.loopback(listener))));
 
         softly.assertThat(clientFailure.stage()).isEqualTo(PreparationStage.AUTHENTICATION);
         softly.assertThat(serverFailures.poll(15, TimeUnit.SECONDS)).isNotNull();
@@ -184,7 +184,7 @@ class NettyStrandPreparationFailureTest {
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         softly.assertThat(serverFailure).isNotNull();
@@ -214,7 +214,7 @@ class NettyStrandPreparationFailureTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         softly.assertThat(factoryEntered.await(15, TimeUnit.SECONDS)).isTrue();
 
         connection.abort();
@@ -246,7 +246,7 @@ class NettyStrandPreparationFailureTest {
                 .build();
 
         final PreparationFailure clientFailure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         softly.assertThat(clientFailure.stage()).isEqualTo(PreparationStage.SECURITY);
@@ -273,7 +273,7 @@ class NettyStrandPreparationFailureTest {
                 ((InetSocketAddress) listener.localAddress()).getPort());
 
         final PreparationFailure failure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(fixture.clientBuilder().build().connect(wrongName)));
+                AppSupport.completionOf(fixture.clientBuilder().build().connect(wrongName)));
 
         softly.assertThat(failure.stage()).isEqualTo(PreparationStage.SECURITY);
         softly.assertThat(failure.cause()).isInstanceOf(SSLException.class);

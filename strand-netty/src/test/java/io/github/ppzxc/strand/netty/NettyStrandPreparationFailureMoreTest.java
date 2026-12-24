@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Request;
@@ -44,7 +44,7 @@ class NettyStrandPreparationFailureMoreTest {
         final Listener listener = AppSupport.listen(closeables, server);
 
         final PreparationFailure clientFailure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(plainFixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(plainFixture.clientBuilder().build().connect(AppSupport.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         softly.assertThat(clientFailure.stage()).isIn(PreparationStage.HELLO, PreparationStage.AUTHENTICATION);
@@ -66,7 +66,7 @@ class NettyStrandPreparationFailureMoreTest {
         final Listener listener = AppSupport.listen(closeables, server);
 
         final PreparationFailure clientFailure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(tlsFixture.clientBuilder().build().connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(tlsFixture.clientBuilder().build().connect(AppSupport.loopback(listener))));
 
         assertThat(clientFailure.stage()).isEqualTo(PreparationStage.SECURITY);
     }
@@ -89,7 +89,7 @@ class NettyStrandPreparationFailureMoreTest {
                 .build();
 
         final PreparationFailure clientFailure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener))));
 
         assertThat(clientFailure.cause()).isInstanceOf(PreparationDeadlineExceededException.class);
         AppSupport.awaitTrue(
@@ -117,7 +117,7 @@ class NettyStrandPreparationFailureMoreTest {
         final NettyStrandClient client = fixture.clientBuilder().build();
 
         final CompletableFuture<NettyStrandConnection> attempt =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         softly.assertThat(serverFailure).isNotNull();
@@ -144,13 +144,13 @@ class NettyStrandPreparationFailureMoreTest {
                 .handler(r -> {})
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
-        final InetSocketAddress closedPort = AppFixture.loopback(listener);
+        final InetSocketAddress closedPort = AppSupport.loopback(listener);
         listener.close();
         AppFixture.get(listener.closed());
         final NettyStrandClient client = fixture.clientBuilder().build();
 
         final PreparationFailure failure =
-                NettyStrandPreparationFailureSupport.failureOf(AppFixture.completionOf(client.connect(closedPort)));
+                NettyStrandPreparationFailureSupport.failureOf(AppSupport.completionOf(client.connect(closedPort)));
 
         softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         softly.assertThat(failure.cause()).isInstanceOf(ConnectException.class);
@@ -171,7 +171,7 @@ class NettyStrandPreparationFailureMoreTest {
         final NettyStrandClient client = fixture.clientBuilder().build();
 
         final PreparationFailure failure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(client.connect(InetSocketAddress.createUnresolved("no-such-host.invalid", 9))));
+                AppSupport.completionOf(client.connect(InetSocketAddress.createUnresolved("no-such-host.invalid", 9))));
 
         softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         softly.assertThat(failure.cause()).isInstanceOf(UnknownHostException.class);
@@ -186,7 +186,7 @@ class NettyStrandPreparationFailureMoreTest {
     void whenConnectionSlotsRunOutTheServerClosesTheSocketAtOnceAndReportsTheLimit()
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        final AppFixture serverFixture = closeables.track(AppFixture.plain(8, 8, 1));
+        final AppFixture serverFixture = closeables.track(AppFixtureLimits.plain(8, 8, 1));
         final AppFixture clientFixture = closeables.track(NettyStrandPreparationFailureSupport.fixture(false));
         final BlockingQueue<PreparationFailure> serverFailures = new LinkedBlockingQueue<>();
         final NettyStrandServer server = serverFixture
@@ -197,10 +197,10 @@ class NettyStrandPreparationFailureMoreTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
-        final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection first = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         final PreparationFailure clientFailure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener))));
         final PreparationFailure serverFailure = serverFailures.poll(15, TimeUnit.SECONDS);
 
         softly.assertThat(clientFailure.stage()).isIn(PreparationStage.HELLO, PreparationStage.CONNECTION);
@@ -217,7 +217,7 @@ class NettyStrandPreparationFailureMoreTest {
         clientFixture.result(first.closed());
         AppSupport.awaitTrue(
                 () -> server.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
-        final NettyStrandConnection again = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection again = AppFixture.get(client.connect(AppSupport.loopback(listener)));
         again.abort();
         softly.assertAll();
     }
@@ -239,7 +239,7 @@ class NettyStrandPreparationFailureMoreTest {
         final NettyStrandClient client = fixture.clientBuilder().build();
 
         final CompletableFuture<NettyStrandConnection> stage =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
         stage.cancel(true);
 
         softly.assertThat(established.await(15, TimeUnit.SECONDS)).isTrue();
@@ -260,7 +260,7 @@ class NettyStrandPreparationFailureMoreTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         connection.abort();
         fixture.result(connection.closed());
 
@@ -284,7 +284,7 @@ class NettyStrandPreparationFailureMoreTest {
                 fixture.clientBuilder().preparationDeadline(Duration.ofNanos(1)).build();
 
         final PreparationFailure failure = NettyStrandPreparationFailureSupport.failureOf(
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener))));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener))));
 
         softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         softly.assertThat(failure.cause()).isInstanceOf(PreparationDeadlineExceededException.class);

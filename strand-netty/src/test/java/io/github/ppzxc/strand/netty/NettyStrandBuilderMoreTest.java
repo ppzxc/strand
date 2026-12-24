@@ -98,7 +98,7 @@ class NettyStrandBuilderMoreTest {
                 .hasMessageContaining("TLS_");
         builders.complete()
                 .security(NettySecurity.tls(TlsTestSupport.client()))
-                .resourceLimits(AppFixture.limits(8, 8, 4, NettySecurity.tls(TlsTestSupport.client())))
+                .resourceLimits(AppFixtureLimits.limits(8, 8, 4, NettySecurity.tls(TlsTestSupport.client())))
                 .build();
     }
 

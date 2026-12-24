@@ -34,7 +34,7 @@ final class NettyStrandReservationSupport {
 
     static boolean connectionAttemptRejected(final NettyStrandClient client, final Listener listener) {
         final CompletableFuture<NettyStrandConnection> attempt =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
         boolean rejected;
         try {
             attempt.get(15, TimeUnit.SECONDS).abort();

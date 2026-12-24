@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Observation;
@@ -102,7 +102,7 @@ class NettySaturationTest {
             inlineThread.set(Thread.currentThread().getName());
             task.run();
         } else {
-            fixture.executeOnAppExecutor(task);
+            fixture.applicationExecutor().execute(task);
         }
     }
 
@@ -118,7 +118,7 @@ class NettySaturationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         try (CapturingHandler capture = new CapturingHandler()) {
             NettySaturationSupport.LOGGER.addHandler(capture);
             final RequestResult failed = clientFixture.result(
@@ -161,7 +161,7 @@ class NettySaturationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("q")));
         NettySaturationSupport.awaitTrue(() -> handle.result().isDone());
         final HeldExecutor held = new HeldExecutor();
@@ -206,8 +206,8 @@ class NettySaturationTest {
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client =
                 fixture.clientBuilder().executor(saturated).build();
-        final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        final NettyStrandConnection second = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection first = AppFixture.get(client.connect(AppSupport.loopback(listener)));
+        final NettyStrandConnection second = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         runNextInline.set(true);
         final RequestResult firstResult =
@@ -236,7 +236,7 @@ class NettySaturationTest {
                 AppSupport.acceptingServer(fixture).handler(r -> {}).build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         connection.request(Request.of(TYPE, AppSupport.bytes("a")));
         connection.request(Request.of(TYPE, AppSupport.bytes("b")));
@@ -269,7 +269,7 @@ class NettySaturationTest {
                 AppSupport.acceptingServer(fixture).handler(r -> {}).build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         final RequestResult rejected = fixture.result(
                 connection.request(Request.of(TYPE, new byte[11])).result());
@@ -300,8 +300,8 @@ class NettySaturationTest {
                 AppSupport.acceptingServer(fixture).handler(r -> {}).build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        final NettyStrandConnection second = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection first = AppFixture.get(client.connect(AppSupport.loopback(listener)));
+        final NettyStrandConnection second = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         first.request(Request.of(TYPE, AppSupport.bytes("a")));
         second.request(Request.of(TYPE, AppSupport.bytes("b")));
@@ -338,7 +338,7 @@ class NettySaturationTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         final RequestHandle pending =
                 connection.request(Request.of(TYPE, AppSupport.bytes(NettySaturationSupport.FIRST_PAYLOAD)));
         softly.assertThat(started.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))

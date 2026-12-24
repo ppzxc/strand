@@ -51,7 +51,7 @@ class NettyConnectAttemptTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NettyConnectAttempt attempt = client.connectAttempt(AppSupport.loopback(listener));
         softly.assertThat(entered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isTrue();
 
@@ -86,7 +86,7 @@ class NettyConnectAttemptTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
-        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NettyConnectAttempt attempt = client.connectAttempt(AppSupport.loopback(listener));
         final NettyStrandConnection connection = AppFixture.get(attempt.result());
 
         softly.assertThat(attempt.cancel()).isFalse();
@@ -115,7 +115,7 @@ class NettyConnectAttemptTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
-        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NettyConnectAttempt attempt = client.connectAttempt(AppSupport.loopback(listener));
 
         softly.assertThat(attempt.result().cancel(true)).isFalse();
         softly.assertThat(attempt.transportReleased().cancel(true)).isFalse();
@@ -261,7 +261,7 @@ class NettyConnectAttemptTest {
         final SoftAssertions softly = new SoftAssertions();
         final AppFixture fixture = closeables.track(AppFixture.plain());
         final NettyStrandClient client = fixture.clientBuilder().build();
-        fixture.rejectExecutorTasks();
+        fixture.applicationExecutor().rejectTasks();
 
         final PreparationFailure failure = NettyConnectAttemptSupport.failureOf(
                 client.connectAttempt(InetSocketAddress.createUnresolved("localhost", 9)));
@@ -305,10 +305,10 @@ class NettyConnectAttemptTest {
                 .build();
         final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandClient client = clientFixture.clientBuilder().build();
-        clientFixture.rejectExecutorTasks();
+        clientFixture.applicationExecutor().rejectTasks();
 
         final PreparationFailure failure =
-                NettyConnectAttemptSupport.failureOf(client.connectAttempt(AppFixture.loopback(listener)));
+                NettyConnectAttemptSupport.failureOf(client.connectAttempt(AppSupport.loopback(listener)));
 
         softly.assertThat(NettyConnectAttemptSupport.rootCauses(failure.cause()))
                 .anyMatch(t -> t instanceof RejectedExecutionException);

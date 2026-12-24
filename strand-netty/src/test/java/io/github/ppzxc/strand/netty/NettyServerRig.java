@@ -42,7 +42,7 @@ final class NettyServerRig implements AutoCloseable {
     final AppFixture fixture = AppFixture.plain();
     final AtomicLong clock = new AtomicLong(TimeUnit.SECONDS.toNanos(1_000));
     final NettyRig.LimitedChannel channel;
-    final EventLoop loop = fixture.nextEventLoop();
+    final EventLoop loop = fixture.loops().nextEventLoop();
     final PeerLink peer;
     final NettyStrandConnection connection;
     final OwnerBudgets owner;

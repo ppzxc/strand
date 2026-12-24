@@ -22,7 +22,7 @@ class NettyRigWork {
     final AppFixture fixture = AppFixture.plain();
     final AtomicLong clock = new AtomicLong(TimeUnit.SECONDS.toNanos(1_000));
     final NettyRig.LimitedChannel channel = new NettyRig.LimitedChannel();
-    final EventLoop loop = fixture.nextEventLoop();
+    final EventLoop loop = fixture.loops().nextEventLoop();
 
     @Nullable
     PeerLink peer;

@@ -78,9 +78,9 @@ class NettyStrandIncomingEndTest {
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(received::complete)
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         final RequestHandle handle = connection.request(Request.of(AppFixture.TYPE, new byte[] {1}));
         final IncomingRequest request = AppFixture.get(received);
 

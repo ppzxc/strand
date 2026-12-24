@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.ObservationBudget;
@@ -48,7 +48,7 @@ class NettyResultsTest {
         future.addListener(
                 done -> listenerThread.complete(Thread.currentThread().getName()));
 
-        final RequestResult result = AppFixture.get(AppFixture.completionOf(future));
+        final RequestResult result = AppFixture.get(AppSupport.completionOf(future));
         softly.assertThat(result.status()).isEqualTo(Status.OK);
         softly.assertThat(result.certainty()).isEqualTo(Certainty.RESPONSE);
         softly.assertThat(new String(result.payload(), StandardCharsets.UTF_8)).isEqualTo("echo:hi");
@@ -70,20 +70,20 @@ class NettyResultsTest {
         final RequestHandle slow = connection.request(Request.of(TYPE, AppSupport.bytes("slow")));
         final Future<RequestResult> cancelled = NettyResults.toFuture(slow.result());
         slow.cancel();
-        softly.assertThat(AppFixture.get(AppFixture.completionOf(error)).status())
+        softly.assertThat(AppFixture.get(AppSupport.completionOf(error)).status())
                 .isEqualTo(Status.INTERNAL);
-        softly.assertThat(AppFixture.get(AppFixture.completionOf(cancelled)).status())
+        softly.assertThat(AppFixture.get(AppSupport.completionOf(cancelled)).status())
                 .isEqualTo(Status.CANCELLED);
         final RequestHandle pending = connection.request(Request.of(TYPE, AppSupport.bytes("pending")));
         final Future<RequestResult> disconnected = NettyResults.toFuture(pending.result());
         connection.abort();
 
-        final RequestResult end = AppFixture.get(AppFixture.completionOf(disconnected));
+        final RequestResult end = AppFixture.get(AppSupport.completionOf(disconnected));
         softly.assertThat(disconnected.isSuccess()).isTrue();
         softly.assertThat(end.certainty()).isNotNull();
         final Future<RequestResult> rejected = NettyResults.toFuture(
                 connection.request(Request.of(TYPE, AppSupport.bytes("late"))).result());
-        softly.assertThat(AppFixture.get(AppFixture.completionOf(rejected)).status())
+        softly.assertThat(AppFixture.get(AppSupport.completionOf(rejected)).status())
                 .isEqualTo(Status.UNAVAILABLE);
         softly.assertThat(rejected.isSuccess()).isTrue();
         softly.assertAll();
@@ -103,7 +103,7 @@ class NettyResultsTest {
         handle.result().observe(result -> AppSupport.await(release));
         final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
         final Future<RequestResult> future = NettyResults.toFuture(handle.result());
-        fixture.rejectExecutorTasks();
+        fixture.applicationExecutor().rejectTasks();
 
         request.respond(Status.OK, AppSupport.bytes("ok"));
 
@@ -139,8 +139,8 @@ class NettyResultsTest {
         softly.assertThat(seen.get(0).ended().isDone()).isFalse();
         seen.get(0).respond(Status.OK, AppSupport.bytes("late"));
 
-        final RequestResult first = AppFixture.get(AppFixture.completionOf(firstFuture));
-        final RequestResult third = AppFixture.get(AppFixture.completionOf(thirdFuture));
+        final RequestResult first = AppFixture.get(AppSupport.completionOf(firstFuture));
+        final RequestResult third = AppFixture.get(AppSupport.completionOf(thirdFuture));
         softly.assertThat(first.status()).isEqualTo(Status.OK);
         softly.assertThat(third.payload()).isEqualTo(first.payload());
         softly.assertThat(handle.result().resultNow().status()).isEqualTo(Status.OK);
@@ -160,7 +160,7 @@ class NettyResultsTest {
                 closeables, fixture, request -> request.respond(Status.OK, AppSupport.bytes("ok")));
         final Future<RequestResult> future = NettyResults.toFuture(
                 connection.request(Request.of(TYPE, AppSupport.bytes("x"))).result());
-        AppFixture.get(AppFixture.completionOf(future));
+        AppFixture.get(AppSupport.completionOf(future));
 
         softly.assertThat(future.cancel(false)).isFalse();
         softly.assertThat(future.isSuccess()).isTrue();
@@ -180,7 +180,7 @@ class NettyResultsTest {
 
         handle.cancel();
 
-        softly.assertThat(AppFixture.get(AppFixture.completionOf(future)).status())
+        softly.assertThat(AppFixture.get(AppSupport.completionOf(future)).status())
                 .isEqualTo(Status.CANCELLED);
         softly.assertThat(future.isCancelled()).isFalse();
         softly.assertAll();
@@ -208,7 +208,7 @@ class NettyResultsTest {
         final Future<RequestResult> again = NettyResults.toFuture(handle.result());
         softly.assertThat(again.isDone()).isFalse();
         handle.cancel();
-        softly.assertThat(AppFixture.get(AppFixture.completionOf(again)).status())
+        softly.assertThat(AppFixture.get(AppSupport.completionOf(again)).status())
                 .isEqualTo(Status.CANCELLED);
         softly.assertThat(handle.result().resultNow().status()).isEqualTo(Status.CANCELLED);
         softly.assertAll();
@@ -249,8 +249,8 @@ class NettyResultsTest {
         NettyResultsSupport.awaitTrue(() -> handle.result().isDone());
         final Future<RequestResult> future = NettyResults.toFuture(handle.result());
         softly.assertThat(future.isDone()).isTrue();
-        fixture.shutdownEventLoops();
-        NettyResultsSupport.awaitTrue(fixture::eventLoopsTerminated);
+        fixture.loops().shutdownEventLoops();
+        NettyResultsSupport.awaitTrue(fixture.loops()::eventLoopsTerminated);
         final AtomicReference<String> listenerThread = new AtomicReference<>();
         future.addListener(done -> listenerThread.set(Thread.currentThread().getName()));
         Thread.sleep(200);

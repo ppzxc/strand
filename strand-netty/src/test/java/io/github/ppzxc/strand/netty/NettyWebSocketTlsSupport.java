@@ -50,7 +50,7 @@ final class NettyWebSocketTlsSupport {
             builder.onConnectionFailure(failure::set);
         }
         final Listener listener =
-                AppFixture.get(builder.build().listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
+                AppFixture.get(builder.build().listen(AppSupport.anyLoopback(), Transport.webSocket("/s")));
         closeables.track(listener::close);
         return listener;
     }

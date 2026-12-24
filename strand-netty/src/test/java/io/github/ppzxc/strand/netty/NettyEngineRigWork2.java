@@ -42,7 +42,7 @@ class NettyEngineRigWork2 extends NettyEngineRigWork {
         this.role = role;
         this.fixture =
                 new AppFixture.LimitSpec().perConnection(tuning.requestLimit).plain();
-        this.loop = fixture.nextEventLoop();
+        this.loop = fixture.loops().nextEventLoop();
         final EndpointConfig config = tuning.configure(EndpointConfig.defaults()
                 .knownTypes(Collections.singleton(TYPE))
                 .maxConcurrentStreams(8)

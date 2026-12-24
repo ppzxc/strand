@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Certainty;
@@ -59,7 +59,7 @@ class NettyStrandUsageMoreTest {
         final NettyStrandConnection connection =
                 AppSupport.connect(closeables, fixture.clientBuilder().build(), listener);
 
-        fixture.requestWhenServed(connection, Request.of(TYPE, new byte[0]));
+        AppFixtureResults.requestWhenServed(fixture, connection, Request.of(TYPE, new byte[0]));
         final RequestHandle[] handles = new RequestHandle[4];
         for (int i = 0; i < handles.length; i++) {
             handles[i] = connection.request(Request.of(TYPE, new byte[0]));
@@ -115,7 +115,7 @@ class NettyStrandUsageMoreTest {
                         connection.resourceUsage(Resource.FRAME_ASSEMBLY_BYTES).current())
                 .isZero();
         connection.abort();
-        softly.assertThat(fixture.poolIsShutdown()).isFalse();
+        softly.assertThat(fixture.loops().poolIsShutdown()).isFalse();
         softly.assertThat(fixture.result(connection.closed())).isSameAs(notice);
         softly.assertAll();
     }

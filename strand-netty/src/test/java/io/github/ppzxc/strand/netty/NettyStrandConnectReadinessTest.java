@@ -50,7 +50,7 @@ class NettyStrandConnectReadinessTest {
         }
         softly.assertThat(factoryPeer.get()).isEqualTo("user-BEARER");
         softly.assertThat(seenMechanism.get()).containsExactly("BEARER", "opaque");
-        softly.assertThat(connection.authenticatedPeer().remoteAddress()).isEqualTo(AppFixture.loopback(listener));
+        softly.assertThat(connection.authenticatedPeer().remoteAddress()).isEqualTo(AppSupport.loopback(listener));
         softly.assertThat(NettyStrandUsageSupport.requestWhenReady(fixture, connection, AppSupport.bytes("x"))
                         .status())
                 .isEqualTo(Status.OK);

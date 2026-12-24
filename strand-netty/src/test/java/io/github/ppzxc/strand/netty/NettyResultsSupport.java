@@ -20,10 +20,10 @@ final class NettyResultsSupport {
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(handler)
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         closeables.track(listener::close);
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         closeables.track(connection::abort);
         return connection;
     }
