@@ -16,7 +16,7 @@ class EnginePart1 extends EngineState {
     }
 
     void onRead(final ByteBuf buffer) {
-        final ConnectionEngine.EngineLoop current = active;
+        final ConnectionLoop current = active;
         if (current == null || stopped.get()) {
             return;
         }

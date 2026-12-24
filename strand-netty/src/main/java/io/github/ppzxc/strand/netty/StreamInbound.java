@@ -8,7 +8,7 @@ import java.util.ArrayDeque;
 import java.util.Queue;
 
 final class StreamInbound implements Inbound {
-    private final EnginePipes.LoopCore loop;
+    private final ConnectionLoop loop;
     private final Endpoint endpoint;
     private final Outbound outbound;
     private final CollectionSpace collectionSpace;
@@ -18,7 +18,7 @@ final class StreamInbound implements Inbound {
     private int inputPos;
 
     StreamInbound(
-            final EnginePipes.LoopCore loop,
+            final ConnectionLoop loop,
             final Endpoint endpoint,
             final Outbound outbound,
             final CollectionSpace collectionSpace) {

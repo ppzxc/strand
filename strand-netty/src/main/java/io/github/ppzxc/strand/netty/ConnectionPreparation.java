@@ -47,14 +47,14 @@ final class ConnectionPreparation {
         }
     }
 
-    void activate(final ConnectionEngine.EngineLoop loop, final @Nullable RequestHandler handler) {
+    void activate(final ConnectionLoop loop, final @Nullable RequestHandler handler) {
         if (preparationState.finish()) {
             publishReady(loop, handler);
         }
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    void startFactory(final ConnectionEngine.EngineLoop loop) {
+    void startFactory(final ConnectionLoop loop) {
         final ConnectionHandlerFactory selected = factory;
         if (selected == null) {
             activate(loop, params.handler);
@@ -87,7 +87,7 @@ final class ConnectionPreparation {
         releasedNotified = params.completeReleased();
     }
 
-    private void publishReady(final ConnectionEngine.EngineLoop loop, final @Nullable RequestHandler handler) {
+    private void publishReady(final ConnectionLoop loop, final @Nullable RequestHandler handler) {
         incoming.useHandler(handler);
         params.confirmAttempt();
         releasePreparingSlot();
@@ -97,7 +97,7 @@ final class ConnectionPreparation {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    private void notifyReady(final ConnectionEngine.EngineLoop loop) {
+    private void notifyReady(final ConnectionLoop loop) {
         try {
             params.executeApplication(() -> params.notifyReady(facade));
         } catch (RuntimeException | Error e) {
@@ -161,14 +161,14 @@ final class ConnectionPreparation {
         }
 
         @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
+        public void execute(final ConnectionLoop loop) {
             final PreparedHandler handler = prepared;
             if (handler == null) {
                 params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
                 final Throwable cause = failure == null ? new IllegalStateException("팩터리가 핸들러를 돌려주지 않았다") : failure;
                 failPreparation(PreparationStage.HANDLER_FACTORY, cause);
                 loop.endpoint().close(ErrorCode.INTERNAL_ERROR);
-            } else if (!preparationState.isPreparing() || loop.closedSeen) {
+            } else if (!preparationState.isPreparing() || loop.isClosedSeen()) {
                 dispose(handler);
             } else if (preparationState.finish()) {
                 params.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);

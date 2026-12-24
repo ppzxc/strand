@@ -14,7 +14,7 @@ import java.util.Queue;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class MessageInbound implements Inbound {
-    private final EnginePipes.LoopCore loop;
+    private final ConnectionLoop loop;
     private final EngineState state;
     private final Endpoint endpoint;
     private final Outbound outbound;
@@ -24,7 +24,7 @@ final class MessageInbound implements Inbound {
     private Optional<WireMessage> pendingMessage = Optional.empty();
 
     MessageInbound(
-            final EnginePipes.LoopCore loop,
+            final ConnectionLoop loop,
             final EngineState state,
             final Endpoint endpoint,
             final Outbound outbound,

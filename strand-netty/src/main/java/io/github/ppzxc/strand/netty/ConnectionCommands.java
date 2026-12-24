@@ -36,7 +36,7 @@ final class ConnectionCommands {
         }
     }
 
-    void runAll(final ConnectionEngine.EngineLoop loop) {
+    void runAll(final ConnectionLoop loop) {
         LoopCommand command = queued.poll();
         while (command != null) {
             command.execute(loop);
@@ -77,7 +77,7 @@ final class ConnectionCommands {
         try {
             eventLoop.execute(() -> {
                 wakeQueued.set(false);
-                final ConnectionEngine.EngineLoop current = state.activeLoop();
+                final ConnectionLoop current = state.activeLoop();
                 if (current != null) {
                     current.drive();
                 }
@@ -102,7 +102,7 @@ final class ConnectionCommands {
         }
 
         @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
+        public void execute(final ConnectionLoop loop) {
             call.accept(loop.endpoint());
         }
 

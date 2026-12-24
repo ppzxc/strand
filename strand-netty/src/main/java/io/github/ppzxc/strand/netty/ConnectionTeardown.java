@@ -97,7 +97,7 @@ final class ConnectionTeardown {
         }
         Throwable fatal = null;
         try {
-            final ConnectionEngine.EngineLoop current = state.activeLoop();
+            final ConnectionLoop current = state.activeLoop();
             if (current != null) {
                 current.channelClosed();
             }

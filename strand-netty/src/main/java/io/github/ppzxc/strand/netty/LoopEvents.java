@@ -29,19 +29,20 @@ final class LoopEvents {
         this.preparing = preparing;
     }
 
-    void collect(final ConnectionEngine.EngineLoop loop, final @Nullable TlsPipe tls) {
+    void collect(final ConnectionLoop loop, final LoopClosing closing, final @Nullable TlsPipe tls) {
         for (; ; ) {
             final List<Event> batch = loop.endpoint().drainEvents(1024);
             if (batch.isEmpty()) {
                 return;
             }
             for (final Event event : batch) {
-                dispatch(loop, tls, event);
+                dispatch(loop, closing, tls, event);
             }
         }
     }
 
-    private void dispatch(final ConnectionEngine.EngineLoop loop, final @Nullable TlsPipe tls, final Event event) {
+    private void dispatch(
+            final ConnectionLoop loop, final LoopClosing closing, final @Nullable TlsPipe tls, final Event event) {
         if (loop.isAbandoned() && event.kind() != Event.Kind.CLOSED && event.kind() != Event.Kind.RESULT) {
             return;
         }
@@ -50,11 +51,11 @@ final class LoopEvents {
                 || event.kind() == Event.Kind.REQUEST_RESET) {
             dispatchRequest(loop, event);
         } else {
-            dispatchSession(loop, tls, event);
+            dispatchSession(loop, closing, tls, event);
         }
     }
 
-    private void dispatchRequest(final ConnectionEngine.EngineLoop loop, final Event event) {
+    private void dispatchRequest(final ConnectionLoop loop, final Event event) {
         switch (event.kind()) {
             case RESULT:
                 outgoing.onResult(loop, event);
@@ -71,7 +72,7 @@ final class LoopEvents {
     }
 
     private void dispatchSession(
-            final ConnectionEngine.EngineLoop loop, final @Nullable TlsPipe tls, final Event event) {
+            final ConnectionLoop loop, final LoopClosing closing, final @Nullable TlsPipe tls, final Event event) {
         switch (event.kind()) {
             case AUTHENTICATED:
                 onClientAuthenticated(loop, tls, event);
@@ -80,15 +81,14 @@ final class LoopEvents {
                 authentication.onAuthenticationRequired(loop.endpoint(), event);
                 break;
             case CLOSED:
-                loop.onClosed(event);
+                closing.onClosed(event);
                 break;
             default:
                 break;
         }
     }
 
-    private void onClientAuthenticated(
-            final ConnectionEngine.EngineLoop loop, final @Nullable TlsPipe tls, final Event event) {
+    private void onClientAuthenticated(final ConnectionLoop loop, final @Nullable TlsPipe tls, final Event event) {
         facade.announcedCredentialLifetime(event.credentialLifetime());
         final Object principal = tls != null ? tls.peerPrincipalOr(params.peerAddress()) : params.peerAddress();
         facade.authenticated(new AuthenticatedPeer(principal, params.peerAddress()));

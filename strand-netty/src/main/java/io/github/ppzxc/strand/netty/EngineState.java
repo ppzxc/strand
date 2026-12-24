@@ -35,7 +35,10 @@ class EngineState {
     final LoopEvents events;
     final AtomicBoolean abortRequested = new AtomicBoolean();
     final AtomicBoolean stopped = new AtomicBoolean();
-    ConnectionEngine.@Nullable EngineLoop active;
+
+    @Nullable
+    ConnectionLoop active;
+
     PreparationStage stage;
     final PreparationState preparation = new PreparationState();
 
@@ -81,12 +84,30 @@ class EngineState {
         abortRequested.set(true);
     }
 
-    ConnectionEngine.@Nullable EngineLoop activeLoop() {
+    @Nullable
+    ConnectionLoop activeLoop() {
         return active;
     }
 
     PreparationStage getStage() {
         return stage;
+    }
+
+    @Nullable
+    StrandChannel getChannel() {
+        return channel.get();
+    }
+
+    CollectionSpace getCollectionSpace() {
+        return collectionSpace;
+    }
+
+    boolean isAbortRequested() {
+        return abortRequested.get();
+    }
+
+    boolean isPreparing() {
+        return preparation.isPreparing();
     }
 
     boolean isAtStage(final PreparationStage expected) {

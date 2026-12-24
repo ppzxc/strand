@@ -6,7 +6,7 @@ import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-class EngineDispatch extends EnginePipes {
+class EngineDispatch extends EnginePart5 {
     EngineDispatch(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
     }
@@ -46,7 +46,7 @@ class EngineDispatch extends EnginePipes {
 
     private static final class CancelAttemptCommand implements LoopCommand {
         @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
+        public void execute(final ConnectionLoop loop) {
             loop.cancelAttempt();
         }
 

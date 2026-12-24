@@ -23,7 +23,7 @@ class EnginePart5 extends EngineRequest {
     }
 
     void onException(final Throwable cause) {
-        final ConnectionEngine.EngineLoop current = active;
+        final ConnectionLoop current = active;
         if (current == null) {
             setupFailed(cause);
             return;

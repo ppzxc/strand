@@ -10,7 +10,6 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.FixedRecvByteBufAllocator;
 import io.netty.util.ReferenceCountUtil;
-import java.io.EOFException;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -19,11 +18,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.logging.Logger;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-final class ConnectionEngine extends EngineLoops {
+final class ConnectionEngine extends EngineDispatch {
     static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.netty");
     static final byte[] EMPTY = new byte[0];
 
@@ -169,7 +167,8 @@ final class ConnectionEngine extends EngineLoops {
             stage = connectionParams.hasTls()
                     ? PreparationStage.SECURITY
                     : connectionParams.isWebSocketTransport() ? PreparationStage.UPGRADE : PreparationStage.HELLO;
-            final ConnectionEngine.EngineLoop created = new EngineLoop();
+            final ConnectionLoop created = new ConnectionLoop(
+                    this, connectionParams, early, requestBudgets, commands, teardown, preparing, events);
             active = created;
             created.drive();
         } catch (IOException | RuntimeException e) {
@@ -205,82 +204,6 @@ final class ConnectionEngine extends EngineLoops {
             if (ctx.channel().equals(channel.get())) {
                 onException(cause);
             }
-        }
-    }
-
-    final class EngineLoop extends LoopC {
-        EngineLoop() throws IOException {
-            super();
-        }
-
-        void accept(final byte[] bytes) {
-            try {
-                if (tls != null) {
-                    tls.feed(bytes);
-                    moveDecrypted();
-                } else {
-                    inbound.offer(bytes);
-                }
-            } catch (IOException e) {
-                transportFailed(e);
-            }
-            drive();
-        }
-
-        @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        void drive() {
-            if (stopped.get()) {
-                return;
-            }
-            try {
-                step();
-            } catch (IOException e) {
-                transportFailed(e);
-                collectEvents();
-            } catch (RuntimeException e) {
-                abort(e);
-            }
-            if (finished) {
-                cancelTimer();
-                teardown.closeChannel();
-            } else {
-                updateRead();
-                scheduleTimer();
-            }
-        }
-
-        private void step() throws IOException {
-            if (tls != null) {
-                tls.pump();
-                moveDecrypted();
-                if (tls.peerEnded() && !inbound.hasBufferedBytes()) {
-                    transportFailed(new EOFException("상대가 TLS를 끝냈다"));
-                }
-            }
-            inbound.process();
-            advanceClock();
-            commands.runAll(this);
-            if (abortRequested.get()) {
-                coreEndpoint.disconnect();
-                finished = true;
-            }
-            checkPreparation();
-            collectEvents();
-            writeOutputs();
-            collectEvents();
-            blocked = outbound.pending() || (tls != null && tls.pendingOutput());
-            finishClosing();
-        }
-
-        @Override
-        void onTimer() {
-            timer = Optional.empty();
-            drive();
-        }
-
-        @Override
-        void collectEvents() {
-            events.collect(this, tls);
         }
     }
 }

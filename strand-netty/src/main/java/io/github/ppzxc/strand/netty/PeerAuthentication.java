@@ -94,7 +94,7 @@ final class PeerAuthentication {
         }
 
         @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
+        public void execute(final ConnectionLoop loop) {
             if (failure != null) {
                 loop.endpoint().completeAuthentication(authenticationId, AuthDecision.TRANSIENT_FAILURE);
                 preparation.failPreparation(PreparationStage.AUTHENTICATION, failure);

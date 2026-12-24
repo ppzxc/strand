@@ -75,7 +75,7 @@ final class OutgoingRequests {
         return new Handle(entry, params.eventLoop());
     }
 
-    void onResult(final ConnectionEngine.EngineLoop loop, final Event event) {
+    void onResult(final ConnectionLoop loop, final Event event) {
         final OutgoingEntry entry = pending.remove(event.ticket().getAsLong());
         if (entry != null) {
             entry.finish(
@@ -148,7 +148,7 @@ final class OutgoingRequests {
         }
 
         @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
+        public void execute(final ConnectionLoop loop) {
             loop.advanceClock();
             long remainingMs = 0;
             if (entry.deadlineAtNanos != NO_DEADLINE) {
@@ -183,7 +183,7 @@ final class OutgoingRequests {
         }
 
         @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
+        public void execute(final ConnectionLoop loop) {
             loop.endpoint().cancelRequest(entry.ticket);
         }
 

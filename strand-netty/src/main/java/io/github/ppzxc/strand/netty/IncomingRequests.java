@@ -49,13 +49,13 @@ final class IncomingRequests {
         handlerPrepared.set(true);
     }
 
-    void replayEarly(final ConnectionEngine.EngineLoop loop) {
+    void replayEarly(final ConnectionLoop loop) {
         for (Event held = early.next(); held != null; held = early.next()) {
             onRequestReceived(loop, held);
         }
     }
 
-    void onRequestReceived(final ConnectionEngine.EngineLoop loop, final Event event) {
+    void onRequestReceived(final ConnectionLoop loop, final Event event) {
         final long streamId = event.streamId();
         final byte[] body = event.body();
         final byte[] wireExtensions = event.extensions();
@@ -120,7 +120,7 @@ final class IncomingRequests {
     }
 
     private void acceptPreparedRequest(
-            final ConnectionEngine.EngineLoop loop,
+            final ConnectionLoop loop,
             final Event event,
             final long streamId,
             final byte[] body,
@@ -136,7 +136,7 @@ final class IncomingRequests {
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     private void deliverPreparedRequest(
-            final ConnectionEngine.EngineLoop loop,
+            final ConnectionLoop loop,
             final Event event,
             final long streamId,
             final byte[] body,
@@ -200,7 +200,7 @@ final class IncomingRequests {
         }
 
         @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
+        public void execute(final ConnectionLoop loop) {
             ResponseAcceptance acceptance;
             boolean accepted = false;
             try {
