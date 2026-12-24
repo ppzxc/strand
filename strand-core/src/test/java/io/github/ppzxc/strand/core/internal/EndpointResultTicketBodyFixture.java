@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Collections;
 import java.util.List;
 
-abstract class EndpointResultTicketBodyPart0 {
+final class EndpointResultTicketBodyFixture {
 
     static final int REQUEST_TYPE = 0x0100;
     static final int OK_STATUS = 0;
     static final byte[] NO_BYTES = new byte[0];
+
+    private EndpointResultTicketBodyFixture() {}
 
     static Endpoint client(final EndpointConfig peerConfig) {
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());
@@ -53,34 +55,4 @@ abstract class EndpointResultTicketBodyPart0 {
         assertThat(messages).hasSize(1);
         return Frames.streamIdOf(messages.get(0).bytes(), 0);
     }
-
-    static Event resultAfterAuthenticated(final Endpoint client) {
-        final List<Event> events = Drive.drainEvents(client);
-        assertThat(events).hasSize(2);
-        assertThat(events.get(0).kind()).isEqualTo(Event.Kind.AUTHENTICATED);
-        assertThat(events.get(1).kind()).isEqualTo(Event.Kind.RESULT);
-        return events.get(1);
-    }
-
-    static byte[] withExtensions(final byte[] frame, final byte[] extensions) {
-        final byte[] out = new byte[frame.length + extensions.length];
-        System.arraycopy(frame, 0, out, 0, Frames.HEADER_SIZE);
-        System.arraycopy(extensions, 0, out, Frames.HEADER_SIZE, extensions.length);
-        System.arraycopy(
-                frame,
-                Frames.HEADER_SIZE,
-                out,
-                Frames.HEADER_SIZE + extensions.length,
-                frame.length - Frames.HEADER_SIZE);
-        final int length = frame.length - 4 + extensions.length;
-        out[0] = (byte) (length >>> 24);
-        out[1] = (byte) (length >>> 16);
-        out[2] = (byte) (length >>> 8);
-        out[3] = (byte) length;
-        out[16] = (byte) (extensions.length >>> 8);
-        out[17] = (byte) extensions.length;
-        return out;
-    }
-
-    abstract boolean isEndpointResultTicketBodyPart0();
 }
