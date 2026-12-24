@@ -7,6 +7,7 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.TrackedResources;
+import io.github.ppzxc.strand.core.internal.ErrorCode;
 import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
@@ -29,6 +30,19 @@ class NettyLastWordsTest {
                                 RawWebSocket.CLOSE, true, RawWebSocket.closePayload(1000), false))));
 
         assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+    }
+
+    @Test
+    void aResponseReadWithAnInvalidWebSocketFrameSurvives()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final CloseNotice notice = noticeAfterResponse(
+                AppFixture.plain(),
+                new LastWordsPeer(
+                        false,
+                        0,
+                        wire -> wire.write(RawWebSocket.encode(RawWebSocket.BINARY, true, new byte[1], true))));
+
+        assertThat(notice.errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
     private CloseNotice noticeAfterResponse(final AppFixture fixture, final LastWordsPeer peer)
