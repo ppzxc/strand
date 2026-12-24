@@ -311,7 +311,7 @@ final class ConnectionEngine extends EngineLoops {
         private void dispatchRequest(final Event event) {
             switch (event.kind()) {
                 case RESULT:
-                    onResult(event);
+                    outgoing.onResult(this, event);
                     break;
                 case REQUEST_RECEIVED:
                     onRequestReceived(this, event);

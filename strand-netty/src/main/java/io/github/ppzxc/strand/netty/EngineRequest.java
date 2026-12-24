@@ -1,17 +1,11 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestEnd;
-import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
-import io.github.ppzxc.strand.api.ResultCompletion;
-import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.ArrayList;
-import java.util.Objects;
 import java.util.logging.Level;
-import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EngineRequest extends EnginePart3 {
@@ -46,8 +40,7 @@ class EngineRequest extends EnginePart3 {
     }
 
     void failLeftovers() {
-        pending.values().forEach(entry -> entry.finish(Status.UNAVAILABLE, Certainty.UNKNOWN, ConnectionEngine.EMPTY));
-        pending.clear();
+        outgoing.failAll();
         new ArrayList<>(incoming.values())
                 .forEach(request -> finishIncoming(request.state(), RequestEnd.connectionEnd()));
     }
@@ -72,80 +65,5 @@ class EngineRequest extends EnginePart3 {
     void shutdownAbort() {
         connectionParams.cancelAttempt();
         abort();
-    }
-
-    final class OutgoingEntry {
-        static final long NO_TICKET = -1L;
-        static final long NO_STREAM = 0L;
-
-        final ResultCompletion<RequestResult> result;
-        final int type;
-
-        byte[] extensions;
-
-        byte[] payload;
-
-        final long bytes;
-        final long deadlineAtNanos;
-        long ticket = NO_TICKET;
-
-        boolean reserved;
-
-        @SuppressWarnings("PMD.ArrayIsStoredDirectly")
-        OutgoingEntry(
-                final ResultCompletion<RequestResult> result,
-                final int type,
-                final byte[] extensions,
-                final byte[] payload,
-                final long bytes,
-                final long deadlineAtNanos) {
-            this.result = result;
-            this.type = type;
-            this.extensions = extensions;
-            this.payload = payload;
-            this.bytes = bytes;
-            this.deadlineAtNanos = deadlineAtNanos;
-        }
-
-        boolean isDone() {
-            return result.isDone();
-        }
-
-        void finish(final int status, final Certainty certainty, final byte[] body) {
-            finish(status, certainty, body, NO_STREAM);
-        }
-
-        void finish(final int status, final Certainty certainty, final byte[] body, final long heldStreamId) {
-            releaseBody();
-            if (heldStreamId != NO_STREAM && reserved) {
-                reserved = false;
-                connectionParams.budgets().release(Resource.OUTGOING_REQUESTS, 1);
-                requestBudgets.holdBytes(heldStreamId, Resource.OUTGOING_BYTES, bytes);
-            } else {
-                returnReservation();
-            }
-            result.complete(new RequestResult(status, certainty, body));
-        }
-
-        void finishLocally(final int status, final @Nullable Certainty certainty, final @Nullable Resource exhausted) {
-            releaseBody();
-            returnReservation();
-            result.complete(
-                    exhausted != null
-                            ? RequestResult.resourceExhausted(exhausted)
-                            : new RequestResult(status, Objects.requireNonNull(certainty), ConnectionEngine.EMPTY));
-        }
-
-        void releaseBody() {
-            extensions = ConnectionEngine.EMPTY;
-            payload = ConnectionEngine.EMPTY;
-        }
-
-        void returnReservation() {
-            if (reserved) {
-                reserved = false;
-                requestBudgets.releaseOutgoing(bytes);
-            }
-        }
     }
 }

@@ -216,17 +216,6 @@ class EngineLoops extends EngineDispatch {
             super();
         }
 
-        void onResult(final Event event) {
-            final OutgoingEntry entry = pending.remove(event.ticket().getAsLong());
-            if (entry != null) {
-                entry.finish(
-                        event.status(),
-                        map(event.certainty().get()),
-                        event.body(),
-                        isBeingWritten(event.streamId()) ? event.streamId() : OutgoingEntry.NO_STREAM);
-            }
-        }
-
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
         void onAuthenticationRequired(final Event event) {
             stage = PreparationStage.AUTHENTICATION;

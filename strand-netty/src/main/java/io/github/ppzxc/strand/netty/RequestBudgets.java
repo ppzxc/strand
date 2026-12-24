@@ -50,6 +50,11 @@ final class RequestBudgets {
         return reserved;
     }
 
+    void holdOutgoing(final long streamId, final long bytes) {
+        params.budgets().release(Resource.OUTGOING_REQUESTS, 1);
+        holdBytes(streamId, Resource.OUTGOING_BYTES, bytes);
+    }
+
     void returnIncoming(final IncomingState state) {
         if (state.claimCountReturn()) {
             params.budgets().release(Resource.INCOMING_REQUESTS, 1);

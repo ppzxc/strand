@@ -27,7 +27,6 @@ class EngineState {
     static final long WRITE_RETRY_NANOS = 1_000_000L;
     static final long NOTICE_SLOTS = 1;
     static final long NANOS_PER_MILLI = 1_000_000L;
-    static final long NO_DEADLINE = Long.MIN_VALUE;
     static final long REQUEST_OVERHEAD = 64;
 
     final NettyStrandConnection facade;
@@ -36,6 +35,7 @@ class EngineState {
     final EventLoop loop;
     final CollectionSpace collectionSpace;
     final ConnectionCommands commands;
+    final OutgoingRequests outgoing;
     final ResultCompletion<CloseNotice> closeCompletion;
     final AtomicBoolean tornDown = new AtomicBoolean();
     final AtomicBoolean abortRequested = new AtomicBoolean();
@@ -55,9 +55,6 @@ class EngineState {
     final Queue<InetSocketAddress> pendingTargets = new ArrayDeque<>();
 
     @SuppressWarnings("PMD.UseConcurrentHashMap")
-    final Map<Long, EngineRequest.OutgoingEntry> pending = new HashMap<>();
-
-    @SuppressWarnings("PMD.UseConcurrentHashMap")
     final Map<Long, IncomingRequest> incoming = new HashMap<>();
 
     CloseNotice finalNotice = CloseNotice.disconnected(null);
@@ -75,6 +72,7 @@ class EngineState {
         this.loop = params.eventLoop();
         this.requestBudgets = new RequestBudgets(params);
         this.commands = new ConnectionCommands(this, loop);
+        this.outgoing = new OutgoingRequests(this, params, requestBudgets, commands);
         this.stage =
                 params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
         this.collectionSpace = CollectionSpace.of(

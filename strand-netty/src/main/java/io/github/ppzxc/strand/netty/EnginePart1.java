@@ -4,22 +4,11 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.buffer.ByteBuf;
-import java.time.Duration;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePart1 extends EngineState {
     EnginePart1(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
-    }
-
-    long deadlineAfter(final Duration duration) {
-        long nanos;
-        try {
-            nanos = duration.toNanos();
-        } catch (ArithmeticException e) {
-            nanos = Long.MAX_VALUE;
-        }
-        return Saturating.add(connectionParams.nanoTime(), nanos);
     }
 
     ResourceUsage usage(final Resource resource) {

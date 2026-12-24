@@ -1,22 +1,18 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
-import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
-import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.AuthDecision;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
@@ -109,33 +105,7 @@ class EngineDispatch extends EnginePipes {
     }
 
     RequestHandle request(final Request request, final RequestOptions options) {
-        final byte[] extensions = request.extensions().toWire();
-        final long bytes = (long) request.payloadLength() + extensions.length;
-        final long deadlineAt = options.deadline().isPresent()
-                ? deadlineAfter(options.deadline().get())
-                : NO_DEADLINE;
-        final ResultCompletion<RequestResult> result = new ResultCompletion<>(
-                connectionParams.executor,
-                connectionParams.budgets().observationBudget(),
-                connectionParams.budgets().ownerObservationBudget());
-        final OutgoingEntry entry;
-        if (stopped.get()) {
-            entry = new OutgoingEntry(
-                    result, request.type(), ConnectionEngine.EMPTY, ConnectionEngine.EMPTY, bytes, deadlineAt);
-            entry.finishLocally(Status.UNAVAILABLE, Certainty.NOT_PROCESSED, null);
-        } else {
-            final Resource exhausted = requestBudgets.reserveOutgoing(bytes);
-            if (exhausted != null) {
-                entry = new OutgoingEntry(
-                        result, request.type(), ConnectionEngine.EMPTY, ConnectionEngine.EMPTY, bytes, deadlineAt);
-                entry.finishLocally(0, null, exhausted);
-            } else {
-                entry = new OutgoingEntry(result, request.type(), extensions, request.payload(), bytes, deadlineAt);
-                entry.reserved = true;
-                commands.submit(new RequestCommand(entry));
-            }
-        }
-        return new Handle(entry);
+        return outgoing.request(request, options);
     }
 
     Result<ResponseAcceptance> respond(final IncomingRequest request, final int status, final byte[] body) {
@@ -160,80 +130,6 @@ class EngineDispatch extends EnginePipes {
             result.complete(ResponseAcceptance.resourceExhausted(Resource.RESPONSE_BYTES));
         }
         return result;
-    }
-
-    private final class Handle implements RequestHandle {
-        private final OutgoingEntry entry;
-        private final AtomicBoolean cancelSubmitted = new AtomicBoolean();
-        private final LoopBoundResult requestResult;
-
-        Handle(final OutgoingEntry entry) {
-            this.entry = entry;
-            this.requestResult = new LoopBoundResult(entry.result, loop);
-        }
-
-        @Override
-        public Result<RequestResult> result() {
-            return requestResult;
-        }
-
-        @Override
-        public void cancel() {
-            if (!entry.isDone() && cancelSubmitted.compareAndSet(false, true)) {
-                commands.submit(new CancelCommand(entry));
-            }
-        }
-    }
-
-    private final class RequestCommand implements LoopCommand {
-        private final OutgoingEntry entry;
-
-        RequestCommand(final OutgoingEntry entry) {
-            this.entry = entry;
-        }
-
-        @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
-            loop.advanceClock();
-            long remainingMs = 0;
-            if (entry.deadlineAtNanos != NO_DEADLINE) {
-                final long remaining = entry.deadlineAtNanos - connectionParams.nanoTime();
-                if (remaining <= 0) {
-                    entry.finish(Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED, ConnectionEngine.EMPTY);
-                    return;
-                }
-                remainingMs = remaining / NANOS_PER_MILLI + 1;
-            }
-            try {
-                final long ticket = loop.endpoint().request(entry.type, entry.payload, remainingMs, entry.extensions);
-                entry.releaseBody();
-                entry.ticket = ticket;
-                pending.put(ticket, entry);
-            } catch (IllegalArgumentException e) {
-                entry.finishLocally(0, null, Resource.PEER_FRAME_SIZE);
-            }
-        }
-
-        @Override
-        public void abandon() {
-            entry.finishLocally(Status.UNAVAILABLE, Certainty.NOT_PROCESSED, null);
-        }
-    }
-
-    private static final class CancelCommand implements LoopCommand {
-        private final OutgoingEntry entry;
-
-        CancelCommand(final OutgoingEntry entry) {
-            this.entry = entry;
-        }
-
-        @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
-            loop.endpoint().cancelRequest(entry.ticket);
-        }
-
-        @Override
-        public void abandon() {}
     }
 
     private final class RespondCommand implements LoopCommand {

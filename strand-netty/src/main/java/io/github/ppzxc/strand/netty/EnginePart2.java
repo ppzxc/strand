@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
@@ -60,22 +59,6 @@ class EnginePart2 extends EnginePart1 {
             connectionParams.releasePreparationBytes(resolvedBytes);
             resolvedBytes = 0;
         }
-    }
-
-    static Certainty map(final io.github.ppzxc.strand.core.internal.Certainty certainty) {
-        final Certainty selected;
-        switch (certainty) {
-            case RESPONSE:
-                selected = Certainty.RESPONSE;
-                break;
-            case NOT_PROCESSED:
-                selected = Certainty.NOT_PROCESSED;
-                break;
-            default:
-                selected = Certainty.UNKNOWN;
-                break;
-        }
-        return selected;
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
