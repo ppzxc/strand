@@ -23,8 +23,8 @@ class NettyEngineConnectionEndMoreTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
-        rig.peerClose(0);
-        rig.peerHangsUp();
+        rig.peer().close(0);
+        rig.peer().hangsUp();
 
         final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
 
@@ -42,8 +42,8 @@ class NettyEngineConnectionEndMoreTest {
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
         final RequestHandle pending = NettyEngineConnectionEndSupport.sendAndAwaitPeer(rig);
 
-        rig.inject(new byte[] {0, 0, 0, 1, 0, 0, 0, 0});
-        rig.tick(NettyEngineConnectionEndSupport.FINISH_MS + 5);
+        rig.loop().inject(new byte[] {0, 0, 0, 1, 0, 0, 0, 0});
+        rig.loop().tick(NettyEngineConnectionEndSupport.FINISH_MS + 5);
 
         final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
@@ -69,7 +69,7 @@ class NettyEngineConnectionEndMoreTest {
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
         softly.assertThat(first.result().isDone()).isFalse();
-        softly.assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.local().closed()).isFalse();
         softly.assertAll();
     }
 }

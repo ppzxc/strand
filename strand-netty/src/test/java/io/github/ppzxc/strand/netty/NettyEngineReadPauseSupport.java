@@ -68,23 +68,23 @@ final class NettyEngineReadPauseSupport {
 
     static void awaitReadPaused(final NettyEngineRig rig)
             throws InterruptedException, ExecutionException, TimeoutException {
-        NettyRigSupport.awaitTrue(() -> !rig.autoReadEnabled());
-        rig.settleLoop();
-        assertThat(rig.autoReadEnabled()).isFalse();
+        NettyRigSupport.awaitTrue(() -> !rig.loop().autoReadEnabled());
+        rig.loop().settleLoop();
+        assertThat(rig.loop().autoReadEnabled()).isFalse();
     }
 
     static CloseNotice unresponsiveNotice(final NettyEngineRig rig)
             throws InterruptedException, ExecutionException, TimeoutException {
-        rig.tick(IDLE_INTERVAL_MS);
-        rig.tick(ACK_TIMEOUT_MS);
-        assertThat(rig.closed()).isFalse();
-        rig.tick(1);
-        rig.tick(FINISH_MS);
-        return rig.closeNotice();
+        rig.loop().tick(IDLE_INTERVAL_MS);
+        rig.loop().tick(ACK_TIMEOUT_MS);
+        assertThat(rig.local().closed()).isFalse();
+        rig.loop().tick(1);
+        rig.loop().tick(FINISH_MS);
+        return rig.local().closeNotice();
     }
 
     static void ackPeer(final NettyEngineRig rig, final long stream) {
-        rig.peerRespond(stream, 0, new byte[] {1});
+        rig.peer().respond(stream, 0, new byte[] {1});
     }
 
     static NettyEngineRig.Tuning tuning(final long ownStreams, final long peerStreams) {

@@ -148,10 +148,7 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/WebSocketS
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/FailingCallbacks.java|TypeParameterUnusedInFormals|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/LimitedChannel.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineClockTest.java|NullAway.Init|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRig.java|NullAway|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork.java|NullAway.Init|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork2.java|CT_CONSTRUCTOR_THROW|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork4.java|PMD.AvoidCatchingGenericException|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigLoop.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|RedundantNullCheck|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyResultsTest.java|NullAway|1
@@ -165,6 +162,7 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandPreparat
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyWebSocketTlsTest.java|PMD.LawOfDemeter|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/PausableRelay.java|PMD.AvoidInstantiatingObjectsInLoops|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/RawWebSocket.java|PMD.ArrayIsStoredDirectly|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/StubChannel.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/TransportTest.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/internal/TlsPipeTest.java|PMD.LawOfDemeter|1
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/AttemptControl.java|PMD.LoosePackageCoupling|1

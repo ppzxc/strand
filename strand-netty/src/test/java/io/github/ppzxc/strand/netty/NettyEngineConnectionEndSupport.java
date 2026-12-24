@@ -22,22 +22,22 @@ final class NettyEngineConnectionEndSupport {
     }
 
     static RequestHandle send(final NettyEngineRig rig) {
-        return rig.request(Request.of(NettyEngineRig.TYPE, BODY));
+        return rig.local().request(Request.of(NettyEngineRig.TYPE, BODY));
     }
 
     static CloseNotice notice(final NettyEngineRig rig)
             throws InterruptedException, ExecutionException, TimeoutException {
-        return rig.closeNotice();
+        return rig.local().closeNotice();
     }
 
     static RequestResult result(final NettyEngineRig rig, final RequestHandle handle)
             throws InterruptedException, ExecutionException, TimeoutException {
-        return rig.result(handle.result());
+        return rig.local().result(handle.result());
     }
 
     static RequestHandle sendAndAwaitPeer(final NettyEngineRig rig) throws InterruptedException {
         final RequestHandle handle = send(rig);
-        rig.awaitPeerRequests(1);
+        rig.peer().awaitRequests(1);
         return handle;
     }
 }

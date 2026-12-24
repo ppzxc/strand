@@ -29,21 +29,21 @@ class NettyEngineConnectionEndTest {
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
         final RequestHandle pending = NettyEngineConnectionEndSupport.sendAndAwaitPeer(rig);
 
-        rig.closeConnection();
-        rig.settleLoop();
+        rig.local().closeConnection();
+        rig.loop().settleLoop();
         softly.assertThat(pending.result().isDone()).isFalse();
 
-        rig.peerRespond(rig.peerRequestStreams().get(0), 0, new byte[] {7});
+        rig.peer().respond(rig.peer().requestStreams().get(0), 0, new byte[] {7});
         softly.assertThat(NettyEngineConnectionEndSupport.result(rig, pending))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(0, Certainty.RESPONSE);
 
-        rig.awaitPeerEnded();
-        rig.peerHangsUp();
+        rig.peer().awaitEnded();
+        rig.peer().hangsUp();
         final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         softly.assertThat(notice.sender()).contains(CloseNotice.Sender.LOCAL);
-        softly.assertThat(rig.peerEventKinds()).contains(Event.Kind.CLOSED);
+        softly.assertThat(rig.peer().eventKinds()).contains(Event.Kind.CLOSED);
         softly.assertAll();
     }
 
@@ -54,8 +54,8 @@ class NettyEngineConnectionEndTest {
 
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
         final RequestHandle pending = NettyEngineConnectionEndSupport.sendAndAwaitPeer(rig);
-        rig.closeConnection();
-        rig.settleLoop();
+        rig.local().closeConnection();
+        rig.loop().settleLoop();
 
         final RequestHandle late = NettyEngineConnectionEndSupport.send(rig);
 
@@ -71,8 +71,8 @@ class NettyEngineConnectionEndTest {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
         final RequestHandle pending = NettyEngineConnectionEndSupport.sendAndAwaitPeer(rig);
-        rig.closeConnection();
-        rig.settleLoop();
+        rig.local().closeConnection();
+        rig.loop().settleLoop();
 
         pending.cancel();
 
@@ -90,7 +90,7 @@ class NettyEngineConnectionEndTest {
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
         final RequestHandle pending = NettyEngineConnectionEndSupport.sendAndAwaitPeer(rig);
 
-        rig.peerHangsUp();
+        rig.peer().hangsUp();
 
         final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
@@ -108,10 +108,10 @@ class NettyEngineConnectionEndTest {
 
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
         final RequestHandle pending = NettyEngineConnectionEndSupport.sendAndAwaitPeer(rig);
-        rig.closeConnection();
-        rig.settleLoop();
+        rig.local().closeConnection();
+        rig.loop().settleLoop();
 
-        rig.peerHangsUp();
+        rig.peer().hangsUp();
 
         final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
@@ -130,7 +130,7 @@ class NettyEngineConnectionEndTest {
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
         final IOException failure = new IOException("읽기 실패");
 
-        rig.fireReadFailure(failure);
+        rig.loop().fireReadFailure(failure);
 
         final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
@@ -144,7 +144,7 @@ class NettyEngineConnectionEndTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
-        rig.failWrites();
+        rig.testChannel().failWrites();
 
         NettyEngineConnectionEndSupport.send(rig);
 
@@ -161,12 +161,12 @@ class NettyEngineConnectionEndTest {
 
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
 
-        rig.closeConnection();
+        rig.local().closeConnection();
 
-        rig.awaitPeerEnded();
-        softly.assertThat(rig.closed()).isFalse();
+        rig.peer().awaitEnded();
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.peerHangsUp();
+        rig.peer().hangsUp();
 
         final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
@@ -180,10 +180,10 @@ class NettyEngineConnectionEndTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
-        rig.closeConnection();
-        rig.awaitPeerEnded();
+        rig.local().closeConnection();
+        rig.peer().awaitEnded();
 
-        rig.fireReadFailure(new IOException("읽기 실패"));
+        rig.loop().fireReadFailure(new IOException("읽기 실패"));
 
         final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
@@ -197,10 +197,10 @@ class NettyEngineConnectionEndTest {
         final SoftAssertions softly = new SoftAssertions();
 
         final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
-        rig.failWrites();
+        rig.testChannel().failWrites();
 
-        rig.peerClose(0);
-        rig.tick(NettyEngineConnectionEndSupport.FINISH_MS + 5);
+        rig.peer().close(0);
+        rig.loop().tick(NettyEngineConnectionEndSupport.FINISH_MS + 5);
 
         final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);

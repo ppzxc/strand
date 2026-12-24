@@ -46,11 +46,11 @@ class NettyEngineClockTest {
     }
 
     private RequestHandle send() {
-        return rig.request(Request.of(NettyEngineRig.TYPE, BODY));
+        return rig.local().request(Request.of(NettyEngineRig.TYPE, BODY));
     }
 
     private int pingsWritten() {
-        final byte[] more = rig.swallowedBytes();
+        final byte[] more = rig.testChannel().swallowedBytes();
         swallowed.write(more, 0, more.length);
         final byte[] all = swallowed.toByteArray();
         final ByteBuffer frames = ByteBuffer.wrap(all);
@@ -99,19 +99,19 @@ class NettyEngineClockTest {
         rig = NettyEngineRig.client(
                 tuning(config -> config.ackTimeoutMs(ACK_TIMEOUT_MS).idleIntervalMs(IDLE_INTERVAL_MS))
                         .closeFinish(Duration.ofMillis(100)));
-        rig.muteWrites();
+        rig.testChannel().mute();
         final RequestHandle first = send();
         final RequestHandle second = send();
-        rig.settleLoop();
+        rig.loop().settleLoop();
 
-        rig.tick(IDLE_INTERVAL_MS);
-        rig.tick(ACK_TIMEOUT_MS);
+        rig.loop().tick(IDLE_INTERVAL_MS);
+        rig.loop().tick(ACK_TIMEOUT_MS);
         softly.assertThat(first.result().isDone()).isFalse();
 
-        rig.tick(5);
-        rig.tick(100);
-        softly.assertThat(rig.result(first.result()).status()).isEqualTo(Status.UNAVAILABLE);
-        softly.assertThat(rig.result(second.result()).status()).isEqualTo(Status.UNAVAILABLE);
+        rig.loop().tick(5);
+        rig.loop().tick(100);
+        softly.assertThat(rig.local().result(first.result()).status()).isEqualTo(Status.UNAVAILABLE);
+        softly.assertThat(rig.local().result(second.result()).status()).isEqualTo(Status.UNAVAILABLE);
         softly.assertAll();
     }
 
@@ -123,20 +123,20 @@ class NettyEngineClockTest {
         rig = NettyEngineRig.client(
                 tuning(config -> config.ackTimeoutMs(ACK_TIMEOUT_MS).idleIntervalMs(IDLE_INTERVAL_MS))
                         .closeFinish(Duration.ofMillis(100)));
-        rig.muteWrites();
-        rig.tick(IDLE_INTERVAL_MS);
-        final byte[] ping = rig.swallowedBytes();
+        rig.testChannel().mute();
+        rig.loop().tick(IDLE_INTERVAL_MS);
+        final byte[] ping = rig.testChannel().swallowedBytes();
         softly.assertThat(ping).isNotEmpty();
-        final byte[] acknowledgement = rig.receivePeer(ping);
+        final byte[] acknowledgement = rig.peer().receive(ping);
         softly.assertThat(acknowledgement).isNotEmpty();
 
-        rig.inSameStep(() -> rig.advanceClock(Duration.ofSeconds(5)), acknowledgement);
-        rig.tick(200);
+        rig.loop().inSameStep(() -> rig.loop().advanceClock(Duration.ofSeconds(5)), acknowledgement);
+        rig.loop().tick(200);
 
-        final byte[] after = rig.swallowedBytes();
+        final byte[] after = rig.testChannel().swallowedBytes();
         softly.assertThat(after).hasSize(PING_FRAME);
         softly.assertThat(((after[4] & 0xFF) << 8) | (after[5] & 0xFF)).isEqualTo(PING_FRAME_TYPE);
-        softly.assertThat(rig.closed()).isFalse();
+        softly.assertThat(rig.local().closed()).isFalse();
         softly.assertAll();
     }
 
@@ -146,13 +146,13 @@ class NettyEngineClockTest {
         final SoftAssertions softly = new SoftAssertions();
 
         rig = NettyEngineRig.client(tuning(config -> config.idleIntervalMs(IDLE_INTERVAL_MS)));
-        rig.muteWrites();
+        rig.testChannel().mute();
         softly.assertThat(pingsWritten()).isZero();
 
-        rig.tick(IDLE_INTERVAL_MS - 1);
+        rig.loop().tick(IDLE_INTERVAL_MS - 1);
         softly.assertThat(pingsWritten()).isZero();
 
-        rig.tick(1);
+        rig.loop().tick(1);
         softly.assertThat(pingsWritten()).isEqualTo(1);
         softly.assertAll();
     }
@@ -161,13 +161,13 @@ class NettyEngineClockTest {
     void theEngineWakesItselfForTheNextDeadlineWithoutAnyInput()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         rig = NettyEngineRig.client(tuning(config -> config.idleIntervalMs(0)));
-        final RequestHandle handle = rig.request(
-                Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
-        rig.awaitPeerRequests(1);
+        final RequestHandle handle = rig.local()
+                .request(Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
+        rig.peer().awaitRequests(1);
 
-        rig.advanceClock(Duration.ofMillis(105));
+        rig.loop().advanceClock(Duration.ofMillis(105));
 
-        assertThat(rig.result(handle.result()).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
+        assertThat(rig.local().result(handle.result()).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
     }
 
     @Test
@@ -178,23 +178,23 @@ class NettyEngineClockTest {
         rig = NettyEngineRig.client(tuning(config ->
                         config.maxFrameSize(16_384).maxConcurrentStreams(2).idleIntervalMs(0))
                 .perConnection(10_000));
-        rig.writeCapacity(0);
-        final RequestHandle handle = rig.request(
-                Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
-        rig.awaitStalls(1);
+        rig.testChannel().capacity(0);
+        final RequestHandle handle = rig.local()
+                .request(Request.of(NettyEngineRig.TYPE, BODY), RequestOptions.deadlineAfter(Duration.ofMillis(100)));
+        rig.loop().awaitStalls(1);
         final AtomicLong writtenWhenEnded = new AtomicLong(-1);
-        handle.result().observe(result -> writtenWhenEnded.set(rig.writtenBytes()));
+        handle.result().observe(result -> writtenWhenEnded.set(rig.testChannel().written()));
 
-        rig.advanceClock(Duration.ofMillis(105));
-        final CompletableFuture<@Nullable Void> flood = rig.flood(FLOOD_SIZE, index -> pingFrame());
+        rig.loop().advanceClock(Duration.ofMillis(105));
+        final CompletableFuture<@Nullable Void> flood = rig.sockets().flood(FLOOD_SIZE, index -> pingFrame());
 
-        softly.assertThat(rig.result(handle.result()).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
-        NettyRigSupport.awaitTrue(() -> !rig.autoReadEnabled());
+        softly.assertThat(rig.local().result(handle.result()).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
+        NettyRigSupport.awaitTrue(() -> !rig.loop().autoReadEnabled());
         softly.assertThat(flood.isDone()).isFalse();
 
-        rig.addWriteCapacity(100_000_000);
+        rig.testChannel().addCapacity(100_000_000);
         flood.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        NettyRigSupport.awaitTrue(() -> rig.writtenBytes() >= (long) FLOOD_SIZE * PING_FRAME);
+        NettyRigSupport.awaitTrue(() -> rig.testChannel().written() >= (long) FLOOD_SIZE * PING_FRAME);
         softly.assertAll();
     }
 }

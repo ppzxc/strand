@@ -37,13 +37,13 @@ final class NettyEngineBlockedWriteSupport {
 
     static CloseNotice unresponsiveNoticeAfterTheAckWait(final NettyEngineRig rig)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final NettyStrandConnection connection = rig.testConnection();
-        rig.tick(IDLE_INTERVAL_MS);
-        rig.tick(ACK_TIMEOUT_MS);
-        rig.tick(1);
-        rig.tick(FINISH_MS - 1);
-        assertThat(rig.closed()).isFalse();
-        rig.tick(1);
-        return rig.result(connection.closed());
+        final NettyStrandConnection connection = rig.local().connection();
+        rig.loop().tick(IDLE_INTERVAL_MS);
+        rig.loop().tick(ACK_TIMEOUT_MS);
+        rig.loop().tick(1);
+        rig.loop().tick(FINISH_MS - 1);
+        assertThat(rig.local().closed()).isFalse();
+        rig.loop().tick(1);
+        return rig.local().result(connection.closed());
     }
 }

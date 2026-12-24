@@ -25,12 +25,12 @@ final class NettyEngineClosedFinishSupport {
 
     static CloseNotice ended(final NettyEngineRig rig)
             throws InterruptedException, ExecutionException, TimeoutException {
-        return rig.closeNotice();
+        return rig.local().closeNotice();
     }
 
     static void closeAndAwaitClosed(final NettyEngineRig rig)
             throws InterruptedException, ExecutionException, TimeoutException {
-        rig.closeConnection();
-        rig.awaitPeerEnded();
+        rig.local().closeConnection();
+        rig.peer().awaitEnded();
     }
 }
