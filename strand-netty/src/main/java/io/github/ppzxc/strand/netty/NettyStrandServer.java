@@ -211,7 +211,7 @@ public final class NettyStrandServer {
             final long now = common.nanoTime();
             final SocketAddress remote = Objects.requireNonNull(channel.remoteAddress());
             final ConnectionBudgets budgets = common.newConnectionBudgets();
-            final Resource denied = ConnectionEngine.admit(budgets, common.space);
+            final Resource denied = ConnectionAdmission.admit(budgets, common.space);
             if (denied != null) {
                 channel.unsafe().closeForcibly();
                 report(new PreparationFailure(
@@ -258,7 +258,7 @@ public final class NettyStrandServer {
                 params.onTerminated(() -> lifecycle.unregister(connection));
                 final boolean registered = lifecycle.register(connection);
                 if (!registered) {
-                    ConnectionEngine.cancelAdmission(budgets, common.space);
+                    ConnectionAdmission.cancelAdmission(budgets, common.space);
                     channel.unsafe().closeForcibly();
                 }
                 if (registered) {
@@ -267,7 +267,7 @@ public final class NettyStrandServer {
                         connection.startServer();
                     } catch (RuntimeException | Error e) {
                         lifecycle.unregister(connection);
-                        ConnectionEngine.cancelAdmission(budgets, common.space);
+                        ConnectionAdmission.cancelAdmission(budgets, common.space);
                         throw e;
                     }
                 }

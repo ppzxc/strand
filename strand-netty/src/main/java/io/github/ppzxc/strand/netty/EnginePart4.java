@@ -6,30 +6,15 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.Event;
-import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
-import io.github.ppzxc.strand.netty.internal.ProgressSpace;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Objects;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePart4 extends EngineRequest {
     EnginePart4(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
-    }
-
-    static @Nullable Resource admitTotal(final ConnectionBudgets budgets, final ProgressSpace space) {
-        final Resource denied;
-        if (budgets.tryReserveOwner(Resource.TOTAL_CONNECTIONS, 1)) {
-            denied = reserveProgress(budgets, space);
-            releaseAdmission(budgets, denied);
-        } else {
-            budgets.releaseOwner(Resource.PREPARING_CONNECTIONS, 1);
-            denied = Resource.TOTAL_CONNECTIONS;
-        }
-        return denied;
     }
 
     void finishClosed() {
@@ -80,16 +65,6 @@ class EnginePart4 extends EngineRequest {
                 runOnLoop(this::complete);
             }
         }
-    }
-
-    static @Nullable Resource admit(final ConnectionBudgets budgets, final ProgressSpace space) {
-        final Resource denied;
-        if (budgets.tryReserveOwner(Resource.PREPARING_CONNECTIONS, 1)) {
-            denied = admitTotal(budgets, space);
-        } else {
-            denied = Resource.PREPARING_CONNECTIONS;
-        }
-        return denied;
     }
 
     void complete() {

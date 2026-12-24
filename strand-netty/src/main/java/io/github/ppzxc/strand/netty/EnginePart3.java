@@ -4,13 +4,10 @@ import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.Event;
-import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
-import io.github.ppzxc.strand.netty.internal.ProgressSpace;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
-import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePart3 extends EnginePart2 {
@@ -44,14 +41,6 @@ class EnginePart3 extends EnginePart2 {
         }
     }
 
-    static void releaseProgress(final ConnectionBudgets budgets, final ProgressSpace space, final int count) {
-        final Resource[] kinds = progressKinds();
-        final long[] amounts = progressAmounts(space);
-        for (int i = 0; i < count; i++) {
-            budgets.release(kinds[i], amounts[i]);
-        }
-    }
-
     static Throwable sanitizedFailure(final Throwable failure) {
         final Throwable copy = copyFailure(failure);
         final Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -81,24 +70,5 @@ class EnginePart3 extends EnginePart2 {
                     new PreparationFailure(connectionParams.peerAddress(), failedStage, cause);
             notifyFailed(failure);
         }
-    }
-
-    static @Nullable Resource reserveProgress(final ConnectionBudgets budgets, final ProgressSpace space) {
-        final Resource[] kinds = progressKinds();
-        final long[] amounts = progressAmounts(space);
-        Resource failed = null;
-        for (int i = 0; i < kinds.length && failed == null; i++) {
-            if (!budgets.tryReserve(kinds[i], amounts[i])) {
-                releaseProgress(budgets, space, i);
-                failed = kinds[i];
-            }
-        }
-        return failed;
-    }
-
-    static void cancelAdmission(final ConnectionBudgets budgets, final ProgressSpace space) {
-        releaseProgress(budgets, space, progressKinds().length);
-        budgets.releaseOwner(Resource.TOTAL_CONNECTIONS, 1);
-        budgets.releaseOwner(Resource.PREPARING_CONNECTIONS, 1);
     }
 }

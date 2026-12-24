@@ -63,7 +63,8 @@ class EngineRequest extends EnginePart3 {
         dropEarlyRequests(false);
         returnAllHeldBytes();
         connectionParams.releaseAllPreparationBytes();
-        releaseProgress(connectionParams.budgets(), connectionParams.space, progressKinds().length);
+        ConnectionAdmission.releaseProgress(
+                connectionParams.budgets(), connectionParams.space, ConnectionAdmission.progressKinds().length);
         connectionParams.budgets().releaseOwner(Resource.TOTAL_CONNECTIONS, 1);
         releasePreparingSlot();
     }

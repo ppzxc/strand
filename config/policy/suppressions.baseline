@@ -64,6 +64,7 @@ java|strand-core/src/testFixtures/java/io/github/ppzxc/strand/core/TrackedResour
 java|strand-core/src/testFixtures/java/io/github/ppzxc/strand/core/internal/DriverSession.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/CommonSettings.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ConnectAttemptState.java|PMD.OnlyOneReturn|1
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ConnectionAdmission.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ConnectionAssemblies.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ConnectionEngine.java|FutureReturnValueIgnored|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ConnectionEngine.java|PMD.AvoidCatchingGenericException|4

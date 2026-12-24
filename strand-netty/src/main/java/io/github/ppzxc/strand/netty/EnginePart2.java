@@ -49,17 +49,6 @@ class EnginePart2 extends EngineHold {
         return (long) event.body().length + event.extensions().length + REQUEST_OVERHEAD;
     }
 
-    static Resource[] progressKinds() {
-        return new Resource[] {
-            Resource.FRAME_ASSEMBLY_BYTES,
-            Resource.CONTROL_OUTPUT_BYTES,
-            Resource.RESULT_EVENT_BYTES,
-            Resource.TLS_PLAINTEXT_BYTES,
-            Resource.TLS_CIPHERTEXT_BYTES,
-            Resource.TLS_CONTROL_BYTES
-        };
-    }
-
     static Throwable copyFailure(final Throwable failure) {
         final Throwable copy = new Throwable(failure.getClass().getName());
         copy.setStackTrace(failure.getStackTrace());

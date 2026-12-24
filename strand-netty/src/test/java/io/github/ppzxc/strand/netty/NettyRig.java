@@ -74,7 +74,7 @@ final class NettyRig implements Closeable {
         owner = new OwnerBudgets(fixture.resourceLimits);
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
-        if (ConnectionEngine.admit(budgets, space) != null) {
+        if (ConnectionAdmission.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
         listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());

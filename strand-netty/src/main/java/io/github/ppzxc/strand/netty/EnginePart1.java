@@ -2,12 +2,9 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
-import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
-import io.github.ppzxc.strand.netty.internal.ProgressSpace;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.buffer.ByteBuf;
 import java.time.Duration;
-import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePart1 extends EngineState {
@@ -57,23 +54,5 @@ class EnginePart1 extends EngineState {
 
     void releasePreparingSlot() {
         preparation.releaseSlot(() -> connectionParams.budgets().releaseOwner(Resource.PREPARING_CONNECTIONS, 1));
-    }
-
-    static void releaseAdmission(final ConnectionBudgets budgets, final @Nullable Resource denied) {
-        if (denied != null) {
-            budgets.releaseOwner(Resource.TOTAL_CONNECTIONS, 1);
-            budgets.releaseOwner(Resource.PREPARING_CONNECTIONS, 1);
-        }
-    }
-
-    static long[] progressAmounts(final ProgressSpace space) {
-        return new long[] {
-            space.frameAssembly(),
-            space.controlOutput(),
-            space.resultEvent(),
-            space.tlsPlaintext(),
-            space.tlsCiphertext(),
-            space.tlsControl()
-        };
     }
 }

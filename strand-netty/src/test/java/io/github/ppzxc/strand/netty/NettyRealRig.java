@@ -64,7 +64,7 @@ final class NettyRealRig implements AutoCloseable {
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
         final TlsSizes sizes = tls ? TlsSizes.of(TlsTestSupport.client()) : null;
         final ProgressSpace space = ProgressSpace.derive(8, 8, fixture.maxFrameSize, sizes);
-        if (ConnectionEngine.admit(budgets, space) != null) {
+        if (ConnectionAdmission.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
         final ConnectionParams.TlsSettings security = tls
