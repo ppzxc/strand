@@ -1,37 +1,14 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.EndpointNextDeadlineFixture.open;
+import static io.github.ppzxc.strand.core.internal.EndpointNextDeadlineFixture.quiet;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.OptionalLong;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-abstract class EndpointNextDeadlinePart0 {
-
-    static final String PREFACE = "c0de535452300000";
-    static final String HELLO = "0000001000010000000000000000000000000000";
-    static final String HELLO_ACK = "0000001000010100000000000000000000000000";
-    static final String AUTH_ANONYMOUS = "0000001a0005000000000000000000000000000009414e4f4e594d4f5553";
-    static final String PING_ACK = "0000001800020100000000000000000000000000" + "0102030405060708";
-    static final byte[] PING_PAYLOAD = {1, 2, 3, 4, 5, 6, 7, 8};
-    static final long FAR = Long.MAX_VALUE / 4;
-
-    static byte[] bytes(final String hex) {
-        return EndpointTest.bytes(hex);
-    }
-
-    static EndpointConfig quiet() {
-        return EndpointConfig.defaults().idleIntervalMs(0).ackTimeoutMs(FAR).authTimeoutMs(FAR);
-    }
-
-    static Endpoint open(final EndpointConfig config) {
-        final Endpoint server = Drive.server(config);
-        Drive.receive(server, bytes(PREFACE));
-        Drive.receive(server, bytes(HELLO));
-        Drive.receive(server, bytes(HELLO_ACK));
-        Drive.receive(server, bytes(AUTH_ANONYMOUS));
-        Drive.drainMessages(server);
-        Drive.drainEvents(server);
-        return server;
-    }
+class EndpointNextDeadlineClockTest {
 
     @Test
     void negativeElapsedTimeIsRejectedWithoutChangingTheClock() {
@@ -104,5 +81,12 @@ abstract class EndpointNextDeadlinePart0 {
         softly.assertAll();
     }
 
-    abstract boolean isEndpointNextDeadlinePart0();
+    @Test
+    void maximumElapsedNanosDoNotOverflowTheDeadline() {
+        final Endpoint server = open(quiet());
+        server.advanceTo(Long.MAX_VALUE);
+        server.request(257, new byte[0], Long.MAX_VALUE);
+
+        assertThat(server.nextDeadlineNanos()).isEqualTo(OptionalLong.of(Long.MAX_VALUE));
+    }
 }
