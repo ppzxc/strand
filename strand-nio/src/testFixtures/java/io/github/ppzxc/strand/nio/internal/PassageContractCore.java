@@ -31,6 +31,9 @@ abstract class PassageContractCore {
                 passage.await(-1, false, true);
             }
         }
+        while (passage.pendingOutput()) {
+            passage.await(-1, false, true);
+        }
     }
 
     static <T> T within(final CompletableFuture<T> future)
