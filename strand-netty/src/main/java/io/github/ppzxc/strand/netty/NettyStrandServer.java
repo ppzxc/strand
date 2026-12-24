@@ -11,6 +11,7 @@ import io.github.ppzxc.strand.netty.internal.SerialExecutor;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.StrandServerChannel;
 import io.github.ppzxc.strand.netty.internal.WireFactory;
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -22,11 +23,14 @@ import io.netty.util.concurrent.Promise;
 import java.net.SocketAddress;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NettyStrandServer {
+    private static final long ACCEPT_PAUSE_MS = 1_000;
+
     private final CommonSettings.Common common;
     private final CredentialVerifier verifier;
     private final @Nullable RequestHandler handler;
@@ -203,7 +207,20 @@ public final class NettyStrandServer {
             }
 
             @Override
-            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
+            public void exceptionCaught(final ChannelHandlerContext ctx, final Throwable cause) {
+                final Channel listening = ctx.channel();
+                if (listening.config().isAutoRead()) {
+                    listening.config().setAutoRead(false);
+                    listening
+                            .eventLoop()
+                            .schedule(() -> {}, ACCEPT_PAUSE_MS, TimeUnit.MILLISECONDS)
+                            .addListener(pause -> {
+                                if (pause.isSuccess() && listening.isOpen()) {
+                                    listening.config().setAutoRead(true);
+                                }
+                            });
+                }
+            }
         }
 
         @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
