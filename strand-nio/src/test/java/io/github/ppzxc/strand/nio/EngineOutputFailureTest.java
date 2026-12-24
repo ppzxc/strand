@@ -13,6 +13,8 @@ import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class EngineOutputFailureTest extends RequestOutcomeFixture {
     private static final Duration FINISH = Duration.ofMillis(100);
@@ -50,43 +52,66 @@ class EngineOutputFailureTest extends RequestOutcomeFixture {
         assertOutcome(second, Status.NOT_FOUND, Certainty.RESPONSE);
         assertThat(rig.controls().connectionControl().isClosed()).isFalse();
 
-        rig.controls().peerWire().hangup();
-        rig.controls().driver().settle();
+        endConnectionFromThePeer();
 
         assertOutcome(unwritten, Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
         expectDisconnectedByTheWriteFailure();
     }
 
-    @Test
-    void outputThatCanNoLongerLeaveDoesNotStopReadingThePeersResponse()
+    private RequestHandle handOneRequestThenFillTheBlockedOutput(final EngineRigTuning tuning)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final int frameSize = EngineReadPauseFixture.MAX_FRAME_SIZE;
-        useRig(EngineRigFactory.client(
-                new EngineRigTuning().writeQueueBytes(frameSize).peerConfig(config -> config.maxFrameSize(frameSize))));
-        final RequestHandle answered = send();
+        useRig(EngineRigFactory.client(tuning.peerConfig(config -> config.maxFrameSize(frameSize))));
+        final RequestHandle handed = send();
         rig.controls().driver().settle();
-        final long stream = streamOf(0);
         passage.writeCapacity(0);
+        final Request filling = Request.of(EngineRig.TYPE, new byte[frameSize - EngineReadPauseFixture.HEADER]);
         for (int i = 1; i < EngineReadPauseFixture.RIG_STREAMS; i++) {
-            rig.controls()
-                    .connectionControl()
-                    .request(Request.of(EngineRig.TYPE, new byte[frameSize - EngineReadPauseFixture.HEADER]));
+            rig.controls().connectionControl().request(filling);
         }
         rig.controls().driver().settle();
+        return handed;
+    }
+
+    private void injectPeerRequestsFollowedByTheResponse() throws IOException {
         final ByteArrayOutputStream chunk = new ByteArrayOutputStream();
         for (int i = 0; i < EngineReadPauseFixture.RIG_STREAMS; i++) {
             chunk.write(EngineReadPauseFixture.requestToClient(i));
         }
-        chunk.write(EngineReadPauseFixture.frame(EngineRig.TYPE, 0, 0, stream, BODY));
-
+        chunk.write(EngineReadPauseFixture.frame(EngineRig.TYPE, 0, 0, streamOf(0), BODY));
         passage.inject(chunk.toByteArray());
         rig.controls().driver().settle();
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {EngineReadPauseFixture.MAX_FRAME_SIZE, EngineReadPauseFixture.PLENTY})
+    void outputThatCanNoLongerLeaveDoesNotStopReadingThePeersResponse(final long writeQueueBytes)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final RequestHandle answered =
+                handOneRequestThenFillTheBlockedOutput(new EngineRigTuning().writeQueueBytes(writeQueueBytes));
+        injectPeerRequestsFollowedByTheResponse();
         assertThat(answered.result().isDone()).isFalse();
+
         passage.failWrites();
         passage.addWriteCapacity(1);
         rig.controls().driver().settle();
 
         assertOutcome(answered, Status.OK, Certainty.RESPONSE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3})
+    void aWriteThatFailsAtAnyPointOfAChunkDoesNotStrandTheRestOfIt(final int blockedWrites)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        try (EngineConnectionEndFixture.FaultyPassage faulty = new EngineConnectionEndFixture.FaultyPassage()) {
+            final RequestHandle answered = handOneRequestThenFillTheBlockedOutput(
+                    new EngineRigTuning().passage(faulty::around).writeQueueBytes(EngineReadPauseFixture.PLENTY));
+
+            faulty.failWriteAfter(blockedWrites);
+            injectPeerRequestsFollowedByTheResponse();
+
+            assertOutcome(answered, Status.OK, Certainty.RESPONSE);
+        }
     }
 
     @Test
@@ -96,6 +121,7 @@ class EngineOutputFailureTest extends RequestOutcomeFixture {
         final RequestHandle written = send();
         rig.controls().driver().settle();
         final RequestHandle unwritten = failTheNextWrite();
+        assertThat(rig.controls().passageControl().state().lastAwaitTimeoutMs()).isBetween(1L, FINISH.toMillis() + 1);
 
         rig.controls().clockControl().advance(FINISH.minusMillis(1));
         rig.controls().driver().settle();

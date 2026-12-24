@@ -72,6 +72,11 @@ class RequestOutcomeFixture {
         return 20L + BODY.length;
     }
 
+    void endConnectionFromThePeer() {
+        rig.controls().peerWire().hangup();
+        rig.controls().driver().settle();
+    }
+
     void endConnection() throws IOException, InterruptedException, ExecutionException, TimeoutException {
         rig.controls().passageControl().state().close();
         rig.controls().driver().settle();

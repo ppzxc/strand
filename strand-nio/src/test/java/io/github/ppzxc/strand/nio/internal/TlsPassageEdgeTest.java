@@ -38,7 +38,7 @@ class TlsPassageEdgeTest {
         @Override
         public int writeBytes(byte[] bytes, int offset, final int length) throws IOException {
             if (failing) {
-                throw new IOException("쓰기 실패");
+                throw new OutputFailedException(new IOException("쓰기 실패"));
             }
             final int count = Math.min(length, acceptLimit);
             written += count;

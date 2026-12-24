@@ -32,7 +32,7 @@ class EngineConnectionFailureTest extends EngineConnectionEndFixture {
 
         send();
 
-        final CloseNotice notice = notice();
+        final CloseNotice notice = noticeAfterAdvancing();
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         softly.assertThat(notice.cause()).get().isInstanceOf(IOException.class);
         softly.assertAll();

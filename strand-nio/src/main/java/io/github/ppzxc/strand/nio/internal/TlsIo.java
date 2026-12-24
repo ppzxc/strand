@@ -24,6 +24,7 @@ class TlsIo {
     boolean peerEnded;
     boolean transportEnded;
     boolean closeNotified;
+    private boolean outputFailed;
 
     TlsIo(final Passage transport, final SSLEngine engine, final TlsSizes sizes) {
         this.transport = transport;
@@ -73,22 +74,27 @@ class TlsIo {
     }
 
     final void flush() throws IOException {
-        ByteBuffer head = outQueue.peek();
-        boolean blocked = false;
-        while (head != null && !blocked) {
-            while (head.hasRemaining() && !blocked) {
-                final int accepted =
-                        transport.writeBytes(head.array(), head.arrayOffset() + head.position(), head.remaining());
-                if (accepted == 0) {
-                    blocked = true;
-                } else {
+        if (outputFailed) {
+            outQueue.clear();
+        }
+        try {
+            ByteBuffer head = outQueue.peek();
+            boolean blocked = false;
+            while (head != null && !blocked) {
+                if (head.hasRemaining()) {
+                    final int accepted =
+                            transport.writeBytes(head.array(), head.arrayOffset() + head.position(), head.remaining());
                     head.position(head.position() + accepted);
+                    blocked = accepted == 0;
+                } else {
+                    outQueue.poll();
+                    head = outQueue.peek();
                 }
             }
-            if (!blocked) {
-                outQueue.poll();
-                head = outQueue.peek();
-            }
+        } catch (OutputFailedException e) {
+            outputFailed = true;
+            outQueue.clear();
+            throw e;
         }
     }
 

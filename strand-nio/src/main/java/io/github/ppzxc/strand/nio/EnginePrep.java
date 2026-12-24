@@ -202,8 +202,8 @@ abstract class EnginePrep extends EngineState {
                 finished = true;
                 return;
             }
-            if (!outputShutdown && writing == null && endpoint().nextOutput() == null && !passage.pendingOutput()) {
-                outputShutdown = true;
+            if (!outputEnded && writing == null && endpoint().nextOutput() == null && !passage.pendingOutput()) {
+                outputEnded = true;
                 passage.shutdownOutput();
             }
         }
@@ -300,7 +300,7 @@ abstract class EnginePrep extends EngineState {
             finishDeadline = Saturating.add(params.nanoTime(), params.closeFinishNanos());
             closedSeen = true;
             failClosedPreparation(reason, cause, notice);
-            if (transportGone || reason.kind() == CloseReason.Kind.DISCONNECTED) {
+            if (transportGone || outputEnded || reason.kind() == CloseReason.Kind.DISCONNECTED) {
                 finished = true;
             }
         }

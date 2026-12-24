@@ -175,6 +175,7 @@ class EngineBlockedWriteTest extends EngineBlockedWriteFixture {
         rig.controls().passageControl().state().shutdownOutput();
         passage.addWriteCapacity(PLENTY);
         rig.controls().driver().settle();
+        tick(FINISH_MS);
 
         softly.assertThat(result.isDone()).isTrue();
         softly.assertThat(result.resultNow().status()).isEqualTo(Status.UNAVAILABLE);
