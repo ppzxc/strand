@@ -147,7 +147,6 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/WebSocketI
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/WebSocketStatus.java|PMD.ShortMethodName|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/FailingCallbacks.java|TypeParameterUnusedInFormals|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineClockTest.java|NullAway.Init|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineConnectionEndWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRig.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork2.java|CT_CONSTRUCTOR_THROW|1

@@ -5,23 +5,28 @@ import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyEngineConnectionEndMoreTest extends NettyEngineConnectionEndWork3 {
+class NettyEngineConnectionEndMoreTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     @Test
     void closeAndEndOfStreamReadTogetherAreOneCloseNoticeWithoutAnIoException()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        client();
+        final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
         rig.peerClose(0);
         rig.peerHangsUp();
 
-        final CloseNotice notice = notice();
+        final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
 
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         softly.assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
@@ -34,16 +39,16 @@ class NettyEngineConnectionEndMoreTest extends NettyEngineConnectionEndWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        client();
-        final RequestHandle pending = sendAndAwaitPeer();
+        final NettyEngineRig rig = closeables.track(NettyEngineConnectionEndSupport.client());
+        final RequestHandle pending = NettyEngineConnectionEndSupport.sendAndAwaitPeer(rig);
 
         rig.inject(new byte[] {0, 0, 0, 1, 0, 0, 0, 0});
-        rig.tick(FINISH_MS + 5);
+        rig.tick(NettyEngineConnectionEndSupport.FINISH_MS + 5);
 
-        final CloseNotice notice = notice();
+        final CloseNotice notice = NettyEngineConnectionEndSupport.notice(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         softly.assertThat(notice.sender()).contains(CloseNotice.Sender.LOCAL);
-        softly.assertThat(result(pending))
+        softly.assertThat(NettyEngineConnectionEndSupport.result(rig, pending))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.UNAVAILABLE, Certainty.UNKNOWN);
         softly.assertAll();
@@ -54,12 +59,13 @@ class NettyEngineConnectionEndMoreTest extends NettyEngineConnectionEndWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = NettyEngineRig.client(new NettyEngineRig.Tuning().peerConfig(config -> config.maxConcurrentStreams(1)));
-        final RequestHandle first = sendAndAwaitPeer();
+        final NettyEngineRig rig = closeables.track(NettyEngineRig.client(
+                new NettyEngineRig.Tuning().peerConfig(config -> config.maxConcurrentStreams(1))));
+        final RequestHandle first = NettyEngineConnectionEndSupport.sendAndAwaitPeer(rig);
 
-        final RequestHandle second = send();
+        final RequestHandle second = NettyEngineConnectionEndSupport.send(rig);
 
-        softly.assertThat(result(second))
+        softly.assertThat(NettyEngineConnectionEndSupport.result(rig, second))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
         softly.assertThat(first.result().isDone()).isFalse();
