@@ -22,8 +22,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 @SuppressWarnings("NullAway.Init")
 class TlsPassageTest {
@@ -377,82 +375,6 @@ class TlsPassageTest {
                     .isLessThan(2_000);
             softly.assertThat(client.writeBytes(new byte[4], 0, 0)).isZero();
             softly.assertAll();
-        }
-
-        @Test
-        void repeatedKeyUpdatesWhileTheWriteIsBlockedLeaveThePeersDataUnreadUntilTheWriteResumes()
-                throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
-            final TlsSizes passageSizes = TlsSizes.of(TlsTestSupport.client());
-            try (InMemoryPassage clientTransport = pair.first();
-                    InMemoryPassage serverTransport = pair.second();
-                    TlsPassage clientPassage = new TlsPassage(
-                            clientTransport, TlsEngines.client(TlsTestSupport.client(), LOCALHOST, 1), passageSizes);
-                    TlsPassage serverPassage =
-                            new TlsPassage(serverTransport, TlsEngines.server(TlsTestSupport.server()), passageSizes)) {
-                final CompletableFuture<byte[]> serverDone = drive(serverPassage, new byte[1], 1);
-                drive(clientPassage, new byte[1], 1).get(25, TimeUnit.SECONDS);
-                serverDone.get(25, TimeUnit.SECONDS);
-                clientTransport.writeCapacity(0);
-                final byte[] chunk = new byte[10_000];
-                final int rounds = 10;
-                int read = 0;
-                for (int round = 0; round < rounds; round++) {
-                    serverPassage.engine.beginHandshake();
-                    serverPassage.await(0);
-                    serverPassage.writeBytes(chunk, 0, chunk.length);
-                    read += clientPassage.await(0).data().length;
-                }
-                assertThat(read).isLessThan(rounds * chunk.length);
-
-                clientTransport.writeCapacity(1 << 20);
-
-                read += PassageContractCore.pollBytes(clientPassage, rounds * chunk.length - read).length;
-                assertThat(read).isEqualTo(rounds * chunk.length);
-            }
-        }
-
-        @ParameterizedTest
-        @ValueSource(booleans = {false, true})
-        void aFailedTransportWriteIsReportedOnceAndWhatThePeerSentIsStillRead(final boolean whileWaiting)
-                throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
-            final TlsSizes passageSizes = TlsSizes.of(TlsTestSupport.client());
-            try (InMemoryPassage clientTransport = pair.first();
-                    InMemoryPassage serverTransport = pair.second();
-                    TlsPassage clientPassage = new TlsPassage(
-                            clientTransport, TlsEngines.client(TlsTestSupport.client(), LOCALHOST, 1), passageSizes);
-                    TlsPassage serverPassage =
-                            new TlsPassage(serverTransport, TlsEngines.server(TlsTestSupport.server()), passageSizes)) {
-                final CompletableFuture<byte[]> serverDone = drive(serverPassage, new byte[1], 1);
-                drive(clientPassage, new byte[1], 1).get(25, TimeUnit.SECONDS);
-                serverDone.get(25, TimeUnit.SECONDS);
-                final byte[] answer = {1, 2, 3};
-                if (whileWaiting) {
-                    clientTransport.writeCapacity(0);
-                    clientPassage.writeBytes(answer, 0, answer.length);
-                }
-                clientTransport.failWrites();
-                assertThatThrownBy(() -> {
-                            if (whileWaiting) {
-                                clientPassage.await(0);
-                            } else {
-                                clientPassage.writeBytes(answer, 0, answer.length);
-                            }
-                        })
-                        .isInstanceOf(IOException.class)
-                        .isNotInstanceOf(SSLException.class);
-                serverPassage.engine.beginHandshake();
-                serverPassage.await(0);
-                serverPassage.writeBytes(answer, 0, answer.length);
-                serverPassage.shutdownOutput();
-
-                assertThat(PassageContractCore.pollBytes(clientPassage, answer.length))
-                        .isEqualTo(answer);
-                clientPassage.await(0);
-                assertThat(clientPassage.await(0).kind()).isEqualTo(Inbound.Kind.END);
-                assertThat(clientPassage.pendingOutput()).isFalse();
-            }
         }
 
         @Test

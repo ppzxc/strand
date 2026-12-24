@@ -12,14 +12,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import org.assertj.core.api.SoftAssertions;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -54,20 +52,21 @@ class NioUnreleasedHandlerTest {
         final NioStrandConnection clientConnection;
 
         Scenario() throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            this(null);
+            this(builder -> {});
         }
 
-        Scenario(final @Nullable Executor appExecutor)
+        Scenario(final Consumer<NioStrandServer.Builder> tuning)
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
-            app = server.serverBuilder()
-                    .executor(appExecutor == null ? server.execution().application() : appExecutor)
+            final NioStrandServer.Builder builder = server.serverBuilder()
+                    .executor(server.execution().application())
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handlerFactory(connection -> {
                         factoryEntered.countDown();
                         releaseFactory.await();
                         return PreparedHandler.of(request -> {}, disposals::incrementAndGet);
-                    })
-                    .build();
+                    });
+            tuning.accept(builder);
+            app = builder.build();
             final Listener listener = AppFixtureSupport.get(app.listen(AppFixtureSupport.anyLoopback()));
             closeables.add(listener::close);
             clientConnection = AppFixtureSupport.get(
@@ -80,6 +79,10 @@ class NioUnreleasedHandlerTest {
 
         void returnFactoryWhileExecutorRejects() {
             server.execution().rejectAll();
+            returnFactory();
+        }
+
+        void returnFactory() {
             releaseFactory.countDown();
         }
 
@@ -134,11 +137,10 @@ class NioUnreleasedHandlerTest {
     void aHandlerThatComesBackAfterTheConnectionEndedIsDisposedOnTheOnlyAppThread()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        final ExecutorService single = Executors.newSingleThreadExecutor();
-        closeables.add(single::shutdownNow);
-        final Scenario scenario = new Scenario(single);
+        final Executor single = AppFixtureSupport.singleThread(closeables);
+        final Scenario scenario = new Scenario(builder -> builder.executor(single));
 
-        scenario.releaseFactory.countDown();
+        scenario.returnFactory();
 
         awaitTrue(() -> scenario.factoryTaskCount() == 0);
         softly.assertThat(scenario.disposals).hasValue(1);

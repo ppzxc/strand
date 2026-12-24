@@ -209,13 +209,13 @@ class EngineReadPauseTest extends EngineReadPauseFixture {
         final SoftAssertions softly = new SoftAssertions();
         final List<IncomingRequest> received = new CopyOnWriteArrayList<>();
         rig = EngineRigFactory.server(received::add);
-        final RequestHandle answered =
-                rig.controls().connectionControl().request(Request.of(EngineRig.TYPE, new byte[1]));
+        final Request request = Request.of(EngineRig.TYPE, new byte[1]);
+        final RequestHandle answered = rig.controls().connectionControl().request(request);
         rig.controls().driver().settle();
         final long stream = rig.controls().peerWire().requestStreams().get(0);
         rig.controls().passageControl().writes().writeCapacity(0);
         for (int i = 1; i < RIG_STREAMS; i++) {
-            rig.controls().connectionControl().request(Request.of(EngineRig.TYPE, new byte[1]));
+            rig.controls().connectionControl().request(request);
         }
         rig.controls().driver().settle();
 

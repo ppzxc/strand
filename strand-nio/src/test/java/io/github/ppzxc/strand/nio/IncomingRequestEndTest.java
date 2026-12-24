@@ -176,7 +176,7 @@ class IncomingRequestEndTest extends IncomingRequestEndFixture {
                     received.add(request);
                     AppFixtureSupport.awaitRelease(engineHeld);
                     request.respond(Status.OK, new byte[responseBytes]);
-                    throw new IllegalStateException("handler failure");
+                    FailingCallbacks.failWith(new IllegalStateException("handler failure"));
                 },
                 new EngineRigTuning().peerConfig(config -> config.maxFrameSize(EngineReadPauseFixture.MAX_FRAME_SIZE)));
         rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});

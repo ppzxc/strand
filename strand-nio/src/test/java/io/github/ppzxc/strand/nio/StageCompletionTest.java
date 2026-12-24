@@ -25,10 +25,8 @@ class StageCompletionTest {
     private static final Executor NO_THREAD =
             task -> FailingCallbacks.failWith(new InternalError("unable to create native thread"));
 
-    private static ScheduledExecutorService noThreads() {
-        return new ScheduledThreadPoolExecutor(
-                1, task -> FailingCallbacks.failWith(new InternalError("unable to create native thread")));
-    }
+    private static final ScheduledExecutorService NO_TIMER = new ScheduledThreadPoolExecutor(
+            1, task -> FailingCallbacks.failWith(new InternalError("unable to create native thread")));
 
     private static void awaitRelease(final CountDownLatch latch) {
         try {
@@ -46,6 +44,18 @@ class StageCompletionTest {
             }
             TimeUnit.MILLISECONDS.sleep(5);
         }
+    }
+
+    private static int completionsWhenOnlyTheTimerRuns() throws InterruptedException {
+        final AtomicInteger completions = new AtomicInteger();
+        final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
+        try {
+            StageCompletion.complete(task -> {}, completions::incrementAndGet, FALLBACK_NANOS, timer, NO_THREAD);
+            awaitCount(completions, 1);
+        } finally {
+            timer.shutdownNow();
+        }
+        return completions.get();
     }
 
     @Test
@@ -128,7 +138,7 @@ class StageCompletionTest {
     void whenNoFallbackThreadCanStartTheAppExecutorStillCompletesTheStage() {
         final AtomicInteger completions = new AtomicInteger();
 
-        StageCompletion.complete(Runnable::run, completions::incrementAndGet, FALLBACK_NANOS, noThreads(), NO_THREAD);
+        StageCompletion.complete(Runnable::run, completions::incrementAndGet, FALLBACK_NANOS, NO_TIMER, NO_THREAD);
 
         assertThat(completions).hasValue(1);
     }
@@ -137,22 +147,13 @@ class StageCompletionTest {
     void whenNoThreadCanStartAtAllTheCallerCompletesTheStageOnce() {
         final AtomicInteger completions = new AtomicInteger();
 
-        StageCompletion.complete(NO_THREAD, completions::incrementAndGet, FALLBACK_NANOS, noThreads(), NO_THREAD);
+        StageCompletion.complete(NO_THREAD, completions::incrementAndGet, FALLBACK_NANOS, NO_TIMER, NO_THREAD);
 
         assertThat(completions).hasValue(1);
     }
 
     @Test
     void whenNoCompletionThreadCanStartTheTimerCompletesAStageTheAppExecutorNeverRuns() throws InterruptedException {
-        final AtomicInteger completions = new AtomicInteger();
-        final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
-        try {
-            StageCompletion.complete(task -> {}, completions::incrementAndGet, FALLBACK_NANOS, timer, NO_THREAD);
-
-            awaitCount(completions, 1);
-            assertThat(completions).hasValue(1);
-        } finally {
-            timer.shutdownNow();
-        }
+        assertThat(completionsWhenOnlyTheTimerRuns()).isEqualTo(1);
     }
 }

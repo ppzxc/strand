@@ -12,8 +12,7 @@ import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -130,8 +129,7 @@ class NioStrandObservationTest extends NioTestFixture {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
         try (AppFixture fixture = AppFixtureFactory.plain()) {
-            final ExecutorService app = Executors.newSingleThreadExecutor();
-            closeables.add(app::shutdownNow);
+            final Executor app = AppFixtureSupport.singleThread(closeables);
             final NioStrandServer server = acceptingServer(fixture)
                     .handler(request -> request.respond(Status.OK, new byte[0]))
                     .build();
@@ -141,7 +139,7 @@ class NioStrandObservationTest extends NioTestFixture {
             final AtomicInteger observed = new AtomicInteger();
             awaitTrue(() -> handle.result().isDone());
 
-            app.submit(() -> handle.result().observe(result -> observed.incrementAndGet()))
+            CompletableFuture.runAsync(() -> handle.result().observe(result -> observed.incrementAndGet()), app)
                     .get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
             handle.result().observe(result -> observed.incrementAndGet());
 
