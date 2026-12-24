@@ -6,16 +6,20 @@ import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.TlsEngines;
 import io.github.ppzxc.strand.netty.internal.TlsPipe;
 import io.github.ppzxc.strand.netty.internal.WireFactory;
+import io.netty.util.NetUtil;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import javax.net.ssl.SSLEngine;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class TransportOpener {
+    private static final Pattern QUOTED_ESCAPE = Pattern.compile("%25(?=[0-9A-Fa-f]{2})");
+
     private TransportOpener() {}
 
     static Endpoint openEndpoint(final ConnectionParams params) {
@@ -78,16 +82,12 @@ final class TransportOpener {
             wire = WireFactory.server(path, maxMessage);
         } else {
             final InetSocketAddress target = (InetSocketAddress) params.peerAddress();
+            final String authority = NetUtil.toSocketAddressString(target.getHostString(), target.getPort());
             try {
-                final URI uri = new URI(
-                        params.hasTls() ? "wss" : "ws",
-                        null,
-                        target.getHostString(),
-                        target.getPort(),
-                        path,
-                        null,
-                        null);
-                wire = WireFactory.client(uri, maxMessage);
+                final URI quoted = new URI(params.hasTls() ? "wss" : "ws", authority, path, null, null);
+                final String address =
+                        QUOTED_ESCAPE.matcher(quoted.toASCIIString()).replaceAll("%");
+                wire = WireFactory.client(new URI(address), maxMessage);
             } catch (URISyntaxException e) {
                 throw new IOException("연결 주소로 WebSocket 주소를 만들 수 없다: " + target, e);
             }
