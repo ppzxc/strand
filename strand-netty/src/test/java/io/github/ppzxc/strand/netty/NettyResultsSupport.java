@@ -1,28 +1,20 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Status;
-import java.io.IOException;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
-import org.junit.jupiter.api.AfterEach;
 
-class NettyResultsWork2 extends NettyResultsWork {
-    @AfterEach
-    void cleanUp() throws IOException {
-        closeables.close();
-    }
+final class NettyResultsSupport {
+    private NettyResultsSupport() {}
 
-    static byte[] bytes(final String text) {
-        return text.getBytes(StandardCharsets.UTF_8);
-    }
-
-    NettyStrandConnection connect(final AppFixture fixture, final RequestHandler handler)
+    static NettyStrandConnection connect(
+            final TrackedResources closeables, final AppFixture fixture, final RequestHandler handler)
             throws InterruptedException, ExecutionException, TimeoutException {
         final NettyStrandServer server = fixture.serverBuilder()
                 .authenticate(c -> AuthenticationResult.accepted("p"))
@@ -49,20 +41,12 @@ class NettyResultsWork2 extends NettyResultsWork {
 
     static void respondOnlyToError(final IncomingRequest request) {
         if (Objects.equals(new String(request.payload(), StandardCharsets.UTF_8), "err")) {
-            request.respond(Status.INTERNAL, bytes("bad"));
+            request.respond(Status.INTERNAL, AppSupport.bytes("bad"));
         }
     }
 
     static void recordAndFailListener(final List<String> threads) {
         threads.add(Thread.currentThread().getName());
         throw new IllegalStateException("listener boom");
-    }
-
-    static void await(final CountDownLatch latch) {
-        try {
-            latch.await();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 }

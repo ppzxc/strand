@@ -11,6 +11,7 @@ import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import io.netty.util.concurrent.Future;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -22,22 +23,27 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyResultsTest extends NettyResultsWork2 {
+class NettyResultsTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     @Test
     void aResponseIsTheFutureSuccessValueOnTheConnectionEventLoop()
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture = closeables.track(AppFixture.plain());
-        final NettyStrandConnection connection = connect(
+        final NettyStrandConnection connection = NettyResultsSupport.connect(
+                closeables,
                 fixture,
                 request -> request.respond(
-                        Status.OK, bytes("echo:" + new String(request.payload(), StandardCharsets.UTF_8))));
+                        Status.OK, AppSupport.bytes("echo:" + new String(request.payload(), StandardCharsets.UTF_8))));
 
         final Future<RequestResult> future = NettyResults.toFuture(
-                connection.request(Request.of(TYPE, bytes("hi"))).result());
+                connection.request(Request.of(TYPE, AppSupport.bytes("hi"))).result());
         final CompletableFuture<String> listenerThread = new CompletableFuture<>();
         future.addListener(
                 done -> listenerThread.complete(Thread.currentThread().getName()));
@@ -56,18 +62,19 @@ class NettyResultsTest extends NettyResultsWork2 {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture = closeables.track(AppFixture.plain());
-        final NettyStrandConnection connection = connect(fixture, NettyResultsWork2::respondOnlyToError);
+        final NettyStrandConnection connection =
+                NettyResultsSupport.connect(closeables, fixture, NettyResultsSupport::respondOnlyToError);
 
         final Future<RequestResult> error = NettyResults.toFuture(
-                connection.request(Request.of(TYPE, bytes("err"))).result());
-        final RequestHandle slow = connection.request(Request.of(TYPE, bytes("slow")));
+                connection.request(Request.of(TYPE, AppSupport.bytes("err"))).result());
+        final RequestHandle slow = connection.request(Request.of(TYPE, AppSupport.bytes("slow")));
         final Future<RequestResult> cancelled = NettyResults.toFuture(slow.result());
         slow.cancel();
         softly.assertThat(AppFixture.get(AppFixture.completionOf(error)).status())
                 .isEqualTo(Status.INTERNAL);
         softly.assertThat(AppFixture.get(AppFixture.completionOf(cancelled)).status())
                 .isEqualTo(Status.CANCELLED);
-        final RequestHandle pending = connection.request(Request.of(TYPE, bytes("pending")));
+        final RequestHandle pending = connection.request(Request.of(TYPE, AppSupport.bytes("pending")));
         final Future<RequestResult> disconnected = NettyResults.toFuture(pending.result());
         connection.abort();
 
@@ -75,7 +82,7 @@ class NettyResultsTest extends NettyResultsWork2 {
         softly.assertThat(disconnected.isSuccess()).isTrue();
         softly.assertThat(end.certainty()).isNotNull();
         final Future<RequestResult> rejected = NettyResults.toFuture(
-                connection.request(Request.of(TYPE, bytes("late"))).result());
+                connection.request(Request.of(TYPE, AppSupport.bytes("late"))).result());
         softly.assertThat(AppFixture.get(AppFixture.completionOf(rejected)).status())
                 .isEqualTo(Status.UNAVAILABLE);
         softly.assertThat(rejected.isSuccess()).isTrue();
@@ -90,17 +97,17 @@ class NettyResultsTest extends NettyResultsWork2 {
 
         final AppFixture fixture = closeables.track(AppFixture.plain());
         final CompletableFuture<IncomingRequest> seen = new CompletableFuture<>();
-        final NettyStrandConnection connection = connect(fixture, seen::complete);
+        final NettyStrandConnection connection = NettyResultsSupport.connect(closeables, fixture, seen::complete);
         final CountDownLatch release = new CountDownLatch(1);
-        final RequestHandle handle = connection.request(Request.of(TYPE, bytes("x")));
-        handle.result().observe(result -> await(release));
+        final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("x")));
+        handle.result().observe(result -> AppSupport.await(release));
         final IncomingRequest request = seen.get(15, TimeUnit.SECONDS);
         final Future<RequestResult> future = NettyResults.toFuture(handle.result());
         fixture.rejectExecutorTasks();
 
-        request.respond(Status.OK, bytes("ok"));
+        request.respond(Status.OK, AppSupport.bytes("ok"));
 
-        awaitTrue(future::isDone);
+        NettyResultsSupport.awaitTrue(future::isDone);
         softly.assertThat(future.isSuccess()).isTrue();
         softly.assertThat(future.getNow().status()).isEqualTo(Status.OK);
         release.countDown();
@@ -115,11 +122,11 @@ class NettyResultsTest extends NettyResultsWork2 {
         final AppFixture fixture = closeables.track(AppFixture.plain());
         final CountDownLatch answer = new CountDownLatch(1);
         final List<IncomingRequest> seen = new CopyOnWriteArrayList<>();
-        final NettyStrandConnection connection = connect(fixture, request -> {
+        final NettyStrandConnection connection = NettyResultsSupport.connect(closeables, fixture, request -> {
             seen.add(request);
             answer.countDown();
         });
-        final RequestHandle handle = connection.request(Request.of(TYPE, bytes("x")));
+        final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("x")));
         final Future<RequestResult> firstFuture = NettyResults.toFuture(handle.result());
         final Future<RequestResult> cancelledFuture = NettyResults.toFuture(handle.result());
         final Future<RequestResult> thirdFuture = NettyResults.toFuture(handle.result());
@@ -130,7 +137,7 @@ class NettyResultsTest extends NettyResultsWork2 {
         softly.assertThat(answer.await(15, TimeUnit.SECONDS)).isTrue();
         softly.assertThat(handle.result().isDone()).isFalse();
         softly.assertThat(seen.get(0).ended().isDone()).isFalse();
-        seen.get(0).respond(Status.OK, bytes("late"));
+        seen.get(0).respond(Status.OK, AppSupport.bytes("late"));
 
         final RequestResult first = AppFixture.get(AppFixture.completionOf(firstFuture));
         final RequestResult third = AppFixture.get(AppFixture.completionOf(thirdFuture));
@@ -149,9 +156,10 @@ class NettyResultsTest extends NettyResultsWork2 {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture = closeables.track(AppFixture.plain());
-        final NettyStrandConnection connection = connect(fixture, request -> request.respond(Status.OK, bytes("ok")));
+        final NettyStrandConnection connection = NettyResultsSupport.connect(
+                closeables, fixture, request -> request.respond(Status.OK, AppSupport.bytes("ok")));
         final Future<RequestResult> future = NettyResults.toFuture(
-                connection.request(Request.of(TYPE, bytes("x"))).result());
+                connection.request(Request.of(TYPE, AppSupport.bytes("x"))).result());
         AppFixture.get(AppFixture.completionOf(future));
 
         softly.assertThat(future.cancel(false)).isFalse();
@@ -166,8 +174,8 @@ class NettyResultsTest extends NettyResultsWork2 {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture = closeables.track(AppFixture.plain());
-        final NettyStrandConnection connection = connect(fixture, request -> {});
-        final RequestHandle handle = connection.request(Request.of(TYPE, bytes("x")));
+        final NettyStrandConnection connection = NettyResultsSupport.connect(closeables, fixture, request -> {});
+        final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("x")));
         final Future<RequestResult> future = NettyResults.toFuture(handle.result());
 
         handle.cancel();
@@ -185,8 +193,8 @@ class NettyResultsTest extends NettyResultsWork2 {
 
         final AppFixture fixture =
                 closeables.track(new AppFixture.LimitSpec().observations(1, 64).plain());
-        final NettyStrandConnection connection = connect(fixture, request -> {});
-        final RequestHandle handle = connection.request(Request.of(TYPE, bytes("slow")));
+        final NettyStrandConnection connection = NettyResultsSupport.connect(closeables, fixture, request -> {});
+        final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("slow")));
         final Future<RequestResult> first = NettyResults.toFuture(handle.result());
 
         final Future<RequestResult> saturated = NettyResults.toFuture(handle.result());
@@ -212,12 +220,13 @@ class NettyResultsTest extends NettyResultsWork2 {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture = closeables.track(AppFixture.plain());
-        final NettyStrandConnection connection = connect(fixture, request -> request.respond(Status.OK, bytes("ok")));
-        final RequestHandle handle = connection.request(Request.of(TYPE, bytes("x")));
+        final NettyStrandConnection connection = NettyResultsSupport.connect(
+                closeables, fixture, request -> request.respond(Status.OK, AppSupport.bytes("ok")));
+        final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("x")));
         final Future<RequestResult> future = NettyResults.toFuture(handle.result());
         final List<String> threads = new CopyOnWriteArrayList<>();
         final CompletableFuture<String> after = new CompletableFuture<>();
-        future.addListener(done -> recordAndFailListener(threads));
+        future.addListener(done -> NettyResultsSupport.recordAndFailListener(threads));
         future.addListener(done -> after.complete(Thread.currentThread().getName()));
 
         softly.assertThat(after.get(15, TimeUnit.SECONDS)).startsWith("nioEventLoopGroup");
@@ -234,13 +243,14 @@ class NettyResultsTest extends NettyResultsWork2 {
         final SoftAssertions softly = new SoftAssertions();
 
         final AppFixture fixture = closeables.track(AppFixture.plain());
-        final NettyStrandConnection connection = connect(fixture, request -> request.respond(Status.OK, bytes("ok")));
-        final RequestHandle handle = connection.request(Request.of(TYPE, bytes("x")));
-        awaitTrue(() -> handle.result().isDone());
+        final NettyStrandConnection connection = NettyResultsSupport.connect(
+                closeables, fixture, request -> request.respond(Status.OK, AppSupport.bytes("ok")));
+        final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("x")));
+        NettyResultsSupport.awaitTrue(() -> handle.result().isDone());
         final Future<RequestResult> future = NettyResults.toFuture(handle.result());
         softly.assertThat(future.isDone()).isTrue();
         fixture.shutdownEventLoops();
-        awaitTrue(fixture::eventLoopsTerminated);
+        NettyResultsSupport.awaitTrue(fixture::eventLoopsTerminated);
         final AtomicReference<String> listenerThread = new AtomicReference<>();
         future.addListener(done -> listenerThread.set(Thread.currentThread().getName()));
         Thread.sleep(200);
