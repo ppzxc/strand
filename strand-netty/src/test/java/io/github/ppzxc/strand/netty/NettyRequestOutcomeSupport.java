@@ -7,23 +7,24 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
-import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
-import org.junit.jupiter.api.AfterEach;
+import org.jspecify.annotations.Nullable;
 
-class NettyRequestOutcomeWork2 extends NettyRequestOutcomeWork {
-    @AfterEach
-    void tearDown() throws IOException {
-        rig.close();
-    }
+final class NettyRequestOutcomeSupport {
 
-    RequestHandle send(final Duration deadline) {
+    static final Duration DEADLINE = Duration.ofMillis(10);
+
+    static final byte[] BODY = new byte[200];
+
+    private NettyRequestOutcomeSupport() {}
+
+    static RequestHandle send(final NettyRig rig, final Duration deadline) {
         return rig.request(Request.of(NettyRig.TYPE, BODY), RequestOptions.deadlineAfter(deadline));
     }
 
-    RequestHandle send() {
+    static RequestHandle send(final NettyRig rig) {
         return rig.request(Request.of(NettyRig.TYPE, BODY));
     }
 
@@ -36,7 +37,8 @@ class NettyRequestOutcomeWork2 extends NettyRequestOutcomeWork {
         return result;
     }
 
-    long awaitPeerStream(final int count) throws InterruptedException, ExecutionException, TimeoutException {
+    static long awaitPeerStream(final NettyRig rig, final int count)
+            throws InterruptedException, ExecutionException, TimeoutException {
         NettyRig.awaitTrue(() -> rig.peerRequestStreams().size() >= count);
         return rig.peerRequestStreams().get(count - 1);
     }
@@ -45,12 +47,23 @@ class NettyRequestOutcomeWork2 extends NettyRequestOutcomeWork {
         return 20L + BODY.length;
     }
 
-    void releaseWrites() {
+    static void releaseWrites(final NettyRig rig) {
         rig.writeCapacity(Long.MAX_VALUE);
     }
 
-    void endConnection() throws InterruptedException, ExecutionException, TimeoutException {
+    static void endConnection(final NettyRig rig) throws InterruptedException, ExecutionException, TimeoutException {
         rig.peerHangsUp();
         rig.closeNotice();
+    }
+
+    static RequestHandle sendWithWriteLimit(final NettyRig rig, final long bytes, final @Nullable Duration deadline)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final long writtenBefore = rig.written();
+        final long stallsBefore = rig.stalls();
+        rig.writeCapacity(bytes);
+        final RequestHandle handle = deadline == null ? send(rig) : send(rig, deadline);
+        NettyRig.awaitTrue(() -> rig.stalls() > stallsBefore);
+        assertThat(rig.written() - writtenBefore).isEqualTo(Math.min(bytes, frameBytes()));
+        return handle;
     }
 }

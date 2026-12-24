@@ -4,27 +4,32 @@ import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyRequestOutcomeMore2Test extends NettyRequestOutcomeWork3 {
+class NettyRequestOutcomeMore2Test {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     @Test
     void aDisconnectAfterAnExpiryDoesNotChangeThatResult()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
-        rig = NettyRig.client();
-        final RequestHandle handle = send(DEADLINE);
-        awaitPeerStream(1);
-        rig.advance(DEADLINE.plusMillis(5));
+        final NettyRig rig = closeables.track(NettyRig.client());
+        final RequestHandle handle = NettyRequestOutcomeSupport.send(rig, NettyRequestOutcomeSupport.DEADLINE);
+        NettyRequestOutcomeSupport.awaitPeerStream(rig, 1);
+        rig.advance(NettyRequestOutcomeSupport.DEADLINE.plusMillis(5));
         NettyRig.awaitTrue(() -> handle.result().isDone());
         final RequestResult firstResult = handle.result().resultNow();
         softly.assertThat(firstResult.status()).isEqualTo(Status.DEADLINE_EXCEEDED);
         softly.assertThat(firstResult.certainty()).isEqualTo(Certainty.UNKNOWN);
 
-        endConnection();
+        NettyRequestOutcomeSupport.endConnection(rig);
 
         final RequestResult retainedResult = handle.result().resultNow();
         softly.assertThat(retainedResult.status()).isEqualTo(Status.DEADLINE_EXCEEDED);
@@ -36,10 +41,10 @@ class NettyRequestOutcomeMore2Test extends NettyRequestOutcomeWork3 {
     void aRequestOnAnEndedConnectionIsUnavailableNotProcessedAndCancelDoesNotMakeItCancelled()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
-        rig = NettyRig.client();
-        endConnection();
+        final NettyRig rig = closeables.track(NettyRig.client());
+        NettyRequestOutcomeSupport.endConnection(rig);
 
-        final RequestHandle handle = send();
+        final RequestHandle handle = NettyRequestOutcomeSupport.send(rig);
         NettyRig.awaitTrue(() -> handle.result().isDone());
         final RequestResult firstResult = handle.result().resultNow();
         softly.assertThat(firstResult.status()).isEqualTo(Status.UNAVAILABLE);
@@ -56,9 +61,9 @@ class NettyRequestOutcomeMore2Test extends NettyRequestOutcomeWork3 {
     void cancelOfAnAnsweredRequestKeepsTheResponseAsTheRetainedResult()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
-        rig = NettyRig.client();
-        final RequestHandle handle = send();
-        rig.peerRespond(awaitPeerStream(1), Status.OK, new byte[] {9});
+        final NettyRig rig = closeables.track(NettyRig.client());
+        final RequestHandle handle = NettyRequestOutcomeSupport.send(rig);
+        rig.peerRespond(NettyRequestOutcomeSupport.awaitPeerStream(rig, 1), Status.OK, new byte[] {9});
         NettyRig.awaitTrue(() -> handle.result().isDone());
         final RequestResult firstResult = handle.result().resultNow();
         softly.assertThat(firstResult.status()).isEqualTo(Status.OK);
@@ -77,26 +82,26 @@ class NettyRequestOutcomeMore2Test extends NettyRequestOutcomeWork3 {
     @Test
     void cancelDoesNotReportWhetherTheCancelWorkedTheRetainedResultTellsIt()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        rig = NettyRig.client();
-        final RequestHandle handle = send();
-        final long stream = awaitPeerStream(1);
-        final byte[] response = rig.detachedResponse(stream, Status.NOT_FOUND, BODY);
+        final NettyRig rig = closeables.track(NettyRig.client());
+        final RequestHandle handle = NettyRequestOutcomeSupport.send(rig);
+        final long stream = NettyRequestOutcomeSupport.awaitPeerStream(rig, 1);
+        final byte[] response = rig.detachedResponse(stream, Status.NOT_FOUND, NettyRequestOutcomeSupport.BODY);
 
         rig.inSameStep(handle::cancel, response);
 
-        assertOutcome(handle, Status.NOT_FOUND, Certainty.RESPONSE);
+        NettyRequestOutcomeSupport.assertOutcome(handle, Status.NOT_FOUND, Certainty.RESPONSE);
     }
 
     @Test
     void everyPendingResultIsPreservedBeforeTheClosedResultCompletes()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
-        rig = NettyRig.client();
-        final RequestHandle written = send();
-        awaitPeerStream(1);
-        final RequestHandle unwritten = sendWithWriteLimit(0, null);
+        final NettyRig rig = closeables.track(NettyRig.client());
+        final RequestHandle written = NettyRequestOutcomeSupport.send(rig);
+        NettyRequestOutcomeSupport.awaitPeerStream(rig, 1);
+        final RequestHandle unwritten = NettyRequestOutcomeSupport.sendWithWriteLimit(rig, 0, null);
 
-        endConnection();
+        NettyRequestOutcomeSupport.endConnection(rig);
 
         NettyRig.awaitTrue(() -> written.result().isDone() && unwritten.result().isDone());
         final RequestResult writtenResult = written.result().resultNow();
