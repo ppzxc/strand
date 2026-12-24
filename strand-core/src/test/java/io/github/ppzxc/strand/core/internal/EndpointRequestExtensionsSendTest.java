@@ -4,16 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-abstract class EndpointRequestExtensionsPart0 {
+class EndpointRequestExtensionsSendTest {
 
     static final int TYPE = 0x0100;
     static final byte[] NO_BYTES = new byte[0];
-
     static final byte[] EXTENSIONS = EndpointTest.bytes("00020003aabbcc");
 
     static Endpoint establishedClient() {
@@ -24,17 +22,6 @@ abstract class EndpointRequestExtensionsPart0 {
         Drive.drainMessages(client);
         Drive.drainEvents(client);
         return client;
-    }
-
-    static Endpoint establishedServer() {
-        final Endpoint server = Drive.server(EndpointConfig.defaults().knownTypes(Collections.singleton(TYPE)));
-        Drive.receive(server, Frames.preface());
-        Drive.receive(server, Frames.hello(EndpointConfig.defaults()));
-        Drive.receive(server, Frames.control(FrameType.HELLO, Flags.ACK, NO_BYTES));
-        Drive.receive(server, Frames.auth("ANONYMOUS", NO_BYTES));
-        Drive.drainMessages(server);
-        Drive.drainEvents(server);
-        return server;
     }
 
     static byte[] lastMessage(final Endpoint endpoint) {
@@ -116,5 +103,13 @@ abstract class EndpointRequestExtensionsPart0 {
         assertThatThrownBy(() -> client.request(TYPE, NO_BYTES, 0, big)).isInstanceOf(IllegalArgumentException.class);
     }
 
-    abstract boolean isEndpointRequestExtensionsPart0();
+    @Test
+    void invalidKnownExtensionValueIsRejected() {
+        final Endpoint client = establishedClient();
+
+        final byte[] badTimeout = EndpointTest.bytes("000100020001");
+
+        assertThatThrownBy(() -> client.request(TYPE, NO_BYTES, 0, badTimeout))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

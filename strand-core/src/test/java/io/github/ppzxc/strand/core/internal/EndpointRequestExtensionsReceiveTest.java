@@ -1,26 +1,27 @@
 package io.github.ppzxc.strand.core.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Collections;
 import java.util.List;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-class EndpointRequestExtensionsTest extends EndpointRequestExtensionsPart0 {
-    @Override
-    boolean isEndpointRequestExtensionsPart0() {
-        return true;
-    }
+class EndpointRequestExtensionsReceiveTest {
 
-    @Test
-    void invalidKnownExtensionValueIsRejected() {
-        final Endpoint client = establishedClient();
+    static final int TYPE = 0x0100;
+    static final byte[] NO_BYTES = new byte[0];
+    static final byte[] EXTENSIONS = EndpointTest.bytes("00020003aabbcc");
 
-        final byte[] badTimeout = EndpointTest.bytes("000100020001");
-
-        assertThatThrownBy(() -> client.request(TYPE, NO_BYTES, 0, badTimeout))
-                .isInstanceOf(IllegalArgumentException.class);
+    static Endpoint establishedServer() {
+        final Endpoint server = Drive.server(EndpointConfig.defaults().knownTypes(Collections.singleton(TYPE)));
+        Drive.receive(server, Frames.preface());
+        Drive.receive(server, Frames.hello(EndpointConfig.defaults()));
+        Drive.receive(server, Frames.control(FrameType.HELLO, Flags.ACK, NO_BYTES));
+        Drive.receive(server, Frames.auth("ANONYMOUS", NO_BYTES));
+        Drive.drainMessages(server);
+        Drive.drainEvents(server);
+        return server;
     }
 
     @Test
