@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
+import io.netty.channel.ChannelException;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import java.io.IOException;
@@ -139,11 +140,15 @@ final class ClientConnect {
             setup.setupFailed(cause);
             return;
         }
-        final StrandChannel next = params.openChannel();
-        next.config().setTcpNoDelay(true);
-        state.replaceChannel(next);
-        setup.installChannel(next);
-        failed.close();
-        connectNext();
+        try {
+            final StrandChannel next = params.openChannel();
+            next.config().setTcpNoDelay(true);
+            state.replaceChannel(next);
+            setup.installChannel(next);
+            failed.close();
+            connectNext();
+        } catch (ChannelException e) {
+            setup.setupFailed(e);
+        }
     }
 }
