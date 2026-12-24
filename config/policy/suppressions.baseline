@@ -163,7 +163,6 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyServerRig.java
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandIncomingEndTest.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandIncomingEndTest.java|RedundantNullCheck|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandPreparationFailureMore2Test.java|NullAway|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyWebSocketMessageWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyWebSocketTlsTest.java|PMD.LawOfDemeter|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/PeerLinkWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/RawWebSocket.java|PMD.ArrayIsStoredDirectly|1

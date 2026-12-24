@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import io.github.ppzxc.strand.core.internal.CloseReason;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
@@ -14,26 +15,34 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
+class NettyWebSocketMessageTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
+    final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
+
     @Test
     void aTextMessageIsAConnectionError()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final WsPeer peer = closeables.track(peer(startServer()));
-        awaitOpen(peer);
+        final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(NettyWebSocketMessageServer.peer(server.port()));
+        NettyWebSocketMessageServer.awaitOpen(peer);
 
         peer.sendText("hello");
 
         WsPeer.await(peer::sawClosed);
-        final CloseReason reason = closedReason(peer);
+        final CloseReason reason = NettyWebSocketMessageServer.closedReason(peer);
         softly.assertThat(reason.kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
         softly.assertThat(reason.errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
         softly.assertThat(reason.sender().get()).isEqualTo(CloseReason.Sender.PEER);
@@ -43,8 +52,9 @@ class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
     @Test
     void aMessageHoldingTwoFramesIsAConnectionError()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final WsPeer peer = closeables.track(peer(startServer()));
-        awaitOpen(peer);
+        final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(NettyWebSocketMessageServer.peer(server.port()));
+        NettyWebSocketMessageServer.awaitOpen(peer);
         final byte[] ping =
                 peer.runDetached(endpoint -> endpoint.ping(new byte[8])).get(0);
         final ByteArrayOutputStream twoFrames = new ByteArrayOutputStream();
@@ -54,21 +64,22 @@ class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
         peer.sendBinary(twoFrames.toByteArray());
 
         WsPeer.await(peer::sawClosed);
-        assertThat(closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
+        assertThat(NettyWebSocketMessageServer.closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
     @Test
     void aMessageHoldingHalfAFrameIsAConnectionError()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final WsPeer peer = closeables.track(peer(startServer()));
-        awaitOpen(peer);
+        final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(NettyWebSocketMessageServer.peer(server.port()));
+        NettyWebSocketMessageServer.awaitOpen(peer);
         final byte[] ping = peer.runDetached(endpoint -> endpoint.ping(new byte[] {1, 2, 3, 4, 5, 6, 7, 8}))
                 .get(0);
 
         peer.sendBinary(Arrays.copyOf(ping, ping.length - 1));
 
         WsPeer.await(peer::sawClosed);
-        assertThat(closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
+        assertThat(NettyWebSocketMessageServer.closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
     @Test
@@ -76,8 +87,9 @@ class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final WsPeer peer = closeables.track(peer(startServer()));
-        awaitOpen(peer);
+        final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(NettyWebSocketMessageServer.peer(server.port()));
+        NettyWebSocketMessageServer.awaitOpen(peer);
         final byte[] body = new byte[3000];
         Arrays.fill(body, (byte) 9);
         final byte[] request = peer.runDetached(endpoint -> endpoint.request(AppFixture.TYPE, body))
@@ -99,27 +111,29 @@ class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
     @Test
     void aFrameLongerThanMaxFrameSizeIsRejectedBeforeItsPayloadArrives()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final WsPeer peer = closeables.track(peer(startServer()));
-        awaitOpen(peer);
+        final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(NettyWebSocketMessageServer.peer(server.port()));
+        NettyWebSocketMessageServer.awaitOpen(peer);
 
-        peer.sendRaw(RawWebSocket.headerClaiming(RawWebSocket.BINARY, true, fixture.maxFrameSize + 1, true));
+        peer.sendRaw(RawWebSocket.headerClaiming(RawWebSocket.BINARY, true, server.maxFrameSize() + 1, true));
 
         WsPeer.await(peer::sawClosed);
-        assertThat(closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
+        assertThat(NettyWebSocketMessageServer.closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
     @Test
     void fragmentsThatAddUpPastMaxFrameSizeAreRejectedBeforeTheLastFragment()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final WsPeer peer = closeables.track(peer(startServer()));
-        awaitOpen(peer);
-        final int piece = (int) (fixture.maxFrameSize / 2) + 1;
+        final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(NettyWebSocketMessageServer.peer(server.port()));
+        NettyWebSocketMessageServer.awaitOpen(peer);
+        final int piece = (int) (server.maxFrameSize() / 2) + 1;
 
         peer.sendRaw(RawWebSocket.encode(RawWebSocket.BINARY, false, new byte[piece], true));
         peer.sendRaw(RawWebSocket.encode(RawWebSocket.CONTINUATION, false, new byte[piece], true));
 
         WsPeer.await(peer::sawClosed);
-        assertThat(closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
+        assertThat(NettyWebSocketMessageServer.closedReason(peer).errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);
     }
 
     @Test
@@ -127,8 +141,10 @@ class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final int port = startServer();
-        final WsPeer peer = closeables.track(WsPeer.connect(port, PATH, EndpointConfig.defaults(), false));
+        final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
+        final int port = server.port();
+        final WsPeer peer = closeables.track(
+                WsPeer.connect(port, NettyWebSocketMessageServer.PATH, EndpointConfig.defaults(), false));
 
         peer.sendBinary(new byte[8]);
 
@@ -143,13 +159,14 @@ class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final WsPeer peer = closeables.track(peer(startServer()));
-        awaitOpen(peer);
+        final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(NettyWebSocketMessageServer.peer(server.port()));
+        NettyWebSocketMessageServer.awaitOpen(peer);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 
         peer.sendClose(1001);
 
-        final CloseNotice notice = fixture.result(connection.closed());
+        final CloseNotice notice = server.result(connection.closed());
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         WsPeer.await(() -> !peer.closes().isEmpty());
         softly.assertThat(peer.closes().get(0).closeStatus()).isEqualTo(1001);
@@ -159,13 +176,14 @@ class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
     @Test
     void aSocketThatDropsIsReportedAsDisconnected()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final WsPeer peer = closeables.track(peer(startServer()));
-        awaitOpen(peer);
+        final NettyWebSocketMessageServer server = NettyWebSocketMessageServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(NettyWebSocketMessageServer.peer(server.port()));
+        NettyWebSocketMessageServer.awaitOpen(peer);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 
         peer.disconnect();
 
-        assertThat(fixture.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        assertThat(server.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
     }
 
     @Test
@@ -178,7 +196,7 @@ class NettyWebSocketMessageTest extends NettyWebSocketMessageWork3 {
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         final Thread server = new Thread(
                 () -> {
-                    sendTextFrame(fake, failure);
+                    NettyWebSocketMessageServer.sendTextFrame(fake, failure);
                 },
                 "fake-ws-server");
         server.setDaemon(true);
