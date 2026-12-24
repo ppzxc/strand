@@ -192,7 +192,7 @@ class NettyUnreleasedHandlerTest {
                     releaseFactory.await();
                     return PreparedHandler.of(request -> {}, () -> {
                         disposalEntered.countDown();
-                        NettyConnectAttemptWork4.awaitRelease(releaseDisposal);
+                        NettyConnectAttemptSupport.awaitRelease(releaseDisposal);
                     });
                 })
                 .build();

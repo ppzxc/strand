@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -18,9 +19,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
+class NettyConnectAttemptMoreTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     @Test
     void aPeerRequestCoalescedWithTheAuthAckInOneReadNeverReachesTheClientHandlerAfterTheRejectedNotification()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
@@ -38,12 +43,14 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
             clientFixture.rejectNextReadyNotification();
             final InetSocketAddress addr = peer.address();
 
-            final PreparationFailure failure = failureOf(client.connectAttempt(addr));
+            final PreparationFailure failure = NettyConnectAttemptSupport.failureOf(client.connectAttempt(addr));
             Thread.sleep(300);
 
-            softly.assertThat(rootCauses(failure.cause())).anyMatch(t -> t instanceof RejectedExecutionException);
+            softly.assertThat(NettyConnectAttemptSupport.rootCauses(failure.cause()))
+                    .anyMatch(t -> t instanceof RejectedExecutionException);
             softly.assertThat(handled).hasValue(0);
-            awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
+            AppSupport.awaitTrue(
+                    () -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
         }
         softly.assertAll();
     }
@@ -56,17 +63,18 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final AtomicInteger handled = new AtomicInteger();
         final CountDownLatch stop = new CountDownLatch(1);
-        final NettyStrandServer app = accepting(server)
+        final NettyStrandServer app = NettyConnectAttemptSupport.accepting(server)
                 .handlerFactory(connection -> {
                     final Thread sender = new Thread(() -> {
-                        repeatUntilStopped(stop, () -> requestEmpty(connection));
+                        NettyConnectAttemptSupport.repeatUntilStopped(
+                                stop, () -> NettyConnectAttemptSupport.requestEmpty(connection));
                     });
                     sender.setDaemon(true);
                     sender.start();
                     return PreparedHandler.of(request -> {});
                 })
                 .build();
-        final Listener listener = listen(app);
+        final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandClient client = clientFixture
                 .clientBuilder()
                 .handler(request -> {
@@ -76,13 +84,16 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
                 .build();
         clientFixture.rejectNextReadyNotification();
 
-        final PreparationFailure failure = failureOf(client.connectAttempt(AppFixture.loopback(listener)));
+        final PreparationFailure failure =
+                NettyConnectAttemptSupport.failureOf(client.connectAttempt(AppFixture.loopback(listener)));
         Thread.sleep(300);
         stop.countDown();
 
-        softly.assertThat(rootCauses(failure.cause())).anyMatch(t -> t instanceof RejectedExecutionException);
+        softly.assertThat(NettyConnectAttemptSupport.rootCauses(failure.cause()))
+                .anyMatch(t -> t instanceof RejectedExecutionException);
         softly.assertThat(handled).hasValue(0);
-        awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
+        AppSupport.awaitTrue(
+                () -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
         softly.assertAll();
     }
 
@@ -94,11 +105,12 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
         final NettyStrandClient client =
                 fixture.clientBuilder().resolver(host -> new InetAddress[0]).build();
 
-        final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
+        final PreparationFailure failure =
+                NettyConnectAttemptSupport.failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
 
         softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         softly.assertThat(failure.cause()).isInstanceOf(UnknownHostException.class);
-        awaitTrue(() -> client.resourceUsage(Resource.RESOLVE_TASKS).current() == 0);
+        AppSupport.awaitTrue(() -> client.resourceUsage(Resource.RESOLVE_TASKS).current() == 0);
         softly.assertAll();
     }
 
@@ -109,7 +121,8 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
         final NettyStrandClient client =
                 fixture.clientBuilder().resolver(host -> new InetAddress[0]).build();
 
-        final PreparationFailure failure = failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
+        final PreparationFailure failure =
+                NettyConnectAttemptSupport.failureOf(client.connectAttempt(InetSocketAddress.createUnresolved("h", 9)));
 
         assertThat(failure.cause()).isInstanceOf(UnknownHostException.class);
     }
@@ -124,7 +137,7 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
         final NettyStrandClient client = fixture.clientBuilder()
                 .resolver(host -> {
                     entered.countDown();
-                    awaitRelease(hold);
+                    NettyConnectAttemptSupport.awaitRelease(hold);
                     return new InetAddress[] {InetAddress.getLoopbackAddress()};
                 })
                 .build();
@@ -135,7 +148,8 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
         softly.assertThat(attempt.cancel()).isTrue();
         attempt.cancel();
 
-        softly.assertThat(failureOf(attempt).cause()).isInstanceOf(ConnectionAttemptCancelledException.class);
+        softly.assertThat(NettyConnectAttemptSupport.failureOf(attempt).cause())
+                .isInstanceOf(ConnectionAttemptCancelledException.class);
         hold.countDown();
         softly.assertThat(attempt.cancel()).isFalse();
         softly.assertAll();
@@ -146,10 +160,10 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
             throws InterruptedException, ExecutionException, TimeoutException {
         final AppFixture server = closeables.track(AppFixture.plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
-        final NettyStrandServer app = accepting(server)
+        final NettyStrandServer app = NettyConnectAttemptSupport.accepting(server)
                 .handlerFactory(connection -> PreparedHandler.of(request -> request.respond(Status.OK, new byte[0])))
                 .build();
-        final Listener listener = listen(app);
+        final Listener listener = AppSupport.listen(closeables, app);
         server.rejectExecutorTaskNumber(4);
 
         final NettyStrandConnection connection =
@@ -179,7 +193,8 @@ class NettyConnectAttemptMoreTest extends NettyConnectAttemptWork4 {
 
             softly.assertThat(attempt.cancel()).isTrue();
 
-            softly.assertThat(failureOf(attempt).cause()).isInstanceOf(ConnectionAttemptCancelledException.class);
+            softly.assertThat(NettyConnectAttemptSupport.failureOf(attempt).cause())
+                    .isInstanceOf(ConnectionAttemptCancelledException.class);
             AppFixture.get(attempt.transportReleased());
             softly.assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
                     .isZero();
