@@ -72,12 +72,13 @@ class NettyWebSocketTlsTest {
             socket.startHandshake();
 
             softly.assertThat(NettyWebSocketTlsSupport.negotiated(socket)).isNullOrEmpty();
-            final String key = RawWebSocket.newKey();
+            final String key = RawWebSocketHandshake.newKey();
             socket.getOutputStream()
-                    .write(RawWebSocket.upgradeRequest("/s", "localhost", key, "strand")
+                    .write(RawWebSocketHandshake.upgradeRequest("/s", "localhost", key, "strand")
                             .getBytes(StandardCharsets.US_ASCII));
             socket.getOutputStream().flush();
-            softly.assertThat(RawWebSocket.readHeaders(socket.getInputStream())).startsWith("HTTP/1.1 101");
+            softly.assertThat(RawWebSocketHandshake.readHeaders(socket.getInputStream()))
+                    .startsWith("HTTP/1.1 101");
         }
         softly.assertAll();
     }

@@ -77,11 +77,12 @@ final class NettyWebSocketMessageServer {
 
     static void sendTextFrame(final ServerSocket fake, final AtomicReference<Throwable> failure) {
         try (Socket socket = fake.accept()) {
-            final String request = RawWebSocket.readHeaders(socket.getInputStream());
-            final String key = RawWebSocket.header(request, "sec-websocket-key");
+            final String request = RawWebSocketHandshake.readHeaders(socket.getInputStream());
+            final String key = RawWebSocketHandshake.header(request, "sec-websocket-key");
             socket.getOutputStream()
                     .write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                                    + "Sec-WebSocket-Accept: " + RawWebSocket.acceptFor(Objects.requireNonNull(key))
+                                    + "Sec-WebSocket-Accept: "
+                                    + RawWebSocketHandshake.acceptFor(Objects.requireNonNull(key))
                                     + "\r\n"
                                     + "Sec-WebSocket-Protocol: strand\r\n\r\n")
                             .getBytes(StandardCharsets.US_ASCII));

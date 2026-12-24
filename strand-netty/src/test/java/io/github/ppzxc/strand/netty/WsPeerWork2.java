@@ -23,16 +23,17 @@ class WsPeerWork2 extends WsPeerWork {
         try (OwnedResource<Socket> owner = OwnedResource.own(new Socket(InetAddress.getLoopbackAddress(), port))) {
             final Socket socket = owner.resource();
             socket.setTcpNoDelay(true);
-            final String key = RawWebSocket.newKey();
+            final String key = RawWebSocketHandshake.newKey();
             socket.getOutputStream()
-                    .write(RawWebSocket.upgradeRequest(path, "localhost:" + port, key, "strand")
+                    .write(RawWebSocketHandshake.upgradeRequest(path, "localhost:" + port, key, "strand")
                             .getBytes(StandardCharsets.US_ASCII));
             socket.getOutputStream().flush();
             final InputStream input = socket.getInputStream();
-            final String response = RawWebSocket.readHeaders(input);
+            final String response = RawWebSocketHandshake.readHeaders(input);
             if (!response.startsWith("HTTP/1.1 101")
-                    || !RawWebSocket.acceptFor(key).equals(RawWebSocket.header(response, "sec-websocket-accept"))
-                    || !Objects.equals(RawWebSocket.header(response, "sec-websocket-protocol"), "strand")) {
+                    || !RawWebSocketHandshake.acceptFor(key)
+                            .equals(RawWebSocketHandshake.header(response, "sec-websocket-accept"))
+                    || !Objects.equals(RawWebSocketHandshake.header(response, "sec-websocket-protocol"), "strand")) {
                 throw new AssertionError("업그레이드가 기대와 다르다:\n" + response);
             }
             final WsPeer peer = new WsPeer(socket, input, config, sendPreface);
