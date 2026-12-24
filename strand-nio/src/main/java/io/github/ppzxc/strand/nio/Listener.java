@@ -85,7 +85,7 @@ public final class Listener {
         }
         try {
             acceptor.accept(accepted);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
 
             PassageFactory.closeQuietly(accepted);
         }
