@@ -6,7 +6,15 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-class WebSocketWireWork2 extends WebSocketWireWork {
+final class WebSocketWireSupport {
+
+    static final String UPGRADE_HEADERS = "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+            + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Protocol: strand\r\n";
+
+    static final int MAX = 1024;
+
+    private WebSocketWireSupport() {}
+
     static byte[] clientFrame(final int opcode, final boolean fin, final byte[] payload) {
         return RawWebSocket.encode(opcode, fin, payload, true);
     }
