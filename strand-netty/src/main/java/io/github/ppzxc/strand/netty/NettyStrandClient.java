@@ -11,6 +11,7 @@ import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.SerialExecutor;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.WireFactory;
+import io.netty.channel.ChannelException;
 import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.DefaultPromise;
 import io.netty.util.concurrent.Future;
@@ -200,13 +201,20 @@ public final class NettyStrandClient {
             if (preparationBytes.tryReserve(retainedInputBytes(target))) {
                 startRegistered(target, transport, loop, promise, released, state, now, budgets, preparationBytes);
             } else {
-                ConnectionAdmission.cancelAdmission(budgets, common.space);
-                promise.tryFailure(new PreparationFailedException(new PreparationFailure(
-                        target,
-                        PreparationStage.CONNECTION,
-                        new ResourceExhaustedException(Resource.PREPARATION_BYTES))));
-                released.trySuccess(null);
+                refuse(target, promise, released, budgets, new ResourceExhaustedException(Resource.PREPARATION_BYTES));
             }
+        }
+
+        private void refuse(
+                final InetSocketAddress target,
+                final Promise<NettyStrandConnection> promise,
+                final Promise<@Nullable Void> released,
+                final ConnectionBudgets budgets,
+                final Throwable cause) {
+            ConnectionAdmission.cancelAdmission(budgets, common.space);
+            promise.tryFailure(
+                    new PreparationFailedException(new PreparationFailure(target, PreparationStage.CONNECTION, cause)));
+            released.trySuccess(null);
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
@@ -244,7 +252,14 @@ public final class NettyStrandClient {
                     common.closeFinishNanos,
                     common.writeQueueBytes);
             params.configureClientAttempt(state, released, preparationBytes, resolver, channels, transport);
-            final StrandChannel channel = params.openChannel();
+            final StrandChannel channel;
+            try {
+                channel = params.openChannel();
+            } catch (ChannelException e) {
+                preparationBytes.releaseAll();
+                refuse(target, promise, released, budgets, e);
+                return;
+            }
             final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
             params.onTerminated(() -> lifecycle.unregister(connection));
             if (lifecycle.register(connection)) {
