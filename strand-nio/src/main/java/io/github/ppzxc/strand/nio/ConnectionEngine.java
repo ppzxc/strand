@@ -126,6 +126,7 @@ final class ConnectionEngine extends EngineSession {
 
         private void drive() {
             runCommands();
+            collectEvents();
             while (!finished) {
                 step();
             }
