@@ -9,10 +9,11 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
-import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Objects;
+import javax.net.ssl.SSLEngine;
 import org.jspecify.annotations.Nullable;
 
 final class LastWordsWire {
@@ -20,26 +21,21 @@ final class LastWordsWire {
 
     private final ByteArrayOutputStream wire = new ByteArrayOutputStream();
     private final ByteArrayOutputStream unsealed = new ByteArrayOutputStream();
+    private final @Nullable SSLEngine engine;
     private final @Nullable TlsPipe tls;
     private byte[] plain = new byte[0];
     private boolean upgraded;
 
     LastWordsWire(final boolean secured) throws IOException {
-        tls = secured
+        engine = secured ? TlsEngines.serverWithoutAlpn(TlsTestSupport.server()) : null;
+        tls = engine != null
                 ? new TlsPipe(
-                        TlsEngines.serverWithoutAlpn(TlsTestSupport.server()),
+                        engine,
                         TlsSizes.of(TlsTestSupport.server()),
                         ByteBufAllocator.DEFAULT,
-                        this::capture,
+                        Channels.newChannel(wire)::write,
                         false)
                 : null;
-    }
-
-    private int capture(final ByteBuffer bytes) {
-        final byte[] copy = new byte[bytes.remaining()];
-        bytes.get(copy);
-        wire.write(copy, 0, copy.length);
-        return copy.length;
     }
 
     byte[] receive(final byte[] bytes) throws IOException {
@@ -113,6 +109,11 @@ final class LastWordsWire {
     void writeRaw(final byte[] bytes) throws IOException {
         seal();
         wire.write(bytes, 0, bytes.length);
+    }
+
+    void requestNewKeys() throws IOException {
+        Objects.requireNonNull(engine, "engine").beginHandshake();
+        Objects.requireNonNull(tls, "tls").pump();
     }
 
     void endTls() throws IOException {
