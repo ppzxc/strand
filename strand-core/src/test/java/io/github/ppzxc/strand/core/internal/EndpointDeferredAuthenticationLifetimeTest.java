@@ -6,48 +6,24 @@ import java.util.OptionalLong;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-abstract class EndpointDeferredAuthenticationPart1 extends EndpointDeferredAuthenticationPart0 {
+class EndpointDeferredAuthenticationLifetimeTest {
 
-    @Test
-    void specInputIsStillProcessedWhileTheHandlerIsPreparing() {
-        final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = authPending();
-        server.completeAuthentication(1, AuthDecision.PASS);
+    static final String ACK_NO_TTL = "0000001000050100000000000000000000000000";
+
+    static String passAndCollectAck(final OptionalLong lifetime, final EndpointConfig config) {
+        final Endpoint server = Endpoint.server(config);
+        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
+        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
+        Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
+        final long authenticationId = Drive.drainEvents(server).get(0).authenticationId();
         Drive.drainMessages(server);
-        Drive.drainEvents(server);
-
-        Drive.receive(server, EndpointTest.bytes("00000018 0002 00 00 0000000000000000 0000 0000 0102030405060708"));
-
-        softly.assertThat(Drive.drainMessages(server))
-                .singleElement()
-                .satisfies(message -> softly.assertThat(message.bytes()[5]).isEqualTo((byte) 2));
-        softly.assertThat(Drive.drainEvents(server)).isEmpty();
-        softly.assertAll();
-    }
-
-    @Test
-    void requestBeforeTheAuthGateOpensIsAProtocolErrorWhileTheDecisionIsPending() {
-        final Endpoint server = authPending();
-
-        Drive.receive(server, Frames.request(257, 1, new byte[0]));
-
-        assertThat(Drive.drainEvents(server))
-                .extracting(Event::kind)
-                .containsExactly(Event.Kind.AUTHENTICATION_REQUIRED, Event.Kind.CLOSED);
-    }
-
-    @Test
-    void failedDecisionSendsNoAcknowledgementAndEndsTheConnection() {
-        final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = authPending();
-
-        server.completeAuthentication(1, AuthDecision.REJECT);
-
-        softly.assertThat(Drive.drainEvents(server)).extracting(Event::kind).contains(Event.Kind.CLOSED);
-        server.completeAuthentication(1, AuthDecision.PASS);
-        softly.assertThat(Drive.drainMessages(server))
-                .noneSatisfy(message -> softly.assertThat(message.bytes()).hasSize(20));
-        softly.assertAll();
+        server.completeAuthentication(authenticationId, AuthDecision.PASS, lifetime);
+        final StringBuilder sent = new StringBuilder();
+        for (final OutboundMessage message : Drive.drainMessages(server)) {
+            sent.append(EndpointTest.hex(message.bytes()));
+        }
+        return sent.toString();
     }
 
     @Test
@@ -92,10 +68,19 @@ abstract class EndpointDeferredAuthenticationPart1 extends EndpointDeferredAuthe
         softly.assertAll();
     }
 
-    @Override
-    boolean isEndpointDeferredAuthenticationPart0() {
-        return true;
-    }
+    @Test
+    void lifetimeExpiringDoesNotCloseTheConnection() {
+        final Endpoint server = Endpoint.server(EndpointConfig.defaults());
+        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
+        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
+        Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
+        final long authenticationId = Drive.drainEvents(server).get(0).authenticationId();
+        server.completeAuthentication(authenticationId, AuthDecision.PASS, OptionalLong.of(1));
+        Drive.drainMessages(server);
 
-    abstract boolean isEndpointDeferredAuthenticationPart1();
+        Drive.advance(server, 3_600_000);
+
+        assertThat(Drive.drainEvents(server)).noneMatch(e -> e.kind() == Event.Kind.CLOSED);
+    }
 }
