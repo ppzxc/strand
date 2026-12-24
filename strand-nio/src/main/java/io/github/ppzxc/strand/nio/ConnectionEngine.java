@@ -195,7 +195,7 @@ final class ConnectionEngine extends EngineSession {
                 } else if (progress.collectionRequired()) {
                     final boolean progressed = writeOutputs();
                     collectEvents();
-                    if (!progressed) {
+                    if (!progressed && progress.consumed() == 0) {
                         inputStalled = true;
                         stop = true;
                     }
