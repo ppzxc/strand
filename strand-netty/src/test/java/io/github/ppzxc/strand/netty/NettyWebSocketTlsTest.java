@@ -99,7 +99,7 @@ class NettyWebSocketTlsTest {
                 .isInstanceOf(ExecutionException.class)
                 .cause()
                 .isInstanceOf(PreparationFailedException.class);
-        NettyWebSocketTest.awaitNotNull(serverFailure);
+        NettyWebSocketSupport.awaitNotNull(serverFailure);
         softly.assertThat(Objects.requireNonNull(serverFailure.get()).stage()).isEqualTo(PreparationStage.SECURITY);
         softly.assertAll();
     }
@@ -124,7 +124,7 @@ class NettyWebSocketTlsTest {
                 .extracting(
                         cause -> ((PreparationFailedException) cause).failure().stage())
                 .isEqualTo(PreparationStage.SECURITY);
-        NettyWebSocketTest.awaitNotNull(serverFailure);
+        NettyWebSocketSupport.awaitNotNull(serverFailure);
         softly.assertThat(Objects.requireNonNull(serverFailure.get()).stage()).isEqualTo(PreparationStage.UPGRADE);
         softly.assertAll();
     }

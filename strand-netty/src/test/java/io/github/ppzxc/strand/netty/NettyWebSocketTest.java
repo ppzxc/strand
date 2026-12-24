@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -20,9 +21,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyWebSocketTest extends NettyWebSocketWork3 {
+class NettyWebSocketTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     static final class RecordingClassLoader extends ClassLoader {
         private final Set<String> loaded = new HashSet<>();
 
@@ -51,7 +56,7 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
             final RecordingClassLoader applicationLoader = AccessController.doPrivileged(
                     (PrivilegedAction<RecordingClassLoader>) () -> new RecordingClassLoader(original));
 
-            withContextClassLoader(
+            NettyWebSocketSupport.withContextClassLoader(
                     applicationLoader,
                     () -> client.connectAttempt(
                                     InetSocketAddress.createUnresolved("codec-context.invalid", 443),
@@ -72,40 +77,47 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture = closeables.track(fixture());
-        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket(WEBSOCKET_PATH));
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
+        final Listener listener = NettyWebSocketSupport.listen(
+                closeables,
+                NettyWebSocketSupport.echoServer(fixture, null),
+                Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        final NettyStrandConnection connection =
-                AppFixture.get(client.connect(AppFixture.loopback(listener), Transport.webSocket(WEBSOCKET_PATH)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(
+                AppFixture.loopback(listener), Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH)));
         closeables.track(connection::abort);
-        final RequestResult result = requestWhenReady(fixture, connection, bytes("hello"));
+        final RequestResult result =
+                NettyWebSocketSupport.requestWhenReady(fixture, connection, AppSupport.bytes("hello"));
 
         softly.assertThat(result.status()).isEqualTo(Status.OK);
         softly.assertThat(result.certainty()).isEqualTo(Certainty.RESPONSE);
-        softly.assertThat(result.payload()).isEqualTo(bytes("hello"));
+        softly.assertThat(result.payload()).isEqualTo(AppSupport.bytes("hello"));
         softly.assertAll();
     }
 
     @Test
     void connectAttemptWithATransportConnects()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final AppFixture fixture = closeables.track(fixture());
-        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket());
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
+        final Listener listener = NettyWebSocketSupport.listen(
+                closeables, NettyWebSocketSupport.echoServer(fixture, null), Transport.webSocket());
         final NettyStrandClient client = fixture.clientBuilder().build();
 
         final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener), Transport.webSocket());
         final NettyStrandConnection connection = AppFixture.get(attempt.result());
         closeables.track(connection::abort);
 
-        assertThat(requestWhenReady(fixture, connection, bytes("x")).status()).isEqualTo(Status.OK);
+        assertThat(NettyWebSocketSupport.requestWhenReady(fixture, connection, AppSupport.bytes("x"))
+                        .status())
+                .isEqualTo(Status.OK);
     }
 
     @Test
     void callsWithoutATransportStayTcp()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final AppFixture fixture = closeables.track(fixture());
-        final NettyStrandServer server = echoServer(fixture, null);
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
+        final NettyStrandServer server = NettyWebSocketSupport.echoServer(fixture, null);
         final Listener tcpListener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
         closeables.track(tcpListener::close);
         final NettyStrandClient client = fixture.clientBuilder().build();
@@ -113,8 +125,9 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
         final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(tcpListener)));
         closeables.track(connection::abort);
 
-        assertThat(requestWhenReady(fixture, connection, bytes("tcp")).payload())
-                .isEqualTo(bytes("tcp"));
+        assertThat(NettyWebSocketSupport.requestWhenReady(fixture, connection, AppSupport.bytes("tcp"))
+                        .payload())
+                .isEqualTo(AppSupport.bytes("tcp"));
     }
 
     @Test
@@ -122,29 +135,44 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture = closeables.track(fixture());
-        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket(WEBSOCKET_PATH));
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
+        final Listener listener = NettyWebSocketSupport.listen(
+                closeables,
+                NettyWebSocketSupport.echoServer(fixture, null),
+                Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
         final int port = AppFixture.loopback(listener).getPort();
 
-        softly.assertThat(httpStatusLine(port, upgradeRequest("/other", SUBPROTOCOL)))
-                .contains(NOT_FOUND_STATUS);
-        softly.assertThat(httpStatusLine(port, upgradeRequest(WEBSOCKET_PATH + "/", SUBPROTOCOL)))
-                .contains(NOT_FOUND_STATUS);
-        softly.assertThat(httpStatusLine(port, upgradeRequest("/", SUBPROTOCOL)))
-                .contains(NOT_FOUND_STATUS);
+        softly.assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(
+                        port,
+                        NettyWebSocketHandshakeSupport.upgradeRequest("/other", NettyWebSocketSupport.SUBPROTOCOL)))
+                .contains(NettyWebSocketHandshakeSupport.NOT_FOUND_STATUS);
+        softly.assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(
+                        port,
+                        NettyWebSocketHandshakeSupport.upgradeRequest(
+                                NettyWebSocketSupport.WEBSOCKET_PATH + "/", NettyWebSocketSupport.SUBPROTOCOL)))
+                .contains(NettyWebSocketHandshakeSupport.NOT_FOUND_STATUS);
+        softly.assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(
+                        port, NettyWebSocketHandshakeSupport.upgradeRequest("/", NettyWebSocketSupport.SUBPROTOCOL)))
+                .contains(NettyWebSocketHandshakeSupport.NOT_FOUND_STATUS);
         softly.assertAll();
     }
 
     @Test
     void serverRejectsAnHttpRequestThatIsNotAnUpgradeWith404()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final AppFixture fixture = closeables.track(fixture());
-        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket(WEBSOCKET_PATH));
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
+        final Listener listener = NettyWebSocketSupport.listen(
+                closeables,
+                NettyWebSocketSupport.echoServer(fixture, null),
+                Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
         final int port = AppFixture.loopback(listener).getPort();
 
-        final String plain = "GET " + WEBSOCKET_PATH + " HTTP/1.1" + CRLF + "Host: localhost" + CRLF + CRLF;
+        final String plain =
+                "GET " + NettyWebSocketSupport.WEBSOCKET_PATH + " HTTP/1.1" + NettyWebSocketHandshakeSupport.CRLF
+                        + "Host: localhost" + NettyWebSocketHandshakeSupport.CRLF + NettyWebSocketHandshakeSupport.CRLF;
 
-        assertThat(httpStatusLine(port, plain)).contains(NOT_FOUND_STATUS);
+        assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(port, plain))
+                .contains(NettyWebSocketHandshakeSupport.NOT_FOUND_STATUS);
     }
 
     @Test
@@ -152,13 +180,21 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture = closeables.track(fixture());
-        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket(WEBSOCKET_PATH));
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
+        final Listener listener = NettyWebSocketSupport.listen(
+                closeables,
+                NettyWebSocketSupport.echoServer(fixture, null),
+                Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
         final int port = AppFixture.loopback(listener).getPort();
 
-        softly.assertThat(httpStatusLine(port, upgradeRequest(WEBSOCKET_PATH, null)))
+        softly.assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(
+                        port,
+                        NettyWebSocketHandshakeSupport.upgradeRequest(NettyWebSocketSupport.WEBSOCKET_PATH, null)))
                 .contains(" 400");
-        softly.assertThat(httpStatusLine(port, upgradeRequest(WEBSOCKET_PATH, "chat, superchat")))
+        softly.assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(
+                        port,
+                        NettyWebSocketHandshakeSupport.upgradeRequest(
+                                NettyWebSocketSupport.WEBSOCKET_PATH, "chat, superchat")))
                 .contains(" 400");
         softly.assertAll();
     }
@@ -166,11 +202,17 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
     @Test
     void serverAcceptsAnUpgradeThatOffersStrandAmongOtherSubprotocols()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        final AppFixture fixture = closeables.track(fixture());
-        final Listener listener = listen(echoServer(fixture, null), Transport.webSocket(WEBSOCKET_PATH));
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
+        final Listener listener = NettyWebSocketSupport.listen(
+                closeables,
+                NettyWebSocketSupport.echoServer(fixture, null),
+                Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
         final int port = AppFixture.loopback(listener).getPort();
 
-        assertThat(httpStatusLine(port, upgradeRequest(WEBSOCKET_PATH, "chat, strand")))
+        assertThat(NettyWebSocketHandshakeSupport.httpStatusLine(
+                        port,
+                        NettyWebSocketHandshakeSupport.upgradeRequest(
+                                NettyWebSocketSupport.WEBSOCKET_PATH, "chat, strand")))
                 .contains(" 101");
     }
 
@@ -179,12 +221,17 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture = closeables.track(fixture());
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
         final AtomicReference<PreparationFailure> failure = new AtomicReference<>();
-        final Listener listener = listen(echoServer(fixture, failure), Transport.webSocket(WEBSOCKET_PATH));
+        final Listener listener = NettyWebSocketSupport.listen(
+                closeables,
+                NettyWebSocketSupport.echoServer(fixture, failure),
+                Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH));
 
-        httpStatusLine(AppFixture.loopback(listener).getPort(), upgradeRequest("/other", SUBPROTOCOL));
-        awaitNotNull(failure);
+        NettyWebSocketHandshakeSupport.httpStatusLine(
+                AppFixture.loopback(listener).getPort(),
+                NettyWebSocketHandshakeSupport.upgradeRequest("/other", NettyWebSocketSupport.SUBPROTOCOL));
+        NettyWebSocketSupport.awaitNotNull(failure);
 
         final PreparationFailure observed = Objects.requireNonNull(failure.get());
         softly.assertThat(observed.stage()).isEqualTo(PreparationStage.UPGRADE);
@@ -201,16 +248,17 @@ class NettyWebSocketTest extends NettyWebSocketWork3 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture = closeables.track(fixture());
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
         try (ServerSocket fake = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            final Thread server = new Thread(() -> answerUpgradeWithoutSubprotocol(fake), "fake-ws-server");
+            final Thread server = new Thread(
+                    () -> NettyWebSocketHandshakeSupport.answerUpgradeWithoutSubprotocol(fake), "fake-ws-server");
             server.setDaemon(true);
             server.start();
             final NettyStrandClient client = fixture.clientBuilder().build();
 
             final CompletableFuture<NettyStrandConnection> result = AppFixture.completionOf(client.connect(
                     new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort()),
-                    Transport.webSocket(WEBSOCKET_PATH)));
+                    Transport.webSocket(NettyWebSocketSupport.WEBSOCKET_PATH)));
 
             softly.assertThatThrownBy(() -> result.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isInstanceOf(ExecutionException.class)

@@ -75,7 +75,7 @@ class NettyWebSocketLifecycleTest {
 
         final AppFixture fixture = closeables.track(fixture());
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(NettyWebSocketWork3::authenticateOkMechanism)
+                .authenticate(NettyWebSocketSupport::authenticateOkMechanism)
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
         final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket()));
@@ -127,7 +127,7 @@ class NettyWebSocketLifecycleTest {
                     .as("서버가 기한이 지나 연결을 끊는다")
                     .isEqualTo(-1);
         }
-        NettyWebSocketTest.awaitNotNull(failure);
+        NettyWebSocketSupport.awaitNotNull(failure);
         softly.assertThat(Objects.requireNonNull(failure.get()).stage()).isEqualTo(PreparationStage.UPGRADE);
         softly.assertThat(failure.get().cause()).isInstanceOf(PreparationDeadlineExceededException.class);
         softly.assertAll();
