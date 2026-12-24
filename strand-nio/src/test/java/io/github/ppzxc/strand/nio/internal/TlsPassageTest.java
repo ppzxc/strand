@@ -378,6 +378,39 @@ class TlsPassageTest {
         }
 
         @Test
+        void repeatedKeyUpdatesWhileTheWriteIsBlockedLeaveThePeersDataUnreadUntilTheWriteResumes()
+                throws IOException, InterruptedException, ExecutionException, TimeoutException {
+            final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
+            final TlsSizes passageSizes = TlsSizes.of(TlsTestSupport.client());
+            try (InMemoryPassage clientTransport = pair.first();
+                    InMemoryPassage serverTransport = pair.second();
+                    TlsPassage clientPassage = new TlsPassage(
+                            clientTransport, TlsEngines.client(TlsTestSupport.client(), LOCALHOST, 1), passageSizes);
+                    TlsPassage serverPassage =
+                            new TlsPassage(serverTransport, TlsEngines.server(TlsTestSupport.server()), passageSizes)) {
+                final CompletableFuture<byte[]> serverDone = drive(serverPassage, new byte[1], 1);
+                drive(clientPassage, new byte[1], 1).get(25, TimeUnit.SECONDS);
+                serverDone.get(25, TimeUnit.SECONDS);
+                clientTransport.writeCapacity(0);
+                final byte[] chunk = new byte[10_000];
+                final int rounds = 10;
+                int read = 0;
+                for (int round = 0; round < rounds; round++) {
+                    serverPassage.engine.beginHandshake();
+                    serverPassage.await(0);
+                    serverPassage.writeBytes(chunk, 0, chunk.length);
+                    read += clientPassage.await(0).data().length;
+                }
+                assertThat(read).isLessThan(rounds * chunk.length);
+
+                clientTransport.writeCapacity(1 << 20);
+
+                read += PassageContractCore.pollBytes(clientPassage, rounds * chunk.length - read).length;
+                assertThat(read).isEqualTo(rounds * chunk.length);
+            }
+        }
+
+        @Test
         void pendingCiphertextBlocksFurtherPlaintextConsumption()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
             final SoftAssertions softly = new SoftAssertions();
