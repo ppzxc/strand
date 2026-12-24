@@ -1,18 +1,20 @@
 package io.github.ppzxc.strand.core;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static io.github.ppzxc.strand.core.CoreArchitectureFixture.deployedClasses;
 
-import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
+import io.github.ppzxc.strand.netty.NettyTransportViolationSample;
+import io.github.ppzxc.strand.netty.internal.NettyInternalViolationSample;
+import io.github.ppzxc.strand.nio.NioTransportViolationSample;
+import io.github.ppzxc.strand.nio.internal.NioInternalViolationSample;
 import org.assertj.core.api.SoftAssertions;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("PMD.LooseCoupling")
-abstract class CoreArchitecturePart0 {
+class CoreArchitectureDependencyTest {
 
     static ArchRule coreDoesNotDependOnTransportModules() {
         return noClasses()
@@ -41,25 +43,6 @@ abstract class CoreArchitecturePart0 {
                 .resideInAPackage("io.github.ppzxc.strand.nio.internal..");
     }
 
-    static void verifyDeployedModulesArePresent(final JavaClasses classes) {
-        for (final String name : new String[] {
-            "io.github.ppzxc.strand.api.Status",
-            "io.github.ppzxc.strand.core.StrandVersion",
-            "io.github.ppzxc.strand.nio.NioStrandClient",
-            "io.github.ppzxc.strand.netty.NettyStrandClient"
-        }) {
-            Assertions.assertTrue(classes.stream().map(JavaClass::getName).anyMatch(name::equals), name);
-        }
-    }
-
-    static JavaClasses deployedClasses() {
-        final JavaClasses classes = new ClassFileImporter()
-                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-                .importPackages("io.github.ppzxc.strand");
-        verifyDeployedModulesArePresent(classes);
-        return classes;
-    }
-
     @Test
     void coreHasNoTransportDependencies() {
         final JavaClasses classes = new ClassFileImporter().importPath("build/classes/java/main");
@@ -79,5 +62,36 @@ abstract class CoreArchitecturePart0 {
         softly.assertAll();
     }
 
-    abstract boolean isCoreArchitecturePart0();
+    @Test
+    void transportModulesDoNotDependOnEachOthersInternals() {
+        final SoftAssertions softly = new SoftAssertions();
+        final JavaClasses classes = deployedClasses();
+
+        softly.assertThatCode(() -> nioDoesNotDependOnNettyInternals().check(classes))
+                .doesNotThrowAnyException();
+        softly.assertThatCode(() -> nettyDoesNotDependOnNioInternals().check(classes))
+                .doesNotThrowAnyException();
+        softly.assertAll();
+    }
+
+    @Test
+    void crossTransportInternalDependencyViolationFailsWithLocation() {
+        final SoftAssertions softly = new SoftAssertions();
+        final JavaClasses sample = new ClassFileImporter()
+                .importClasses(
+                        NioTransportViolationSample.class,
+                        NettyInternalViolationSample.class,
+                        NettyTransportViolationSample.class,
+                        NioInternalViolationSample.class);
+
+        softly.assertThatThrownBy(() -> nioDoesNotDependOnNettyInternals().check(sample))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining(NioTransportViolationSample.class.getName())
+                .hasMessageContaining(NettyInternalViolationSample.class.getName());
+        softly.assertThatThrownBy(() -> nettyDoesNotDependOnNioInternals().check(sample))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining(NettyTransportViolationSample.class.getName())
+                .hasMessageContaining(NioInternalViolationSample.class.getName());
+        softly.assertAll();
+    }
 }

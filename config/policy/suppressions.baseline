@@ -44,8 +44,9 @@ java|strand-core/src/main/java/io/github/ppzxc/strand/core/internal/OwnRequestLe
 java|strand-core/src/main/java/io/github/ppzxc/strand/core/internal/Status.java|PMD.LongVariable|2
 java|strand-core/src/main/java/io/github/ppzxc/strand/core/internal/Status.java|PMD.ShortVariable|1
 java|strand-core/src/main/java/io/github/ppzxc/strand/core/internal/WriteQueueLimit.java|PMD.ShortMethodName|1
-java|strand-core/src/test/java/io/github/ppzxc/strand/core/CoreArchitecturePart0.java|PMD.LooseCoupling|1
-java|strand-core/src/test/java/io/github/ppzxc/strand/core/CoreArchitectureTest.java|PMD.LooseCoupling|1
+java|strand-core/src/test/java/io/github/ppzxc/strand/core/CoreArchitectureDependencyTest.java|PMD.LooseCoupling|1
+java|strand-core/src/test/java/io/github/ppzxc/strand/core/CoreArchitectureFixture.java|PMD.LooseCoupling|1
+java|strand-core/src/test/java/io/github/ppzxc/strand/core/CoreArchitecturePackageTest.java|PMD.LooseCoupling|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/CoreKnowsNoUsageEnvironmentTest.java|PMD.LawOfDemeter|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointCloseReasonPart1.java|NullAway|2
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointOutboxOrderTest.java|DMI_RANDOM_USED_ONLY_ONCE|1
