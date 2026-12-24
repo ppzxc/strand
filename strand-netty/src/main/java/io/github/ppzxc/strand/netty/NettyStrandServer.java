@@ -12,6 +12,7 @@ import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.StrandServerChannel;
 import io.github.ppzxc.strand.netty.internal.WireFactory;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -161,15 +162,8 @@ public final class NettyStrandServer {
                             promise.tryFailure(registered.cause());
                             return;
                         }
-                        server.bind(address).addListener((ChannelFutureListener) bound -> {
-                            if (bound.isSuccess()) {
-                                listener.bound();
-                                promise.trySuccess(listener);
-                            } else {
-                                server.close();
-                                promise.tryFailure(bound.cause());
-                            }
-                        });
+                        server.bind(address)
+                                .addListener((ChannelFutureListener) bound -> completeListen(bound, listener, promise));
                     });
                 } catch (RuntimeException e) {
                     listener.close();
@@ -177,6 +171,19 @@ public final class NettyStrandServer {
                 }
             }
             return promise;
+        }
+
+        private void completeListen(
+                final ChannelFuture bound, final Listener listener, final Promise<Listener> promise) {
+            if (bound.isSuccess()) {
+                listener.bound();
+                if (!promise.trySuccess(listener)) {
+                    listener.close();
+                }
+            } else {
+                listener.close();
+                promise.tryFailure(bound.cause());
+            }
         }
 
         final class Acceptor extends ChannelInboundHandlerAdapter {
