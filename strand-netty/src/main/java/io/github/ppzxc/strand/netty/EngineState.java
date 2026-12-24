@@ -33,6 +33,8 @@ class EngineState {
     final OutgoingRequests outgoing;
     final EarlyRequests early;
     final IncomingRequests incoming;
+    final ConnectionPreparation preparing;
+    final PeerAuthentication authentication;
     final ResultCompletion<CloseNotice> closeCompletion;
     final AtomicBoolean tornDown = new AtomicBoolean();
     final AtomicBoolean abortRequested = new AtomicBoolean();
@@ -41,7 +43,6 @@ class EngineState {
     PreparationStage stage;
     final PreparationState preparation = new PreparationState();
 
-    boolean releasedNotified;
     long resolvedBytes;
     final Queue<InetSocketAddress> pendingTargets = new ArrayDeque<>();
 
@@ -63,6 +64,9 @@ class EngineState {
         this.outgoing = new OutgoingRequests(this, params, requestBudgets, commands);
         this.early = new EarlyRequests(params, preparation);
         this.incoming = new IncomingRequests(this, facade, params, requestBudgets, commands, early);
+        this.preparing =
+                new ConnectionPreparation(this, facade, params, params.factory, preparation, incoming, early, commands);
+        this.authentication = new PeerAuthentication(this, facade, params, commands, preparing);
         this.stage =
                 params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
         this.collectionSpace = CollectionSpace.of(
@@ -91,5 +95,13 @@ class EngineState {
 
     ConnectionEngine.@Nullable EngineLoop activeLoop() {
         return active;
+    }
+
+    PreparationStage getStage() {
+        return stage;
+    }
+
+    void setStage(final PreparationStage value) {
+        stage = value;
     }
 }

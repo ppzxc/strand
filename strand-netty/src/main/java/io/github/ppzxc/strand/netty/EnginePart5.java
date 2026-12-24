@@ -71,15 +71,6 @@ class EnginePart5 extends EnginePart4 {
         }
     }
 
-    void publishReady(final ConnectionEngine.EngineLoop loop, final @Nullable RequestHandler handler) {
-        incoming.useHandler(handler);
-        confirmAttempt();
-        releasePreparingSlot();
-        completeReleased();
-        notifyReady(loop);
-        incoming.replayEarly(loop);
-    }
-
     void startServer() {
         armPreparationTimer();
         final ChannelFuture registration = registerChannel(Objects.requireNonNull(channel.get()));
@@ -89,12 +80,6 @@ class EnginePart5 extends EnginePart4 {
                     setupFailed(future.cause());
                 }
             });
-        }
-    }
-
-    void activate(final ConnectionEngine.EngineLoop loop, final @Nullable RequestHandler handler) {
-        if (preparation.finish()) {
-            publishReady(loop, handler);
         }
     }
 }

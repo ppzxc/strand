@@ -330,7 +330,7 @@ final class ConnectionEngine extends EngineLoops {
                     onClientAuthenticated(event);
                     break;
                 case AUTHENTICATION_REQUIRED:
-                    onAuthenticationRequired(event);
+                    authentication.onAuthenticationRequired(coreEndpoint, event);
                     break;
                 case CLOSED:
                     onClosed(event);
@@ -345,7 +345,7 @@ final class ConnectionEngine extends EngineLoops {
             final Object principal =
                     tls != null ? tls.peerPrincipalOr(connectionParams.peerAddress()) : connectionParams.peerAddress();
             facade.authenticated(new AuthenticatedPeer(principal, connectionParams.peerAddress()));
-            activate(this, connectionParams.handler);
+            preparing.activate(this, connectionParams.handler);
         }
     }
 }

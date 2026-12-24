@@ -1,46 +1,13 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
-import java.util.Objects;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 class EnginePart2 extends EnginePart1 {
     EnginePart2(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
-    }
-
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    void dispose(final PreparedHandler handler) {
-        try {
-            connectionParams.executeApplication(() -> {
-                try {
-                    handler.dispose();
-                } finally {
-                    connectionParams.budgets().releaseOwner(Resource.FACTORY_TASKS, 1);
-                }
-            });
-        } catch (RuntimeException | Error e) {
-            final UnreleasedHandlers registry = Objects.requireNonNull(connectionParams.unreleased);
-            registry.add(new UnreleasedHandler(
-                    handler, registry, () -> connectionParams.budgets().releaseOwner(Resource.FACTORY_TASKS, 1)));
-        }
-    }
-
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    void notifyFailed(final PreparationFailure failure) {
-        try {
-            connectionParams.executeApplication(() -> connectionParams.notifyFailed(failure));
-        } catch (RuntimeException | Error e) {
-            try {
-                failure.cause().addSuppressed(e);
-            } catch (IllegalArgumentException ignored) {
-                IgnoredFailure.acknowledge();
-            }
-            connectionParams.notifyRejected(failure);
-        }
     }
 
     void releaseResolvedBytes() {

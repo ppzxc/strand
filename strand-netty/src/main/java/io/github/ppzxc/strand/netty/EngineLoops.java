@@ -1,9 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.Resource;
-import io.github.ppzxc.strand.api.ResourceExhaustedException;
-import io.github.ppzxc.strand.core.internal.AuthDecision;
 import io.github.ppzxc.strand.core.internal.CloseReason;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
@@ -42,7 +39,7 @@ class EngineLoops extends EngineDispatch {
             if (preparation.isPreparing()) {
                 final ConnectionAttemptCancelledException cancelled = new ConnectionAttemptCancelledException();
                 endCause = cancelled;
-                failPreparation(stage, cancelled);
+                preparing.failPreparation(stage, cancelled);
                 coreEndpoint.disconnect();
             }
         }
@@ -144,11 +141,6 @@ class EngineLoops extends EngineDispatch {
             return streamId > 0 && outbound.isWriting(streamId);
         }
 
-        void rejectAuthentication(final long authenticationId, final Throwable cause) {
-            coreEndpoint.completeAuthentication(authenticationId, AuthDecision.TRANSIENT_FAILURE);
-            failPreparation(PreparationStage.AUTHENTICATION, cause);
-        }
-
         boolean peerSent(final CloseReason reason) {
             return reason.sender().equals(Optional.of(CloseReason.Sender.PEER));
         }
@@ -171,7 +163,7 @@ class EngineLoops extends EngineDispatch {
             if (connectionParams.nanoTime() - connectionParams.prepareByNanos >= 0) {
                 final PreparationDeadlineExceededException deadline = new PreparationDeadlineExceededException();
                 endCause = deadline;
-                failPreparation(stage, deadline);
+                preparing.failPreparation(stage, deadline);
                 coreEndpoint.disconnect();
             }
         }
@@ -216,34 +208,6 @@ class EngineLoops extends EngineDispatch {
             super();
         }
 
-        @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        void onAuthenticationRequired(final Event event) {
-            stage = PreparationStage.AUTHENTICATION;
-            final CredentialVerifier verifier = Objects.requireNonNull(connectionParams.verifier);
-            final long authenticationId = event.authenticationId();
-            final long retained = (long) event.authenticationMechanism().get().length() + event.body().length;
-            if (connectionParams.budgets().tryReserve(Resource.PREPARATION_BYTES, retained)) {
-                final Credentials credentials =
-                        Credentials.of(event.authenticationMechanism().get(), event.body());
-                if (connectionParams.budgets().tryReserveOwner(Resource.AUTHENTICATION_TASKS, 1)) {
-                    try {
-                        connectionParams.executeConnection(
-                                () -> runAuthentication(authenticationId, credentials, verifier, retained));
-                    } catch (RuntimeException | Error e) {
-                        connectionParams.budgets().releaseOwner(Resource.AUTHENTICATION_TASKS, 1);
-                        connectionParams.budgets().release(Resource.PREPARATION_BYTES, retained);
-                        rejectAuthentication(authenticationId, e);
-                    }
-                } else {
-                    connectionParams.budgets().release(Resource.PREPARATION_BYTES, retained);
-                    rejectAuthentication(
-                            authenticationId, new ResourceExhaustedException(Resource.AUTHENTICATION_TASKS));
-                }
-            } else {
-                rejectAuthentication(authenticationId, new ResourceExhaustedException(Resource.PREPARATION_BYTES));
-            }
-        }
-
         void onClosed(final Event event) {
             final CloseReason reason = event.closeReason().get();
             final Throwable cause = ioFailure != null ? ioFailure : endCause;
@@ -255,7 +219,7 @@ class EngineLoops extends EngineDispatch {
             if (preparation.isPreparing()) {
                 final PreparationStage failedStage =
                         isAuthenticationEnd(reason) ? PreparationStage.AUTHENTICATION : stage;
-                failPreparation(failedStage, cause != null ? cause : new ConnectionEndedException(notice));
+                preparing.failPreparation(failedStage, cause != null ? cause : new ConnectionEndedException(notice));
             }
             if (transportGone || reason.kind() == CloseReason.Kind.DISCONNECTED) {
                 finished = true;

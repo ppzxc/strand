@@ -4,7 +4,7 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-class EngineRequest extends EnginePart3 {
+class EngineRequest extends EnginePart2 {
     EngineRequest(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
     }
@@ -20,7 +20,7 @@ class EngineRequest extends EnginePart3 {
         ConnectionAdmission.releaseProgress(
                 connectionParams.budgets(), connectionParams.space, ConnectionAdmission.progressKinds().length);
         connectionParams.budgets().releaseOwner(Resource.TOTAL_CONNECTIONS, 1);
-        releasePreparingSlot();
+        preparing.releasePreparingSlot();
     }
 
     void failLeftovers() {

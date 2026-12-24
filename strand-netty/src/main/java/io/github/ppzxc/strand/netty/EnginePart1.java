@@ -25,34 +25,7 @@ class EnginePart1 extends EngineState {
         current.accept(bytes);
     }
 
-    void confirmAttempt() {
-        connectionParams.confirmAttempt();
-    }
-
-    void releasePreparingSlot() {
-        preparation.releaseSlot(() -> connectionParams.budgets().releaseOwner(Resource.PREPARING_CONNECTIONS, 1));
-    }
-
-    void completeReleased() {
-        if (releasedNotified) {
-            return;
-        }
-        releasedNotified = connectionParams.completeReleased();
-    }
-
     boolean attemptEnded() {
         return connectFailure != null || tornDown.get();
-    }
-
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    void notifyReady(final ConnectionEngine.EngineLoop loop) {
-        try {
-            connectionParams.executeApplication(() -> connectionParams.notifyReady(facade));
-        } catch (RuntimeException | Error e) {
-            if (connectionParams.role() == ConnectionParams.Role.CLIENT) {
-                loop.abandon();
-                connectionParams.notifyRejected(new PreparationFailure(connectionParams.peerAddress(), stage, e));
-            }
-        }
     }
 }

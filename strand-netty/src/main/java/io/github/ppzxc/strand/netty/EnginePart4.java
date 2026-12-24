@@ -13,7 +13,7 @@ class EnginePart4 extends EngineRequest {
 
     void finishClosed() {
         releaseSlots();
-        completeReleased();
+        preparing.completeReleased();
         closeCompletion.complete(finalNotice);
         connectionParams.terminate();
     }
@@ -37,7 +37,7 @@ class EnginePart4 extends EngineRequest {
                 commands.abandonRemaining();
                 failLeftovers();
                 final Throwable cause = fatal != null ? fatal : connectFailure;
-                failPreparation(stage, cause != null ? cause : new IllegalStateException("연결이 준비 중에 끝났다"));
+                preparing.failPreparation(stage, cause != null ? cause : new IllegalStateException("연결이 준비 중에 끝났다"));
             } finally {
                 runOnLoop(this::complete);
             }
