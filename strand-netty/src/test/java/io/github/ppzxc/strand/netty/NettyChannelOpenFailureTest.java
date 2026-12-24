@@ -2,13 +2,18 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.core.TrackedResources;
+import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.ChannelException;
+import io.netty.util.concurrent.Future;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.EnumSet;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
@@ -38,6 +43,32 @@ class NettyChannelOpenFailureTest {
                                 client.resourceUsage(resource).current())
                         .as(resource.name())
                         .isZero());
+        softly.assertAll();
+    }
+
+    @Test
+    void aChannelOpenedWhileShutdownWinsIsClosed() throws InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final AppFixture fixture = closeables.track(AppFixture.plain());
+        final CompletableFuture<NettyStrandClient> owner = new CompletableFuture<>();
+        final CompletableFuture<Future<@Nullable Void>> stopped = new CompletableFuture<>();
+        final StrandChannel channel = new StrandChannel();
+        final NettyStrandClient client = fixture.clientBuilder()
+                .channels(() -> {
+                    stopped.complete(owner.join().shutdown());
+                    return channel;
+                })
+                .build();
+        owner.complete(client);
+
+        final NettyConnectAttempt attempt =
+                client.connectAttempt(new InetSocketAddress(InetAddress.getLoopbackAddress(), 9));
+
+        softly.assertThat(NettyConnectAttemptSupport.failureOf(attempt).cause())
+                .isInstanceOf(IllegalStateException.class);
+        softly.assertThat(channel.isOpen()).isFalse();
+        softly.assertThat(stopped.join().await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
+                .isTrue();
         softly.assertAll();
     }
 }
