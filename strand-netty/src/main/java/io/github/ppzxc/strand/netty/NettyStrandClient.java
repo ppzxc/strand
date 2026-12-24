@@ -14,6 +14,7 @@ import io.github.ppzxc.strand.netty.internal.WireFactory;
 import io.netty.channel.ChannelException;
 import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.DefaultPromise;
+import io.netty.util.concurrent.EventExecutor;
 import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
 import java.net.InetSocketAddress;
@@ -155,9 +156,10 @@ public final class NettyStrandClient {
             }
             final InetSocketAddress target = (InetSocketAddress) address;
             final EventLoop loop = common.nextEventLoop();
-            final Promise<NettyStrandConnection> promise = new DefaultPromise<>(loop);
+            final EventExecutor callbacks = NettyResults.callbackExecutor(loop);
+            final Promise<NettyStrandConnection> promise = new DefaultPromise<>(callbacks);
             promise.setUncancellable();
-            final Promise<@Nullable Void> released = new DefaultPromise<>(loop);
+            final Promise<@Nullable Void> released = new DefaultPromise<>(callbacks);
             released.setUncancellable();
             final ConnectAttemptState state = new ConnectAttemptState();
             final NettyConnectAttempt attempt = new NettyConnectAttempt(promise, released, state);

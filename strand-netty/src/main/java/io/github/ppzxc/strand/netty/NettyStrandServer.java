@@ -144,7 +144,7 @@ public final class NettyStrandServer {
                 WireFactory.requireCodec();
             }
             final EventLoop loop = common.nextEventLoop();
-            final Promise<Listener> promise = new DefaultPromise<>(loop);
+            final Promise<Listener> promise = new DefaultPromise<>(NettyResults.callbackExecutor(loop));
             final StrandServerChannel server = new StrandServerChannel();
             final Listener listener = new Listener(server, loop);
             final boolean didRegister = lifecycle.register(listener);
@@ -156,21 +156,29 @@ public final class NettyStrandServer {
                 try {
                     server.config().setOption(ChannelOption.SO_REUSEADDR, true);
                     server.pipeline().addLast(new Acceptor(transport));
-                    loop.register(server).addListener((ChannelFutureListener) registered -> {
-                        if (!registered.isSuccess()) {
-                            listener.close();
-                            promise.tryFailure(registered.cause());
-                            return;
-                        }
-                        server.bind(address)
-                                .addListener((ChannelFutureListener) bound -> completeListen(bound, listener, promise));
-                    });
+                    final ChannelFuture registration = loop.register(server);
+                    if (registration.isDone()) {
+                        bind(registration, listener, promise);
+                    } else {
+                        registration.addListener(
+                                (ChannelFutureListener) registered -> bind(registered, listener, promise));
+                    }
                 } catch (RuntimeException e) {
                     listener.close();
                     promise.tryFailure(e);
                 }
             }
             return promise;
+        }
+
+        private void bind(final ChannelFuture registered, final Listener listener, final Promise<Listener> promise) {
+            if (registered.isSuccess()) {
+                registered.channel().bind(address).addListener((ChannelFutureListener)
+                        bound -> completeListen(bound, listener, promise));
+            } else {
+                listener.close();
+                promise.tryFailure(registered.cause());
+            }
         }
 
         private void completeListen(
