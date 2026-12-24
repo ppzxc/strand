@@ -109,7 +109,7 @@ final class ConnectionLoop {
         inbound.process();
         timer.advanceClock();
         commands.runAll(this);
-        if (state.isAbortRequested()) {
+        if (commands.isAbortRequested()) {
             coreEndpoint.disconnect();
             finished = true;
         }

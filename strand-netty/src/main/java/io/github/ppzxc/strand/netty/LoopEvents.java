@@ -15,17 +15,18 @@ final class LoopEvents {
     private final ConnectionPreparation preparing;
 
     LoopEvents(
+            final EngineState state,
             final NettyStrandConnection facade,
             final ConnectionParams params,
+            final ConnectionCommands commands,
             final OutgoingRequests outgoing,
             final IncomingRequests incoming,
-            final PeerAuthentication authentication,
             final ConnectionPreparation preparing) {
         this.facade = facade;
         this.params = params;
         this.outgoing = outgoing;
         this.incoming = incoming;
-        this.authentication = authentication;
+        this.authentication = new PeerAuthentication(state, facade, params, commands, preparing);
         this.preparing = preparing;
     }
 

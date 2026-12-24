@@ -10,14 +10,21 @@ import java.util.function.Consumer;
 
 final class ConnectionCommands {
     private final EngineState state;
+    private final ConnectionParams params;
     private final EventLoop eventLoop;
     private final Queue<LoopCommand> queued = new ConcurrentLinkedQueue<>();
     private final AtomicBoolean wakeQueued = new AtomicBoolean();
     private final AtomicBoolean closeSubmitted = new AtomicBoolean();
+    private final AtomicBoolean abortRequested = new AtomicBoolean();
 
-    ConnectionCommands(final EngineState state, final EventLoop loop) {
+    ConnectionCommands(final EngineState state, final ConnectionParams params) {
         this.state = state;
-        this.eventLoop = loop;
+        this.params = params;
+        this.eventLoop = params.eventLoop();
+    }
+
+    boolean isAbortRequested() {
+        return abortRequested.get();
     }
 
     void submit(final LoopCommand command) {
@@ -45,7 +52,7 @@ final class ConnectionCommands {
     }
 
     void abort() {
-        state.requestAbort();
+        abortRequested.set(true);
         wake();
     }
 
@@ -89,7 +96,7 @@ final class ConnectionCommands {
     }
 
     private void requireServer(final String operation) {
-        if (state.params().role() != ConnectionParams.Role.SERVER) {
+        if (params.role() != ConnectionParams.Role.SERVER) {
             throw new IllegalStateException(operation + "은 서버 연결에서만 부를 수 있다");
         }
     }
