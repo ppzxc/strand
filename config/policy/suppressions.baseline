@@ -160,8 +160,8 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRig.java|NullA
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork3.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyServerRig.java|PMD.LawOfDemeter|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandIncomingEndWork.java|NullAway.Init|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandIncomingEndWork2.java|RedundantNullCheck|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandIncomingEndTest.java|NullAway.Init|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandIncomingEndTest.java|RedundantNullCheck|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandPreparationFailureMore2Test.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyWebSocketCloseWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyWebSocketCloseWork.java|UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR|1
