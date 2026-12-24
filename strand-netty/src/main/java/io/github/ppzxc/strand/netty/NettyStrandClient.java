@@ -274,6 +274,7 @@ public final class NettyStrandClient {
                     released.trySuccess(null);
                 }
             } else {
+                channel.unsafe().closeForcibly();
                 preparationBytes.releaseAll();
                 ConnectionAdmission.cancelAdmission(budgets, common.space);
                 failShutdown(promise, released, target);
