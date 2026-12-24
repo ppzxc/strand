@@ -6,14 +6,18 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import java.time.Duration;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
+class NettyStrandBuilderTest {
+    @AutoClose
+    final NettyStrandBuilderSupport builders = new NettyStrandBuilderSupport();
+
     @Test
     void aClientWithEveryRequiredSettingBuildsAndWritesTheDocumentedDefaults() {
         final SoftAssertions softly = new SoftAssertions();
 
-        final NettyStrandClient client = complete().build();
+        final NettyStrandClient client = builders.complete().build();
 
         softly.assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).limit())
                 .isEqualTo(4);
@@ -46,14 +50,15 @@ class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
     void preparationDeadlineMustBePositiveAndFinite() {
         final SoftAssertions softly = new SoftAssertions();
 
-        softly.assertThatThrownBy(
-                        () -> complete().preparationDeadline(Duration.ZERO).build())
+        softly.assertThatThrownBy(() ->
+                        builders.complete().preparationDeadline(Duration.ZERO).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("preparationDeadline");
-        softly.assertThatThrownBy(() ->
-                        complete().preparationDeadline(Duration.ofMillis(-1)).build())
+        softly.assertThatThrownBy(() -> builders.complete()
+                        .preparationDeadline(Duration.ofMillis(-1))
+                        .build())
                 .isInstanceOf(IllegalArgumentException.class);
-        softly.assertThatThrownBy(() -> complete()
+        softly.assertThatThrownBy(() -> builders.complete()
                         .preparationDeadline(Duration.ofSeconds(Long.MAX_VALUE / 2))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
@@ -65,16 +70,16 @@ class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
     void shutdownGraceIsNonNegativeAndTheShutdownDeadlineIsPositiveAndLargerThanGrace() {
         final SoftAssertions softly = new SoftAssertions();
 
-        complete().shutdownGrace(Duration.ZERO).build();
-        softly.assertThatThrownBy(
-                        () -> complete().shutdownGrace(Duration.ofMillis(-1)).build())
+        builders.complete().shutdownGrace(Duration.ZERO).build();
+        softly.assertThatThrownBy(() ->
+                        builders.complete().shutdownGrace(Duration.ofMillis(-1)).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("shutdownGrace");
-        softly.assertThatThrownBy(
-                        () -> complete().shutdownDeadline(Duration.ZERO).build())
+        softly.assertThatThrownBy(() ->
+                        builders.complete().shutdownDeadline(Duration.ZERO).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("shutdownDeadline");
-        softly.assertThatThrownBy(() -> complete()
+        softly.assertThatThrownBy(() -> builders.complete()
                         .shutdownGrace(Duration.ofSeconds(2))
                         .shutdownDeadline(Duration.ofSeconds(2))
                         .build())
@@ -87,12 +92,12 @@ class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
     void writeQueueBytesAndCloseFinishDeadlineAreValidated() {
         final SoftAssertions softly = new SoftAssertions();
 
-        softly.assertThatThrownBy(() -> complete().writeQueueBytes(1).build())
+        softly.assertThatThrownBy(() -> builders.complete().writeQueueBytes(1).build())
                 .isInstanceOf(IllegalArgumentException.class);
-        softly.assertThatThrownBy(
-                        () -> complete().closeFinishDeadline(Duration.ZERO).build())
+        softly.assertThatThrownBy(() ->
+                        builders.complete().closeFinishDeadline(Duration.ZERO).build())
                 .isInstanceOf(IllegalArgumentException.class);
-        complete()
+        builders.complete()
                 .writeQueueBytes(EndpointConfig.MIN_FRAME_SIZE)
                 .closeFinishDeadline(Duration.ofMillis(1))
                 .build();
@@ -103,7 +108,7 @@ class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
     void idlePingIsOnEvery30SecondsAndAckTimeoutIs5SecondsByDefault() {
         final SoftAssertions softly = new SoftAssertions();
 
-        final CommonSettings.Common common = complete().validate();
+        final CommonSettings.Common common = builders.complete().validate();
 
         softly.assertThat(common.idleIntervalMs).isEqualTo(30_000L);
         softly.assertThat(common.ackTimeoutMs).isEqualTo(5_000L);
@@ -114,14 +119,15 @@ class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
     void subMillisecondDurationsAreRejectedInsteadOfTruncated() {
         final SoftAssertions softly = new SoftAssertions();
 
-        softly.assertThatThrownBy(() ->
-                        complete().idlePingInterval(Duration.ofNanos(500_000)).build())
+        softly.assertThatThrownBy(() -> builders.complete()
+                        .idlePingInterval(Duration.ofNanos(500_000))
+                        .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("idlePingInterval");
-        softly.assertThatThrownBy(
-                        () -> complete().ackTimeout(Duration.ofNanos(1)).build())
+        softly.assertThatThrownBy(() ->
+                        builders.complete().ackTimeout(Duration.ofNanos(1)).build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(ACK_TIMEOUT_KEY);
+                .hasMessageContaining(NettyStrandBuilderSupport.ACK_TIMEOUT_KEY);
         softly.assertAll();
     }
 
@@ -129,7 +135,7 @@ class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
     void idlePingIntervalAndAckTimeoutAreCarriedToTheCoreConfig() {
         final SoftAssertions softly = new SoftAssertions();
 
-        final CommonSettings.Common common = complete()
+        final CommonSettings.Common common = builders.complete()
                 .idlePingInterval(Duration.ofSeconds(7))
                 .ackTimeout(Duration.ofMillis(1500))
                 .validate();
@@ -142,7 +148,7 @@ class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
     @Test
     void anIdlePingIntervalOfZeroTurnsIdlePingOff() {
         final CommonSettings.Common common =
-                complete().idlePingInterval(Duration.ZERO).validate();
+                builders.complete().idlePingInterval(Duration.ZERO).validate();
 
         assertThat(common.idleIntervalMs).isZero();
     }
@@ -151,27 +157,29 @@ class NettyStrandBuilderTest extends NettyStrandBuilderWork2 {
     void outOfRangeIdlePingIntervalAndAckTimeoutAreRejectedAtBuild() {
         final SoftAssertions softly = new SoftAssertions();
 
-        softly.assertThatThrownBy(() ->
-                        complete().idlePingInterval(Duration.ofSeconds(-1)).build())
+        softly.assertThatThrownBy(() -> builders.complete()
+                        .idlePingInterval(Duration.ofSeconds(-1))
+                        .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("idlePingInterval");
-        softly.assertThatThrownBy(() -> complete()
+        softly.assertThatThrownBy(() -> builders.complete()
                         .idlePingInterval(Duration.ofSeconds(Long.MAX_VALUE))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("idlePingInterval");
-        softly.assertThatThrownBy(() -> complete().ackTimeout(Duration.ZERO).build())
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(ACK_TIMEOUT_KEY);
         softly.assertThatThrownBy(
-                        () -> complete().ackTimeout(Duration.ofSeconds(-1)).build())
+                        () -> builders.complete().ackTimeout(Duration.ZERO).build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(ACK_TIMEOUT_KEY);
-        softly.assertThatThrownBy(() -> complete()
+                .hasMessageContaining(NettyStrandBuilderSupport.ACK_TIMEOUT_KEY);
+        softly.assertThatThrownBy(() ->
+                        builders.complete().ackTimeout(Duration.ofSeconds(-1)).build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(NettyStrandBuilderSupport.ACK_TIMEOUT_KEY);
+        softly.assertThatThrownBy(() -> builders.complete()
                         .ackTimeout(Duration.ofSeconds(Long.MAX_VALUE))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(ACK_TIMEOUT_KEY);
+                .hasMessageContaining(NettyStrandBuilderSupport.ACK_TIMEOUT_KEY);
         softly.assertAll();
     }
 }

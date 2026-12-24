@@ -13,9 +13,13 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
+class NettyStrandBuilderMoreTest {
+    @AutoClose
+    final NettyStrandBuilderSupport builders = new NettyStrandBuilderSupport();
+
     @Test
     void tlsMinimumProgressSpaceIsPositiveAndPlainIsZero()
             throws InterruptedException, ExecutionException, TimeoutException {
@@ -34,12 +38,13 @@ class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
 
     @Test
     void maxFrameSizeIsCheckedByTheCore() {
-        assertThatThrownBy(() -> complete().maxFrameSize(10).build()).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> builders.complete().maxFrameSize(10).build())
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void aDirectExecutorIsNotSupported() {
-        assertThatThrownBy(() -> complete().executor(Runnable::run).build())
+        assertThatThrownBy(() -> builders.complete().executor(Runnable::run).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("바로 실행");
     }
@@ -48,18 +53,19 @@ class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
     void anExecutorThatRejectsEvenTheProbeTaskIsRejected() {
         final Executor rejecting = task -> FailingCallbacks.failWith(new RejectedExecutionException());
 
-        assertThatThrownBy(() -> complete().executor(rejecting).build()).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> builders.complete().executor(rejecting).build())
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void aServerNeedsExactlyOneOfAHandlerOrAFactory() {
-        assertThatThrownBy(() -> serverBase()
+        assertThatThrownBy(() -> builders.serverBase()
                         .handler(r -> {})
                         .handlerFactory(c -> PreparedHandler.of(r -> {}))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class);
-        serverBase().handlerFactory(c -> PreparedHandler.of(r -> {})).build();
-        serverBase().handler(r -> {}).build();
+        builders.serverBase().handlerFactory(c -> PreparedHandler.of(r -> {})).build();
+        builders.serverBase().handler(r -> {}).build();
     }
 
     @Test
@@ -69,12 +75,14 @@ class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
         final long[] min = space.minimums();
 
-        softly.assertThatThrownBy(() ->
-                        complete().resourceLimits(limitsWith(min, 0, -1, 0)).build())
+        softly.assertThatThrownBy(() -> builders.complete()
+                        .resourceLimits(NettyStrandBuilderSupport.limitsWith(min, 0, -1, 0))
+                        .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("RESULT_EVENT_BYTES");
-        softly.assertThatThrownBy(() ->
-                        complete().resourceLimits(limitsWith(min, 1, 0, -1)).build())
+        softly.assertThatThrownBy(() -> builders.complete()
+                        .resourceLimits(NettyStrandBuilderSupport.limitsWith(min, 1, 0, -1))
+                        .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("CONTROL_OUTPUT_BYTES");
         softly.assertAll();
@@ -83,12 +91,12 @@ class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
     @Test
     void tlsRaisesTheMinimumToTheEngineBufferSizesSoPlainLimitsAreRefused()
             throws InterruptedException, ExecutionException, TimeoutException {
-        assertThatThrownBy(() -> complete()
+        assertThatThrownBy(() -> builders.complete()
                         .security(NettySecurity.tls(TlsTestSupport.client()))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("TLS_");
-        complete()
+        builders.complete()
                 .security(NettySecurity.tls(TlsTestSupport.client()))
                 .resourceLimits(AppFixture.limits(8, 8, 4, NettySecurity.tls(TlsTestSupport.client())))
                 .build();
@@ -116,11 +124,11 @@ class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
                 new NettySecurity[] {NettySecurity.externallySecured(), NettySecurity.tls(TlsTestSupport.client())}) {
             final MinimumProgressSpace space =
                     NettyMinimumProgress.of(security, EndpointConfig.DEFAULT_FRAME_SIZE, 8, 8);
-            complete()
+            builders.complete()
                     .security(security)
-                    .resourceLimits(limitsFrom(space, null, false))
+                    .resourceLimits(NettyStrandBuilderSupport.limitsFrom(space, null, false))
                     .build();
-            for (final Resource kind : Arrays.stream(PROGRESS)
+            for (final Resource kind : Arrays.stream(NettyStrandBuilderSupport.PROGRESS)
                     .filter(resource -> space.get(resource) != 0)
                     .toArray(Resource[]::new)) {
                 final long required = space.get(kind);
@@ -129,9 +137,9 @@ class NettyStrandBuilderMoreTest extends NettyStrandBuilderWork2 {
                 for (int ownerIndex = 0; ownerIndex < owners.length; ownerIndex++) {
                     final boolean owner = owners[ownerIndex];
                     final String scope = scopes[ownerIndex];
-                    assertThatThrownBy(() -> complete()
+                    assertThatThrownBy(() -> builders.complete()
                                     .security(security)
-                                    .resourceLimits(limitsFrom(space, kind, owner))
+                                    .resourceLimits(NettyStrandBuilderSupport.limitsFrom(space, kind, owner))
                                     .build())
                             .isInstanceOf(IllegalArgumentException.class)
                             .hasMessageContaining(kind.name())

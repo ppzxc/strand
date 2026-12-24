@@ -6,20 +6,26 @@ import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 
-class NettyStrandBuilderWork2 extends NettyStrandBuilderWork {
-    @BeforeEach
-    void setUp() {
-        executor = Executors.newCachedThreadPool();
-        fixture = AppFixture.plain();
-    }
+final class NettyStrandBuilderSupport implements AutoCloseable {
+    static final String ACK_TIMEOUT_KEY = "ackTimeout";
+    static final Resource[] PROGRESS = {
+        Resource.FRAME_ASSEMBLY_BYTES,
+        Resource.CONTROL_OUTPUT_BYTES,
+        Resource.RESULT_EVENT_BYTES,
+        Resource.TLS_PLAINTEXT_BYTES,
+        Resource.TLS_CIPHERTEXT_BYTES,
+        Resource.TLS_CONTROL_BYTES
+    };
 
-    @AfterEach
-    void tearDown() {
+    final ExecutorService executor = Executors.newCachedThreadPool();
+    final AppFixture fixture = AppFixture.plain();
+
+    @Override
+    public void close() {
         executor.shutdownNow();
         fixture.close();
     }
