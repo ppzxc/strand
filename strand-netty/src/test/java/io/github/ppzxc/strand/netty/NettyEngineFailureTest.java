@@ -18,20 +18,20 @@ class NettyEngineFailureTest {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         try (NettyEngineRig engine = NettyEngineRig.client()) {
             final UnsupportedOperationException boom = new UnsupportedOperationException("쓰기를 지원하지 않는 채널");
-            engine.failWritesUnexpectedly(boom);
+            engine.testChannel().failWritesUnexpectedly(boom);
 
-            final RequestHandle pending = engine.request(Request.of(NettyEngineRig.TYPE, new byte[20]));
+            final RequestHandle pending = engine.local().request(Request.of(NettyEngineRig.TYPE, new byte[20]));
 
-            final CloseNotice notice = engine.closeNotice();
-            final int pendingStatus = engine.result(pending.result()).status();
+            final CloseNotice notice = engine.local().closeNotice();
+            final int pendingStatus = engine.local().result(pending.result()).status();
             assertSoftly(softly -> {
                 softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
                 softly.assertThat(notice.cause()).containsSame(boom);
                 softly.assertThat(pendingStatus).isEqualTo(Status.UNAVAILABLE);
-                softly.assertThat(engine.ownerUsage(Resource.PREPARING_CONNECTIONS))
+                softly.assertThat(engine.local().ownerUsage(Resource.PREPARING_CONNECTIONS))
                         .isZero();
             });
-            NettyRig.awaitTrue(() -> engine.ownerUsage(Resource.TOTAL_CONNECTIONS) == 0);
+            NettyRigSupport.awaitTrue(() -> engine.local().ownerUsage(Resource.TOTAL_CONNECTIONS) == 0);
         }
     }
 }

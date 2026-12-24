@@ -8,22 +8,24 @@ import java.net.URI;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-class WebSocketWireMoreTest extends WebSocketWireWork2 {
+class WebSocketWireMoreTest {
     @Test
     void aClientRejectsANon101ResponseAndGarbage() throws IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final MessageWire refused = WebSocketWire.client(URI.create("ws://h:1/s"), MAX);
+        final MessageWire refused = WebSocketWire.client(URI.create("ws://h:1/s"), WebSocketWireSupport.MAX);
         refused.start();
         softly.assertThat(refused.pollWire()).isNotEmpty();
-        final MessageWire garbage = WebSocketWire.client(URI.create("ws://h:1/s"), MAX);
+        final MessageWire garbage = WebSocketWire.client(URI.create("ws://h:1/s"), WebSocketWireSupport.MAX);
         garbage.start();
 
-        softly.assertThatThrownBy(() -> refused.feed(ascii("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")))
+        softly.assertThatThrownBy(() ->
+                        refused.feed(WebSocketWireSupport.ascii("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")))
                 .isInstanceOfSatisfying(
                         WireUpgradeException.class,
                         e -> softly.assertThat(e.httpStatus()).isEqualTo(404));
-        softly.assertThatThrownBy(() -> garbage.feed(ascii("XYZ\r\n\r\n"))).isInstanceOf(WireUpgradeException.class);
+        softly.assertThatThrownBy(() -> garbage.feed(WebSocketWireSupport.ascii("XYZ\r\n\r\n")))
+                .isInstanceOf(WireUpgradeException.class);
         softly.assertAll();
     }
 
@@ -31,7 +33,7 @@ class WebSocketWireMoreTest extends WebSocketWireWork2 {
     void aClientWithoutAnUpgradeRequestIsNotEstablishedAndSendsNothing() {
         final SoftAssertions softly = new SoftAssertions();
 
-        final MessageWire server = WebSocketWire.server("/s", MAX);
+        final MessageWire server = WebSocketWire.server("/s", WebSocketWireSupport.MAX);
 
         softly.assertThat(server.established()).isFalse();
         softly.assertThat(server.wirePending()).isFalse();

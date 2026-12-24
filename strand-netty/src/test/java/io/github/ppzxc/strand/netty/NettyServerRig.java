@@ -41,8 +41,8 @@ final class NettyServerRig implements AutoCloseable {
 
     final AppFixture fixture = AppFixture.plain();
     final AtomicLong clock = new AtomicLong(TimeUnit.SECONDS.toNanos(1_000));
-    final NettyRig.LimitedChannel channel;
-    final EventLoop loop = fixture.nextEventLoop();
+    final LimitedChannel channel;
+    final EventLoop loop = fixture.loops().nextEventLoop();
     final PeerLink peer;
     final NettyStrandConnection connection;
     final OwnerBudgets owner;
@@ -67,14 +67,14 @@ final class NettyServerRig implements AutoCloseable {
         owner = new OwnerBudgets(fixture.resourceLimits);
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
-        if (ConnectionEngine.admit(budgets, space) != null) {
+        if (ConnectionAdmission.admit(budgets, space) != null) {
             throw new AssertionError("예약하지 못했다");
         }
         listener = ServerSocketChannel.open();
         listener.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
         final int port = ((InetSocketAddress) listener.getLocalAddress()).getPort();
         socket = new Socket(InetAddress.getLoopbackAddress(), port);
-        channel = new NettyRig.LimitedChannel(listener.accept());
+        channel = new LimitedChannel(listener.accept());
         channel.config().setTcpNoDelay(true);
         final Executor appExecutor = fixture.applicationExecutor();
         final Executor executor = wrapExecutor == null ? appExecutor : wrapExecutor.apply(appExecutor);
@@ -105,7 +105,7 @@ final class NettyServerRig implements AutoCloseable {
         connection.startServer();
         peer = new PeerLink(Endpoint.client(EndpointConfig.defaults().maxConcurrentStreams(8)), socket);
         peer.run(endpoint -> {});
-        NettyRig.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
+        NettyRigSupport.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
     }
 
     long peerRequest(final byte[] body) {

@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
@@ -75,23 +75,23 @@ class NettyWebSocketLifecycleTest {
 
         final AppFixture fixture = closeables.track(fixture());
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(NettyWebSocketWork3::authenticateOkMechanism)
+                .authenticate(NettyWebSocketSupport::authenticateOkMechanism)
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket()));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback(), Transport.webSocket()));
         closeables.track(listener::close);
 
         final NettyStrandConnection accepted = AppFixture.get(fixture.clientBuilder()
                 .credentials(Credentials.of("OK", new byte[] {1}))
                 .build()
-                .connect(AppFixture.loopback(listener), Transport.webSocket()));
+                .connect(AppSupport.loopback(listener), Transport.webSocket()));
         closeables.track(accepted::abort);
         softly.assertThat(requestWhenReady(fixture, accepted, new byte[] {1}).status())
                 .isEqualTo(Status.OK);
         softly.assertThatThrownBy(() -> AppFixture.get(fixture.clientBuilder()
                         .credentials(Credentials.of("BAD", new byte[] {1}))
                         .build()
-                        .connect(AppFixture.loopback(listener), Transport.webSocket())))
+                        .connect(AppSupport.loopback(listener), Transport.webSocket())))
                 .isInstanceOf(ExecutionException.class)
                 .cause()
                 .isInstanceOf(PreparationFailedException.class)
@@ -114,11 +114,11 @@ class NettyWebSocketLifecycleTest {
                 .handler(request -> {})
                 .onConnectionFailure(failure::set)
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback(), Transport.webSocket("/s")));
         closeables.track(listener::close);
 
         try (Socket socket = new Socket(
-                InetAddress.getLoopbackAddress(), AppFixture.loopback(listener).getPort())) {
+                InetAddress.getLoopbackAddress(), AppSupport.loopback(listener).getPort())) {
             socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
             socket.getOutputStream().write("GET /s HTTP/1.1\r\nHost: x\r\n".getBytes(StandardCharsets.US_ASCII));
             socket.getOutputStream().flush();
@@ -127,7 +127,7 @@ class NettyWebSocketLifecycleTest {
                     .as("서버가 기한이 지나 연결을 끊는다")
                     .isEqualTo(-1);
         }
-        NettyWebSocketTest.awaitNotNull(failure);
+        NettyWebSocketSupport.awaitNotNull(failure);
         softly.assertThat(Objects.requireNonNull(failure.get()).stage()).isEqualTo(PreparationStage.UPGRADE);
         softly.assertThat(failure.get().cause()).isInstanceOf(PreparationDeadlineExceededException.class);
         softly.assertAll();
@@ -197,13 +197,13 @@ class NettyWebSocketLifecycleTest {
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        final Listener tcp = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.tcp()));
-        final Listener webSocket = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
+        final Listener tcp = AppFixture.get(server.listen(AppSupport.anyLoopback(), Transport.tcp()));
+        final Listener webSocket = AppFixture.get(server.listen(AppSupport.anyLoopback(), Transport.webSocket("/s")));
         final NettyStrandClient client = fixture.clientBuilder().build();
 
-        final NettyStrandConnection overTcp = AppFixture.get(client.connect(AppFixture.loopback(tcp), Transport.tcp()));
+        final NettyStrandConnection overTcp = AppFixture.get(client.connect(AppSupport.loopback(tcp), Transport.tcp()));
         final NettyStrandConnection overWs =
-                AppFixture.get(client.connect(AppFixture.loopback(webSocket), Transport.webSocket("/s")));
+                AppFixture.get(client.connect(AppSupport.loopback(webSocket), Transport.webSocket("/s")));
 
         softly.assertThat(requestWhenReady(fixture, overTcp, new byte[] {1}).payload())
                 .containsExactly(1);
@@ -219,8 +219,9 @@ class NettyWebSocketLifecycleTest {
         AppFixture.get(webSocket.closed());
         softly.assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
                 .isZero();
-        final CompletableFuture<?> bothEnded =
-                CompletableFuture.allOf(fixture.resultFuture(overTcp.closed()), fixture.resultFuture(overWs.closed()));
+        final CompletableFuture<?> bothEnded = CompletableFuture.allOf(
+                AppFixtureResults.resultFuture(fixture, overTcp.closed()),
+                AppFixtureResults.resultFuture(fixture, overWs.closed()));
         bothEnded.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         AppFixture.get(client.shutdown());
         softly.assertAll();
@@ -236,18 +237,18 @@ class NettyWebSocketLifecycleTest {
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
                 .handler(request -> {})
                 .build();
-        final Listener tcp = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.tcp()));
+        final Listener tcp = AppFixture.get(server.listen(AppSupport.anyLoopback(), Transport.tcp()));
         closeables.track(tcp::close);
-        final Listener webSocket = AppFixture.get(server.listen(AppFixture.anyLoopback(), Transport.webSocket("/s")));
+        final Listener webSocket = AppFixture.get(server.listen(AppSupport.anyLoopback(), Transport.webSocket("/s")));
         closeables.track(webSocket::close);
         final NettyStrandClient client = fixture.clientBuilder()
                 .preparationDeadline(Duration.ofSeconds(3))
                 .build();
 
-        softly.assertThatThrownBy(() -> AppFixture.get(client.connect(AppFixture.loopback(webSocket), Transport.tcp())))
+        softly.assertThatThrownBy(() -> AppFixture.get(client.connect(AppSupport.loopback(webSocket), Transport.tcp())))
                 .isInstanceOf(ExecutionException.class);
         softly.assertThatThrownBy(
-                        () -> AppFixture.get(client.connect(AppFixture.loopback(tcp), Transport.webSocket("/s"))))
+                        () -> AppFixture.get(client.connect(AppSupport.loopback(tcp), Transport.webSocket("/s"))))
                 .isInstanceOf(ExecutionException.class);
         softly.assertAll();
     }

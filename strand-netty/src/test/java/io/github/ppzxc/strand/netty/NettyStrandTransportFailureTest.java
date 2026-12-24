@@ -59,7 +59,7 @@ class NettyStrandTransportFailureTest {
 
             final Future<NettyStrandConnection> connecting =
                     client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()));
-            final CompletableFuture<NettyStrandConnection> result = AppFixture.completionOf(connecting);
+            final CompletableFuture<NettyStrandConnection> result = AppSupport.completionOf(connecting);
 
             softly.assertThatThrownBy(() -> result.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isInstanceOfSatisfying(
@@ -91,10 +91,10 @@ class NettyStrandTransportFailureTest {
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
         final ProgressSpace space = ProgressSpace.derive(8, 8, fixture.maxFrameSize, null);
 
-        softly.assertThat(ConnectionEngine.admit(budgets, space)).isNull();
+        softly.assertThat(ConnectionAdmission.admit(budgets, space)).isNull();
         softly.assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isEqualTo(1);
         softly.assertThat(owner.usage(Resource.PREPARING_CONNECTIONS).current()).isEqualTo(1);
-        ConnectionEngine.cancelAdmission(budgets, space);
+        ConnectionAdmission.cancelAdmission(budgets, space);
 
         softly.assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isZero();
         softly.assertThat(owner.usage(Resource.PREPARING_CONNECTIONS).current()).isZero();

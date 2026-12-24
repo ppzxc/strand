@@ -11,7 +11,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
 final class NettyRigSetup {
-    private final NettyRig.LimitedChannel channel;
+    private final LimitedChannel channel;
     private final ConnectionParams params;
     private final CompletableFuture<NettyStrandConnection> ready;
     private final OwnerBudgets owner;
@@ -21,7 +21,7 @@ final class NettyRigSetup {
     private final NettyStrandConnection activeConnection;
 
     NettyRigSetup(
-            final NettyRig.LimitedChannel channel,
+            final LimitedChannel channel,
             final ConnectionParams params,
             final CompletableFuture<NettyStrandConnection> ready,
             final OwnerBudgets owner,
@@ -39,7 +39,7 @@ final class NettyRigSetup {
         this.activeConnection = connection;
     }
 
-    NettyRig.LimitedChannel transportChannel() {
+    LimitedChannel transportChannel() {
         return channel;
     }
 

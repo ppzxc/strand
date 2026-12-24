@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Request;
@@ -41,11 +41,11 @@ class NettyStrandEventLoopOwnershipTest {
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        final Future<Listener> listening = server.listen(AppFixture.anyLoopback());
+        final Future<Listener> listening = server.listen(AppSupport.anyLoopback());
         final CompletableFuture<String> listenThread = completionThread(listening);
         final Listener listener = AppFixture.get(listening);
         final Future<NettyStrandConnection> connecting =
-                fixture.clientBuilder().build().connect(AppFixture.loopback(listener));
+                fixture.clientBuilder().build().connect(AppSupport.loopback(listener));
         final CompletableFuture<String> connectThread = completionThread(connecting);
         final NettyStrandConnection connection = AppFixture.get(connecting);
 
@@ -70,10 +70,10 @@ class NettyStrandEventLoopOwnershipTest {
                     return PreparedHandler.of(request -> request.respond(Status.OK, request.payload()));
                 })
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        fixture.requestWhenServed(connection, Request.of(TYPE, new byte[0]));
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
+        AppFixtureResults.requestWhenServed(fixture, connection, Request.of(TYPE, new byte[0]));
 
         connection.close();
         final CloseNotice notice = fixture.result(connection.closed());
@@ -81,9 +81,9 @@ class NettyStrandEventLoopOwnershipTest {
         listener.close();
 
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
-        softly.assertThat(fixture.groupIsShuttingDown()).isFalse();
-        softly.assertThat(fixture.poolIsShutdown()).isFalse();
-        softly.assertThat(fixture.eventLoopProbe()).isEqualTo("alive");
+        softly.assertThat(fixture.loops().groupIsShuttingDown()).isFalse();
+        softly.assertThat(fixture.loops().poolIsShutdown()).isFalse();
+        softly.assertThat(fixture.loops().eventLoopProbe()).isEqualTo("alive");
         softly.assertAll();
     }
 
@@ -97,15 +97,15 @@ class NettyStrandEventLoopOwnershipTest {
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .handler(request -> request.respond(Status.OK, request.payload()))
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
 
         connection.abort();
 
         softly.assertThat(fixture.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
-        softly.assertThat(fixture.groupIsShuttingDown()).isFalse();
-        softly.assertThat(fixture.poolIsShutdown()).isFalse();
+        softly.assertThat(fixture.loops().groupIsShuttingDown()).isFalse();
+        softly.assertThat(fixture.loops().poolIsShutdown()).isFalse();
         listener.close();
         softly.assertAll();
     }

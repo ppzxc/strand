@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -12,20 +13,24 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyWebSocketMoreTest extends NettyWebSocketWork3 {
+class NettyWebSocketMoreTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     @Test
     void clientRequestsTheStrandSubprotocolPathAndHost()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture = closeables.track(fixture());
+        final AppFixture fixture = closeables.track(NettyWebSocketSupport.fixture());
         final AtomicReference<String> seen = new AtomicReference<>();
         try (ServerSocket fake = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             final Thread server = new Thread(
                     () -> {
-                        captureUpgradeRequest(fake, seen);
+                        NettyWebSocketHandshakeSupport.captureUpgradeRequest(fake, seen);
                     },
                     "fake-ws-server");
             server.setDaemon(true);
@@ -35,8 +40,8 @@ class NettyWebSocketMoreTest extends NettyWebSocketWork3 {
                     new InetSocketAddress(InetAddress.getLoopbackAddress(), fake.getLocalPort());
 
             final CompletableFuture<NettyStrandConnection> attempt =
-                    AppFixture.completionOf(client.connect(address, Transport.webSocket("/strand/v1")));
-            awaitNotNull(seen);
+                    AppSupport.completionOf(client.connect(address, Transport.webSocket("/strand/v1")));
+            NettyWebSocketSupport.awaitNotNull(seen);
             softly.assertThatThrownBy(() -> attempt.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isInstanceOf(ExecutionException.class)
                     .hasCauseInstanceOf(PreparationFailedException.class);

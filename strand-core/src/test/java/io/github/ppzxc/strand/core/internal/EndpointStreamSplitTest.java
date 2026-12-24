@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import io.github.ppzxc.strand.core.internal.EndpointStreamSplitFixture.SplitCase;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -13,11 +14,10 @@ import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("PMD.LawOfDemeter")
-class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
-    @Override
-    boolean isEndpointStreamSplitPart0() {
-        return true;
-    }
+class EndpointStreamSplitTest {
+
+    static final String GOLDEN_RESOURCE = "stream-split-golden.txt";
+    static final int EXHAUSTIVE_LIMIT = 2000;
 
     private static List<Integer> oneByteEach(final int length) {
         final List<Integer> sizes = new ArrayList<>();
@@ -62,25 +62,25 @@ class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
     }
 
     private static void assertSplitInvariant(final SplitCase testCase) {
-        final String whole = receivedWhole(testCase);
+        final String whole = EndpointStreamSplitFixture.receivedWhole(testCase);
         final int length = testCase.stream.length;
         for (final int point : splitPoints(length)) {
-            assertThat(receivedAs(testCase, Arrays.asList(point, length - point), false))
+            assertThat(EndpointStreamSplitFixture.receivedAs(testCase, Arrays.asList(point, length - point), false))
                     .as("둘로 나눈 지점 %d", point)
                     .isEqualTo(whole);
         }
         if (length <= EXHAUSTIVE_LIMIT) {
-            assertThat(receivedAs(testCase, oneByteEach(length), false))
+            assertThat(EndpointStreamSplitFixture.receivedAs(testCase, oneByteEach(length), false))
                     .as("1바이트씩")
                     .isEqualTo(whole);
         }
         final int maxPiece = length <= EXHAUSTIVE_LIMIT ? 700 : 5000;
         for (long seed = 1; seed <= 20; seed++) {
             final List<Integer> sizes = randomSizes(length, seed, maxPiece);
-            assertThat(receivedAs(testCase, sizes, false))
+            assertThat(EndpointStreamSplitFixture.receivedAs(testCase, sizes, false))
                     .as("무작위 조각 시드 %d", seed)
                     .isEqualTo(whole);
-            assertThat(receivedAs(testCase, sizes, true))
+            assertThat(EndpointStreamSplitFixture.receivedAs(testCase, sizes, true))
                     .as("조각마다 호출자 배열을 덮어써도, 시드 %d", seed)
                     .isEqualTo(whole);
         }
@@ -88,7 +88,8 @@ class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
 
     @Test
     void everyCaseGivesSameResultWhereverItIsSplit() {
-        for (final Map.Entry<String, SplitCase> entry : cases().entrySet()) {
+        for (final Map.Entry<String, SplitCase> entry :
+                EndpointStreamSplitFixture.cases().entrySet()) {
             assertThatCode(() -> assertSplitInvariant(entry.getValue()))
                     .as(entry.getKey())
                     .doesNotThrowAnyException();
@@ -98,8 +99,8 @@ class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
     @Test
     void casesReachTheirBranches() {
         final SoftAssertions softly = new SoftAssertions();
-        final Map<String, SplitCase> cases = cases();
-        softly.assertThat(receivedWhole(Objects.requireNonNull(cases.get("valid-server"))))
+        final Map<String, SplitCase> cases = EndpointStreamSplitFixture.cases();
+        softly.assertThat(EndpointStreamSplitFixture.receivedWhole(Objects.requireNonNull(cases.get("valid-server"))))
                 .contains("event REQUEST_RECEIVED 1 ")
                 .contains("event REQUEST_RECEIVED 5 ");
         for (final String closing : new String[] {
@@ -111,13 +112,14 @@ class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
             "first-frame-not-hello",
             "first-frame-tiny-length"
         }) {
-            softly.assertThat(receivedWhole(Objects.requireNonNull(cases.get(closing))))
+            softly.assertThat(EndpointStreamSplitFixture.receivedWhole(Objects.requireNonNull(cases.get(closing))))
                     .as(closing)
                     .contains("event CLOSED");
         }
-        softly.assertThat(receivedWhole(Objects.requireNonNull(cases.get("client-role"))))
+        softly.assertThat(EndpointStreamSplitFixture.receivedWhole(Objects.requireNonNull(cases.get("client-role"))))
                 .contains("event REQUEST_RECEIVED 2 ");
-        softly.assertThat(receivedWhole(Objects.requireNonNull(cases.get("big-frame-then-small"))))
+        softly.assertThat(EndpointStreamSplitFixture.receivedWhole(
+                        Objects.requireNonNull(cases.get("big-frame-then-small"))))
                 .contains("event REQUEST_RECEIVED 1 ")
                 .contains("event REQUEST_RECEIVED 3 ")
                 .contains("event REQUEST_RECEIVED 5 ");
@@ -127,8 +129,10 @@ class EndpointStreamSplitTest extends EndpointStreamSplitPart0 {
     @Test
     void wholeStreamResultMatchesGoldenMaster() {
         final List<String> actual = new ArrayList<>();
-        for (final Map.Entry<String, SplitCase> entry : cases().entrySet()) {
-            actual.add(entry.getKey() + " " + Golden.sha256(receivedWhole(entry.getValue())));
+        for (final Map.Entry<String, SplitCase> entry :
+                EndpointStreamSplitFixture.cases().entrySet()) {
+            actual.add(
+                    entry.getKey() + " " + Golden.sha256(EndpointStreamSplitFixture.receivedWhole(entry.getValue())));
         }
         assertThat(actual).isEqualTo(Golden.lines(GOLDEN_RESOURCE, actual));
     }

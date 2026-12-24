@@ -166,7 +166,7 @@ public final class NettyStrandClient {
                 final ConnectAttemptState state) {
             final long now = common.nanoTime();
             final ConnectionBudgets budgets = common.newConnectionBudgets();
-            final Resource denied = ConnectionEngine.admit(budgets, common.space);
+            final Resource denied = ConnectionAdmission.admit(budgets, common.space);
             if (denied == null) {
                 reserve(target, transport, loop, promise, released, state, now, budgets);
             } else {
@@ -189,7 +189,7 @@ public final class NettyStrandClient {
             if (preparationBytes.tryReserve(retainedInputBytes(target))) {
                 startRegistered(target, transport, loop, promise, released, state, now, budgets, preparationBytes);
             } else {
-                ConnectionEngine.cancelAdmission(budgets, common.space);
+                ConnectionAdmission.cancelAdmission(budgets, common.space);
                 promise.tryFailure(new PreparationFailedException(new PreparationFailure(
                         target,
                         PreparationStage.CONNECTION,
@@ -243,13 +243,13 @@ public final class NettyStrandClient {
                 } catch (RuntimeException | Error e) {
                     lifecycle.unregister(connection);
                     preparationBytes.releaseAll();
-                    ConnectionEngine.cancelAdmission(budgets, common.space);
+                    ConnectionAdmission.cancelAdmission(budgets, common.space);
                     promise.tryFailure(e);
                     released.trySuccess(null);
                 }
             } else {
                 preparationBytes.releaseAll();
-                ConnectionEngine.cancelAdmission(budgets, common.space);
+                ConnectionAdmission.cancelAdmission(budgets, common.space);
                 failShutdown(promise, released, target);
             }
         }

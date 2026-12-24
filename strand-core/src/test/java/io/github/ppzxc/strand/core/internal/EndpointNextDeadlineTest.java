@@ -1,38 +1,49 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.EndpointNextDeadlineFixture.FAR;
+import static io.github.ppzxc.strand.core.internal.EndpointNextDeadlineFixture.open;
+import static io.github.ppzxc.strand.core.internal.EndpointNextDeadlineFixture.quiet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.OptionalLong;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-class EndpointNextDeadlineTest extends EndpointNextDeadlinePart1 {
-    @Override
-    boolean isEndpointNextDeadlinePart1() {
-        return true;
+class EndpointNextDeadlineTest {
+
+    static final byte[] PING_PAYLOAD = {1, 2, 3, 4, 5, 6, 7, 8};
+
+    @Test
+    void emptyWhenNothingIsDue() {
+        final Endpoint server = open(quiet());
+
+        assertThat(server.nextDeadline()).isEqualTo(OptionalLong.empty());
     }
 
     @Test
-    void reflectsTheIdlePingSchedule() {
-        final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = open(quiet().idleIntervalMs(3000));
+    void reflectsARequestDeadline() {
+        final Endpoint server = open(quiet());
         Drive.advance(server, 100);
+        server.request(257, new byte[0], 500);
 
-        softly.assertThat(server.nextDeadline()).isEqualTo(OptionalLong.of(3000));
-        Drive.advance(server, 2899);
-        softly.assertThat(Drive.drainMessages(server)).isEmpty();
-        Drive.advance(server, 1);
-        softly.assertThat(Drive.drainMessages(server)).isNotEmpty();
-        softly.assertAll();
+        assertThat(server.nextDeadline()).isEqualTo(OptionalLong.of(601));
     }
 
     @Test
-    void anIdlePingWaitsForItsAckBeforeTheNextIdlePing() {
-        final Endpoint server = open(quiet().idleIntervalMs(3000));
-        Drive.advance(server, 3000);
+    void advancingToTheRequestDeadlineEndsTheRequest() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = open(quiet());
+        Drive.advance(server, 100);
+        server.request(257, new byte[0], 500);
         Drive.drainMessages(server);
 
-        assertThat(server.nextDeadline().getAsLong()).isGreaterThan(3000 + 3000);
+        Drive.advance(server, 499);
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        Drive.advance(server, 2);
+
+        softly.assertThat(Drive.drainEvents(server)).hasSize(1);
+        softly.assertThat(server.nextDeadline()).isEqualTo(OptionalLong.empty());
+        softly.assertAll();
     }
 
     @Test

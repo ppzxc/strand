@@ -16,14 +16,14 @@ class NettyEngineSetupBranchMoreTest {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         try (NettyRig rig = NettyRig.client()) {
             final NettyRigSetup setup = rig.setup();
-            final NettyRig.LimitedChannel channel = setup.transportChannel();
+            final LimitedChannel channel = setup.transportChannel();
             final NettyStrandConnection connection = Objects.requireNonNull(rig.connection);
-            rig.onLoop(() -> {
+            rig.loop().onLoop(() -> {
                 channel.pipeline().fireChannelRead("바이트가 아닌 메시지");
                 channel.pipeline().fireChannelActive();
             });
 
-            rig.settle();
+            rig.peer().settle();
             assertThat(connection.closed().isDone()).isFalse();
         }
     }
@@ -33,16 +33,16 @@ class NettyEngineSetupBranchMoreTest {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         try (NettyRig rig = NettyRig.client()) {
             final NettyRigSetup setup = rig.setup();
-            final NettyRig.LimitedChannel channel = setup.transportChannel();
+            final LimitedChannel channel = setup.transportChannel();
             final NettyStrandConnection connection = Objects.requireNonNull(rig.connection);
             connection.abort();
-            NettyRig.awaitTrue(() -> connection.closed().isDone());
+            NettyRigSupport.awaitTrue(() -> connection.closed().isDone());
 
-            rig.onLoop(() -> {
+            rig.loop().onLoop(() -> {
                 channel.pipeline().fireChannelActive();
                 channel.pipeline().fireChannelRead(Unpooled.wrappedBuffer(new byte[] {1, 2, 3}));
             });
-            rig.settleLoop();
+            rig.loop().settleLoop();
 
             assertThat(connection.closed().isDone()).isTrue();
         }
@@ -53,12 +53,12 @@ class NettyEngineSetupBranchMoreTest {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         try (NettyRig rig = NettyRig.idle()) {
             final NettyRigSetup setup = rig.setup();
-            final NettyRig.LimitedChannel channel = setup.transportChannel();
+            final LimitedChannel channel = setup.transportChannel();
             final CompletableFuture<NettyStrandConnection> ready = setup.readiness();
-            rig.registerChannel();
+            rig.loop().registerChannel();
 
-            rig.onLoop(() -> channel.pipeline().fireChannelRead(Unpooled.wrappedBuffer(new byte[] {1})));
-            rig.settleLoop();
+            rig.loop().onLoop(() -> channel.pipeline().fireChannelRead(Unpooled.wrappedBuffer(new byte[] {1})));
+            rig.loop().settleLoop();
 
             assertThat(ready.isDone()).isFalse();
         }

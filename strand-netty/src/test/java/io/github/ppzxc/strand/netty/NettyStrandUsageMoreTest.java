@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Certainty;
@@ -11,6 +11,7 @@ import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -20,17 +21,21 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-class NettyStrandUsageMoreTest extends NettyStrandUsageWork2 {
+class NettyStrandUsageMoreTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     @ParameterizedTest
-    @MethodSource("transports")
+    @MethodSource("io.github.ppzxc.strand.netty.NettyStrandUsageSupport#transports")
     void userCodeNeverRunsOnTheTransportThreadAndRunsOneAtATimePerConnection(final String transport)
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        final AppFixture fixture = closeables.track(fixture(transport));
+        final AppFixture fixture = closeables.track(NettyStrandUsageSupport.fixture(transport));
         final List<String> threads = new CopyOnWriteArrayList<>();
         final List<Integer> overlap = new CopyOnWriteArrayList<>();
         final AtomicInteger running = new AtomicInteger();
@@ -50,10 +55,11 @@ class NettyStrandUsageMoreTest extends NettyStrandUsageWork2 {
                     });
                 })
                 .build();
-        final Listener listener = listen(server);
-        final NettyStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = AppSupport.listen(closeables, server);
+        final NettyStrandConnection connection =
+                AppSupport.connect(closeables, fixture.clientBuilder().build(), listener);
 
-        fixture.requestWhenServed(connection, Request.of(TYPE, new byte[0]));
+        AppFixtureResults.requestWhenServed(fixture, connection, Request.of(TYPE, new byte[0]));
         final RequestHandle[] handles = new RequestHandle[4];
         for (int i = 0; i < handles.length; i++) {
             handles[i] = connection.request(Request.of(TYPE, new byte[0]));
@@ -70,22 +76,22 @@ class NettyStrandUsageMoreTest extends NettyStrandUsageWork2 {
     }
 
     @ParameterizedTest
-    @MethodSource("transports")
+    @MethodSource("io.github.ppzxc.strand.netty.NettyStrandUsageSupport#transports")
     void closeThenAbortAndTheRetainedClosedResultReleaseEverythingTheConnectionOwned(final String transport)
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        final AppFixture fixture = closeables.track(fixture(transport));
+        final AppFixture fixture = closeables.track(NettyStrandUsageSupport.fixture(transport));
         final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(acceptAll("p"))
+                .authenticate(NettyStrandUsageSupport.acceptAll("p"))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> request.respond(Status.OK, new byte[0]));
                 })
                 .build();
-        final Listener listener = listen(server);
+        final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection connection = connect(client, listener);
+        final NettyStrandConnection connection = AppSupport.connect(closeables, client, listener);
         final NettyStrandConnection peer = accepted.get(15, TimeUnit.SECONDS);
         softly.assertThat(client.resourceUsage(Resource.TOTAL_CONNECTIONS).current())
                 .isEqualTo(1);
@@ -109,29 +115,30 @@ class NettyStrandUsageMoreTest extends NettyStrandUsageWork2 {
                         connection.resourceUsage(Resource.FRAME_ASSEMBLY_BYTES).current())
                 .isZero();
         connection.abort();
-        softly.assertThat(fixture.poolIsShutdown()).isFalse();
+        softly.assertThat(fixture.loops().poolIsShutdown()).isFalse();
         softly.assertThat(fixture.result(connection.closed())).isSameAs(notice);
         softly.assertAll();
     }
 
     @ParameterizedTest
-    @MethodSource("transports")
+    @MethodSource("io.github.ppzxc.strand.netty.NettyStrandUsageSupport#transports")
     void abortEndsTheConnectionImmediatelyAndThePeerSeesADisconnect(final String transport)
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        final AppFixture fixture = closeables.track(fixture(transport));
+        final AppFixture fixture = closeables.track(NettyStrandUsageSupport.fixture(transport));
         final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(acceptAll("p"))
+                .authenticate(NettyStrandUsageSupport.acceptAll("p"))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> {});
                 })
                 .build();
-        final Listener listener = listen(server);
-        final NettyStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = AppSupport.listen(closeables, server);
+        final NettyStrandConnection connection =
+                AppSupport.connect(closeables, fixture.clientBuilder().build(), listener);
         final NettyStrandConnection peer = accepted.get(15, TimeUnit.SECONDS);
-        final RequestHandle pendingRequest = connection.request(Request.of(TYPE, bytes("never answered")));
+        final RequestHandle pendingRequest = connection.request(Request.of(TYPE, AppSupport.bytes("never answered")));
 
         connection.abort();
 
@@ -142,30 +149,31 @@ class NettyStrandUsageMoreTest extends NettyStrandUsageWork2 {
         softly.assertThat(result.status()).isEqualTo(Status.UNAVAILABLE);
         softly.assertThat(result.certainty()).isIn(Certainty.UNKNOWN, Certainty.NOT_PROCESSED);
         final RequestResult afterEnd = fixture.result(
-                connection.request(Request.of(TYPE, bytes("late"))).result());
+                connection.request(Request.of(TYPE, AppSupport.bytes("late"))).result());
         softly.assertThat(afterEnd.status()).isEqualTo(Status.UNAVAILABLE);
         softly.assertThat(afterEnd.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
         softly.assertAll();
     }
 
     @ParameterizedTest
-    @MethodSource("transports")
+    @MethodSource("io.github.ppzxc.strand.netty.NettyStrandUsageSupport#transports")
     void requestDeadlineStartsAtTheCallAndZeroExpiresImmediately(final String transport)
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        final AppFixture fixture = closeables.track(fixture(transport));
+        final AppFixture fixture = closeables.track(NettyStrandUsageSupport.fixture(transport));
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(acceptAll("p"))
+                .authenticate(NettyStrandUsageSupport.acceptAll("p"))
                 .handler(request -> {})
                 .build();
-        final Listener listener = listen(server);
-        final NettyStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = AppSupport.listen(closeables, server);
+        final NettyStrandConnection connection =
+                AppSupport.connect(closeables, fixture.clientBuilder().build(), listener);
 
         final RequestResult immediate = fixture.result(connection
-                .request(Request.of(TYPE, bytes("x")), RequestOptions.deadlineAfter(Duration.ZERO))
+                .request(Request.of(TYPE, AppSupport.bytes("x")), RequestOptions.deadlineAfter(Duration.ZERO))
                 .result());
         final RequestResult timedOut = fixture.result(connection
-                .request(Request.of(TYPE, bytes("y")), RequestOptions.deadlineAfter(Duration.ofMillis(150)))
+                .request(Request.of(TYPE, AppSupport.bytes("y")), RequestOptions.deadlineAfter(Duration.ofMillis(150)))
                 .result());
 
         softly.assertThat(immediate.status()).isEqualTo(Status.DEADLINE_EXCEEDED);
@@ -180,44 +188,50 @@ class NettyStrandUsageMoreTest extends NettyStrandUsageWork2 {
     @Test
     void hugeRequestDeadlinesBehaveLikeNoDeadlineWithoutOverflow()
             throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture fixture = closeables.track(fixture("tcp"));
+        final AppFixture fixture = closeables.track(NettyStrandUsageSupport.fixture("tcp"));
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(acceptAll("p"))
-                .handler(request -> request.respond(Status.OK, bytes("ok")))
+                .authenticate(NettyStrandUsageSupport.acceptAll("p"))
+                .handler(request -> request.respond(Status.OK, AppSupport.bytes("ok")))
                 .build();
-        final Listener listener = listen(server);
-        final NettyStrandConnection connection = connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = AppSupport.listen(closeables, server);
+        final NettyStrandConnection connection =
+                AppSupport.connect(closeables, fixture.clientBuilder().build(), listener);
 
         final RequestResult seconds = fixture.result(connection
-                .request(Request.of(TYPE, bytes("a")), RequestOptions.deadlineAfter(Duration.ofSeconds(Long.MAX_VALUE)))
+                .request(
+                        Request.of(TYPE, AppSupport.bytes("a")),
+                        RequestOptions.deadlineAfter(Duration.ofSeconds(Long.MAX_VALUE)))
                 .result());
         final RequestResult nanos = fixture.result(connection
-                .request(Request.of(TYPE, bytes("b")), RequestOptions.deadlineAfter(Duration.ofNanos(Long.MAX_VALUE)))
+                .request(
+                        Request.of(TYPE, AppSupport.bytes("b")),
+                        RequestOptions.deadlineAfter(Duration.ofNanos(Long.MAX_VALUE)))
                 .result());
 
         assertThat(new int[] {seconds.status(), nanos.status()}).containsOnly(Status.OK);
     }
 
     @ParameterizedTest
-    @MethodSource("transports")
+    @MethodSource("io.github.ppzxc.strand.netty.NettyStrandUsageSupport#transports")
     void outgoingRequestLimitRejectsLocallyAndReturnsTheReservations(final String transport)
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
-        final AppFixture fixture = closeables.track(fixture(transport));
+        final AppFixture fixture = closeables.track(NettyStrandUsageSupport.fixture(transport));
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(acceptAll("p"))
+                .authenticate(NettyStrandUsageSupport.acceptAll("p"))
                 .handler(request -> {})
                 .build();
-        final Listener listener = listen(server);
+        final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection connection = connect(client, listener);
+        final NettyStrandConnection connection = AppSupport.connect(closeables, client, listener);
         final RequestHandle[] handles = new RequestHandle[8];
         for (int i = 0; i < handles.length; i++) {
-            handles[i] = connection.request(Request.of(TYPE, bytes("held")));
+            handles[i] = connection.request(Request.of(TYPE, AppSupport.bytes("held")));
         }
 
-        final RequestResult rejected = fixture.result(
-                connection.request(Request.of(TYPE, bytes("one too many"))).result());
+        final RequestResult rejected = fixture.result(connection
+                .request(Request.of(TYPE, AppSupport.bytes("one too many")))
+                .result());
 
         softly.assertThat(rejected.status()).isEqualTo(Status.RESOURCE_EXHAUSTED);
         softly.assertThat(rejected.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
@@ -242,23 +256,23 @@ class NettyStrandUsageMoreTest extends NettyStrandUsageWork2 {
     }
 
     @ParameterizedTest
-    @MethodSource("transports")
+    @MethodSource("io.github.ppzxc.strand.netty.NettyStrandUsageSupport#transports")
     void clientWithoutAHandlerAnswersUnimplemented(final String transport)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture fixture = closeables.track(fixture(transport));
+        final AppFixture fixture = closeables.track(NettyStrandUsageSupport.fixture(transport));
         final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
         final NettyStrandServer server = fixture.serverBuilder()
-                .authenticate(acceptAll("p"))
+                .authenticate(NettyStrandUsageSupport.acceptAll("p"))
                 .handlerFactory(connection -> {
                     accepted.complete(connection);
                     return PreparedHandler.of(request -> {});
                 })
                 .build();
-        final Listener listener = listen(server);
-        connect(fixture.clientBuilder().build(), listener);
+        final Listener listener = AppSupport.listen(closeables, server);
+        AppSupport.connect(closeables, fixture.clientBuilder().build(), listener);
 
         final RequestResult result = fixture.result(accepted.get(15, TimeUnit.SECONDS)
-                .request(Request.of(TYPE, bytes("x")))
+                .request(Request.of(TYPE, AppSupport.bytes("x")))
                 .result());
 
         assertThat(result.status()).isEqualTo(Status.UNIMPLEMENTED);

@@ -12,12 +12,12 @@ class EndpointBoundedReceiveTest {
     void borrowedPartialInputIsCopiedAndResumed() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Drive.server(EndpointConfig.defaults());
-        final byte[] first = EndpointTest.bytes("c0de5354");
+        final byte[] first = HexFrames.bytes("c0de5354");
         softly.assertThat(server.receiveBounded(first, 0, first.length, 1, EndpointDriver.ROOMY)
                         .consumed())
                 .isEqualTo(4);
         Arrays.fill(first, (byte) 0);
-        final byte[] rest = EndpointTest.bytes("52300000" + "0000001000010000000000000000000000000000");
+        final byte[] rest = HexFrames.bytes("52300000" + "0000001000010000000000000000000000000000");
         softly.assertThat(server.receiveBounded(rest, 0, rest.length, 1, EndpointDriver.ROOMY)
                         .consumed())
                 .isEqualTo(4);
@@ -33,7 +33,7 @@ class EndpointBoundedReceiveTest {
     void resumesAtTheUnconsumedUnit() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = Drive.server(EndpointConfig.defaults());
-        final byte[] input = EndpointTest.bytes("c0de535452300000" + "0000001000010000000000000000000000000000");
+        final byte[] input = HexFrames.bytes("c0de535452300000" + "0000001000010000000000000000000000000000");
 
         final int first = server.receiveBounded(input, 0, input.length, 1, EndpointDriver.ROOMY)
                 .consumed();
@@ -48,10 +48,10 @@ class EndpointBoundedReceiveTest {
 
     private static Endpoint openServer() {
         final Endpoint server = Drive.server(EndpointConfig.defaults());
-        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
+        Drive.receive(server, HexFrames.bytes("c0de535452300000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010100000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
         Drive.drainMessages(server);
         Drive.drainEvents(server);
         return server;
@@ -98,7 +98,7 @@ class EndpointBoundedReceiveTest {
     void stopsBeforeAUnitWhoseOutputSpaceIsNotReserved() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
-        final byte[] ping = EndpointTest.bytes("00000018 0002 00 00 0000000000000000 0000 0000 0102030405060708");
+        final byte[] ping = HexFrames.bytes("00000018 0002 00 00 0000000000000000 0000 0000 0102030405060708");
         final byte[] input = concat(ping, ping, ping);
 
         final ReceiveProgress first = server.receiveBounded(input, 0, input.length, 10, CollectionSpace.of(100, 5));

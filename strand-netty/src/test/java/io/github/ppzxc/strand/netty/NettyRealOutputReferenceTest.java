@@ -19,25 +19,26 @@ class NettyRealOutputReferenceTest {
     void aCancelledRequestKeepsItsBytesReservedWhileItsFrameIsPartiallyWrittenAndReturnsThemOnceTheFrameIsOut(
             final boolean tls) throws InterruptedException, ExecutionException, TimeoutException, IOException {
         try (NettyRealRig realRig = new NettyRealRig(tls)) {
-            realRig.pauseWrites();
-            final long stallsBefore = realRig.stalledWrites();
-            final RequestHandle big = realRig.request(Request.of(AppFixture.TYPE, BIG));
+            realRig.relay().pause();
+            final long stallsBefore = realRig.channel().stallCount();
+            final RequestHandle big = realRig.local().request(Request.of(AppFixture.TYPE, BIG));
             realRig.awaitStalls(stallsBefore + 1);
             final SoftAssertions softly = new SoftAssertions();
 
             big.cancel();
-            NettyRealRig.awaitTrue(() -> realRig.isDone(big));
+            NettyRigSupport.awaitTrue(() -> realRig.local().isDone(big));
 
-            final int status = realRig.resultOf(big).status();
+            final int status = realRig.local().resultOf(big).status();
             softly.assertThat(status).isEqualTo(Status.CANCELLED);
-            softly.assertThat(realRig.used(Resource.OUTGOING_REQUESTS)).isZero();
-            softly.assertThat(realRig.used(Resource.OUTGOING_BYTES)).isEqualTo(BIG.length);
+            softly.assertThat(realRig.local().used(Resource.OUTGOING_REQUESTS)).isZero();
+            softly.assertThat(realRig.local().used(Resource.OUTGOING_BYTES)).isEqualTo(BIG.length);
 
-            realRig.resumeWrites();
-            NettyRealRig.awaitTrue(() -> realRig.used(Resource.OUTGOING_BYTES) == 0);
+            realRig.relay().resume();
+            NettyRigSupport.awaitTrue(() -> realRig.local().used(Resource.OUTGOING_BYTES) == 0);
 
-            softly.assertThat(realRig.used(Resource.OUTGOING_REQUESTS)).isZero();
-            softly.assertThat(realRig.highWater(Resource.OUTGOING_BYTES)).isEqualTo(BIG.length);
+            softly.assertThat(realRig.local().used(Resource.OUTGOING_REQUESTS)).isZero();
+            softly.assertThat(realRig.local().highWater(Resource.OUTGOING_BYTES))
+                    .isEqualTo(BIG.length);
             softly.assertAll();
         }
     }

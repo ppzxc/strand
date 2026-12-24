@@ -1,0 +1,97 @@
+package io.github.ppzxc.strand.netty;
+
+import io.github.ppzxc.strand.core.internal.Endpoint;
+import io.github.ppzxc.strand.netty.internal.MessageWire;
+import io.github.ppzxc.strand.netty.internal.StrandChannel;
+import io.github.ppzxc.strand.netty.internal.TlsEngines;
+import io.github.ppzxc.strand.netty.internal.TlsPipe;
+import io.github.ppzxc.strand.netty.internal.WireFactory;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Objects;
+import javax.net.ssl.SSLEngine;
+import org.jspecify.annotations.Nullable;
+
+@SuppressWarnings("PMD.LoosePackageCoupling")
+final class TransportOpener {
+    private TransportOpener() {}
+
+    static Endpoint openEndpoint(final ConnectionParams params) {
+        final Endpoint opened;
+        if (params.role() == ConnectionParams.Role.CLIENT) {
+            opened = Endpoint.client(params.config);
+        } else {
+            opened = Endpoint.server(params.config);
+        }
+        return opened;
+    }
+
+    static @Nullable TlsPipe openTls(final ConnectionParams params, final @Nullable StrandChannel transport)
+            throws IOException {
+        final ConnectionParams.TlsSettings security = params.tlsSettings();
+        TlsPipe opened = null;
+        if (security != null) {
+            if (transport == null) {
+                throw new IOException("연결 채널이 없다");
+            }
+            final boolean alpn = !params.isWebSocketTransport();
+            opened = new TlsPipe(
+                    newEngine(params, security, alpn), security.sizes, params.allocator, transport::writeAttempt, alpn);
+        }
+        return opened;
+    }
+
+    static @Nullable MessageWire openWire(final ConnectionParams params) throws IOException {
+        if (!params.isWebSocketTransport()) {
+            return null;
+        }
+        final MessageWire wire = createWire(params);
+        if (params.role() == ConnectionParams.Role.CLIENT) {
+            wire.start();
+        }
+        return wire;
+    }
+
+    private static SSLEngine newEngine(
+            final ConnectionParams params, final ConnectionParams.TlsSettings security, final boolean alpn) {
+        final SSLEngine engine;
+        if (params.role() == ConnectionParams.Role.CLIENT) {
+            final String host = Objects.requireNonNull(security.clientHost);
+            engine = alpn
+                    ? TlsEngines.client(security.context, host, security.clientPort)
+                    : TlsEngines.clientWithoutAlpn(security.context, host, security.clientPort);
+        } else if (alpn) {
+            engine = TlsEngines.server(security.context);
+        } else {
+            engine = TlsEngines.serverWithoutAlpn(security.context);
+        }
+        return engine;
+    }
+
+    private static MessageWire createWire(final ConnectionParams params) throws IOException {
+        final int maxMessage = (int) params.maxFrameSize;
+        final String path = Objects.requireNonNull(params.webSocketPath());
+        final MessageWire wire;
+        if (params.role() == ConnectionParams.Role.SERVER) {
+            wire = WireFactory.server(path, maxMessage);
+        } else {
+            final InetSocketAddress target = (InetSocketAddress) params.peerAddress();
+            try {
+                final URI uri = new URI(
+                        params.hasTls() ? "wss" : "ws",
+                        null,
+                        target.getHostString(),
+                        target.getPort(),
+                        path,
+                        null,
+                        null);
+                wire = WireFactory.client(uri, maxMessage);
+            } catch (URISyntaxException e) {
+                throw new IOException("연결 주소로 WebSocket 주소를 만들 수 없다: " + target, e);
+            }
+        }
+        return wire;
+    }
+}

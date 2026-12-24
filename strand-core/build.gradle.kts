@@ -27,7 +27,9 @@ val verifyFrameProperties = tasks.register("verifyFrameProperties") {
   group = "verification"
   description = "Requires all jqwik frame properties to execute without skips."
   dependsOn(tasks.test)
-  val reportFile = layout.buildDirectory.file("test-results/test/TEST-io.github.ppzxc.strand.core.internal.FramePropertiesTest.xml")
+  val reportFiles = listOf("FrameRoundTripProperties", "FrameRejectionProperties", "FrameAcceptanceProperties").map { name ->
+    layout.buildDirectory.file("test-results/test/TEST-io.github.ppzxc.strand.core.internal.$name.xml")
+  }
   val requiredProperties = listOf(
     "applicationRequestAndResponseFramesPreserveTheirFieldsAndPayload",
     "streamInputWaitsForTheRestOfEveryGeneratedTruncatedFrame",
@@ -39,10 +41,10 @@ val verifyFrameProperties = tasks.register("verifyFrameProperties") {
     "applicationFramesRejectExtensionAreasAboveTheProtocolLimit",
     "applicationFramesIgnoreUndefinedFlagStatusAndReservedFields",
   )
-  inputs.file(reportFile).withPathSensitivity(PathSensitivity.NONE)
+  inputs.files(reportFiles).withPathSensitivity(PathSensitivity.NONE)
   inputs.property("requiredProperties", requiredProperties)
   doLast {
-    val xml = reportFile.get().asFile.readText()
+    val xml = reportFiles.joinToString("") { it.get().asFile.readText() }
     val missing = requiredProperties.filterNot { property ->
       "name=\"$property\"" in xml
     }
@@ -71,7 +73,7 @@ tasks.check {
 }
 
 // java-test-fixtures를 켜면 테스트 클래스패스에 main이 클래스 디렉터리가 아니라 jar로 들어온다. 클래스 디렉터리에서 core를 읽는 테스트
-// (CoreKnowsNoUsageEnvironmentTest, StrandVersionTest)가 전과 같이 동작하도록 main 클래스 디렉터리를 jar보다 앞에 둔다.
+// (CoreKnowsNoUsageEnvironmentTest, StrandVersionManifestTest)가 전과 같이 동작하도록 main 클래스 디렉터리를 jar보다 앞에 둔다.
 tasks.test {
   classpath = files(sourceSets.test.get().output, sourceSets.main.get().output, classpath)
 }

@@ -181,9 +181,9 @@ class NettyPreparationInputTest {
                     })
                     .onConnectionFailure(failures::add)
                     .build();
-            final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+            final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
             closeables.track(listener::close);
-            address = AppFixture.loopback(listener);
+            address = AppSupport.loopback(listener);
         }
 
         boolean awaitFactory() throws InterruptedException {
