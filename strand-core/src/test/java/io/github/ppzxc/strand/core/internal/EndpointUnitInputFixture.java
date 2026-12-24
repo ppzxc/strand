@@ -3,13 +3,13 @@ package io.github.ppzxc.strand.core.internal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.assertj.core.api.SoftAssertions;
-import org.junit.jupiter.api.Test;
 
-abstract class EndpointUnitInputPart0 {
+final class EndpointUnitInputFixture {
 
     static final int REQUEST_TYPE = 257;
     static final CollectionSpace SPACE = EndpointDriver.ROOMY;
+
+    private EndpointUnitInputFixture() {}
 
     static Endpoint server() {
         return Drive.server(EndpointConfig.defaults());
@@ -54,39 +54,4 @@ abstract class EndpointUnitInputPart0 {
     static byte[] withLength(final byte[] frame, final int extra) {
         return Arrays.copyOf(frame, frame.length + extra);
     }
-
-    @Test
-    void aWholePrefaceUnitIsAnsweredWithHello() {
-        final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = server();
-
-        final ReceiveProgress progress = unit(server, Frames.preface());
-
-        softly.assertThat(progress.consumed()).isEqualTo(Frames.preface().length);
-        softly.assertThat(progress.collectionRequired()).isFalse();
-        softly.assertThat(Drive.drainMessages(server)).hasSize(1);
-        softly.assertAll();
-    }
-
-    @Test
-    void rightSizedUnitsHaveTheSameEventsAndOutputAsTheSameBytesAsAStream() {
-        final SoftAssertions softly = new SoftAssertions();
-        final byte[] request = Frames.request(REQUEST_TYPE, 1, new byte[] {1, 2, 3});
-        final Endpoint byUnit = established();
-        final Endpoint byStream = established();
-
-        unit(byUnit, request);
-        Drive.receive(byStream, request);
-
-        final List<Event> unitEvents = Drive.drainEvents(byUnit);
-        final List<Event> streamEvents = Drive.drainEvents(byStream);
-        softly.assertThat(unitEvents).hasSize(1);
-        softly.assertThat(unitEvents.get(0).kind())
-                .isEqualTo(streamEvents.get(0).kind());
-        softly.assertThat(unitEvents.get(0).body()).containsExactly(1, 2, 3);
-        softly.assertThat(Drive.drainMessages(byUnit)).hasSameSizeAs(Drive.drainMessages(byStream));
-        softly.assertAll();
-    }
-
-    abstract boolean isEndpointUnitInputPart0();
 }
