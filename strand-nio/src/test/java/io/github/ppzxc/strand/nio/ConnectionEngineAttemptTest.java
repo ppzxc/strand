@@ -2,6 +2,8 @@ package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.core.TrackedResources;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
@@ -25,6 +27,7 @@ class ConnectionEngineAttemptTest {
     private final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
     private final ConnectAttemptState attempt = new ConnectAttemptState();
     private final CompletableFuture<PreparationFailure> failure = new CompletableFuture<>();
+    private final OwnerBudgets owner = new OwnerBudgets(fixture.resourceLimits);
 
     @AfterEach
     void tearDown() throws IOException {
@@ -32,7 +35,10 @@ class ConnectionEngineAttemptTest {
     }
 
     private NioStrandConnection silentPeerConnection() {
-        final OwnerBudgets owner = new OwnerBudgets(fixture.resourceLimits);
+        return silentPeerConnection(() -> {});
+    }
+
+    private NioStrandConnection silentPeerConnection(final Runnable whileOpening) {
         final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
         assertThat(ConnectionAdmission.admit(budgets, space)).isNull();
@@ -41,7 +47,10 @@ class ConnectionEngineAttemptTest {
         final ConnectionParams params = new ConnectionParams(
                 ConnectionParams.Role.CLIENT,
                 EndpointConfig.defaults().maxConcurrentStreams(8),
-                remaining -> passage,
+                remaining -> {
+                    whileOpening.run();
+                    return passage;
+                },
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 1),
                 new ConnectionRuntime(new SerialExecutor(fixture.executor), fixture.executor, budgets, space),
                 new ConnectionTiming(
@@ -76,6 +85,23 @@ class ConnectionEngineAttemptTest {
         softly.assertThat(failure.get(15, TimeUnit.SECONDS).cause())
                 .isInstanceOf(ConnectionAttemptCancelledException.class);
         connection.abort();
+        softly.assertAll();
+    }
+
+    @Test
+    void aCancelAcceptedWhileThePassageIsOpeningEndsTheConnectionAndReturnsItsSlots()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final NioStrandConnection connection =
+                silentPeerConnection(() -> softly.assertThat(attempt.cancel()).isTrue());
+
+        connection.start();
+
+        softly.assertThat(failure.get(15, TimeUnit.SECONDS).cause())
+                .isInstanceOf(ConnectionAttemptCancelledException.class);
+        softly.assertThat(fixture.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
+        softly.assertThat(owner.usage(Resource.TOTAL_CONNECTIONS).current()).isZero();
+        softly.assertThat(owner.usage(Resource.PREPARING_CONNECTIONS).current()).isZero();
         softly.assertAll();
     }
 
