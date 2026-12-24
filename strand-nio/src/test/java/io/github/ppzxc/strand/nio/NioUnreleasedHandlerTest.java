@@ -11,11 +11,15 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.assertj.core.api.SoftAssertions;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -50,7 +54,13 @@ class NioUnreleasedHandlerTest {
         final NioStrandConnection clientConnection;
 
         Scenario() throws IOException, InterruptedException, ExecutionException, TimeoutException {
+            this(null);
+        }
+
+        Scenario(final @Nullable Executor appExecutor)
+                throws IOException, InterruptedException, ExecutionException, TimeoutException {
             app = server.serverBuilder()
+                    .executor(appExecutor == null ? server.execution().application() : appExecutor)
                     .authenticate(c -> AuthenticationResult.accepted("p"))
                     .handlerFactory(connection -> {
                         factoryEntered.countDown();
@@ -117,6 +127,22 @@ class NioUnreleasedHandlerTest {
 
         softly.assertThat(scenario.unreleasedHandlerCount()).isEqualTo(1);
         softly.assertThat(scenario.factoryTaskCount()).isEqualTo(1);
+        softly.assertAll();
+    }
+
+    @Test
+    void aHandlerThatComesBackAfterTheConnectionEndedIsDisposedOnTheOnlyAppThread()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final ExecutorService single = Executors.newSingleThreadExecutor();
+        closeables.add(single::shutdownNow);
+        final Scenario scenario = new Scenario(single);
+
+        scenario.releaseFactory.countDown();
+
+        awaitTrue(() -> scenario.factoryTaskCount() == 0);
+        softly.assertThat(scenario.disposals).hasValue(1);
+        softly.assertThat(scenario.unreleasedHandlerCount()).isZero();
         softly.assertAll();
     }
 
