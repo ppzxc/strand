@@ -90,6 +90,8 @@ final class LoadRunReport {
         measurement.addProperty("responses", responses);
         measurement.addProperty("errors", raw.get("errors").getAsLong());
         measurement.addProperty(UNKNOWN_VALUE, raw.get(UNKNOWN_VALUE).getAsLong());
+        measurement.addProperty(
+                "observationFailures", raw.get("observationFailures").getAsLong());
         measurement.addProperty("measureSeconds", seconds);
         measurement.addProperty(THROUGHPUT, windowResponses / seconds);
         measurement.add(LATENCY, raw.get(LATENCY));
