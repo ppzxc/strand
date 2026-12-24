@@ -5,55 +5,39 @@ import java.util.Locale;
 abstract class EndpointPart5 extends EndpointPart4 {
 
     static Endpoint serverWithPendingRequestAfterClose() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
-        Drive.receive(server, bytes(closeNoErrorLast(2)));
+        Drive.receive(server, HexFrames.bytes(HexFrames.closeNoErrorLast(2)));
         return server;
     }
 
     static Endpoint serverAfterCloseDuringWait() {
-        final Endpoint server = establishedWith(ONE_SECOND);
-        server.ping(bytes(PING_PAYLOAD));
+        final Endpoint server = Handshake.establishedWith(Handshake.ONE_SECOND);
+        server.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
-        Drive.receive(server, bytes(closeNoErrorLast(2)));
+        Drive.receive(server, HexFrames.bytes(HexFrames.closeNoErrorLast(2)));
         Drive.drainEvents(server);
 
         Drive.advance(server, 2000);
         return server;
     }
 
-    static String closeWith(final int errorCode) {
-        return closeWithLast(errorCode, 0);
-    }
-
     static Endpoint serverAwaitingAuth(final EndpointDriver.Authentication authentication) {
-        final Endpoint server = serverAfterPreface(EndpointConfig.defaults(), authentication);
-        Drive.receive(server, bytes(HELLO));
-        Drive.receive(server, bytes(HELLO_ACK));
+        final Endpoint server = Handshake.serverAfterPreface(EndpointConfig.defaults(), authentication);
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO_ACK));
         Drive.drainMessages(server);
         return server;
     }
 
     static Endpoint closedByCredentialSignal(final int errorCode) {
-        final Endpoint endpoint = established();
+        final Endpoint endpoint = Handshake.established();
         Drive.drainMessages(endpoint);
         Drive.drainEvents(endpoint);
         endpoint.close(errorCode);
         return endpoint;
-    }
-
-    static String appFrame(final long streamId, final int status, final String extHex) {
-        return String.format(
-                Locale.ROOT,
-                "%08x0101%02x%02x%016x%04x0000%s",
-                16 + extHex.length() / 2,
-                0,
-                status,
-                streamId,
-                extHex.length() / 2,
-                extHex);
     }
 
     static String unknownTlv(final int valueLength) {
@@ -62,17 +46,6 @@ abstract class EndpointPart5 extends EndpointPart4 {
             value.append("00");
         }
         return String.format(Locale.ROOT, "7777%04x%s", valueLength, value);
-    }
-
-    static String requestFrame(final int type, final long streamId, final String extHex) {
-        return String.format(
-                Locale.ROOT,
-                "%08x%04x0000%016x%04x0000%s",
-                16 + extHex.length() / 2,
-                type,
-                streamId,
-                extHex.length() / 2,
-                extHex);
     }
 
     @Override

@@ -10,46 +10,47 @@ abstract class EndpointPart13 extends EndpointPart12 {
 
     @Test
     void authBeforeThePeerAckClosesWithProtocolErrorBecauseItIsNotReserved() {
-        final Endpoint server = serverAfterPreface();
-        Drive.receive(server, bytes(HELLO));
+        final Endpoint server = Handshake.serverAfterPreface();
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes("00000010" + "0005" + "0000" + "0000000000000000" + "00000000"));
+        Drive.receive(server, HexFrames.bytes("00000010" + "0005" + "0000" + "0000000000000000" + "00000000"));
 
-        assertClosedWithProtocolError(server);
+        Observed.assertClosedWithProtocolError(server);
     }
 
     @Test
     void closeIsAcceptedBeforeThePeerAck() {
-        final Endpoint noError = serverAfterPreface();
-        Drive.receive(noError, bytes(HELLO));
+        final Endpoint noError = Handshake.serverAfterPreface();
+        Drive.receive(noError, HexFrames.bytes(HexFrames.HELLO));
         Drive.drainMessages(noError);
-        final Endpoint error = serverAfterPreface();
-        Drive.receive(error, bytes(HELLO));
+        final Endpoint error = Handshake.serverAfterPreface();
+        Drive.receive(error, HexFrames.bytes(HexFrames.HELLO));
         Drive.drainMessages(error);
 
-        Drive.receive(noError, bytes(CLOSE_NO_ERROR));
-        Drive.receive(error, bytes(PROTOCOL_CLOSE));
+        Drive.receive(noError, HexFrames.bytes(HexFrames.CLOSE_NO_ERROR));
+        Drive.receive(error, HexFrames.bytes(HexFrames.PROTOCOL_CLOSE));
 
         assertThat(isClosedSilently(noError) && isClosedSilently(error)).isTrue();
     }
 
     @Test
     void aMalformedCloseIsTreatedAsAReceivedCloseAndClosesWithoutSending() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes("00000013 0003 00 00 0000000000000000 0000 0000 000000".replace(" ", "")));
+        Drive.receive(
+                server, HexFrames.bytes("00000013 0003 00 00 0000000000000000 0000 0000 000000".replace(" ", "")));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
     void anErrorCloseClosesImmediatelyEvenWithPendingRequests() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes(PROTOCOL_CLOSE));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PROTOCOL_CLOSE));
 
         final List<OutboundMessage> messages = Drive.drainMessages(server);
         final List<Event> events = Drive.drainEvents(server);
@@ -65,7 +66,7 @@ abstract class EndpointPart13 extends EndpointPart12 {
 
     @Test
     void receivingCloseLeavesTheConnectionOpenUntilFurtherInput() {
-        assertOpenAndSilent(serverWithPendingRequestAfterClose());
+        Observed.assertOpenAndSilent(serverWithPendingRequestAfterClose());
     }
 
     @Test
@@ -74,19 +75,19 @@ abstract class EndpointPart13 extends EndpointPart12 {
         Drive.drainMessages(server);
         Drive.drainEvents(server);
 
-        Drive.receive(server, bytes("00000010 0002 00 00 0000000000000000 0000 0000"));
+        Drive.receive(server, HexFrames.bytes("00000010 0002 00 00 0000000000000000 0000 0000"));
 
-        assertThat(Arrays.asList(Drive.drainMessages(server).isEmpty(), kinds(server)))
+        assertThat(Arrays.asList(Drive.drainMessages(server).isEmpty(), Observed.kinds(server)))
                 .containsExactly(true, Arrays.asList(Event.Kind.RESULT, Event.Kind.CLOSED));
     }
 
     @Test
     void noErrorCloseWithoutPendingRequestsClosesAtOnce() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes(CLOSE_NO_ERROR));
+        Drive.receive(server, HexFrames.bytes(HexFrames.CLOSE_NO_ERROR));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
@@ -95,7 +96,7 @@ abstract class EndpointPart13 extends EndpointPart12 {
 
         Drive.advance(server, 999);
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Override

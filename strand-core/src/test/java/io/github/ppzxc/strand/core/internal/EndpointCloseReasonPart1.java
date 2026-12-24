@@ -50,7 +50,7 @@ abstract class EndpointCloseReasonPart1 extends EndpointCloseReasonPart0 {
 
         final byte[] frame = Drive.drainMessages(server).get(0).bytes();
         softly.assertThat(frame).hasSize(65_534);
-        softly.assertThat(EndpointTest.hex(Arrays.copyOfRange(frame, frame.length - 3, frame.length)))
+        softly.assertThat(HexFrames.hex(Arrays.copyOfRange(frame, frame.length - 3, frame.length)))
                 .isEqualTo("eab080");
         softly.assertAll();
     }

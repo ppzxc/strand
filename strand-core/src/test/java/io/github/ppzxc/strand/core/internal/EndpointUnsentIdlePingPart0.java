@@ -18,10 +18,10 @@ abstract class EndpointUnsentIdlePingPart0 {
     static final String AUTH_ANONYMOUS = "0000001a0005000000000000000000000000000009414e4f4e594d4f5553";
 
     static void open(final Endpoint server) {
-        Drive.receive(server, EndpointTest.bytes(PREFACE));
-        Drive.receive(server, EndpointTest.bytes(HELLO));
-        Drive.receive(server, EndpointTest.bytes(HELLO_ACK));
-        Drive.receive(server, EndpointTest.bytes(AUTH_ANONYMOUS));
+        Drive.receive(server, HexFrames.bytes(PREFACE));
+        Drive.receive(server, HexFrames.bytes(HELLO));
+        Drive.receive(server, HexFrames.bytes(HELLO_ACK));
+        Drive.receive(server, HexFrames.bytes(AUTH_ANONYMOUS));
         Drive.drainEvents(server);
         for (EndpointOutput output = server.nextOutput(); output != null; output = server.nextOutput()) {
             server.outputProgress(output.id(), output.bytes().length);

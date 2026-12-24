@@ -12,69 +12,71 @@ abstract class EndpointPart18 extends EndpointPart17 {
 
     @Test
     void closeDoesNotCloseWhileRequestsArePending() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
         server.request(257, new byte[0]);
         Drive.drainMessages(server);
 
         server.close(ErrorCode.NO_ERROR);
 
-        assertThat(Arrays.asList(sent(server), Drive.drainEvents(server)))
-                .containsExactly(CLOSE_NO_ERROR, Collections.emptyList());
+        assertThat(Arrays.asList(Observed.sent(server), Drive.drainEvents(server)))
+                .containsExactly(HexFrames.CLOSE_NO_ERROR, Collections.emptyList());
     }
 
     @Test
     void errorCloseClosesAtOnceAndNoSecondCloseIsSent() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
         server.close(ErrorCode.PROTOCOL_ERROR);
         server.close(ErrorCode.NO_ERROR);
 
-        assertThat(Arrays.asList(sent(server), kinds(server)))
-                .containsExactly(PROTOCOL_CLOSE, Collections.singletonList(Event.Kind.CLOSED));
+        assertThat(Arrays.asList(Observed.sent(server), Observed.kinds(server)))
+                .containsExactly(HexFrames.PROTOCOL_CLOSE, Collections.singletonList(Event.Kind.CLOSED));
     }
 
     @Test
     void closeAfterCloseWasReceivedSendsNothing() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
         server.request(257, new byte[0]);
-        Drive.receive(server, bytes(CLOSE_NO_ERROR));
+        Drive.receive(server, HexFrames.bytes(HexFrames.CLOSE_NO_ERROR));
         Drive.drainMessages(server);
         Drive.drainEvents(server);
 
         server.close(ErrorCode.NO_ERROR);
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void clientSendsThePrefaceAndItsHelloAtOnce() {
-        final Endpoint client = client();
+        final Endpoint client = Handshake.client();
 
-        assertThat(Arrays.asList(sent(client), Drive.drainEvents(client)))
+        assertThat(Arrays.asList(Observed.sent(client), Drive.drainEvents(client)))
                 .containsExactly(
-                        PREFACE + "0000002200010000000000000000000000000000" + HELLO_DEFAULTS, Collections.emptyList());
+                        HexFrames.PREFACE + "0000002200010000000000000000000000000000" + HexFrames.HELLO_DEFAULTS,
+                        Collections.emptyList());
     }
 
     @Test
     void clientAcknowledgesAValidServerHello() {
-        final Endpoint client = client();
+        final Endpoint client = Handshake.client();
         Drive.drainMessages(client);
 
-        Drive.receive(client, bytes(helloWith("000200000064")));
+        Drive.receive(client, HexFrames.bytes(HexFrames.helloWith("000200000064")));
 
-        assertThat(sent(client)).isEqualTo(HELLO_ACK + AUTH_ANONYMOUS);
+        assertThat(Observed.sent(client)).isEqualTo(HexFrames.HELLO_ACK + HexFrames.AUTH_ANONYMOUS);
     }
 
     @Test
     void clientSendsTheConfiguredMechanismAndCredentialsInAuth() {
-        final Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", bytes("0075736572007077")));
+        final Endpoint client =
+                Endpoint.client(EndpointConfig.defaults().auth("PLAIN", HexFrames.bytes("0075736572007077")));
         Drive.drainMessages(client);
 
-        Drive.receive(client, bytes(HELLO));
+        Drive.receive(client, HexFrames.bytes(HexFrames.HELLO));
 
-        assertThat(sent(client))
-                .isEqualTo(HELLO_ACK + "0000001e00050000" + "0000000000000000" + "00000000" + "05" + "504c41494e"
-                        + "0075736572007077");
+        assertThat(Observed.sent(client))
+                .isEqualTo(HexFrames.HELLO_ACK + "0000001e00050000" + "0000000000000000" + "00000000" + "05"
+                        + "504c41494e" + "0075736572007077");
     }
 
     @Test
@@ -83,18 +85,21 @@ abstract class EndpointPart18 extends EndpointPart17 {
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
 
-        Drive.receive(client, bytes(helloWith("0001" + String.format(Locale.ROOT, "%08x", MIN_FRAME_SIZE))));
+        Drive.receive(
+                client,
+                HexFrames.bytes(
+                        HexFrames.helloWith("0001" + String.format(Locale.ROOT, "%08x", HexFrames.MIN_FRAME_SIZE))));
 
         final List<Event> events = Drive.drainEvents(client);
         assertThat(Arrays.<Object>asList(
-                        sent(client),
+                        Observed.sent(client),
                         events.size(),
                         events.get(0).kind(),
                         events.get(0).status(),
                         events.get(0).certainty().orElse(null),
                         events.get(1).kind()))
                 .containsExactly(
-                        HELLO_ACK,
+                        HexFrames.HELLO_ACK,
                         2,
                         Event.Kind.RESULT,
                         Status.UNAVAILABLE,
@@ -104,13 +109,17 @@ abstract class EndpointPart18 extends EndpointPart17 {
 
     @Test
     void clientSendsAuthExactlyAtThePeerMaxFrameSize() {
-        final int credentials = MIN_FRAME_SIZE - EMPTY_FRAME_SIZE - 1 - "PLAIN".length();
+        final int credentials = HexFrames.MIN_FRAME_SIZE - HexFrames.EMPTY_FRAME_SIZE - 1 - "PLAIN".length();
         final Endpoint client = Endpoint.client(EndpointConfig.defaults().auth("PLAIN", new byte[credentials]));
         Drive.drainMessages(client);
 
-        Drive.receive(client, bytes(helloWith("0001" + String.format(Locale.ROOT, "%08x", MIN_FRAME_SIZE))));
+        Drive.receive(
+                client,
+                HexFrames.bytes(
+                        HexFrames.helloWith("0001" + String.format(Locale.ROOT, "%08x", HexFrames.MIN_FRAME_SIZE))));
 
-        assertThat(Arrays.asList(kinds(client), Drive.drainMessages(client).size()))
+        assertThat(Arrays.asList(
+                        Observed.kinds(client), Drive.drainMessages(client).size()))
                 .containsExactly(Collections.emptyList(), 2);
     }
 

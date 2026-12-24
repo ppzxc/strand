@@ -17,7 +17,7 @@ abstract class EndpointEndedConnectionPart0 {
     }
 
     static byte[] bytes(final String hex) {
-        return EndpointTest.bytes(hex);
+        return HexFrames.bytes(hex);
     }
 
     static Endpoint openClient() {

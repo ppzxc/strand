@@ -9,40 +9,40 @@ abstract class EndpointPart20 extends EndpointPart19 {
 
     @Test
     void applicationFrameBeforeTheAuthGateIsAProtocolError() {
-        final Endpoint server = serverAfterPreface();
-        Drive.receive(server, bytes(HELLO));
-        Drive.receive(server, bytes(HELLO_ACK));
+        final Endpoint server = Handshake.serverAfterPreface();
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO_ACK));
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes(requestFrame(257, 1, "")));
+        Drive.receive(server, HexFrames.bytes(HexFrames.requestFrame(257, 1, "")));
 
-        assertClosedWithProtocolError(server);
+        Observed.assertClosedWithProtocolError(server);
     }
 
     @Test
     void clientFirstFrameChecksCloseSilently() {
         for (final String frame : new String[] {
-            "0000001c0003000000000000000000000000000000000001" + NO_STREAM,
-            HELLO_ACK,
+            "0000001c0003000000000000000000000000000000000001" + HexFrames.NO_STREAM,
+            HexFrames.HELLO_ACK,
             "0000001600010000000000000000000100000000000200000064"
         }) {
-            final Endpoint client = client();
+            final Endpoint client = Handshake.client();
             Drive.drainMessages(client);
 
-            Drive.receive(client, bytes(frame));
+            Drive.receive(client, HexFrames.bytes(frame));
 
-            assertClosedSilently(client);
+            Observed.assertClosedSilently(client);
         }
     }
 
     @Test
     void clientRejectsAServerHelloOutsideTheRangeWithProtocolError() {
-        final Endpoint client = client();
+        final Endpoint client = Handshake.client();
         Drive.drainMessages(client);
 
-        Drive.receive(client, bytes(helloWith("000100003fff")));
+        Drive.receive(client, HexFrames.bytes(HexFrames.helloWith("000100003fff")));
 
-        assertClosedWithProtocolError(client);
+        Observed.assertClosedWithProtocolError(client);
     }
 
     @Test
@@ -50,20 +50,20 @@ abstract class EndpointPart20 extends EndpointPart19 {
         final Endpoint client = Endpoint.client(EndpointConfig.defaults().maxFrameSize(16_384));
         Drive.drainMessages(client);
 
-        Drive.receive(client, bytes("00003ffd 0001 00 00 0000000000000000 0000 0000"));
+        Drive.receive(client, HexFrames.bytes("00003ffd 0001 00 00 0000000000000000 0000 0000"));
 
-        assertClosedWithProtocolError(client);
+        Observed.assertClosedWithProtocolError(client);
     }
 
     @Test
     void clientPingBeforeTheServerAckClosesWithProtocolError() {
-        final Endpoint client = client();
-        Drive.receive(client, bytes(HELLO));
+        final Endpoint client = Handshake.client();
+        Drive.receive(client, HexFrames.bytes(HexFrames.HELLO));
         Drive.drainMessages(client);
 
-        Drive.receive(client, bytes(PING));
+        Drive.receive(client, HexFrames.bytes(HexFrames.PING));
 
-        assertClosedWithProtocolError(client);
+        Observed.assertClosedWithProtocolError(client);
     }
 
     @Test
@@ -71,13 +71,14 @@ abstract class EndpointPart20 extends EndpointPart19 {
         final Endpoint client = Endpoint.client(EndpointConfig.defaults().ackTimeoutMs(1000));
         Drive.drainMessages(client);
         Drive.advance(client, 999);
-        Drive.receive(client, bytes(HELLO));
+        Drive.receive(client, HexFrames.bytes(HexFrames.HELLO));
         Drive.drainMessages(client);
         final boolean quietAfterHello = Drive.drainEvents(client).isEmpty();
 
         Drive.advance(client, 2);
 
-        assertThat(Arrays.asList(quietAfterHello, isClosedUnresponsive(client))).containsExactly(true, true);
+        assertThat(Arrays.asList(quietAfterHello, Observed.isClosedUnresponsive(client)))
+                .containsExactly(true, true);
     }
 
     @Test
@@ -86,21 +87,21 @@ abstract class EndpointPart20 extends EndpointPart19 {
         Drive.drainMessages(client);
 
         Drive.advance(client, 999);
-        final boolean openBeforeTimeout = isOpenAndSilent(client);
+        final boolean openBeforeTimeout = Observed.isOpenAndSilent(client);
         Drive.advance(client, 2);
 
-        assertThat(Arrays.asList(openBeforeTimeout, isClosedUnresponsive(client)))
+        assertThat(Arrays.asList(openBeforeTimeout, Observed.isClosedUnresponsive(client)))
                 .containsExactly(true, true);
     }
 
     @Test
     void closeIsSendableBeforeAckingThePeerHello() {
-        final Endpoint client = client();
+        final Endpoint client = Handshake.client();
         Drive.drainMessages(client);
 
         client.close(ErrorCode.NO_ERROR);
 
-        assertThat(sent(client)).isEqualTo(CLOSE_NO_ERROR);
+        assertThat(Observed.sent(client)).isEqualTo(HexFrames.CLOSE_NO_ERROR);
     }
 
     @Override

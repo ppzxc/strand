@@ -16,7 +16,7 @@ abstract class EndpointDeferredAuthenticationPart1 extends EndpointDeferredAuthe
         Drive.drainMessages(server);
         Drive.drainEvents(server);
 
-        Drive.receive(server, EndpointTest.bytes("00000018 0002 00 00 0000000000000000 0000 0000 0102030405060708"));
+        Drive.receive(server, HexFrames.bytes("00000018 0002 00 00 0000000000000000 0000 0000 0102030405060708"));
 
         softly.assertThat(Drive.drainMessages(server))
                 .singleElement()

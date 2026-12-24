@@ -7,108 +7,110 @@ abstract class EndpointPart22 extends EndpointPart21 {
 
     @Test
     void withoutAnIdleIntervalNoIdlePingIsSent() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
         Drive.advance(server, 1_000_000);
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void idlePingIsSentWhenNothingWasReceivedForTheIdleInterval() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = Handshake.establishedWith(IDLE_ONE_SECOND);
 
         Drive.advance(server, 999);
-        softly.assertThat(isOpenAndSilent(server)).isTrue();
+        softly.assertThat(Observed.isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 1);
 
-        softly.assertThat(sent(server)).isEqualTo("0000001800020000000000000000000000000000" + "0000000000000000");
+        softly.assertThat(Observed.sent(server))
+                .isEqualTo("0000001800020000000000000000000000000000" + "0000000000000000");
         softly.assertAll();
     }
 
     @Test
     void aReceivedFrameRestartsTheIdleInterval() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = Handshake.establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 900);
-        Drive.receive(server, bytes(PING));
-        softly.assertThat(sent(server)).isEqualTo(PING_ACK);
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING));
+        softly.assertThat(Observed.sent(server)).isEqualTo(HexFrames.PING_ACK);
 
         Drive.advance(server, 999);
-        softly.assertThat(isOpenAndSilent(server)).isTrue();
+        softly.assertThat(Observed.isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 1);
 
-        softly.assertThat(sent(server)).hasSize(40 + 16);
+        softly.assertThat(Observed.sent(server)).hasSize(40 + 16);
         softly.assertAll();
     }
 
     @Test
     void noNewIdlePingIsSentWhileOneIsWaitingForItsAck() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = Handshake.establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 1000);
-        softly.assertThat(sent(server)).hasSize(40 + 16);
+        softly.assertThat(Observed.sent(server)).hasSize(40 + 16);
 
         Drive.advance(server, 3000);
 
-        softly.assertThat(isOpenAndSilent(server)).isTrue();
+        softly.assertThat(Observed.isOpenAndSilent(server)).isTrue();
         softly.assertAll();
     }
 
     @Test
     void noIdlePingIsSentWhileAnApplicationPingIsWaitingForItsAck() {
-        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
-        server.ping(bytes(PING_PAYLOAD));
+        final Endpoint server = Handshake.establishedWith(IDLE_ONE_SECOND);
+        server.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
         Drive.drainMessages(server);
 
         Drive.advance(server, 2000);
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void anUnansweredIdlePingClosesWithUnresponsiveAfterTheAckWait() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = Handshake.establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 1000);
         Drive.drainMessages(server);
 
         Drive.advance(server, 4999);
-        softly.assertThat(isOpenAndSilent(server)).isTrue();
+        softly.assertThat(Observed.isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 2);
 
-        softly.assertThat(isClosedUnresponsive(server)).isTrue();
+        softly.assertThat(Observed.isClosedUnresponsive(server)).isTrue();
         softly.assertAll();
     }
 
     @Test
     void anotherIdlePingIsSentAfterTheFirstOneIsAcked() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = establishedWith(IDLE_ONE_SECOND);
+        final Endpoint server = Handshake.establishedWith(IDLE_ONE_SECOND);
         Drive.advance(server, 1000);
         Drive.drainMessages(server);
-        Drive.receive(server, bytes("0000001800020100000000000000000000000000" + "0000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001800020100000000000000000000000000" + "0000000000000000"));
         Drive.drainMessages(server);
 
         Drive.advance(server, 999);
-        softly.assertThat(isOpenAndSilent(server)).isTrue();
+        softly.assertThat(Observed.isOpenAndSilent(server)).isTrue();
         Drive.advance(server, 1);
 
-        softly.assertThat(sent(server)).isEqualTo("0000001800020000000000000000000000000000" + "0000000000000001");
+        softly.assertThat(Observed.sent(server))
+                .isEqualTo("0000001800020000000000000000000000000000" + "0000000000000001");
         softly.assertAll();
     }
 
     @Test
     void idlePingWaitsForTheAuthGate() {
-        final Endpoint server = serverAfterPreface(IDLE_ONE_SECOND);
-        Drive.receive(server, bytes(HELLO));
-        Drive.receive(server, bytes(HELLO_ACK));
+        final Endpoint server = Handshake.serverAfterPreface(IDLE_ONE_SECOND);
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO_ACK));
         Drive.drainMessages(server);
 
         Drive.advance(server, 1000);
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Override

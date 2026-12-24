@@ -10,7 +10,7 @@ abstract class EndpointPart15 extends EndpointPart14 {
 
     @Test
     void requestStateHasNoStreamNumberBeforeAuth() {
-        final Endpoint client = clientBeforeAuth();
+        final Endpoint client = Handshake.clientBeforeAuth();
         final long first = client.request(257, new byte[0]);
 
         assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.QUEUED_WITHOUT_NUMBER);
@@ -18,19 +18,19 @@ abstract class EndpointPart15 extends EndpointPart14 {
 
     @Test
     void authAssignsStreamNumberBeforeTheRequestIsWritten() {
-        final Endpoint client = clientBeforeAuth();
+        final Endpoint client = Handshake.clientBeforeAuth();
         final long first = client.request(257, new byte[0]);
 
-        Drive.receive(client, bytes(AUTH_ACK));
+        Drive.receive(client, HexFrames.bytes(HexFrames.AUTH_ACK));
 
         assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.NUMBERED_UNWRITTEN);
     }
 
     @Test
     void outputDrainMarksRequestAsWritingStarted() {
-        final Endpoint client = clientBeforeAuth();
+        final Endpoint client = Handshake.clientBeforeAuth();
         final long first = client.request(257, new byte[0]);
-        Drive.receive(client, bytes(AUTH_ACK));
+        Drive.receive(client, HexFrames.bytes(HexFrames.AUTH_ACK));
         Drive.drainMessages(client);
 
         assertThat(client.requestState(first)).isEqualTo(OwnRequestLedger.RequestState.WRITING_STARTED);
@@ -38,7 +38,7 @@ abstract class EndpointPart15 extends EndpointPart14 {
 
     @Test
     void cancelRemovesOnlyTheTargetedRequest() {
-        final Endpoint client = establishedClient();
+        final Endpoint client = Handshake.establishedClient();
         final long targeted = client.request(257, new byte[0]);
         Drive.drainMessages(client);
         final long other = client.request(257, new byte[0]);
@@ -51,14 +51,16 @@ abstract class EndpointPart15 extends EndpointPart14 {
 
     @Test
     void requestCutByCloseLastStreamIdLeavesNoRecord() {
-        final Endpoint client = establishedClient();
+        final Endpoint client = Handshake.establishedClient();
         final long kept = client.request(257, new byte[0]);
         final long cut = client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
         Drive.receive(
                 client,
-                bytes(CLOSE_NO_ERROR.substring(0, CLOSE_NO_ERROR.length() - NO_STREAM.length()) + "0000000000000001"));
+                HexFrames.bytes(HexFrames.CLOSE_NO_ERROR.substring(
+                                0, HexFrames.CLOSE_NO_ERROR.length() - HexFrames.NO_STREAM.length())
+                        + "0000000000000001"));
 
         assertThat(Arrays.asList(client.requestState(cut) == null, client.requestState(kept), client.openStreamCount()))
                 .containsExactly(true, OwnRequestLedger.RequestState.WRITING_STARTED, 1);
@@ -66,7 +68,7 @@ abstract class EndpointPart15 extends EndpointPart14 {
 
     @Test
     void answeredRequestRecordsDoNotAccumulate() {
-        final Endpoint client = establishedClient();
+        final Endpoint client = Handshake.establishedClient();
         final List<Long> tickets = answerManyRequests(client);
 
         assertThat(tickets.stream().noneMatch(ticket -> client.requestState(ticket) != null))
@@ -75,7 +77,7 @@ abstract class EndpointPart15 extends EndpointPart14 {
 
     @Test
     void answeredRequestsDoNotAccumulateOpenStreams() {
-        final Endpoint client = establishedClient();
+        final Endpoint client = Handshake.establishedClient();
         answerManyRequests(client);
 
         assertThat(client.openStreamCount()).isZero();
@@ -83,7 +85,7 @@ abstract class EndpointPart15 extends EndpointPart14 {
 
     @Test
     void requestWaitsBeforeTheServerReceivesHello() {
-        assertOpenAndSilent(serverWithDeferredRequest());
+        Observed.assertOpenAndSilent(serverWithDeferredRequest());
     }
 
     @Override

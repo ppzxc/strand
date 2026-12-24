@@ -11,7 +11,7 @@ abstract class EndpointPart32 extends EndpointPart31 {
     @Test
     void disconnectFailsPendingRequestsAndClosesOnce() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint client = establishedClient();
+        final Endpoint client = Handshake.establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
@@ -35,7 +35,7 @@ abstract class EndpointPart32 extends EndpointPart31 {
     @Test
     void requestFrameNotYetHandedToTransportEndsAsNotProcessedAndIsNeverSent() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint client = establishedClient();
+        final Endpoint client = Handshake.establishedClient();
         client.request(257, new byte[0]);
 
         client.disconnect();
@@ -54,50 +54,50 @@ abstract class EndpointPart32 extends EndpointPart31 {
 
     @Test
     void disconnectAfterClosedEmitsNothing() {
-        final Endpoint client = establishedClient();
+        final Endpoint client = Handshake.establishedClient();
         client.close(1);
         Drive.drainMessages(client);
         Drive.drainEvents(client);
 
         client.disconnect();
 
-        assertOpenAndSilent(client);
+        Observed.assertOpenAndSilent(client);
     }
 
     @Test
     void closeFrameWithBadLengthIsSilentEvenWhenTheTypeArrivesLater() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes("0000000f"));
-        softly.assertThat(isOpenAndSilent(server)).isTrue();
-        Drive.receive(server, bytes("0003"));
+        Drive.receive(server, HexFrames.bytes("0000000f"));
+        softly.assertThat(Observed.isOpenAndSilent(server)).isTrue();
+        Drive.receive(server, HexFrames.bytes("0003"));
 
-        softly.assertThat(sent(server)).isEmpty();
-        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(Observed.sent(server)).isEmpty();
+        softly.assertThat(Observed.kinds(server)).containsExactly(Event.Kind.CLOSED);
         softly.assertAll();
     }
 
     @Test
     void drainMessagesReturnsEachSentMessageOnceInTheOrderSent() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint client = client();
+        final Endpoint client = Handshake.client();
 
         final List<OutboundMessage> messages = Drive.drainMessages(client);
 
         softly.assertThat(messages).hasSize(2);
-        softly.assertThat(hex(messages.get(0).bytes())).isEqualTo(PREFACE);
-        softly.assertThat(hex(messages.get(1).bytes()))
-                .isEqualTo("00000022" + "00010000" + "0000000000000000" + "00000000" + HELLO_DEFAULTS);
+        softly.assertThat(HexFrames.hex(messages.get(0).bytes())).isEqualTo(HexFrames.PREFACE);
+        softly.assertThat(HexFrames.hex(messages.get(1).bytes()))
+                .isEqualTo("00000022" + "00010000" + "0000000000000000" + "00000000" + HexFrames.HELLO_DEFAULTS);
         softly.assertThat(Drive.drainMessages(client)).isEmpty();
         softly.assertAll();
     }
 
     @Test
     void receivedNoErrorCloseSendsNothing() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes(CLOSE_NO_ERROR));
+        Drive.receive(server, HexFrames.bytes(HexFrames.CLOSE_NO_ERROR));
 
         assertThat(Drive.drainMessages(server)).isEmpty();
     }
@@ -105,20 +105,20 @@ abstract class EndpointPart32 extends EndpointPart31 {
     @Test
     void sentNoErrorCloseSendsOnlyTheCloseFrame() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
         server.close(ErrorCode.NO_ERROR);
 
         final List<OutboundMessage> messages = Drive.drainMessages(server);
         softly.assertThat(messages).hasSize(1);
-        softly.assertThat(hex(messages.get(0).bytes())).isEqualTo(CLOSE_NO_ERROR);
+        softly.assertThat(HexFrames.hex(messages.get(0).bytes())).isEqualTo(HexFrames.CLOSE_NO_ERROR);
         softly.assertAll();
     }
 
     @Test
     void closeSentEndsDeferredRequestsImmediatelyAsNotProcessed() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint client = client();
+        final Endpoint client = Handshake.client();
         Drive.drainMessages(client);
         client.request(257, new byte[0]);
         client.request(257, new byte[0]);

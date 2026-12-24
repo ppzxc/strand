@@ -8,6 +8,7 @@ import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
 class EndpointTest extends EndpointPart33 {
+
     @Override
     boolean isEndpointPart33() {
         return true;
@@ -16,11 +17,11 @@ class EndpointTest extends EndpointPart33 {
     @Test
     void closeWithLastStreamIdHighBitSetIsMalformedAndClosesSilently() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint client = establishedClient();
+        final Endpoint client = Handshake.establishedClient();
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
 
-        Drive.receive(client, bytes(closeNoErrorLast(0x8000000000000001L)));
+        Drive.receive(client, HexFrames.bytes(HexFrames.closeNoErrorLast(0x8000000000000001L)));
 
         softly.assertThat(Drive.drainMessages(client)).isEmpty();
         final List<Event> events = Drive.drainEvents(client);
@@ -36,23 +37,23 @@ class EndpointTest extends EndpointPart33 {
 
     @Test
     void abandoningTheWaitAfterTheConnectionClosedDoesNothing() {
-        final Endpoint server = established();
-        Drive.receive(server, bytes(CLOSE_NO_ERROR));
+        final Endpoint server = Handshake.established();
+        Drive.receive(server, HexFrames.bytes(HexFrames.CLOSE_NO_ERROR));
         Drive.drainEvents(server);
 
         server.abortClosing();
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void pingWithWrongLengthPayloadIsRejectedLocally() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint client = establishedClient();
+        final Endpoint client = Handshake.establishedClient();
 
-        softly.assertThat(throwsIllegalArgumentException(() -> client.ping(new byte[3])))
+        softly.assertThat(Observed.throwsIllegalArgumentException(() -> client.ping(new byte[3])))
                 .isTrue();
-        softly.assertThat(isOpenAndSilent(client)).isTrue();
+        softly.assertThat(Observed.isOpenAndSilent(client)).isTrue();
         softly.assertAll();
     }
 
@@ -62,13 +63,13 @@ class EndpointTest extends EndpointPart33 {
         final EndpointConfig defaults = EndpointConfig.defaults();
 
         softly.assertThat(throwsIllegalArgumentExceptionWithMessage(
-                        () -> assertThat(defaults.maxFrameSize(MIN_FRAME_SIZE - 1)
+                        () -> assertThat(defaults.maxFrameSize(HexFrames.MIN_FRAME_SIZE - 1)
                                         .getMaxFrameSize())
                                 .isEqualTo(defaults.getMaxFrameSize()),
                         "16384"))
                 .isTrue();
-        softly.assertThat(defaults.maxFrameSize(MIN_FRAME_SIZE).getMaxFrameSize())
-                .isEqualTo(MIN_FRAME_SIZE);
+        softly.assertThat(defaults.maxFrameSize(HexFrames.MIN_FRAME_SIZE).getMaxFrameSize())
+                .isEqualTo(HexFrames.MIN_FRAME_SIZE);
         softly.assertAll();
     }
 
@@ -77,46 +78,46 @@ class EndpointTest extends EndpointPart33 {
         final SoftAssertions softly = new SoftAssertions();
         final EndpointConfig defaults = EndpointConfig.defaults();
 
-        softly.assertThat(throwsIllegalArgumentException(() ->
+        softly.assertThat(Observed.throwsIllegalArgumentException(() ->
                         assertThat(defaults.maxFrameSize(10).getMaxFrameSize()).isEqualTo(defaults.getMaxFrameSize())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(
+        softly.assertThat(Observed.throwsIllegalArgumentException(
                         () -> assertThat(defaults.maxConcurrentStreams(-1).getMaxConcurrentStreams())
                                 .isEqualTo(defaults.getMaxConcurrentStreams())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(() ->
+        softly.assertThat(Observed.throwsIllegalArgumentException(() ->
                         assertThat(defaults.ackTimeoutMs(0).getAckTimeoutMs()).isEqualTo(defaults.getAckTimeoutMs())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(
+        softly.assertThat(Observed.throwsIllegalArgumentException(
                         () -> assertThat(defaults.authTimeoutMs(0).getAuthTimeoutMs())
                                 .isEqualTo(defaults.getAuthTimeoutMs())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(
+        softly.assertThat(Observed.throwsIllegalArgumentException(
                         () -> assertThat(defaults.idleIntervalMs(-1).getIdleIntervalMs())
                                 .isEqualTo(defaults.getIdleIntervalMs())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(() -> assertThat(defaults.nextStreamId(0)
+        softly.assertThat(Observed.throwsIllegalArgumentException(() -> assertThat(defaults.nextStreamId(0)
                                 .knownTypes(Collections.emptySet())
                                 .getMaxFrameSize())
                         .isEqualTo(defaults.getMaxFrameSize())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(
+        softly.assertThat(Observed.throwsIllegalArgumentException(
                         () -> assertThat(defaults.maxFrameSize(1_048_577).getMaxFrameSize())
                                 .isEqualTo(defaults.getMaxFrameSize())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(() -> assertThat(
+        softly.assertThat(Observed.throwsIllegalArgumentException(() -> assertThat(
                                 defaults.maxConcurrentStreams(0x1_0000_0000L).getMaxConcurrentStreams())
                         .isEqualTo(defaults.getMaxConcurrentStreams())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(
+        softly.assertThat(Observed.throwsIllegalArgumentException(
                         () -> assertThat(defaults.ackTimeoutMs(Long.MAX_VALUE).getAckTimeoutMs())
                                 .isEqualTo(defaults.getAckTimeoutMs())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(
+        softly.assertThat(Observed.throwsIllegalArgumentException(
                         () -> assertThat(defaults.authTimeoutMs(Long.MAX_VALUE).getAuthTimeoutMs())
                                 .isEqualTo(defaults.getAuthTimeoutMs())))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(
+        softly.assertThat(Observed.throwsIllegalArgumentException(
                         () -> assertThat(defaults.idleIntervalMs(Long.MAX_VALUE).getIdleIntervalMs())
                                 .isEqualTo(defaults.getIdleIntervalMs())))
                 .isTrue();
@@ -127,10 +128,10 @@ class EndpointTest extends EndpointPart33 {
     void nextStreamIdMustBelongToTheRolesNumberSpace() {
         final SoftAssertions softly = new SoftAssertions();
 
-        softly.assertThat(throwsIllegalArgumentException(
+        softly.assertThat(Observed.throwsIllegalArgumentException(
                         () -> Endpoint.client(EndpointConfig.defaults().nextStreamId(2))))
                 .isTrue();
-        softly.assertThat(throwsIllegalArgumentException(
+        softly.assertThat(Observed.throwsIllegalArgumentException(
                         () -> Drive.server(EndpointConfig.defaults().nextStreamId(1))))
                 .isTrue();
         softly.assertAll();

@@ -12,76 +12,76 @@ abstract class EndpointPart8 extends EndpointPart7 {
     void anHttpRequestInPlaceOfThePrefaceClosesSilently() {
         final Endpoint server = server();
 
-        Drive.receive(server, bytes("474554202f204854"));
+        Drive.receive(server, HexFrames.bytes("474554202f204854"));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
     void aPartialPrefaceWaitsForTheRest() {
         final Endpoint server = server();
 
-        Drive.receive(server, bytes("c0de5354"));
+        Drive.receive(server, HexFrames.bytes("c0de5354"));
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void helloIsAcknowledgedWithAnEmptyAckHello() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        Drive.receive(server, bytes(HELLO));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
 
-        assertThat(sent(server)).isEqualTo(HELLO_ACK);
+        assertThat(Observed.sent(server)).isEqualTo(HexFrames.HELLO_ACK);
     }
 
     @Test
     void ackHelloProducesNoOutput() {
-        final Endpoint server = serverAfterPreface();
-        Drive.receive(server, bytes(HELLO));
+        final Endpoint server = Handshake.serverAfterPreface();
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes(HELLO_ACK));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO_ACK));
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void pingIsAnsweredWithTheSameEightBytesAndAckFlag() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes(PING));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING));
 
-        assertThat(sent(server)).isEqualTo(PING_ACK);
+        assertThat(Observed.sent(server)).isEqualTo(HexFrames.PING_ACK);
     }
 
     @Test
     void anAckPingIsNotAnswered() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes(PING_ACK));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING_ACK));
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void bytesMaySplitAtAnyPosition() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        for (final byte b : bytes(HELLO)) {
+        for (final byte b : HexFrames.bytes(HexFrames.HELLO)) {
             softly.assertThat(Drive.drainMessages(server)).isEmpty();
             Drive.receive(server, oneByte(b));
         }
 
-        softly.assertThat(sent(server)).isEqualTo(HELLO_ACK);
+        softly.assertThat(Observed.sent(server)).isEqualTo(HexFrames.HELLO_ACK);
         softly.assertAll();
     }
 
     @Test
     void drainReturnsEachOutputOnce() {
         final Endpoint server = server();
-        Drive.receive(server, bytes(PREFACE));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PREFACE));
 
         assertThat(Arrays.asList(
                         Drive.drainMessages(server).isEmpty(),

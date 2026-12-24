@@ -18,7 +18,7 @@ abstract class EndpointPart17 extends EndpointPart16 {
     @Test
     void deferredRequestsAfterNumberExhaustionAreFailedLocallyEachOnce() {
         final Endpoint client = clientWithDeferredRequestsAfterHelloAck();
-        Drive.receive(client, bytes(AUTH_ACK));
+        Drive.receive(client, HexFrames.bytes(HexFrames.AUTH_ACK));
 
         final List<Event> events = Drive.drainEvents(client);
         assertThat(Arrays.asList(
@@ -26,11 +26,14 @@ abstract class EndpointPart17 extends EndpointPart16 {
                         events.stream()
                                 .skip(1)
                                 .allMatch(event -> event.status() == Status.UNAVAILABLE && event.streamId() == 0),
-                        sent(client)))
+                        Observed.sent(client)))
                 .containsExactly(
                         Arrays.asList(Event.Kind.AUTHENTICATED, Event.Kind.RESULT, Event.Kind.RESULT),
                         true,
-                        HELLO_ACK + AUTH_ANONYMOUS + requestFrame(257, Long.MAX_VALUE, "") + CLOSE_NO_ERROR);
+                        HexFrames.HELLO_ACK
+                                + HexFrames.AUTH_ANONYMOUS
+                                + HexFrames.requestFrame(257, Long.MAX_VALUE, "")
+                                + HexFrames.CLOSE_NO_ERROR);
     }
 
     @Test
@@ -38,45 +41,52 @@ abstract class EndpointPart17 extends EndpointPart16 {
         final Endpoint before = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.drainMessages(before);
         before.request(257, new byte[0]);
-        before.ping(bytes(PING_PAYLOAD));
+        before.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
         before.request(257, new byte[0]);
-        Drive.receive(before, bytes(HELLO));
-        Drive.receive(before, bytes(HELLO_ACK));
-        Drive.receive(before, bytes(AUTH_ACK));
+        Drive.receive(before, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(before, HexFrames.bytes(HexFrames.HELLO_ACK));
+        Drive.receive(before, HexFrames.bytes(HexFrames.AUTH_ACK));
 
         final Endpoint after = Endpoint.client(EndpointConfig.defaults().nextStreamId(Long.MAX_VALUE));
         Drive.drainMessages(after);
         after.request(257, new byte[0]);
         after.request(257, new byte[0]);
-        after.ping(bytes(PING_PAYLOAD));
-        Drive.receive(after, bytes(HELLO));
-        Drive.receive(after, bytes(HELLO_ACK));
-        Drive.receive(after, bytes(AUTH_ACK));
+        after.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
+        Drive.receive(after, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(after, HexFrames.bytes(HexFrames.HELLO_ACK));
+        Drive.receive(after, HexFrames.bytes(HexFrames.AUTH_ACK));
 
         final String pingFrame = "0000001800020000000000000000000000000000" + "0102030405060708";
-        assertThat(Arrays.asList(sent(before), sent(after)))
+        assertThat(Arrays.asList(Observed.sent(before), Observed.sent(after)))
                 .containsExactly(
-                        HELLO_ACK + AUTH_ANONYMOUS + pingFrame + requestFrame(257, Long.MAX_VALUE, "") + CLOSE_NO_ERROR,
-                        HELLO_ACK + AUTH_ANONYMOUS + requestFrame(257, Long.MAX_VALUE, "") + CLOSE_NO_ERROR);
+                        HexFrames.HELLO_ACK
+                                + HexFrames.AUTH_ANONYMOUS
+                                + pingFrame
+                                + HexFrames.requestFrame(257, Long.MAX_VALUE, "")
+                                + HexFrames.CLOSE_NO_ERROR,
+                        HexFrames.HELLO_ACK
+                                + HexFrames.AUTH_ANONYMOUS
+                                + HexFrames.requestFrame(257, Long.MAX_VALUE, "")
+                                + HexFrames.CLOSE_NO_ERROR);
     }
 
     @Test
     void pingSendsTheEightBytes() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        server.ping(bytes(PING_PAYLOAD));
+        server.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
 
-        assertThat(sent(server)).isEqualTo("0000001800020000000000000000000000000000" + "0102030405060708");
+        assertThat(Observed.sent(server)).isEqualTo("0000001800020000000000000000000000000000" + "0102030405060708");
     }
 
     @Test
     void pingWaitsBeforeTheServerReceivesHello() {
-        assertOpenAndSilent(serverWithDeferredPing());
+        Observed.assertOpenAndSilent(serverWithDeferredPing());
     }
 
     @Test
     void pingWaitsUntilTheAuthGateOpens() {
-        assertThat(sent(serverAfterHelloAckWithDeferredPing())).isEqualTo(HELLO_ACK);
+        assertThat(Observed.sent(serverAfterHelloAckWithDeferredPing())).isEqualTo(HexFrames.HELLO_ACK);
     }
 
     @Test
@@ -84,19 +94,20 @@ abstract class EndpointPart17 extends EndpointPart16 {
         final Endpoint server = serverAfterHelloAckWithDeferredPing();
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes(AUTH_ANONYMOUS));
+        Drive.receive(server, HexFrames.bytes(HexFrames.AUTH_ANONYMOUS));
 
-        assertThat(sent(server)).isEqualTo(AUTH_ACK + "0000001800020000000000000000000000000000" + "0102030405060708");
+        assertThat(Observed.sent(server))
+                .isEqualTo(HexFrames.AUTH_ACK + "0000001800020000000000000000000000000000" + "0102030405060708");
     }
 
     @Test
     void closeSendsCloseAndClosesWhenNothingIsPending() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
         server.close(ErrorCode.NO_ERROR);
 
-        assertThat(Arrays.asList(sent(server), kinds(server)))
-                .containsExactly(CLOSE_NO_ERROR, Collections.singletonList(Event.Kind.CLOSED));
+        assertThat(Arrays.asList(Observed.sent(server), Observed.kinds(server)))
+                .containsExactly(HexFrames.CLOSE_NO_ERROR, Collections.singletonList(Event.Kind.CLOSED));
     }
 
     @Override

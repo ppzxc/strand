@@ -15,7 +15,7 @@ abstract class EndpointNextDeadlinePart0 {
     static final long FAR = Long.MAX_VALUE / 4;
 
     static byte[] bytes(final String hex) {
-        return EndpointTest.bytes(hex);
+        return HexFrames.bytes(hex);
     }
 
     static EndpointConfig quiet() {

@@ -9,11 +9,11 @@ abstract class EndpointPart31 extends EndpointPart30 {
 
     @Test
     void largestStreamNumberIsAccepted() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes(requestFrame(257, Long.MAX_VALUE, "")));
+        Drive.receive(server, HexFrames.bytes(HexFrames.requestFrame(257, Long.MAX_VALUE, "")));
 
-        assertThat(kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
+        assertThat(Observed.kinds(server)).containsExactly(Event.Kind.REQUEST_RECEIVED);
     }
 
     @Test
@@ -24,7 +24,7 @@ abstract class EndpointPart31 extends EndpointPart30 {
 
         client.request(257, new byte[0]);
 
-        assertFailedLocally(client);
+        ResultEvents.assertFailedLocally(client);
     }
 
     @Test
@@ -35,7 +35,7 @@ abstract class EndpointPart31 extends EndpointPart30 {
 
         client.request(257, new byte[0]);
 
-        assertThat(sent(client)).isEqualTo(requestFrame(257, 3, ""));
+        assertThat(Observed.sent(client)).isEqualTo(HexFrames.requestFrame(257, 3, ""));
     }
 
     @Test
@@ -45,13 +45,14 @@ abstract class EndpointPart31 extends EndpointPart30 {
         client.request(257, new byte[0]);
         client.request(257, new byte[0]);
         Drive.drainMessages(client);
-        softly.assertThat(localUnavailableEvents(Drive.drainEvents(client))).isTrue();
-        Drive.receive(client, bytes(appFrame(1, 0, "")));
+        softly.assertThat(ResultEvents.localUnavailableEvents(Drive.drainEvents(client)))
+                .isTrue();
+        Drive.receive(client, HexFrames.bytes(HexFrames.appFrame(1, 0, "")));
         Drive.drainEvents(client);
 
         client.request(257, new byte[0]);
 
-        softly.assertThat(sent(client)).isEqualTo(requestFrame(257, 3, ""));
+        softly.assertThat(Observed.sent(client)).isEqualTo(HexFrames.requestFrame(257, 3, ""));
         softly.assertAll();
     }
 
@@ -61,40 +62,40 @@ abstract class EndpointPart31 extends EndpointPart30 {
 
         client.request(257, new byte[0]);
 
-        assertFailedLocally(client);
+        ResultEvents.assertFailedLocally(client);
     }
 
     @Test
     void closeFrameWithLengthBelowMinimumClosesSilently() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes("0000000f0003" + "00000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000000f0003" + "00000000000000000000000000"));
 
-        softly.assertThat(sent(server)).isEmpty();
-        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(Observed.sent(server)).isEmpty();
+        softly.assertThat(Observed.kinds(server)).containsExactly(Event.Kind.CLOSED);
         softly.assertAll();
     }
 
     @Test
     void closeFrameWithLengthAboveMaxFrameSizeClosesSilently() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes("00400001" + "0003000000000000" + "00000000"));
+        Drive.receive(server, HexFrames.bytes("00400001" + "0003000000000000" + "00000000"));
 
-        softly.assertThat(sent(server)).isEmpty();
-        softly.assertThat(kinds(server)).containsExactly(Event.Kind.CLOSED);
+        softly.assertThat(Observed.sent(server)).isEmpty();
+        softly.assertThat(Observed.kinds(server)).containsExactly(Event.Kind.CLOSED);
         softly.assertAll();
     }
 
     @Test
     void nonCloseFrameWithLengthBelowMinimumStillGetsProtocolError() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes("0000000f0004" + "00000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000000f0004" + "00000000000000000000000000"));
 
-        assertClosedWithProtocolError(server);
+        Observed.assertClosedWithProtocolError(server);
     }
 
     @Override

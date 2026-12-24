@@ -10,117 +10,119 @@ abstract class EndpointPart21 extends EndpointPart20 {
 
     @Test
     void pingWithoutAnAckClosesWithUnresponsiveAfterTheWait() {
-        final Endpoint server = establishedWith(ONE_SECOND);
-        server.ping(bytes(PING_PAYLOAD));
+        final Endpoint server = Handshake.establishedWith(Handshake.ONE_SECOND);
+        server.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
         Drive.drainMessages(server);
 
         Drive.advance(server, 999);
-        final boolean openBeforeTimeout = isOpenAndSilent(server);
+        final boolean openBeforeTimeout = Observed.isOpenAndSilent(server);
         Drive.advance(server, 2);
 
-        assertThat(Arrays.asList(openBeforeTimeout, isClosedUnresponsive(server)))
+        assertThat(Arrays.asList(openBeforeTimeout, Observed.isClosedUnresponsive(server)))
                 .containsExactly(true, true);
     }
 
     @Test
     void clientPingWithoutAnAckClosesWithUnresponsiveAfterTheWait() {
-        final Endpoint client = Endpoint.client(ONE_SECOND);
-        Drive.receive(client, bytes(HELLO));
-        Drive.receive(client, bytes(HELLO_ACK));
-        client.ping(bytes(PING_PAYLOAD));
+        final Endpoint client = Endpoint.client(Handshake.ONE_SECOND);
+        Drive.receive(client, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(client, HexFrames.bytes(HexFrames.HELLO_ACK));
+        client.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
         Drive.drainMessages(client);
 
         Drive.advance(client, 1001);
 
-        assertClosedUnresponsive(client);
+        Observed.assertClosedUnresponsive(client);
     }
 
     @Test
     void anAckPingWithTheSamePayloadCancelsTheWait() {
-        final Endpoint server = establishedWith(ONE_SECOND);
-        server.ping(bytes(PING_PAYLOAD));
+        final Endpoint server = Handshake.establishedWith(Handshake.ONE_SECOND);
+        server.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
         Drive.advance(server, 999);
-        Drive.receive(server, bytes(PING_ACK));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING_ACK));
         Drive.drainMessages(server);
 
         Drive.advance(server, 5000);
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void anAckPingWithAnotherPayloadIsIgnoredAndTheWaitContinues() {
-        final Endpoint server = establishedWith(ONE_SECOND);
-        server.ping(bytes("ffffffffffffffff"));
+        final Endpoint server = Handshake.establishedWith(Handshake.ONE_SECOND);
+        server.ping(HexFrames.bytes("ffffffffffffffff"));
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes(PING_ACK));
-        final boolean openAfterOtherAck = isOpenAndSilent(server);
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING_ACK));
+        final boolean openAfterOtherAck = Observed.isOpenAndSilent(server);
         Drive.advance(server, 1001);
 
-        assertThat(Arrays.asList(openAfterOtherAck, isClosedUnresponsive(server)))
+        assertThat(Arrays.asList(openAfterOtherAck, Observed.isClosedUnresponsive(server)))
                 .containsExactly(true, true);
     }
 
     @Test
     void anUnsolicitedAckPingIsIgnored() {
-        final Endpoint server = establishedWith(ONE_SECOND);
+        final Endpoint server = Handshake.establishedWith(Handshake.ONE_SECOND);
 
-        Drive.receive(server, bytes(PING_ACK));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING_ACK));
         Drive.advance(server, 5000);
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void overlappingPingsAreWaitedOnSeparately() {
-        final Endpoint server = establishedWith(ONE_SECOND);
-        server.ping(bytes(PING_PAYLOAD));
+        final Endpoint server = Handshake.establishedWith(Handshake.ONE_SECOND);
+        server.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
         Drive.advance(server, 600);
-        server.ping(bytes("ffffffffffffffff"));
-        Drive.receive(server, bytes(PING_ACK));
+        server.ping(HexFrames.bytes("ffffffffffffffff"));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING_ACK));
         Drive.drainMessages(server);
 
         Drive.advance(server, 500);
-        final boolean openAfterExpiry = isOpenAndSilent(server);
+        final boolean openAfterExpiry = Observed.isOpenAndSilent(server);
         Drive.advance(server, 600);
 
-        assertThat(Arrays.asList(openAfterExpiry, isClosedUnresponsive(server))).containsExactly(true, true);
+        assertThat(Arrays.asList(openAfterExpiry, Observed.isClosedUnresponsive(server)))
+                .containsExactly(true, true);
     }
 
     @Test
     void oneAckEndsOnlyOneOfTwoPingsWithTheSamePayload() {
-        final Endpoint server = establishedWith(ONE_SECOND);
-        server.ping(bytes(PING_PAYLOAD));
+        final Endpoint server = Handshake.establishedWith(Handshake.ONE_SECOND);
+        server.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
         Drive.advance(server, 500);
-        server.ping(bytes(PING_PAYLOAD));
-        Drive.receive(server, bytes(PING_ACK));
+        server.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING_ACK));
         Drive.drainMessages(server);
 
         Drive.advance(server, 501);
-        final boolean openAfterExpiry = isOpenAndSilent(server);
+        final boolean openAfterExpiry = Observed.isOpenAndSilent(server);
         Drive.advance(server, 500);
 
-        assertThat(Arrays.asList(openAfterExpiry, isClosedUnresponsive(server))).containsExactly(true, true);
+        assertThat(Arrays.asList(openAfterExpiry, Observed.isClosedUnresponsive(server)))
+                .containsExactly(true, true);
     }
 
     @Test
     void pingWaitExpiringWhileClosingClosesWithoutAClosePendingRequestsFail() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint client = Endpoint.client(ONE_SECOND);
-        Drive.receive(client, bytes(HELLO));
-        Drive.receive(client, bytes(HELLO_ACK));
-        clientPassesAuthGate(client);
+        final Endpoint client = Endpoint.client(Handshake.ONE_SECOND);
+        Drive.receive(client, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(client, HexFrames.bytes(HexFrames.HELLO_ACK));
+        Handshake.clientPassesAuthGate(client);
         client.request(257, new byte[0]);
-        client.ping(bytes(PING_PAYLOAD));
+        client.ping(HexFrames.bytes(HexFrames.PING_PAYLOAD));
         Drive.drainMessages(client);
-        Drive.receive(client, bytes(closeNoErrorLast(1)));
+        Drive.receive(client, HexFrames.bytes(HexFrames.closeNoErrorLast(1)));
         softly.assertThat(Drive.drainEvents(client)).isEmpty();
 
         Drive.advance(client, 1001);
 
         softly.assertThat(Drive.drainMessages(client)).isEmpty();
-        softly.assertThat(kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
+        softly.assertThat(Observed.kinds(client)).containsExactly(Event.Kind.RESULT, Event.Kind.CLOSED);
         softly.assertAll();
     }
 

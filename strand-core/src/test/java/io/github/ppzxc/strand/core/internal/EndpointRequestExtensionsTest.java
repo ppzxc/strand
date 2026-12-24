@@ -17,7 +17,7 @@ class EndpointRequestExtensionsTest extends EndpointRequestExtensionsPart0 {
     void invalidKnownExtensionValueIsRejected() {
         final Endpoint client = establishedClient();
 
-        final byte[] badTimeout = EndpointTest.bytes("000100020001");
+        final byte[] badTimeout = HexFrames.bytes("000100020001");
 
         assertThatThrownBy(() -> client.request(TYPE, NO_BYTES, 0, badTimeout))
                 .isInstanceOf(IllegalArgumentException.class);

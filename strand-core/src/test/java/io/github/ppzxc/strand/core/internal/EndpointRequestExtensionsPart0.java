@@ -14,7 +14,7 @@ abstract class EndpointRequestExtensionsPart0 {
     static final int TYPE = 0x0100;
     static final byte[] NO_BYTES = new byte[0];
 
-    static final byte[] EXTENSIONS = EndpointTest.bytes("00020003aabbcc");
+    static final byte[] EXTENSIONS = HexFrames.bytes("00020003aabbcc");
 
     static Endpoint establishedClient() {
         final Endpoint client = Endpoint.client(EndpointConfig.defaults());

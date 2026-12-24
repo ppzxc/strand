@@ -8,74 +8,74 @@ abstract class EndpointPart9 extends EndpointPart8 {
 
     @Test
     void firstFrameThatIsNotHelloClosesSilently() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        Drive.receive(server, bytes(PING));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
     void firstFrameWithAnApplicationTypeClosesSilently() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        Drive.receive(server, bytes("0000001001010000000000000000000100000000"));
+        Drive.receive(server, HexFrames.bytes("0000001001010000000000000000000100000000"));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
     void firstFrameWithAReservedControlTypeClosesSilently() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        Drive.receive(server, bytes("0000001000050000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000050000000000000000000000000000"));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
     void firstFrameWithANonzeroStreamIdClosesSilently() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        Drive.receive(server, bytes("0000001000010000000000000000000100000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010000000000000000000100000000"));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
     void firstFrameWithTheAckFlagClosesSilently() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        Drive.receive(server, bytes(HELLO_ACK));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO_ACK));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
     void firstFrameWithAnUndefinedFlagClosesSilently() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        Drive.receive(server, bytes("0000001000018000000000000000000000000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000018000000000000000000000000000"));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
     void firstFrameWithLengthBelowTheMinimumClosesSilently() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        Drive.receive(server, bytes("00000004"));
+        Drive.receive(server, HexFrames.bytes("00000004"));
 
-        assertClosedSilently(server);
+        Observed.assertClosedSilently(server);
     }
 
     @Test
     void firstFrameStatusAndReservedAreNotChecked() {
-        final Endpoint server = serverAfterPreface();
+        final Endpoint server = Handshake.serverAfterPreface();
 
-        Drive.receive(server, bytes("00000010000100ff00000000000000000000ffff"));
+        Drive.receive(server, HexFrames.bytes("00000010000100ff00000000000000000000ffff"));
 
-        assertThat(sent(server)).isEqualTo(HELLO_ACK);
+        assertThat(Observed.sent(server)).isEqualTo(HexFrames.HELLO_ACK);
     }
 
     @Override

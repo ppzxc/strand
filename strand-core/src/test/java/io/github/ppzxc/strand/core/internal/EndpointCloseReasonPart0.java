@@ -15,7 +15,7 @@ abstract class EndpointCloseReasonPart0 {
     static final String BAD_FRAME = "0000000f0004" + "00000000000000000000000000";
 
     static byte[] bytes(final String hex) {
-        return EndpointTest.bytes(hex);
+        return HexFrames.bytes(hex);
     }
 
     static Endpoint openServer() {
@@ -66,7 +66,7 @@ abstract class EndpointCloseReasonPart0 {
 
         server.close(ErrorCode.NO_ERROR, "hi");
 
-        assertThat(EndpointTest.hex(Drive.drainMessages(server).get(0).bytes()))
+        assertThat(HexFrames.hex(Drive.drainMessages(server).get(0).bytes()))
                 .isEqualTo("0000001e000300000000000000000000000000000000000000000000000000006869");
     }
 

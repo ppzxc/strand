@@ -6,89 +6,91 @@ abstract class EndpointPart11 extends EndpointPart10 {
 
     @Test
     void ackHelloWithAPayloadClosesWithProtocolError() {
-        final Endpoint server = serverAfterPreface();
-        Drive.receive(server, bytes(HELLO));
+        final Endpoint server = Handshake.serverAfterPreface();
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes("0000001600010100000000000000000000000000000200000064"));
+        Drive.receive(server, HexFrames.bytes("0000001600010100000000000000000000000000000200000064"));
 
-        assertClosedWithProtocolError(server);
+        Observed.assertClosedWithProtocolError(server);
     }
 
     @Test
     void ackHelloWithANonzeroStreamIdClosesWithProtocolError() {
-        final Endpoint server = serverAfterPreface();
-        Drive.receive(server, bytes(HELLO));
+        final Endpoint server = Handshake.serverAfterPreface();
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes("0000001000010100000000000000000100000000"));
+        Drive.receive(server, HexFrames.bytes("0000001000010100000000000000000100000000"));
 
-        assertClosedWithProtocolError(server);
+        Observed.assertClosedWithProtocolError(server);
     }
 
     @Test
     void aSecondParameterHelloClosesWithProtocolError() {
-        final Endpoint server = serverAfterPreface();
-        Drive.receive(server, bytes(HELLO));
+        final Endpoint server = Handshake.serverAfterPreface();
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes(HELLO));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
 
-        assertClosedWithProtocolError(server);
+        Observed.assertClosedWithProtocolError(server);
     }
 
     @Test
     void aSecondAckClosesWithProtocolError() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes(HELLO_ACK));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO_ACK));
 
-        assertClosedWithProtocolError(server);
+        Observed.assertClosedWithProtocolError(server);
     }
 
     @Test
     void frameLengthAboveTheAnnouncedLimitClosesWithProtocolError() {
-        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16_384));
-        Drive.receive(server, bytes(HELLO));
-        Drive.receive(server, bytes(HELLO_ACK));
+        final Endpoint server =
+                Handshake.serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16_384));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO_ACK));
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes("00003ffd0002"));
+        Drive.receive(server, HexFrames.bytes("00003ffd0002"));
 
-        assertClosedWithProtocolError(server);
+        Observed.assertClosedWithProtocolError(server);
     }
 
     @Test
     void frameLengthAtTheAnnouncedLimitIsAccepted() {
-        final Endpoint server = serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16_384));
-        Drive.receive(server, bytes(HELLO));
-        Drive.receive(server, bytes(HELLO_ACK));
+        final Endpoint server =
+                Handshake.serverAfterPreface(EndpointConfig.defaults().maxFrameSize(16_384));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO_ACK));
         Drive.drainMessages(server);
 
-        Drive.receive(server, bytes("00003ffc"));
+        Drive.receive(server, HexFrames.bytes("00003ffc"));
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Test
     void frameLengthBelowTheMinimumClosesWithProtocolError() {
-        final Endpoint server = established();
+        final Endpoint server = Handshake.established();
 
-        Drive.receive(server, bytes("0000000f0002"));
+        Drive.receive(server, HexFrames.bytes("0000000f0002"));
 
-        assertClosedWithProtocolError(server);
+        Observed.assertClosedWithProtocolError(server);
     }
 
     @Test
     void nothingIsHandledOnceClosed() {
-        final Endpoint server = established();
-        Drive.receive(server, bytes("0000000f0002"));
+        final Endpoint server = Handshake.established();
+        Drive.receive(server, HexFrames.bytes("0000000f0002"));
         Drive.drainMessages(server);
         Drive.drainEvents(server);
 
-        Drive.receive(server, bytes(PING));
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING));
 
-        assertOpenAndSilent(server);
+        Observed.assertOpenAndSilent(server);
     }
 
     @Override
