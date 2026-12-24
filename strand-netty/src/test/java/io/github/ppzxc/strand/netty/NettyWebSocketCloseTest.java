@@ -5,35 +5,43 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
+class NettyWebSocketCloseTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
+    final CompletableFuture<NettyStrandConnection> accepted = new CompletableFuture<>();
+
     @Test
     void normalCloseEndsWithConnectionCloseThenWebSocketClose1000()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        startServer();
-        final WsPeer peer = closeables.track(peer());
-        awaitOpen(peer);
+        final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(server.peer());
+        NettyWebSocketCloseSupport.awaitOpen(peer);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 
         connection.close();
 
-        awaitWebSocketClose(peer);
-        softly.assertThat(status(peer)).isEqualTo(1000);
+        NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
+        softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1000);
         softly.assertThat(peer.closes().get(0).closeReason()).isEmpty();
         final List<String> arrivals = peer.arrivals();
         softly.assertThat(arrivals.indexOf("CLOSE:1000")).isGreaterThan(arrivals.lastIndexOf("BINARY"));
@@ -48,9 +56,9 @@ class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        startServer();
-        final WsPeer peer = closeables.track(peer());
-        awaitOpen(peer);
+        final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(server.peer());
+        NettyWebSocketCloseSupport.awaitOpen(peer);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         final int before = peer.binaryMessages().size();
 
@@ -59,8 +67,8 @@ class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
         }
         connection.close();
 
-        awaitWebSocketClose(peer);
-        softly.assertThat(lastArrival(peer)).isEqualTo("CLOSE:1000");
+        NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
+        softly.assertThat(NettyWebSocketCloseSupport.lastArrival(peer)).isEqualTo("CLOSE:1000");
         softly.assertThat(peer.binaryMessages().size()).isGreaterThan(before);
         softly.assertAll();
     }
@@ -77,16 +85,16 @@ class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        startServer();
-        final WsPeer peer = closeables.track(peer());
-        awaitOpen(peer);
-        final int errorCode = errorCodeOf(code);
+        final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(server.peer());
+        NettyWebSocketCloseSupport.awaitOpen(peer);
+        final int errorCode = NettyWebSocketCloseSupport.errorCodeOf(code);
 
         peer.run(endpoint -> endpoint.close(errorCode));
 
-        awaitWebSocketClose(peer);
-        softly.assertThat(status(peer)).isEqualTo(expectedStatus);
-        softly.assertThat(status(peer)).isNotEqualTo(1000);
+        NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
+        softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(expectedStatus);
+        softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isNotEqualTo(1000);
         softly.assertThat(peer.closes().get(0).closeReason()).isEmpty();
         softly.assertAll();
     }
@@ -96,15 +104,15 @@ class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        startServer();
-        final WsPeer peer = closeables.track(peer());
-        awaitOpen(peer);
+        final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(server.peer());
+        NettyWebSocketCloseSupport.awaitOpen(peer);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 
         connection.closeExcessiveUse();
 
-        awaitWebSocketClose(peer);
-        softly.assertThat(status(peer)).isEqualTo(1008);
+        NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
+        softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1008);
         softly.assertThat(peer.closes().get(0).closeReason()).isEmpty();
         softly.assertAll();
     }
@@ -114,16 +122,17 @@ class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        startServer(
+        final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(
+                closeables,
                 credentials -> AuthenticationResult.rejected(),
                 connection -> PreparedHandler.of(request -> request.respond(Status.OK, request.payload())),
                 null,
                 null);
-        final WsPeer peer = closeables.track(peer());
+        final WsPeer peer = closeables.track(server.peer());
 
-        awaitWebSocketClose(peer);
+        NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
 
-        softly.assertThat(status(peer)).isEqualTo(1008);
+        softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1008);
         softly.assertThat(peer.events())
                 .anyMatch(event -> event.kind() == Event.Kind.CLOSED
                         && event.closeReason().get().errorCode() == ErrorCode.UNAUTHENTICATED);
@@ -135,7 +144,8 @@ class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        startServer(
+        final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(
+                closeables,
                 credentials -> AuthenticationResult.accepted("peer"),
                 connection -> {
                     accepted.complete(connection);
@@ -143,15 +153,15 @@ class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
                 },
                 Duration.ofMillis(100),
                 Duration.ofMillis(200));
-        final WsPeer peer = closeables.track(peer());
-        awaitOpen(peer);
+        final WsPeer peer = closeables.track(server.peer());
+        NettyWebSocketCloseSupport.awaitOpen(peer);
 
         peer.goSilent();
 
-        awaitWebSocketClose(peer);
-        softly.assertThat(status(peer)).isEqualTo(1011);
+        NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
+        softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1011);
         final NettyStrandConnection connection = accepted.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        final CloseNotice notice = fixture.result(connection.closed());
+        final CloseNotice notice = server.result(connection.closed());
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
         softly.assertAll();
     }
@@ -161,27 +171,28 @@ class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        startServer();
-        final WsPeer peer = closeables.track(peer());
-        awaitOpen(peer);
+        final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(server.peer());
+        NettyWebSocketCloseSupport.awaitOpen(peer);
 
         peer.sendText("not binary");
 
-        awaitWebSocketClose(peer);
-        softly.assertThat(status(peer)).isEqualTo(1002);
+        NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
+        softly.assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1002);
         softly.assertThat(peer.closes().get(0).closeReason()).isEmpty();
         softly.assertAll();
     }
 
     @Test
     void aPrefaceErrorClosesWith1002() throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        startServer();
-        final WsPeer peer = closeables.track(WsPeer.connect(port, PATH, EndpointConfig.defaults(), false));
+        final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(
+                WsPeer.connect(server.port(), NettyWebSocketCloseSupport.PATH, EndpointConfig.defaults(), false));
 
         peer.sendBinary(new byte[8]);
 
-        awaitWebSocketClose(peer);
-        assertThat(status(peer)).isEqualTo(1002);
+        NettyWebSocketCloseSupport.awaitWebSocketClose(peer);
+        assertThat(NettyWebSocketCloseSupport.status(peer)).isEqualTo(1002);
     }
 
     @Test
@@ -189,9 +200,9 @@ class NettyWebSocketCloseTest extends NettyWebSocketCloseWork3 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        startServer();
-        final WsPeer peer = closeables.track(peer());
-        awaitOpen(peer);
+        final NettyWebSocketCloseServer server = NettyWebSocketCloseServer.start(closeables, accepted);
+        final WsPeer peer = closeables.track(server.peer());
+        NettyWebSocketCloseSupport.awaitOpen(peer);
 
         peer.sendPing(new byte[] {1, 2, 3});
 
