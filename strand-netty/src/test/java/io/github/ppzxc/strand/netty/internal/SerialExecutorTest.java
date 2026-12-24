@@ -70,6 +70,20 @@ class SerialExecutorTest {
     }
 
     @Test
+    void aTaskSubmittedFromTheOnlyBackingThreadStillRuns()
+            throws InterruptedException, ExecutionException, TimeoutException {
+        try (ExecutorHarness pool = ExecutorHarness.singleThreaded()) {
+            final SerialExecutor serial = new SerialExecutor(pool);
+            final CountDownLatch done = new CountDownLatch(2);
+
+            pool.execute(() -> serial.execute(done::countDown));
+            pool.execute(() -> serial.execute(done::countDown));
+
+            assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
     void rejectionOfTheBackingExecutorFailsTheSubmissionAndLeavesNothingQueued() {
         final SoftAssertions softly = new SoftAssertions();
 
