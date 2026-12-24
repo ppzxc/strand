@@ -57,7 +57,7 @@ class EnginePart4 extends EngineRequest {
         } finally {
             stopped.set(true);
             try {
-                abandonRemaining();
+                commands.abandonRemaining();
                 failLeftovers();
                 final Throwable cause = fatal != null ? fatal : connectFailure;
                 failPreparation(stage, cause != null ? cause : new IllegalStateException("연결이 준비 중에 끝났다"));

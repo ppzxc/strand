@@ -19,44 +19,8 @@ class EngineRequest extends EnginePart3 {
         super(facade, params, channel);
     }
 
-    void submit(final Command command) {
-        commands.add(command);
-        wake();
-        if (stopped.get()) {
-            abandonRemaining();
-        }
-    }
-
-    void abandonRemaining() {
-        Command command = commands.poll();
-        while (command != null) {
-            command.abandon();
-            command = commands.poll();
-        }
-    }
-
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    void wake() {
-        if (!wakeQueued.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            loop.execute(() -> {
-                wakeQueued.set(false);
-                final ConnectionEngine.EngineLoop current = active;
-                if (current != null) {
-                    current.drive();
-                }
-            });
-        } catch (RuntimeException e) {
-            wakeQueued.set(false);
-            abandonRemaining();
-        }
-    }
-
     void abort() {
-        abortRequested.set(true);
-        wake();
+        commands.abort();
     }
 
     void releaseSlots() {
@@ -108,12 +72,6 @@ class EngineRequest extends EnginePart3 {
     void shutdownAbort() {
         connectionParams.cancelAttempt();
         abort();
-    }
-
-    interface Command {
-        void execute(ConnectionEngine.EngineLoop loop);
-
-        void abandon();
     }
 
     final class OutgoingEntry {

@@ -16,7 +16,6 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
@@ -36,10 +35,8 @@ class EngineState {
     final AtomicReference<StrandChannel> channel;
     final EventLoop loop;
     final CollectionSpace collectionSpace;
-    final Queue<EngineRequest.Command> commands = new ConcurrentLinkedQueue<>();
+    final ConnectionCommands commands;
     final ResultCompletion<CloseNotice> closeCompletion;
-    final AtomicBoolean closeSubmitted = new AtomicBoolean();
-    final AtomicBoolean wakeQueued = new AtomicBoolean();
     final AtomicBoolean tornDown = new AtomicBoolean();
     final AtomicBoolean abortRequested = new AtomicBoolean();
     final AtomicBoolean stopped = new AtomicBoolean();
@@ -77,6 +74,7 @@ class EngineState {
         this.channel = new AtomicReference<>(channel);
         this.loop = params.eventLoop();
         this.requestBudgets = new RequestBudgets(params);
+        this.commands = new ConnectionCommands(this, loop);
         this.stage =
                 params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
         this.collectionSpace = CollectionSpace.of(
@@ -89,5 +87,21 @@ class EngineState {
                 params.budgets().observationBudget(),
                 params.budgets().ownerObservationBudget(),
                 new ObservationBudget(NOTICE_SLOTS));
+    }
+
+    ConnectionParams params() {
+        return connectionParams;
+    }
+
+    boolean isStopped() {
+        return stopped.get();
+    }
+
+    void requestAbort() {
+        abortRequested.set(true);
+    }
+
+    ConnectionEngine.@Nullable EngineLoop activeLoop() {
+        return active;
     }
 }

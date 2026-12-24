@@ -263,7 +263,7 @@ final class ConnectionEngine extends EngineLoops {
             }
             inbound.process();
             advanceClock();
-            runCommands();
+            commands.runAll(this);
             if (abortRequested.get()) {
                 coreEndpoint.disconnect();
                 finished = true;
@@ -274,14 +274,6 @@ final class ConnectionEngine extends EngineLoops {
             collectEvents();
             blocked = outbound.pending() || (tls != null && tls.pendingOutput());
             finishClosing();
-        }
-
-        private void runCommands() {
-            Command command = commands.poll();
-            while (command != null) {
-                command.execute(this);
-                command = commands.poll();
-            }
         }
 
         @Override

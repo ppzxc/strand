@@ -13,12 +13,10 @@ import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.internal.AuthDecision;
-import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
@@ -59,7 +57,7 @@ class EngineDispatch extends EnginePipes {
         } catch (Throwable t) {
             failure = t;
         }
-        submit(new FactoryCompleteCommand(prepared, failure));
+        commands.submit(new FactoryCompleteCommand(prepared, failure));
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
@@ -78,27 +76,23 @@ class EngineDispatch extends EnginePipes {
             connectionParams.budgets().releaseOwner(Resource.AUTHENTICATION_TASKS, 1);
             connectionParams.budgets().release(Resource.PREPARATION_BYTES, retained);
         }
-        submit(new AuthenticationCompleteCommand(authenticationId, result, failure));
+        commands.submit(new AuthenticationCompleteCommand(authenticationId, result, failure));
     }
 
     void close() {
-        if (closeSubmitted.compareAndSet(false, true)) {
-            submit(new EndpointCall(endpoint -> endpoint.close(ErrorCode.NO_ERROR)));
-        }
+        commands.close();
     }
 
     void expireCredential() {
-        requireServer("expireCredential");
-        submit(new EndpointCall(Endpoint::credentialExpired));
+        commands.expireCredential();
     }
 
     void revokeCredential() {
-        requireServer("revokeCredential");
-        submit(new EndpointCall(Endpoint::credentialRevoked));
+        commands.revokeCredential();
     }
 
     void closeExcessiveUse() {
-        submit(new EndpointCall(endpoint -> endpoint.close(ErrorCode.EXCESSIVE_USE)));
+        commands.closeExcessiveUse();
     }
 
     void cancelAttempt() {
@@ -109,7 +103,7 @@ class EngineDispatch extends EnginePipes {
             if (active == null) {
                 setupFailed(new ConnectionAttemptCancelledException());
             } else {
-                submit(new CancelAttemptCommand());
+                commands.submit(new CancelAttemptCommand());
             }
         });
     }
@@ -138,7 +132,7 @@ class EngineDispatch extends EnginePipes {
             } else {
                 entry = new OutgoingEntry(result, request.type(), extensions, request.payload(), bytes, deadlineAt);
                 entry.reserved = true;
-                submit(new RequestCommand(entry));
+                commands.submit(new RequestCommand(entry));
             }
         }
         return new Handle(entry);
@@ -155,7 +149,7 @@ class EngineDispatch extends EnginePipes {
             result.complete(ended);
         } else if (state.tryStartResponding()) {
             if (connectionParams.budgets().tryReserve(Resource.RESPONSE_BYTES, body.length)) {
-                submit(new RespondCommand(state, status, body.clone(), result));
+                commands.submit(new RespondCommand(state, status, body.clone(), result));
             } else {
                 state.stopResponding();
                 final ResponseAcceptance nowEnded = state.endedAcceptance();
@@ -186,28 +180,12 @@ class EngineDispatch extends EnginePipes {
         @Override
         public void cancel() {
             if (!entry.isDone() && cancelSubmitted.compareAndSet(false, true)) {
-                submit(new CancelCommand(entry));
+                commands.submit(new CancelCommand(entry));
             }
         }
     }
 
-    private static final class EndpointCall implements Command {
-        private final Consumer<Endpoint> call;
-
-        EndpointCall(final Consumer<Endpoint> call) {
-            this.call = call;
-        }
-
-        @Override
-        public void execute(final ConnectionEngine.EngineLoop loop) {
-            call.accept(loop.endpoint());
-        }
-
-        @Override
-        public void abandon() {}
-    }
-
-    private final class RequestCommand implements Command {
+    private final class RequestCommand implements LoopCommand {
         private final OutgoingEntry entry;
 
         RequestCommand(final OutgoingEntry entry) {
@@ -242,7 +220,7 @@ class EngineDispatch extends EnginePipes {
         }
     }
 
-    private static final class CancelCommand implements Command {
+    private static final class CancelCommand implements LoopCommand {
         private final OutgoingEntry entry;
 
         CancelCommand(final OutgoingEntry entry) {
@@ -258,7 +236,7 @@ class EngineDispatch extends EnginePipes {
         public void abandon() {}
     }
 
-    private final class RespondCommand implements Command {
+    private final class RespondCommand implements LoopCommand {
         private final IncomingState state;
         private final int status;
 
@@ -317,7 +295,7 @@ class EngineDispatch extends EnginePipes {
         }
     }
 
-    private static final class CancelAttemptCommand implements Command {
+    private static final class CancelAttemptCommand implements LoopCommand {
         @Override
         public void execute(final ConnectionEngine.EngineLoop loop) {
             loop.cancelAttempt();
@@ -327,7 +305,7 @@ class EngineDispatch extends EnginePipes {
         public void abandon() {}
     }
 
-    private final class AuthenticationCompleteCommand implements Command {
+    private final class AuthenticationCompleteCommand implements LoopCommand {
         private final long authenticationId;
         private final AuthenticationResult result;
         private final @Nullable Throwable failure;
@@ -370,7 +348,7 @@ class EngineDispatch extends EnginePipes {
         public void abandon() {}
     }
 
-    private final class FactoryCompleteCommand implements Command {
+    private final class FactoryCompleteCommand implements LoopCommand {
         private final @Nullable PreparedHandler prepared;
         private final @Nullable Throwable failure;
 

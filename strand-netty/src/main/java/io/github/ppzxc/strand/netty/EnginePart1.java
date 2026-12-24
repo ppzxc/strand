@@ -36,12 +36,6 @@ class EnginePart1 extends EngineState {
         current.accept(bytes);
     }
 
-    void requireServer(final String operation) {
-        if (connectionParams.role() != ConnectionParams.Role.SERVER) {
-            throw new IllegalStateException(operation + "은 서버 연결에서만 부를 수 있다");
-        }
-    }
-
     void confirmAttempt() {
         connectionParams.confirmAttempt();
     }
