@@ -1,36 +1,25 @@
 package io.github.ppzxc.strand.core;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static io.github.ppzxc.strand.core.StrandVersionFixture.FALLBACK_VERSION;
+import static io.github.ppzxc.strand.core.StrandVersionFixture.JAR_SUFFIX;
+import static io.github.ppzxc.strand.core.StrandVersionFixture.codeSource;
 
 import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSource;
-import java.util.jar.JarOutputStream;
-import java.util.zip.ZipEntry;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-class StrandVersionTest extends StrandVersionPart0 {
+class StrandVersionFallbackTest {
+
+    @TempDir
+    Path tempDir;
+
     private static CodeSource blockedCodeSource() {
         throw new SecurityException("blocked");
-    }
-
-    @Override
-    boolean isStrandVersionPart0() {
-        return true;
-    }
-
-    @Test
-    void returnsNullWhenJarHasNoManifest() throws IOException {
-        final Path jar = Files.createTempFile(tempDir, "no-manifest", JAR_SUFFIX);
-        try (JarOutputStream jos = new JarOutputStream(Files.newOutputStream(jar))) {
-            jos.putNextEntry(new ZipEntry("x.txt"));
-            jos.closeEntry();
-        }
-
-        assertThat(StrandVersion.versionOf(codeSource(jar.toUri().toURL()))).isNull();
     }
 
     @Test
@@ -66,18 +55,10 @@ class StrandVersionTest extends StrandVersionPart0 {
     @Test
     void treatsBlockedCodeSourceLookupAsAbsent() {
         final SoftAssertions softly = new SoftAssertions();
-        softly.assertThat(StrandVersion.codeSourceOf(StrandVersionTest::blockedCodeSource))
+        softly.assertThat(StrandVersion.codeSourceOf(StrandVersionFallbackTest::blockedCodeSource))
                 .isNull();
         final CodeSource source = codeSource(null);
         softly.assertThat(StrandVersion.codeSourceOf(() -> source)).isSameAs(source);
         softly.assertAll();
-    }
-
-    @Test
-    void manifestVersionWinsOverPackageVersion() throws IOException, ReflectiveOperationException {
-        final Path jar = jarWithManifest(JAR_VERSION);
-
-        assertThat(StrandVersion.resolve(codeSource(jar.toUri().toURL()), FALLBACK_VERSION))
-                .isEqualTo(JAR_VERSION);
     }
 }

@@ -1,5 +1,8 @@
 package io.github.ppzxc.strand.core;
 
+import static io.github.ppzxc.strand.core.StrandVersionFixture.FALLBACK_VERSION;
+import static io.github.ppzxc.strand.core.StrandVersionFixture.JAR_SUFFIX;
+import static io.github.ppzxc.strand.core.StrandVersionFixture.codeSource;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -10,9 +13,7 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.AccessController;
-import java.security.CodeSource;
 import java.security.PrivilegedAction;
-import java.security.cert.Certificate;
 import java.util.jar.Attributes;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
@@ -21,19 +22,13 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-abstract class StrandVersionPart0 {
-
-    static final String CLASS_ENTRY = "io/github/ppzxc/strand/core/StrandVersion.class";
-    static final String JAR_VERSION = "4.5.6";
-    static final String FALLBACK_VERSION = "7.7.7";
-    static final String JAR_SUFFIX = ".jar";
+class StrandVersionManifestTest {
 
     @TempDir
     Path tempDir;
 
-    static CodeSource codeSource(final @Nullable URL location) {
-        return new CodeSource(location, (Certificate[]) null);
-    }
+    static final String CLASS_ENTRY = "io/github/ppzxc/strand/core/StrandVersion.class";
+    static final String JAR_VERSION = "4.5.6";
 
     static InputStream openClassBytes() {
         final InputStream stream = StrandVersion.class.getResourceAsStream("/" + CLASS_ENTRY);
@@ -99,5 +94,22 @@ abstract class StrandVersionPart0 {
         assertThat(StrandVersion.versionOf(codeSource(jar.toUri().toURL()))).isEqualTo(JAR_VERSION);
     }
 
-    abstract boolean isStrandVersionPart0();
+    @Test
+    void returnsNullWhenJarHasNoManifest() throws IOException {
+        final Path jar = Files.createTempFile(tempDir, "no-manifest", JAR_SUFFIX);
+        try (JarOutputStream jos = new JarOutputStream(Files.newOutputStream(jar))) {
+            jos.putNextEntry(new ZipEntry("x.txt"));
+            jos.closeEntry();
+        }
+
+        assertThat(StrandVersion.versionOf(codeSource(jar.toUri().toURL()))).isNull();
+    }
+
+    @Test
+    void manifestVersionWinsOverPackageVersion() throws IOException, ReflectiveOperationException {
+        final Path jar = jarWithManifest(JAR_VERSION);
+
+        assertThat(StrandVersion.resolve(codeSource(jar.toUri().toURL()), FALLBACK_VERSION))
+                .isEqualTo(JAR_VERSION);
+    }
 }
