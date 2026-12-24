@@ -136,9 +136,10 @@ final class MessageInbound implements Inbound {
         }
 
         private boolean deliver(final WireMessage message) throws IOException {
+            final CollectionSpace space = wire.isInputEnded() ? EngineState.UNLIMITED_SPACE : collectionSpace;
             final ReceiveProgress progress = message.kind() == WireMessage.Kind.BINARY
-                    ? endpoint.receiveUnit(message.bytes(), 0, message.length(), collectionSpace)
-                    : endpoint.receiveUnsupportedInput(collectionSpace);
+                    ? endpoint.receiveUnit(message.bytes(), 0, message.length(), space)
+                    : endpoint.receiveUnsupportedInput(space);
             loop.collectEvents();
             boolean keepGoing = true;
             if (progress.collectionRequired()) {

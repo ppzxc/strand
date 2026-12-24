@@ -45,6 +45,11 @@ public final class WebSocketWire extends WebSocketIo {
     }
 
     @Override
+    public boolean isInputEnded() {
+        return broken;
+    }
+
+    @Override
     public boolean wirePending() {
         final boolean handshakeBytes =
                 !handshake.outboundMessages().isEmpty() && (!upgradeComplete || handshakePending);
