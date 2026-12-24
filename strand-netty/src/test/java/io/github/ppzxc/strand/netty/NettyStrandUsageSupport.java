@@ -6,16 +6,35 @@ import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.AfterEach;
+import org.assertj.core.api.SoftAssertions;
 
-class NettyStrandUsageWork2 extends NettyStrandUsageWork {
+final class NettyStrandUsageSupport {
+
+    static final String BODY_PAYLOAD = "body";
+
+    static final Logger LOGGER = Logger.getLogger("io.github.ppzxc.strand.netty");
+
+    private NettyStrandUsageSupport() {}
+
+    static void exerciseInterruptedAwait(final SoftAssertions softly) {
+        Thread.interrupted();
+        try {
+            softly.assertThatThrownBy(() ->
+                            awaitResult(() -> FailingCallbacks.failWith(new InterruptedException("test interruption"))))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasCauseInstanceOf(InterruptedException.class);
+            softly.assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
     static <T> T awaitResult(final NettyStrandUsageTest.AwaitableResult<T> result) {
         try {
             return result.await();
@@ -25,11 +44,6 @@ class NettyStrandUsageWork2 extends NettyStrandUsageWork {
         } catch (ExecutionException | TimeoutException e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    @AfterEach
-    void cleanUp() throws IOException {
-        closeables.close();
     }
 
     static Stream<String> transports() {
@@ -58,23 +72,6 @@ class NettyStrandUsageWork2 extends NettyStrandUsageWork {
                     fixture.result(connection.request(Request.of(TYPE, payload)).result());
         }
         return result;
-    }
-
-    static byte[] bytes(final String text) {
-        return text.getBytes(StandardCharsets.UTF_8);
-    }
-
-    Listener listen(final NettyStrandServer server) throws InterruptedException, ExecutionException, TimeoutException {
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        closeables.track(listener::close);
-        return listener;
-    }
-
-    NettyStrandConnection connect(final NettyStrandClient client, final Listener listener)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        closeables.track(connection::abort);
-        return connection;
     }
 
     static void respondUnlessEmpty(final IncomingRequest request) {
