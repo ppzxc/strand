@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
@@ -9,19 +8,13 @@ import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
-class EnginePart5 extends EnginePart4 {
+class EnginePart5 extends EngineRequest {
     EnginePart5(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
     }
 
     void setupFailed(final Throwable cause) {
-        final Runnable fail = () -> {
-            if (connectFailure == null) {
-                connectFailure = cause;
-                finalNotice = CloseNotice.disconnected(cause);
-            }
-            closeChannel();
-        };
+        final Runnable fail = () -> teardown.failSetup(cause);
         if (loop.inEventLoop()) {
             fail.run();
         } else {
@@ -37,7 +30,7 @@ class EnginePart5 extends EnginePart4 {
         }
         current.transportFailed(cause);
         current.drive();
-        closeChannel();
+        teardown.closeChannel();
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")

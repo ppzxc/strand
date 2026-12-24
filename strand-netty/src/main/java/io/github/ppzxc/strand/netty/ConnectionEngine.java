@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.core.internal.Event;
@@ -41,7 +40,7 @@ final class ConnectionEngine extends EngineLoops {
         installed.pipeline().addLast(new Handler());
         installed.closeFuture().addListener(future -> {
             if (installed.equals(Objects.requireNonNull(channel.get()))) {
-                onChannelClosed();
+                teardown.onChannelClosed();
             }
         });
     }
@@ -98,7 +97,7 @@ final class ConnectionEngine extends EngineLoops {
     }
 
     void connectTo(final List<InetSocketAddress> targets, final long bytes) {
-        if (attemptEnded()) {
+        if (teardown.attemptEnded()) {
             return;
         }
         if (connectionParams.hasPreparationBytes()) {
@@ -145,7 +144,7 @@ final class ConnectionEngine extends EngineLoops {
 
     @SuppressWarnings("FutureReturnValueIgnored")
     void connectFailed(final StrandChannel failed, final Throwable cause) {
-        if (attemptEnded()) {
+        if (teardown.attemptEnded()) {
             return;
         }
         if (pendingTargets.isEmpty()) {
@@ -175,9 +174,7 @@ final class ConnectionEngine extends EngineLoops {
             active = created;
             created.drive();
         } catch (IOException | RuntimeException e) {
-            connectFailure = e;
-            finalNotice = CloseNotice.disconnected(e);
-            closeChannel();
+            teardown.failActivation(e);
         }
     }
 
@@ -246,7 +243,7 @@ final class ConnectionEngine extends EngineLoops {
             }
             if (finished) {
                 cancelTimer();
-                closeChannel();
+                teardown.closeChannel();
             } else {
                 updateRead();
                 scheduleTimer();

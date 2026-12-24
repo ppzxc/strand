@@ -1,9 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.CloseNotice;
-import io.github.ppzxc.strand.api.ObservationBudget;
 import io.github.ppzxc.strand.api.Resource;
-import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.core.internal.CollectionSpace;
 import io.github.ppzxc.strand.core.internal.PreparationState;
 import io.github.ppzxc.strand.netty.internal.ProgressSlots;
@@ -11,6 +8,7 @@ import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.EventLoop;
 import java.net.InetSocketAddress;
 import java.util.ArrayDeque;
+import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -35,8 +33,7 @@ class EngineState {
     final IncomingRequests incoming;
     final ConnectionPreparation preparing;
     final PeerAuthentication authentication;
-    final ResultCompletion<CloseNotice> closeCompletion;
-    final AtomicBoolean tornDown = new AtomicBoolean();
+    final ConnectionTeardown teardown;
     final AtomicBoolean abortRequested = new AtomicBoolean();
     final AtomicBoolean stopped = new AtomicBoolean();
     ConnectionEngine.@Nullable EngineLoop active;
@@ -45,11 +42,6 @@ class EngineState {
 
     long resolvedBytes;
     final Queue<InetSocketAddress> pendingTargets = new ArrayDeque<>();
-
-    CloseNotice finalNotice = CloseNotice.disconnected(null);
-
-    @Nullable
-    Throwable connectFailure;
 
     final RequestBudgets requestBudgets;
 
@@ -74,11 +66,8 @@ class EngineState {
                         params.budgets().usage(Resource.RESULT_EVENT_BYTES).limit(), params.maxFrameSize),
                 ProgressSlots.outputSlots(
                         params.budgets().usage(Resource.CONTROL_OUTPUT_BYTES).limit()));
-        this.closeCompletion = new ResultCompletion<>(
-                params.executor,
-                params.budgets().observationBudget(),
-                params.budgets().ownerObservationBudget(),
-                new ObservationBudget(NOTICE_SLOTS));
+        this.teardown =
+                new ConnectionTeardown(this, params, commands, outgoing, incoming, early, requestBudgets, preparing);
     }
 
     ConnectionParams params() {
@@ -103,5 +92,22 @@ class EngineState {
 
     void setStage(final PreparationStage value) {
         stage = value;
+    }
+
+    void markStopped() {
+        stopped.set(true);
+    }
+
+    StrandChannel currentChannel() {
+        return Objects.requireNonNull(channel.get());
+    }
+
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    void runOnLoop(final Runnable task) {
+        try {
+            loop.execute(task);
+        } catch (RuntimeException e) {
+            task.run();
+        }
     }
 }

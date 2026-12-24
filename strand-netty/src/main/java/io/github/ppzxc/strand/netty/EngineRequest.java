@@ -1,6 +1,5 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
@@ -11,21 +10,6 @@ class EngineRequest extends EnginePart2 {
 
     void abort() {
         commands.abort();
-    }
-
-    void releaseSlots() {
-        early.drop(false);
-        requestBudgets.returnAllHeldBytes();
-        connectionParams.releaseAllPreparationBytes();
-        ConnectionAdmission.releaseProgress(
-                connectionParams.budgets(), connectionParams.space, ConnectionAdmission.progressKinds().length);
-        connectionParams.budgets().releaseOwner(Resource.TOTAL_CONNECTIONS, 1);
-        preparing.releasePreparingSlot();
-    }
-
-    void failLeftovers() {
-        outgoing.failAll();
-        incoming.endAll();
     }
 
     void shutdownAbort() {

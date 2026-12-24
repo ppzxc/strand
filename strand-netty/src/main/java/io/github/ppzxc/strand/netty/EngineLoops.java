@@ -212,7 +212,7 @@ class EngineLoops extends EngineDispatch {
             final CloseReason reason = event.closeReason().get();
             final Throwable cause = ioFailure != null ? ioFailure : endCause;
             final CloseNotice notice = notice(reason, cause);
-            finalNotice = notice;
+            teardown.setFinalNotice(notice);
             finishDeadline = Saturating.add(connectionParams.nanoTime(), connectionParams.closeFinishNanos);
             closedSeen = true;
             closeReason = reason;

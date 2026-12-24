@@ -17,16 +17,7 @@ class EnginePart2 extends EnginePart1 {
         }
     }
 
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    void runOnLoop(final Runnable task) {
-        try {
-            loop.execute(task);
-        } catch (RuntimeException e) {
-            task.run();
-        }
-    }
-
     Result<CloseNotice> closed() {
-        return closeCompletion;
+        return teardown.closed();
     }
 }

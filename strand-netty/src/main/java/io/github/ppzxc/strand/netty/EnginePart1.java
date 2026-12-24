@@ -24,8 +24,4 @@ class EnginePart1 extends EngineState {
         buffer.readBytes(bytes);
         current.accept(bytes);
     }
-
-    boolean attemptEnded() {
-        return connectFailure != null || tornDown.get();
-    }
 }
