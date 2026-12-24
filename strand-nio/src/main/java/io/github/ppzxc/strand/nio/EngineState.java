@@ -202,10 +202,17 @@ class EngineState {
             return coreEndpoint;
         }
 
+        final void observeTime() {
+            coreEndpoint.observeTime(elapsedNanos());
+        }
+
         final void advanceClock() {
-            final long elapsed = Math.max(lastElapsed, params.nanoTime() - origin);
-            lastElapsed = elapsed;
-            coreEndpoint.advanceTo(elapsed);
+            coreEndpoint.advanceTo(elapsedNanos());
+        }
+
+        private long elapsedNanos() {
+            lastElapsed = Math.max(lastElapsed, params.nanoTime() - origin);
+            return lastElapsed;
         }
 
         final void abandon() {

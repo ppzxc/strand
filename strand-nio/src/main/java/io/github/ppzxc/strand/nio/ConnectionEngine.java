@@ -172,6 +172,7 @@ final class ConnectionEngine extends EngineSession {
                 default:
                     break;
             }
+            observeTime();
             processInput();
         }
 

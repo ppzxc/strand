@@ -78,6 +78,29 @@ class EngineClockTest extends EngineClockFixture {
     }
 
     @Test
+    void aFrameReadAfterALongWaitRestartsTheIdleIntervalFromTheTimeItWasRead()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        rig = EngineRigFactory.client(
+                tuning(config -> config.idleIntervalMs(IDLE_INTERVAL_MS)).passage(flood::around));
+        rig.controls().driver().settle();
+
+        flood.flood(1, index -> {
+            rig.controls().clockControl().advance(Duration.ofSeconds(5));
+            return pingFrame();
+        });
+        waitFor(() -> flood.remaining() == 0);
+        rig.controls().driver().settle();
+        softly.assertThat(pingsWritten()).isZero();
+        tick(IDLE_INTERVAL_MS - 1);
+        softly.assertThat(pingsWritten()).isZero();
+        tick(1);
+
+        softly.assertThat(pingsWritten()).isEqualTo(1);
+        softly.assertAll();
+    }
+
+    @Test
     void theTransportThreadWaitsWithoutALimitWhenNothingHasADeadlineAndOnlyUntilTheNextDeadlineOtherwise()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();

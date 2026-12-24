@@ -107,6 +107,7 @@ final class ConnectionLoop {
                 transportFailed(new EOFException("상대가 TLS를 끝냈다"));
             }
         }
+        timer.observeTime();
         inbound.process();
         timer.advanceClock();
         commands.runAll(this);
