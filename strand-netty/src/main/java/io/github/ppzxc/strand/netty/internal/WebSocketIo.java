@@ -13,6 +13,7 @@ import io.netty.handler.codec.http.websocketx.WebSocketClientHandshaker;
 import io.netty.util.ReferenceCountUtil;
 import java.io.IOException;
 import java.util.ArrayDeque;
+import java.util.Optional;
 import java.util.Queue;
 import org.jspecify.annotations.Nullable;
 
@@ -33,6 +34,7 @@ abstract class WebSocketIo implements MessageWire {
     boolean closeFrameSent;
     boolean handshakePending;
     boolean released;
+    Optional<byte[]> pendingPong = Optional.empty();
     private final Frames frames;
 
     WebSocketIo(final boolean client, final int maxMessageBytes, final EmbeddedChannel handshake) {
@@ -120,6 +122,7 @@ abstract class WebSocketIo implements MessageWire {
             try {
                 frames.drain(handshake, out, !upgradeComplete || handshakePending);
                 handshakePending = false;
+                frames.writePendingPong();
                 frames.drain(encoder, out, true);
                 if (out.isReadable()) {
                     bytes = ByteBufUtil.getBytes(out);
@@ -136,6 +139,7 @@ abstract class WebSocketIo implements MessageWire {
         if (!upgradeComplete || closeFrameSent || released) {
             return;
         }
+        frames.writePendingPong();
         closeFrameSent = true;
         encoder.writeOutbound(status < 0 ? new CloseWebSocketFrame() : new CloseWebSocketFrame(status, ""));
     }
@@ -196,7 +200,14 @@ abstract class WebSocketIo implements MessageWire {
 
         private void pong(final PingWebSocketFrame ping) {
             if (!closeFrameSent) {
-                encoder.writeOutbound(new PongWebSocketFrame(ping.content().retainedSlice()));
+                pendingPong = Optional.of(ByteBufUtil.getBytes(ping.content()));
+            }
+        }
+
+        private void writePendingPong() {
+            if (pendingPong.isPresent()) {
+                encoder.writeOutbound(new PongWebSocketFrame(Unpooled.wrappedBuffer(pendingPong.get())));
+                pendingPong = Optional.empty();
             }
         }
     }

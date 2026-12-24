@@ -9,6 +9,7 @@ import io.netty.handler.codec.http.websocketx.WebSocketDecoderConfig;
 import io.netty.handler.codec.http.websocketx.WebSocketFrameAggregator;
 import java.io.IOException;
 import java.net.URI;
+import java.util.Optional;
 
 public final class WebSocketWire extends WebSocketIo {
     public static final String SUBPROTOCOL = "strand";
@@ -47,7 +48,9 @@ public final class WebSocketWire extends WebSocketIo {
     public boolean wirePending() {
         final boolean handshakeBytes =
                 !handshake.outboundMessages().isEmpty() && (!upgradeComplete || handshakePending);
-        return handshakeBytes || !encoder.outboundMessages().isEmpty();
+        return handshakeBytes
+                || pendingPong.isPresent()
+                || !encoder.outboundMessages().isEmpty();
     }
 
     @Override
@@ -70,6 +73,7 @@ public final class WebSocketWire extends WebSocketIo {
         }
         released = true;
         messages.clear();
+        pendingPong = Optional.empty();
         handshake.finishAndReleaseAll();
         encoder.finishAndReleaseAll();
     }
