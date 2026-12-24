@@ -152,8 +152,6 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRig.java
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork2.java|CT_CONSTRUCTOR_THROW|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork4.java|PMD.AvoidCatchingGenericException|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyOutputReferenceReturnWork.java|NullAway.Init|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyOutputReferenceReturnWork2.java|RedundantNullCheck|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|PMD.AvoidInstantiatingObjectsInLoops|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork3.java|RedundantNullCheck|1
