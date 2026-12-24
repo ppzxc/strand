@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.netty.internal;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.netty.buffer.UnpooledByteBufAllocator;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -12,7 +13,11 @@ import javax.net.ssl.SSLException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-class TlsPipeTest extends TlsPipeWork4 {
+class TlsPipeTest {
+    final CapturedWire toServer = new CapturedWire();
+    final CapturedWire toClient = new CapturedWire();
+    final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
+
     static final class CapturedWire implements TlsPipe.WriteSink {
         private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         int budget = Integer.MAX_VALUE;
@@ -43,17 +48,17 @@ class TlsPipeTest extends TlsPipeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        pipes();
-        handshake();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
+        pair.handshake();
 
-        final int consumed = client.writePlain(HELLO, 0, HELLO.length);
-        deliver(toServer, server);
+        final int consumed = pair.client().writePlain(TlsPipePair.HELLO, 0, TlsPipePair.HELLO.length);
+        pair.deliver(toServer, pair.server());
 
-        softly.assertThat(consumed).isEqualTo(HELLO.length);
-        softly.assertThat(server.pollPlain()).isEqualTo(HELLO);
-        softly.assertThat(server.pollPlain()).isNull();
-        softly.assertThat(client.pendingOutput()).isFalse();
-        softly.assertThat(server.canAcceptRead()).isTrue();
+        softly.assertThat(consumed).isEqualTo(TlsPipePair.HELLO.length);
+        softly.assertThat(pair.server().pollPlain()).isEqualTo(TlsPipePair.HELLO);
+        softly.assertThat(pair.server().pollPlain()).isNull();
+        softly.assertThat(pair.client().pendingOutput()).isFalse();
+        softly.assertThat(pair.server().canAcceptRead()).isTrue();
         softly.assertAll();
     }
 
@@ -62,11 +67,12 @@ class TlsPipeTest extends TlsPipeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        pipes();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
 
-        softly.assertThat(client.writePlain(HELLO, 0, HELLO.length)).isZero();
-        handshake();
-        softly.assertThat(client.writePlain(HELLO, 0, 0)).isZero();
+        softly.assertThat(pair.client().writePlain(TlsPipePair.HELLO, 0, TlsPipePair.HELLO.length))
+                .isZero();
+        pair.handshake();
+        softly.assertThat(pair.client().writePlain(TlsPipePair.HELLO, 0, 0)).isZero();
         softly.assertAll();
     }
 
@@ -75,24 +81,25 @@ class TlsPipeTest extends TlsPipeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        pipes();
-        handshake();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
+        pair.handshake();
         toServer.budget = 5;
 
-        final int first = client.writePlain(HELLO, 0, HELLO.length);
-        final int whileBlocked = client.writePlain(HELLO, 0, HELLO.length);
+        final int first = pair.client().writePlain(TlsPipePair.HELLO, 0, TlsPipePair.HELLO.length);
+        final int whileBlocked = pair.client().writePlain(TlsPipePair.HELLO, 0, TlsPipePair.HELLO.length);
 
-        softly.assertThat(first).isEqualTo(HELLO.length);
-        softly.assertThat(client.pendingOutput()).isTrue();
+        softly.assertThat(first).isEqualTo(TlsPipePair.HELLO.length);
+        softly.assertThat(pair.client().pendingOutput()).isTrue();
         softly.assertThat(whileBlocked).isZero();
 
         toServer.budget = Integer.MAX_VALUE;
-        client.pump();
-        deliver(toServer, server);
+        pair.client().pump();
+        pair.deliver(toServer, pair.server());
 
-        softly.assertThat(client.pendingOutput()).isFalse();
-        softly.assertThat(server.pollPlain()).isEqualTo(HELLO);
-        softly.assertThat(client.writePlain(HELLO, 0, HELLO.length)).isEqualTo(HELLO.length);
+        softly.assertThat(pair.client().pendingOutput()).isFalse();
+        softly.assertThat(pair.server().pollPlain()).isEqualTo(TlsPipePair.HELLO);
+        softly.assertThat(pair.client().writePlain(TlsPipePair.HELLO, 0, TlsPipePair.HELLO.length))
+                .isEqualTo(TlsPipePair.HELLO.length);
         softly.assertAll();
     }
 
@@ -101,26 +108,26 @@ class TlsPipeTest extends TlsPipeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        pipes();
-        handshake();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
+        pair.handshake();
 
-        client.shutdownOutput();
-        deliver(toServer, server);
-        softly.assertThat(server.peerEnded()).isTrue();
-        server.feed(new byte[] {23, 3, 3, 0, 1, 0});
-        server.pump();
+        pair.client().shutdownOutput();
+        pair.deliver(toServer, pair.server());
+        softly.assertThat(pair.server().peerEnded()).isTrue();
+        pair.server().feed(new byte[] {23, 3, 3, 0, 1, 0});
+        pair.server().pump();
 
-        softly.assertThat(server.peerEnded()).isTrue();
-        softly.assertThat(server.pollPlain()).isNull();
+        softly.assertThat(pair.server().peerEnded()).isTrue();
+        softly.assertThat(pair.server().pollPlain()).isNull();
         softly.assertAll();
     }
 
     @Test
     void anOversizedCiphertextPieceIsRejectedBecauseItExceedsTheReceiveSpace()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        pipes();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
 
-        assertThatThrownBy(() -> client.feed(new byte[2 * sizes.packetBufferSize() + 1]))
+        assertThatThrownBy(() -> pair.client().feed(new byte[2 * pair.sizes().packetBufferSize() + 1]))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("받는 암호문 공간");
     }
@@ -128,26 +135,27 @@ class TlsPipeTest extends TlsPipeWork4 {
     @Test
     void aPeerThatDoesNotNegotiateTheStrandProtocolIsRejectedAfterTheHandshake()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SSLEngine noAlpn = TlsTestSupport.client().createSSLEngine(LOCALHOST, 1);
+        final SSLEngine noAlpn = TlsTestSupport.client().createSSLEngine(TlsPipePair.LOCALHOST, 1);
         noAlpn.setUseClientMode(true);
-        pipes(noAlpn, TlsEngines.server(TlsTestSupport.server()), allocator);
+        final TlsPipePair pair = TlsPipePair.open(
+                toServer, toClient, allocator, noAlpn, TlsEngines.server(TlsTestSupport.server()), allocator);
 
-        assertThatThrownBy(this::handshake).isInstanceOf(SSLException.class).hasMessageContaining("ALPN");
+        assertThatThrownBy(pair::handshake).isInstanceOf(SSLException.class).hasMessageContaining("ALPN");
     }
 
     @Test
     void renegotiationAfterTheHandshakeIsRefusedOnTls12()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final SSLEngine clientEngine = TlsEngines.client(TlsTestSupport.client(), LOCALHOST, 1);
+        final SSLEngine clientEngine = TlsEngines.client(TlsTestSupport.client(), TlsPipePair.LOCALHOST, 1);
         final SSLEngine serverEngine = TlsEngines.server(TlsTestSupport.server());
         clientEngine.setEnabledProtocols(new String[] {"TLSv1.2"});
         serverEngine.setEnabledProtocols(new String[] {"TLSv1.2"});
-        pipes(clientEngine, serverEngine, allocator);
-        handshake();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator, clientEngine, serverEngine, allocator);
+        pair.handshake();
 
         clientEngine.beginHandshake();
 
-        assertThatThrownBy(client::pump).isInstanceOf(SSLException.class).hasMessageContaining("재협상");
+        assertThatThrownBy(pair.client()::pump).isInstanceOf(SSLException.class).hasMessageContaining("재협상");
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
@@ -156,19 +164,21 @@ class TlsPipeTest extends TlsPipeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final SSLEngine clientEngine = TlsEngines.client(TlsTestSupport.client(), LOCALHOST, 1);
-        pipes(clientEngine, TlsEngines.server(TlsTestSupport.server()), allocator);
-        handshake();
+        final SSLEngine clientEngine = TlsEngines.client(TlsTestSupport.client(), TlsPipePair.LOCALHOST, 1);
+        final TlsPipePair pair = TlsPipePair.open(
+                toServer, toClient, allocator, clientEngine, TlsEngines.server(TlsTestSupport.server()), allocator);
+        pair.handshake();
         softly.assertThat(clientEngine.getSession().getProtocol()).isEqualTo("TLSv1.3");
 
         clientEngine.beginHandshake();
-        client.pump();
-        deliver(toServer, server);
-        server.pump();
-        deliver(toClient, client);
+        pair.client().pump();
+        pair.deliver(toServer, pair.server());
+        pair.server().pump();
+        pair.deliver(toClient, pair.client());
 
-        softly.assertThat(client.peerEnded()).isFalse();
-        softly.assertThat(client.writePlain(HELLO, 0, HELLO.length)).isEqualTo(HELLO.length);
+        softly.assertThat(pair.client().peerEnded()).isFalse();
+        softly.assertThat(pair.client().writePlain(TlsPipePair.HELLO, 0, TlsPipePair.HELLO.length))
+                .isEqualTo(TlsPipePair.HELLO.length);
         softly.assertAll();
     }
 
@@ -177,17 +187,17 @@ class TlsPipeTest extends TlsPipeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        pipes();
-        handshake();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
+        pair.handshake();
         toServer.budget = 0;
-        client.writePlain(HELLO, 0, HELLO.length);
+        pair.client().writePlain(TlsPipePair.HELLO, 0, TlsPipePair.HELLO.length);
         softly.assertThat(allocator.metric().usedDirectMemory()).isPositive();
 
-        client.release();
-        server.release();
+        pair.client().release();
+        pair.server().release();
 
         softly.assertThat(allocator.metric().usedDirectMemory()).isZero();
-        client.release();
+        pair.client().release();
         softly.assertAll();
     }
 
@@ -196,14 +206,14 @@ class TlsPipeTest extends TlsPipeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        pipes();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
         final Object fallback = new Object();
 
-        softly.assertThat(client.peerPrincipalOr(fallback)).isSameAs(fallback);
-        handshake();
+        softly.assertThat(pair.client().peerPrincipalOr(fallback)).isSameAs(fallback);
+        pair.handshake();
 
-        softly.assertThat(client.peerPrincipalOr(fallback)).isNotSameAs(fallback);
-        softly.assertThat(client.peerPrincipalOr(fallback).toString()).contains(LOCALHOST);
+        softly.assertThat(pair.client().peerPrincipalOr(fallback)).isNotSameAs(fallback);
+        softly.assertThat(pair.client().peerPrincipalOr(fallback).toString()).contains(TlsPipePair.LOCALHOST);
         softly.assertAll();
     }
 }

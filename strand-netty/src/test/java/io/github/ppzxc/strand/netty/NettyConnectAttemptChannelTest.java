@@ -72,15 +72,15 @@ class NettyConnectAttemptChannelTest {
                 })
                 .handler(request -> request.respond(Status.OK, new byte[0]))
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         closeables.track(listener::close);
         final NettyStrandClient client =
                 fixture.clientBuilder().allocator(allocator).build();
-        final NettyConnectAttempt attempt = client.connectAttempt(AppFixture.loopback(listener));
+        final NettyConnectAttempt attempt = client.connectAttempt(AppSupport.loopback(listener));
         awaitAuthenticationEntered(entered);
         requireAcceptedCancel(attempt);
         final SoftAssertions softly = new SoftAssertions();
-        AppFixture.completionOf(attempt.result())
+        AppSupport.completionOf(attempt.result())
                 .handle((connection, failure) -> failure)
                 .get(15, TimeUnit.SECONDS);
         AppFixture.get(attempt.transportReleased());
@@ -93,9 +93,9 @@ class NettyConnectAttemptChannelTest {
                 .isZero();
         hold.countDown();
         awaitTrue(() -> server.resourceUsage(Resource.AUTHENTICATION_TASKS).current() == 0);
-        softly.assertThat(fixture.groupIsShuttingDown()).isFalse();
-        softly.assertThat(fixture.poolIsShutdown()).isFalse();
-        final NettyStrandConnection again = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        softly.assertThat(fixture.loops().groupIsShuttingDown()).isFalse();
+        softly.assertThat(fixture.loops().poolIsShutdown()).isFalse();
+        final NettyStrandConnection again = AppFixture.get(client.connect(AppSupport.loopback(listener)));
         softly.assertThat(fixture.result(again.request(Request.of(AppFixture.TYPE, new byte[0]))
                                 .result())
                         .status())

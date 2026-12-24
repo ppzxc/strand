@@ -1,25 +1,30 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import io.netty.buffer.UnpooledByteBufAllocator;
 import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-class TlsPipeMoreTest extends TlsPipeWork4 {
+class TlsPipeMoreTest {
+    final TlsPipeTest.CapturedWire toServer = new TlsPipeTest.CapturedWire();
+    final TlsPipeTest.CapturedWire toClient = new TlsPipeTest.CapturedWire();
+    final UnpooledByteBufAllocator allocator = new UnpooledByteBufAllocator(true);
+
     @Test
     void aFailingChannelDuringTheCloseNotifyIsSwallowedBecauseTheOutputWasAlreadyEnding()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        pipes();
-        handshake();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
+        pair.handshake();
         toServer.failing = true;
 
-        client.shutdownOutput();
+        pair.client().shutdownOutput();
 
-        softly.assertThat(client.pendingOutput()).isTrue();
-        softly.assertThatThrownBy(() -> client.writePlain(HELLO, 0, HELLO.length))
+        softly.assertThat(pair.client().pendingOutput()).isTrue();
+        softly.assertThatThrownBy(() -> pair.client().writePlain(TlsPipePair.HELLO, 0, TlsPipePair.HELLO.length))
                 .isInstanceOf(IOException.class);
         softly.assertAll();
     }
@@ -29,20 +34,20 @@ class TlsPipeMoreTest extends TlsPipeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        pipes();
-        softly.assertThat(client.canAcceptRead()).isTrue();
-        final byte[] first = new byte[sizes.packetBufferSize()];
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
+        softly.assertThat(pair.client().canAcceptRead()).isTrue();
+        final byte[] first = new byte[pair.sizes().packetBufferSize()];
         first[0] = 22;
         first[1] = 3;
         first[2] = 3;
         first[3] = (byte) (18_000 >> 8);
         first[4] = (byte) 18_000;
-        client.feed(first);
-        softly.assertThat(client.canAcceptRead()).isTrue();
+        pair.client().feed(first);
+        softly.assertThat(pair.client().canAcceptRead()).isTrue();
 
-        client.feed(new byte[100]);
+        pair.client().feed(new byte[100]);
 
-        softly.assertThat(client.canAcceptRead()).isFalse();
+        softly.assertThat(pair.client().canAcceptRead()).isFalse();
         softly.assertAll();
     }
 
@@ -51,19 +56,19 @@ class TlsPipeMoreTest extends TlsPipeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        pipes();
-        client.pump();
+        final TlsPipePair pair = TlsPipePair.open(toServer, toClient, allocator);
+        pair.client().pump();
         toClient.budget = 0;
 
-        deliver(toServer, server);
-        server.pump();
+        pair.deliver(toServer, pair.server());
+        pair.server().pump();
 
-        softly.assertThat(server.pendingOutput()).isTrue();
+        softly.assertThat(pair.server().pendingOutput()).isTrue();
         toClient.budget = Integer.MAX_VALUE;
-        server.pump();
-        softly.assertThat(server.pendingOutput()).isFalse();
-        handshake();
-        softly.assertThat(client.handshakeComplete()).isTrue();
+        pair.server().pump();
+        softly.assertThat(pair.server().pendingOutput()).isFalse();
+        pair.handshake();
+        softly.assertThat(pair.client().handshakeComplete()).isTrue();
         softly.assertAll();
     }
 }

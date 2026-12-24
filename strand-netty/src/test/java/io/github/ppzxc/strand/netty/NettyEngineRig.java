@@ -1,141 +1,49 @@
 package io.github.ppzxc.strand.netty;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
-import io.github.ppzxc.strand.netty.internal.StrandChannel;
-import java.io.ByteArrayOutputStream;
+import io.github.ppzxc.strand.core.internal.Event;
+import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
+import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
+import io.github.ppzxc.strand.netty.internal.ProgressSpace;
+import io.github.ppzxc.strand.netty.internal.SerialExecutor;
+import io.netty.buffer.ByteBufAllocator;
+import io.netty.channel.EventLoop;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.SocketChannel;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
-final class NettyEngineRig extends NettyEngineRigWork8 {
-    static final class StubChannel extends StrandChannel {
-        private final AtomicLong capacityBytes = new AtomicLong(Long.MAX_VALUE);
-        private final AtomicLong totalWrittenBytes = new AtomicLong();
-        private final AtomicLong stalledWriteCount = new AtomicLong();
-        private final SwallowedBytes swallowed = new SwallowedBytes();
-        private final AtomicBoolean failing = new AtomicBoolean();
-        private final AtomicBoolean muted = new AtomicBoolean();
-        private final AtomicReference<@Nullable UnsupportedOperationException> unexpected = new AtomicReference<>();
+final class NettyEngineRig implements AutoCloseable {
+    static final int TYPE = AppFixture.TYPE;
+    static final int SMALL_BUFFER = 4096;
+    static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);
+    AppFixture fixture;
+    final AtomicLong clock = new AtomicLong(TimeUnit.SECONDS.toNanos(1_000));
+    NettyEngineRigSockets rigSockets;
+    EventLoop eventLoop;
+    NettyEngineRigLoop driver;
+    NettyStrandConnection connection;
+    OwnerBudgets owner;
 
-        StubChannel() {
-            super();
-        }
+    @Nullable
+    PeerLink peerLink;
 
-        @SuppressWarnings("NullAway")
-        StubChannel(final SocketChannel accepted) {
-            super(null, accepted);
-        }
+    ConnectionParams.Role role;
+    EndpointConfig peerConfig;
+    final Set<Long> ignoredStreams = Collections.synchronizedSet(new HashSet<>());
 
-        void capacity(final long bytes) {
-            capacityBytes.set(bytes);
-        }
-
-        void addCapacity(final long bytes) {
-            capacityBytes.updateAndGet(current -> current > Long.MAX_VALUE - bytes ? Long.MAX_VALUE : current + bytes);
-        }
-
-        long written() {
-            return totalWrittenBytes.get();
-        }
-
-        long stalls() {
-            return stalledWriteCount.get();
-        }
-
-        void failWrites() {
-            failing.set(true);
-        }
-
-        void mute() {
-            muted.set(true);
-        }
-
-        void failWritesUnexpectedly(final UnsupportedOperationException error) {
-            unexpected.set(error);
-        }
-
-        byte[] swallowedBytes() {
-            return swallowed.drain();
-        }
-
-        @Override
-        public int writeAttempt(final ByteBuffer bytes) throws IOException {
-            final UnsupportedOperationException error = unexpected.get();
-            if (error != null) {
-                throw error;
-            }
-            if (failing.get()) {
-                throw new IOException("시험이 쓰기를 실패시킨다");
-            }
-            final int written;
-            if (muted.get()) {
-                written = swallowed.take(bytes);
-                totalWrittenBytes.addAndGet(written);
-            } else {
-                written = writeLimited(bytes);
-            }
-            return written;
-        }
-
-        private int writeLimited(final ByteBuffer bytes) throws IOException {
-            final int wanted = bytes.remaining();
-            final int allowed = (int) Math.min(capacityBytes.get(), wanted);
-            int count = 0;
-            if (allowed > 0) {
-                final ByteBuffer limited = bytes.duplicate();
-                limited.limit(bytes.position() + allowed);
-                count = super.writeAttempt(limited);
-                bytes.position(bytes.position() + count);
-                capacityBytes.addAndGet(-count);
-                totalWrittenBytes.addAndGet(count);
-            }
-            if (wanted > 0 && count < wanted) {
-                stalledWriteCount.incrementAndGet();
-            }
-            return count;
-        }
-    }
-
-    private static final class SwallowedBytes {
-        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        private final ReentrantLock lock = new ReentrantLock();
-
-        int take(final ByteBuffer source) {
-            final int wanted = source.remaining();
-            final byte[] copy = new byte[wanted];
-            source.get(copy);
-            lock.lock();
-            try {
-                bytes.write(copy, 0, copy.length);
-            } finally {
-                lock.unlock();
-            }
-            return wanted;
-        }
-
-        byte[] drain() {
-            final byte[] drained;
-            lock.lock();
-            try {
-                drained = bytes.toByteArray();
-                bytes.reset();
-            } finally {
-                lock.unlock();
-            }
-            return drained;
-        }
-    }
+    final CompletableFuture<NettyStrandConnection> ready = new CompletableFuture<>();
 
     static final class Tuning {
         UnaryOperator<EndpointConfig> endpointUpdater = c -> c;
@@ -185,6 +93,121 @@ final class NettyEngineRig extends NettyEngineRigWork8 {
 
     NettyEngineRig(final ConnectionParams.Role role, final @Nullable RequestHandler handler, final Tuning tuning)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        super(role, handler, tuning);
+        this.role = role;
+        this.fixture =
+                new AppFixture.LimitSpec().perConnection(tuning.requestLimit).plain();
+        this.eventLoop = fixture.loops().nextEventLoop();
+        final EndpointConfig config = tuning.configure(EndpointConfig.defaults()
+                .knownTypes(Collections.singleton(TYPE))
+                .maxConcurrentStreams(8)
+                .ackTimeoutMs(HOUR_MS)
+                .idleIntervalMs(HOUR_MS * 24));
+        this.peerConfig = tuning.configurePeer(config);
+        this.owner = new OwnerBudgets(fixture.resourceLimits);
+        final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
+        final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
+        if (ConnectionEngine.admit(budgets, space) != null) {
+            throw new AssertionError("예약하지 못했다");
+        }
+        this.rigSockets = new NettyEngineRigSockets(role);
+        final StubChannel channel = rigSockets.channel();
+        channel.config().setTcpNoDelay(true);
+        final ConnectionParams params = new ConnectionParams(
+                ConnectionAssemblies.join(
+                        ConnectionAssemblies.core(
+                                role,
+                                config,
+                                rigSockets.target(),
+                                eventLoop,
+                                new SerialExecutor(fixture.executor),
+                                fixture.executor,
+                                budgets,
+                                space,
+                                clock::get),
+                        ConnectionAssemblies.tail(
+                                new ReadyFutureObserver(ready),
+                                handler,
+                                null,
+                                role == ConnectionParams.Role.SERVER
+                                        ? credentials -> AuthenticationResult.accepted("peer")
+                                        : null,
+                                null,
+                                ByteBufAllocator.DEFAULT)),
+                EndpointConfig.DEFAULT_FRAME_SIZE,
+                clock.get() + TimeUnit.HOURS.toNanos(1),
+                tuning.closeFinishNanos,
+                tuning.writeQueueLimit);
+        this.connection = new NettyStrandConnection(params, channel);
+        this.driver = new NettyEngineRigLoop(eventLoop, channel, clock);
+    }
+
+    static NettyEngineRig client() throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        return client(new Tuning());
+    }
+
+    static NettyEngineRig client(final Tuning tuning)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final NettyEngineRig rig = new NettyEngineRig(ConnectionParams.Role.CLIENT, null, tuning);
+        rig.startOrClose();
+        return rig;
+    }
+
+    static NettyEngineRig server(final RequestHandler handler, final Tuning tuning)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final NettyEngineRig rig = new NettyEngineRig(ConnectionParams.Role.SERVER, handler, tuning);
+        rig.startOrClose();
+        return rig;
+    }
+
+    void startOrClose() throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        boolean started = false;
+        try {
+            if (role == ConnectionParams.Role.CLIENT) {
+                connection.startClient(rigSockets.clientAddress());
+                peerLink = new PeerLink(Endpoint.server(peerConfig), rigSockets.acceptPeer());
+                ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+            } else {
+                connection.startServer();
+                peerLink = new PeerLink(Endpoint.client(peerConfig), rigSockets.serverSide());
+                Objects.requireNonNull(peerLink, "peer").run(endpoint -> {});
+                NettyRigSupport.awaitTrue(() -> Objects.requireNonNull(peerLink, "peer").events().stream()
+                        .anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
+            }
+            started = true;
+        } finally {
+            if (!started) {
+                close();
+            }
+        }
+    }
+
+    StubChannel testChannel() {
+        return rigSockets.channel();
+    }
+
+    NettyEngineRigLoop loop() {
+        return driver;
+    }
+
+    NettyEngineRigPeer peer() {
+        return new NettyEngineRigPeer(Objects.requireNonNull(peerLink, "peer"), ignoredStreams, driver);
+    }
+
+    NettyEngineRigLocal local() {
+        return new NettyEngineRigLocal(connection, fixture, owner);
+    }
+
+    NettyEngineRigSockets sockets() {
+        return rigSockets;
+    }
+
+    @Override
+    public void close() throws IOException {
+        connection.abort();
+        if (peerLink != null) {
+            peerLink.close();
+        }
+        rigSockets.close();
+        fixture.close();
     }
 }

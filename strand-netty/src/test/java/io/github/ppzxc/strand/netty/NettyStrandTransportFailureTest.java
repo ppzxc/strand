@@ -59,7 +59,7 @@ class NettyStrandTransportFailureTest {
 
             final Future<NettyStrandConnection> connecting =
                     client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()));
-            final CompletableFuture<NettyStrandConnection> result = AppFixture.completionOf(connecting);
+            final CompletableFuture<NettyStrandConnection> result = AppSupport.completionOf(connecting);
 
             softly.assertThatThrownBy(() -> result.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                     .isInstanceOfSatisfying(

@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.Observation;
@@ -11,6 +11,7 @@ import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
@@ -27,9 +28,13 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettySaturationTest extends NettySaturationWork2 {
+class NettySaturationTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     static final class CapturingHandler extends Handler implements AutoCloseable {
         final List<LogRecord> records = new CopyOnWriteArrayList<>();
 
@@ -47,7 +52,7 @@ class NettySaturationTest extends NettySaturationWork2 {
 
         @Override
         public void close() {
-            LOGGER.removeHandler(this);
+            NettySaturationSupport.LOGGER.removeHandler(this);
         }
     }
 
@@ -78,13 +83,13 @@ class NettySaturationTest extends NettySaturationWork2 {
     }
 
     private static void answerOrFail(final IncomingRequest request) {
-        if (request.payload()[0] == ANSWER_BYTE) {
-            request.respond(Status.OK, bytes("answered"));
+        if (request.payload()[0] == NettySaturationSupport.ANSWER_BYTE) {
+            request.respond(Status.OK, AppSupport.bytes("answered"));
         }
-        if (request.payload()[0] != IGNORE_BYTE) {
+        if (request.payload()[0] != NettySaturationSupport.IGNORE_BYTE) {
             throw new IllegalStateException("secret-detail");
         }
-        request.respond(Status.OK, bytes("fine"));
+        request.respond(Status.OK, AppSupport.bytes("fine"));
     }
 
     private static void runSaturated(
@@ -97,7 +102,7 @@ class NettySaturationTest extends NettySaturationWork2 {
             inlineThread.set(Thread.currentThread().getName());
             task.run();
         } else {
-            fixture.executeOnAppExecutor(task);
+            fixture.applicationExecutor().execute(task);
         }
     }
 
@@ -108,29 +113,29 @@ class NettySaturationTest extends NettySaturationWork2 {
 
         final AppFixture server = closeables.track(AppFixture.plain());
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
-        final NettyStrandServer app = acceptingServer(server)
+        final NettyStrandServer app = AppSupport.acceptingServer(server)
                 .handler(NettySaturationTest::answerOrFail)
                 .build();
-        final Listener listener = listen(app);
+        final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
         try (CapturingHandler capture = new CapturingHandler()) {
-            LOGGER.addHandler(capture);
+            NettySaturationSupport.LOGGER.addHandler(capture);
             final RequestResult failed = clientFixture.result(
-                    connection.request(Request.of(TYPE, bytes("a"))).result());
+                    connection.request(Request.of(TYPE, AppSupport.bytes("a"))).result());
             final RequestResult alreadyAnswered = clientFixture.result(
-                    connection.request(Request.of(TYPE, bytes("b"))).result());
+                    connection.request(Request.of(TYPE, AppSupport.bytes("b"))).result());
             final RequestResult fine = clientFixture.result(
-                    connection.request(Request.of(TYPE, bytes("g"))).result());
+                    connection.request(Request.of(TYPE, AppSupport.bytes("g"))).result());
 
             softly.assertThat(failed.status()).isEqualTo(Status.INTERNAL);
             softly.assertThat(failed.certainty()).isEqualTo(Certainty.RESPONSE);
             softly.assertThat(failed.payload()).isEmpty();
             softly.assertThat(alreadyAnswered.status()).isEqualTo(Status.OK);
-            softly.assertThat(alreadyAnswered.payload()).isEqualTo(bytes("answered"));
+            softly.assertThat(alreadyAnswered.payload()).isEqualTo(AppSupport.bytes("answered"));
             softly.assertThat(fine.status()).isEqualTo(Status.OK);
             softly.assertThat(connection.closed().isDone()).isFalse();
-            awaitTrue(() -> capture.recordCount() >= 2);
+            NettySaturationSupport.awaitTrue(() -> capture.recordCount() >= 2);
             softly.assertThat(capture.records).allSatisfy(record -> {
                 softly.assertThat(record.getLevel()).isEqualTo(Level.WARNING);
                 softly.assertThat(record.getThrown()).hasMessage(IllegalStateException.class.getName());
@@ -138,7 +143,8 @@ class NettySaturationTest extends NettySaturationWork2 {
                 softly.assertThat(record.getMessage()).doesNotContain("secret-detail");
                 softly.assertThat(record.getThrown().toString()).doesNotContain("secret-detail");
             });
-            awaitTrue(() -> app.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
+            NettySaturationSupport.awaitTrue(
+                    () -> app.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
         }
         softly.assertAll();
     }
@@ -150,14 +156,14 @@ class NettySaturationTest extends NettySaturationWork2 {
 
         final AppFixture fixture =
                 closeables.track(new AppFixture.LimitSpec().observations(1, 64).plain());
-        final NettyStrandServer server = acceptingServer(fixture)
+        final NettyStrandServer server = AppSupport.acceptingServer(fixture)
                 .handler(request -> request.respond(Status.OK, new byte[0]))
                 .build();
-        final Listener listener = listen(server);
+        final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandConnection connection =
-                AppFixture.get(fixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        final RequestHandle handle = connection.request(Request.of(TYPE, bytes("q")));
-        awaitTrue(() -> handle.result().isDone());
+                AppFixture.get(fixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
+        final RequestHandle handle = connection.request(Request.of(TYPE, AppSupport.bytes("q")));
+        NettySaturationSupport.awaitTrue(() -> handle.result().isDone());
         final HeldExecutor held = new HeldExecutor();
 
         final Observation observation = handle.result().observe(result -> {}, held);
@@ -170,7 +176,8 @@ class NettySaturationTest extends NettySaturationWork2 {
         softly.assertThat(handle.result().resultNow().status()).isEqualTo(Status.OK);
         held.runAll();
         softly.assertThat(observation.isDone()).isTrue();
-        awaitTrue(() -> connection.resourceUsage(Resource.OBSERVATIONS).current() == 0);
+        NettySaturationSupport.awaitTrue(
+                () -> connection.resourceUsage(Resource.OBSERVATIONS).current() == 0);
         softly.assertThat(connection.resourceUsage(Resource.OBSERVATIONS).highWater())
                 .isEqualTo(1);
         softly.assertThat(connection.resourceUsage(Resource.OBSERVATIONS).rejections())
@@ -189,24 +196,25 @@ class NettySaturationTest extends NettySaturationWork2 {
         final AtomicReference<String> inlineThread = new AtomicReference<>();
         final Executor saturated = task -> runSaturated(task, fixture, runNextInline, inlineThread);
         final List<String> handlerThreads = new CopyOnWriteArrayList<>();
-        final NettyStrandServer server = acceptingServer(fixture)
+        final NettyStrandServer server = AppSupport.acceptingServer(fixture)
                 .executor(saturated)
                 .handler(request -> {
                     handlerThreads.add(Thread.currentThread().getName());
-                    request.respond(Status.OK, bytes("handled"));
+                    request.respond(Status.OK, AppSupport.bytes("handled"));
                 })
                 .build();
-        final Listener listener = listen(server);
+        final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client =
                 fixture.clientBuilder().executor(saturated).build();
-        final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        final NettyStrandConnection second = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection first = AppFixture.get(client.connect(AppSupport.loopback(listener)));
+        final NettyStrandConnection second = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         runNextInline.set(true);
-        final RequestResult firstResult = fixture.result(
-                first.request(Request.of(TYPE, bytes(FIRST_PAYLOAD))).result());
-        final RequestResult secondResult =
-                fixture.result(second.request(Request.of(TYPE, bytes("second"))).result());
+        final RequestResult firstResult =
+                fixture.result(first.request(Request.of(TYPE, AppSupport.bytes(NettySaturationSupport.FIRST_PAYLOAD)))
+                        .result());
+        final RequestResult secondResult = fixture.result(
+                second.request(Request.of(TYPE, AppSupport.bytes("second"))).result());
 
         softly.assertThat(inlineThread.get()).startsWith("nioEventLoopGroup");
         softly.assertThat(firstResult.status()).isNotEqualTo(Status.OK);
@@ -225,15 +233,15 @@ class NettySaturationTest extends NettySaturationWork2 {
         final AppFixture fixture =
                 closeables.track(new AppFixture.LimitSpec().perConnection(2).plain());
         final NettyStrandServer server =
-                acceptingServer(fixture).handler(r -> {}).build();
-        final Listener listener = listen(server);
+                AppSupport.acceptingServer(fixture).handler(r -> {}).build();
+        final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
-        connection.request(Request.of(TYPE, bytes("a")));
-        connection.request(Request.of(TYPE, bytes("b")));
-        final RequestResult third =
-                fixture.result(connection.request(Request.of(TYPE, bytes("c"))).result());
+        connection.request(Request.of(TYPE, AppSupport.bytes("a")));
+        connection.request(Request.of(TYPE, AppSupport.bytes("b")));
+        final RequestResult third = fixture.result(
+                connection.request(Request.of(TYPE, AppSupport.bytes("c"))).result());
 
         softly.assertThat(third.status()).isEqualTo(Status.RESOURCE_EXHAUSTED);
         softly.assertThat(third.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
@@ -258,10 +266,10 @@ class NettySaturationTest extends NettySaturationWork2 {
         final AppFixture fixture =
                 closeables.track(new AppFixture.LimitSpec().bodyBytes(10).plain());
         final NettyStrandServer server =
-                acceptingServer(fixture).handler(r -> {}).build();
-        final Listener listener = listen(server);
+                AppSupport.acceptingServer(fixture).handler(r -> {}).build();
+        final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         final RequestResult rejected = fixture.result(
                 connection.request(Request.of(TYPE, new byte[11])).result());
@@ -289,16 +297,16 @@ class NettySaturationTest extends NettySaturationWork2 {
         spec.owner = 1;
         final AppFixture fixture = closeables.track(spec.plain());
         final NettyStrandServer server =
-                acceptingServer(fixture).handler(r -> {}).build();
-        final Listener listener = listen(server);
+                AppSupport.acceptingServer(fixture).handler(r -> {}).build();
+        final Listener listener = AppSupport.listen(closeables, server);
         final NettyStrandClient client = fixture.clientBuilder().build();
-        final NettyStrandConnection first = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        final NettyStrandConnection second = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection first = AppFixture.get(client.connect(AppSupport.loopback(listener)));
+        final NettyStrandConnection second = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
-        first.request(Request.of(TYPE, bytes("a")));
-        second.request(Request.of(TYPE, bytes("b")));
-        final RequestResult refused =
-                fixture.result(first.request(Request.of(TYPE, bytes("c"))).result());
+        first.request(Request.of(TYPE, AppSupport.bytes("a")));
+        second.request(Request.of(TYPE, AppSupport.bytes("b")));
+        final RequestResult refused = fixture.result(
+                first.request(Request.of(TYPE, AppSupport.bytes("c"))).result());
 
         softly.assertThat(refused.resource()).hasValue(Resource.OUTGOING_REQUESTS);
         softly.assertThat(client.resourceUsage(Resource.OUTGOING_REQUESTS).limit())
@@ -322,16 +330,17 @@ class NettySaturationTest extends NettySaturationWork2 {
         final AppFixture clientFixture = closeables.track(AppFixture.plain());
         final CountDownLatch hold = new CountDownLatch(1);
         final CountDownLatch started = new CountDownLatch(1);
-        final NettyStrandServer app = acceptingServer(server)
+        final NettyStrandServer app = AppSupport.acceptingServer(server)
                 .handler(request -> {
                     started.countDown();
-                    await(hold);
+                    AppSupport.await(hold);
                 })
                 .build();
-        final Listener listener = listen(app);
+        final Listener listener = AppSupport.listen(closeables, app);
         final NettyStrandConnection connection =
-                AppFixture.get(clientFixture.clientBuilder().build().connect(AppFixture.loopback(listener)));
-        final RequestHandle pending = connection.request(Request.of(TYPE, bytes(FIRST_PAYLOAD)));
+                AppFixture.get(clientFixture.clientBuilder().build().connect(AppSupport.loopback(listener)));
+        final RequestHandle pending =
+                connection.request(Request.of(TYPE, AppSupport.bytes(NettySaturationSupport.FIRST_PAYLOAD)));
         softly.assertThat(started.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isTrue();
 
@@ -342,8 +351,10 @@ class NettySaturationTest extends NettySaturationWork2 {
         softly.assertThat(pending.result().isDone()).isTrue();
         softly.assertThat(app.resourceUsage(Resource.HANDLER_TASKS).current()).isEqualTo(1);
         hold.countDown();
-        awaitTrue(() -> app.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
-        awaitTrue(() -> app.resourceUsage(Resource.INCOMING_BYTES).current() == 0);
+        NettySaturationSupport.awaitTrue(
+                () -> app.resourceUsage(Resource.HANDLER_TASKS).current() == 0);
+        NettySaturationSupport.awaitTrue(
+                () -> app.resourceUsage(Resource.INCOMING_BYTES).current() == 0);
         softly.assertAll();
     }
 }

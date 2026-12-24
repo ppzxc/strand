@@ -3,54 +3,60 @@ package io.github.ppzxc.strand.netty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.CloseNotice;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyEngineClosedFinishTest extends NettyEngineClosedFinishWork2 {
+class NettyEngineClosedFinishTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     @Test
     void afterClosedTheConnectionEndsAtTheDefaultLimitEvenIfThePeerNeverHangsUp()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = NettyEngineRig.client(tuning());
-        closeAndAwaitClosed();
-        softly.assertThat(rig.closed()).isFalse();
+        final NettyEngineRig rig = closeables.track(NettyEngineRig.client(NettyEngineClosedFinishSupport.tuning()));
+        NettyEngineClosedFinishSupport.closeAndAwaitClosed(rig);
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.tick(LIMIT_MS - 1);
-        softly.assertThat(rig.closed()).isFalse();
+        rig.loop().tick(NettyEngineClosedFinishSupport.LIMIT_MS - 1);
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.tick(1);
-        softly.assertThat(ended().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        rig.loop().tick(1);
+        softly.assertThat(NettyEngineClosedFinishSupport.ended(rig).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         softly.assertAll();
     }
 
     @Test
     void theLimitCountsFromTheMomentClosedWasProducedAndNotFromWhenTheEngineStarted()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        rig = NettyEngineRig.client(tuning());
-        rig.tick(LIMIT_MS * 2);
-        closeAndAwaitClosed();
-        rig.tick(LIMIT_MS - 1);
-        assertThat(rig.closed()).isFalse();
+        final NettyEngineRig rig = closeables.track(NettyEngineRig.client(NettyEngineClosedFinishSupport.tuning()));
+        rig.loop().tick(NettyEngineClosedFinishSupport.LIMIT_MS * 2);
+        NettyEngineClosedFinishSupport.closeAndAwaitClosed(rig);
+        rig.loop().tick(NettyEngineClosedFinishSupport.LIMIT_MS - 1);
+        assertThat(rig.local().closed()).isFalse();
 
-        rig.tick(1);
-        ended();
+        rig.loop().tick(1);
+        NettyEngineClosedFinishSupport.ended(rig);
     }
 
     @Test
     void theLimitFollowsTheConfiguredCloseFinishDeadline()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        rig = NettyEngineRig.client(tuning().closeFinish(Duration.ofMillis(200)));
-        closeAndAwaitClosed();
-        rig.tick(199);
-        assertThat(rig.closed()).isFalse();
+        final NettyEngineRig rig = closeables.track(
+                NettyEngineRig.client(NettyEngineClosedFinishSupport.tuning().closeFinish(Duration.ofMillis(200))));
+        NettyEngineClosedFinishSupport.closeAndAwaitClosed(rig);
+        rig.loop().tick(199);
+        assertThat(rig.local().closed()).isFalse();
 
-        rig.tick(1);
-        ended();
+        rig.loop().tick(1);
+        NettyEngineClosedFinishSupport.ended(rig);
     }
 
     @Test
@@ -58,19 +64,19 @@ class NettyEngineClosedFinishTest extends NettyEngineClosedFinishWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = NettyEngineRig.client(tuning());
-        rig.writeCapacity(0);
-        rig.tick(IDLE_INTERVAL_MS);
-        rig.tick(ACK_TIMEOUT_MS + 1);
-        softly.assertThat(rig.closed()).isFalse();
+        final NettyEngineRig rig = closeables.track(NettyEngineRig.client(NettyEngineClosedFinishSupport.tuning()));
+        rig.testChannel().capacity(0);
+        rig.loop().tick(NettyEngineClosedFinishSupport.IDLE_INTERVAL_MS);
+        rig.loop().tick(NettyEngineClosedFinishSupport.ACK_TIMEOUT_MS + 1);
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.tick(LIMIT_MS - 1);
-        softly.assertThat(rig.closed()).isFalse();
+        rig.loop().tick(NettyEngineClosedFinishSupport.LIMIT_MS - 1);
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.tick(1);
-        final CloseNotice notice = ended();
+        rig.loop().tick(1);
+        final CloseNotice notice = NettyEngineClosedFinishSupport.ended(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        softly.assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_CODE);
+        softly.assertThat(notice.errorCode()).isEqualTo(NettyEngineClosedFinishSupport.UNRESPONSIVE_CODE);
         softly.assertAll();
     }
 
@@ -79,16 +85,16 @@ class NettyEngineClosedFinishTest extends NettyEngineClosedFinishWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = NettyEngineRig.client(tuning());
-        rig.writeCapacity(0);
-        rig.peerClose(0);
-        softly.assertThat(rig.closed()).isFalse();
+        final NettyEngineRig rig = closeables.track(NettyEngineRig.client(NettyEngineClosedFinishSupport.tuning()));
+        rig.testChannel().capacity(0);
+        rig.peer().close(0);
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.tick(LIMIT_MS - 1);
-        softly.assertThat(rig.closed()).isFalse();
+        rig.loop().tick(NettyEngineClosedFinishSupport.LIMIT_MS - 1);
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.tick(1);
-        final CloseNotice notice = ended();
+        rig.loop().tick(1);
+        final CloseNotice notice = NettyEngineClosedFinishSupport.ended(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         softly.assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
         softly.assertAll();
@@ -99,16 +105,16 @@ class NettyEngineClosedFinishTest extends NettyEngineClosedFinishWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final NettyEngineRig.Tuning tuning = tuning();
+        final NettyEngineRig.Tuning tuning = NettyEngineClosedFinishSupport.tuning();
         tuning.closeFinishNanos = Long.MAX_VALUE;
-        rig = NettyEngineRig.client(tuning);
-        closeAndAwaitClosed();
+        final NettyEngineRig rig = closeables.track(NettyEngineRig.client(tuning));
+        NettyEngineClosedFinishSupport.closeAndAwaitClosed(rig);
 
-        rig.tick(LIMIT_MS * 10);
-        softly.assertThat(rig.closed()).isFalse();
+        rig.loop().tick(NettyEngineClosedFinishSupport.LIMIT_MS * 10);
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.peerHangsUp();
-        softly.assertThat(ended().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        rig.peer().hangsUp();
+        softly.assertThat(NettyEngineClosedFinishSupport.ended(rig).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         softly.assertAll();
     }
 
@@ -117,13 +123,13 @@ class NettyEngineClosedFinishTest extends NettyEngineClosedFinishWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = NettyEngineRig.client(tuning());
-        closeAndAwaitClosed();
-        softly.assertThat(rig.closed()).isFalse();
+        final NettyEngineRig rig = closeables.track(NettyEngineRig.client(NettyEngineClosedFinishSupport.tuning()));
+        NettyEngineClosedFinishSupport.closeAndAwaitClosed(rig);
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.peerHangsUp();
+        rig.peer().hangsUp();
 
-        softly.assertThat(ended().kind()).isEqualTo(CloseNotice.Kind.CLOSE);
+        softly.assertThat(NettyEngineClosedFinishSupport.ended(rig).kind()).isEqualTo(CloseNotice.Kind.CLOSE);
         softly.assertAll();
     }
 
@@ -132,18 +138,18 @@ class NettyEngineClosedFinishTest extends NettyEngineClosedFinishWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = NettyEngineRig.client(tuning());
-        rig.writeCapacity(0);
-        rig.tick(IDLE_INTERVAL_MS);
-        rig.tick(ACK_TIMEOUT_MS + 1);
-        softly.assertThat(rig.closed()).isFalse();
+        final NettyEngineRig rig = closeables.track(NettyEngineRig.client(NettyEngineClosedFinishSupport.tuning()));
+        rig.testChannel().capacity(0);
+        rig.loop().tick(NettyEngineClosedFinishSupport.IDLE_INTERVAL_MS);
+        rig.loop().tick(NettyEngineClosedFinishSupport.ACK_TIMEOUT_MS + 1);
+        softly.assertThat(rig.local().closed()).isFalse();
 
-        rig.addWriteCapacity(PLENTY);
-        rig.peerHangsUp();
+        rig.testChannel().addCapacity(NettyEngineClosedFinishSupport.PLENTY);
+        rig.peer().hangsUp();
 
-        final CloseNotice notice = ended();
+        final CloseNotice notice = NettyEngineClosedFinishSupport.ended(rig);
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.ERROR_CLOSE);
-        softly.assertThat(notice.errorCode()).isEqualTo(UNRESPONSIVE_CODE);
+        softly.assertThat(notice.errorCode()).isEqualTo(NettyEngineClosedFinishSupport.UNRESPONSIVE_CODE);
         softly.assertAll();
     }
 }

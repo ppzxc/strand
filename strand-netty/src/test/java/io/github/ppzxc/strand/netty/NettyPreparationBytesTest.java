@@ -36,7 +36,7 @@ class NettyPreparationBytesTest {
 
     private Listener listen(final NettyStrandServer server)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         closeables.track(listener::close);
         return listener;
     }
@@ -80,7 +80,7 @@ class NettyPreparationBytesTest {
                 .credentials(Credentials.of(MECHANISM, secret))
                 .build();
 
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
 
         assertThat(client.resourceUsage(Resource.PREPARATION_BYTES).highWater()).isGreaterThanOrEqualTo(secret.length);
         connection.abort();
@@ -100,7 +100,7 @@ class NettyPreparationBytesTest {
                 .build();
 
         final PreparationFailure failure = failureOf(
-                AppFixture.completionOf(client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), 9))));
+                AppSupport.completionOf(client.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), 9))));
 
         softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         softly.assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
@@ -129,7 +129,7 @@ class NettyPreparationBytesTest {
                 .build();
 
         final PreparationFailure failure =
-                failureOf(AppFixture.completionOf(client.connect(InetSocketAddress.createUnresolved("h", 9))));
+                failureOf(AppSupport.completionOf(client.connect(InetSocketAddress.createUnresolved("h", 9))));
 
         softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
         softly.assertThat(failure.cause()).isInstanceOf(ResourceExhaustedException.class);
@@ -193,7 +193,7 @@ class NettyPreparationBytesTest {
                 .credentials(Credentials.of(MECHANISM, secret))
                 .build();
         final CompletableFuture<NettyStrandConnection> attempt =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
         softly.assertThat(entered.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isTrue();
 
@@ -229,7 +229,7 @@ class NettyPreparationBytesTest {
                 .credentials(Credentials.of(MECHANISM, "far-too-long-for-four-bytes".getBytes(StandardCharsets.UTF_8)))
                 .build();
         final CompletableFuture<NettyStrandConnection> attempt =
-                AppFixture.completionOf(client.connect(AppFixture.loopback(listener)));
+                AppSupport.completionOf(client.connect(AppSupport.loopback(listener)));
 
         final PreparationFailure failure = failures.poll(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
 

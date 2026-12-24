@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -18,25 +19,29 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
-class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
+class NettyWebSocketTlsTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     @Test
     void tlsWebSocketServerAndClientExchangeRequestsWithoutAlpn()
             throws InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture = closeables.track(tlsFixture());
-        final Listener listener = listen(fixture, null);
+        final AppFixture fixture = closeables.track(NettyWebSocketTlsSupport.tlsFixture());
+        final Listener listener = NettyWebSocketTlsSupport.listen(closeables, fixture, null);
 
         final NettyStrandConnection connection = AppFixture.get(
-                fixture.clientBuilder().build().connect(AppFixture.loopback(listener), Transport.webSocket("/s")));
+                fixture.clientBuilder().build().connect(AppSupport.loopback(listener), Transport.webSocket("/s")));
         closeables.track(connection::abort);
-        RequestResult result = probe(fixture, connection);
+        RequestResult result = NettyWebSocketTlsSupport.probe(fixture, connection);
         final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
         while (result.status() == Status.UNAVAILABLE && System.nanoTime() < limit) {
             Thread.sleep(10);
-            result = probe(fixture, connection);
+            result = NettyWebSocketTlsSupport.probe(fixture, connection);
         }
 
         softly.assertThat(result.status()).isEqualTo(Status.OK);
@@ -51,28 +56,29 @@ class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
                     ReflectiveOperationException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture fixture = closeables.track(tlsFixture());
-        final Listener listener = listen(fixture, null);
+        final AppFixture fixture = closeables.track(NettyWebSocketTlsSupport.tlsFixture());
+        final Listener listener = NettyWebSocketTlsSupport.listen(closeables, fixture, null);
         final SSLContext context = TlsTestSupport.client();
 
-        try (SSLSocket socket = requireTlsSocket(context.getSocketFactory()
+        try (SSLSocket socket = NettyWebSocketTlsSupport.requireTlsSocket(context.getSocketFactory()
                 .createSocket(
                         InetAddress.getLoopbackAddress(),
-                        AppFixture.loopback(listener).getPort()))) {
+                        AppSupport.loopback(listener).getPort()))) {
             socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
             final SSLParameters parameters = socket.getSSLParameters();
             parameters.setEndpointIdentificationAlgorithm("HTTPS");
-            offerAlpn(parameters);
+            NettyWebSocketTlsSupport.offerAlpn(parameters);
             socket.setSSLParameters(parameters);
             socket.startHandshake();
 
-            softly.assertThat(negotiated(socket)).isNullOrEmpty();
-            final String key = RawWebSocket.newKey();
+            softly.assertThat(NettyWebSocketTlsSupport.negotiated(socket)).isNullOrEmpty();
+            final String key = RawWebSocketHandshake.newKey();
             socket.getOutputStream()
-                    .write(RawWebSocket.upgradeRequest("/s", "localhost", key, "strand")
+                    .write(RawWebSocketHandshake.upgradeRequest("/s", "localhost", key, "strand")
                             .getBytes(StandardCharsets.US_ASCII));
             socket.getOutputStream().flush();
-            softly.assertThat(RawWebSocket.readHeaders(socket.getInputStream())).startsWith("HTTP/1.1 101");
+            softly.assertThat(RawWebSocketHandshake.readHeaders(socket.getInputStream()))
+                    .startsWith("HTTP/1.1 101");
         }
         softly.assertAll();
     }
@@ -82,19 +88,19 @@ class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture tls = closeables.track(tlsFixture());
+        final AppFixture tls = closeables.track(NettyWebSocketTlsSupport.tlsFixture());
         final AtomicReference<PreparationFailure> serverFailure = new AtomicReference<>();
-        final Listener listener = listen(tls, serverFailure);
-        final AppFixture plain = closeables.track(plainFixture());
+        final Listener listener = NettyWebSocketTlsSupport.listen(closeables, tls, serverFailure);
+        final AppFixture plain = closeables.track(NettyWebSocketTlsSupport.plainFixture());
 
         softly.assertThatThrownBy(() -> AppFixture.get(plain.clientBuilder()
                         .preparationDeadline(Duration.ofSeconds(5))
                         .build()
-                        .connect(AppFixture.loopback(listener), Transport.webSocket("/s"))))
+                        .connect(AppSupport.loopback(listener), Transport.webSocket("/s"))))
                 .isInstanceOf(ExecutionException.class)
                 .cause()
                 .isInstanceOf(PreparationFailedException.class);
-        NettyWebSocketTest.awaitNotNull(serverFailure);
+        NettyWebSocketSupport.awaitNotNull(serverFailure);
         softly.assertThat(Objects.requireNonNull(serverFailure.get()).stage()).isEqualTo(PreparationStage.SECURITY);
         softly.assertAll();
     }
@@ -104,22 +110,22 @@ class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final AppFixture plain = closeables.track(plainFixture());
+        final AppFixture plain = closeables.track(NettyWebSocketTlsSupport.plainFixture());
         final AtomicReference<PreparationFailure> serverFailure = new AtomicReference<>();
-        final Listener listener = listen(plain, serverFailure);
-        final AppFixture tls = closeables.track(tlsFixture());
+        final Listener listener = NettyWebSocketTlsSupport.listen(closeables, plain, serverFailure);
+        final AppFixture tls = closeables.track(NettyWebSocketTlsSupport.tlsFixture());
 
         softly.assertThatThrownBy(() -> AppFixture.get(tls.clientBuilder()
                         .preparationDeadline(Duration.ofSeconds(5))
                         .build()
-                        .connect(AppFixture.loopback(listener), Transport.webSocket("/s"))))
+                        .connect(AppSupport.loopback(listener), Transport.webSocket("/s"))))
                 .isInstanceOf(ExecutionException.class)
                 .cause()
                 .isInstanceOf(PreparationFailedException.class)
                 .extracting(
                         cause -> ((PreparationFailedException) cause).failure().stage())
                 .isEqualTo(PreparationStage.SECURITY);
-        NettyWebSocketTest.awaitNotNull(serverFailure);
+        NettyWebSocketSupport.awaitNotNull(serverFailure);
         softly.assertThat(Objects.requireNonNull(serverFailure.get()).stage()).isEqualTo(PreparationStage.UPGRADE);
         softly.assertAll();
     }
@@ -127,7 +133,7 @@ class NettyWebSocketTlsTest extends NettyWebSocketTlsWork2 {
     @Test
     void leavingSecurityUnsetIsTheSameConfigurationErrorAsForTcp()
             throws InterruptedException, ExecutionException, TimeoutException {
-        final AppFixture fixture = closeables.track(plainFixture());
+        final AppFixture fixture = closeables.track(NettyWebSocketTlsSupport.plainFixture());
 
         assertThatThrownBy(() -> NettyStrandServer.builder()
                         .eventLoopGroup(fixture.group)

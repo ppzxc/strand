@@ -33,9 +33,9 @@ class NettyEngineTcpTest {
     }
 
     private RequestHandle sendHeldRequest() throws InterruptedException, ExecutionException, TimeoutException {
-        final RequestHandle handle = Objects.requireNonNull(rig).request(Request.of(AppFixture.TYPE, SMALL));
+        final RequestHandle handle = Objects.requireNonNull(rig).local().request(Request.of(AppFixture.TYPE, SMALL));
         final IncomingRequest request =
-                Objects.requireNonNull(rig).pollReceived(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+                Objects.requireNonNull(rig).server().pollReceived(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(request).as("서버 핸들러가 요청을 받았다").isNotNull();
         return handle;
     }
@@ -48,13 +48,13 @@ class NettyEngineTcpTest {
         rig = new NettyRealRig(false);
         final RequestHandle pending = sendHeldRequest();
 
-        rig.disconnect();
+        rig.relay().killConnections();
 
-        final CloseNotice notice = rig.closeNotice();
+        final CloseNotice notice = rig.local().closeNotice();
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         softly.assertThat(notice.cause()).get().isInstanceOf(EOFException.class);
-        softly.assertThat(rig.result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
-        softly.assertThat(rig.result(pending.result()).certainty()).isEqualTo(Certainty.UNKNOWN);
+        softly.assertThat(rig.local().result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
+        softly.assertThat(rig.local().result(pending.result()).certainty()).isEqualTo(Certainty.UNKNOWN);
         softly.assertAll();
     }
 
@@ -66,13 +66,13 @@ class NettyEngineTcpTest {
         rig = new NettyRealRig(false);
         final RequestHandle pending = sendHeldRequest();
 
-        rig.resetConnections();
+        rig.relay().resetConnections();
 
-        final CloseNotice notice = rig.closeNotice();
+        final CloseNotice notice = rig.local().closeNotice();
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         softly.assertThat(notice.cause()).get().isNotInstanceOf(EOFException.class);
-        softly.assertThat(rig.result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
-        softly.assertThat(rig.result(pending.result()).certainty()).isEqualTo(Certainty.UNKNOWN);
+        softly.assertThat(rig.local().result(pending.result()).status()).isEqualTo(Status.UNAVAILABLE);
+        softly.assertThat(rig.local().result(pending.result()).certainty()).isEqualTo(Certainty.UNKNOWN);
         softly.assertAll();
     }
 
@@ -82,20 +82,20 @@ class NettyEngineTcpTest {
         final SoftAssertions softly = new SoftAssertions();
 
         rig = new NettyRealRig(false);
-        rig.pauseWrites();
+        rig.relay().pause();
         final List<RequestHandle> handles = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
-            handles.add(rig.request(Request.of(AppFixture.TYPE, new byte[60_000])));
+            handles.add(rig.local().request(Request.of(AppFixture.TYPE, new byte[60_000])));
         }
         rig.awaitStalls(1);
 
-        rig.abortConnection();
+        rig.local().abortConnection();
 
-        final CloseNotice notice = rig.closeNotice();
+        final CloseNotice notice = rig.local().closeNotice();
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         softly.assertThat(notice.cause()).isEmpty();
         for (final RequestHandle handle : handles) {
-            softly.assertThat(rig.result(handle.result()).status()).isEqualTo(Status.UNAVAILABLE);
+            softly.assertThat(rig.local().result(handle.result()).status()).isEqualTo(Status.UNAVAILABLE);
         }
         softly.assertAll();
     }

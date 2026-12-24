@@ -1,204 +1,42 @@
 package io.github.ppzxc.strand.netty;
 
-import io.github.ppzxc.strand.core.OwnedResource;
-import io.github.ppzxc.strand.netty.internal.StrandChannel;
+import io.github.ppzxc.strand.core.internal.EndpointConfig;
+import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
+import io.github.ppzxc.strand.netty.internal.OwnerBudgets;
+import io.github.ppzxc.strand.netty.internal.ProgressSpace;
+import io.github.ppzxc.strand.netty.internal.SerialExecutor;
+import io.github.ppzxc.strand.netty.internal.TlsSizes;
+import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
+import io.netty.buffer.ByteBufAllocator;
+import io.netty.channel.ChannelOption;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.logging.Level;
 
-final class NettyRealRig extends NettyRealRigWork5 {
-    static final class ReadinessObserver implements ConnectionParams.PreparationObserver {
-        private final CompletableFuture<NettyStrandConnection> readinessFuture;
+@SuppressWarnings("NullAway.Init")
+final class NettyRealRig implements AutoCloseable {
+    AppFixture fixture;
 
-        ReadinessObserver(final CompletableFuture<NettyStrandConnection> ready) {
-            this.readinessFuture = ready;
-        }
+    final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
 
-        @Override
-        public void ready(final NettyStrandConnection value) {
-            readinessFuture.complete(value);
-        }
+    NettyStrandServer strandServer;
 
-        @Override
-        public void failed(final PreparationFailure failure) {
-            readinessFuture.completeExceptionally(failure.cause());
-        }
-    }
+    Listener listener;
 
-    static final class RecordingChannel extends StrandChannel {
-        final AtomicLong consumed = new AtomicLong();
-        final AtomicLong stalls = new AtomicLong();
+    PausableRelay pausableRelay;
 
-        long consumedBytes() {
-            return consumed.get();
-        }
+    final RecordingChannel recording = new RecordingChannel();
 
-        long stallCount() {
-            return stalls.get();
-        }
-
-        @Override
-        public int writeAttempt(final ByteBuffer bytes) throws IOException {
-            final int wanted = bytes.remaining();
-            final int count = super.writeAttempt(bytes);
-            consumed.addAndGet(count);
-            if (wanted > 0 && count < wanted) {
-                stalls.incrementAndGet();
-            }
-            return count;
-        }
-    }
-
-    static final class PausableRelay implements AutoCloseable {
-        private final ServerSocket listener = new ServerSocket();
-        private final InetSocketAddress targetAddress;
-        private final List<Socket> sockets = new ArrayList<>();
-        private final ReentrantLock socketsLock = new ReentrantLock();
-        private final AtomicBoolean paused = new AtomicBoolean();
-        private final AtomicBoolean closed = new AtomicBoolean();
-
-        PausableRelay(final int targetPort) throws IOException {
-            this.targetAddress = new InetSocketAddress(InetAddress.getLoopbackAddress(), targetPort);
-            listener.setReceiveBufferSize(2048);
-            listener.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
-            final Thread accept = new Thread(this::acceptLoop, "relay-accept");
-            accept.setDaemon(true);
-            accept.start();
-        }
-
-        int port() {
-            return listener.getLocalPort();
-        }
-
-        void pause() {
-            paused.set(true);
-        }
-
-        void resume() {
-            paused.set(false);
-        }
-
-        @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
-        private void acceptLoop() {
-            try {
-                while (!closed.get()) {
-                    final Socket client = listener.accept();
-                    final Socket server = new Socket();
-                    try (OwnedResource<Socket> serverOwner = OwnedResource.own(server, PausableRelay::closeQuietly);
-                            OwnedResource<Socket> clientOwner =
-                                    OwnedResource.own(client, PausableRelay::closeQuietly)) {
-                        server.connect(targetAddress);
-                        client.setTcpNoDelay(true);
-                        server.setTcpNoDelay(true);
-                        socketsLock.lock();
-                        try {
-                            sockets.add(client);
-                            sockets.add(server);
-                        } finally {
-                            socketsLock.unlock();
-                        }
-                        pump(client, server, true);
-                        pump(server, client, false);
-                        clientOwner.transfer();
-                        serverOwner.transfer();
-                    }
-                }
-            } catch (IOException e) {
-                final Level level = closed.get() ? Level.FINE : Level.WARNING;
-                LOGGER.log(level, "relay accept loop ended", e);
-            }
-        }
-
-        private void pump(final Socket from, final Socket destinationSocket, final boolean upstream) {
-            final Thread thread = new Thread(
-                    () -> {
-                        final byte[] buffer = new byte[4096];
-                        try (OwnedResource<Socket> source = OwnedResource.own(from);
-                                OwnedResource<Socket> target = OwnedResource.own(destinationSocket)) {
-                            final InputStream input = source.resource().getInputStream();
-                            final OutputStream out = target.resource().getOutputStream();
-                            for (; ; ) {
-                                while (upstream && paused.get() && !closed.get()) {
-                                    Thread.sleep(2);
-                                }
-                                final int count = input.read(buffer);
-                                if (count < 0) {
-                                    break;
-                                }
-                                out.write(buffer, 0, count);
-                            }
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                        } catch (IOException e) {
-                            LOGGER.log(Level.FINE, "relay socket closed", e);
-                        }
-                    },
-                    upstream ? "relay-up" : "relay-down");
-            thread.setDaemon(true);
-            thread.start();
-        }
-
-        void killConnections() {
-            socketsLock.lock();
-            try {
-                sockets.forEach(PausableRelay::closeQuietly);
-            } finally {
-                socketsLock.unlock();
-            }
-        }
-
-        void resetConnections() {
-            socketsLock.lock();
-            try {
-                sockets.forEach(socket -> {
-                    try {
-                        socket.setSoLinger(true, 0);
-                    } catch (IOException e) {
-                        LOGGER.log(Level.FINE, "cannot reset relay socket", e);
-                    }
-                    closeQuietly(socket);
-                });
-            } finally {
-                socketsLock.unlock();
-            }
-        }
-
-        private static void closeQuietly(final Socket socket) {
-            try {
-                socket.close();
-            } catch (IOException e) {
-                LOGGER.log(Level.FINE, "relay socket already closed", e);
-            }
-        }
-
-        @Override
-        public void close() {
-            closed.set(true);
-            killConnections();
-            try {
-                listener.close();
-            } catch (IOException e) {
-                LOGGER.log(Level.FINE, "relay listener already closed", e);
-            }
-        }
-    }
+    NettyStrandConnection connection;
 
     NettyRealRig(final boolean tls) throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        super();
         boolean started = false;
         try {
             start(tls);
@@ -207,6 +45,98 @@ final class NettyRealRig extends NettyRealRigWork5 {
             if (!started) {
                 close();
             }
+        }
+    }
+
+    void start(final boolean tls) throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final AppFixture.LimitSpec spec =
+                new AppFixture.LimitSpec().maxFrameSize(1L << 20).bodyBytes(1 << 20);
+        fixture = tls ? spec.tls() : spec.plain();
+        strandServer = fixture.serverBuilder()
+                .authenticate(credentials -> AuthenticationResult.accepted("peer"))
+                .handler(received::add)
+                .build();
+        listener = AppFixture.get(strandServer.listen(AppSupport.anyLoopback()));
+        pausableRelay = new PausableRelay(((InetSocketAddress) listener.localAddress()).getPort());
+        final InetSocketAddress relayAddress =
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), pausableRelay.port());
+        final OwnerBudgets owner = new OwnerBudgets(fixture.resourceLimits);
+        final ConnectionBudgets budgets = owner.newConnection(fixture.resourceLimits);
+        final TlsSizes sizes = tls ? TlsSizes.of(TlsTestSupport.client()) : null;
+        final ProgressSpace space = ProgressSpace.derive(8, 8, fixture.maxFrameSize, sizes);
+        if (ConnectionEngine.admit(budgets, space) != null) {
+            throw new AssertionError("예약하지 못했다");
+        }
+        final ConnectionParams.TlsSettings security = tls
+                ? new ConnectionParams.TlsSettings(
+                        TlsTestSupport.client(),
+                        Objects.requireNonNull(sizes),
+                        relayAddress.getHostString(),
+                        pausableRelay.port())
+                : null;
+        final CompletableFuture<NettyStrandConnection> ready = new CompletableFuture<>();
+        final ConnectionParams params = new ConnectionParams(
+                ConnectionAssemblies.join(
+                        ConnectionAssemblies.core(
+                                ConnectionParams.Role.CLIENT,
+                                EndpointConfig.defaults()
+                                        .maxFrameSize(fixture.maxFrameSize)
+                                        .maxConcurrentStreams(8),
+                                relayAddress,
+                                fixture.loops().nextEventLoop(),
+                                new SerialExecutor(fixture.executor),
+                                fixture.executor,
+                                budgets,
+                                space,
+                                System::nanoTime),
+                        ConnectionAssemblies.tail(
+                                new ReadyFutureObserver(ready), null, null, null, security, ByteBufAllocator.DEFAULT)),
+                fixture.maxFrameSize,
+                System.nanoTime() + TimeUnit.SECONDS.toNanos(10),
+                TimeUnit.SECONDS.toNanos(5),
+                64L << 20);
+        recording.config().setOption(ChannelOption.SO_SNDBUF, 4096);
+        recording.config().setTcpNoDelay(true);
+        final NettyStrandConnection created = new NettyStrandConnection(params, recording);
+        created.startClient(relayAddress);
+        connection = ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        server().awaitServerHandler();
+    }
+
+    void awaitStalls(final long count) throws InterruptedException {
+        NettyRigSupport.awaitTrue(() -> recording.stallCount() >= count);
+    }
+
+    PausableRelay relay() {
+        return pausableRelay;
+    }
+
+    RecordingChannel channel() {
+        return recording;
+    }
+
+    NettyRealRigServer server() {
+        return new NettyRealRigServer(strandServer, received, connection);
+    }
+
+    NettyRigLocal local() {
+        return new NettyRigLocal(connection, fixture);
+    }
+
+    @Override
+    @SuppressWarnings("RedundantNullCheck")
+    public void close() {
+        if (connection != null) {
+            connection.abort();
+        }
+        if (pausableRelay != null) {
+            pausableRelay.close();
+        }
+        if (listener != null) {
+            listener.close();
+        }
+        if (fixture != null) {
+            fixture.close();
         }
     }
 }

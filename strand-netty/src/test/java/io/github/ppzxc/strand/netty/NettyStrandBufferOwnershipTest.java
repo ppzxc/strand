@@ -1,6 +1,6 @@
 package io.github.ppzxc.strand.netty;
 
-import static io.github.ppzxc.strand.netty.AppFixtureWork.TYPE;
+import static io.github.ppzxc.strand.netty.AppFixture.TYPE;
 
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
@@ -55,16 +55,16 @@ class NettyStrandBufferOwnershipTest {
                     return PreparedHandler.of(request -> request.respond(Status.OK, request.payload()));
                 })
                 .build();
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
+        final Listener listener = AppFixture.get(server.listen(AppSupport.anyLoopback()));
         closeables.track(listener::close);
         final NettyStrandClient client =
                 fixture.clientBuilder().allocator(allocator).build();
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
+        final NettyStrandConnection connection = AppFixture.get(client.connect(AppSupport.loopback(listener)));
         final SoftAssertions softly = new SoftAssertions();
         final byte[][] bodies = new byte[4][];
         final RequestHandle[] handles = new RequestHandle[bodies.length];
         final Random random = new Random(0);
-        fixture.requestWhenServed(connection, Request.of(TYPE, new byte[0]));
+        AppFixtureResults.requestWhenServed(fixture, connection, Request.of(TYPE, new byte[0]));
         for (int i = 0; i < bodies.length; i++) {
             bodies[i] = new byte[700_000];
             random.nextBytes(bodies[i]);

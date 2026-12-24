@@ -6,19 +6,42 @@ import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
+import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
+import io.netty.channel.EventLoopGroup;
+import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.util.concurrent.Future;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-final class AppFixture extends AppFixtureWork6 {
+final class AppFixture implements AutoCloseable {
+    static final int TYPE = 0x0100;
+    static final long WAIT_SECONDS = 15;
+    static final int MAX_CALLER_LENGTH = 160;
+    final EventLoopGroup group = new NioEventLoopGroup(2);
+    final ExecutorService pool;
+    final ToggleExecutor executor;
+    final NettySecurity serverSecurity;
+    final NettySecurity clientSecurity;
+    long maxFrameSize = EndpointConfig.DEFAULT_FRAME_SIZE;
+    final ResourceLimits resourceLimits;
+
     static final class ToggleExecutor implements Executor {
         private final Set<Integer> rejectedNumbers = ConcurrentHashMap.newKeySet();
         private final AtomicInteger submitted = new AtomicInteger();
@@ -288,6 +311,77 @@ final class AppFixture extends AppFixtureWork6 {
     }
 
     AppFixture(final ResourceLimits limits, final NettySecurity serverSecurity, final NettySecurity clientSecurity) {
-        super(limits, serverSecurity, clientSecurity);
+        this.resourceLimits = limits;
+        this.serverSecurity = serverSecurity;
+        this.clientSecurity = clientSecurity;
+        final AtomicInteger count = new AtomicInteger();
+        final ThreadFactory factory = task -> {
+            final Thread thread = new Thread(task, "app-executor-" + count.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
+        this.pool = Executors.newCachedThreadPool(factory);
+        this.executor = new ToggleExecutor(pool);
+    }
+
+    static AppFixture plain() {
+        return AppFixtureLimits.plain(8, 8, 4);
+    }
+
+    static AppFixture tls() {
+        final NettySecurity client = NettySecurity.tls(TlsTestSupport.client());
+        return new AppFixture(
+                AppFixtureLimits.limits(8, 8, 4, client), NettySecurity.tls(TlsTestSupport.server()), client);
+    }
+
+    static <T> T get(final Future<T> future) throws InterruptedException, ExecutionException, TimeoutException {
+        return future.get(WAIT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    static <T> T get(final CompletableFuture<T> future)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        return future.get(WAIT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    NettyStrandServer.Builder serverBuilder() {
+        return NettyStrandServer.builder()
+                .eventLoopGroup(group)
+                .executor(executor)
+                .resourceLimits(resourceLimits)
+                .preparationDeadline(Duration.ofSeconds(10))
+                .shutdownGrace(Duration.ofSeconds(1))
+                .shutdownDeadline(Duration.ofSeconds(5))
+                .maxFrameSize(maxFrameSize)
+                .security(serverSecurity);
+    }
+
+    NettyStrandClient.Builder clientBuilder() {
+        return NettyStrandClient.builder()
+                .eventLoopGroup(group)
+                .executor(executor)
+                .resourceLimits(resourceLimits)
+                .preparationDeadline(Duration.ofSeconds(10))
+                .shutdownGrace(Duration.ofSeconds(1))
+                .shutdownDeadline(Duration.ofSeconds(5))
+                .maxFrameSize(maxFrameSize)
+                .security(clientSecurity);
+    }
+
+    <T> T result(final Result<T> result) throws InterruptedException, ExecutionException, TimeoutException {
+        return result.toCompletionStage(pool).toCompletableFuture().get(WAIT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    AppFixtureLoops loops() {
+        return new AppFixtureLoops(group, pool);
+    }
+
+    ToggleExecutor applicationExecutor() {
+        return executor;
+    }
+
+    @Override
+    public void close() {
+        pool.shutdownNow();
+        group.shutdownGracefully(0, 2, TimeUnit.SECONDS).awaitUninterruptibly(10, TimeUnit.SECONDS);
     }
 }
