@@ -51,10 +51,8 @@ class ConnectionAttempt extends ConnectionSignals {
         }
     }
 
-    final void confirmAttempt() {
-        if (attempt != null) {
-            attempt.confirm();
-        }
+    final boolean confirmAttempt() {
+        return attempt == null || attempt.confirm();
     }
 
     final boolean hasPreparationBytes() {

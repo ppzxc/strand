@@ -48,8 +48,12 @@ final class ConnectionPreparation {
     }
 
     void activate(final ConnectionLoop loop, final @Nullable RequestHandler handler) {
-        if (preparationState.finish()) {
-            publishReady(loop, handler);
+        if (params.confirmAttempt()) {
+            if (preparationState.finish()) {
+                publishReady(loop, handler);
+            }
+        } else {
+            loop.cancelAttempt();
         }
     }
 
@@ -89,7 +93,6 @@ final class ConnectionPreparation {
 
     private void publishReady(final ConnectionLoop loop, final @Nullable RequestHandler handler) {
         incoming.useHandler(handler);
-        params.confirmAttempt();
         releasePreparingSlot();
         completeReleased();
         notifyReady(loop);
