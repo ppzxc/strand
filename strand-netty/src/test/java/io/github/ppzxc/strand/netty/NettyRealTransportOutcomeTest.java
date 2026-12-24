@@ -35,7 +35,7 @@ class NettyRealTransportOutcomeTest {
         softly.assertThat(NettyRealTransportOutcomeSupport.await(big))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.CANCELLED, Certainty.UNKNOWN);
-        rig.resumeWrites();
+        rig.relay().resume();
 
         NettyRealTransportOutcomeSupport.receiveCancelledFrameAndProbeConnection(rig, softly);
         softly.assertAll();
@@ -55,12 +55,12 @@ class NettyRealTransportOutcomeTest {
         softly.assertThat(NettyRealTransportOutcomeSupport.await(queued))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.CANCELLED, Certainty.NOT_PROCESSED);
-        rig.resumeWrites();
+        rig.relay().resume();
 
         final IncomingRequest first = NettyRealTransportOutcomeSupport.takeReceived(rig);
         softly.assertThat(first.payload()).hasSize(NettyRealTransportOutcomeSupport.BIG.length);
         softly.assertThat(big.result().isDone()).isFalse();
-        softly.assertThat(rig.pollReceived(500, TimeUnit.MILLISECONDS)).isNull();
+        softly.assertThat(rig.server().pollReceived(500, TimeUnit.MILLISECONDS)).isNull();
         softly.assertThat(first.ended().isDone()).isFalse();
         softly.assertAll();
     }
@@ -78,7 +78,7 @@ class NettyRealTransportOutcomeTest {
         softly.assertThat(NettyRealTransportOutcomeSupport.await(big))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN);
-        rig.resumeWrites();
+        rig.relay().resume();
 
         NettyRealTransportOutcomeSupport.receiveCancelledFrameAndProbeConnection(rig, softly);
         softly.assertAll();
@@ -98,11 +98,11 @@ class NettyRealTransportOutcomeTest {
         softly.assertThat(NettyRealTransportOutcomeSupport.await(queued))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED);
-        rig.resumeWrites();
+        rig.relay().resume();
 
         final IncomingRequest first = NettyRealTransportOutcomeSupport.takeReceived(rig);
         softly.assertThat(first.payload()).hasSize(NettyRealTransportOutcomeSupport.BIG.length);
-        softly.assertThat(rig.pollReceived(500, TimeUnit.MILLISECONDS)).isNull();
+        softly.assertThat(rig.server().pollReceived(500, TimeUnit.MILLISECONDS)).isNull();
         softly.assertThat(first.ended().isDone()).isFalse();
         softly.assertAll();
     }
@@ -142,8 +142,8 @@ class NettyRealTransportOutcomeTest {
         final RequestHandle unstarted =
                 NettyRealTransportOutcomeSupport.send(rig, NettyRealTransportOutcomeSupport.SMALL);
 
-        rig.disconnect();
-        final CloseNotice notice = rig.closeNotice();
+        rig.relay().killConnections();
+        final CloseNotice notice = rig.local().closeNotice();
 
         softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         softly.assertThat(written.result().isDone()).isTrue();
@@ -167,11 +167,11 @@ class NettyRealTransportOutcomeTest {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final NettyRealRig rig = closeables.track(new NettyRealRig(tls));
         final RequestHandle partial = NettyRealTransportOutcomeSupport.blockWithAPartiallyWrittenRequest(rig, null);
-        rig.disconnect();
-        rig.closeNotice();
+        rig.relay().killConnections();
+        rig.local().closeNotice();
 
         partial.cancel();
-        rig.abortConnection();
+        rig.local().abortConnection();
 
         assertThat(NettyRealTransportOutcomeSupport.await(partial))
                 .extracting(RequestResult::status, RequestResult::certainty)

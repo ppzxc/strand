@@ -33,39 +33,39 @@ final class NettyRealTransportOutcomeSupport {
     private NettyRealTransportOutcomeSupport() {}
 
     static RequestHandle send(final NettyRealRig rig, final byte[] body) {
-        return rig.request(Request.of(AppFixture.TYPE, body));
+        return rig.local().request(Request.of(AppFixture.TYPE, body));
     }
 
     static RequestHandle send(final NettyRealRig rig, final byte[] body, final Duration deadline) {
-        return rig.request(Request.of(AppFixture.TYPE, body), RequestOptions.deadlineAfter(deadline));
+        return rig.local().request(Request.of(AppFixture.TYPE, body), RequestOptions.deadlineAfter(deadline));
     }
 
     static RequestResult await(final RequestHandle handle)
             throws InterruptedException, ExecutionException, TimeoutException {
-        NettyRealRig.awaitTrue(() -> handle.result().isDone());
+        NettyRigSupport.awaitTrue(() -> handle.result().isDone());
         return handle.result().resultNow();
     }
 
     static IncomingRequest takeReceived(final NettyRealRig rig)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final IncomingRequest request = rig.pollReceived(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        final IncomingRequest request = rig.server().pollReceived(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
         assertThat(request).as("서버가 요청을 받았다").isNotNull();
         return Objects.requireNonNull(request);
     }
 
     static void awaitEnded(final IncomingRequest request)
             throws InterruptedException, ExecutionException, TimeoutException {
-        NettyRealRig.awaitTrue(() -> request.ended().isDone());
+        NettyRigSupport.awaitTrue(() -> request.ended().isDone());
     }
 
     static RequestHandle blockWithAPartiallyWrittenRequest(final NettyRealRig rig, final @Nullable Duration deadline)
             throws InterruptedException, ExecutionException, TimeoutException {
-        rig.pauseWrites();
-        final long consumedBefore = rig.consumedBytes();
-        final long stallsBefore = rig.stalledWrites();
+        rig.relay().pause();
+        final long consumedBefore = rig.channel().consumedBytes();
+        final long stallsBefore = rig.channel().stallCount();
         final RequestHandle big = deadline == null ? send(rig, BIG) : send(rig, BIG, deadline);
         rig.awaitStalls(stallsBefore + 1);
-        assertThat(rig.consumedBytes() - consumedBefore).as("부분 진행").isPositive();
+        assertThat(rig.channel().consumedBytes() - consumedBefore).as("부분 진행").isPositive();
         return big;
     }
 
@@ -84,15 +84,15 @@ final class NettyRealTransportOutcomeSupport {
 
     static void receiveCancelledFrameAndProbeConnection(final NettyRealRig rig, final SoftAssertions softly)
             throws InterruptedException, ExecutionException, TimeoutException {
-        NettyRealRig.awaitTrue(() -> rig.serverHighWater(Resource.INCOMING_BYTES) >= BIG.length);
-        final IncomingRequest request = rig.pollReceived(1, TimeUnit.SECONDS);
+        NettyRigSupport.awaitTrue(() -> rig.server().highWater(Resource.INCOMING_BYTES) >= BIG.length);
+        final IncomingRequest request = rig.server().pollReceived(1, TimeUnit.SECONDS);
         if (request != null) {
             softly.assertThat(request.payload()).hasSize(BIG.length);
             awaitEnded(request);
             softly.assertThat(request.ended().resultNow().isPeerReset()).isTrue();
             softly.assertThat(request.ended().resultNow().errorCode()).isEqualTo(OptionalLong.of(CANCEL_CODE));
         }
-        NettyRealRig.awaitTrue(() -> rig.serverCurrentUsage(Resource.INCOMING_REQUESTS) == 0);
+        NettyRigSupport.awaitTrue(() -> rig.server().currentUsage(Resource.INCOMING_REQUESTS) == 0);
         awaitProbeConnection(rig, softly);
     }
 }
