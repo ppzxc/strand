@@ -1,22 +1,12 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static io.github.ppzxc.strand.core.internal.EndpointOutputProgressFixture.openServer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-abstract class EndpointOutputProgressPart0 {
-
-    static Endpoint openServer() {
-        final Endpoint server = Drive.server(EndpointConfig.defaults());
-        Drive.receive(server, EndpointTest.bytes("c0de535452300000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010000000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001000010100000000000000000000000000"));
-        Drive.receive(server, EndpointTest.bytes("0000001a0005000000000000000000000000000009414e4f4e594d4f5553"));
-        Drive.drainEvents(server);
-        Drive.drainMessages(server);
-        return server;
-    }
+class EndpointOutputProgressDeliveryTest {
 
     @Test
     void partiallyDeliveredRequestIsNotCountedAsFullySentForPeerClose() {
@@ -63,30 +53,6 @@ abstract class EndpointOutputProgressPart0 {
     }
 
     @Test
-    void partialRequestRemainsAheadOfCancellationReset() {
-        final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = openServer();
-        final long ticket = server.request(257, new byte[0]);
-        final EndpointOutput request = Drive.nextOutput(server);
-        server.outputProgress(request.id(), 1);
-        server.cancelRequest(ticket);
-        softly.assertThat(Drive.nextOutput(server).id()).isEqualTo(request.id());
-        server.outputProgress(request.id(), request.bytes().length - 1);
-        softly.assertThat(Drive.nextOutput(server).bytes()).isEqualTo(Frames.reset(2, ErrorCode.CANCEL));
-        softly.assertAll();
-    }
-
-    @Test
-    void zeroProgressDoesNotPreventWithdrawal() {
-        final Endpoint server = openServer();
-        final long ticket = server.request(257, new byte[0]);
-        final EndpointOutput request = Drive.nextOutput(server);
-        server.outputProgress(request.id(), 0);
-        server.cancelRequest(ticket);
-        assertThat(server.nextOutput()).isNull();
-    }
-
-    @Test
     void disconnectBeforeFullDeliveryIsNotProcessed() {
         final SoftAssertions softly = new SoftAssertions();
         final Endpoint server = openServer();
@@ -114,5 +80,31 @@ abstract class EndpointOutputProgressPart0 {
                 .satisfies(e -> assertThat(e.certainty()).hasValue(Certainty.UNKNOWN));
     }
 
-    abstract boolean isEndpointOutputProgressPart0();
+    @Test
+    void disconnectAfterFullDeliveryIsUnknown() {
+        final Endpoint server = openServer();
+        server.request(257, new byte[0]);
+        final EndpointOutput request = Drive.nextOutput(server);
+        server.outputProgress(request.id(), request.bytes().length);
+        server.disconnect();
+        assertThat(Drive.drainEvents(server))
+                .first()
+                .satisfies(e -> assertThat(e.certainty()).hasValue(Certainty.UNKNOWN));
+    }
+
+    @Test
+    void duplicateOrLateRequestCompletionDoesNotProduceASecondResult() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = openServer();
+        final long ticket = server.request(257, new byte[0]);
+        Drive.drainMessages(server);
+        Drive.receive(server, Frames.response(257, 2, 0));
+        softly.assertThat(Drive.drainEvents(server)).extracting(Event::kind).containsExactly(Event.Kind.RESULT);
+
+        Drive.receive(server, Frames.response(257, 2, 0));
+        server.cancelRequest(ticket);
+
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        softly.assertAll();
+    }
 }
