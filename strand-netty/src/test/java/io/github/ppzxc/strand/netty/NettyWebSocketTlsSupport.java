@@ -1,7 +1,9 @@
 package io.github.ppzxc.strand.netty;
 
+import io.github.ppzxc.strand.api.Request;
+import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
-import java.io.IOException;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.net.Socket;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
@@ -9,12 +11,16 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 
-class NettyWebSocketTlsWork2 extends NettyWebSocketTlsWork {
-    @AfterEach
-    void cleanUp() throws IOException {
-        closeables.close();
+final class NettyWebSocketTlsSupport {
+
+    private NettyWebSocketTlsSupport() {}
+
+    static RequestResult probe(final AppFixture fixture, final NettyStrandConnection connection)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        return fixture.result(connection
+                .request(Request.of(AppFixture.TYPE, new byte[] {4, 2}))
+                .result());
     }
 
     static AppFixture tlsFixture() {
@@ -32,7 +38,10 @@ class NettyWebSocketTlsWork2 extends NettyWebSocketTlsWork {
         throw new AssertionError("TLS socket factory returned a non-TLS socket");
     }
 
-    Listener listen(final AppFixture fixture, final @Nullable AtomicReference<PreparationFailure> failure)
+    static Listener listen(
+            final TrackedResources closeables,
+            final AppFixture fixture,
+            final @Nullable AtomicReference<PreparationFailure> failure)
             throws InterruptedException, ExecutionException, TimeoutException {
         final NettyStrandServer.Builder builder = fixture.serverBuilder()
                 .authenticate(credentials -> AuthenticationResult.accepted("peer"))
