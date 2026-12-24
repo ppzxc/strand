@@ -52,7 +52,7 @@ class NettyStrandIncomingEndTest {
         fixture = AppFixture.plain();
         peer = NettyStrandIncomingEndSupport.rawClient(fixture, handler);
         peer.run(endpoint -> {});
-        NettyRig.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
+        NettyRigSupport.awaitTrue(() -> peer.events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
     }
 
     @Test
@@ -114,7 +114,7 @@ class NettyStrandIncomingEndTest {
         softly.assertThat(end.isResponseAccepted()).isFalse();
         softly.assertThat(end.isConnectionEnd()).isFalse();
         softly.assertThat(end.errorCode()).isEqualTo(OptionalLong.of(0x1234));
-        NettyRig.awaitTrue(() -> request.connection()
+        NettyRigSupport.awaitTrue(() -> request.connection()
                                 .resourceUsage(Resource.INCOMING_REQUESTS)
                                 .current()
                         == 0
@@ -207,15 +207,15 @@ class NettyStrandIncomingEndTest {
         softly.assertThat(firstStarted.await(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS))
                 .isTrue();
         final IncomingRequest first = NettyStrandIncomingEndSupport.takeReceived(received);
-        NettyRig.awaitTrue(
+        NettyRigSupport.awaitTrue(
                 () -> first.connection().resourceUsage(Resource.HANDLER_TASKS).current() == 2);
 
         peer.run(endpoint -> endpoint.cancelRequest(second[0]));
-        NettyRig.awaitTrue(() ->
+        NettyRigSupport.awaitTrue(() ->
                 first.connection().resourceUsage(Resource.INCOMING_REQUESTS).current() == 1);
         release.countDown();
 
-        NettyRig.awaitTrue(
+        NettyRigSupport.awaitTrue(
                 () -> first.connection().resourceUsage(Resource.HANDLER_TASKS).current() == 0);
         softly.assertThat(started.get()).isEqualTo(1);
         softly.assertThat(first.connection()

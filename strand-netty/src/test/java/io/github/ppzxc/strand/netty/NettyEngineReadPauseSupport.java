@@ -68,7 +68,7 @@ final class NettyEngineReadPauseSupport {
 
     static void awaitReadPaused(final NettyEngineRig rig)
             throws InterruptedException, ExecutionException, TimeoutException {
-        NettyRig.awaitTrue(() -> !rig.autoReadEnabled());
+        NettyRigSupport.awaitTrue(() -> !rig.autoReadEnabled());
         rig.settleLoop();
         assertThat(rig.autoReadEnabled()).isFalse();
     }

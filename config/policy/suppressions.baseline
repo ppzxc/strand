@@ -146,6 +146,7 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/WebSocketI
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/WebSocketIo.java|PMD.AvoidCatchingGenericException|2
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/WebSocketStatus.java|PMD.ShortMethodName|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/FailingCallbacks.java|TypeParameterUnusedInFormals|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/LimitedChannel.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineClockTest.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRig.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyEngineRigWork.java|NullAway.Init|1
@@ -156,9 +157,8 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork.ja
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork3.java|RedundantNullCheck|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyResultsTest.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyResultsTest.java|PMD.LawOfDemeter|3
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRig.java|NullAway|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork.java|NullAway.Init|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigWork3.java|PMD.AvoidCatchingGenericException|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRig.java|NullAway.Init|1
+java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRigLoop.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyServerRig.java|PMD.LawOfDemeter|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandIncomingEndTest.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyStrandIncomingEndTest.java|RedundantNullCheck|1

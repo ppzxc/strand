@@ -31,7 +31,7 @@ class NettyEngineFailureTest {
                 softly.assertThat(engine.ownerUsage(Resource.PREPARING_CONNECTIONS))
                         .isZero();
             });
-            NettyRig.awaitTrue(() -> engine.ownerUsage(Resource.TOTAL_CONNECTIONS) == 0);
+            NettyRigSupport.awaitTrue(() -> engine.ownerUsage(Resource.TOTAL_CONNECTIONS) == 0);
         }
     }
 }

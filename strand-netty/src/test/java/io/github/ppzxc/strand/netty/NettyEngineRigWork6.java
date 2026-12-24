@@ -84,7 +84,7 @@ class NettyEngineRigWork6 extends NettyEngineRigWork5 {
     }
 
     List<Long> awaitPeerRequests(final int count) throws InterruptedException {
-        NettyRig.awaitTrue(() -> peerRequestStreams().size() >= count);
+        NettyRigSupport.awaitTrue(() -> peerRequestStreams().size() >= count);
         return peerRequestStreams();
     }
 }

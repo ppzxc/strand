@@ -48,7 +48,7 @@ class NettyEngineRigWork4 extends NettyEngineRigWork3 {
     }
 
     void awaitStalls(final long count) throws InterruptedException {
-        NettyRig.awaitTrue(() -> channel.stalls() >= count);
+        NettyRigSupport.awaitTrue(() -> channel.stalls() >= count);
     }
 
     void peerHangsUp() {

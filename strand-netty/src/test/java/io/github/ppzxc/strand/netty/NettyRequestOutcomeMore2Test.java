@@ -23,8 +23,8 @@ class NettyRequestOutcomeMore2Test {
         final NettyRig rig = closeables.track(NettyRig.client());
         final RequestHandle handle = NettyRequestOutcomeSupport.send(rig, NettyRequestOutcomeSupport.DEADLINE);
         NettyRequestOutcomeSupport.awaitPeerStream(rig, 1);
-        rig.advance(NettyRequestOutcomeSupport.DEADLINE.plusMillis(5));
-        NettyRig.awaitTrue(() -> handle.result().isDone());
+        rig.loop().advance(NettyRequestOutcomeSupport.DEADLINE.plusMillis(5));
+        NettyRigSupport.awaitTrue(() -> handle.result().isDone());
         final RequestResult firstResult = handle.result().resultNow();
         softly.assertThat(firstResult.status()).isEqualTo(Status.DEADLINE_EXCEEDED);
         softly.assertThat(firstResult.certainty()).isEqualTo(Certainty.UNKNOWN);
@@ -45,7 +45,7 @@ class NettyRequestOutcomeMore2Test {
         NettyRequestOutcomeSupport.endConnection(rig);
 
         final RequestHandle handle = NettyRequestOutcomeSupport.send(rig);
-        NettyRig.awaitTrue(() -> handle.result().isDone());
+        NettyRigSupport.awaitTrue(() -> handle.result().isDone());
         final RequestResult firstResult = handle.result().resultNow();
         softly.assertThat(firstResult.status()).isEqualTo(Status.UNAVAILABLE);
         softly.assertThat(firstResult.certainty()).isEqualTo(Certainty.NOT_PROCESSED);
@@ -63,19 +63,19 @@ class NettyRequestOutcomeMore2Test {
         final SoftAssertions softly = new SoftAssertions();
         final NettyRig rig = closeables.track(NettyRig.client());
         final RequestHandle handle = NettyRequestOutcomeSupport.send(rig);
-        rig.peerRespond(NettyRequestOutcomeSupport.awaitPeerStream(rig, 1), Status.OK, new byte[] {9});
-        NettyRig.awaitTrue(() -> handle.result().isDone());
+        rig.peer().respond(NettyRequestOutcomeSupport.awaitPeerStream(rig, 1), Status.OK, new byte[] {9});
+        NettyRigSupport.awaitTrue(() -> handle.result().isDone());
         final RequestResult firstResult = handle.result().resultNow();
         softly.assertThat(firstResult.status()).isEqualTo(Status.OK);
         softly.assertThat(firstResult.certainty()).isEqualTo(Certainty.RESPONSE);
 
         handle.cancel();
-        rig.settle();
+        rig.peer().settle();
 
         final RequestResult retainedResult = handle.result().resultNow();
         softly.assertThat(retainedResult.status()).isEqualTo(Status.OK);
         softly.assertThat(retainedResult.certainty()).isEqualTo(Certainty.RESPONSE);
-        softly.assertThat(rig.peerResets()).isEmpty();
+        softly.assertThat(rig.peer().resets()).isEmpty();
         softly.assertAll();
     }
 
@@ -85,9 +85,9 @@ class NettyRequestOutcomeMore2Test {
         final NettyRig rig = closeables.track(NettyRig.client());
         final RequestHandle handle = NettyRequestOutcomeSupport.send(rig);
         final long stream = NettyRequestOutcomeSupport.awaitPeerStream(rig, 1);
-        final byte[] response = rig.detachedResponse(stream, Status.NOT_FOUND, NettyRequestOutcomeSupport.BODY);
+        final byte[] response = rig.peer().detachedResponse(stream, Status.NOT_FOUND, NettyRequestOutcomeSupport.BODY);
 
-        rig.inSameStep(handle::cancel, response);
+        rig.loop().inSameStep(handle::cancel, response);
 
         NettyRequestOutcomeSupport.assertOutcome(handle, Status.NOT_FOUND, Certainty.RESPONSE);
     }
@@ -103,7 +103,8 @@ class NettyRequestOutcomeMore2Test {
 
         NettyRequestOutcomeSupport.endConnection(rig);
 
-        NettyRig.awaitTrue(() -> written.result().isDone() && unwritten.result().isDone());
+        NettyRigSupport.awaitTrue(
+                () -> written.result().isDone() && unwritten.result().isDone());
         final RequestResult writtenResult = written.result().resultNow();
         final RequestResult unwrittenResult = unwritten.result().resultNow();
         softly.assertThat(written.result().isDone()).isTrue();

@@ -126,7 +126,7 @@ class NettyEngineRigWork2 extends NettyEngineRigWork {
             peerSocket = serverSideSocket;
             peer = new PeerLink(Endpoint.client(peerConfig), serverSideSocket);
             requirePeer().run(endpoint -> {});
-            NettyRig.awaitTrue(
+            NettyRigSupport.awaitTrue(
                     () -> requirePeer().events().stream().anyMatch(e -> e.kind() == Event.Kind.AUTHENTICATED));
         }
     }
@@ -170,6 +170,6 @@ class NettyEngineRigWork2 extends NettyEngineRigWork {
     }
 
     void awaitPeerEnded() throws InterruptedException {
-        NettyRig.awaitTrue(() -> requirePeer().ended());
+        NettyRigSupport.awaitTrue(() -> requirePeer().ended());
     }
 }

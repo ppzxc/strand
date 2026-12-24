@@ -26,7 +26,7 @@ class NettyRealRigWork3 extends NettyRealRigWork2 implements AutoCloseable {
     }
 
     static void awaitTrue(final BooleanSupplier condition) throws InterruptedException {
-        NettyRig.awaitTrue(condition);
+        NettyRigSupport.awaitTrue(condition);
     }
 
     long used(final Resource resource) {

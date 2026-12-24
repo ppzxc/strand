@@ -92,17 +92,17 @@ class NettyOutputReferenceReturnTest {
                 }));
         executor[0].hold();
         final long ticket = server.peerRequest(new byte[] {1, 2, 3});
-        NettyRig.awaitTrue(() -> server.used(Resource.INCOMING_BYTES) == 3);
+        NettyRigSupport.awaitTrue(() -> server.used(Resource.INCOMING_BYTES) == 3);
         softly.assertThat(server.used(Resource.HANDLER_TASKS)).isEqualTo(1);
 
         server.peerCancel(ticket);
-        NettyRig.awaitTrue(() -> server.used(Resource.INCOMING_REQUESTS) == 0);
+        NettyRigSupport.awaitTrue(() -> server.used(Resource.INCOMING_REQUESTS) == 0);
 
         softly.assertThat(server.used(Resource.INCOMING_BYTES)).isEqualTo(3);
         softly.assertThat(server.used(Resource.HANDLER_TASKS)).isEqualTo(1);
 
         executor[0].runHeld();
-        NettyRig.awaitTrue(() -> server.used(Resource.HANDLER_TASKS) == 0);
+        NettyRigSupport.awaitTrue(() -> server.used(Resource.HANDLER_TASKS) == 0);
 
         softly.assertThat(server.used(Resource.INCOMING_BYTES)).isZero();
         softly.assertThat(server.ownerUsed(Resource.INCOMING_BYTES)).isZero();
@@ -117,27 +117,28 @@ class NettyOutputReferenceReturnTest {
 
         try (NettyRig clientRig = NettyRig.client()) {
             final NettyRigSetup setup = clientRig.setup();
-            clientRig.writeCapacity(50);
-            final long stalls = clientRig.stalls();
+            clientRig.channel().setCapacity(50);
+            final long stalls = clientRig.channel().stallCount();
             final RequestHandle handle =
                     setup.request(Request.of(NettyRig.TYPE, NettyOutputReferenceReturnSupport.BODY));
-            NettyRig.awaitTrue(() -> clientRig.stalls() > stalls);
+            NettyRigSupport.awaitTrue(() -> clientRig.channel().stallCount() > stalls);
 
             handle.cancel();
             final Result<RequestResult> result = handle.result();
-            NettyRig.awaitTrue(result::isDone);
+            NettyRigSupport.awaitTrue(result::isDone);
 
             softly.assertThat(result.resultNow().status()).isEqualTo(Status.CANCELLED);
             softly.assertThat(result.resultNow().certainty()).isEqualTo(Certainty.UNKNOWN);
-            softly.assertThat(clientRig.used(Resource.OUTGOING_REQUESTS)).isZero();
-            softly.assertThat(clientRig.used(Resource.OUTGOING_BYTES))
+            softly.assertThat(clientRig.local().used(Resource.OUTGOING_REQUESTS))
+                    .isZero();
+            softly.assertThat(clientRig.local().used(Resource.OUTGOING_BYTES))
                     .isEqualTo(NettyOutputReferenceReturnSupport.BODY.length);
 
-            clientRig.writeCapacity(Long.MAX_VALUE);
-            NettyRig.awaitTrue(() -> clientRig.used(Resource.OUTGOING_BYTES) == 0);
+            clientRig.channel().setCapacity(Long.MAX_VALUE);
+            NettyRigSupport.awaitTrue(() -> clientRig.local().used(Resource.OUTGOING_BYTES) == 0);
 
             softly.assertThat(setup.ownerUsed(Resource.OUTGOING_BYTES)).isZero();
-            NettyRig.awaitTrue(() -> clientRig.peerResets().size() == 1);
+            NettyRigSupport.awaitTrue(() -> clientRig.peer().resets().size() == 1);
         }
         softly.assertAll();
     }
@@ -149,19 +150,20 @@ class NettyOutputReferenceReturnTest {
 
         try (NettyRig clientRig = NettyRig.client()) {
             final NettyRigSetup setup = clientRig.setup();
-            clientRig.writeCapacity(0);
-            final long stalls = clientRig.stalls();
+            clientRig.channel().setCapacity(0);
+            final long stalls = clientRig.channel().stallCount();
             final RequestHandle handle =
                     setup.request(Request.of(NettyRig.TYPE, NettyOutputReferenceReturnSupport.BODY));
-            NettyRig.awaitTrue(() -> clientRig.stalls() > stalls);
+            NettyRigSupport.awaitTrue(() -> clientRig.channel().stallCount() > stalls);
 
             handle.cancel();
             final Result<RequestResult> result = handle.result();
-            NettyRig.awaitTrue(result::isDone);
+            NettyRigSupport.awaitTrue(result::isDone);
 
             softly.assertThat(result.resultNow().certainty()).isEqualTo(Certainty.NOT_PROCESSED);
-            softly.assertThat(clientRig.used(Resource.OUTGOING_REQUESTS)).isZero();
-            NettyRig.awaitTrue(() -> clientRig.used(Resource.OUTGOING_BYTES) == 0);
+            softly.assertThat(clientRig.local().used(Resource.OUTGOING_REQUESTS))
+                    .isZero();
+            NettyRigSupport.awaitTrue(() -> clientRig.local().used(Resource.OUTGOING_BYTES) == 0);
             softly.assertThat(setup.ownerUsed(Resource.OUTGOING_BYTES)).isZero();
         }
         softly.assertAll();
@@ -174,22 +176,22 @@ class NettyOutputReferenceReturnTest {
 
         try (NettyRig clientRig = NettyRig.client()) {
             final NettyRigSetup setup = clientRig.setup();
-            clientRig.writeCapacity(50);
-            final long stalls = clientRig.stalls();
+            clientRig.channel().setCapacity(50);
+            final long stalls = clientRig.channel().stallCount();
             final RequestHandle handle =
                     setup.request(Request.of(NettyRig.TYPE, NettyOutputReferenceReturnSupport.BODY));
-            NettyRig.awaitTrue(() -> clientRig.stalls() > stalls);
+            NettyRigSupport.awaitTrue(() -> clientRig.channel().stallCount() > stalls);
             handle.cancel();
             final Result<RequestResult> result = handle.result();
-            NettyRig.awaitTrue(result::isDone);
-            softly.assertThat(clientRig.used(Resource.OUTGOING_BYTES))
+            NettyRigSupport.awaitTrue(result::isDone);
+            softly.assertThat(clientRig.local().used(Resource.OUTGOING_BYTES))
                     .isEqualTo(NettyOutputReferenceReturnSupport.BODY.length);
 
             final NettyStrandConnection connection = setup.connection();
             connection.abort();
             setup.result(connection.closed());
 
-            softly.assertThat(clientRig.used(Resource.OUTGOING_BYTES)).isZero();
+            softly.assertThat(clientRig.local().used(Resource.OUTGOING_BYTES)).isZero();
             softly.assertThat(setup.ownerUsed(Resource.OUTGOING_BYTES)).isZero();
         }
         softly.assertAll();
@@ -202,22 +204,23 @@ class NettyOutputReferenceReturnTest {
 
         try (NettyRig clientRig = NettyRig.client()) {
             final NettyRigSetup setup = clientRig.setup();
-            clientRig.writeCapacity(50);
-            final long stalls = clientRig.stalls();
+            clientRig.channel().setCapacity(50);
+            final long stalls = clientRig.channel().stallCount();
             final RequestHandle writing =
                     setup.request(Request.of(NettyRig.TYPE, NettyOutputReferenceReturnSupport.BODY));
-            NettyRig.awaitTrue(() -> clientRig.stalls() > stalls);
+            NettyRigSupport.awaitTrue(() -> clientRig.channel().stallCount() > stalls);
             final RequestHandle queued =
                     setup.request(Request.of(NettyRig.TYPE, NettyOutputReferenceReturnSupport.BODY));
-            NettyRig.awaitTrue(() -> clientRig.used(Resource.OUTGOING_REQUESTS) == 2);
+            NettyRigSupport.awaitTrue(() -> clientRig.local().used(Resource.OUTGOING_REQUESTS) == 2);
 
             queued.cancel();
             final Result<RequestResult> queuedResult = queued.result();
-            NettyRig.awaitTrue(queuedResult::isDone);
+            NettyRigSupport.awaitTrue(queuedResult::isDone);
 
             softly.assertThat(queuedResult.resultNow().certainty()).isEqualTo(Certainty.NOT_PROCESSED);
-            softly.assertThat(clientRig.used(Resource.OUTGOING_REQUESTS)).isEqualTo(1);
-            softly.assertThat(clientRig.used(Resource.OUTGOING_BYTES))
+            softly.assertThat(clientRig.local().used(Resource.OUTGOING_REQUESTS))
+                    .isEqualTo(1);
+            softly.assertThat(clientRig.local().used(Resource.OUTGOING_BYTES))
                     .isEqualTo(NettyOutputReferenceReturnSupport.BODY.length);
             final Result<RequestResult> writingResult = writing.result();
             softly.assertThat(writingResult.isDone()).isFalse();
@@ -238,7 +241,7 @@ class NettyOutputReferenceReturnTest {
 
         final Result<ResponseAcceptance> acceptance =
                 request.respond(Status.OK, NettyOutputReferenceReturnSupport.BODY);
-        NettyRig.awaitTrue(() -> server.stalls() > stalls);
+        NettyRigSupport.awaitTrue(() -> server.stalls() > stalls);
 
         softly.assertThat(acceptance.resultNow().kind()).isEqualTo(AcceptanceKind.ACCEPTED);
         softly.assertThat(request.ended().isDone()).isTrue();
@@ -247,7 +250,7 @@ class NettyOutputReferenceReturnTest {
                 .isEqualTo(NettyOutputReferenceReturnSupport.BODY.length);
 
         server.writeCapacity(Long.MAX_VALUE);
-        NettyRig.awaitTrue(() -> server.used(Resource.RESPONSE_BYTES) == 0);
+        NettyRigSupport.awaitTrue(() -> server.used(Resource.RESPONSE_BYTES) == 0);
 
         softly.assertThat(server.ownerUsed(Resource.RESPONSE_BYTES)).isZero();
         softly.assertAll();
@@ -265,7 +268,7 @@ class NettyOutputReferenceReturnTest {
         final long stalls = server.stalls();
         final Result<ResponseAcceptance> acceptance =
                 request.respond(Status.OK, NettyOutputReferenceReturnSupport.BODY);
-        NettyRig.awaitTrue(() -> server.stalls() > stalls);
+        NettyRigSupport.awaitTrue(() -> server.stalls() > stalls);
         softly.assertThat(acceptance.resultNow().kind()).isEqualTo(AcceptanceKind.ACCEPTED);
         softly.assertThat(server.used(Resource.RESPONSE_BYTES))
                 .isEqualTo(NettyOutputReferenceReturnSupport.BODY.length);
@@ -289,9 +292,9 @@ class NettyOutputReferenceReturnTest {
         server.writeCapacity(0);
         final long stalls = server.stalls();
         first.respond(Status.OK, NettyOutputReferenceReturnSupport.BODY);
-        NettyRig.awaitTrue(() -> server.stalls() > stalls);
+        NettyRigSupport.awaitTrue(() -> server.stalls() > stalls);
         final Result<ResponseAcceptance> queued = second.respond(Status.OK, NettyOutputReferenceReturnSupport.BODY);
-        NettyRig.awaitTrue(queued::isDone);
+        NettyRigSupport.awaitTrue(queued::isDone);
         softly.assertThat(server.used(Resource.RESPONSE_BYTES))
                 .isEqualTo(2L * NettyOutputReferenceReturnSupport.BODY.length);
 
@@ -310,7 +313,7 @@ class NettyOutputReferenceReturnTest {
         final BlockingQueue<IncomingRequest> received = new LinkedBlockingQueue<>();
         final NettyServerRig server = closeables.track(new NettyServerRig(received::add));
         final IncomingRequest request = NettyOutputReferenceReturnSupport.receiveOne(server, received);
-        NettyRig.awaitTrue(() -> server.used(Resource.HANDLER_TASKS) == 0);
+        NettyRigSupport.awaitTrue(() -> server.used(Resource.HANDLER_TASKS) == 0);
 
         softly.assertThat(request.ended().isDone()).isFalse();
         softly.assertThat(server.used(Resource.INCOMING_REQUESTS)).isEqualTo(1);

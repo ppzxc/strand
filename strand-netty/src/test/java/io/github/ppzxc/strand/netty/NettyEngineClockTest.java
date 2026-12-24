@@ -189,12 +189,12 @@ class NettyEngineClockTest {
         final CompletableFuture<@Nullable Void> flood = rig.flood(FLOOD_SIZE, index -> pingFrame());
 
         softly.assertThat(rig.result(handle.result()).status()).isEqualTo(Status.DEADLINE_EXCEEDED);
-        NettyRig.awaitTrue(() -> !rig.autoReadEnabled());
+        NettyRigSupport.awaitTrue(() -> !rig.autoReadEnabled());
         softly.assertThat(flood.isDone()).isFalse();
 
         rig.addWriteCapacity(100_000_000);
         flood.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        NettyRig.awaitTrue(() -> rig.writtenBytes() >= (long) FLOOD_SIZE * PING_FRAME);
+        NettyRigSupport.awaitTrue(() -> rig.writtenBytes() >= (long) FLOOD_SIZE * PING_FRAME);
         softly.assertAll();
     }
 }

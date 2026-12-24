@@ -104,9 +104,9 @@ class NettyEngineReadPauseTest {
         rig.addWriteCapacity(NettyEngineReadPauseSupport.PLENTY);
 
         flood.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
-        NettyRig.awaitTrue(() -> rig.writtenBytes()
+        NettyRigSupport.awaitTrue(() -> rig.writtenBytes()
                 >= (long) NettyEngineReadPauseSupport.FLOOD_SIZE * NettyEngineReadPauseSupport.PING_FRAME);
-        NettyRig.awaitTrue(rig::autoReadEnabled);
+        NettyRigSupport.awaitTrue(rig::autoReadEnabled);
         softly.assertThat(rig.closed()).isFalse();
         softly.assertAll();
     }
@@ -131,7 +131,7 @@ class NettyEngineReadPauseTest {
             mine.add(rig.request(Request.of(NettyEngineRig.TYPE, body)));
             rig.requestPeer(body);
         }
-        NettyRig.awaitTrue(() -> received.size() == concurrent);
+        NettyRigSupport.awaitTrue(() -> received.size() == concurrent);
         rig.settleLoop();
 
         softly.assertThat(rig.autoReadEnabled()).isTrue();

@@ -53,7 +53,7 @@ final class NettyStrandIncomingEndSupport {
 
     static AcceptanceKind kindOf(final Result<ResponseAcceptance> result)
             throws InterruptedException, ExecutionException, TimeoutException {
-        NettyRig.awaitTrue(result::isDone);
+        NettyRigSupport.awaitTrue(result::isDone);
         return result.resultNow().kind();
     }
 
