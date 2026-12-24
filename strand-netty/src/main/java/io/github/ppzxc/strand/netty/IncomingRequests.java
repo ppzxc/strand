@@ -171,12 +171,31 @@ final class IncomingRequests {
             handler.handle(request);
         } catch (Throwable t) {
             HandlerFailureLog.diagnoseHandlerFailure(request, t);
-            request.respond(Status.INTERNAL, ConnectionEngine.EMPTY);
+            commands.submit(new HandlerFailureCommand(request.state()));
         } finally {
             request.state().handlerSettled();
             budgets.returnIncomingBytes(request.state());
             params.budgets().release(Resource.HANDLER_TASKS, 1);
         }
+    }
+
+    private final class HandlerFailureCommand implements LoopCommand {
+        private final IncomingState incomingState;
+
+        HandlerFailureCommand(final IncomingState incomingState) {
+            this.incomingState = incomingState;
+        }
+
+        @Override
+        public void execute(final ConnectionLoop loop) {
+            if (loop.endpoint().respond(incomingState.streamId, Status.INTERNAL, ConnectionEngine.EMPTY)) {
+                incomingState.responded = true;
+                finishIncoming(incomingState, RequestEnd.responseAccepted());
+            }
+        }
+
+        @Override
+        public void abandon() {}
     }
 
     private final class RespondCommand implements LoopCommand {
