@@ -157,7 +157,6 @@ java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyOutputReferenc
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRig.java|PMD.AvoidInstantiatingObjectsInLoops|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealRigWork3.java|RedundantNullCheck|1
-java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRealTransportOutcomeWork.java|NullAway.Init|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyResultsTest.java|NullAway|1
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyResultsTest.java|PMD.LawOfDemeter|3
 java|strand-netty/src/test/java/io/github/ppzxc/strand/netty/NettyRig.java|NullAway|1

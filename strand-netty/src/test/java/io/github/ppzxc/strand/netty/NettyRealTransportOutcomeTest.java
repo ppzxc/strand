@@ -7,32 +7,37 @@ import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.TrackedResources;
 import java.io.IOException;
 import java.util.OptionalLong;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class NettyRealTransportOutcomeTest extends NettyRealTransportOutcomeWork4 {
+class NettyRealTransportOutcomeTest {
+    @AutoClose
+    final TrackedResources closeables = new TrackedResources();
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void cancelWhileTheFrameIsPartiallyWrittenFinishesTheFrameThenResetsAndTheServerSeesTheCancelCode(final boolean tls)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = new NettyRealRig(tls);
-        final RequestHandle big = blockWithAPartiallyWrittenRequest(null);
+        final NettyRealRig rig = closeables.track(new NettyRealRig(tls));
+        final RequestHandle big = NettyRealTransportOutcomeSupport.blockWithAPartiallyWrittenRequest(rig, null);
 
         big.cancel();
-        softly.assertThat(await(big))
+        softly.assertThat(NettyRealTransportOutcomeSupport.await(big))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.CANCELLED, Certainty.UNKNOWN);
         rig.resumeWrites();
 
-        receiveCancelledFrameAndProbeConnection(softly);
+        NettyRealTransportOutcomeSupport.receiveCancelledFrameAndProbeConnection(rig, softly);
         softly.assertAll();
     }
 
@@ -42,18 +47,18 @@ class NettyRealTransportOutcomeTest extends NettyRealTransportOutcomeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = new NettyRealRig(tls);
-        final RequestHandle big = blockWithAPartiallyWrittenRequest(null);
-        final RequestHandle queued = send(SMALL);
+        final NettyRealRig rig = closeables.track(new NettyRealRig(tls));
+        final RequestHandle big = NettyRealTransportOutcomeSupport.blockWithAPartiallyWrittenRequest(rig, null);
+        final RequestHandle queued = NettyRealTransportOutcomeSupport.send(rig, NettyRealTransportOutcomeSupport.SMALL);
 
         queued.cancel();
-        softly.assertThat(await(queued))
+        softly.assertThat(NettyRealTransportOutcomeSupport.await(queued))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.CANCELLED, Certainty.NOT_PROCESSED);
         rig.resumeWrites();
 
-        final IncomingRequest first = takeReceived();
-        softly.assertThat(first.payload()).hasSize(BIG.length);
+        final IncomingRequest first = NettyRealTransportOutcomeSupport.takeReceived(rig);
+        softly.assertThat(first.payload()).hasSize(NettyRealTransportOutcomeSupport.BIG.length);
         softly.assertThat(big.result().isDone()).isFalse();
         softly.assertThat(rig.pollReceived(500, TimeUnit.MILLISECONDS)).isNull();
         softly.assertThat(first.ended().isDone()).isFalse();
@@ -66,15 +71,16 @@ class NettyRealTransportOutcomeTest extends NettyRealTransportOutcomeWork4 {
             final boolean tls) throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = new NettyRealRig(tls);
-        final RequestHandle big = blockWithAPartiallyWrittenRequest(LONG_DEADLINE);
+        final NettyRealRig rig = closeables.track(new NettyRealRig(tls));
+        final RequestHandle big = NettyRealTransportOutcomeSupport.blockWithAPartiallyWrittenRequest(
+                rig, NettyRealTransportOutcomeSupport.LONG_DEADLINE);
 
-        softly.assertThat(await(big))
+        softly.assertThat(NettyRealTransportOutcomeSupport.await(big))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.DEADLINE_EXCEEDED, Certainty.UNKNOWN);
         rig.resumeWrites();
 
-        receiveCancelledFrameAndProbeConnection(softly);
+        NettyRealTransportOutcomeSupport.receiveCancelledFrameAndProbeConnection(rig, softly);
         softly.assertAll();
     }
 
@@ -84,17 +90,18 @@ class NettyRealTransportOutcomeTest extends NettyRealTransportOutcomeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = new NettyRealRig(tls);
-        blockWithAPartiallyWrittenRequest(null);
-        final RequestHandle queued = send(SMALL, SHORT_DEADLINE);
+        final NettyRealRig rig = closeables.track(new NettyRealRig(tls));
+        NettyRealTransportOutcomeSupport.blockWithAPartiallyWrittenRequest(rig, null);
+        final RequestHandle queued = NettyRealTransportOutcomeSupport.send(
+                rig, NettyRealTransportOutcomeSupport.SMALL, NettyRealTransportOutcomeSupport.SHORT_DEADLINE);
 
-        softly.assertThat(await(queued))
+        softly.assertThat(NettyRealTransportOutcomeSupport.await(queued))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.DEADLINE_EXCEEDED, Certainty.NOT_PROCESSED);
         rig.resumeWrites();
 
-        final IncomingRequest first = takeReceived();
-        softly.assertThat(first.payload()).hasSize(BIG.length);
+        final IncomingRequest first = NettyRealTransportOutcomeSupport.takeReceived(rig);
+        softly.assertThat(first.payload()).hasSize(NettyRealTransportOutcomeSupport.BIG.length);
         softly.assertThat(rig.pollReceived(500, TimeUnit.MILLISECONDS)).isNull();
         softly.assertThat(first.ended().isDone()).isFalse();
         softly.assertAll();
@@ -106,17 +113,18 @@ class NettyRealTransportOutcomeTest extends NettyRealTransportOutcomeWork4 {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = new NettyRealRig(tls);
-        final RequestHandle small = send(SMALL);
-        final IncomingRequest request = takeReceived();
+        final NettyRealRig rig = closeables.track(new NettyRealRig(tls));
+        final RequestHandle small = NettyRealTransportOutcomeSupport.send(rig, NettyRealTransportOutcomeSupport.SMALL);
+        final IncomingRequest request = NettyRealTransportOutcomeSupport.takeReceived(rig);
 
         small.cancel();
 
-        softly.assertThat(await(small))
+        softly.assertThat(NettyRealTransportOutcomeSupport.await(small))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.CANCELLED, Certainty.UNKNOWN);
-        awaitEnded(request);
-        softly.assertThat(request.ended().resultNow().errorCode()).isEqualTo(OptionalLong.of(CANCEL_CODE));
+        NettyRealTransportOutcomeSupport.awaitEnded(request);
+        softly.assertThat(request.ended().resultNow().errorCode())
+                .isEqualTo(OptionalLong.of(NettyRealTransportOutcomeSupport.CANCEL_CODE));
         softly.assertAll();
     }
 
@@ -126,11 +134,13 @@ class NettyRealTransportOutcomeTest extends NettyRealTransportOutcomeWork4 {
             final boolean tls) throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();
 
-        rig = new NettyRealRig(tls);
-        final RequestHandle written = send(SMALL);
-        takeReceived();
-        final RequestHandle partial = blockWithAPartiallyWrittenRequest(null);
-        final RequestHandle unstarted = send(SMALL);
+        final NettyRealRig rig = closeables.track(new NettyRealRig(tls));
+        final RequestHandle written =
+                NettyRealTransportOutcomeSupport.send(rig, NettyRealTransportOutcomeSupport.SMALL);
+        NettyRealTransportOutcomeSupport.takeReceived(rig);
+        final RequestHandle partial = NettyRealTransportOutcomeSupport.blockWithAPartiallyWrittenRequest(rig, null);
+        final RequestHandle unstarted =
+                NettyRealTransportOutcomeSupport.send(rig, NettyRealTransportOutcomeSupport.SMALL);
 
         rig.disconnect();
         final CloseNotice notice = rig.closeNotice();
@@ -139,13 +149,13 @@ class NettyRealTransportOutcomeTest extends NettyRealTransportOutcomeWork4 {
         softly.assertThat(written.result().isDone()).isTrue();
         softly.assertThat(partial.result().isDone()).isTrue();
         softly.assertThat(unstarted.result().isDone()).isTrue();
-        softly.assertThat(await(written))
+        softly.assertThat(NettyRealTransportOutcomeSupport.await(written))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.UNAVAILABLE, Certainty.UNKNOWN);
-        softly.assertThat(await(partial))
+        softly.assertThat(NettyRealTransportOutcomeSupport.await(partial))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
-        softly.assertThat(await(unstarted))
+        softly.assertThat(NettyRealTransportOutcomeSupport.await(unstarted))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
         softly.assertAll();
@@ -155,15 +165,15 @@ class NettyRealTransportOutcomeTest extends NettyRealTransportOutcomeWork4 {
     @ValueSource(booleans = {false, true})
     void aLateResetOrCloseAfterTheDisconnectChangesNoPreservedResult(final boolean tls)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        rig = new NettyRealRig(tls);
-        final RequestHandle partial = blockWithAPartiallyWrittenRequest(null);
+        final NettyRealRig rig = closeables.track(new NettyRealRig(tls));
+        final RequestHandle partial = NettyRealTransportOutcomeSupport.blockWithAPartiallyWrittenRequest(rig, null);
         rig.disconnect();
         rig.closeNotice();
 
         partial.cancel();
         rig.abortConnection();
 
-        assertThat(await(partial))
+        assertThat(NettyRealTransportOutcomeSupport.await(partial))
                 .extracting(RequestResult::status, RequestResult::certainty)
                 .containsExactly(Status.UNAVAILABLE, Certainty.NOT_PROCESSED);
     }
