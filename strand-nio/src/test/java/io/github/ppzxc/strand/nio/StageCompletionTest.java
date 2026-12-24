@@ -8,7 +8,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -18,6 +21,14 @@ import org.junit.jupiter.api.Test;
 
 class StageCompletionTest {
     private static final long FALLBACK_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
+
+    private static final Executor NO_THREAD =
+            task -> FailingCallbacks.failWith(new InternalError("unable to create native thread"));
+
+    private static ScheduledExecutorService noThreads() {
+        return new ScheduledThreadPoolExecutor(
+                1, task -> FailingCallbacks.failWith(new InternalError("unable to create native thread")));
+    }
 
     private static void awaitRelease(final CountDownLatch latch) {
         try {
@@ -111,5 +122,37 @@ class StageCompletionTest {
         softly.assertThat(secondCompleted.await(5, TimeUnit.SECONDS)).isTrue();
         releaseFirst.countDown();
         softly.assertAll();
+    }
+
+    @Test
+    void whenNoFallbackThreadCanStartTheAppExecutorStillCompletesTheStage() {
+        final AtomicInteger completions = new AtomicInteger();
+
+        StageCompletion.complete(Runnable::run, completions::incrementAndGet, FALLBACK_NANOS, noThreads(), NO_THREAD);
+
+        assertThat(completions).hasValue(1);
+    }
+
+    @Test
+    void whenNoThreadCanStartAtAllTheCallerCompletesTheStageOnce() {
+        final AtomicInteger completions = new AtomicInteger();
+
+        StageCompletion.complete(NO_THREAD, completions::incrementAndGet, FALLBACK_NANOS, noThreads(), NO_THREAD);
+
+        assertThat(completions).hasValue(1);
+    }
+
+    @Test
+    void whenNoCompletionThreadCanStartTheTimerCompletesAStageTheAppExecutorNeverRuns() throws InterruptedException {
+        final AtomicInteger completions = new AtomicInteger();
+        final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
+        try {
+            StageCompletion.complete(task -> {}, completions::incrementAndGet, FALLBACK_NANOS, timer, NO_THREAD);
+
+            awaitCount(completions, 1);
+            assertThat(completions).hasValue(1);
+        } finally {
+            timer.shutdownNow();
+        }
     }
 }
