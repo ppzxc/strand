@@ -1,63 +1,45 @@
 package io.github.ppzxc.strand.core.internal;
 
-import java.util.ArrayList;
+import static io.github.ppzxc.strand.core.internal.EndpointEndedConnectionFixture.AUTH_ANONYMOUS;
+import static io.github.ppzxc.strand.core.internal.EndpointEndedConnectionFixture.HELLO;
+import static io.github.ppzxc.strand.core.internal.EndpointEndedConnectionFixture.HELLO_ACK;
+import static io.github.ppzxc.strand.core.internal.EndpointEndedConnectionFixture.PREFACE;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
-abstract class EndpointEndedConnectionPart3 extends EndpointEndedConnectionPart2 {
+class EndpointEndedConnectionAuthCallbackTest {
+
+    @FunctionalInterface
+    interface AuthAction {
+        AuthDecision decide();
+    }
+
+    static Endpoint serverEndedInsideAuthCallback(final AuthAction onCallback) {
+        final AtomicReference<Endpoint> self = new AtomicReference<>();
+        final Endpoint server = Drive.server(EndpointConfig.defaults(), (mechanism, credentials) -> {
+            Objects.requireNonNull(self.get()).disconnect();
+            return onCallback.decide();
+        });
+        self.set(server);
+        Drive.receive(server, EndpointEndedConnectionFixture.bytes(PREFACE));
+        Drive.receive(server, EndpointEndedConnectionFixture.bytes(HELLO));
+        Drive.receive(server, EndpointEndedConnectionFixture.bytes(HELLO_ACK));
+        Drive.drainMessages(server);
+        Drive.drainEvents(server);
+        Drive.receive(server, EndpointEndedConnectionFixture.bytes(AUTH_ANONYMOUS));
+        return server;
+    }
+
+    static AtomicReference<Endpoint> endpointRef() {
+        return new AtomicReference<>();
+    }
 
     private static AuthDecision failAfterClosure() {
         throw new IllegalStateException("late");
-    }
-
-    @Test
-    void pingIsIgnored() {
-        forEachEnded(endpoint -> {
-            endpoint.ping(PING_PAYLOAD);
-            Drive.advance(endpoint, 1_000_000);
-            assertSilent(endpoint);
-        });
-    }
-
-    @Test
-    void closeIsIgnored() {
-        forEachEnded(endpoint -> {
-            endpoint.close(ErrorCode.NO_ERROR);
-            endpoint.close(ErrorCode.PROTOCOL_ERROR);
-            assertSilent(endpoint);
-        });
-    }
-
-    @Test
-    void disconnectIsIgnored() {
-        forEachEnded(endpoint -> {
-            endpoint.disconnect();
-            assertSilent(endpoint);
-        });
-    }
-
-    @Test
-    void abortClosingIsIgnored() {
-        forEachEnded(endpoint -> {
-            endpoint.abortClosing();
-            assertSilent(endpoint);
-        });
-    }
-
-    @Test
-    void anEndedConnectionStaysEndedAfterEveryCallTogether() {
-        final List<Endpoint> ended = new ArrayList<>(endedEndpoints().values());
-        for (final Endpoint endpoint : ended) {
-            endpoint.request(257, emptyBody());
-            Drive.drainEvents(endpoint);
-            endpoint.close(ErrorCode.NO_ERROR);
-            endpoint.abortClosing();
-            endpoint.disconnect();
-            assertSilent(endpoint);
-        }
     }
 
     @Test
@@ -78,7 +60,8 @@ abstract class EndpointEndedConnectionPart3 extends EndpointEndedConnectionPart2
     @Test
     void authenticatorThrowingAfterTheConnectionEndedQueuesNoFramesAndNoSecondClosed() {
         final SoftAssertions softly = new SoftAssertions();
-        final Endpoint server = serverEndedInsideAuthCallback(EndpointEndedConnectionPart3::failAfterClosure);
+        final Endpoint server =
+                serverEndedInsideAuthCallback(EndpointEndedConnectionAuthCallbackTest::failAfterClosure);
 
         softly.assertThat(Drive.drainMessages(server)).isEmpty();
         final List<Event> events = Drive.drainEvents(server);
@@ -97,24 +80,17 @@ abstract class EndpointEndedConnectionPart3 extends EndpointEndedConnectionPart2
                 return AuthDecision.PASS;
             });
             self.set(server);
-            Drive.receive(server, bytes(PREFACE));
-            Drive.receive(server, bytes(HELLO));
-            Drive.receive(server, bytes(HELLO_ACK));
+            Drive.receive(server, EndpointEndedConnectionFixture.bytes(PREFACE));
+            Drive.receive(server, EndpointEndedConnectionFixture.bytes(HELLO));
+            Drive.receive(server, EndpointEndedConnectionFixture.bytes(HELLO_ACK));
             Drive.drainMessages(server);
             Drive.drainEvents(server);
 
-            Drive.receive(server, bytes(AUTH_ANONYMOUS));
+            Drive.receive(server, EndpointEndedConnectionFixture.bytes(AUTH_ANONYMOUS));
 
             softly.assertThat(Drive.drainMessages(server)).as("code " + code).hasSize(1);
             softly.assertThat(Drive.drainEvents(server)).extracting(Event::kind).containsExactly(Event.Kind.CLOSED);
         }
         softly.assertAll();
     }
-
-    @Override
-    boolean isEndpointEndedConnectionPart2() {
-        return true;
-    }
-
-    abstract boolean isEndpointEndedConnectionPart3();
 }

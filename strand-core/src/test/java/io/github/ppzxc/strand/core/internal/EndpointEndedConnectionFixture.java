@@ -1,20 +1,18 @@
 package io.github.ppzxc.strand.core.internal;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 
-abstract class EndpointEndedConnectionPart0 {
+final class EndpointEndedConnectionFixture {
 
     static final String HELLO = "0000001000010000000000000000000000000000";
     static final String HELLO_ACK = "0000001000010100000000000000000000000000";
     static final String AUTH_ACK = "0000001000050100000000000000000000000000";
     static final String AUTH_ANONYMOUS = "0000001a0005000000000000000000000000000009414e4f4e594d4f5553";
     static final String PREFACE = "c0de535452300000";
-    static final byte[] PING_PAYLOAD = {1, 2, 3, 4, 5, 6, 7, 8};
 
-    @FunctionalInterface
-    interface AuthAction {
-        AuthDecision decide();
-    }
+    private EndpointEndedConnectionFixture() {}
 
     static byte[] bytes(final String hex) {
         return EndpointTest.bytes(hex);
@@ -46,18 +44,6 @@ abstract class EndpointEndedConnectionPart0 {
         return openServer(EndpointConfig.defaults());
     }
 
-    static void receiveUnit(final Endpoint endpoint, final byte[] unit) {
-        endpoint.receiveUnit(unit, 0, unit.length, EndpointDriver.ROOMY);
-    }
-
-    static Endpoint openUnitInputClient() {
-        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
-        receiveUnit(client, bytes(HELLO));
-        receiveUnit(client, bytes(HELLO_ACK));
-        receiveUnit(client, bytes(AUTH_ACK));
-        return client;
-    }
-
     @CanIgnoreReturnValue
     static Endpoint settle(final Endpoint endpoint) {
         Drive.drainMessages(endpoint);
@@ -65,5 +51,8 @@ abstract class EndpointEndedConnectionPart0 {
         return endpoint;
     }
 
-    abstract boolean isEndpointEndedConnectionPart0();
+    static void assertSilent(final Endpoint endpoint) {
+        assertThat(Drive.drainMessages(endpoint)).isEmpty();
+        assertThat(Drive.drainEvents(endpoint)).isEmpty();
+    }
 }
