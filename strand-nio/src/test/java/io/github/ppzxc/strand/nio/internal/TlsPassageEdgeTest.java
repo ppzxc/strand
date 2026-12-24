@@ -12,11 +12,14 @@ import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TlsPassageEdgeTest {
     private static final class ScriptedTransport implements Passage {
         final Queue<Inbound> inbox = new ArrayDeque<>();
         int acceptLimit = Integer.MAX_VALUE;
+        boolean failing;
         int written;
         boolean woken;
         boolean outputShutdown;
@@ -33,7 +36,10 @@ class TlsPassageEdgeTest {
         }
 
         @Override
-        public int writeBytes(byte[] bytes, int offset, final int length) {
+        public int writeBytes(byte[] bytes, int offset, final int length) throws IOException {
+            if (failing) {
+                throw new IOException("쓰기 실패");
+            }
             final int count = Math.min(length, acceptLimit);
             written += count;
             return count;
@@ -114,6 +120,45 @@ class TlsPassageEdgeTest {
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         try (ScriptedTransport transport = new ScriptedTransport();
                 TlsPassage passage = client(transport)) {
+            transport.enqueue(Inbound.bytes(new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}));
+
+            assertThatThrownBy(() -> passage.await(0, true, false)).isInstanceOf(SSLException.class);
+        }
+    }
+
+    @Test
+    void aFailedHandshakeTellsThePeerWithAFatalAlert()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final TlsSizes sizes = TlsSizes.of(TlsTestSupport.client());
+        final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
+        try (TlsPassage stranger = new TlsPassage(
+                        pair.first(), TlsEngines.client(TlsTestSupport.stranger(), "localhost", 1), sizes);
+                TlsPassage server = new TlsPassage(pair.second(), TlsEngines.server(TlsTestSupport.server()), sizes)) {
+            stranger.await(0);
+            assertThatThrownBy(() -> {
+                        for (int round = 0; round < 20; round++) {
+                            server.await(0);
+                            stranger.await(0);
+                        }
+                    })
+                    .isInstanceOf(SSLException.class)
+                    .hasMessageContaining("PKIX");
+
+            assertThatThrownBy(() -> server.await(0))
+                    .isInstanceOf(SSLException.class)
+                    .hasMessageContaining("fatal alert");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aTransportThatCannotTakeTheAlertDoesNotHideTheHandshakeFailure(final boolean failing)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        try (ScriptedTransport transport = new ScriptedTransport();
+                TlsPassage passage = client(transport)) {
+            passage.await(0, true, false);
+            transport.acceptLimit = 0;
+            transport.failing = failing;
             transport.enqueue(Inbound.bytes(new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}));
 
             assertThatThrownBy(() -> passage.await(0, true, false)).isInstanceOf(SSLException.class);
