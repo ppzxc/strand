@@ -1,39 +1,28 @@
 package io.github.ppzxc.strand.netty;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import io.netty.util.concurrent.Future;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 
-class NettyStrandShutdownWork2 extends NettyStrandShutdownWork {
-    @AfterEach
-    void cleanUp() throws IOException {
-        closeables.close();
-    }
+final class NettyStrandShutdownSupport {
 
-    static byte[] bytes(final String text) {
-        return text.getBytes(StandardCharsets.UTF_8);
-    }
+    static final String HELD_PAYLOAD = "hold";
 
-    static void awaitTrue(final BooleanSupplier condition)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > limit) {
-                throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
-            }
-            Thread.sleep(10);
+    private NettyStrandShutdownSupport() {}
+
+    static void awaitResolverRelease(final CountDownLatch releaseResolver) {
+        try {
+            assertTrue(releaseResolver.await(60, TimeUnit.SECONDS), "이름 해석 작업이 해제되지 않았다");
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -42,19 +31,6 @@ class NettyStrandShutdownWork2 extends NettyStrandShutdownWork {
                 .authenticate(c -> AuthenticationResult.accepted("p"))
                 .shutdownGrace(grace)
                 .shutdownDeadline(deadline);
-    }
-
-    Listener listen(final NettyStrandServer server) throws InterruptedException, ExecutionException, TimeoutException {
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        closeables.track(listener::close);
-        return listener;
-    }
-
-    NettyStrandConnection connect(final NettyStrandClient client, final Listener listener)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        final NettyStrandConnection connection = AppFixture.get(client.connect(AppFixture.loopback(listener)));
-        closeables.track(connection::abort);
-        return connection;
     }
 
     static Set<Thread> supervisors() {
