@@ -119,7 +119,8 @@ final class ConnectionLoop {
         collectEvents();
         outbound.write();
         collectEvents();
-        blocked = outbound.pending() || (tls != null && tls.pendingOutput());
+        blocked = outbound.pending()
+                || (tls != null && (tls.pendingOutput() || (inputEnd == null && tls.isInputWaiting())));
         closing.finishClosing();
     }
 

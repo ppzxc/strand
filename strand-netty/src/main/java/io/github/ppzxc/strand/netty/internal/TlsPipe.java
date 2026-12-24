@@ -60,6 +60,10 @@ public final class TlsPipe extends TlsHandshake {
         pump();
     }
 
+    public boolean isInputWaiting() {
+        return peerEndedState || !readyPlain.isEmpty();
+    }
+
     public byte @Nullable [] pollPlain() {
         return readyPlain.poll();
     }
