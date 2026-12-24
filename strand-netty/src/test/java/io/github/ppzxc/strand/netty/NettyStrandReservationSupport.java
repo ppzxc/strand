@@ -3,57 +3,17 @@ package io.github.ppzxc.strand.netty;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.function.BooleanSupplier;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterEach;
 
-class NettyStrandReservationWork2 extends NettyStrandReservationWork {
-    @AfterEach
-    void cleanUp() throws IOException {
-        closeables.close();
-    }
+final class NettyStrandReservationSupport {
 
-    Listener listen(final NettyStrandServer server) throws InterruptedException, ExecutionException, TimeoutException {
-        final Listener listener = AppFixture.get(server.listen(AppFixture.anyLoopback()));
-        closeables.track(listener::close);
-        return listener;
-    }
-
-    static byte[] bytes(final String text) {
-        return text.getBytes(StandardCharsets.UTF_8);
-    }
-
-    static void awaitTrue(final BooleanSupplier condition)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(AppFixture.WAIT_SECONDS);
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > limit) {
-                throw new AssertionError("조건이 시간 안에 참이 되지 않았다");
-            }
-            Thread.sleep(10);
-        }
-    }
-
-    static NettyStrandServer.Builder acceptingServer(final AppFixture fixture) {
-        return fixture.serverBuilder().authenticate(c -> AuthenticationResult.accepted("p"));
-    }
-
-    static void await(final CountDownLatch latch) {
-        try {
-            latch.await();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
+    private NettyStrandReservationSupport() {}
 
     @CanIgnoreReturnValue
     static PreparationFailure requireFailure(final @Nullable PreparationFailure failure, final String message) {
