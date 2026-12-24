@@ -90,6 +90,10 @@ class EngineState {
         return stage;
     }
 
+    boolean isAtStage(final PreparationStage expected) {
+        return stage == expected;
+    }
+
     void setStage(final PreparationStage value) {
         stage = value;
     }

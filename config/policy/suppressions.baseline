@@ -107,6 +107,8 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/IncomingRequests.ja
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/Listener.java|FutureReturnValueIgnored|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/Listener.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/LoopBoundResult.java|PMD.AvoidCatchingGenericException|1
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/MessageInbound.java|PMD.LoosePackageCoupling|1
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/MessageOutbound.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyMinimumProgress.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyMinimumProgress.java|PMD.ShortMethodName|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyStrandClient.java|PMD.AvoidCatchingGenericException|1
@@ -130,6 +132,7 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/PreparedHandler.jav
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/RequestBudgets.java|PMD.UseConcurrentHashMap|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/RequestHandler.java|PMD.SignatureDeclareThrowsException|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/RequestHandler.java|THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION|1
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/StreamOutbound.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/ConnectionBudgets.java|PMD.UseConcurrentHashMap|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/OwnerBudgets.java|PMD.UseConcurrentHashMap|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/SerialExecutor.java|PMD.AvoidCatchingGenericException|2

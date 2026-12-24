@@ -3,27 +3,17 @@ package io.github.ppzxc.strand.netty;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.github.ppzxc.strand.core.internal.CloseReason;
 import io.github.ppzxc.strand.core.internal.Endpoint;
-import io.github.ppzxc.strand.core.internal.EndpointOutput;
-import io.github.ppzxc.strand.core.internal.ReceiveProgress;
 import io.github.ppzxc.strand.netty.internal.MessageWire;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.TlsEngines;
 import io.github.ppzxc.strand.netty.internal.TlsPipe;
-import io.github.ppzxc.strand.netty.internal.WebSocketStatus;
 import io.github.ppzxc.strand.netty.internal.WireFactory;
-import io.github.ppzxc.strand.netty.internal.WireMessage;
-import io.github.ppzxc.strand.netty.internal.WireUpgradeException;
-import io.netty.buffer.ByteBuf;
-import java.io.EOFException;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.nio.ByteBuffer;
-import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Queue;
 import java.util.concurrent.ScheduledFuture;
 import javax.net.ssl.SSLEngine;
 import org.jspecify.annotations.Nullable;
@@ -32,36 +22,6 @@ import org.jspecify.annotations.Nullable;
 class EnginePipes extends EnginePart5 {
     EnginePipes(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super(facade, params, channel);
-    }
-
-    interface Outbound {
-        boolean write() throws IOException;
-
-        boolean pending();
-
-        boolean writingNow();
-
-        boolean isWriting(long streamId);
-
-        boolean finishClose(CloseReason reason) throws IOException;
-
-        void release();
-    }
-
-    interface Inbound {
-        void offer(byte[] plain);
-
-        void process() throws IOException;
-
-        boolean hasBufferedBytes();
-
-        boolean hasPendingInput();
-
-        PreparationStage stageAfterSecurity();
-
-        boolean upgraded();
-
-        void release();
     }
 
     class LoopCore {
@@ -113,11 +73,13 @@ class EnginePipes extends EnginePart5 {
             this.tls = openTls();
             final MessageWire wire = openWire();
             if (wire == null) {
-                this.inbound = new StreamInbound();
-                this.outbound = new StreamOutbound();
+                this.outbound =
+                        new StreamOutbound(EnginePipes.this, connectionParams, requestBudgets, coreEndpoint, tls);
+                this.inbound = new StreamInbound(this, coreEndpoint, outbound, collectionSpace);
             } else {
-                this.inbound = new MessageInbound(wire);
-                this.outbound = new MessageOutbound(wire);
+                this.outbound = new MessageOutbound(EnginePipes.this, requestBudgets, coreEndpoint, tls, wire);
+                this.inbound =
+                        new MessageInbound(this, EnginePipes.this, coreEndpoint, outbound, collectionSpace, wire);
             }
         }
 
@@ -217,443 +179,20 @@ class EnginePipes extends EnginePart5 {
             coreEndpoint.disconnect();
         }
 
+        boolean isTransportGone() {
+            return transportGone;
+        }
+
+        boolean isAbandoned() {
+            return abandoned;
+        }
+
+        boolean isClosedSeen() {
+            return closedSeen;
+        }
+
         void collectEvents() {
             throw new IllegalStateException("collectEvents");
-        }
-
-        private final class StreamInbound implements Inbound {
-
-            private final Queue<byte[]> inputQueue;
-            private byte[] input;
-
-            private int inputPos;
-
-            StreamInbound() {
-                inputQueue = new ArrayDeque<>();
-                input = ConnectionEngine.EMPTY;
-            }
-
-            @Override
-            public void offer(final byte[] plain) {
-                inputQueue.add(plain);
-            }
-
-            @Override
-            public boolean hasBufferedBytes() {
-                return !inputQueue.isEmpty() || inputPos < input.length;
-            }
-
-            @Override
-            public boolean hasPendingInput() {
-                return hasBufferedBytes();
-            }
-
-            @Override
-            public PreparationStage stageAfterSecurity() {
-                return PreparationStage.HELLO;
-            }
-
-            @Override
-            public boolean upgraded() {
-                return true;
-            }
-
-            @Override
-            public void release() {}
-
-            @Override
-            public void process() throws IOException {
-                while (!transportGone && !abandoned && fillInput()) {
-                    if (!acceptPlain()) {
-                        break;
-                    }
-                }
-            }
-
-            private boolean fillInput() {
-                boolean ready = inputPos < input.length;
-                if (!ready) {
-                    final byte[] next = inputQueue.poll();
-                    if (next != null) {
-                        input = next;
-                        inputPos = 0;
-                        ready = true;
-                    }
-                }
-                return ready;
-            }
-
-            private boolean acceptPlain() throws IOException {
-                final ReceiveProgress progress = coreEndpoint.receiveBounded(
-                        input, inputPos, input.length - inputPos, MAX_STEP_UNITS, collectionSpace);
-                collectEvents();
-                final boolean keepGoing;
-                if (closedSeen) {
-                    inputPos = input.length;
-                    inputQueue.clear();
-                    keepGoing = false;
-                } else {
-                    inputPos += progress.consumed();
-                    if (progress.collectionRequired()) {
-                        final boolean progressed = writeOutputs();
-                        collectEvents();
-                        keepGoing = progressed;
-                    } else {
-                        keepGoing = progress.consumed() != 0;
-                    }
-                }
-                return keepGoing;
-            }
-        }
-
-        private final class MessageInbound implements Inbound {
-            private final MessageWire messages;
-            private final Queue<byte[]> inputQueue = new ArrayDeque<>();
-            private Optional<WireMessage> pendingMessage = Optional.empty();
-
-            private MessageInbound(final MessageWire messages) {
-                this.messages = messages;
-            }
-
-            @Override
-            public void offer(final byte[] plain) {
-                inputQueue.add(plain);
-            }
-
-            @Override
-            public boolean hasBufferedBytes() {
-                return !inputQueue.isEmpty();
-            }
-
-            @Override
-            public boolean hasPendingInput() {
-                return !inputQueue.isEmpty() || pendingMessage.isPresent() || messages.hasMessages();
-            }
-
-            @Override
-            public PreparationStage stageAfterSecurity() {
-                return PreparationStage.UPGRADE;
-            }
-
-            @Override
-            public boolean upgraded() {
-                return messages.established();
-            }
-
-            @Override
-            public void release() {
-                messages.release();
-            }
-
-            @Override
-            public void process() throws IOException {
-                final MessagePump pump = new MessagePump(messages);
-                boolean running = true;
-                while (running && !transportGone && !abandoned) {
-                    running = pump.drainOne();
-                }
-            }
-
-            private final class MessagePump {
-                private final MessageWire wire;
-
-                private MessagePump(final MessageWire wire) {
-                    this.wire = wire;
-                }
-
-                private boolean drainOne() throws IOException {
-                    final WireMessage message = pendingMessage.isPresent() ? pendingMessage.get() : wire.pollMessage();
-                    final boolean keepGoing;
-                    if (message == null) {
-                        keepGoing = feedChunk();
-                    } else {
-                        keepGoing = acceptMessage(message);
-                    }
-                    return keepGoing;
-                }
-
-                private boolean feedChunk() throws IOException {
-                    final byte[] chunk = inputQueue.poll();
-                    boolean keepGoing = chunk != null;
-                    if (keepGoing) {
-                        try {
-                            wire.feed(chunk);
-                            if (stage == PreparationStage.UPGRADE && wire.established()) {
-                                stage = PreparationStage.HELLO;
-                            }
-                        } catch (WireUpgradeException e) {
-                            failUpgrade(e);
-                            keepGoing = false;
-                        }
-                    }
-                    return keepGoing;
-                }
-
-                private void failUpgrade(final WireUpgradeException failure) {
-                    transportFailed(new WebSocketUpgradeException(
-                            String.valueOf(failure.getMessage()), failure.httpStatus(), failure));
-                }
-
-                private boolean acceptMessage(final WireMessage message) throws IOException {
-                    pendingMessage = Optional.empty();
-                    final boolean keepGoing;
-                    if (message.kind() == WireMessage.Kind.PEER_CLOSED) {
-                        failPeerClosed();
-                        keepGoing = false;
-                    } else if (closedSeen) {
-                        keepGoing = true;
-                    } else {
-                        keepGoing = deliver(message);
-                    }
-                    return keepGoing;
-                }
-
-                private void failPeerClosed() {
-                    transportFailed(new EOFException("상대가 WebSocket Close를 보냈다"));
-                }
-
-                private boolean deliver(final WireMessage message) throws IOException {
-                    final ReceiveProgress progress = message.kind() == WireMessage.Kind.BINARY
-                            ? coreEndpoint.receiveUnit(message.bytes(), 0, message.length(), collectionSpace)
-                            : coreEndpoint.receiveUnsupportedInput(collectionSpace);
-                    collectEvents();
-                    boolean keepGoing = true;
-                    if (progress.collectionRequired()) {
-                        pendingMessage = Optional.of(message);
-                        keepGoing = writeOutputs();
-                        collectEvents();
-                    }
-                    return keepGoing;
-                }
-            }
-        }
-
-        private final class StreamOutbound implements Outbound {
-
-            private Optional<EndpointOutput> writing = Optional.empty();
-            private byte[] writingBytes;
-            private int stepRemaining;
-
-            private int writingOffset;
-
-            private Optional<ByteBuf> writingBuffer = Optional.empty();
-
-            StreamOutbound() {
-                writingBytes = ConnectionEngine.EMPTY;
-            }
-
-            @Override
-            public boolean write() throws IOException {
-                boolean progressed = false;
-                boolean open = true;
-                boolean result = true;
-                while (open) {
-                    final EndpointOutput output = coreEndpoint.nextOutput();
-                    if (output == null) {
-                        release();
-                        requestBudgets.returnAllHeldBytes();
-                        open = false;
-                    } else {
-                        final int count = emit(output);
-                        if (count > 0) {
-                            progressed = true;
-                        }
-                        if (count == 0 || (tls == null && count < stepRemaining)) {
-                            result = progressed;
-                            open = false;
-                        }
-                    }
-                }
-                return result;
-            }
-
-            private int emit(final EndpointOutput output) throws IOException {
-                if (!writing.isPresent() || writing.get().id() != output.id()) {
-                    release();
-                    writing = Optional.of(output);
-                    writingBytes = output.readOnlyBytes();
-                    writingOffset = 0;
-                    if (tls == null) {
-                        final ByteBuf buffer = connectionParams.allocateDirectBuffer(writingBytes.length);
-                        buffer.writeBytes(writingBytes);
-                        writingBuffer = Optional.of(buffer);
-                    }
-                }
-                stepRemaining = writingBytes.length - writingOffset;
-                final int count = writeSome(stepRemaining);
-                if (count > 0) {
-                    coreEndpoint.outputProgress(output.id(), count);
-                    writingOffset += count;
-                    if (writingOffset == writingBytes.length) {
-                        release();
-                    }
-                }
-                return count;
-            }
-
-            private int writeSome(final int remaining) throws IOException {
-                if (tls != null) {
-                    return tls.writePlain(writingBytes, writingOffset, remaining);
-                }
-                final ByteBuf buffer = writingBuffer.get();
-                final int count = Objects.requireNonNull(channel.get()).writeAttempt(buffer.nioBuffer());
-                buffer.skipBytes(count);
-                return count;
-            }
-
-            @Override
-            public boolean pending() {
-                return writing.isPresent() || coreEndpoint.nextOutput() != null;
-            }
-
-            @Override
-            public boolean writingNow() {
-                return writing.isPresent();
-            }
-
-            @Override
-            public boolean isWriting(final long streamId) {
-                return writing.isPresent() && writing.get().applicationStreamId() == streamId;
-            }
-
-            @Override
-            public boolean finishClose(CloseReason reason) {
-                return true;
-            }
-
-            @Override
-            public void release() {
-                final Optional<EndpointOutput> released = writing;
-                writing = Optional.empty();
-                writingBytes = ConnectionEngine.EMPTY;
-                if (released.isPresent()) {
-                    requestBudgets.returnHeldBytes(released.get().applicationStreamId());
-                }
-                if (writingBuffer.isPresent()) {
-                    final ByteBuf buffer = writingBuffer.get();
-                    writingBuffer = Optional.empty();
-                    buffer.release();
-                }
-            }
-        }
-
-        private final class MessageOutbound implements Outbound {
-            private final MessageWire messages;
-            private Optional<byte[]> pendingBytes = Optional.empty();
-
-            private int pendingOffset;
-
-            private MessageOutbound(final MessageWire messages) {
-                this.messages = messages;
-            }
-
-            @Override
-            public boolean write() throws IOException {
-                boolean progressed = false;
-                boolean open = true;
-                boolean result = false;
-                while (open) {
-                    final boolean flushed = flush();
-                    boolean established = false;
-                    if (flushed) {
-                        established = messages.established();
-                    }
-                    if (flushed && established) {
-                        final EndpointOutput output = coreEndpoint.nextOutput();
-                        if (output == null) {
-                            requestBudgets.returnAllHeldBytes();
-                            result = true;
-                            open = false;
-                        } else {
-                            final byte[] frame = output.readOnlyBytes();
-                            messages.sendMessage(frame);
-                            coreEndpoint.outputProgress(output.id(), frame.length);
-                            requestBudgets.returnHeldBytes(output.applicationStreamId());
-                            progressed = true;
-                        }
-                    } else if (flushed) {
-                        result = true;
-                        open = false;
-                    } else {
-                        result = progressed;
-                        open = false;
-                    }
-                }
-                return result;
-            }
-
-            private boolean flush() throws IOException {
-                boolean open = true;
-                boolean result = false;
-                while (open) {
-                    byte[] bytes = pendingBytes.orElse(null);
-                    if (bytes == null) {
-                        bytes = messages.pollWire();
-                        if (bytes.length == 0) {
-                            result = true;
-                            open = false;
-                        } else {
-                            pendingBytes = Optional.of(bytes);
-                            pendingOffset = 0;
-                        }
-                    }
-                    if (open) {
-                        final int remaining = bytes.length - pendingOffset;
-                        final int count = writeWire(bytes, remaining);
-                        pendingOffset += count;
-                        if (pendingOffset == bytes.length) {
-                            pendingBytes = Optional.empty();
-                        } else if (count == 0 || tls == null) {
-                            open = false;
-                        }
-                    }
-                }
-                return result;
-            }
-
-            private int writeWire(final byte[] bytes, final int remaining) throws IOException {
-                final int count;
-                if (tls != null) {
-                    count = tls.writePlain(bytes, pendingOffset, remaining);
-                } else {
-                    count = Objects.requireNonNull(channel.get())
-                            .writeAttempt(ByteBuffer.wrap(bytes, pendingOffset, remaining));
-                }
-                return count;
-            }
-
-            @Override
-            public boolean pending() {
-                return pendingBytes.isPresent()
-                        || (messages.established() && coreEndpoint.nextOutput() != null)
-                        || messages.wirePending();
-            }
-
-            @Override
-            public boolean writingNow() {
-                return false;
-            }
-
-            @Override
-            public boolean isWriting(long streamId) {
-                return false;
-            }
-
-            @Override
-            public boolean finishClose(final CloseReason reason) throws IOException {
-                boolean flushed = true;
-                if (messages.established()) {
-                    final int status = WebSocketStatus.of(reason);
-                    if (status != WebSocketStatus.NONE) {
-                        messages.sendClose(status);
-                    }
-                    flushed = flush();
-                }
-                return flushed;
-            }
-
-            @Override
-            public void release() {}
         }
     }
 }
