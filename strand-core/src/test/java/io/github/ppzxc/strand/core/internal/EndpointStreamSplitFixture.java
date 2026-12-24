@@ -9,12 +9,13 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 @SuppressWarnings("PMD.LawOfDemeter")
-abstract class EndpointStreamSplitPart0 {
-    static final String GOLDEN_RESOURCE = "stream-split-golden.txt";
+final class EndpointStreamSplitFixture {
+
     static final int REQUEST_TYPE = 0x0100;
     static final int RESERVED_TYPE = 0x0006;
     static final int MAX_FRAME_SIZE = 1_048_576;
-    static final int EXHAUSTIVE_LIMIT = 2000;
+
+    private EndpointStreamSplitFixture() {}
 
     static final class SplitCase {
         final Supplier<Endpoint> endpoint;
@@ -165,6 +166,4 @@ abstract class EndpointStreamSplitPart0 {
     static String receivedWhole(final SplitCase testCase) {
         return receivedAs(testCase, Collections.singletonList(testCase.stream.length), false);
     }
-
-    abstract boolean isEndpointStreamSplitPart0();
 }

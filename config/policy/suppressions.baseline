@@ -51,8 +51,8 @@ java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/CoreKnowsNoU
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointCloseReasonPart1.java|NullAway|2
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointOutboxOrderTest.java|DMI_RANDOM_USED_ONLY_ONCE|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointOutboxOrderTest.java|PMD.AvoidInstantiatingObjectsInLoops|1
-java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitPart0.java|PMD.ArrayIsStoredDirectly|1
-java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitPart0.java|PMD.LawOfDemeter|1
+java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitFixture.java|PMD.ArrayIsStoredDirectly|1
+java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitFixture.java|PMD.LawOfDemeter|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitTest.java|PMD.LawOfDemeter|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointTicketOrderTest.java|DMI_RANDOM_USED_ONLY_ONCE|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/FramePropertiesPart2.java|PMD.LawOfDemeter|1
