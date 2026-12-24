@@ -22,7 +22,6 @@ class EngineState {
     static final long NOTICE_SLOTS = 1;
     static final long NANOS_PER_MILLI = 1_000_000L;
 
-    final NettyStrandConnection facade;
     final ConnectionParams connectionParams;
     final AtomicReference<StrandChannel> channel;
     final EventLoop loop;
@@ -32,8 +31,8 @@ class EngineState {
     final EarlyRequests early;
     final IncomingRequests incoming;
     final ConnectionPreparation preparing;
-    final PeerAuthentication authentication;
     final ConnectionTeardown teardown;
+    final LoopEvents events;
     final AtomicBoolean abortRequested = new AtomicBoolean();
     final AtomicBoolean stopped = new AtomicBoolean();
     ConnectionEngine.@Nullable EngineLoop active;
@@ -47,7 +46,6 @@ class EngineState {
 
     EngineState(final NettyStrandConnection facade, final ConnectionParams params, final StrandChannel channel) {
         super();
-        this.facade = facade;
         this.connectionParams = params;
         this.channel = new AtomicReference<>(channel);
         this.loop = params.eventLoop();
@@ -58,7 +56,8 @@ class EngineState {
         this.incoming = new IncomingRequests(this, facade, params, requestBudgets, commands, early);
         this.preparing =
                 new ConnectionPreparation(this, facade, params, params.factory, preparation, incoming, early, commands);
-        this.authentication = new PeerAuthentication(this, facade, params, commands, preparing);
+        final PeerAuthentication authentication = new PeerAuthentication(this, facade, params, commands, preparing);
+        this.events = new LoopEvents(facade, params, outgoing, incoming, authentication, preparing);
         this.stage =
                 params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
         this.collectionSpace = CollectionSpace.of(

@@ -2,7 +2,6 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
-import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelFuture;
@@ -281,68 +280,7 @@ final class ConnectionEngine extends EngineLoops {
 
         @Override
         void collectEvents() {
-            for (; ; ) {
-                final List<Event> batch = coreEndpoint.drainEvents(1024);
-                if (batch.isEmpty()) {
-                    return;
-                }
-                for (final Event event : batch) {
-                    dispatch(event);
-                }
-            }
-        }
-
-        private void dispatch(final Event event) {
-            if (abandoned && event.kind() != Event.Kind.CLOSED && event.kind() != Event.Kind.RESULT) {
-                return;
-            }
-            if (event.kind() == Event.Kind.RESULT
-                    || event.kind() == Event.Kind.REQUEST_RECEIVED
-                    || event.kind() == Event.Kind.REQUEST_RESET) {
-                dispatchRequest(event);
-            } else {
-                dispatchSession(event);
-            }
-        }
-
-        private void dispatchRequest(final Event event) {
-            switch (event.kind()) {
-                case RESULT:
-                    outgoing.onResult(this, event);
-                    break;
-                case REQUEST_RECEIVED:
-                    incoming.onRequestReceived(this, event);
-                    break;
-                case REQUEST_RESET:
-                    incoming.onRequestReset(event);
-                    break;
-                default:
-                    break;
-            }
-        }
-
-        private void dispatchSession(final Event event) {
-            switch (event.kind()) {
-                case AUTHENTICATED:
-                    onClientAuthenticated(event);
-                    break;
-                case AUTHENTICATION_REQUIRED:
-                    authentication.onAuthenticationRequired(coreEndpoint, event);
-                    break;
-                case CLOSED:
-                    onClosed(event);
-                    break;
-                default:
-                    break;
-            }
-        }
-
-        private void onClientAuthenticated(final Event event) {
-            facade.announcedCredentialLifetime(event.credentialLifetime());
-            final Object principal =
-                    tls != null ? tls.peerPrincipalOr(connectionParams.peerAddress()) : connectionParams.peerAddress();
-            facade.authenticated(new AuthenticatedPeer(principal, connectionParams.peerAddress()));
-            preparing.activate(this, connectionParams.handler);
+            events.collect(this, tls);
         }
     }
 }
