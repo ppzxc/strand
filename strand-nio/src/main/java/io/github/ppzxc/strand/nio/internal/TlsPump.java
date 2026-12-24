@@ -182,7 +182,8 @@ class TlsPump extends TlsIo {
         } else if (waitForWrite && !writeBlocked) {
             inbound = accept(transport.await(0, true, false));
         } else {
-            final Inbound received = transport.await(timeoutMs, waitForRead, hasQueuedOutput());
+            final boolean roomForPacket = netIn.remaining() <= netIn.capacity() / 2;
+            final Inbound received = transport.await(timeoutMs, waitForRead && roomForPacket, hasQueuedOutput());
             inbound = accept(received);
         }
         return inbound;
