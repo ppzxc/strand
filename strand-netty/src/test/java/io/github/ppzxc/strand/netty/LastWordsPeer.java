@@ -13,14 +13,16 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 final class LastWordsPeer implements AutoCloseable {
     static final int OVER_OUTPUT_SLOTS = 200;
+    private static final Logger LOGGER = Logger.getLogger(LastWordsPeer.class.getName());
 
     private final ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
     private final CountDownLatch asked = new CountDownLatch(1);
     private final CountDownLatch allowed = new CountDownLatch(1);
-    private final CountDownLatch released = new CountDownLatch(1);
     private final Endpoint endpoint = Endpoint.server(EndpointConfig.defaults());
     private final LastWordsWire wire;
     private final int pings;
@@ -57,14 +59,14 @@ final class LastWordsPeer implements AutoCloseable {
             final InputStream input = socket.getInputStream();
             final byte[] buffer = new byte[16 * 1024];
             boolean answered = false;
-            while (!answered) {
-                final byte[] received = wire.receive(Arrays.copyOf(buffer, input.read(buffer)));
-                answered = answer(received);
-                socket.getOutputStream().write(wire.take());
+            for (int count = input.read(buffer); count >= 0; count = input.read(buffer)) {
+                if (!answered) {
+                    answered = answer(wire.receive(Arrays.copyOf(buffer, count)));
+                    socket.getOutputStream().write(wire.take());
+                }
             }
-            AppSupport.await(released);
         } catch (IOException e) {
-            released.countDown();
+            LOGGER.log(Level.FINE, "last words peer socket closed", e);
         }
     }
 
@@ -77,7 +79,7 @@ final class LastWordsPeer implements AutoCloseable {
             }
         }
         for (EndpointOutput output = endpoint.nextOutput(); output != null; output = endpoint.nextOutput()) {
-            wire.sendMessage(output.bytes());
+            wire.write(RawWebSocket.encode(RawWebSocket.BINARY, true, output.bytes(), false));
             endpoint.outputProgress(output.id(), output.length());
         }
         if (answered) {
@@ -99,7 +101,6 @@ final class LastWordsPeer implements AutoCloseable {
     @Override
     public void close() throws IOException {
         allowed.countDown();
-        released.countDown();
         listener.close();
     }
 }

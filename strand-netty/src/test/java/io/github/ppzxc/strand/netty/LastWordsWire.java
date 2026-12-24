@@ -19,6 +19,7 @@ final class LastWordsWire {
     private static final String HEADERS_END = "\r\n\r\n";
 
     private final ByteArrayOutputStream wire = new ByteArrayOutputStream();
+    private final ByteArrayOutputStream unsealed = new ByteArrayOutputStream();
     private final @Nullable TlsPipe tls;
     private byte[] plain = new byte[0];
     private boolean upgraded;
@@ -62,7 +63,7 @@ final class LastWordsWire {
         plain = joined;
     }
 
-    private void upgrade() throws IOException {
+    private void upgrade() {
         final String text = new String(plain, StandardCharsets.US_ASCII);
         final int end = text.indexOf(HEADERS_END);
         if (end >= 0) {
@@ -92,11 +93,13 @@ final class LastWordsWire {
         return joined.toByteArray();
     }
 
-    void sendMessage(final byte[] payload) throws IOException {
-        write(RawWebSocket.encode(RawWebSocket.BINARY, true, payload, false));
+    void write(final byte[] bytes) {
+        unsealed.write(bytes, 0, bytes.length);
     }
 
-    void write(final byte[] bytes) throws IOException {
+    private void seal() throws IOException {
+        final byte[] bytes = unsealed.toByteArray();
+        unsealed.reset();
         if (tls == null) {
             wire.write(bytes, 0, bytes.length);
         } else {
@@ -107,15 +110,18 @@ final class LastWordsWire {
         }
     }
 
-    void writeRaw(final byte[] bytes) {
+    void writeRaw(final byte[] bytes) throws IOException {
+        seal();
         wire.write(bytes, 0, bytes.length);
     }
 
-    void endTls() {
+    void endTls() throws IOException {
+        seal();
         Objects.requireNonNull(tls, "tls").shutdownOutput();
     }
 
-    byte[] take() {
+    byte[] take() throws IOException {
+        seal();
         final byte[] taken = wire.toByteArray();
         wire.reset();
         return taken;
