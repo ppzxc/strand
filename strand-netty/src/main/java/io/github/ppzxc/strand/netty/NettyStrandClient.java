@@ -28,6 +28,7 @@ public final class NettyStrandClient {
     private final EndpointConfigSource configSource;
     private final @Nullable RequestHandler handler;
     private final HostResolver resolver;
+    private final ConnectionParams.ChannelSource channels;
     private final long credentialBytes;
     private final OwnerShutdown lifecycle;
 
@@ -36,12 +37,14 @@ public final class NettyStrandClient {
             final EndpointConfigSource configSource,
             final @Nullable RequestHandler handler,
             final HostResolver resolver,
+            final ConnectionParams.ChannelSource channels,
             final long credentialBytes) {
         this.credentialBytes = credentialBytes;
         this.common = common;
         this.configSource = configSource;
         this.handler = handler;
         this.resolver = resolver;
+        this.channels = channels;
         this.lifecycle = common.newOwnerShutdown(null);
     }
 
@@ -58,6 +61,7 @@ public final class NettyStrandClient {
         private @Nullable Credentials credentialsValue;
         private @Nullable RequestHandler requestHandler;
         private HostResolver hostResolver = HostResolver.SYSTEM;
+        private ConnectionParams.ChannelSource channelSource = StrandChannel::new;
 
         private Builder() {
             super();
@@ -66,6 +70,12 @@ public final class NettyStrandClient {
         @CanIgnoreReturnValue
         Builder resolver(final HostResolver value) {
             this.hostResolver = Objects.requireNonNull(value, "resolver");
+            return this;
+        }
+
+        @CanIgnoreReturnValue
+        Builder channels(final ConnectionParams.ChannelSource value) {
+            this.channelSource = Objects.requireNonNull(value, "channels");
             return this;
         }
 
@@ -100,6 +110,7 @@ public final class NettyStrandClient {
                     },
                     requestHandler,
                     hostResolver,
+                    channelSource,
                     auth == null ? 0 : auth.mechanism().length() + auth.secret().length);
         }
     }
@@ -232,8 +243,8 @@ public final class NettyStrandClient {
                     common.deadlineAt(now),
                     common.closeFinishNanos,
                     common.writeQueueBytes);
-            params.configureClientAttempt(state, released, preparationBytes, resolver, transport);
-            final StrandChannel channel = new StrandChannel();
+            params.configureClientAttempt(state, released, preparationBytes, resolver, channels, transport);
+            final StrandChannel channel = params.openChannel();
             final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
             params.onTerminated(() -> lifecycle.unregister(connection));
             if (lifecycle.register(connection)) {

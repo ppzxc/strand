@@ -139,7 +139,7 @@ final class ClientConnect {
             setup.setupFailed(cause);
             return;
         }
-        final StrandChannel next = new StrandChannel();
+        final StrandChannel next = params.openChannel();
         next.config().setTcpNoDelay(true);
         state.replaceChannel(next);
         setup.installChannel(next);

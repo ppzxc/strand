@@ -26,11 +26,13 @@ class ConnectionAttempt extends ConnectionSignals {
             final Promise<@Nullable Void> completion,
             final PreparationBytes bytes,
             final HostResolver hostResolver,
+            final ConnectionParams.ChannelSource channelSource,
             final Transport selectedTransport) {
         bindAttemptState(state);
         this.released = completion;
         this.preparationBytes = bytes;
         this.resolver = hostResolver;
+        this.channels = channelSource;
         this.transport = selectedTransport;
     }
 
