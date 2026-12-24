@@ -5,17 +5,37 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.UnaryOperator;
-import org.junit.jupiter.api.AfterEach;
 
-class NettyEngineReadPauseWork2 extends NettyEngineReadPauseWork {
-    @AfterEach
-    void tearDown() throws IOException {
-        rig.close();
-    }
+final class NettyEngineReadPauseSupport {
+
+    static final int PING_TYPE = 0x0002;
+
+    static final int HEADER = 20;
+
+    static final int MAX_FRAME_SIZE = 16_384;
+
+    static final long UNRESPONSIVE_CODE = 6;
+
+    static final long ACK_TIMEOUT_MS = 1000;
+
+    static final long IDLE_INTERVAL_MS = 3000;
+
+    static final long FINISH_MS = 100;
+
+    static final int PING_FRAME = HEADER + 8;
+
+    static final int FLOOD_SIZE = 20_000;
+
+    static final long PLENTY = 100_000_000;
+
+    static final int SOCKET_SLACK = 1500;
+
+    private NettyEngineReadPauseSupport() {}
 
     static UnaryOperator<EndpointConfig> config(final long streamLimit) {
         return config -> config.maxFrameSize(MAX_FRAME_SIZE)
@@ -46,13 +66,15 @@ class NettyEngineReadPauseWork2 extends NettyEngineReadPauseWork {
         return out.toByteArray();
     }
 
-    void awaitReadPaused() throws InterruptedException, ExecutionException, TimeoutException {
+    static void awaitReadPaused(final NettyEngineRig rig)
+            throws InterruptedException, ExecutionException, TimeoutException {
         NettyRig.awaitTrue(() -> !rig.autoReadEnabled());
         rig.settleLoop();
         assertThat(rig.autoReadEnabled()).isFalse();
     }
 
-    CloseNotice unresponsiveNotice() throws InterruptedException, ExecutionException, TimeoutException {
+    static CloseNotice unresponsiveNotice(final NettyEngineRig rig)
+            throws InterruptedException, ExecutionException, TimeoutException {
         rig.tick(IDLE_INTERVAL_MS);
         rig.tick(ACK_TIMEOUT_MS);
         assertThat(rig.closed()).isFalse();
@@ -63,5 +85,30 @@ class NettyEngineReadPauseWork2 extends NettyEngineReadPauseWork {
 
     static void ackPeer(final NettyEngineRig rig, final long stream) {
         rig.peerRespond(stream, 0, new byte[] {1});
+    }
+
+    static NettyEngineRig.Tuning tuning(final long ownStreams, final long peerStreams) {
+        return new NettyEngineRig.Tuning()
+                .config(config(ownStreams))
+                .peerConfig(config(peerStreams))
+                .perConnection(10_000)
+                .closeFinish(Duration.ofMillis(FINISH_MS));
+    }
+
+    static byte[] ping(final int index) {
+        return frame(
+                PING_TYPE,
+                0,
+                0,
+                0,
+                ByteBuffer.allocate(Long.BYTES).putLong(index).array());
+    }
+
+    static byte[] requestToClient(final int index) {
+        return frame(NettyEngineRig.TYPE, 0, 0, 2L * (index + 1), new byte[100]);
+    }
+
+    static byte[] requestToServer(final int index) {
+        return frame(NettyEngineRig.TYPE, 0, 0, 2L * index + 1, new byte[100]);
     }
 }
