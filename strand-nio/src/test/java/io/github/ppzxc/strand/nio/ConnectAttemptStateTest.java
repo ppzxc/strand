@@ -34,6 +34,7 @@ class ConnectAttemptStateTest {
         softly.assertThat(state.cancel()).isTrue();
 
         softly.assertThat(state.confirm()).isFalse();
+        softly.assertThat(state.cancel()).isFalse();
         softly.assertThat(state.cancelRequested()).isTrue();
         softly.assertThat(aborts).hasValue(1);
         softly.assertAll();

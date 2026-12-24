@@ -43,6 +43,27 @@ class NettyConnectAttemptRaceTest {
         softly.assertAll();
     }
 
+    @Test
+    void anAcceptedCancelWinsOverAPeerViolationReadInTheSameStep()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final NettyRig rig = closeables.track(NettyRig.idle());
+        final ConnectAttemptState attempt = new ConnectAttemptState();
+        rig.setup().bindAttempt(attempt);
+        Objects.requireNonNull(rig.connection).startClient(rig.target);
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        try (Socket peer = Objects.requireNonNull(rig.listener).accept()) {
+            serveUntilAuthenticated(peer, Endpoint.server(rig.config));
+
+            rig.loop().inSameStep(() -> cancelled.set(attempt.cancel()), new byte[64]);
+
+            softly.assertThat(cancelled).isTrue();
+            softly.assertThatThrownBy(() -> AppFixture.get(rig.ready))
+                    .hasCauseInstanceOf(ConnectionAttemptCancelledException.class);
+        }
+        softly.assertAll();
+    }
+
     private static byte[] serveUntilAuthenticated(final Socket peer, final Endpoint endpoint) throws IOException {
         peer.setSoTimeout((int) TimeUnit.SECONDS.toMillis(AppFixture.WAIT_SECONDS));
         final AtomicBoolean authenticated = new AtomicBoolean();

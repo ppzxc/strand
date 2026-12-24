@@ -40,10 +40,11 @@ final class ConnectionPreparation {
     void failPreparation(final PreparationStage failedStage, final Throwable cause) {
         if (preparationState.finish()) {
             early.drop(true);
-            params.confirmAttempt();
+            final Throwable reported = params.confirmAttempt() || cause instanceof ConnectionAttemptCancelledException
+                    ? cause
+                    : new ConnectionAttemptCancelledException();
             releasePreparingSlot();
-            final PreparationFailure failure = new PreparationFailure(params.peerAddress(), failedStage, cause);
-            notifyFailed(failure);
+            notifyFailed(new PreparationFailure(params.peerAddress(), failedStage, reported));
         }
     }
 

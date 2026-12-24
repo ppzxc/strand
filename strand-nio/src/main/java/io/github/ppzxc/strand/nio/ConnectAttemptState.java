@@ -63,8 +63,8 @@ final class ConnectAttemptState {
     boolean confirm() {
         lock.lock();
         try {
-            confirmed = !cancelled;
-            return confirmed;
+            confirmed = true;
+            return !cancelled;
         } finally {
             lock.unlock();
         }
