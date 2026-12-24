@@ -3,21 +3,13 @@ package io.github.ppzxc.strand.core.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-import net.jqwik.api.Arbitraries;
-import net.jqwik.api.Arbitrary;
-import net.jqwik.api.Provide;
 
-abstract class FramePropertiesPart1 extends FramePropertiesPart0 {
+final class FramePropertiesFixture {
 
-    @Provide
-    Arbitrary<Integer> lengthDeltas() {
-        return Arbitraries.of(-1, 1);
-    }
+    static final int FIRST_APP_TYPE = 0x0100;
+    static final int MAX_APP_TYPE = 0xFFFF;
 
-    @Provide
-    Arbitrary<Long> invalidStreamIds() {
-        return Arbitraries.oneOf(Arbitraries.of(0L), Arbitraries.longs().between(Long.MIN_VALUE, -1));
-    }
+    private FramePropertiesFixture() {}
 
     static void assertProtocolError(final Endpoint endpoint) {
         assertThat(Drive.drainEvents(endpoint)).extracting(Event::kind).containsExactly(Event.Kind.CLOSED);
@@ -46,37 +38,10 @@ abstract class FramePropertiesPart1 extends FramePropertiesPart0 {
         return server;
     }
 
-    static void assertRequestRoundTrip(final byte[] frame, final int type, final long streamId, final byte[] payload) {
-        final Endpoint server = establishedServer();
-        Drive.receive(server, frame);
-        final Event received = only(Drive.drainEvents(server));
-        assertThat(received.type()).isEqualTo(type);
-        assertThat(received.streamId()).isEqualTo(streamId);
-        assertThat(received.body()).containsExactly(payload);
-    }
-
-    static Endpoint establishedClient() {
-        final Endpoint client = Endpoint.client(EndpointConfig.defaults());
-        Drive.drainMessages(client);
-        Drive.receive(client, Frames.hello(EndpointConfig.defaults()));
-        Drive.receive(client, Frames.control(FrameType.HELLO, Flags.ACK, new byte[0]));
-        Drive.receive(client, Frames.control(FrameType.AUTH, Flags.ACK, new byte[0]));
-        Drive.drainMessages(client);
-        Drive.drainEvents(client);
-        return client;
-    }
-
     static void putUnsignedInt(final byte[] bytes, final int offset, final long value) {
         bytes[offset] = (byte) (value >>> 24);
         bytes[offset + 1] = (byte) (value >>> 16);
         bytes[offset + 2] = (byte) (value >>> 8);
         bytes[offset + 3] = (byte) value;
     }
-
-    @Override
-    boolean isFramePropertiesPart0() {
-        return true;
-    }
-
-    abstract boolean isFramePropertiesPart1();
 }

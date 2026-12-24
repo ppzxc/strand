@@ -55,8 +55,7 @@ java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStre
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitFixture.java|PMD.LawOfDemeter|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointStreamSplitTest.java|PMD.LawOfDemeter|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/EndpointTicketOrderTest.java|DMI_RANDOM_USED_ONLY_ONCE|1
-java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/FramePropertiesPart2.java|PMD.LawOfDemeter|1
-java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/FramePropertiesTest.java|PMD.TestClassWithoutTestCases|1
+java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/FrameRoundTripProperties.java|PMD.LawOfDemeter|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/OwnRequestLedgerPart0.java|PMD.LawOfDemeter|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/OwnRequestLedgerPart1.java|PMD.LawOfDemeter|1
 java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/OwnRequestLedgerPart2.java|PMD.LawOfDemeter|1

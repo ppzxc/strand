@@ -27,7 +27,9 @@ val verifyFrameProperties = tasks.register("verifyFrameProperties") {
   group = "verification"
   description = "Requires all jqwik frame properties to execute without skips."
   dependsOn(tasks.test)
-  val reportFile = layout.buildDirectory.file("test-results/test/TEST-io.github.ppzxc.strand.core.internal.FramePropertiesTest.xml")
+  val reportFiles = listOf("FrameRoundTripProperties", "FrameRejectionProperties", "FrameAcceptanceProperties").map { name ->
+    layout.buildDirectory.file("test-results/test/TEST-io.github.ppzxc.strand.core.internal.$name.xml")
+  }
   val requiredProperties = listOf(
     "applicationRequestAndResponseFramesPreserveTheirFieldsAndPayload",
     "streamInputWaitsForTheRestOfEveryGeneratedTruncatedFrame",
@@ -39,10 +41,10 @@ val verifyFrameProperties = tasks.register("verifyFrameProperties") {
     "applicationFramesRejectExtensionAreasAboveTheProtocolLimit",
     "applicationFramesIgnoreUndefinedFlagStatusAndReservedFields",
   )
-  inputs.file(reportFile).withPathSensitivity(PathSensitivity.NONE)
+  inputs.files(reportFiles).withPathSensitivity(PathSensitivity.NONE)
   inputs.property("requiredProperties", requiredProperties)
   doLast {
-    val xml = reportFile.get().asFile.readText()
+    val xml = reportFiles.joinToString("") { it.get().asFile.readText() }
     val missing = requiredProperties.filterNot { property ->
       "name=\"$property\"" in xml
     }
