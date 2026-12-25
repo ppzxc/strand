@@ -9,11 +9,9 @@ import java.util.Queue;
 import org.jspecify.annotations.Nullable;
 
 final class EarlyRequests {
-    private static final long REQUEST_OVERHEAD = 64;
-
     private final ConnectionParams params;
     private final PreparationState preparation;
-    private final Queue<Event> held = new ArrayDeque<>();
+    private final Queue<EarlyRequest> held = new ArrayDeque<>();
 
     private @Nullable Endpoint endpoint;
 
@@ -26,29 +24,31 @@ final class EarlyRequests {
         endpoint = loopEndpoint;
     }
 
-    boolean hold(final Event event) {
-        if (!preparation.isPreparing() || !params.budgets().tryReserve(Resource.PREPARATION_BYTES, cost(event))) {
-            return false;
+    boolean hold(final Event event, final long receivedAtNanos) {
+        final EarlyRequest early = new EarlyRequest(event, receivedAtNanos);
+        final boolean reserved = preparation.isPreparing()
+                && params.budgets().tryReserve(Resource.PREPARATION_BYTES, early.preparationBytes());
+        if (reserved) {
+            held.add(early);
         }
-        held.add(event);
-        return true;
+        return reserved;
     }
 
     void drop(final boolean refuse) {
         final Endpoint current = endpoint;
-        for (Event early = held.poll(); early != null; early = held.poll()) {
+        for (EarlyRequest early = held.poll(); early != null; early = held.poll()) {
             if (refuse && current != null) {
                 current.refuseRequest(early.streamId());
             }
-            params.budgets().release(Resource.PREPARATION_BYTES, cost(early));
+            params.budgets().release(Resource.PREPARATION_BYTES, early.preparationBytes());
         }
     }
 
     @Nullable
-    Event next() {
-        final Event early = held.poll();
+    EarlyRequest next() {
+        final EarlyRequest early = held.poll();
         if (early != null) {
-            params.budgets().release(Resource.PREPARATION_BYTES, cost(early));
+            params.budgets().release(Resource.PREPARATION_BYTES, early.preparationBytes());
         }
         return early;
     }
@@ -57,13 +57,9 @@ final class EarlyRequests {
         return held.removeIf(early -> {
             final boolean same = early.streamId() == event.streamId();
             if (same) {
-                params.budgets().release(Resource.PREPARATION_BYTES, cost(early));
+                params.budgets().release(Resource.PREPARATION_BYTES, early.preparationBytes());
             }
             return same;
         });
-    }
-
-    private static long cost(final Event event) {
-        return (long) event.body().length + event.extensions().length + REQUEST_OVERHEAD;
     }
 }
