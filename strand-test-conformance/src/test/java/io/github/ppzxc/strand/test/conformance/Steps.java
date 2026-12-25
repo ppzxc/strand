@@ -31,8 +31,4 @@ final class Steps {
         return step.has(StepKind.HOLD_OUTPUT_FIELD)
                 && step.get(StepKind.HOLD_OUTPUT_FIELD).getAsBoolean();
     }
-
-    static long timeAdvanceMilliseconds(final JsonObject step) {
-        return step.get(StepKind.TIME_MS_FIELD).getAsLong();
-    }
 }
