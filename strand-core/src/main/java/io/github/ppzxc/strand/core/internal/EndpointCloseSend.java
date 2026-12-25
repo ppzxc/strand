@@ -34,7 +34,10 @@ public class EndpointCloseSend extends EndpointSettlement {
             phase.connectionFailed();
             return;
         }
-        if (phase.closeReceived(ErrorCode.normalizeReceived(Frames.readUnsignedInt(bytes, off + Frames.HEADER_SIZE)))) {
+        final long errorCode = ErrorCode.normalizeReceived(Frames.readUnsignedInt(bytes, off + Frames.HEADER_SIZE));
+        final String reason =
+                receivedReason(bytes, off + Frames.HEADER_SIZE + CLOSE_MIN_SIZE, payloadSize - CLOSE_MIN_SIZE);
+        if (phase.closeReceived(errorCode, reason)) {
             for (final OwnRequestLedger.Outcome outcome : ledger.endAfter(lastStreamId)) {
                 applyOutcome(outcome);
             }
