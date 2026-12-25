@@ -40,7 +40,8 @@ final class EngineRigFactory {
             final @Nullable Executor appExecutor,
             final EngineRigTuning tuning)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        final EngineRig rig = new EngineRig(role, handler, InMemoryPassage.streams(), appExecutor, tuning);
+        final InMemoryPassage.PassagePair pair = InMemoryPassage.streams();
+        final EngineRig rig = new EngineRig(role, handler, pair.first(), pair.second(), appExecutor, tuning);
         rig.controls().driver().start();
         return rig;
     }

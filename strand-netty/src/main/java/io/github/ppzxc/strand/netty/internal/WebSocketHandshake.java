@@ -51,6 +51,7 @@ final class WebSocketHandshake {
                 uri, WebSocketVersion.V13, WebSocketWire.SUBPROTOCOL, false, namedAuthority(uri), maxMessageBytes);
         final EmbeddedChannel channel = new EmbeddedChannel(
                 new HttpClientCodec(),
+                new RejectedUpgrade(() -> self[0]),
                 new HttpObjectAggregator(MAX_HTTP_BYTES),
                 new ClientUpgrade(() -> self[0], handshaker));
         self[0] = new WebSocketWire(true, maxMessageBytes, channel);
@@ -115,15 +116,30 @@ final class WebSocketHandshake {
         private void handleUpgrade(
                 final ChannelHandlerContext ctx, final WebSocketWire self, final FullHttpRequest request) {
             if (isUpgrade(request)) {
-                chooseProtocol(ctx, self, request);
+                requireKeyAndVersion(ctx, self, request);
             } else {
                 reject(ctx, self, HttpResponseStatus.NOT_FOUND, "WebSocket 업그레이드 요청이 아니다");
+            }
+        }
+
+        private void requireKeyAndVersion(
+                final ChannelHandlerContext ctx, final WebSocketWire self, final FullHttpRequest request) {
+            if (request.headers().contains(HttpHeaderNames.SEC_WEBSOCKET_KEY)
+                    && request.headers().contains(HttpHeaderNames.SEC_WEBSOCKET_VERSION)) {
+                chooseProtocol(ctx, self, request);
+            } else {
+                reject(
+                        ctx,
+                        self,
+                        HttpResponseStatus.BAD_REQUEST,
+                        "Sec-WebSocket-Key나 Sec-WebSocket-Version이 없는 업그레이드 요청");
             }
         }
 
         private void chooseProtocol(
                 final ChannelHandlerContext ctx, final WebSocketWire self, final FullHttpRequest request) {
             if (offersStrand(request)) {
+                request.headers().set(HttpHeaderNames.SEC_WEBSOCKET_PROTOCOL, WebSocketWire.SUBPROTOCOL);
                 upgrade(ctx, self, request);
             } else {
                 reject(

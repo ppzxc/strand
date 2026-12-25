@@ -169,8 +169,12 @@ final class LoopClosing {
         try {
             endpoint.disconnect();
             loop.collectEvents();
-        } catch (RuntimeException e) {
-            original.addSuppressed(e);
+        } catch (RuntimeException | Error e) {
+            try {
+                original.addSuppressed(e);
+            } catch (IllegalArgumentException ignored) {
+                IgnoredFailure.acknowledge();
+            }
         }
         loop.setFinished(true);
     }

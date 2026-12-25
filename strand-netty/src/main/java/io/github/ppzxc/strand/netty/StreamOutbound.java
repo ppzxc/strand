@@ -83,6 +83,7 @@ final class StreamOutbound implements Outbound {
             writingOffset += count;
             if (writingOffset == writingBytes.length) {
                 release();
+                requestBudgets.returnHeldBytes(output.applicationStreamId());
             }
         }
         return count;
@@ -110,7 +111,7 @@ final class StreamOutbound implements Outbound {
 
     @Override
     public boolean isWriting(final long streamId) {
-        return writing.isPresent() && writing.get().applicationStreamId() == streamId;
+        return writing.isPresent() && writingOffset > 0 && writing.get().applicationStreamId() == streamId;
     }
 
     @Override
@@ -120,12 +121,8 @@ final class StreamOutbound implements Outbound {
 
     @Override
     public void release() {
-        final Optional<EndpointOutput> released = writing;
         writing = Optional.empty();
         writingBytes = ConnectionEngine.EMPTY;
-        if (released.isPresent()) {
-            requestBudgets.returnHeldBytes(released.get().applicationStreamId());
-        }
         if (writingBuffer.isPresent()) {
             final ByteBuf buffer = writingBuffer.get();
             writingBuffer = Optional.empty();

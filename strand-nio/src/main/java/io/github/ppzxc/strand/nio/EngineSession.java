@@ -163,6 +163,16 @@ class EngineSession extends EngineIngress {
 
         @Override
         public void execute(final LoopEvents loop) {
+            try {
+                start(loop);
+            } finally {
+                if (entry.ticket == OutgoingEntry.NO_TICKET) {
+                    abandon();
+                }
+            }
+        }
+
+        private void start(final LoopEvents loop) {
             loop.advanceClock();
             long remainingMs = 0;
             boolean open = true;
@@ -180,8 +190,8 @@ class EngineSession extends EngineIngress {
                     final long ticket =
                             loop.endpoint().request(entry.type, entry.payload, remainingMs, entry.extensions);
                     entry.releaseBody();
-                    entry.ticket = ticket;
                     pending.put(ticket, entry);
+                    entry.ticket = ticket;
                 } catch (IllegalArgumentException e) {
                     entry.finishLocally(0, null, Resource.PEER_FRAME_SIZE);
                 }
@@ -214,7 +224,7 @@ class EngineSession extends EngineIngress {
 
         @Override
         public void execute(final LoopEvents loop) {
-            ResponseAcceptance acceptance;
+            ResponseAcceptance acceptance = null;
             boolean accepted = false;
             try {
                 if (state.responded) {
@@ -230,6 +240,10 @@ class EngineSession extends EngineIngress {
             } catch (IllegalArgumentException e) {
                 assert status >= 0 && status <= 16 : "검증을 지난 status여야 한다: " + status;
                 acceptance = ResponseAcceptance.resourceExhausted(Resource.PEER_FRAME_SIZE);
+            } finally {
+                if (acceptance == null) {
+                    abandon();
+                }
             }
             if (accepted) {
                 holdBytes(state.streamId, Resource.RESPONSE_BYTES, body.length);

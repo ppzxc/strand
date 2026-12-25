@@ -55,7 +55,11 @@ abstract class EnginePrep extends EngineState {
         try {
             params.executeApplication(() -> params.notifyFailed(failure));
         } catch (RuntimeException | Error e) {
-            failure.cause().addSuppressed(e);
+            try {
+                failure.cause().addSuppressed(e);
+            } catch (IllegalArgumentException ignored) {
+                IgnoredFailure.acknowledge();
+            }
             params.notifyRejected(failure);
         }
     }
@@ -209,7 +213,8 @@ abstract class EnginePrep extends EngineState {
         }
 
         final void onResult(final Event event) {
-            final OutgoingEntry entry = pending.remove(event.ticket().getAsLong());
+            final long ticket = event.ticket().getAsLong();
+            final OutgoingEntry entry = pending.get(ticket);
             if (entry != null) {
                 final Certainty certainty;
                 switch (event.certainty().get()) {
@@ -229,6 +234,7 @@ abstract class EnginePrep extends EngineState {
                         && writingOffset > 0
                         && writing.applicationStreamId() == streamId;
                 entry.finish(event.status(), certainty, event.body(), partial ? streamId : OutgoingEntry.NO_STREAM);
+                pending.remove(ticket);
             }
         }
 

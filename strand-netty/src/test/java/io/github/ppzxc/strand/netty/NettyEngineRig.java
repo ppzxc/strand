@@ -20,7 +20,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
@@ -29,7 +28,7 @@ final class NettyEngineRig implements AutoCloseable {
     static final int SMALL_BUFFER = 4096;
     static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);
     AppFixture fixture;
-    final AtomicLong clock = new AtomicLong(TimeUnit.SECONDS.toNanos(1_000));
+    final NettyEngineRigClock clock = new NettyEngineRigClock();
     NettyEngineRigSockets rigSockets;
     EventLoop eventLoop;
     NettyEngineRigLoop driver;
@@ -51,6 +50,7 @@ final class NettyEngineRig implements AutoCloseable {
         long closeFinishNanos = TimeUnit.SECONDS.toNanos(5);
         long writeQueueLimit = 64L << 20;
         long requestLimit = 8;
+        ByteBufAllocator allocatorValue = ByteBufAllocator.DEFAULT;
 
         @CanIgnoreReturnValue
         Tuning perConnection(final long value) {
@@ -81,6 +81,12 @@ final class NettyEngineRig implements AutoCloseable {
         @CanIgnoreReturnValue
         Tuning closeFinish(final Duration value) {
             this.closeFinishNanos = value.toNanos();
+            return this;
+        }
+
+        @CanIgnoreReturnValue
+        Tuning allocator(final ByteBufAllocator value) {
+            this.allocatorValue = value;
             return this;
         }
 
@@ -123,7 +129,7 @@ final class NettyEngineRig implements AutoCloseable {
                                 fixture.executor,
                                 budgets,
                                 space,
-                                clock::get),
+                                clock::read),
                         ConnectionAssemblies.tail(
                                 new ReadyFutureObserver(ready),
                                 handler,
@@ -132,9 +138,9 @@ final class NettyEngineRig implements AutoCloseable {
                                         ? credentials -> AuthenticationResult.accepted("peer")
                                         : null,
                                 null,
-                                ByteBufAllocator.DEFAULT)),
+                                tuning.allocatorValue)),
                 EndpointConfig.DEFAULT_FRAME_SIZE,
-                clock.get() + TimeUnit.HOURS.toNanos(1),
+                clock.read() + TimeUnit.HOURS.toNanos(1),
                 tuning.closeFinishNanos,
                 tuning.writeQueueLimit);
         this.connection = new NettyStrandConnection(params, channel);
