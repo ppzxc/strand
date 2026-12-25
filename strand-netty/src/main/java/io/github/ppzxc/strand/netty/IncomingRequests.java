@@ -220,7 +220,7 @@ final class IncomingRequests {
 
         @Override
         public void execute(final ConnectionLoop loop) {
-            ResponseAcceptance acceptance;
+            ResponseAcceptance acceptance = null;
             boolean accepted = false;
             try {
                 if (incomingState.responded) {
@@ -236,6 +236,10 @@ final class IncomingRequests {
             } catch (IllegalArgumentException e) {
                 assert status >= 0 && status <= 16 : "검증을 지난 status여야 한다: " + status;
                 acceptance = ResponseAcceptance.resourceExhausted(Resource.PEER_FRAME_SIZE);
+            } finally {
+                if (acceptance == null) {
+                    abandon();
+                }
             }
             if (accepted) {
                 budgets.holdBytes(incomingState.streamId, Resource.RESPONSE_BYTES, body.length);

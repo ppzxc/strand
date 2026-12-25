@@ -60,6 +60,9 @@ final class ConnectionPreparation {
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     void startFactory(final ConnectionLoop loop) {
+        if (!preparationState.isPreparing()) {
+            return;
+        }
         final ConnectionHandlerFactory selected = factory;
         if (selected == null) {
             activate(loop, params.handler);

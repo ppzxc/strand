@@ -87,7 +87,7 @@ final class ConnectionLoop {
         } catch (IOException e) {
             transportFailed(e);
             collectEvents();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             closing.abort(e);
         }
         if (finished) {
