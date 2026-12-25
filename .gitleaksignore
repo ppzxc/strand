@@ -1,0 +1,3 @@
+# 지금은 없는 셸 테스트가 쓰던 합성 값이다. 커밋 이력에만 남아 있다.
+f42ecfccff42d64376fea7669f056561281bbce2:.github/scripts/test/gitleaks-workflow.bats:generic-api-key:22
+92b9ce5517747e773d3f52d3d4af75bd079560fb:.github/scripts/test/check-release-secrets.bats:generic-api-key:46
