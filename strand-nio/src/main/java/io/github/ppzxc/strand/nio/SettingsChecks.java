@@ -65,6 +65,7 @@ final class SettingsChecks {
         final TlsSizes tlsSizes = tlsSizes(channelSecurity);
         final long outgoing = resourceLimits.perConnection().get(Resource.OUTGOING_REQUESTS);
         final long incoming = resourceLimits.perConnection().get(Resource.INCOMING_REQUESTS);
+        checkIncoming(incoming);
         final ProgressSpace space = ProgressSpace.derive(outgoing, incoming, settings.maxFrameSizeValue, tlsSizes);
         space.require(resourceLimits);
         SerialExecutor.requireNotDirect(appExecutor);
@@ -147,6 +148,13 @@ final class SettingsChecks {
         }
     }
 
+    private static void checkIncoming(final long incoming) {
+        if (!EndpointConfig.isUnsigned32(incoming)) {
+            throw new IllegalArgumentException(
+                    "per-connection INCOMING_REQUESTS는 0 이상 4294967295 이하여야 한다: " + incoming);
+        }
+    }
+
     private static @Nullable TlsSizes tlsSizes(final NioSecurity channelSecurity) {
         TlsSizes tlsSizes = null;
         if (channelSecurity.tlsContext() != null) {
@@ -161,12 +169,17 @@ final class SettingsChecks {
     private static Executor guard(final Executor appExecutor) {
         return task -> {
             final Thread caller = Thread.currentThread();
-            appExecutor.execute(() -> {
-                if (caller.equals(Thread.currentThread())) {
-                    throw new RejectedExecutionException("실행기가 호출 스레드에서 작업을 실행했다");
-                }
-                task.run();
-            });
+            final boolean[] submitting = {true};
+            try {
+                appExecutor.execute(() -> {
+                    if (caller.equals(Thread.currentThread()) && submitting[0]) {
+                        throw new RejectedExecutionException("실행기가 호출 스레드에서 작업을 실행했다");
+                    }
+                    task.run();
+                });
+            } finally {
+                submitting[0] = false;
+            }
         };
     }
 

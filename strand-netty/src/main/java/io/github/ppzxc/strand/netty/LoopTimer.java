@@ -37,10 +37,17 @@ final class LoopTimer {
         this.origin = origin;
     }
 
+    void observeTime() {
+        endpoint.observeTime(elapsedNanos());
+    }
+
     void advanceClock() {
-        final long elapsed = Math.max(lastElapsed, params.nanoTime() - origin);
-        lastElapsed = elapsed;
-        endpoint.advanceTo(elapsed);
+        endpoint.advanceTo(elapsedNanos());
+    }
+
+    private long elapsedNanos() {
+        lastElapsed = Math.max(lastElapsed, params.nanoTime() - origin);
+        return lastElapsed;
     }
 
     private boolean backlogged() {

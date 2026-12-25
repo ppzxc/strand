@@ -148,6 +148,22 @@ class NioStrandBuilderTest extends NioStrandBuilderFixture {
         }
 
         @Test
+        void incomingRequestsBeyondTheProtocolRangeAreRefusedAtBuildTime() {
+            final long most = 0xFFFF_FFFFL;
+            complete().resourceLimits(limitsOf(most)).build();
+
+            assertThatThrownBy(
+                            () -> complete().resourceLimits(limitsOf(most + 1)).build())
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("INCOMING_REQUESTS")
+                    .hasMessageContaining(Long.toString(most + 1));
+        }
+
+        private ResourceLimits limitsOf(final long perConnection) {
+            return AppFixtureFactory.limits(perConnection, perConnection, 1, NioSecurity.externallySecured());
+        }
+
+        @Test
         void tlsRaisesTheMinimumToTheEngineBufferSizesSoPlainLimitsAreRefused()
                 throws IOException, InterruptedException, ExecutionException, TimeoutException {
             assertThatThrownBy(() -> complete()

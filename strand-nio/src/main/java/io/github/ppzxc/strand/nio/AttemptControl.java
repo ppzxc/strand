@@ -57,10 +57,8 @@ final class AttemptControl {
         }
     }
 
-    void confirm() {
-        if (attempt != null) {
-            attempt.confirm();
-        }
+    boolean confirm() {
+        return attempt == null || attempt.confirm();
     }
 
     boolean wasCancelled() {

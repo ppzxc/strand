@@ -34,6 +34,10 @@ final class NettyEngineRigPeer {
         peer.run(endpoint -> endpoint.request(NettyEngineRig.TYPE, body));
     }
 
+    byte[] ping(final byte[] payload) {
+        return peer.runDetached(endpoint -> endpoint.ping(payload));
+    }
+
     void hangsUp() {
         peer.disconnect();
     }

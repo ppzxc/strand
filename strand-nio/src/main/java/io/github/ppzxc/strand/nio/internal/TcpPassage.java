@@ -117,6 +117,8 @@ public final class TcpPassage implements Passage {
                 written = channel.write(ByteBuffer.wrap(bytes, offset, length));
             } catch (ClosedSelectorException | CancelledKeyException e) {
                 throw new IOException("닫힌 통로", e);
+            } catch (IOException e) {
+                throw new OutputFailedException(e);
             }
         }
         return written;

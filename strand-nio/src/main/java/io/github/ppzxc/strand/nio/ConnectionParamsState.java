@@ -42,8 +42,8 @@ class ConnectionParamsState {
         attempts.cancel();
     }
 
-    void confirmAttempt() {
-        attempts.confirm();
+    boolean confirmAttempt() {
+        return attempts.confirm();
     }
 
     void releasePreparationBytes() {

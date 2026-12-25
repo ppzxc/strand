@@ -11,6 +11,8 @@ import io.github.ppzxc.strand.netty.internal.SerialExecutor;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.StrandServerChannel;
 import io.github.ppzxc.strand.netty.internal.WireFactory;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -22,11 +24,14 @@ import io.netty.util.concurrent.Promise;
 import java.net.SocketAddress;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NettyStrandServer {
+    private static final long ACCEPT_PAUSE_MS = 1_000;
+
     private final CommonSettings.Common common;
     private final CredentialVerifier verifier;
     private final @Nullable RequestHandler handler;
@@ -139,7 +144,7 @@ public final class NettyStrandServer {
                 WireFactory.requireCodec();
             }
             final EventLoop loop = common.nextEventLoop();
-            final Promise<Listener> promise = new DefaultPromise<>(loop);
+            final Promise<Listener> promise = new DefaultPromise<>(NettyResults.callbackExecutor(loop));
             final StrandServerChannel server = new StrandServerChannel();
             final Listener listener = new Listener(server, loop);
             final boolean didRegister = lifecycle.register(listener);
@@ -151,28 +156,42 @@ public final class NettyStrandServer {
                 try {
                     server.config().setOption(ChannelOption.SO_REUSEADDR, true);
                     server.pipeline().addLast(new Acceptor(transport));
-                    loop.register(server).addListener((ChannelFutureListener) registered -> {
-                        if (!registered.isSuccess()) {
-                            listener.close();
-                            promise.tryFailure(registered.cause());
-                            return;
-                        }
-                        server.bind(address).addListener((ChannelFutureListener) bound -> {
-                            if (bound.isSuccess()) {
-                                listener.bound();
-                                promise.trySuccess(listener);
-                            } else {
-                                server.close();
-                                promise.tryFailure(bound.cause());
-                            }
-                        });
-                    });
+                    final ChannelFuture registration = loop.register(server);
+                    if (registration.isDone()) {
+                        bind(registration, listener, promise);
+                    } else {
+                        registration.addListener(
+                                (ChannelFutureListener) registered -> bind(registered, listener, promise));
+                    }
                 } catch (RuntimeException e) {
                     listener.close();
                     promise.tryFailure(e);
                 }
             }
             return promise;
+        }
+
+        private void bind(final ChannelFuture registered, final Listener listener, final Promise<Listener> promise) {
+            if (registered.isSuccess()) {
+                registered.channel().bind(address).addListener((ChannelFutureListener)
+                        bound -> completeListen(bound, listener, promise));
+            } else {
+                listener.close();
+                promise.tryFailure(registered.cause());
+            }
+        }
+
+        private void completeListen(
+                final ChannelFuture bound, final Listener listener, final Promise<Listener> promise) {
+            if (bound.isSuccess()) {
+                listener.bound();
+                if (!promise.trySuccess(listener)) {
+                    listener.close();
+                }
+            } else {
+                listener.close();
+                promise.tryFailure(bound.cause());
+            }
         }
 
         final class Acceptor extends ChannelInboundHandlerAdapter {
@@ -203,7 +222,20 @@ public final class NettyStrandServer {
             }
 
             @Override
-            public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {}
+            public void exceptionCaught(final ChannelHandlerContext ctx, final Throwable cause) {
+                final Channel listening = ctx.channel();
+                if (listening.config().isAutoRead()) {
+                    listening.config().setAutoRead(false);
+                    listening
+                            .eventLoop()
+                            .schedule(() -> {}, ACCEPT_PAUSE_MS, TimeUnit.MILLISECONDS)
+                            .addListener(pause -> {
+                                if (pause.isSuccess() && listening.isOpen()) {
+                                    listening.config().setAutoRead(true);
+                                }
+                            });
+                }
+            }
         }
 
         @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})

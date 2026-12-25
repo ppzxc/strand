@@ -29,6 +29,7 @@ class EngineReadPauseFixture {
     static final long PLENTY = 100_000_000;
 
     static final long STALLING_PER_CONN = 8;
+    static final int RIG_STREAMS = 8;
 
     static final long STALL_SETTLE_MS = 200;
     static final long STALL_OBSERVE_MS = 1000;

@@ -8,15 +8,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 
 final class NettyEngineRigLoop {
     private final EventLoop loop;
     private final StubChannel channel;
-    private final AtomicLong clock;
+    private final NettyEngineRigClock clock;
 
-    NettyEngineRigLoop(final EventLoop loop, final StubChannel channel, final AtomicLong clock) {
+    NettyEngineRigLoop(final EventLoop loop, final StubChannel channel, final NettyEngineRigClock clock) {
         this.loop = loop;
         this.channel = channel;
         this.clock = clock;
@@ -57,12 +56,16 @@ final class NettyEngineRigLoop {
     }
 
     void tick(final long milliseconds) throws InterruptedException, ExecutionException, TimeoutException {
-        clock.addAndGet(Duration.ofMillis(milliseconds).toNanos());
+        clock.advance(Duration.ofMillis(milliseconds));
         step();
     }
 
     void advanceClock(final Duration duration) {
-        clock.addAndGet(duration.toNanos());
+        clock.advance(duration);
+    }
+
+    void failClockRead(final int index, final Error failure) {
+        clock.failRead(index, failure);
     }
 
     void fireReadFailure(final IOException failure) throws InterruptedException, ExecutionException, TimeoutException {

@@ -41,7 +41,7 @@ NettyStrandConnection connection =
 
 ## WebSocket 규칙
 
-- **경로**: `Transport.webSocket(path)`의 경로(생략하면 `/`)와 정확히 일치하는 요청만 업그레이드한다. 경로가 다르거나 WebSocket 업그레이드가 아닌 HTTP 요청은 HTTP 404로 거절하고 연결을 닫는다. 질의 문자열은 경로에 들지 않는다.
+- **경로**: `Transport.webSocket(path)`의 경로(생략하면 `/`)와 정확히 일치하는 요청만 업그레이드한다. 경로가 다르거나 WebSocket 업그레이드가 아닌 HTTP 요청은 HTTP 404로 거절하고 연결을 닫는다. `Sec-WebSocket-Key`나 `Sec-WebSocket-Version`이 없는 업그레이드는 HTTP 400으로 거절한다. 질의 문자열은 경로에 들지 않는다.
 - **하위 프로토콜**: `strand`로 고정이며 설정으로 열지 않는다. 클라이언트는 `strand`만 제시한다. 서버는 `strand`가 제시되지 않은 업그레이드를 HTTP 400으로 거절하고, 클라이언트는 서버가 `strand`를 선택하지 않고 응답하면 연결 시도를 실패시킨다.
 - **Host 헤더**: 클라이언트가 연결 주소에서 만든다.
 - **메시지**: 프레임 하나가 바이너리 메시지 하나이고 연결 서문이 첫 메시지다. 받은 텍스트 메시지와 크기가 `4 + length`와 다른 메시지는 연결 오류다. 조각난 메시지는 `max_frame_size`까지 모아 한 메시지로 보며, 한도를 넘는 프레임·누적은 메모리를 쓰기 전에 거절한다.

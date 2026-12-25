@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -199,6 +200,33 @@ class EngineReadPauseTest extends EngineReadPauseFixture {
         waitFor(() -> flood.delivered() > deliveredBefore);
         softly.assertThat(flood.delivered()).isGreaterThan(deliveredBefore);
         softly.assertThat(rig.controls().connectionControl().isClosed()).isFalse();
+        softly.assertAll();
+    }
+
+    @Test
+    void aResponseBehindAPeerRequestInOneChunkIsReadWhileTheWriteIsBlockedAndTheOutgoingLimitIsReached()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        final List<IncomingRequest> received = new CopyOnWriteArrayList<>();
+        rig = EngineRigFactory.server(received::add);
+        final Request request = Request.of(EngineRig.TYPE, new byte[1]);
+        final RequestHandle answered = rig.controls().connectionControl().request(request);
+        rig.controls().driver().settle();
+        final long stream = rig.controls().peerWire().requestStreams().get(0);
+        rig.controls().passageControl().writes().writeCapacity(0);
+        for (int i = 1; i < RIG_STREAMS; i++) {
+            rig.controls().connectionControl().request(request);
+        }
+        rig.controls().driver().settle();
+
+        final ByteArrayOutputStream chunk = new ByteArrayOutputStream();
+        chunk.write(requestToServer(0));
+        chunk.write(frame(EngineRig.TYPE, 0, 0, stream, new byte[] {7}));
+        rig.controls().passageControl().writes().inject(chunk.toByteArray());
+        rig.controls().driver().settle();
+
+        softly.assertThat(answered.result().isDone()).isTrue();
+        waitFor(() -> received.size() == 1);
         softly.assertAll();
     }
 }

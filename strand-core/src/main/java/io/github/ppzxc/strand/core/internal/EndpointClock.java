@@ -4,6 +4,8 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 
 public class EndpointClock extends EndpointPing {
 
+    private long expiredAt;
+
     protected EndpointClock(final boolean server, final EndpointConfig config) {
         super(server, config);
     }
@@ -16,26 +18,22 @@ public class EndpointClock extends EndpointPing {
         close(errorCode, "");
     }
 
-    protected void advanceMillis(final long milliseconds) {
-        if (!phase.isEnded()) {
-            now = Deadlines.plus(now, milliseconds);
-            elapsedNanos = Math.max(elapsedNanos, Deadlines.millisToNanos(now));
-            final LivenessTimers.Expiry expiry = timers.expiry(now);
-            switch (expiry) {
-                case UNAUTHENTICATED:
-                    connectionError(ErrorCode.UNAUTHENTICATED);
-                    break;
-                case UNRESPONSIVE:
-                    connectionError(ErrorCode.UNRESPONSIVE);
-                    break;
-                case NONE:
-                    expireRequests();
-                    final byte[] idlePing = phase.mayIdlePing() ? timers.idlePing(now) : NO_BYTES;
-                    if (idlePing.length > 0) {
-                        timers.idlePingQueued(sendPing(idlePing), now);
-                    }
-                    break;
-            }
+    private void expire() {
+        final LivenessTimers.Expiry expiry = timers.expiry(now);
+        switch (expiry) {
+            case UNAUTHENTICATED:
+                connectionError(ErrorCode.UNAUTHENTICATED);
+                break;
+            case UNRESPONSIVE:
+                connectionError(ErrorCode.UNRESPONSIVE);
+                break;
+            case NONE:
+                expireRequests();
+                final byte[] idlePing = phase.mayIdlePing() ? timers.idlePing(now) : NO_BYTES;
+                if (idlePing.length > 0) {
+                    timers.idlePingQueued(sendPing(idlePing), now);
+                }
+                break;
         }
     }
 
@@ -70,15 +68,19 @@ public class EndpointClock extends EndpointPing {
         close(errorCode);
     }
 
-    public void advanceTo(final long elapsedNanos) {
+    public void observeTime(final long elapsedNanos) {
         if (elapsedNanos < 0 || elapsedNanos < this.elapsedNanos) {
             throw new IllegalArgumentException("경과 나노초는 음수이거나 이전 값보다 작을 수 없다: " + elapsedNanos);
         }
-        final long target = elapsedNanos / Deadlines.NANOS_PER_MILLI;
-        final long delta = target - now;
         this.elapsedNanos = elapsedNanos;
-        if (delta > 0) {
-            advanceMillis(delta);
+        now = elapsedNanos / Deadlines.NANOS_PER_MILLI;
+    }
+
+    public void advanceTo(final long elapsedNanos) {
+        observeTime(elapsedNanos);
+        if (now > expiredAt && !phase.isEnded()) {
+            expiredAt = now;
+            expire();
         }
     }
 

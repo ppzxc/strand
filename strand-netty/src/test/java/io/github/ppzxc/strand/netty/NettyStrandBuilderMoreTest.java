@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.Resource;
+import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.internal.ProgressSpace;
 import io.github.ppzxc.strand.netty.internal.TlsTestSupport;
@@ -149,5 +150,30 @@ class NettyStrandBuilderMoreTest {
                 }
             }
         }
+    }
+
+    @Test
+    void moreIncomingRequestsPerConnectionThanHelloCanAnnounceAreRefusedAtBuildTime() {
+        final SoftAssertions softly = new SoftAssertions();
+        final long largest = 4_294_967_295L;
+        final ResourceLimits announceable =
+                new AppFixture.LimitSpec().perConnection(largest).build(NettySecurity.externallySecured());
+        final ResourceLimits excessive =
+                new AppFixture.LimitSpec().perConnection(largest + 1).build(NettySecurity.externallySecured());
+
+        softly.assertThatThrownBy(
+                        () -> builders.complete().resourceLimits(excessive).build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("INCOMING_REQUESTS");
+        softly.assertThatThrownBy(() -> builders.serverBase()
+                        .handler(r -> {})
+                        .resourceLimits(excessive)
+                        .build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("INCOMING_REQUESTS");
+        softly.assertThatCode(
+                        () -> builders.complete().resourceLimits(announceable).build())
+                .doesNotThrowAnyException();
+        softly.assertAll();
     }
 }

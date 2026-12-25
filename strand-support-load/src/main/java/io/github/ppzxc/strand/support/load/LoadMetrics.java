@@ -66,8 +66,10 @@ final class LoadMetrics {
         outstanding.decrementAndGet();
     }
 
-    void observationFailed() {
-        observerFailures.incrementAndGet();
+    void observationFailed(final boolean measured) {
+        if (measured) {
+            observerFailures.incrementAndGet();
+        }
         outstanding.decrementAndGet();
     }
 

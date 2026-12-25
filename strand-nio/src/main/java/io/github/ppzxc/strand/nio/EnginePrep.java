@@ -23,9 +23,11 @@ abstract class EnginePrep extends EngineState {
     final void failPreparation(final PreparationStage failedStage, final Throwable cause) {
         if (preparation.finish()) {
             dropEarlyRequests(true);
-            params.confirmAttempt();
+            final Throwable reported = params.confirmAttempt() || cause instanceof ConnectionAttemptCancelledException
+                    ? cause
+                    : new ConnectionAttemptCancelledException();
             preparation.releaseSlot(() -> params.budgets().releaseOwner(Resource.PREPARING_CONNECTIONS, 1));
-            notifyFailed(new PreparationFailure(params.peerAddress(), failedStage, cause));
+            notifyFailed(new PreparationFailure(params.peerAddress(), failedStage, reported));
         }
     }
 
@@ -53,7 +55,11 @@ abstract class EnginePrep extends EngineState {
         try {
             params.executeApplication(() -> params.notifyFailed(failure));
         } catch (RuntimeException | Error e) {
-            failure.cause().addSuppressed(e);
+            try {
+                failure.cause().addSuppressed(e);
+            } catch (IllegalArgumentException ignored) {
+                IgnoredFailure.acknowledge();
+            }
             params.notifyRejected(failure);
         }
     }
@@ -141,7 +147,6 @@ abstract class EnginePrep extends EngineState {
     final void publishReady(final LoopEvents loop, final @Nullable RequestHandler handler) {
         activeHandler.set(handler);
         handlerPrepared.set(true);
-        params.confirmAttempt();
         preparation.releaseSlot(() -> params.budgets().releaseOwner(Resource.PREPARING_CONNECTIONS, 1));
         completeReleased();
         notifyReady(loop);
@@ -201,14 +206,15 @@ abstract class EnginePrep extends EngineState {
                 finished = true;
                 return;
             }
-            if (!outputShutdown && writing == null && endpoint().nextOutput() == null && !passage.pendingOutput()) {
-                outputShutdown = true;
+            if (!outputEnded && writing == null && endpoint().nextOutput() == null && !passage.pendingOutput()) {
+                outputEnded = true;
                 passage.shutdownOutput();
             }
         }
 
         final void onResult(final Event event) {
-            final OutgoingEntry entry = pending.remove(event.ticket().getAsLong());
+            final long ticket = event.ticket().getAsLong();
+            final OutgoingEntry entry = pending.get(ticket);
             if (entry != null) {
                 final Certainty certainty;
                 switch (event.certainty().get()) {
@@ -228,6 +234,7 @@ abstract class EnginePrep extends EngineState {
                         && writingOffset > 0
                         && writing.applicationStreamId() == streamId;
                 entry.finish(event.status(), certainty, event.body(), partial ? streamId : OutgoingEntry.NO_STREAM);
+                pending.remove(ticket);
             }
         }
 
@@ -237,8 +244,12 @@ abstract class EnginePrep extends EngineState {
                     ? ((TlsPassage) passage).peerPrincipalOr(params.peerAddress())
                     : params.peerAddress();
             facade.authenticated(new AuthenticatedPeer(principal, params.peerAddress()));
-            if (preparation.finish()) {
-                publishReady(this, params.handler());
+            if (params.confirmAttempt()) {
+                if (preparation.finish()) {
+                    publishReady(this, params.handler());
+                }
+            } else {
+                cancelAttempt();
             }
         }
 
@@ -297,7 +308,7 @@ abstract class EnginePrep extends EngineState {
             finishDeadline = Saturating.add(params.nanoTime(), params.closeFinishNanos());
             closedSeen = true;
             failClosedPreparation(reason, cause, notice);
-            if (transportGone || reason.kind() == CloseReason.Kind.DISCONNECTED) {
+            if (transportGone || outputEnded || reason.kind() == CloseReason.Kind.DISCONNECTED) {
                 finished = true;
             }
         }

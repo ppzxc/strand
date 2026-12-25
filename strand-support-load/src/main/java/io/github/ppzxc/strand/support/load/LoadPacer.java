@@ -197,7 +197,7 @@ final class LoadPacer {
             final long intended,
             final @Nullable RequestResult result) {
         if (result == null) {
-            metrics.observationFailed();
+            metrics.observationFailed(tag == MEASURE);
         } else {
             if (tag == MEASURE) {
                 metrics.measurementResponse(result, body.length, System.nanoTime(), intended);

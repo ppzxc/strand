@@ -10,6 +10,7 @@ import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.Status;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
@@ -19,6 +20,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class EngineBlockedWriteTest extends EngineBlockedWriteFixture {
     @Test
@@ -175,6 +178,7 @@ class EngineBlockedWriteTest extends EngineBlockedWriteFixture {
         rig.controls().passageControl().state().shutdownOutput();
         passage.addWriteCapacity(PLENTY);
         rig.controls().driver().settle();
+        tick(FINISH_MS);
 
         softly.assertThat(result.isDone()).isTrue();
         softly.assertThat(result.resultNow().status()).isEqualTo(Status.UNAVAILABLE);
@@ -182,5 +186,26 @@ class EngineBlockedWriteTest extends EngineBlockedWriteFixture {
         softly.assertThat(result.resultNow().certainty()).isEqualTo(Certainty.NOT_PROCESSED);
         softly.assertThat(peer.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         softly.assertAll();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3})
+    void aChunkStalledByABriefWriteBlockIsFinishedWithoutWaitingForAnotherEvent(final int blockedWrites)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final int pings = 500;
+        final ByteArrayOutputStream chunk = new ByteArrayOutputStream();
+        for (int i = 0; i < pings; i++) {
+            chunk.write(EngineReadPauseFixture.ping(i));
+        }
+        try (EngineConnectionEndFixture.FaultyPassage faulty = new EngineConnectionEndFixture.FaultyPassage()) {
+            useRig(EngineRigFactory.client(tuning().passage(faulty::around)));
+            final int before = passage.writtenByteCount();
+
+            faulty.setBlockedWrites(blockedWrites);
+            passage.inject(chunk.toByteArray());
+            rig.controls().driver().settle();
+
+            assertThat(passage.writtenByteCount() - before).isEqualTo(chunk.size());
+        }
     }
 }

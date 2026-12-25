@@ -3,8 +3,8 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
 import io.github.ppzxc.strand.nio.internal.OwnerBudgets;
+import io.github.ppzxc.strand.nio.internal.Passage;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicLong;
 
 final class EngineRigControls {
     private final EngineRigPassageControl passage;
@@ -23,8 +23,8 @@ final class EngineRigControls {
             final Endpoint peerEndpoint,
             final NioStrandConnection connection,
             final CompletableFuture<NioStrandConnection> ready,
-            final InMemoryPassage peerPassage,
-            final AtomicLong clock) {
+            final Passage peerPassage,
+            final EngineRigClock clock) {
         this.passage = new EngineRigPassageControl(clientPassage);
         this.gate = new EngineRigGateControl(gatedPassage);
         this.peer = new EngineRigPeerControl(fixture, peerEndpoint, connection);

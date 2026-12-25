@@ -171,12 +171,31 @@ final class IncomingRequests {
             handler.handle(request);
         } catch (Throwable t) {
             HandlerFailureLog.diagnoseHandlerFailure(request, t);
-            request.respond(Status.INTERNAL, ConnectionEngine.EMPTY);
+            commands.submit(new HandlerFailureCommand(request.state()));
         } finally {
             request.state().handlerSettled();
             budgets.returnIncomingBytes(request.state());
             params.budgets().release(Resource.HANDLER_TASKS, 1);
         }
+    }
+
+    private final class HandlerFailureCommand implements LoopCommand {
+        private final IncomingState incomingState;
+
+        HandlerFailureCommand(final IncomingState incomingState) {
+            this.incomingState = incomingState;
+        }
+
+        @Override
+        public void execute(final ConnectionLoop loop) {
+            if (loop.endpoint().respond(incomingState.streamId, Status.INTERNAL, ConnectionEngine.EMPTY)) {
+                incomingState.responded = true;
+                finishIncoming(incomingState, RequestEnd.responseAccepted());
+            }
+        }
+
+        @Override
+        public void abandon() {}
     }
 
     private final class RespondCommand implements LoopCommand {
@@ -201,7 +220,7 @@ final class IncomingRequests {
 
         @Override
         public void execute(final ConnectionLoop loop) {
-            ResponseAcceptance acceptance;
+            ResponseAcceptance acceptance = null;
             boolean accepted = false;
             try {
                 if (incomingState.responded) {
@@ -217,6 +236,10 @@ final class IncomingRequests {
             } catch (IllegalArgumentException e) {
                 assert status >= 0 && status <= 16 : "검증을 지난 status여야 한다: " + status;
                 acceptance = ResponseAcceptance.resourceExhausted(Resource.PEER_FRAME_SIZE);
+            } finally {
+                if (acceptance == null) {
+                    abandon();
+                }
             }
             if (accepted) {
                 budgets.holdBytes(incomingState.streamId, Resource.RESPONSE_BYTES, body.length);

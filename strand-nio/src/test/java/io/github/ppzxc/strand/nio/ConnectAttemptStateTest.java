@@ -33,6 +33,8 @@ class ConnectAttemptStateTest {
         softly.assertThat(state.cancel()).isTrue();
         softly.assertThat(state.cancel()).isTrue();
 
+        softly.assertThat(state.confirm()).isFalse();
+        softly.assertThat(state.cancel()).isFalse();
         softly.assertThat(state.cancelRequested()).isTrue();
         softly.assertThat(aborts).hasValue(1);
         softly.assertAll();
@@ -44,9 +46,10 @@ class ConnectAttemptStateTest {
         final ConnectAttemptState state = new ConnectAttemptState();
         final AtomicInteger aborts = new AtomicInteger();
         state.registerAbort(aborts::incrementAndGet);
-        state.confirm();
 
+        softly.assertThat(state.confirm()).isTrue();
         softly.assertThat(state.cancel()).isFalse();
+        softly.assertThat(state.confirm()).isTrue();
 
         softly.assertThat(state.cancelRequested()).isFalse();
         softly.assertThat(aborts).hasValue(0);

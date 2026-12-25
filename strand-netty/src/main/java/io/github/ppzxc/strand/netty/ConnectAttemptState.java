@@ -45,10 +45,11 @@ final class ConnectAttemptState {
         }
     }
 
-    void confirm() {
+    boolean confirm() {
         lock.lock();
         try {
             confirmed = true;
+            return !cancelRequested;
         } finally {
             lock.unlock();
         }
