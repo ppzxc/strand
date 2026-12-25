@@ -80,7 +80,7 @@ final class RealRigClient {
                         64L << 20,
                         System::nanoTime),
                 new PreparationObserver(ready),
-                new ConnectionHandlers(null, null, null));
+                new ConnectionHandlers(null, null, null, null));
         final NioStrandConnection created = new NioStrandConnection(params);
         created.start();
         this.activeConnection = ready.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);

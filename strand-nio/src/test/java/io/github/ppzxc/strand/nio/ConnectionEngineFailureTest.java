@@ -99,7 +99,7 @@ class ConnectionEngineFailureTest {
                         64L << 20,
                         System::nanoTime),
                 observed,
-                new ConnectionHandlers(null, null, null));
+                new ConnectionHandlers(null, null, null, null));
         final NioStrandConnection connection = new NioStrandConnection(params);
         connection.start();
         return connection;

@@ -24,23 +24,17 @@ import org.jspecify.annotations.Nullable;
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NioStrandServer {
     private final CommonSettings.Common common;
-    private final CredentialVerifier verifier;
-    private final @Nullable RequestHandler handlerValue;
-    private final @Nullable ConnectionHandlerFactory factory;
+    private final ConnectionHandlers handlers;
     private final @Nullable Consumer<PreparationFailure> failureListener;
     private final UnreleasedHandlers unreleased = new UnreleasedHandlers();
     private final OwnerShutdown lifecycle;
 
     private NioStrandServer(
             final CommonSettings.Common common,
-            final CredentialVerifier verifier,
-            final @Nullable RequestHandler handlerValue,
-            final @Nullable ConnectionHandlerFactory factory,
+            final ConnectionHandlers handlers,
             final @Nullable Consumer<PreparationFailure> failureListener) {
         this.common = common;
-        this.verifier = verifier;
-        this.handlerValue = handlerValue;
-        this.factory = factory;
+        this.handlers = handlers;
         this.failureListener = failureListener;
         this.lifecycle = common.newOwnerShutdown(unreleased);
     }
@@ -104,7 +98,7 @@ public final class NioStrandServer {
             }
             final Common common = validate();
             return new NioStrandServer(
-                    common, Objects.requireNonNull(verifier), handlerValue, factory, failureListener);
+                    common, new ConnectionHandlers(handlerValue, factory, verifier, handlerFailure), failureListener);
         }
     }
 
@@ -211,7 +205,7 @@ public final class NioStrandServer {
                             common.writeQueueBytes,
                             common.nanoClock),
                     observer(),
-                    new ConnectionHandlers(handlerValue, factory, verifier));
+                    handlers);
             common.configureServer(params, unreleased);
             final NioStrandConnection connection = new NioStrandConnection(params);
             if (lifecycle.register(connection)) {

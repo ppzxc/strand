@@ -69,7 +69,7 @@ class ConnectionEngineAttemptFixture {
                         failure.complete(value);
                     }
                 },
-                new ConnectionHandlers(null, null, credentials -> AuthenticationResult.accepted("peer")));
+                new ConnectionHandlers(null, null, credentials -> AuthenticationResult.accepted("peer"), null));
         params.useAttempt(attempt);
         return new NioStrandConnection(params);
     }

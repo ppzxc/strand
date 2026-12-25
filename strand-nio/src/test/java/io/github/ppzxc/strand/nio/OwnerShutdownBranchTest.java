@@ -101,7 +101,7 @@ class OwnerShutdownBranchTest {
                 new ConnectionTiming(
                         EndpointConfig.DEFAULT_FRAME_SIZE, Long.MAX_VALUE, SECOND, 64L << 20, System::nanoTime),
                 new OwnerShutdownNoopPreparationObserver(),
-                new ConnectionHandlers(null, null, null));
+                new ConnectionHandlers(null, null, null, null));
         return new NioStrandConnection(params);
     }
 
