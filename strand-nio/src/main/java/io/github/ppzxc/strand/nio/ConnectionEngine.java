@@ -222,6 +222,7 @@ final class ConnectionEngine extends EngineSession {
                     inputStalled = !advanced;
                 }
             }
+            facade.measuredPingRoundTrip(endpoint().lastPingRoundTripNanos());
         }
 
         private void collectEvents() {
