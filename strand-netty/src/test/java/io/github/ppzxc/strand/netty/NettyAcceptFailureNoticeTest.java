@@ -8,6 +8,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.io.IOException;
 import java.nio.channels.ClosedChannelException;
+import java.nio.channels.SocketChannel;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
@@ -102,6 +103,21 @@ class NettyAcceptFailureNoticeTest {
         acceptor.exceptionCaught(context, new ClosedChannelException());
         support.runAppTasks();
 
+        softly.assertThat(notified).isEmpty();
+        softly.assertAll();
+    }
+
+    @Test
+    void anAcceptedSocketWithoutAPeerAddressIsClosedWithoutPausingAccepts() throws IOException {
+        final SoftAssertions softly = new SoftAssertions();
+        final EmbeddedChannel listening = support.embeddedListener();
+        final SocketChannel unconnected = closeables.track(SocketChannel.open());
+
+        listening.pipeline().fireChannelRead(unconnected);
+        support.runAppTasks();
+
+        softly.assertThat(unconnected.isOpen()).isFalse();
+        softly.assertThat(listening.config().isAutoRead()).isTrue();
         softly.assertThat(notified).isEmpty();
         softly.assertAll();
     }
