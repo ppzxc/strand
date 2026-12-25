@@ -20,28 +20,42 @@ public final class CloseNotice {
     private final long closeCode;
     private final @Nullable Sender closeSender;
     private final @Nullable Throwable closeCause;
+    private final String reasonText;
 
     private CloseNotice(
-            final Kind kind, final long errorCode, final @Nullable Sender sender, final @Nullable Throwable cause) {
+            final Kind kind,
+            final long errorCode,
+            final @Nullable Sender sender,
+            final @Nullable Throwable cause,
+            final String reason) {
         this.closeKind = kind;
         this.closeCode = errorCode;
         this.closeSender = sender;
         this.closeCause = cause;
+        this.reasonText = reason;
     }
 
     public static CloseNotice close(final Sender sender) {
-        return new CloseNotice(Kind.CLOSE, 0, Objects.requireNonNull(sender), null);
+        return new CloseNotice(Kind.CLOSE, 0, Objects.requireNonNull(sender), null, "");
     }
 
     public static CloseNotice errorClose(final long errorCode, final Sender sender, final @Nullable Throwable cause) {
         if (errorCode <= 0 || errorCode > 0xffffffffL) {
             throw new IllegalArgumentException("invalid error code");
         }
-        return new CloseNotice(Kind.ERROR_CLOSE, errorCode, Objects.requireNonNull(sender), cause);
+        return new CloseNotice(Kind.ERROR_CLOSE, errorCode, Objects.requireNonNull(sender), cause, "");
     }
 
     public static CloseNotice disconnected(final @Nullable Throwable cause) {
-        return new CloseNotice(Kind.DISCONNECTED, 0, null, cause);
+        return new CloseNotice(Kind.DISCONNECTED, 0, null, cause, "");
+    }
+
+    public CloseNotice withReason(final String reason) {
+        Objects.requireNonNull(reason, "reason");
+        if (closeSender != Sender.PEER) {
+            throw new IllegalStateException("only a CLOSE sent by the peer has a reason");
+        }
+        return new CloseNotice(closeKind, closeCode, closeSender, closeCause, reason);
     }
 
     public Kind kind() {
@@ -58,5 +72,9 @@ public final class CloseNotice {
 
     public Optional<Throwable> cause() {
         return Optional.ofNullable(closeCause);
+    }
+
+    public Optional<String> reason() {
+        return reasonText.isEmpty() ? Optional.empty() : Optional.of(reasonText);
     }
 }
