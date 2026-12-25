@@ -20,6 +20,7 @@ import io.github.ppzxc.strand.netty.RequestHandler;
 import io.github.ppzxc.strand.netty.UnreleasedHandler;
 import io.netty.util.concurrent.Future;
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -91,13 +92,13 @@ final class NettyAdapters {
         }
 
         @Override
-        public Object principal() {
-            return connection.authenticatedPeer().principal();
+        public OptionalLong credentialLifetime() {
+            return connection.credentialLifetime();
         }
 
         @Override
-        public OptionalLong credentialLifetime() {
-            return connection.credentialLifetime();
+        public Optional<Duration> lastPingRoundTrip() {
+            return connection.lastPingRoundTrip();
         }
     }
 
@@ -131,6 +132,16 @@ final class NettyAdapters {
         @Override
         public AppTypes.Connection connection() {
             return new ConnectionAdapter(request.connection());
+        }
+
+        @Override
+        public Optional<Duration> remainingTime() {
+            return request.remainingTime();
+        }
+
+        @Override
+        public Object libraryRequest() {
+            return request;
         }
     }
 

@@ -53,15 +53,21 @@ final class NioRig extends AppRig {
                 .shutdownGrace(setup.grace)
                 .shutdownDeadline(setup.deadline)
                 .maxFrameSize(spec.maxFrameSize)
-                .security(serverSecurity)
-                .authenticate(credentials -> {
-                    final Object principal = setup.authCheck.verify(credentials.mechanism());
+                .security(
+                        setup.mutualTlsContext == null ? serverSecurity : NioSecurity.mutualTls(setup.mutualTlsContext))
+                .authenticate(request -> {
+                    final Object principal = setup.authCheck.verify(
+                            new AppTypes.AuthRequest(request.remoteAddress(), request.peerCertificates()));
                     return principal == null
                             ? AuthenticationResult.rejected()
                             : setup.lifetime.isPresent()
                                     ? AuthenticationResult.accepted(principal, setup.lifetime.getAsLong())
                                     : AuthenticationResult.accepted(principal);
                 });
+        if (setup.handlerFailure != null) {
+            builder.onHandlerFailure((request, failure) ->
+                    setup.handlerFailure.accept(new NioAdapters.RequestAdapter(request), failure));
+        }
         if (setup.handlerFactory != null) {
             builder.handlerFactory(connection ->
                     NioAdapters.prepared(setup.handlerFactory.create(new NioAdapters.ConnectionAdapter(connection))));
@@ -112,8 +118,11 @@ final class NioRig extends AppRig {
                 .ackTimeout(
                         setup.ackTimeout == null ? Duration.ofMillis(EndpointConfig.DEFAULT_ACK_MS) : setup.ackTimeout)
                 .maxFrameSize(spec.maxFrameSize)
-                .security(clientSecurity)
+                .security(setup.tlsContext == null ? clientSecurity : NioSecurity.tls(setup.tlsContext))
                 .handler(NioAdapters.handler(setup.requestHandler));
+        if (setup.sourceAddress != null) {
+            clientBuilder.localAddress(setup.sourceAddress);
+        }
         if (setup.queueLimitBytes > 0) {
             clientBuilder.writeQueueBytes(setup.queueLimitBytes);
         }
