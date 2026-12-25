@@ -59,6 +59,10 @@ class NoCodecTest {
             softly.assertThatThrownBy(() -> client.connectAttempt(address, Transport.webSocket("/strand")))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("netty-codec-http");
+            final Transport withHeader = Transport.webSocket().header("X-Api-Key", "k1");
+            softly.assertThatThrownBy(() -> client.connect(address, withHeader))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("netty-codec-http");
             softly.assertAll();
         }
     }
