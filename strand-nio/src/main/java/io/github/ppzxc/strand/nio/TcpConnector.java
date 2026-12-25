@@ -103,7 +103,7 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
                 channel.bind(localAddress);
             }
             channel.socket().connect(target, (int) Math.min(remainingNanos / 1_000_000L + 1, Integer.MAX_VALUE));
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             PassageFactory.closeQuietly(channel);
             throw e;
         } finally {

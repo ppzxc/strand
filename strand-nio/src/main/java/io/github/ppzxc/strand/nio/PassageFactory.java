@@ -40,7 +40,7 @@ final class PassageFactory {
     private static TcpPassage openTcp(final SocketChannel channel) throws IOException {
         try {
             return TcpPassage.of(channel);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             closeQuietly(channel);
             throw e;
         }
@@ -55,7 +55,7 @@ final class PassageFactory {
             final TlsSizes sizes = TlsSizes.of(context);
             tcp = TcpPassage.of(channel, sizes.packetBufferSize());
             return new TlsPassage(tcp, engine.get(), sizes);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             if (tcp != null) {
                 tcp.close();
             } else {

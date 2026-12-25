@@ -155,10 +155,9 @@ public final class NioStrandServer {
         }
 
         private void admit(final SocketChannel channel) {
-            final long now = common.nanoTime();
             final Optional<SocketAddress> remoteValue = remoteOf(channel);
             if (ready && remoteValue.isPresent()) {
-                acceptRemote(channel, remoteValue.get(), now);
+                acceptRemote(channel, remoteValue.get());
             }
         }
 
@@ -174,24 +173,30 @@ public final class NioStrandServer {
             return remoteValue;
         }
 
-        private void acceptRemote(final SocketChannel channel, final SocketAddress remote, final long now) {
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
+        private void acceptRemote(final SocketChannel channel, final SocketAddress remote) {
             final ConnectionBudgets budgets = common.newConnectionBudgets();
             final Resource denied = ConnectionAdmission.admit(budgets, common.space);
             if (denied == null) {
-                startAdmitted(channel, remote, now, budgets);
+                try {
+                    startAdmitted(channel, remote, budgets);
+                } catch (RuntimeException | Error e) {
+                    ConnectionAdmission.cancelAdmission(budgets, common.space);
+                    refuse(channel, remote, e);
+                }
             } else {
-                PassageFactory.closeQuietly(channel);
-                report(new PreparationFailure(
-                        remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied)));
+                refuse(channel, remote, new ResourceExhaustedException(denied));
             }
+        }
+
+        private void refuse(final SocketChannel channel, final SocketAddress remote, final Throwable cause) {
+            PassageFactory.closeQuietly(channel);
+            report(new PreparationFailure(remote, PreparationStage.CONNECTION, cause));
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
         private void startAdmitted(
-                final SocketChannel channel,
-                final SocketAddress remote,
-                final long now,
-                final ConnectionBudgets budgets) {
+                final SocketChannel channel, final SocketAddress remote, final ConnectionBudgets budgets) {
             final ConnectionParams params = new ConnectionParams(
                     ConnectionParams.Role.SERVER,
                     common.endpointConfig(),
@@ -200,7 +205,7 @@ public final class NioStrandServer {
                     new ConnectionRuntime(new SerialExecutor(common.executor), common.executor, budgets, common.space),
                     new ConnectionTiming(
                             common.maxFrameSize,
-                            common.deadlineAt(now),
+                            common.deadlineAt(common.nanoTime()),
                             common.closeFinishNanos,
                             common.writeQueueBytes,
                             common.nanoClock),
@@ -214,7 +219,6 @@ public final class NioStrandServer {
                     connection.start();
                 } catch (RuntimeException | Error e) {
                     lifecycle.unregister(connection);
-                    ConnectionAdmission.cancelAdmission(budgets, common.space);
                     throw e;
                 }
             } else {
