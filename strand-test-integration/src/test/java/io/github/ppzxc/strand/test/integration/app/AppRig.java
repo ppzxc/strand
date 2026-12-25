@@ -28,6 +28,7 @@ abstract class AppRig implements AutoCloseable {
         AppTypes.@Nullable Factory handlerFactory;
 
         AppTypes.Handler requestHandler = request -> {};
+        Runnable failureListener = () -> {};
         Duration grace = Duration.ofSeconds(1);
         Duration deadline = Duration.ofSeconds(5);
 
@@ -40,6 +41,12 @@ abstract class AppRig implements AutoCloseable {
         @CanIgnoreReturnValue
         ServerSetup credentialLifetime(final long seconds) {
             this.lifetime = OptionalLong.of(seconds);
+            return this;
+        }
+
+        @CanIgnoreReturnValue
+        ServerSetup onConnectionFailure(final Runnable value) {
+            this.failureListener = value;
             return this;
         }
 

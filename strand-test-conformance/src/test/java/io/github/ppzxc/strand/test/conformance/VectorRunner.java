@@ -26,9 +26,7 @@ final class VectorRunner {
     private final boolean client;
     private final boolean webSocket;
     private final Transmission transmission;
-    private final Endpoint endpoint;
     private final EndpointDriver driver;
-    private final VirtualCredentialLifetime credentialExpiry;
 
     static final class AuthScenario implements EndpointDriver.Authentication {
         final String mechanism;
@@ -144,29 +142,25 @@ final class VectorRunner {
         }
     }
 
-    VectorRunner(
-            final boolean client, final boolean webSocket, final Endpoint endpoint, final OptionalLong ttlSeconds) {
-        this(client, webSocket, endpoint, ttlSeconds, AuthScenario.anonymous(), new DirectTransmission(webSocket));
+    VectorRunner(final boolean client, final boolean webSocket, final Endpoint endpoint) {
+        this(client, webSocket, endpoint, AuthScenario.anonymous(), new DirectTransmission(webSocket));
     }
 
     private VectorRunner(
             final boolean client,
             final boolean webSocket,
             final Endpoint endpoint,
-            final OptionalLong ttlSeconds,
             final AuthScenario auth,
             final Transmission transmission) {
         this.client = client;
         this.webSocket = webSocket;
         this.transmission = transmission;
-        this.endpoint = endpoint;
         this.driver = EndpointDriver.create(endpoint)
                 .authentication(auth)
                 .space(CollectionSpace.of(64, 1 << 16))
                 .eventBatch(8)
                 .eagerEvents(true)
                 .messageChannel(webSocket);
-        this.credentialExpiry = new VirtualCredentialLifetime(ttlSeconds);
     }
 
     static void run(final ConformanceVector vector) {
@@ -214,16 +208,10 @@ final class VectorRunner {
                         .get("max_frame_size")
                         .intValue());
         final VectorRunner runner = new VectorRunner(
-                client,
-                webSocket,
-                client ? Endpoint.client(config) : Endpoint.server(config),
-                auth.lifetimeSeconds,
-                auth,
-                transmission);
+                client, webSocket, client ? Endpoint.client(config) : Endpoint.server(config), auth, transmission);
         List<OutboundMessage> opening = runner.driver.flush();
         if (setup.get("established").getAsBoolean()) {
             runner.establish(opening, setup.getAsJsonObject("peer_hello"), auth);
-            runner.credentialExpiry.startAtCurrentTime();
             opening = VectorLaunch.emptyMessages();
         }
         int number = 0;
@@ -231,12 +219,10 @@ final class VectorRunner {
         for (final JsonObject step : vector.steps()) {
             number++;
             transmission.apply(runner.driver, step, requestTickets);
-            runner.advanceVirtualCredentialClock(step);
             final List<OutboundMessage> sent = VectorLaunch.copiedMessages(opening);
             if (!Steps.holdsOutput(step)) {
                 sent.addAll(runner.driver.flush(VectorLaunch.writeLimit(step)));
             }
-            runner.credentialExpiry.observeSentMessages(sent);
             final boolean startsWithPreface = !opening.isEmpty();
             opening = VectorLaunch.emptyMessages();
             final List<Event> events = runner.driver.takeEvents();
@@ -298,62 +284,6 @@ final class VectorRunner {
 
     private void deliver(final byte[] bytes) {
         transmission.deliver(driver, bytes);
-    }
-
-    private void advanceVirtualCredentialClock(final JsonObject step) {
-        final StepKind kind = StepKind.of(step);
-        if (kind.advancesTime()
-                && credentialExpiry.advanceTime(Steps.timeAdvanceMilliseconds(step)) == ExpiryTransition.EXPIRED) {
-            endpoint.credentialExpired();
-        }
-    }
-
-    private static final class VirtualCredentialLifetime {
-        private final OptionalLong lifetimeMs;
-        private long nowMs;
-        private long expiresAtMs;
-        private boolean running;
-
-        private VirtualCredentialLifetime(final OptionalLong lifetimeSeconds) {
-            this.lifetimeMs = lifetimeSeconds.isPresent()
-                    ? OptionalLong.of(lifetimeSeconds.getAsLong() * 1000)
-                    : OptionalLong.empty();
-        }
-
-        private ExpiryTransition advanceTime(final long milliseconds) {
-            nowMs += milliseconds;
-            ExpiryTransition transition = ExpiryTransition.NONE;
-            if (running && nowMs > expiresAtMs) {
-                running = false;
-                transition = ExpiryTransition.EXPIRED;
-            }
-            return transition;
-        }
-
-        private void observeSentMessages(final List<OutboundMessage> messages) {
-            if (messages.stream().anyMatch(VirtualCredentialLifetime::isAuthAck)) {
-                startAtCurrentTime();
-            }
-        }
-
-        private void startAtCurrentTime() {
-            if (lifetimeMs.isPresent()) {
-                expiresAtMs = nowMs + lifetimeMs.getAsLong();
-                running = true;
-            }
-        }
-
-        private static boolean isAuthAck(final OutboundMessage message) {
-            final byte[] bytes = message.bytes();
-            return bytes.length >= Protocol.HEADER_SIZE
-                    && Protocol.frameType(bytes) == Protocol.TYPE_AUTH
-                    && (Protocol.frameFlags(bytes) & Protocol.ACK_FLAG) != 0;
-        }
-    }
-
-    private enum ExpiryTransition {
-        NONE,
-        EXPIRED
     }
 
     List<String> describeMessages(final List<OutboundMessage> messages, final boolean startsWithPreface) {

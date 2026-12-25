@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.OptionalLong;
 import org.jspecify.annotations.Nullable;
 
 final class VectorRunnerSamples {
@@ -38,8 +37,7 @@ final class VectorRunnerSamples {
     }
 
     static List<String> sentOnce(final boolean client, final String hex) throws ReflectiveOperationException {
-        final VectorRunner runner =
-                new VectorRunner(client, false, Endpoint.client(EndpointConfig.defaults()), OptionalLong.empty());
+        final VectorRunner runner = new VectorRunner(client, false, Endpoint.client(EndpointConfig.defaults()));
         return runner.describeMessages(Arrays.asList(messageOf(Bytes.fromHex(hex))), false);
     }
 
@@ -57,8 +55,7 @@ final class VectorRunnerSamples {
                 "0000000000000000",
                 "0000",
                 VectorRunnerTest.NO_ERROR_PAYLOAD + reasonHex);
-        final VectorRunner runner =
-                new VectorRunner(true, false, Endpoint.client(EndpointConfig.defaults()), OptionalLong.empty());
+        final VectorRunner runner = new VectorRunner(true, false, Endpoint.client(EndpointConfig.defaults()));
         return FrameDescribe.comparable(
                 runner.describeMessages(Arrays.asList(messageOf(Bytes.fromHex(hex))), false),
                 JsonParser.parseString(expectedSend).getAsJsonArray());

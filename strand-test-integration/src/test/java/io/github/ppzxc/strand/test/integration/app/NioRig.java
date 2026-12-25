@@ -61,7 +61,8 @@ final class NioRig extends AppRig {
                             : setup.lifetime.isPresent()
                                     ? AuthenticationResult.accepted(principal, setup.lifetime.getAsLong())
                                     : AuthenticationResult.accepted(principal);
-                });
+                })
+                .onConnectionFailure(failure -> setup.failureListener.run());
         if (setup.handlerFactory != null) {
             builder.handlerFactory(connection ->
                     NioAdapters.prepared(setup.handlerFactory.create(new NioAdapters.ConnectionAdapter(connection))));

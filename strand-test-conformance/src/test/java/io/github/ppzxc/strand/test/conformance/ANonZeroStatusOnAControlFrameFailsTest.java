@@ -9,7 +9,6 @@ import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.util.Arrays;
 import java.util.List;
-import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 class ANonZeroStatusOnAControlFrameFailsTest {
@@ -104,8 +103,7 @@ class ANonZeroStatusOnAControlFrameFailsTest {
                 VectorRunnerSamples.frameHex("00000018", "0002", "00", "0000000000000000", "0000", "0102030405060708");
         final String close = VectorRunnerSamples.frameHex(
                 "0000001f", "0003", "00", "0000000000000000", "0000", VectorRunnerTest.NO_ERROR_PAYLOAD + "616263");
-        final VectorRunner runner =
-                new VectorRunner(true, true, Endpoint.client(EndpointConfig.defaults()), OptionalLong.empty());
+        final VectorRunner runner = new VectorRunner(true, true, Endpoint.client(EndpointConfig.defaults()));
         final List<OutboundMessage> messages = Arrays.asList(
                 VectorRunnerSamples.messageOf(Bytes.fromHex(ping)),
                 VectorRunnerSamples.messageOf(Bytes.fromHex(close)));

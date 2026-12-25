@@ -10,7 +10,6 @@ import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.util.Arrays;
 import java.util.List;
-import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 class TheNettyRunnerSupportsOnlyWebSocketVectorsTest {
@@ -58,8 +57,7 @@ class TheNettyRunnerSupportsOnlyWebSocketVectorsTest {
 
     @Test
     void aWebSocketMessageCarryingTwoFramesFails() throws ReflectiveOperationException {
-        final VectorRunner runner =
-                new VectorRunner(true, true, Endpoint.client(EndpointConfig.defaults()), OptionalLong.empty());
+        final VectorRunner runner = new VectorRunner(true, true, Endpoint.client(EndpointConfig.defaults()));
         final List<OutboundMessage> messages = Arrays.asList(VectorRunnerSamples.messageOf(
                 Bytes.fromHex(VectorRunnerTest.PING_FRAME + VectorRunnerTest.PING_FRAME)));
 
@@ -68,8 +66,7 @@ class TheNettyRunnerSupportsOnlyWebSocketVectorsTest {
 
     @Test
     void aFrameSplitAcrossTwoWebSocketMessagesFails() throws ReflectiveOperationException {
-        final VectorRunner runner =
-                new VectorRunner(true, true, Endpoint.client(EndpointConfig.defaults()), OptionalLong.empty());
+        final VectorRunner runner = new VectorRunner(true, true, Endpoint.client(EndpointConfig.defaults()));
         final List<OutboundMessage> messages = Arrays.asList(
                 VectorRunnerSamples.messageOf(Bytes.fromHex(VectorRunnerTest.PING_FRAME.substring(0, 20))),
                 VectorRunnerSamples.messageOf(Bytes.fromHex(VectorRunnerTest.PING_FRAME.substring(20))));
@@ -79,8 +76,7 @@ class TheNettyRunnerSupportsOnlyWebSocketVectorsTest {
 
     @Test
     void aByteStreamMayCarryTwoFramesInOneMessageOrSplitAcrossMessages() throws ReflectiveOperationException {
-        final VectorRunner runner =
-                new VectorRunner(true, false, Endpoint.client(EndpointConfig.defaults()), OptionalLong.empty());
+        final VectorRunner runner = new VectorRunner(true, false, Endpoint.client(EndpointConfig.defaults()));
         final List<OutboundMessage> twoInOne = Arrays.asList(VectorRunnerSamples.messageOf(
                 Bytes.fromHex(VectorRunnerTest.PING_FRAME + VectorRunnerTest.PING_FRAME)));
         final List<OutboundMessage> split = Arrays.asList(
