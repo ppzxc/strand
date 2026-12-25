@@ -56,6 +56,7 @@ final class NettyRig extends AppRig {
                 .resourceLimits(limits)
                 .preparationDeadline(Duration.ofSeconds(10))
                 .shutdownGrace(setup.grace)
+                .onConnectionFailure(failure -> setup.failureListener.run())
                 .shutdownDeadline(setup.deadline)
                 .maxFrameSize(spec.maxFrameSize)
                 .security(serverSecurity)
@@ -66,8 +67,7 @@ final class NettyRig extends AppRig {
                             : setup.lifetime.isPresent()
                                     ? AuthenticationResult.accepted(principal, setup.lifetime.getAsLong())
                                     : AuthenticationResult.accepted(principal);
-                })
-                .onConnectionFailure(failure -> setup.failureListener.run());
+                });
         if (setup.handlerFactory != null) {
             builder.handlerFactory(connection -> NettyAdapters.prepared(
                     setup.handlerFactory.create(new NettyAdapters.ConnectionAdapter(connection))));
