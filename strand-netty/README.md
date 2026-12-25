@@ -39,6 +39,12 @@ NettyStrandConnection connection =
 
 `executor`는 인증, 핸들러 팩터리, 핸들러 호출, 알림과 기본 관찰을 실행한다. 이 실행기는 작업을 호출자 스레드에서 바로 실행하면 안 된다. 앱은 연결을 반환하는 작업과 Netty Future 리스너를 짧게 유지하고, 오래 걸리는 업무는 앱 실행기로 넘긴다. `listen`과 `connect`의 Future는 관련 EventLoop에서 완료되며, `NettyResults.toFuture`로 만든 요청 Future와 그 Future에 등록한 리스너도 연결 EventLoop를 따른다. Future 완료는 리스너 실행 성공을 보장하지 않는다.
 
+## 자격 증명 수명
+
+서버가 `AuthenticationResult.accepted(principal, lifetimeSeconds)`로 수명을 주면 라이브러리는 그 값을 클라이언트에 알리고, 수명이 지나면 `CLOSE(NO_ERROR)`를 보낸다(규격 3.3.1절). 수명을 주지 않으면 만료로 닫지 않는다. 수명보다 일찍 만료로 끝내려면 서버 연결의 `expireCredential()`을 호출한다.
+
+만료된 연결은 새 요청을 받지 않고 대기 중인 스트림을 마저 끝낸 뒤 닫힌다. 기다리는 시간에는 제한이 없으므로 응답을 끝내지 않는 핸들러가 있으면 연결이 계속 남는다. 바로 끊어야 하면 `revokeCredential()`이나 `abort()`를 호출한다. 클라이언트는 `credentialLifetime()`으로 받은 수명을 읽어 만료 전에 새 연결로 옮길 수 있다.
+
 ## WebSocket 규칙
 
 - **경로**: `Transport.webSocket(path)`의 경로(생략하면 `/`)와 정확히 일치하는 요청만 업그레이드한다. 경로가 다르거나 WebSocket 업그레이드가 아닌 HTTP 요청은 HTTP 404로 거절하고 연결을 닫는다. `Sec-WebSocket-Key`나 `Sec-WebSocket-Version`이 없는 업그레이드는 HTTP 400으로 거절한다. 질의 문자열은 경로에 들지 않는다.
