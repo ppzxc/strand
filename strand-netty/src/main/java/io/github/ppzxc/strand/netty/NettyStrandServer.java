@@ -234,12 +234,11 @@ public final class NettyStrandServer {
             public void channelRead(final ChannelHandlerContext ctx, final Object message) {
                 failures.accepted();
                 final SocketChannel accepted = (SocketChannel) message;
-                if (!ctx.channel().isOpen()) {
+                final SocketAddress remote = accepted.socket().getRemoteSocketAddress();
+                if (remote == null || !ctx.channel().isOpen()) {
                     closeQuietly(accepted);
                     return;
                 }
-                final SocketAddress remote =
-                        Objects.requireNonNull(accepted.socket().getRemoteSocketAddress());
                 try {
                     admit(new StrandChannel(ctx.channel(), accepted), remote, transport);
                 } catch (RuntimeException | Error e) {
