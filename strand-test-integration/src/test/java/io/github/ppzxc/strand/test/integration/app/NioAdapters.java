@@ -19,6 +19,7 @@ import io.github.ppzxc.strand.nio.PreparedHandler;
 import io.github.ppzxc.strand.nio.RequestHandler;
 import io.github.ppzxc.strand.nio.UnreleasedHandler;
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -83,13 +84,13 @@ final class NioAdapters {
         }
 
         @Override
-        public Object principal() {
-            return connection.authenticatedPeer().principal();
+        public OptionalLong credentialLifetime() {
+            return connection.credentialLifetime();
         }
 
         @Override
-        public OptionalLong credentialLifetime() {
-            return connection.credentialLifetime();
+        public Optional<Duration> lastPingRoundTrip() {
+            return connection.lastPingRoundTrip();
         }
     }
 
@@ -123,6 +124,16 @@ final class NioAdapters {
         @Override
         public AppTypes.Connection connection() {
             return new ConnectionAdapter(request.connection());
+        }
+
+        @Override
+        public Optional<Duration> remainingTime() {
+            return request.remainingTime();
+        }
+
+        @Override
+        public Object libraryRequest() {
+            return request;
         }
     }
 

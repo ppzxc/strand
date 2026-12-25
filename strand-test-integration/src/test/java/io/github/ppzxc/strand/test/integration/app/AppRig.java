@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.test.integration.app;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.github.ppzxc.strand.api.Result;
+import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.OptionalLong;
 import java.util.concurrent.ExecutionException;
@@ -11,6 +12,8 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
+import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.Nullable;
 
 abstract class AppRig implements AutoCloseable {
@@ -22,14 +25,32 @@ abstract class AppRig implements AutoCloseable {
     final ToggleExecutor executor;
 
     static final class ServerSetup {
-        AppTypes.AuthCheck authCheck = mechanism -> "peer";
+        AppTypes.AuthCheck authCheck = request -> "peer";
         OptionalLong lifetime = OptionalLong.empty();
 
         AppTypes.@Nullable Factory handlerFactory;
 
+        @Nullable
+        SSLContext mutualTlsContext;
+
+        @Nullable
+        BiConsumer<AppTypes.Inbound, Throwable> handlerFailure;
+
         AppTypes.Handler requestHandler = request -> {};
         Duration grace = Duration.ofSeconds(1);
         Duration deadline = Duration.ofSeconds(5);
+
+        @CanIgnoreReturnValue
+        ServerSetup mutualTls(final SSLContext value) {
+            this.mutualTlsContext = value;
+            return this;
+        }
+
+        @CanIgnoreReturnValue
+        ServerSetup onHandlerFailure(final BiConsumer<AppTypes.Inbound, Throwable> value) {
+            this.handlerFailure = value;
+            return this;
+        }
 
         @CanIgnoreReturnValue
         ServerSetup auth(final AppTypes.AuthCheck value) {
@@ -75,6 +96,24 @@ abstract class AppRig implements AutoCloseable {
         Duration ackTimeout;
 
         long queueLimitBytes;
+
+        @Nullable
+        SSLContext tlsContext;
+
+        @Nullable
+        InetSocketAddress sourceAddress;
+
+        @CanIgnoreReturnValue
+        ClientSetup tls(final SSLContext value) {
+            this.tlsContext = value;
+            return this;
+        }
+
+        @CanIgnoreReturnValue
+        ClientSetup localAddress(final InetSocketAddress value) {
+            this.sourceAddress = value;
+            return this;
+        }
 
         @CanIgnoreReturnValue
         ClientSetup liveness(final Duration idle, final Duration ack) {
