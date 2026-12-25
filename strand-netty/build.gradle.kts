@@ -10,6 +10,8 @@ description = "strand: strand-core 규격을 Netty 채널 위에서 주고받는
 // 공개 소비자 하한도 root gradle.properties와 같은 수정 릴리스로 유지한다.
 val nettyCompileVersion = providers.gradleProperty("nettyVersion").get()
 val nettyVersion = providers.gradleProperty("nettyVersion")
+// 컴파일은 하한 그대로 두고 테스트 실행의 Netty만 -PtestNettyVersion=<버전>으로 바꾼다.
+val testNettyVersion = providers.gradleProperty("testNettyVersion").orNull
 
 dependencies {
   testCompileOnly(libs.errorprone.annotations)
@@ -25,10 +27,19 @@ dependencies {
   testImplementation(testFixtures(project(":strand-core")))
   testImplementation("io.netty:netty-transport:${nettyVersion.get()}")
   testImplementation("io.netty:netty-codec-http:${nettyVersion.get()}")
+  testNettyVersion?.let { version ->
+    testRuntimeOnly("io.netty:netty-transport:$version")
+    testRuntimeOnly("io.netty:netty-codec-http:$version")
+  }
+}
+
+// 잠금 파일은 하한 버전만 담는다. 버전을 바꿔 실행할 때만 Netty를 잠금에서 뺀다.
+if (testNettyVersion != null) {
+  dependencyLocking { ignoredDependencies.add("io.netty:*") }
 }
 
 tasks.test {
-  systemProperty("strand.nettyVersion", nettyVersion.get())
+  systemProperty("strand.nettyVersion", testNettyVersion ?: nettyVersion.get())
 }
 
 // WebSocket 코덱(netty-codec-http)은 앱이 제공하므로 TCP만 쓰는 사용자의 클래스패스에는 없다. 코덱을 뺀 클래스패스에서 TCP가 그대로 동작하고
@@ -39,8 +50,11 @@ val testWithoutCodec = tasks.register<Test>("testWithoutCodec") {
   testClassesDirs = sourceSets.test.get().output.classesDirs
   classpath = sourceSets.test.get().runtimeClasspath.filter { !it.name.startsWith("netty-codec-http") }
   useJUnitPlatform()
-  filter { includeTestsMatching("*NoCodecTest") }
-  systemProperty("strand.nettyVersion", nettyVersion.get())
+  filter {
+    includeTestsMatching("*NoCodecTest")
+    includeTestsMatching("*NettyRuntimeVersionTest")
+  }
+  systemProperty("strand.nettyVersion", testNettyVersion ?: nettyVersion.get())
   providers.gradleProperty("testJavaVersion").orNull?.let { version ->
     systemProperty("strand.expectedJavaVersion", version)
     testLogging.showStandardStreams = true
