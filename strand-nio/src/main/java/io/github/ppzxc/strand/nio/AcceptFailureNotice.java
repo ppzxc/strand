@@ -1,18 +1,17 @@
 package io.github.ppzxc.strand.nio;
 
-import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import org.jspecify.annotations.Nullable;
+import java.util.function.Predicate;
 
 final class AcceptFailureNotice {
-    private final Executor executor;
-    private final @Nullable Consumer<Throwable> listener;
+    private final Predicate<Runnable> submitter;
+    private final Consumer<Throwable> listener;
     private final AtomicBoolean inFlight = new AtomicBoolean();
     private final AtomicBoolean notified = new AtomicBoolean();
 
-    AcceptFailureNotice(final Executor executor, final @Nullable Consumer<Throwable> listener) {
-        this.executor = executor;
+    AcceptFailureNotice(final Predicate<Runnable> submitter, final Consumer<Throwable> listener) {
+        this.submitter = submitter;
         this.listener = listener;
     }
 
@@ -20,26 +19,19 @@ final class AcceptFailureNotice {
         notified.set(false);
     }
 
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     void failed(final Throwable cause) {
-        final Consumer<Throwable> target = listener;
-        if (target == null || notified.get() || !inFlight.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            executor.execute(() -> deliver(target, cause));
-            notified.set(true);
-        } catch (RuntimeException | Error e) {
-            inFlight.set(false);
+        if (!notified.get() && inFlight.compareAndSet(false, true)) {
+            final boolean submitted = submitter.test(() -> deliver(cause));
+            notified.set(submitted);
+            if (!submitted) {
+                inFlight.set(false);
+            }
         }
     }
 
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    private void deliver(final Consumer<Throwable> target, final Throwable cause) {
+    private void deliver(final Throwable cause) {
         try {
-            target.accept(cause);
-        } catch (RuntimeException ignored) {
-            IgnoredFailure.acknowledge();
+            listener.accept(cause);
         } finally {
             inFlight.set(false);
         }

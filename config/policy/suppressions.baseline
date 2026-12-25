@@ -201,7 +201,7 @@ java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/NioMinimumProgress.java
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/NioMinimumProgress.java|PMD.ShortMethodName|1
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/NioStrandClient.java|PMD.AvoidCatchingGenericException|1
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/NioStrandClient.java|PMD.LoosePackageCoupling|1
-java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/NioStrandServer.java|PMD.AvoidCatchingGenericException|4
+java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/NioStrandServer.java|PMD.AvoidCatchingGenericException|5
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/NioStrandServer.java|PMD.CloseResource|1
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/NioStrandServer.java|PMD.LoosePackageCoupling|1
 java|strand-nio/src/main/java/io/github/ppzxc/strand/nio/NotOpenedPassage.java|PMD.LoosePackageCoupling|1

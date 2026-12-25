@@ -146,7 +146,11 @@ class EngineIngress extends EnginePrep {
         } catch (Throwable t) {
             diagnoseHandlerFailure(request, t);
             submit(new HandlerFailedCommand(request.state()));
-            params.notifyHandlerFailure(request, t);
+            try {
+                params.notifyHandlerFailure(request, t);
+            } catch (Throwable ignored) {
+                IgnoredFailure.acknowledge();
+            }
         } finally {
             request.state().handlerSettled();
             if (request.state().claimBytesReturn()) {

@@ -187,7 +187,7 @@ class NioListenerCloseTest {
                             AppFixtureSupport.recordTimeout(finishAdmit, admitTimedOut, 30);
                             PassageFactory.closeQuietly(accepted);
                         },
-                        new AcceptFailureNotice(fixture.executor, null),
+                        new AcceptFailureNotice(task -> false, cause -> {}),
                         fixture.executor,
                         TimeUnit.SECONDS.toNanos(5));
                 closeables.add(listener::close);

@@ -1,12 +1,12 @@
 package io.github.ppzxc.strand.nio;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
-import java.util.concurrent.RejectedExecutionException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
@@ -21,11 +21,8 @@ class AcceptFailureNoticeTest {
 
     private final AcceptFailureNotice notice = new AcceptFailureNotice(this::submit, this::record);
 
-    private void submit(final Runnable task) {
-        if (rejecting) {
-            throw new RejectedExecutionException("앱 실행기가 거절했다");
-        }
-        tasks.add(task);
+    private boolean submit(final Runnable task) {
+        return !rejecting && tasks.add(task);
     }
 
     private void record(final Throwable cause) {
@@ -35,7 +32,7 @@ class AcceptFailureNoticeTest {
 
     private void runTasks() {
         for (Runnable task = tasks.poll(); task != null; task = tasks.poll()) {
-            task.run();
+            assertThatIllegalStateException().isThrownBy(task::run);
         }
     }
 

@@ -20,14 +20,9 @@ final class ConnectionHandlers {
         this.failureListener = failureListener;
     }
 
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     void failed(final IncomingRequest request, final Throwable failure) {
         if (failureListener != null) {
-            try {
-                failureListener.accept(request, failure);
-            } catch (Throwable ignored) {
-                IgnoredFailure.acknowledge();
-            }
+            failureListener.accept(request, failure);
         }
     }
 }

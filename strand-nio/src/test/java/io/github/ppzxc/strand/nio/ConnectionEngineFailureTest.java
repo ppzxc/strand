@@ -77,12 +77,6 @@ class ConnectionEngineFailureTest {
     }
 
     @SuppressWarnings("PMD.UseVarargs")
-    private NioStrandConnection connectionWith(
-            final ConnectionParams.PassageOpener opener, final Observed observed, final OwnerBudgets[] ownerOut) {
-        return startedConnection(ConnectionParams.Role.CLIENT, opener, observed, ownerOut);
-    }
-
-    @SuppressWarnings("PMD.UseVarargs")
     private NioStrandConnection startedConnection(
             final ConnectionParams.Role role,
             final ConnectionParams.PassageOpener opener,
@@ -121,7 +115,8 @@ class ConnectionEngineFailureTest {
         final Observed observed = new Observed();
         final OwnerBudgets[] owner = new OwnerBudgets[1];
 
-        final NioStrandConnection connection = connectionWith(
+        final NioStrandConnection connection = startedConnection(
+                ConnectionParams.Role.CLIENT,
                 remaining ->
                         new BrokenWritePassage(() -> FailingCallbacks.failWith(new UnsupportedOperationException())),
                 observed,
@@ -146,8 +141,8 @@ class ConnectionEngineFailureTest {
         final OwnerBudgets[] owner = new OwnerBudgets[1];
         final IllegalStateException boom = new IllegalStateException("opener bug");
 
-        final NioStrandConnection connection =
-                connectionWith(remaining -> FailingCallbacks.failWith(boom), observed, owner);
+        final NioStrandConnection connection = startedConnection(
+                ConnectionParams.Role.CLIENT, remaining -> FailingCallbacks.failWith(boom), observed, owner);
 
         final PreparationFailure failure = observed.awaitFailure();
         softly.assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
@@ -163,8 +158,8 @@ class ConnectionEngineFailureTest {
         final OwnerBudgets[] owner = new OwnerBudgets[1];
         final Error exhausted = new OutOfMemoryError("unable to create native thread");
 
-        final NioStrandConnection connection =
-                connectionWith(remaining -> FailingCallbacks.failWith(exhausted), observed, owner);
+        final NioStrandConnection connection = startedConnection(
+                ConnectionParams.Role.CLIENT, remaining -> FailingCallbacks.failWith(exhausted), observed, owner);
 
         final PreparationFailure failure = observed.awaitFailure();
         assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
@@ -180,8 +175,11 @@ class ConnectionEngineFailureTest {
         final OwnerBudgets[] owner = new OwnerBudgets[1];
         final Error exhausted = new OutOfMemoryError("Java heap space");
 
-        final NioStrandConnection connection = connectionWith(
-                remaining -> new BrokenWritePassage(() -> FailingCallbacks.failWith(exhausted)), observed, owner);
+        final NioStrandConnection connection = startedConnection(
+                ConnectionParams.Role.CLIENT,
+                remaining -> new BrokenWritePassage(() -> FailingCallbacks.failWith(exhausted)),
+                observed,
+                owner);
 
         assertThat(observed.awaitFailure().cause()).isSameAs(exhausted);
         assertThat(fixture.result(connection.closed()).cause()).containsSame(exhausted);
@@ -212,8 +210,11 @@ class ConnectionEngineFailureTest {
         final Observed observed = new Observed();
         final OwnerBudgets[] owner = new OwnerBudgets[1];
 
-        final NioStrandConnection connection =
-                connectionWith(remaining -> FailingCallbacks.failWith(new IOException("no route")), observed, owner);
+        final NioStrandConnection connection = startedConnection(
+                ConnectionParams.Role.CLIENT,
+                remaining -> FailingCallbacks.failWith(new IOException("no route")),
+                observed,
+                owner);
 
         final PreparationFailure failure = observed.awaitFailure();
         softly.assertThat(failure.cause()).isInstanceOf(IOException.class);

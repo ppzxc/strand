@@ -16,6 +16,11 @@ class NioAcceptFailureTest extends NioUsageFixture {
     private final List<Throwable> notified = new CopyOnWriteArrayList<>();
     private final List<String> threads = new CopyOnWriteArrayList<>();
 
+    private static boolean runNow(final Runnable task) {
+        task.run();
+        return true;
+    }
+
     private void record(final Throwable cause) {
         threads.add(Thread.currentThread().getName());
         notified.add(cause);
@@ -64,7 +69,7 @@ class NioAcceptFailureTest extends NioUsageFixture {
                     channel,
                     channel.getLocalAddress(),
                     PassageFactory::closeQuietly,
-                    new AcceptFailureNotice(Runnable::run, this::record),
+                    new AcceptFailureNotice(NioAcceptFailureTest::runNow, this::record),
                     Runnable::run,
                     TimeUnit.SECONDS.toNanos(5));
 
