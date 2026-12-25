@@ -3,9 +3,7 @@ package io.github.ppzxc.strand.support.examples;
 import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.ConnectionLimits;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
-import io.github.ppzxc.strand.api.OwnerLimits;
 import io.github.ppzxc.strand.api.RequestResult;
-import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.Status;
 import java.nio.charset.StandardCharsets;
@@ -51,45 +49,16 @@ final class AppExampleSupport {
     private AppExampleSupport() {}
 
     static ResourceLimits limits(final MinimumProgressSpace space) {
-        return limits(
-                space.get(Resource.FRAME_ASSEMBLY_BYTES),
-                space.get(Resource.CONTROL_OUTPUT_BYTES),
-                space.get(Resource.RESULT_EVENT_BYTES),
-                space.get(Resource.TLS_PLAINTEXT_BYTES),
-                space.get(Resource.TLS_CIPHERTEXT_BYTES),
-                space.get(Resource.TLS_CONTROL_BYTES));
-    }
-
-    static ResourceLimits limits(final long... progress) {
-        return ResourceLimits.builder()
-                .perConnection(ConnectionLimits.builder()
-                        .outgoingRequests(MAX_CONN_REQUESTS, BODY_BYTES)
-                        .incomingRequests(MAX_CONN_REQUESTS, BODY_BYTES)
-                        .responseBytes(BODY_BYTES)
-                        .handlerTasks(MAX_CONN_REQUESTS)
-                        .observations(OBSERVATION_LIMIT)
-                        .preparationBytes(PREPARATION_BYTES)
-                        .progressBytes(progress[0], progress[1], progress[2], progress[3], progress[4], progress[5])
-                        .build())
-                .perOwner(OwnerLimits.builder()
-                        .preparingConnections(CONNECTIONS)
-                        .totalConnections(CONNECTIONS)
-                        .preparationTasks(CONNECTIONS, CONNECTIONS, CONNECTIONS)
-                        .outgoingRequests(MAX_CONN_REQUESTS * CONNECTIONS, BODY_BYTES * CONNECTIONS)
-                        .incomingRequests(MAX_CONN_REQUESTS * CONNECTIONS, BODY_BYTES * CONNECTIONS)
-                        .responseBytes(BODY_BYTES * CONNECTIONS)
-                        .handlerTasks(MAX_CONN_REQUESTS * CONNECTIONS)
-                        .observations(OBSERVATION_LIMIT * CONNECTIONS)
-                        .preparationBytes(PREPARATION_BYTES * CONNECTIONS)
-                        .progressBytes(
-                                progress[0] * CONNECTIONS,
-                                progress[1] * CONNECTIONS,
-                                progress[2] * CONNECTIONS,
-                                progress[3] * CONNECTIONS,
-                                progress[4] * CONNECTIONS,
-                                progress[5] * CONNECTIONS)
-                        .build())
+        final ConnectionLimits perConnection = ConnectionLimits.builder()
+                .outgoingRequests(MAX_CONN_REQUESTS, BODY_BYTES)
+                .incomingRequests(MAX_CONN_REQUESTS, BODY_BYTES)
+                .responseBytes(BODY_BYTES)
+                .handlerTasks(MAX_CONN_REQUESTS)
+                .observations(OBSERVATION_LIMIT)
+                .preparationBytes(PREPARATION_BYTES)
+                .progressBytes(space)
                 .build();
+        return ResourceLimits.forConnections(perConnection, CONNECTIONS);
     }
 
     static ExecutorService newAppExecutor(final String name) {
