@@ -76,7 +76,12 @@ final class ChannelSetup {
     ChannelFuture registerChannel(final StrandChannel current) {
         ChannelFuture registration = null;
         try {
-            registration = eventLoop.register(current);
+            final ChannelFuture requested = eventLoop.register(current);
+            if (requested.isDone() && !requested.isSuccess()) {
+                setupFailed(requested.cause());
+            } else {
+                registration = requested;
+            }
         } catch (RuntimeException e) {
             setupFailed(e);
         }

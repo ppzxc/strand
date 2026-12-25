@@ -8,7 +8,9 @@ import io.github.ppzxc.strand.core.internal.OutboundMessage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -123,6 +125,30 @@ public abstract class PassageContract extends PassageContractReads {
             final boolean wakeWasNone = within(waiting).kind() == Inbound.Kind.NONE;
             assertThat(Arrays.asList(wasWaiting, wakeWasNone)).containsExactly(true, true);
 
+            peer().close();
+        }
+    }
+
+    @Test
+    void anAwaitWithoutReadInterestLeavesTheRestOfThePeersWritesAndItsEndForTheNextRead()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        try (Passage passage = create()) {
+            final OutboundMessage message = someMessage();
+            writeFully(peer(), message);
+            writeFully(peer(), message);
+            peer().shutdownOutput();
+            final ByteArrayOutputStream read = new ByteArrayOutputStream();
+            final Set<Inbound.Kind> withoutInterest = EnumSet.noneOf(Inbound.Kind.class);
+
+            Inbound inbound = within(awaitOnAnotherThread(passage, -1));
+            while (inbound.kind() != Inbound.Kind.END) {
+                read.write(inbound.data(), 0, inbound.data().length);
+                withoutInterest.add(passage.await(0, false, false).kind());
+                inbound = within(awaitOnAnotherThread(passage, -1));
+            }
+
+            assertThat(withoutInterest).containsExactly(Inbound.Kind.NONE);
+            assertThat(read.toByteArray()).isEqualTo(InMemoryState.concat(message.bytes(), message.bytes()));
             peer().close();
         }
     }

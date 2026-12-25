@@ -76,13 +76,15 @@ final class OutgoingRequests {
     }
 
     void onResult(final ConnectionLoop loop, final Event event) {
-        final OutgoingEntry entry = pending.remove(event.ticket().getAsLong());
+        final long ticket = event.ticket().getAsLong();
+        final OutgoingEntry entry = pending.get(ticket);
         if (entry != null) {
             entry.finish(
                     event.status(),
                     map(event.certainty().get()),
                     event.body(),
                     loop.isBeingWritten(event.streamId()) ? event.streamId() : OutgoingEntry.NO_STREAM);
+            pending.remove(ticket);
         }
     }
 
@@ -149,6 +151,16 @@ final class OutgoingRequests {
 
         @Override
         public void execute(final ConnectionLoop loop) {
+            try {
+                start(loop);
+            } finally {
+                if (entry.ticket == OutgoingEntry.NO_TICKET) {
+                    abandon();
+                }
+            }
+        }
+
+        private void start(final ConnectionLoop loop) {
             loop.advanceClock();
             long remainingMs = 0;
             if (entry.deadlineAtNanos != NO_DEADLINE) {
@@ -162,8 +174,8 @@ final class OutgoingRequests {
             try {
                 final long ticket = loop.endpoint().request(entry.type, entry.payload, remainingMs, entry.extensions);
                 entry.releaseBody();
-                entry.ticket = ticket;
                 pending.put(ticket, entry);
+                entry.ticket = ticket;
             } catch (IllegalArgumentException e) {
                 entry.finishLocally(0, null, Resource.PEER_FRAME_SIZE);
             }

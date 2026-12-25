@@ -8,6 +8,7 @@ import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.nio.internal.Inbound;
+import io.github.ppzxc.strand.nio.internal.OutputFailedException;
 import io.github.ppzxc.strand.nio.internal.Passage;
 import java.io.IOException;
 import java.time.Duration;
@@ -15,6 +16,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 
 @SuppressWarnings("NullAway.Init")
@@ -33,6 +35,8 @@ class EngineConnectionEndFixture {
         private final AtomicBoolean shutdownDone = new AtomicBoolean();
         final IOException readFailure = new IOException("읽기 실패");
         final AtomicBoolean readsFail = new AtomicBoolean();
+        private final AtomicInteger acceptedWrites = new AtomicInteger(Integer.MAX_VALUE);
+        private final AtomicInteger blockedWrites = new AtomicInteger();
 
         Passage around(final Passage passage) {
             this.inner = passage;
@@ -41,6 +45,14 @@ class EngineConnectionEndFixture {
 
         void failReads() {
             readsFail.set(true);
+        }
+
+        void failWriteAfter(final int writes) {
+            acceptedWrites.set(writes);
+        }
+
+        void setBlockedWrites(final int writes) {
+            blockedWrites.set(writes);
         }
 
         void failAfterClose() {
@@ -58,7 +70,10 @@ class EngineConnectionEndFixture {
 
         @Override
         public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
-            return inner.writeBytes(bytes, offset, length);
+            if (acceptedWrites.getAndDecrement() <= 0) {
+                throw new OutputFailedException(new IOException("쓰기 실패"));
+            }
+            return blockedWrites.getAndDecrement() > 0 ? 0 : inner.writeBytes(bytes, offset, length);
         }
 
         @Override

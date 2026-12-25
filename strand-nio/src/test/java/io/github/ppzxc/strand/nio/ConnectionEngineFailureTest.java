@@ -36,6 +36,12 @@ class ConnectionEngineFailureTest {
     }
 
     private static final class BrokenWritePassage implements Passage {
+        private final Runnable broken;
+
+        BrokenWritePassage(final Runnable broken) {
+            this.broken = broken;
+        }
+
         @Override
         public Inbound await(long timeoutMs, boolean waitForRead, boolean waitForWrite) {
             return Inbound.none();
@@ -43,7 +49,8 @@ class ConnectionEngineFailureTest {
 
         @Override
         public int writeBytes(byte[] bytes, int offset, int length) {
-            throw new UnsupportedOperationException();
+            broken.run();
+            return 0;
         }
 
         @Override
@@ -105,7 +112,11 @@ class ConnectionEngineFailureTest {
         final Observed observed = new Observed();
         final OwnerBudgets[] owner = new OwnerBudgets[1];
 
-        final NioStrandConnection connection = connectionWith(remaining -> new BrokenWritePassage(), observed, owner);
+        final NioStrandConnection connection = connectionWith(
+                remaining ->
+                        new BrokenWritePassage(() -> FailingCallbacks.failWith(new UnsupportedOperationException())),
+                observed,
+                owner);
 
         final PreparationFailure failure = observed.awaitFailure();
         final CloseNotice notice = fixture.result(connection.closed());
@@ -134,6 +145,38 @@ class ConnectionEngineFailureTest {
         softly.assertThat(failure.cause()).isSameAs(boom);
         softly.assertThat(fixture.result(connection.closed()).kind()).isEqualTo(CloseNotice.Kind.DISCONNECTED);
         softly.assertAll();
+    }
+
+    @Test
+    void aJvmErrorWhileOpeningThePassageIsReportedAsTheCause()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Observed observed = new Observed();
+        final OwnerBudgets[] owner = new OwnerBudgets[1];
+        final Error exhausted = new OutOfMemoryError("unable to create native thread");
+
+        final NioStrandConnection connection =
+                connectionWith(remaining -> FailingCallbacks.failWith(exhausted), observed, owner);
+
+        final PreparationFailure failure = observed.awaitFailure();
+        assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
+        assertThat(failure.cause()).isSameAs(exhausted);
+        assertThat(fixture.result(connection.closed()).cause()).containsSame(exhausted);
+        assertThat(owner[0].usage(Resource.TOTAL_CONNECTIONS).current()).isZero();
+    }
+
+    @Test
+    void aJvmErrorFromTheOpenPassageIsReportedAsTheCause()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Observed observed = new Observed();
+        final OwnerBudgets[] owner = new OwnerBudgets[1];
+        final Error exhausted = new OutOfMemoryError("Java heap space");
+
+        final NioStrandConnection connection = connectionWith(
+                remaining -> new BrokenWritePassage(() -> FailingCallbacks.failWith(exhausted)), observed, owner);
+
+        assertThat(observed.awaitFailure().cause()).isSameAs(exhausted);
+        assertThat(fixture.result(connection.closed()).cause()).containsSame(exhausted);
+        assertThat(owner[0].usage(Resource.TOTAL_CONNECTIONS).current()).isZero();
     }
 
     @Test

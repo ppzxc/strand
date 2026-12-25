@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.ProgressSpace;
+import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.TlsSizes;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
@@ -30,6 +31,11 @@ final class ConnectionParams extends ConnectionAttempt {
     enum Role {
         CLIENT,
         SERVER
+    }
+
+    @FunctionalInterface
+    interface ChannelSource {
+        StrandChannel open();
     }
 
     interface PreparationObserver {
@@ -78,6 +84,10 @@ final class ConnectionParams extends ConnectionAttempt {
 
     long nanoTime() {
         return nanoClock.getAsLong();
+    }
+
+    StrandChannel openChannel() {
+        return channels.open();
     }
 
     ByteBuf allocateDirectBuffer(final int capacity) {

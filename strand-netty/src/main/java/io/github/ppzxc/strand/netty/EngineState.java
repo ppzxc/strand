@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class EngineState {
+    static final CollectionSpace UNLIMITED_SPACE = CollectionSpace.of(Integer.MAX_VALUE, Integer.MAX_VALUE);
     static final int MAX_STEP_UNITS = 64;
     static final int READ_CHUNK_BYTES = 16 * 1024;
     static final long WRITE_RETRY_NANOS = 1_000_000L;

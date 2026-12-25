@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.netty.internal.SerialExecutor;
+import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.util.concurrent.Promise;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -45,6 +46,7 @@ class ConnectionSignals {
     Promise<@Nullable Void> released;
 
     HostResolver resolver = HostResolver.SYSTEM;
+    ConnectionParams.ChannelSource channels = StrandChannel::new;
     Transport transport = Transport.tcp();
 
     ConnectionSignals(final Object... supplied) {

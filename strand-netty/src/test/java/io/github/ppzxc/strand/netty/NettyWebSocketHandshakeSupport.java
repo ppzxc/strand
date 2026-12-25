@@ -45,6 +45,13 @@ final class NettyWebSocketHandshakeSupport {
         }
     }
 
+    static String responseHeaders(final int port, final String request) throws IOException {
+        try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+            return readHeaders(socket);
+        }
+    }
+
     static String upgradeRequest(final String path, final @Nullable String subprotocol) {
         return "GET " + path + " HTTP/1.1" + CRLF
                 + "Host: localhost" + CRLF
@@ -91,6 +98,17 @@ final class NettyWebSocketHandshakeSupport {
             socket.getOutputStream().flush();
             socket.getInputStream().read();
         } catch (IOException | GeneralSecurityException failure) {
+            throw new IllegalStateException("could not answer the WebSocket upgrade", failure);
+        }
+    }
+
+    static void answerThenEnd(final ServerSocket fake, final String response) {
+        try (Socket socket = fake.accept()) {
+            readHeaders(socket);
+            socket.getOutputStream().write(response.getBytes(StandardCharsets.US_ASCII));
+            socket.shutdownOutput();
+            socket.getInputStream().read();
+        } catch (IOException failure) {
             throw new IllegalStateException("could not answer the WebSocket upgrade", failure);
         }
     }

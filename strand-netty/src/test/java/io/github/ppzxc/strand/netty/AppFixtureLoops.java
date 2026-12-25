@@ -2,6 +2,9 @@ package io.github.ppzxc.strand.netty;
 
 import io.netty.channel.EventLoop;
 import io.netty.channel.EventLoopGroup;
+import io.netty.util.concurrent.Future;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -23,6 +26,14 @@ final class AppFixtureLoops {
 
     String eventLoopProbe() throws InterruptedException, ExecutionException, TimeoutException {
         return group.next().submit(() -> "alive").get(15, TimeUnit.SECONDS);
+    }
+
+    void settle() throws InterruptedException, ExecutionException, TimeoutException {
+        final List<Future<?>> probes = new ArrayList<>();
+        group.forEach(loop -> probes.add(loop.submit(() -> {})));
+        for (final Future<?> probe : probes) {
+            probe.get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+        }
     }
 
     void blockEventLoops(final CountDownLatch release) {

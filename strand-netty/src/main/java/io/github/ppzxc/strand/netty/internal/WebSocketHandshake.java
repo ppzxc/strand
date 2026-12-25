@@ -5,11 +5,13 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.handler.codec.http.DefaultFullHttpResponse;
+import io.netty.handler.codec.http.DefaultHttpHeaders;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.HttpClientCodec;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaderValues;
+import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -46,14 +48,25 @@ final class WebSocketHandshake {
     static WebSocketWire client(final URI uri, final int maxMessageBytes) {
         final WebSocketWire[] self = new WebSocketWire[1];
         final WebSocketClientHandshaker handshaker = WebSocketClientHandshakerFactory.newHandshaker(
-                uri, WebSocketVersion.V13, WebSocketWire.SUBPROTOCOL, false, null, maxMessageBytes);
+                uri, WebSocketVersion.V13, WebSocketWire.SUBPROTOCOL, false, namedAuthority(uri), maxMessageBytes);
         final EmbeddedChannel channel = new EmbeddedChannel(
                 new HttpClientCodec(),
+                new RejectedUpgrade(() -> self[0]),
                 new HttpObjectAggregator(MAX_HTTP_BYTES),
                 new ClientUpgrade(() -> self[0], handshaker));
         self[0] = new WebSocketWire(true, maxMessageBytes, channel);
         self[0].useClientHandshaker(handshaker);
         return self[0];
+    }
+
+    private static HttpHeaders namedAuthority(final URI uri) {
+        final HttpHeaders headers = new DefaultHttpHeaders();
+        if (uri.getHost() == null) {
+            final String authority = uri.getRawAuthority();
+            headers.set(HttpHeaderNames.HOST, authority);
+            headers.set(HttpHeaderNames.ORIGIN, uri.getScheme().replace("ws", "http") + "://" + authority);
+        }
+        return headers;
     }
 
     private static final class ServerUpgrade extends ChannelInboundHandlerAdapter {
@@ -103,15 +116,30 @@ final class WebSocketHandshake {
         private void handleUpgrade(
                 final ChannelHandlerContext ctx, final WebSocketWire self, final FullHttpRequest request) {
             if (isUpgrade(request)) {
-                chooseProtocol(ctx, self, request);
+                requireKeyAndVersion(ctx, self, request);
             } else {
                 reject(ctx, self, HttpResponseStatus.NOT_FOUND, "WebSocket 업그레이드 요청이 아니다");
+            }
+        }
+
+        private void requireKeyAndVersion(
+                final ChannelHandlerContext ctx, final WebSocketWire self, final FullHttpRequest request) {
+            if (request.headers().contains(HttpHeaderNames.SEC_WEBSOCKET_KEY)
+                    && request.headers().contains(HttpHeaderNames.SEC_WEBSOCKET_VERSION)) {
+                chooseProtocol(ctx, self, request);
+            } else {
+                reject(
+                        ctx,
+                        self,
+                        HttpResponseStatus.BAD_REQUEST,
+                        "Sec-WebSocket-Key나 Sec-WebSocket-Version이 없는 업그레이드 요청");
             }
         }
 
         private void chooseProtocol(
                 final ChannelHandlerContext ctx, final WebSocketWire self, final FullHttpRequest request) {
             if (offersStrand(request)) {
+                request.headers().set(HttpHeaderNames.SEC_WEBSOCKET_PROTOCOL, WebSocketWire.SUBPROTOCOL);
                 upgrade(ctx, self, request);
             } else {
                 reject(

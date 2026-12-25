@@ -5,12 +5,14 @@ import static io.github.ppzxc.strand.nio.AppFixture.TYPE;
 import io.github.ppzxc.strand.api.Observation;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
+import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceExhaustedException;
 import io.github.ppzxc.strand.api.Status;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -118,6 +120,31 @@ class NioStrandObservationTest extends NioTestFixture {
                 awaitTrue(() -> connection.closed().isDone());
                 softly.assertThat(connection.closed().resultNow()).isNotNull();
             }
+        }
+        softly.assertAll();
+    }
+
+    @Test
+    void anObservationRegisteredOnTheOnlyAppThreadRunsThereLaterAndDoesNotStopTheNextOnes()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        try (AppFixture fixture = AppFixtureFactory.plain()) {
+            final Executor app = AppFixtureSupport.singleThread(closeables);
+            final NioStrandServer server = acceptingServer(fixture)
+                    .handler(request -> request.respond(Status.OK, new byte[0]))
+                    .build();
+            final NioStrandConnection connection = AppFixtureSupport.get(
+                    fixture.clientBuilder().executor(app).build().connect(AppFixtureSupport.loopback(listen(server))));
+            final RequestHandle handle = connection.request(Request.of(TYPE, bytes("x")));
+            final AtomicInteger observed = new AtomicInteger();
+            awaitTrue(() -> handle.result().isDone());
+
+            CompletableFuture.runAsync(() -> handle.result().observe(result -> observed.incrementAndGet()), app)
+                    .get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+            handle.result().observe(result -> observed.incrementAndGet());
+
+            awaitTrue(() -> connection.resourceUsage(Resource.OBSERVATIONS).current() == 0);
+            softly.assertThat(observed).hasValue(2);
         }
         softly.assertAll();
     }

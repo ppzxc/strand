@@ -2,19 +2,22 @@ package io.github.ppzxc.strand.nio;
 
 import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicLong;
 
 final class EngineRigClockControl {
-    private final AtomicLong clock;
+    private final EngineRigClock clock;
     private final InMemoryPassage passage;
 
-    EngineRigClockControl(final AtomicLong clock, final InMemoryPassage passage) {
+    EngineRigClockControl(final EngineRigClock clock, final InMemoryPassage passage) {
         this.clock = clock;
         this.passage = passage;
     }
 
     void advance(final Duration duration) {
-        clock.addAndGet(duration.toNanos());
+        clock.advance(duration);
         passage.wakeup();
+    }
+
+    void failRead(final int index, final Error failure) {
+        clock.failRead(index, failure);
     }
 }

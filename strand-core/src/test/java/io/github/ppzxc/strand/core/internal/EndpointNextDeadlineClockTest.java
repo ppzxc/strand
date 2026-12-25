@@ -89,4 +89,54 @@ class EndpointNextDeadlineClockTest {
 
         assertThat(server.nextDeadlineNanos()).isEqualTo(OptionalLong.of(Long.MAX_VALUE));
     }
+
+    @Test
+    void aFrameReceivedAfterTheObservedInstantRestartsTheIdleIntervalFromThatInstant() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = Handshake.establishedWith(
+                EndpointConfig.defaults().ackTimeoutMs(5000).idleIntervalMs(1000));
+
+        server.observeTime(1_500_000_000L);
+        Drive.receive(server, HexFrames.bytes(HexFrames.PING));
+        softly.assertThat(Observed.sent(server)).isEqualTo(HexFrames.PING_ACK);
+        Drive.advance(server, 2499);
+        softly.assertThat(Observed.isOpenAndSilent(server)).isTrue();
+        Drive.advance(server, 1);
+
+        softly.assertThat(Observed.sent(server)).hasSize(40 + 16);
+        softly.assertAll();
+    }
+
+    @Test
+    void theAuthWaitCountsFromTheObservedInstantOfThePeerHello() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server =
+                Handshake.serverAfterPreface(EndpointConfig.defaults().authTimeoutMs(1000));
+
+        server.observeTime(11_000_000_000L);
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO));
+        Drive.receive(server, HexFrames.bytes(HexFrames.HELLO_ACK));
+        Drive.drainMessages(server);
+        Drive.advance(server, 12_000);
+        softly.assertThat(Observed.isOpenAndSilent(server)).isTrue();
+        Drive.advance(server, 1);
+
+        softly.assertThat(Observed.sent(server)).isEqualTo(HexFrames.closeWith(7));
+        softly.assertAll();
+    }
+
+    @Test
+    void observingTheTimeExpiresNothingUntilTheClockAdvancesToTheSameInstant() {
+        final SoftAssertions softly = new SoftAssertions();
+        final Endpoint server = open(quiet());
+        server.request(257, new byte[0], 10);
+
+        server.observeTime(20_000_000L);
+        softly.assertThat(Drive.drainEvents(server)).isEmpty();
+        server.advanceTo(20_000_000L);
+
+        softly.assertThat(Drive.drainEvents(server)).hasSize(1);
+        softly.assertThatIllegalArgumentException().isThrownBy(() -> server.observeTime(19_999_999L));
+        softly.assertAll();
+    }
 }

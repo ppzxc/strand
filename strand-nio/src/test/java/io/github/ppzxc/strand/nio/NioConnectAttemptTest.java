@@ -15,14 +15,17 @@ import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -255,6 +258,27 @@ class NioConnectAttemptTest extends NioConnectAttemptFixture {
                         client.resourceUsage(Resource.RESOLVE_TASKS).current()
                     })
                     .containsExactly(PreparationStage.CONNECTION, RejectedExecutionException.class, 0L);
+            awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
+        }
+
+        @Test
+        void anExecutorThatThrowsOneSharedRejectionStillFailsTheConnection()
+                throws IOException, InterruptedException, ExecutionException, TimeoutException {
+            final AppFixture fixture = closeables.track(AppFixtureFactory.plain());
+            final RejectedExecutionException shared = new RejectedExecutionException("실행기가 멈췄다");
+            final AtomicReference<Executor> active =
+                    new AtomicReference<>(fixture.execution().application());
+            final NioStrandClient client = fixture.clientBuilder()
+                    .executor(task -> Objects.requireNonNull(active.get()).execute(task))
+                    .build();
+            active.set(task -> FailingCallbacks.failWith(shared));
+
+            final PreparationFailure failure =
+                    failureOf(client.connect(InetSocketAddress.createUnresolved("localhost", 9))
+                            .toCompletableFuture());
+
+            assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
+            assertThat(failure.cause()).isSameAs(shared);
             awaitTrue(() -> client.resourceUsage(Resource.TOTAL_CONNECTIONS).current() == 0);
         }
 

@@ -100,6 +100,9 @@ abstract class CommonSettings<B extends CommonSettings<B>> extends DeadlineSetti
         final TlsSizes tlsSizes = tlsSizes(channelSecurity);
         final long outgoing = resourceLimits.perConnection().get(Resource.OUTGOING_REQUESTS);
         final long incoming = resourceLimits.perConnection().get(Resource.INCOMING_REQUESTS);
+        if (!EndpointConfig.isUnsigned32(incoming)) {
+            throw new IllegalArgumentException("연결당 INCOMING_REQUESTS는 4294967295 이하여야 한다: " + incoming);
+        }
         final ProgressSpace space = ProgressSpace.derive(outgoing, incoming, maxFrameSizeValue, tlsSizes);
         space.require(resourceLimits);
         SerialExecutor.requireNotDirect(appExecutor);

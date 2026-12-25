@@ -36,13 +36,8 @@ final class StreamInbound implements Inbound {
     }
 
     @Override
-    public boolean hasBufferedBytes() {
-        return !inputQueue.isEmpty() || inputPos < input.length;
-    }
-
-    @Override
     public boolean hasPendingInput() {
-        return hasBufferedBytes();
+        return !inputQueue.isEmpty() || inputPos < input.length;
     }
 
     @Override
@@ -59,9 +54,10 @@ final class StreamInbound implements Inbound {
     public void release() {}
 
     @Override
-    public void process() throws IOException {
+    public void process(final boolean inputEnded) throws IOException {
+        final CollectionSpace space = inputEnded ? EngineState.UNLIMITED_SPACE : collectionSpace;
         while (!loop.isTransportGone() && !loop.isAbandoned() && fillInput()) {
-            if (!acceptPlain()) {
+            if (!acceptPlain(space)) {
                 break;
             }
         }
@@ -80,9 +76,9 @@ final class StreamInbound implements Inbound {
         return ready;
     }
 
-    private boolean acceptPlain() throws IOException {
-        final ReceiveProgress progress = endpoint.receiveBounded(
-                input, inputPos, input.length - inputPos, EngineState.MAX_STEP_UNITS, collectionSpace);
+    private boolean acceptPlain(final CollectionSpace space) throws IOException {
+        final ReceiveProgress progress =
+                endpoint.receiveBounded(input, inputPos, input.length - inputPos, EngineState.MAX_STEP_UNITS, space);
         loop.collectEvents();
         final boolean keepGoing;
         if (loop.isClosedSeen()) {
