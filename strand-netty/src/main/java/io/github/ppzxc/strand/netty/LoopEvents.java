@@ -28,6 +28,7 @@ final class LoopEvents {
     }
 
     void collect(final ConnectionLoop loop, final LoopClosing closing) {
+        facade.measuredPingRoundTrip(loop.endpoint().lastPingRoundTripNanos());
         for (; ; ) {
             final List<Event> batch = loop.endpoint().drainEvents(1024);
             if (batch.isEmpty()) {
