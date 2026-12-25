@@ -217,7 +217,8 @@ public final class NettyStrandServer {
 
         final class Acceptor extends ChannelInboundHandlerAdapter {
             private final Transport transport;
-            private final AcceptFailureNotice failures = new AcceptFailureNotice(common.executor, acceptFailure);
+            private final AcceptFailureNotice failures =
+                    new AcceptFailureNotice(Admission.this::submit, cause -> deliver(acceptFailure, cause));
 
             Acceptor() {
                 this(Transport.tcp());
@@ -243,7 +244,8 @@ public final class NettyStrandServer {
                     admit(new StrandChannel(ctx.channel(), accepted), remote, transport);
                 } catch (RuntimeException | Error e) {
                     closeQuietly(accepted);
-                    report(new PreparationFailure(remote, PreparationStage.CONNECTION, e));
+                    submit(() ->
+                            deliver(failureListener, new PreparationFailure(remote, PreparationStage.CONNECTION, e)));
                 }
             }
 
@@ -282,8 +284,9 @@ public final class NettyStrandServer {
             final Resource denied = ConnectionAdmission.admit(budgets, common.space);
             if (denied != null) {
                 channel.unsafe().closeForcibly();
-                report(new PreparationFailure(
-                        remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied)));
+                final PreparationFailure failure = new PreparationFailure(
+                        remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied));
+                submit(() -> deliver(failureListener, failure));
             }
             if (denied == null) {
                 final NettyStrandConnection connection;
@@ -329,7 +332,7 @@ public final class NettyStrandServer {
 
                                         @Override
                                         public void failed(final PreparationFailure failure) {
-                                            deliver(failure);
+                                            deliver(failureListener, failure);
                                         }
 
                                         @Override
@@ -351,22 +354,25 @@ public final class NettyStrandServer {
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        private void report(final PreparationFailure failure) {
+        @CanIgnoreReturnValue
+        private boolean submit(final Runnable notice) {
+            boolean submitted;
             try {
-                common.execute(() -> deliver(failure));
-            } catch (RuntimeException | Error ignored) {
-                IgnoredFailure.acknowledge();
+                common.execute(notice);
+                submitted = true;
+            } catch (RuntimeException | Error e) {
+                submitted = false;
             }
+            return submitted;
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        private void deliver(final PreparationFailure failure) {
-            final Consumer<PreparationFailure> listener = failureListener;
+        private <T> void deliver(final @Nullable Consumer<T> listener, final T notice) {
             if (listener == null) {
                 return;
             }
             try {
-                listener.accept(failure);
+                listener.accept(notice);
             } catch (RuntimeException ignored) {
                 IgnoredFailure.acknowledge();
             }

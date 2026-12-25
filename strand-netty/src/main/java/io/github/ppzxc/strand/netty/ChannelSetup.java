@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelException;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
@@ -82,7 +83,7 @@ final class ChannelSetup {
             } else {
                 registration = requested;
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             setupFailed(e);
         }
         return registration;
@@ -111,22 +112,22 @@ final class ChannelSetup {
         connect.startClient(target);
     }
 
-    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     void startServer() {
         final StrandChannel accepted = state.currentChannel();
         try {
             accepted.config().setTcpNoDelay(true);
-            armPreparationTimer();
-            final ChannelFuture registration = registerChannel(accepted);
-            if (registration != null) {
-                registration.addListener((ChannelFutureListener) future -> {
-                    if (!future.isSuccess()) {
-                        setupFailed(future.cause());
-                    }
-                });
-            }
-        } catch (RuntimeException | Error e) {
+        } catch (ChannelException e) {
             setupFailed(e);
+            return;
+        }
+        armPreparationTimer();
+        final ChannelFuture registration = registerChannel(accepted);
+        if (registration != null) {
+            registration.addListener((ChannelFutureListener) future -> {
+                if (!future.isSuccess()) {
+                    setupFailed(future.cause());
+                }
+            });
         }
     }
 
