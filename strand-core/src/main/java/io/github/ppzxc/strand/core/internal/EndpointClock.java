@@ -29,6 +29,9 @@ public class EndpointClock extends EndpointPing {
                 break;
             case NONE:
                 expireRequests();
+                if (credentialExpiry.passed(now)) {
+                    closeForCredentialEnd(ErrorCode.NO_ERROR);
+                }
                 final byte[] idlePing = phase.mayIdlePing() ? timers.idlePing(now) : NO_BYTES;
                 if (idlePing.length > 0) {
                     timers.idlePingQueued(sendPing(idlePing), now);

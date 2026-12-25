@@ -51,12 +51,9 @@ public class EndpointOutbound extends EndpointLocalFailure {
     public OptionalLong nextDeadline() {
         OptionalLong deadline = OptionalLong.empty();
         if (!phase.isEnded()) {
-            final OptionalLong requests = ledger.getNextExpiryAt();
-            final OptionalLong liveness = timers.nextAt(phase.mayIdlePing());
-            if (requests.isPresent()) {
-                deadline = earlierDeadline(requests, liveness);
-            } else {
-                deadline = liveness;
+            deadline = earlierDeadline(ledger.getNextExpiryAt(), timers.nextAt(phase.mayIdlePing()));
+            if (phase.isActive()) {
+                deadline = earlierDeadline(deadline, credentialExpiry.nextAt());
             }
         }
         return deadline;
