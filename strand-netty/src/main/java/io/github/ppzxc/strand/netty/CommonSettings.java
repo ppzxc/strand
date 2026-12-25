@@ -240,7 +240,11 @@ abstract class CommonSettings<B extends CommonSettings<B>> extends DeadlineSetti
             return context == null
                     ? null
                     : new ConnectionParams.TlsSettings(
-                            context, Objects.requireNonNull(tlsSizes), clientHost, clientPort);
+                            context,
+                            Objects.requireNonNull(tlsSizes),
+                            security.requiresClientAuth(),
+                            clientHost,
+                            clientPort);
         }
 
         long deadlineAt(final long now) {
