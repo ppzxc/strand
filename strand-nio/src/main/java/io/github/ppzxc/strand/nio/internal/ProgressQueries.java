@@ -15,7 +15,8 @@ class ProgressQueries {
     }
 
     public static int eventSlots(final long resultEventBytes, final long maxFrameSize) {
-        final long slots = 1 + Math.max(0, resultEventBytes - maxFrameSize) / Endpoint.FRAME_HEADER_SIZE;
+        final long bodies = maxFrameSize + Endpoint.MAX_REASON_BYTES;
+        final long slots = 1 + Math.max(0, resultEventBytes - bodies) / Endpoint.FRAME_HEADER_SIZE;
         return (int) Math.min(Integer.MAX_VALUE, slots);
     }
 

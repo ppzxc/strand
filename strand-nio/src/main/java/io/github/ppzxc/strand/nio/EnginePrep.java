@@ -292,18 +292,19 @@ abstract class EnginePrep extends EngineState {
             final CloseNotice.Sender sender = reason.sender().equals(Optional.of(CloseReason.Sender.PEER))
                     ? CloseNotice.Sender.PEER
                     : CloseNotice.Sender.LOCAL;
-            final CloseNotice notice;
+            final CloseNotice base;
             switch (reason.kind()) {
                 case CLOSE:
-                    notice = CloseNotice.close(sender);
+                    base = CloseNotice.close(sender);
                     break;
                 case ERROR_CLOSE:
-                    notice = CloseNotice.errorClose(reason.errorCode(), sender, cause);
+                    base = CloseNotice.errorClose(reason.errorCode(), sender, cause);
                     break;
                 default:
-                    notice = CloseNotice.disconnected(cause);
+                    base = CloseNotice.disconnected(cause);
                     break;
             }
+            final CloseNotice notice = reason.reason().map(base::withReason).orElse(base);
             finalNotice = notice;
             finishDeadline = Saturating.add(params.nanoTime(), params.closeFinishNanos());
             closedSeen = true;
