@@ -5,6 +5,7 @@ import io.github.ppzxc.strand.core.internal.EndpointConfig;
 import io.github.ppzxc.strand.nio.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
 import io.github.ppzxc.strand.nio.internal.OwnerBudgets;
+import io.github.ppzxc.strand.nio.internal.Passage;
 import io.github.ppzxc.strand.nio.internal.ProgressSpace;
 import io.github.ppzxc.strand.nio.internal.SerialExecutor;
 import java.net.InetAddress;
@@ -33,13 +34,14 @@ final class EngineRig implements AutoCloseable {
     EngineRig(
             final ConnectionParams.Role role,
             final @Nullable RequestHandler handler,
-            final InMemoryPassage.PassagePair pair,
+            final InMemoryPassage enginePassage,
+            final Passage peerPassage,
             final @Nullable Executor appExecutor,
             final EngineRigTuning tuning) {
         this.fixture = new AppFixture.Builder()
                 .connection(settings -> settings.limit(tuning.connLimit))
                 .plain();
-        this.clientPassage = pair.first();
+        this.clientPassage = enginePassage;
         clientPassage.manualTime();
         this.gate = new EngineRigGatedPassage(tuning.wrapPassage(clientPassage));
         final EndpointConfig config = tuning.transformConfig(EndpointConfig.defaults()
@@ -88,8 +90,8 @@ final class EngineRig implements AutoCloseable {
                                 ? credentials -> AuthenticationResult.accepted("peer")
                                 : null));
         this.connection = new NioStrandConnection(params);
-        this.controlAccess = new EngineRigControls(
-                fixture, clientPassage, gate, owner, peer, connection, ready, pair.second(), clock);
+        this.controlAccess =
+                new EngineRigControls(fixture, clientPassage, gate, owner, peer, connection, ready, peerPassage, clock);
     }
 
     EngineRigControls controls() {

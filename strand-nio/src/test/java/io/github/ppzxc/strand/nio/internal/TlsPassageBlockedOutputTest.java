@@ -97,4 +97,15 @@ class TlsPassageBlockedOutputTest {
         assertThat(client.await(0).kind()).isEqualTo(Inbound.Kind.END);
         assertThat(client.pendingOutput()).isFalse();
     }
+
+    @Test
+    void aWriteAfterThePeersCloseNotifyStillReachesAPeerThatClosedOnlyItsOwnOutput() throws IOException {
+        final byte[] late = {1, 2, 3};
+        clientTransport.inject(TlsRecords.closeNotify(serverEngine));
+
+        client.await(0);
+        assertThat(client.await(0).kind()).isEqualTo(Inbound.Kind.END);
+        assertThat(client.writeBytes(late, 0, late.length)).isEqualTo(late.length);
+        assertThat(server.await(0).data()).isEqualTo(late);
+    }
 }

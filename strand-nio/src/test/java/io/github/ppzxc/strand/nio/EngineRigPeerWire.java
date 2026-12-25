@@ -3,20 +3,20 @@ package io.github.ppzxc.strand.nio;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.core.internal.OutboundMessage;
-import io.github.ppzxc.strand.nio.internal.InMemoryPassage;
 import io.github.ppzxc.strand.nio.internal.Inbound;
 import io.github.ppzxc.strand.nio.internal.NioTestMessages;
+import io.github.ppzxc.strand.nio.internal.Passage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 final class EngineRigPeerWire {
-    private final InMemoryPassage passage;
+    private final Passage passage;
     private final Endpoint endpoint;
     private final List<Event> events = new ArrayList<>();
     private boolean hasEnded;
 
-    EngineRigPeerWire(final InMemoryPassage passage, final Endpoint endpoint) {
+    EngineRigPeerWire(final Passage passage, final Endpoint endpoint) {
         this.passage = passage;
         this.endpoint = endpoint;
     }
@@ -31,7 +31,8 @@ final class EngineRigPeerWire {
                     any = true;
                 } else if (inbound.kind() == Inbound.Kind.END) {
                     endedDuringPump = true;
-                    any = true;
+                    any |= !hasEnded;
+                    break;
                 } else {
                     break;
                 }

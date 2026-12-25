@@ -36,6 +36,7 @@ class EngineConnectionEndFixture {
         final IOException readFailure = new IOException("읽기 실패");
         final AtomicBoolean readsFail = new AtomicBoolean();
         private final AtomicInteger acceptedWrites = new AtomicInteger(Integer.MAX_VALUE);
+        private final AtomicInteger blockedWrites = new AtomicInteger();
 
         Passage around(final Passage passage) {
             this.inner = passage;
@@ -48,6 +49,10 @@ class EngineConnectionEndFixture {
 
         void failWriteAfter(final int writes) {
             acceptedWrites.set(writes);
+        }
+
+        void setBlockedWrites(final int writes) {
+            blockedWrites.set(writes);
         }
 
         void failAfterClose() {
@@ -68,7 +73,7 @@ class EngineConnectionEndFixture {
             if (acceptedWrites.getAndDecrement() <= 0) {
                 throw new OutputFailedException(new IOException("쓰기 실패"));
             }
-            return inner.writeBytes(bytes, offset, length);
+            return blockedWrites.getAndDecrement() > 0 ? 0 : inner.writeBytes(bytes, offset, length);
         }
 
         @Override
