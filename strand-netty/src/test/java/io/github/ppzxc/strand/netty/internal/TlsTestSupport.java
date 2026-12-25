@@ -9,6 +9,7 @@ import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
+import javax.net.ServerSocketFactory;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
@@ -20,6 +21,10 @@ public final class TlsTestSupport {
 
     public static SSLContext server() {
         return Holder.CONTEXTS.server;
+    }
+
+    public static ServerSocketFactory serverSocketFactory() {
+        return server().getServerSocketFactory();
     }
 
     public static SSLContext client() {

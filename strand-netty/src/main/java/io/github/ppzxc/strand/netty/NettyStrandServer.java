@@ -161,6 +161,9 @@ public final class NettyStrandServer {
             final Transport transport = this.transport;
             Objects.requireNonNull(address, "address");
             Objects.requireNonNull(transport, "transport");
+            if (!transport.headers().isEmpty()) {
+                throw new IllegalArgumentException("헤더는 클라이언트의 업그레이드 요청에만 쓴다. 리스너의 전송에는 더할 수 없다");
+            }
             if (transport.isWebSocket()) {
                 WireFactory.requireCodec();
             }

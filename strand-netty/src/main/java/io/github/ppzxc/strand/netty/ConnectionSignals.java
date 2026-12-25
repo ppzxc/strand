@@ -113,10 +113,6 @@ class ConnectionSignals {
         return transport.isWebSocket();
     }
 
-    final @Nullable String webSocketPath() {
-        return transport.path();
-    }
-
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     final boolean completeReleased() {
         final Promise<@Nullable Void> completion = released;
