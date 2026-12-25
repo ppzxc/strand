@@ -40,16 +40,21 @@ final class ConnectionPreparation {
     void failPreparation(final PreparationStage failedStage, final Throwable cause) {
         if (preparationState.finish()) {
             early.drop(true);
-            params.confirmAttempt();
+            final Throwable reported = params.confirmAttempt() || cause instanceof ConnectionAttemptCancelledException
+                    ? cause
+                    : new ConnectionAttemptCancelledException();
             releasePreparingSlot();
-            final PreparationFailure failure = new PreparationFailure(params.peerAddress(), failedStage, cause);
-            notifyFailed(failure);
+            notifyFailed(new PreparationFailure(params.peerAddress(), failedStage, reported));
         }
     }
 
     void activate(final ConnectionLoop loop, final @Nullable RequestHandler handler) {
-        if (preparationState.finish()) {
-            publishReady(loop, handler);
+        if (params.confirmAttempt()) {
+            if (preparationState.finish()) {
+                publishReady(loop, handler);
+            }
+        } else {
+            loop.cancelAttempt();
         }
     }
 
@@ -89,7 +94,6 @@ final class ConnectionPreparation {
 
     private void publishReady(final ConnectionLoop loop, final @Nullable RequestHandler handler) {
         incoming.useHandler(handler);
-        params.confirmAttempt();
         releasePreparingSlot();
         completeReleased();
         notifyReady(loop);

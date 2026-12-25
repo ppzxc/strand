@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.ppzxc.strand.core.OwnedResource;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.ClosedChannelException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.SoftAssertions;
@@ -66,6 +67,22 @@ class TcpPassageWriteBytesTest {
                 softly.assertThat(sawPartial).isTrue();
                 softly.assertAll();
             }
+        }
+    }
+
+    @Test
+    void aWriteTheSocketRefusesFailsAsAnOutputFailureAndWhatThePeerSentIsStillRead()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        try (TcpLoopback pair = TcpLoopback.open();
+                TcpPassage passage = TcpPassage.of(pair.client)) {
+            pair.peer().channel().write(ByteBuffer.wrap(new byte[] {7}));
+            passage.shutdownOutput();
+
+            assertThatThrownBy(() -> passage.writeBytes(new byte[1], 0, 1))
+                    .isInstanceOf(OutputFailedException.class)
+                    .hasCauseInstanceOf(ClosedChannelException.class);
+
+            assertThat(passage.await(5_000).data()).containsExactly(7);
         }
     }
 

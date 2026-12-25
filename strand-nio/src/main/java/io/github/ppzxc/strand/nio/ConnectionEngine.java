@@ -4,11 +4,13 @@ import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.RequestEnd;
 import io.github.ppzxc.strand.api.Status;
+import io.github.ppzxc.strand.core.internal.CollectionSpace;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.core.internal.ReceiveProgress;
 import io.github.ppzxc.strand.nio.internal.Inbound;
+import io.github.ppzxc.strand.nio.internal.OutputFailedException;
 import io.github.ppzxc.strand.nio.internal.Passage;
 import io.github.ppzxc.strand.nio.internal.TlsPassage;
 import java.io.EOFException;
@@ -125,7 +127,8 @@ final class ConnectionEngine extends EngineSession {
         }
 
         private void drive() {
-            runCommands();
+            runSubmitted();
+            collectEvents();
             while (!finished) {
                 step();
             }
@@ -136,29 +139,52 @@ final class ConnectionEngine extends EngineSession {
             try {
                 receive();
             } catch (IOException e) {
-                transportFailed(e);
+                ioFailed(e);
             }
             advanceClock();
-            runCommands();
-            if (abortRequested.get()) {
-                endpoint().disconnect();
-                finished = true;
-            }
+            runSubmitted();
             checkPreparation();
+            endExpiredDrain();
             collectEvents();
             try {
                 writeOutputs();
             } catch (IOException e) {
-                transportFailed(e);
+                ioFailed(e);
             }
             collectEvents();
             finishClosing();
         }
 
+        private void ioFailed(final IOException cause) {
+            if (cause instanceof OutputFailedException && !closedSeen) {
+                outputEnded = true;
+                inputStalled = false;
+                ioFailure = cause.getCause();
+                finishDeadline = Saturating.add(params.nanoTime(), params.closeFinishNanos());
+            } else {
+                transportFailed(cause);
+            }
+        }
+
+        private void endExpiredDrain() {
+            if (outputEnded && !closedSeen && params.nanoTime() - finishDeadline >= 0) {
+                endpoint().disconnect();
+            }
+        }
+
+        private void runSubmitted() {
+            runCommands();
+            if (abortRequested.get()) {
+                endpoint().disconnect();
+                finished = true;
+            }
+        }
+
         private void receive() throws IOException {
             final boolean pendingInput = inputPos < input.length;
             final boolean readEnabled = !pendingInput && !backlogged();
-            final boolean wantWrite = writing != null || endpoint().nextOutput() != null || passage.pendingOutput();
+            final boolean wantWrite =
+                    !outputEnded && (writing != null || endpoint().nextOutput() != null || passage.pendingOutput());
             final Inbound inbound =
                     passage.await(pendingInput && !inputStalled ? 0 : waitLimitMs(), readEnabled, wantWrite);
             switch (inbound.kind()) {
@@ -172,29 +198,26 @@ final class ConnectionEngine extends EngineSession {
                 default:
                     break;
             }
+            observeTime();
             processInput();
         }
 
         private void processInput() throws IOException {
             inputStalled = false;
-            boolean stop = false;
-            while (inputPos < input.length && !transportGone && !abandoned && !stop) {
-                final ReceiveProgress progress = endpoint()
-                        .receiveBounded(input, inputPos, input.length - inputPos, MAX_STEP_UNITS, collectionSpace);
+            boolean advanced = true;
+            while (inputPos < input.length && !transportGone && !abandoned && advanced) {
+                final CollectionSpace space = outputEnded ? drainSpace : collectionSpace;
+                final ReceiveProgress progress =
+                        endpoint().receiveBounded(input, inputPos, input.length - inputPos, MAX_STEP_UNITS, space);
+                advanced = progress.consumed() > 0;
                 inputPos += progress.consumed();
                 collectEvents();
                 if (closedSeen) {
                     inputPos = input.length;
-                    stop = true;
                 } else if (progress.collectionRequired()) {
-                    final boolean progressed = writeOutputs();
+                    advanced |= writeOutputs();
                     collectEvents();
-                    if (!progressed) {
-                        inputStalled = true;
-                        stop = true;
-                    }
-                } else if (progress.consumed() == 0) {
-                    stop = true;
+                    inputStalled = !advanced;
                 }
             }
         }

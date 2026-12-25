@@ -26,6 +26,7 @@ final class ConnectionLoop {
     private boolean abandoned;
     private boolean transportGone;
     private boolean blocked;
+    private @Nullable IOException inputEnd;
 
     ConnectionLoop(
             final EngineState state,
@@ -67,12 +68,11 @@ final class ConnectionLoop {
         try {
             if (tls != null) {
                 tls.feed(bytes);
-                inbound.takeDecrypted(tls);
             } else {
                 inbound.offer(bytes);
             }
         } catch (IOException e) {
-            transportFailed(e);
+            inputEnd = e;
         }
         drive();
     }
@@ -101,13 +101,14 @@ final class ConnectionLoop {
 
     private void step() throws IOException {
         if (tls != null) {
-            tls.pump();
-            inbound.takeDecrypted(tls);
-            if (tls.peerEnded() && !inbound.hasBufferedBytes()) {
-                transportFailed(new EOFException("상대가 TLS를 끝냈다"));
-            }
+            inputEnd = inbound.takeDecrypted(tls, inputEnd);
         }
-        inbound.process();
+        timer.observeTime();
+        inbound.process(inputEnd != null);
+        if (tls != null && inputEnd != null) {
+            transportFailed(inputEnd);
+            tls.pump();
+        }
         timer.advanceClock();
         commands.runAll(this);
         if (commands.isAbortRequested()) {
@@ -118,7 +119,8 @@ final class ConnectionLoop {
         collectEvents();
         outbound.write();
         collectEvents();
-        blocked = outbound.pending() || (tls != null && tls.pendingOutput());
+        blocked = outbound.pending()
+                || (tls != null && (tls.pendingOutput() || (inputEnd == null && tls.isInputWaiting())));
         closing.finishClosing();
     }
 

@@ -103,25 +103,44 @@ class TlsPump extends TlsIo {
     }
 
     final void pump() throws IOException {
-        boolean progress;
-        do {
+        try {
+            boolean progress;
+            do {
+                flush();
+                progress = false;
+                switch (engineHandshakeStatus()) {
+                    case NEED_TASK:
+                        runTasks();
+                        progress = true;
+                        break;
+                    case NEED_WRAP:
+                        progress = wrapControl();
+                        break;
+                    default:
+                        break;
+                }
+                progress |= unwrapBuffered();
+                requireNoRenegotiation();
+            } while (progress);
             flush();
-            progress = false;
-            switch (engineHandshakeStatus()) {
-                case NEED_TASK:
-                    runTasks();
-                    progress = true;
-                    break;
-                case NEED_WRAP:
-                    progress = wrapControl();
-                    break;
-                default:
-                    break;
-            }
-            progress |= unwrapBuffered();
-            requireNoRenegotiation();
-        } while (progress);
-        flush();
+        } catch (SSLException e) {
+            offerAlert();
+            throw e;
+        }
+    }
+
+    private void offerAlert() {
+        try {
+            engine.closeOutbound();
+            boolean produced;
+            do {
+                wrapControl();
+                produced = controlOut.hasRemaining();
+                flush();
+            } while (produced && outQueue.isEmpty());
+        } catch (IOException ignored) {
+            IgnoredFailure.acknowledge();
+        }
     }
 
     final @Nullable Inbound nextReady() {
@@ -152,20 +171,18 @@ class TlsPump extends TlsIo {
 
     final Inbound waitInbound(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
             throws IOException {
-        final boolean writeBlocked = hasQueuedOutput() || (waitForWrite && !canWrapData());
+        final boolean queued = !outQueue.isEmpty();
+        final boolean writeBlocked = queued || (waitForWrite && !canWrapData());
         final Inbound inbound;
         if (waitForWrite && !writeBlocked && !waitForRead) {
             inbound = Inbound.none();
         } else if (waitForWrite && !writeBlocked) {
             inbound = accept(transport.await(0, true, false));
         } else {
-            final Inbound received = transport.await(timeoutMs, waitForRead, hasQueuedOutput());
+            final boolean roomForPacket = netIn.remaining() <= netIn.capacity() / 2;
+            final Inbound received = transport.await(timeoutMs, waitForRead && roomForPacket, queued);
             inbound = accept(received);
         }
         return inbound;
-    }
-
-    boolean hasQueuedOutput() {
-        return !outQueue.isEmpty();
     }
 }

@@ -134,11 +134,11 @@ public final class NioStrandServer {
                         listener.close();
                         future.completeExceptionally(new IllegalStateException("전체 종료를 시작해 새 리스닝을 받지 않는다"));
                     }
-                } catch (IOException | RuntimeException e) {
+                } catch (IOException | RuntimeException | Error e) {
                     closeQuietly(server);
                     throw e;
                 }
-            } catch (IOException | RuntimeException e) {
+            } catch (IOException | RuntimeException | Error e) {
                 future.completeExceptionally(e);
             }
         }

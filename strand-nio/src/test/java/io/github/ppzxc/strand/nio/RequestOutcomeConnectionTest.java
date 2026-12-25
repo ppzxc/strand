@@ -45,6 +45,7 @@ class RequestOutcomeConnectionTest extends RequestOutcomeFixture {
         passage.failWrites();
         final RequestHandle next = send();
         rig.controls().driver().settle();
+        endConnectionFromThePeer();
 
         final RequestResult completedRequest = handle.result().resultNow();
         final RequestResult failedRequest = next.result().resultNow();

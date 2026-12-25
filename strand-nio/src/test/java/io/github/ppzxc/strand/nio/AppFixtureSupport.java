@@ -5,9 +5,13 @@ import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.channels.SocketChannel;
+import java.util.List;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -87,5 +91,11 @@ final class AppFixtureSupport {
 
     static <T> T get(final CompletionStage<T> stage) throws InterruptedException, ExecutionException, TimeoutException {
         return stage.toCompletableFuture().get(AppFixture.WAIT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    static Executor singleThread(final List<Runnable> closeables) {
+        final ExecutorService single = Executors.newSingleThreadExecutor();
+        closeables.add(single::shutdownNow);
+        return single;
     }
 }

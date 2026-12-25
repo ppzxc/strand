@@ -258,7 +258,7 @@ public final class InMemoryPassage extends InMemoryControls implements Passage {
                 throw new IOException("닫힌 통로");
             }
             if (failingWrites) {
-                throw new IOException("쓰기 실패");
+                throw new OutputFailedException(new IOException("쓰기 실패"));
             }
         }
 

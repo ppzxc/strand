@@ -95,6 +95,14 @@ final class EngineRigPeerWire {
         return kinds;
     }
 
+    List<Integer> resultStatuses() {
+        final List<Integer> statuses = new ArrayList<>();
+        events.stream()
+                .filter(event -> event.kind() == Event.Kind.RESULT)
+                .forEach(event -> statuses.add(event.status()));
+        return statuses;
+    }
+
     boolean sawEnd() {
         return hasEnded;
     }

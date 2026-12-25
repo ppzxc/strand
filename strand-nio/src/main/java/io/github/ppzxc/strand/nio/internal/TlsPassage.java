@@ -21,8 +21,8 @@ public final class TlsPassage extends TlsPump implements Passage {
     public Inbound await(final long timeoutMs, final boolean waitForRead, final boolean waitForWrite)
             throws IOException {
         pump();
-        Inbound inbound = nextReady();
-        if (inbound == null && (peerEnded || transportEnded)) {
+        Inbound inbound = waitForRead ? nextReady() : null;
+        if (inbound == null && waitForRead && (peerEnded || transportEnded)) {
             inbound = Inbound.end();
         }
         if (inbound == null) {
@@ -63,7 +63,7 @@ public final class TlsPassage extends TlsPump implements Passage {
 
     @Override
     public boolean pendingOutput() {
-        return hasQueuedOutput();
+        return !outQueue.isEmpty();
     }
 
     @Override

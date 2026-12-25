@@ -11,8 +11,10 @@ import io.github.ppzxc.strand.netty.internal.ConnectionBudgets;
 import io.github.ppzxc.strand.netty.internal.SerialExecutor;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.WireFactory;
+import io.netty.channel.ChannelException;
 import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.DefaultPromise;
+import io.netty.util.concurrent.EventExecutor;
 import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
 import java.net.InetSocketAddress;
@@ -28,6 +30,7 @@ public final class NettyStrandClient {
     private final EndpointConfigSource configSource;
     private final @Nullable RequestHandler handler;
     private final HostResolver resolver;
+    private final ConnectionParams.ChannelSource channels;
     private final long credentialBytes;
     private final OwnerShutdown lifecycle;
 
@@ -36,12 +39,14 @@ public final class NettyStrandClient {
             final EndpointConfigSource configSource,
             final @Nullable RequestHandler handler,
             final HostResolver resolver,
+            final ConnectionParams.ChannelSource channels,
             final long credentialBytes) {
         this.credentialBytes = credentialBytes;
         this.common = common;
         this.configSource = configSource;
         this.handler = handler;
         this.resolver = resolver;
+        this.channels = channels;
         this.lifecycle = common.newOwnerShutdown(null);
     }
 
@@ -58,6 +63,7 @@ public final class NettyStrandClient {
         private @Nullable Credentials credentialsValue;
         private @Nullable RequestHandler requestHandler;
         private HostResolver hostResolver = HostResolver.SYSTEM;
+        private ConnectionParams.ChannelSource channelSource = StrandChannel::new;
 
         private Builder() {
             super();
@@ -66,6 +72,12 @@ public final class NettyStrandClient {
         @CanIgnoreReturnValue
         Builder resolver(final HostResolver value) {
             this.hostResolver = Objects.requireNonNull(value, "resolver");
+            return this;
+        }
+
+        @CanIgnoreReturnValue
+        Builder channels(final ConnectionParams.ChannelSource value) {
+            this.channelSource = Objects.requireNonNull(value, "channels");
             return this;
         }
 
@@ -100,6 +112,7 @@ public final class NettyStrandClient {
                     },
                     requestHandler,
                     hostResolver,
+                    channelSource,
                     auth == null ? 0 : auth.mechanism().length() + auth.secret().length);
         }
     }
@@ -143,9 +156,10 @@ public final class NettyStrandClient {
             }
             final InetSocketAddress target = (InetSocketAddress) address;
             final EventLoop loop = common.nextEventLoop();
-            final Promise<NettyStrandConnection> promise = new DefaultPromise<>(loop);
+            final EventExecutor callbacks = NettyResults.callbackExecutor(loop);
+            final Promise<NettyStrandConnection> promise = new DefaultPromise<>(callbacks);
             promise.setUncancellable();
-            final Promise<@Nullable Void> released = new DefaultPromise<>(loop);
+            final Promise<@Nullable Void> released = new DefaultPromise<>(callbacks);
             released.setUncancellable();
             final ConnectAttemptState state = new ConnectAttemptState();
             final NettyConnectAttempt attempt = new NettyConnectAttempt(promise, released, state);
@@ -189,13 +203,20 @@ public final class NettyStrandClient {
             if (preparationBytes.tryReserve(retainedInputBytes(target))) {
                 startRegistered(target, transport, loop, promise, released, state, now, budgets, preparationBytes);
             } else {
-                ConnectionAdmission.cancelAdmission(budgets, common.space);
-                promise.tryFailure(new PreparationFailedException(new PreparationFailure(
-                        target,
-                        PreparationStage.CONNECTION,
-                        new ResourceExhaustedException(Resource.PREPARATION_BYTES))));
-                released.trySuccess(null);
+                refuse(target, promise, released, budgets, new ResourceExhaustedException(Resource.PREPARATION_BYTES));
             }
+        }
+
+        private void refuse(
+                final InetSocketAddress target,
+                final Promise<NettyStrandConnection> promise,
+                final Promise<@Nullable Void> released,
+                final ConnectionBudgets budgets,
+                final Throwable cause) {
+            ConnectionAdmission.cancelAdmission(budgets, common.space);
+            promise.tryFailure(
+                    new PreparationFailedException(new PreparationFailure(target, PreparationStage.CONNECTION, cause)));
+            released.trySuccess(null);
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
@@ -232,8 +253,15 @@ public final class NettyStrandClient {
                     common.deadlineAt(now),
                     common.closeFinishNanos,
                     common.writeQueueBytes);
-            params.configureClientAttempt(state, released, preparationBytes, resolver, transport);
-            final StrandChannel channel = new StrandChannel();
+            params.configureClientAttempt(state, released, preparationBytes, resolver, channels, transport);
+            final StrandChannel channel;
+            try {
+                channel = params.openChannel();
+            } catch (ChannelException e) {
+                preparationBytes.releaseAll();
+                refuse(target, promise, released, budgets, e);
+                return;
+            }
             final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
             params.onTerminated(() -> lifecycle.unregister(connection));
             if (lifecycle.register(connection)) {
@@ -248,6 +276,7 @@ public final class NettyStrandClient {
                     released.trySuccess(null);
                 }
             } else {
+                channel.unsafe().closeForcibly();
                 preparationBytes.releaseAll();
                 ConnectionAdmission.cancelAdmission(budgets, common.space);
                 failShutdown(promise, released, target);

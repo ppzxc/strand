@@ -16,6 +16,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class IncomingRequestEndTest extends IncomingRequestEndFixture {
     @Test
@@ -161,5 +163,35 @@ class IncomingRequestEndTest extends IncomingRequestEndFixture {
         softly.assertThat(rig.controls().connectionControl().used(Resource.INCOMING_REQUESTS))
                 .isEqualTo(1);
         softly.assertAll();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"20000, 13", "2, 0"})
+    void aHandlerThatThrowsWhileItsResponseIsStillQueuedAnswersInternalOnlyIfThatResponseIsNotAccepted(
+            final int responseBytes, final int expectedStatus)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final CountDownLatch engineHeld = new CountDownLatch(1);
+        rig = EngineRigFactory.server(
+                request -> {
+                    received.add(request);
+                    AppFixtureSupport.awaitRelease(engineHeld);
+                    request.respond(Status.OK, new byte[responseBytes]);
+                    FailingCallbacks.failWith(new IllegalStateException("handler failure"));
+                },
+                new EngineRigTuning().peerConfig(config -> config.maxFrameSize(EngineReadPauseFixture.MAX_FRAME_SIZE)));
+        rig.controls().peerControl().request(EngineRig.TYPE, new byte[] {1});
+        rig.controls().driver().settle();
+        final IncomingRequest request = takeReceived();
+        rig.controls().gateControl().close();
+        engineHeld.countDown();
+        awaitUsedZero(Resource.HANDLER_TASKS);
+
+        rig.controls().gateControl().open();
+        rig.controls().driver().settle();
+
+        assertThat(rig.controls().peerWire().resultStatuses()).containsExactly(expectedStatus);
+        assertThat(request.ended().isDone()).isTrue();
+        awaitUsedZero(Resource.INCOMING_REQUESTS);
+        awaitUsedZero(Resource.INCOMING_BYTES);
     }
 }

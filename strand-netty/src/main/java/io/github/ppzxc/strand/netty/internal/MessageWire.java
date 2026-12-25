@@ -13,6 +13,8 @@ public interface MessageWire extends WireSession {
     @Nullable
     WireMessage pollMessage();
 
+    boolean isInputEnded();
+
     byte[] pollWire();
 
     boolean wirePending();

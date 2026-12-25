@@ -131,7 +131,9 @@ class NettyEngineClockTest {
         softly.assertThat(acknowledgement).isNotEmpty();
 
         rig.loop().inSameStep(() -> rig.loop().advanceClock(Duration.ofSeconds(5)), acknowledgement);
-        rig.loop().tick(200);
+        rig.loop().tick(IDLE_INTERVAL_MS - 1);
+        softly.assertThat(rig.testChannel().swallowedBytes()).isEmpty();
+        rig.loop().tick(1);
 
         final byte[] after = rig.testChannel().swallowedBytes();
         softly.assertThat(after).hasSize(PING_FRAME);

@@ -139,7 +139,7 @@ class EngineIngress extends EnginePrep {
             handler.handle(request);
         } catch (Throwable t) {
             diagnoseHandlerFailure(request, t);
-            request.respond(Status.INTERNAL, EMPTY);
+            submit(new HandlerFailedCommand(request.state()));
         } finally {
             request.state().handlerSettled();
             if (request.state().claimBytesReturn()) {
@@ -175,5 +175,24 @@ class EngineIngress extends EnginePrep {
             tail = causeCopy;
         }
         return copy;
+    }
+
+    private final class HandlerFailedCommand implements EngineCommand {
+        private final IncomingState state;
+
+        HandlerFailedCommand(final IncomingState state) {
+            this.state = state;
+        }
+
+        @Override
+        public void execute(final LoopEvents loop) {
+            if (!state.responded && loop.endpoint().respond(state.streamId, Status.INTERNAL, EMPTY)) {
+                state.responded = true;
+                finishIncoming(state, RequestEnd.responseAccepted());
+            }
+        }
+
+        @Override
+        public void abandon() {}
     }
 }

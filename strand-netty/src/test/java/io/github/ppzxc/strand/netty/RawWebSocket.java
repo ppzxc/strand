@@ -134,6 +134,10 @@ final class RawWebSocket {
             this.payload = payload;
         }
 
+        byte[] binaryPayload() {
+            return opcode == BINARY ? payload.clone() : new byte[0];
+        }
+
         int closeStatus() {
             return payload.length >= 2 ? ((payload[0] & 0xff) << 8) | (payload[1] & 0xff) : -1;
         }

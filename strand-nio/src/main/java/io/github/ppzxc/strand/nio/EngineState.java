@@ -37,6 +37,7 @@ class EngineState {
     final NioStrandConnection facade;
     final ConnectionParams params;
     final CollectionSpace collectionSpace;
+    final CollectionSpace drainSpace;
     final Queue<EngineCommand> commands = new ConcurrentLinkedQueue<>();
     final ResultCompletion<CloseNotice> closedResult;
     final AtomicBoolean closeSubmitted = new AtomicBoolean();
@@ -69,9 +70,11 @@ class EngineState {
         this.params = params;
         this.stage =
                 params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
+        final int eventSlots = ProgressSpace.eventSlots(
+                params.budgets().usage(Resource.RESULT_EVENT_BYTES).limit(), params.maxFrameSize());
+        this.drainSpace = CollectionSpace.of(eventSlots, Integer.MAX_VALUE);
         this.collectionSpace = CollectionSpace.of(
-                ProgressSpace.eventSlots(
-                        params.budgets().usage(Resource.RESULT_EVENT_BYTES).limit(), params.maxFrameSize()),
+                eventSlots,
                 ProgressSpace.outputSlots(
                         params.budgets().usage(Resource.CONTROL_OUTPUT_BYTES).limit()));
         this.closedResult = new ResultCompletion<>(
@@ -166,12 +169,12 @@ class EngineState {
 
         boolean transportGone;
 
-        boolean outputShutdown;
+        boolean outputEnded;
 
         long finishDeadline;
 
         @Nullable
-        IOException ioFailure;
+        Throwable ioFailure;
 
         @Nullable
         Throwable endCause;
@@ -202,10 +205,17 @@ class EngineState {
             return coreEndpoint;
         }
 
+        final void observeTime() {
+            coreEndpoint.observeTime(elapsedNanos());
+        }
+
         final void advanceClock() {
-            final long elapsed = Math.max(lastElapsed, params.nanoTime() - origin);
-            lastElapsed = elapsed;
-            coreEndpoint.advanceTo(elapsed);
+            coreEndpoint.advanceTo(elapsedNanos());
+        }
+
+        private long elapsedNanos() {
+            lastElapsed = Math.max(lastElapsed, params.nanoTime() - origin);
+            return lastElapsed;
         }
 
         final void abandon() {
@@ -227,12 +237,13 @@ class EngineState {
         }
 
         final boolean backlogged() {
-            return coreEndpoint.pendingOutputBytes()
-                    > WriteQueueLimit.of(
-                            coreEndpoint.peerMaxFrameSize(),
-                            coreEndpoint.peerMaxConcurrentStreams(),
-                            coreEndpoint.ownMaxConcurrentStreams(),
-                            params.writeQueueBytes());
+            return !outputEnded
+                    && coreEndpoint.pendingOutputBytes()
+                            > WriteQueueLimit.of(
+                                    coreEndpoint.peerMaxFrameSize(),
+                                    coreEndpoint.peerMaxConcurrentStreams(),
+                                    coreEndpoint.ownMaxConcurrentStreams(),
+                                    params.writeQueueBytes());
         }
 
         final long waitLimitMs() {
@@ -244,7 +255,7 @@ class EngineState {
             if (preparation.isPreparing()) {
                 limitNanos = Math.min(limitNanos, params.prepDeadlineAt() - params.nanoTime());
             }
-            if (closedSeen) {
+            if (closedSeen || outputEnded) {
                 limitNanos = Math.min(limitNanos, finishDeadline - params.nanoTime());
             }
             final long limitMs;
@@ -260,7 +271,7 @@ class EngineState {
         final boolean writeOutputs() throws IOException {
             boolean progressed = false;
             boolean result = false;
-            for (; ; ) {
+            while (!outputEnded) {
                 final EndpointOutput output = coreEndpoint.nextOutput();
                 if (output == null) {
                     writing = null;
