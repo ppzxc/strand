@@ -32,6 +32,7 @@ public final class NettyStrandClient {
     private final @Nullable InetSocketAddress localAddress;
     private final HostResolver resolver;
     private final ConnectionParams.ChannelSource channels;
+    private final HandlerFailureNotice handlerFailure;
     private final long credentialBytes;
     private final OwnerShutdown lifecycle;
 
@@ -42,6 +43,7 @@ public final class NettyStrandClient {
             final @Nullable InetSocketAddress localAddress,
             final HostResolver resolver,
             final ConnectionParams.ChannelSource channels,
+            final HandlerFailureNotice handlerFailure,
             final long credentialBytes) {
         this.credentialBytes = credentialBytes;
         this.common = common;
@@ -50,6 +52,7 @@ public final class NettyStrandClient {
         this.localAddress = localAddress;
         this.resolver = resolver;
         this.channels = channels;
+        this.handlerFailure = handlerFailure;
         this.lifecycle = common.newOwnerShutdown(null);
     }
 
@@ -127,6 +130,7 @@ public final class NettyStrandClient {
                     localValue,
                     hostResolver,
                     channelSource,
+                    new HandlerFailureNotice(handlerFailure),
                     auth == null ? 0 : auth.mechanism().length() + auth.secret().length);
         }
     }
@@ -268,7 +272,7 @@ public final class NettyStrandClient {
                     common.closeFinishNanos,
                     common.writeQueueBytes);
             params.configureClientAttempt(
-                    state, released, preparationBytes, localAddress, resolver, channels, transport);
+                    state, released, preparationBytes, localAddress, resolver, channels, transport, handlerFailure);
             final StrandChannel channel;
             try {
                 channel = params.openChannel();

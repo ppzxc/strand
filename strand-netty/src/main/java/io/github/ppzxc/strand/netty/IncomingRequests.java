@@ -181,6 +181,11 @@ final class IncomingRequests {
         } catch (Throwable t) {
             HandlerFailureLog.diagnoseHandlerFailure(request, t);
             commands.submit(new HandlerFailureCommand(request.state()));
+            try {
+                params.handlerFailed(request, t);
+            } catch (Throwable ignored) {
+                IgnoredFailure.acknowledge();
+            }
         } finally {
             request.state().handlerSettled();
             budgets.returnIncomingBytes(request.state());

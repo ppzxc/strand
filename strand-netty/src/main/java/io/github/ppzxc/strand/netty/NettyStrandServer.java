@@ -40,6 +40,7 @@ public final class NettyStrandServer {
     private final @Nullable ConnectionHandlerFactory factory;
     private final @Nullable Consumer<PreparationFailure> failureListener;
     private final @Nullable Consumer<Throwable> acceptFailure;
+    private final HandlerFailureNotice handlerFailure;
     private final UnreleasedHandlers unreleased = new UnreleasedHandlers();
     private final OwnerShutdown lifecycle;
 
@@ -49,13 +50,15 @@ public final class NettyStrandServer {
             final @Nullable RequestHandler handler,
             final @Nullable ConnectionHandlerFactory factory,
             final @Nullable Consumer<PreparationFailure> failureListener,
-            final @Nullable Consumer<Throwable> acceptFailure) {
+            final @Nullable Consumer<Throwable> acceptFailure,
+            final HandlerFailureNotice handlerFailure) {
         this.common = common;
         this.verifier = verifier;
         this.handler = handler;
         this.factory = factory;
         this.failureListener = failureListener;
         this.acceptFailure = acceptFailure;
+        this.handlerFailure = handlerFailure;
         this.lifecycle = common.newOwnerShutdown(unreleased);
     }
 
@@ -125,7 +128,13 @@ public final class NettyStrandServer {
             }
             final Common common = validate();
             return new NettyStrandServer(
-                    common, Objects.requireNonNull(verifier), requestHandler, factory, failureListener, acceptFailure);
+                    common,
+                    Objects.requireNonNull(verifier),
+                    requestHandler,
+                    factory,
+                    failureListener,
+                    acceptFailure,
+                    new HandlerFailureNotice(handlerFailure));
         }
     }
 
@@ -335,7 +344,7 @@ public final class NettyStrandServer {
                     common.deadlineAt(now),
                     common.closeFinishNanos,
                     common.writeQueueBytes);
-            params.configureServer(unreleased, transport);
+            params.configureServer(unreleased, transport, handlerFailure);
             final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
             params.onTerminated(() -> lifecycle.unregister(connection));
             return connection;

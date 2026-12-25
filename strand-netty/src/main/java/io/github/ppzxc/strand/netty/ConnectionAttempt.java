@@ -17,11 +17,13 @@ class ConnectionAttempt extends ConnectionSignals {
     @Nullable
     UnreleasedHandlers unreleased;
 
+    private HandlerFailureNotice handlerFailure = new HandlerFailureNotice(null);
+
     ConnectionAttempt(final Object... supplied) {
         super(supplied);
     }
 
-    final void bindAttemptState(final ConnectAttemptState state) {
+    final void setAttempt(final ConnectAttemptState state) {
         attempt = state;
     }
 
@@ -32,19 +34,29 @@ class ConnectionAttempt extends ConnectionSignals {
             final @Nullable InetSocketAddress bindAddress,
             final HostResolver hostResolver,
             final ConnectionParams.ChannelSource channelSource,
-            final Transport selectedTransport) {
-        bindAttemptState(state);
+            final Transport selectedTransport,
+            final HandlerFailureNotice failures) {
+        setAttempt(state);
         this.released = completion;
         this.preparationBytes = bytes;
         this.localAddress = bindAddress;
         this.resolver = hostResolver;
         this.channels = channelSource;
         this.transport = selectedTransport;
+        this.handlerFailure = failures;
     }
 
-    final void configureServer(final @Nullable UnreleasedHandlers handlers, final Transport selectedTransport) {
+    final void configureServer(
+            final @Nullable UnreleasedHandlers handlers,
+            final Transport selectedTransport,
+            final HandlerFailureNotice failures) {
         this.unreleased = handlers;
         this.transport = selectedTransport;
+        this.handlerFailure = failures;
+    }
+
+    final void handlerFailed(final IncomingRequest request, final Throwable failure) {
+        handlerFailure.deliver(request, failure);
     }
 
     final void bindAttempt(final ConnectionEngine engine) {
