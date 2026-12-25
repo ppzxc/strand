@@ -172,10 +172,16 @@ public final class NioStrandServer {
             ready = true;
         }
 
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
         private void admit(final SocketChannel channel) {
             final Optional<SocketAddress> remoteValue = remoteOf(channel);
             if (ready && remoteValue.isPresent()) {
-                acceptRemote(channel, remoteValue.get());
+                final SocketAddress remote = remoteValue.get();
+                try {
+                    acceptRemote(channel, remote);
+                } catch (RuntimeException | Error e) {
+                    refuse(channel, remote, e);
+                }
             }
         }
 
@@ -200,7 +206,7 @@ public final class NioStrandServer {
                     startAdmitted(channel, remote, budgets);
                 } catch (RuntimeException | Error e) {
                     ConnectionAdmission.cancelAdmission(budgets, common.space);
-                    refuse(channel, remote, e);
+                    throw e;
                 }
             } else {
                 refuse(channel, remote, new ResourceExhaustedException(denied));
@@ -264,7 +270,7 @@ public final class NioStrandServer {
         private void report(final PreparationFailure failure) {
             try {
                 common.execute(() -> deliver(failure));
-            } catch (RuntimeException ignored) {
+            } catch (RuntimeException | Error ignored) {
                 IgnoredFailure.acknowledge();
             }
         }
