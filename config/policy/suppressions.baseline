@@ -62,6 +62,7 @@ java|strand-core/src/test/java/io/github/ppzxc/strand/core/internal/OwnRequestLe
 java|strand-core/src/testFixtures/java/io/github/ppzxc/strand/core/TrackedResources.java|PMD.AvoidCatchingGenericException|1
 java|strand-core/src/testFixtures/java/io/github/ppzxc/strand/core/TrackedResources.java|THROWS_METHOD_THROWS_RUNTIMEEXCEPTION|1
 java|strand-core/src/testFixtures/java/io/github/ppzxc/strand/core/internal/DriverSession.java|PMD.AvoidCatchingGenericException|1
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/AcceptFailureNotice.java|PMD.AvoidCatchingGenericException|2
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ChannelSetup.java|FutureReturnValueIgnored|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ChannelSetup.java|PMD.AvoidCatchingGenericException|4
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ChannelSetup.java|PMD.LoosePackageCoupling|1

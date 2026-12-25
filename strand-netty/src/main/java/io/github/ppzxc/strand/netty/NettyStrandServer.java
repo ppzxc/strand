@@ -39,6 +39,7 @@ public final class NettyStrandServer {
     private final @Nullable RequestHandler handler;
     private final @Nullable ConnectionHandlerFactory factory;
     private final @Nullable Consumer<PreparationFailure> failureListener;
+    private final @Nullable Consumer<Throwable> acceptFailure;
     private final UnreleasedHandlers unreleased = new UnreleasedHandlers();
     private final OwnerShutdown lifecycle;
 
@@ -47,12 +48,14 @@ public final class NettyStrandServer {
             final CredentialVerifier verifier,
             final @Nullable RequestHandler handler,
             final @Nullable ConnectionHandlerFactory factory,
-            final @Nullable Consumer<PreparationFailure> failureListener) {
+            final @Nullable Consumer<PreparationFailure> failureListener,
+            final @Nullable Consumer<Throwable> acceptFailure) {
         this.common = common;
         this.verifier = verifier;
         this.handler = handler;
         this.factory = factory;
         this.failureListener = failureListener;
+        this.acceptFailure = acceptFailure;
         this.lifecycle = common.newOwnerShutdown(unreleased);
     }
 
@@ -65,6 +68,7 @@ public final class NettyStrandServer {
         private @Nullable RequestHandler requestHandler;
         private @Nullable ConnectionHandlerFactory factory;
         private @Nullable Consumer<PreparationFailure> failureListener;
+        private @Nullable Consumer<Throwable> acceptFailure;
 
         private Builder() {
             super();
@@ -109,13 +113,19 @@ public final class NettyStrandServer {
             return this;
         }
 
+        @CanIgnoreReturnValue
+        public Builder onAcceptFailure(final Consumer<Throwable> value) {
+            this.acceptFailure = Objects.requireNonNull(value, "onAcceptFailure");
+            return this;
+        }
+
         public NettyStrandServer build() {
             if (requestHandler != null && factory != null) {
                 throw new IllegalArgumentException("handler와 handlerFactory는 함께 쓸 수 없다");
             }
             final Common common = validate();
             return new NettyStrandServer(
-                    common, Objects.requireNonNull(verifier), requestHandler, factory, failureListener);
+                    common, Objects.requireNonNull(verifier), requestHandler, factory, failureListener, acceptFailure);
         }
     }
 
@@ -198,6 +208,7 @@ public final class NettyStrandServer {
 
         final class Acceptor extends ChannelInboundHandlerAdapter {
             private final Transport transport;
+            private final AcceptFailureNotice failures = new AcceptFailureNotice(common.executor, acceptFailure);
 
             Acceptor() {
                 this(Transport.tcp());
@@ -211,6 +222,7 @@ public final class NettyStrandServer {
             @SuppressWarnings("PMD.AvoidCatchingGenericException")
             @Override
             public void channelRead(final ChannelHandlerContext ctx, final Object message) {
+                failures.accepted();
                 final SocketChannel accepted = (SocketChannel) message;
                 if (!ctx.channel().isOpen()) {
                     closeQuietly(accepted);
@@ -229,6 +241,9 @@ public final class NettyStrandServer {
             @Override
             public void exceptionCaught(final ChannelHandlerContext ctx, final Throwable cause) {
                 final Channel listening = ctx.channel();
+                if (cause instanceof IOException && listening.isOpen()) {
+                    failures.failed(cause);
+                }
                 if (listening.config().isAutoRead()) {
                     listening.config().setAutoRead(false);
                     listening
