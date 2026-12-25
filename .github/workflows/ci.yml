@@ -109,10 +109,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  netty:
+    name: netty (${{ matrix.netty }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        netty: [4.1.142.Final, 4.2.22.Final]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      # 컴파일은 gradle.properties의 하한 버전. 테스트 실행의 Netty만 -PtestNettyVersion으로 바뀐다.
+      # 버전을 바꾸면 gradle/verification-metadata.xml의 체크섬과 strand-netty/README.md도 함께 바꾼다.
+      - run: ./gradlew :strand-netty:test :strand-netty:testWithoutCodec -PtestNettyVersion=${{ matrix.netty }}
+      # 테스트가 실패하면 간헐 실패의 이름과 스택을 확보하도록 결과 XML과 HTML 보고서를 남긴다. 성공 시에는 올리지 않는다.
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-netty-${{ matrix.netty }}
+          path: |
+            **/build/test-results/
+            **/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [verify, runtime]
+    needs: [verify, runtime, netty]
     runs-on: ubuntu-latest
     steps:
       # skipped·cancelled도 통과로 치지 않는다. 모두 success여야 한다.
@@ -120,8 +154,9 @@ jobs:
         env:
           VERIFY_RESULT: ${{ needs.verify.result }}
           RUNTIME_RESULT: ${{ needs.runtime.result }}
+          NETTY_RESULT: ${{ needs.netty.result }}
         run: |
-          if [ "$VERIFY_RESULT" != "success" ] || [ "$RUNTIME_RESULT" != "success" ]; then
-            echo "::error::Required jobs did not succeed (verify=$VERIFY_RESULT, runtime=$RUNTIME_RESULT)"
+          if [ "$VERIFY_RESULT" != "success" ] || [ "$RUNTIME_RESULT" != "success" ] || [ "$NETTY_RESULT" != "success" ]; then
+            echo "::error::Required jobs did not succeed (verify=$VERIFY_RESULT, runtime=$RUNTIME_RESULT, netty=$NETTY_RESULT)"
             exit 1
           fi
