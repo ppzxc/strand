@@ -45,10 +45,15 @@ final class WebSocketHandshake {
         return self[0];
     }
 
-    static WebSocketWire client(final URI uri, final int maxMessageBytes) {
+    static WebSocketWire client(final URI uri, final int maxMessageBytes, final HttpHeaders headers) {
         final WebSocketWire[] self = new WebSocketWire[1];
         final WebSocketClientHandshaker handshaker = WebSocketClientHandshakerFactory.newHandshaker(
-                uri, WebSocketVersion.V13, WebSocketWire.SUBPROTOCOL, false, namedAuthority(uri), maxMessageBytes);
+                uri,
+                WebSocketVersion.V13,
+                WebSocketWire.SUBPROTOCOL,
+                false,
+                namedAuthority(uri).add(headers),
+                maxMessageBytes);
         final EmbeddedChannel channel = new EmbeddedChannel(
                 new HttpClientCodec(),
                 new RejectedUpgrade(() -> self[0]),

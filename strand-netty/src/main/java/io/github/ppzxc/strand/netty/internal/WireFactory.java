@@ -1,6 +1,8 @@
 package io.github.ppzxc.strand.netty.internal;
 
 import java.net.URI;
+import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 public final class WireFactory {
@@ -38,7 +40,8 @@ public final class WireFactory {
         return WebSocketWire.server(path, maxMessageBytes);
     }
 
-    public static MessageWire client(final URI uri, final int maxMessageBytes) {
-        return WebSocketWire.client(uri, maxMessageBytes);
+    public static MessageWire client(
+            final URI uri, final int maxMessageBytes, final List<Map.Entry<String, String>> headers) {
+        return WebSocketWire.client(uri, maxMessageBytes, headers);
     }
 }

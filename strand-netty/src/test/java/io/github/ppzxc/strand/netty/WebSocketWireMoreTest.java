@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.util.Collections;
 import java.util.Objects;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
@@ -20,10 +21,12 @@ class WebSocketWireMoreTest {
     void aClientRejectsANon101ResponseAndGarbage() throws IOException {
         final SoftAssertions softly = new SoftAssertions();
 
-        final MessageWire refused = WebSocketWire.client(URI.create("ws://h:1/s"), WebSocketWireSupport.MAX);
+        final MessageWire refused =
+                WebSocketWire.client(URI.create("ws://h:1/s"), WebSocketWireSupport.MAX, Collections.emptyList());
         refused.start();
         softly.assertThat(refused.pollWire()).isNotEmpty();
-        final MessageWire garbage = WebSocketWire.client(URI.create("ws://h:1/s"), WebSocketWireSupport.MAX);
+        final MessageWire garbage =
+                WebSocketWire.client(URI.create("ws://h:1/s"), WebSocketWireSupport.MAX, Collections.emptyList());
         garbage.start();
 
         softly.assertThatThrownBy(() ->
