@@ -10,6 +10,20 @@ TCP(과 TLS)만 지원한다. **WebSocket은 지원하지 않는다.** 빠뜨린
 
 공개 API의 일부 SpotBugs 억제는 소스의 `@SuppressFBWarnings`로 관리한다. 이 모듈의 jar를 컴파일할 때 `spotbugs-annotations`가 컴파일 클래스패스에 없으면 `-Xlint:classfile` 또는 `-Xlint:all`에서 classfile 경고가 발생할 수 있다. 이 경고를 오류로 처리하는 빌드는 컴파일 전용 의존성으로 `com.github.spotbugs:spotbugs-annotations:4.10.5`를 추가하거나 `-Xlint:-classfile`을 사용한다. 런타임 의존성으로는 필요 없다.
 
+## 운영 설정
+
+모두 선택 사항이다. 알림 함수는 앱 실행기에서 부르고, 알림 함수가 던진 예외는 무시한다.
+
+- `NioStrandServer.Builder.onAcceptFailure`는 새 연결의 accept가 실패했을 때 원인을 받는다. 대개 파일 디스크립터가 모자란다는 뜻이다. `Listener`는 스스로 다시 시도하고, 연속 실패는 첫 번만 알리며, accept가 한 번 성공한 뒤의 실패는 다시 알린다.
+- `NioStrandServer.Builder.onConnectionFailure`는 수락한 뒤 준비를 마치지 못한 연결을 받는다. 스레드나 메모리가 모자라 시작하지 못한 연결도 `CONNECTION` 단계로 한 번 전달된다.
+- 서버와 클라이언트 Builder의 `onHandlerFailure`는 요청 핸들러가 던진 예외를 그 요청과 함께 받는다. 예외의 내용은 상대에게 가지 않는다.
+- `NioSecurity.mutualTls`는 클라이언트 인증서를 반드시 요구하는 서버를 만든다. 클라이언트에서는 `tls`와 같다. 인증기는 `AuthenticationRequest`의 `peerCertificates()`와 `remoteAddress()`를 읽을 수 있고, 검증된 인증서가 없으면 목록이 비어 있다.
+- `NioStrandClient.Builder.localAddress`는 나가는 연결의 로컬 주소를 정한다. 포트는 보통 0으로 둔다. 포트까지 정하면 그 포트가 풀릴 때까지 다음 연결이 bind에서 실패한다.
+- `IncomingRequest.remainingTime()`은 상대가 보낸 timeout에서 요청을 받은 뒤 지난 시간을 뺀 값이다. timeout이 없으면 비어 있고, 지났으면 0이다. 하위 호출의 기한으로 쓴다.
+- `NioStrandConnection.lastPingRoundTrip()`은 마지막 PING의 왕복 시간이다. 유휴 연결에 보내는 PING에서만 갱신되므로 바쁜 연결에서는 오래된 값이거나 비어 있다. 로컬 쓰기 대기가 포함될 수 있다.
+- `CloseNotice.reason()`은 상대가 정한 문자열이다. 1024바이트에서 자르지만 내용은 신뢰할 수 없으므로, 로그에 남길 때 이스케이프하고 판단에 쓰지 않는다.
+
+연결 수락 대기열의 길이는 커널 한도를 그대로 쓴다. Linux에서는 `net.core.somaxconn`이며, `ss -ltn`의 `Send-Q`에서 확인한다.
 
 ## 실행과 순서
 
