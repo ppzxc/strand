@@ -9,7 +9,7 @@ final class AcceptFailureNotice {
     private final Executor executor;
     private final @Nullable Consumer<Throwable> listener;
     private final AtomicBoolean inFlight = new AtomicBoolean();
-    private boolean notified;
+    private final AtomicBoolean notified = new AtomicBoolean();
 
     AcceptFailureNotice(final Executor executor, final @Nullable Consumer<Throwable> listener) {
         this.executor = executor;
@@ -17,18 +17,18 @@ final class AcceptFailureNotice {
     }
 
     void accepted() {
-        notified = false;
+        notified.set(false);
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     void failed(final Throwable cause) {
         final Consumer<Throwable> target = listener;
-        if (target == null || notified || !inFlight.compareAndSet(false, true)) {
+        if (target == null || notified.get() || !inFlight.compareAndSet(false, true)) {
             return;
         }
         try {
             executor.execute(() -> deliver(target, cause));
-            notified = true;
+            notified.set(true);
         } catch (RuntimeException | Error e) {
             inFlight.set(false);
         }
