@@ -102,7 +102,7 @@ final class ChannelSetup {
                     },
                     remaining / EngineState.NANOS_PER_MILLI + 1,
                     TimeUnit.MILLISECONDS);
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException | Error ignored) {
             IgnoredFailure.acknowledge();
         }
     }
@@ -111,15 +111,22 @@ final class ChannelSetup {
         connect.startClient(target);
     }
 
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     void startServer() {
-        armPreparationTimer();
-        final ChannelFuture registration = registerChannel(state.currentChannel());
-        if (registration != null) {
-            registration.addListener((ChannelFutureListener) future -> {
-                if (!future.isSuccess()) {
-                    setupFailed(future.cause());
-                }
-            });
+        final StrandChannel accepted = state.currentChannel();
+        try {
+            accepted.config().setTcpNoDelay(true);
+            armPreparationTimer();
+            final ChannelFuture registration = registerChannel(accepted);
+            if (registration != null) {
+                registration.addListener((ChannelFutureListener) future -> {
+                    if (!future.isSuccess()) {
+                        setupFailed(future.cause());
+                    }
+                });
+            }
+        } catch (RuntimeException | Error e) {
+            setupFailed(e);
         }
     }
 

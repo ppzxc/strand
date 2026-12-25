@@ -63,7 +63,7 @@ java|strand-core/src/testFixtures/java/io/github/ppzxc/strand/core/TrackedResour
 java|strand-core/src/testFixtures/java/io/github/ppzxc/strand/core/TrackedResources.java|THROWS_METHOD_THROWS_RUNTIMEEXCEPTION|1
 java|strand-core/src/testFixtures/java/io/github/ppzxc/strand/core/internal/DriverSession.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ChannelSetup.java|FutureReturnValueIgnored|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ChannelSetup.java|PMD.AvoidCatchingGenericException|3
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ChannelSetup.java|PMD.AvoidCatchingGenericException|4
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ChannelSetup.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ClientConnect.java|FutureReturnValueIgnored|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/ClientConnect.java|PMD.AvoidCatchingGenericException|2
@@ -117,7 +117,7 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyStrandClient.j
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyStrandConnection.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyStrandServer.java|FutureReturnValueIgnored|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyStrandServer.java|PMD.AvoidCatchingGenericException|5
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyStrandServer.java|PMD.CloseResource|2
+java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyStrandServer.java|PMD.CloseResource|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/NettyStrandServer.java|PMD.LoosePackageCoupling|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/OutgoingEntry.java|PMD.ArrayIsStoredDirectly|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/OutgoingRequests.java|PMD.UseConcurrentHashMap|1
@@ -138,10 +138,6 @@ java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/Connection
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/OwnerBudgets.java|PMD.UseConcurrentHashMap|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/SerialExecutor.java|PMD.AvoidCatchingGenericException|2
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/SerialExecutor.java|PMD.CompareObjectsWithEquals|2
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/StrandServerChannel.java|PMD.AvoidCatchingGenericException|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/StrandServerChannel.java|PMD.CloseResource|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/StrandServerChannel.java|PMD.OnlyOneReturn|1
-java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/StrandServerChannel.java|THROWS_METHOD_THROWS_RUNTIMEEXCEPTION|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/TlsHandshake.java|PMD.PublicMemberInNonPublicType|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/TlsPipe.java|PMD.AvoidCatchingGenericException|1
 java|strand-netty/src/main/java/io/github/ppzxc/strand/netty/internal/TlsPipe.java|PMD.CompareObjectsWithEquals|1
