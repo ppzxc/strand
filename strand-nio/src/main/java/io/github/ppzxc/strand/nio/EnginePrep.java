@@ -10,6 +10,7 @@ import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.nio.internal.Passage;
 import io.github.ppzxc.strand.nio.internal.TlsPassage;
+import java.util.Collections;
 import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -88,13 +89,13 @@ abstract class EnginePrep extends EngineState {
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     final void runAuthentication(
             final long authenticationId,
-            final Credentials credentials,
+            final AuthenticationRequest request,
             final CredentialVerifier verifier,
             final long retained) {
         AuthenticationResult result = null;
         Throwable failure = null;
         try {
-            result = verifier.verify(credentials);
+            result = verifier.verify(request);
         } catch (Throwable t) {
             failure = t;
         } finally {
@@ -258,11 +259,16 @@ abstract class EnginePrep extends EngineState {
             final long retained = (long) event.authenticationMechanism().get().length() + event.body().length;
             if (params.budgets().tryReserve(Resource.PREPARATION_BYTES, retained)) {
                 if (params.budgets().tryReserveOwner(Resource.AUTHENTICATION_TASKS, 1)) {
-                    final Credentials credentials =
-                            Credentials.of(event.authenticationMechanism().get(), event.body());
+                    final AuthenticationRequest request = new AuthenticationRequest(
+                            event.authenticationMechanism().get(),
+                            event.body(),
+                            params.peerAddress(),
+                            passage instanceof TlsPassage
+                                    ? ((TlsPassage) passage).peerCertificates()
+                                    : Collections.emptyList());
                     try {
                         params.executeConnection(
-                                () -> runAuthentication(authenticationId, credentials, verifier, retained));
+                                () -> runAuthentication(authenticationId, request, verifier, retained));
                     } catch (RuntimeException | Error e) {
                         params.budgets().releaseOwner(Resource.AUTHENTICATION_TASKS, 1);
                         params.budgets().release(Resource.PREPARATION_BYTES, retained);
