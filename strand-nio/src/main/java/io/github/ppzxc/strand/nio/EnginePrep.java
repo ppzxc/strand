@@ -150,16 +150,13 @@ abstract class EnginePrep extends EngineState {
         preparation.releaseSlot(() -> params.budgets().releaseOwner(Resource.PREPARING_CONNECTIONS, 1));
         completeReleased();
         notifyReady(loop);
-        for (Event early = earlyRequests.poll(); early != null; early = earlyRequests.poll()) {
-            params.budgets()
-                    .release(
-                            Resource.PREPARATION_BYTES,
-                            (long) early.body().length + early.extensions().length + EARLY_OVERHEAD);
-            deliverEarly(loop, early);
+        for (EarlyRequest early = earlyRequests.poll(); early != null; early = earlyRequests.poll()) {
+            params.budgets().release(Resource.PREPARATION_BYTES, early.preparationBytes());
+            deliverEarly(loop, early.event(), early.receivedAtNanos());
         }
     }
 
-    abstract void deliverEarly(LoopEvents loop, Event event);
+    abstract void deliverEarly(LoopEvents loop, Event event, long receivedAtNanos);
 
     class LoopEvents extends LoopIo {
         LoopEvents(final Passage passage) {
