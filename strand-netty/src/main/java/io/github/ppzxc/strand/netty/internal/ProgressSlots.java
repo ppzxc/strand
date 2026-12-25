@@ -6,7 +6,8 @@ public final class ProgressSlots {
     private ProgressSlots() {}
 
     public static int eventSlots(final long resultEventBytes, final long maxFrameSize) {
-        final long slots = 1 + Math.max(0, resultEventBytes - maxFrameSize) / Endpoint.FRAME_HEADER_SIZE;
+        final long slots = 1
+                + Math.max(0, resultEventBytes - maxFrameSize - Endpoint.MAX_REASON_BYTES) / Endpoint.FRAME_HEADER_SIZE;
         return (int) Math.min(Integer.MAX_VALUE, slots);
     }
 
