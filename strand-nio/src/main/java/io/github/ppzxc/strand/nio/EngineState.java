@@ -66,8 +66,7 @@ class EngineState {
     EngineState(final NioStrandConnection facade, final ConnectionParams params) {
         this.facade = facade;
         this.params = params;
-        this.stage =
-                params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
+        this.stage = PreparationStage.CONNECTION;
         final int eventSlots = ProgressSpace.eventSlots(
                 params.budgets().usage(Resource.RESULT_EVENT_BYTES).limit(), params.maxFrameSize());
         this.drainSpace = CollectionSpace.of(eventSlots, Integer.MAX_VALUE);
