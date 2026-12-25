@@ -79,6 +79,15 @@ class ConnectionEngineFailureTest {
     @SuppressWarnings("PMD.UseVarargs")
     private NioStrandConnection connectionWith(
             final ConnectionParams.PassageOpener opener, final Observed observed, final OwnerBudgets[] ownerOut) {
+        return startedConnection(ConnectionParams.Role.CLIENT, opener, observed, ownerOut);
+    }
+
+    @SuppressWarnings("PMD.UseVarargs")
+    private NioStrandConnection startedConnection(
+            final ConnectionParams.Role role,
+            final ConnectionParams.PassageOpener opener,
+            final Observed observed,
+            final OwnerBudgets[] ownerOut) {
         fixture = AppFixtureFactory.plain();
         final ResourceLimits limits = fixture.resourceLimits;
         final OwnerBudgets owner = new OwnerBudgets(limits);
@@ -87,7 +96,7 @@ class ConnectionEngineFailureTest {
         final ProgressSpace space = ProgressSpace.derive(8, 8, EndpointConfig.DEFAULT_FRAME_SIZE, null);
         assertThat(ConnectionAdmission.admit(budgets, space)).isNull();
         final ConnectionParams params = new ConnectionParams(
-                ConnectionParams.Role.CLIENT,
+                role,
                 EndpointConfig.defaults().maxConcurrentStreams(8),
                 opener,
                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 1),
@@ -177,6 +186,23 @@ class ConnectionEngineFailureTest {
         assertThat(observed.awaitFailure().cause()).isSameAs(exhausted);
         assertThat(fixture.result(connection.closed()).cause()).containsSame(exhausted);
         assertThat(owner[0].usage(Resource.TOTAL_CONNECTIONS).current()).isZero();
+    }
+
+    @Test
+    void aServerThatCannotOpenThePassageFailsAtTheConnectionStage()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final Observed observed = new Observed();
+        final IOException exhausted = new IOException("Too many open files");
+
+        startedConnection(
+                ConnectionParams.Role.SERVER,
+                remaining -> FailingCallbacks.failWith(exhausted),
+                observed,
+                new OwnerBudgets[1]);
+
+        final PreparationFailure failure = observed.awaitFailure();
+        assertThat(failure.cause()).isSameAs(exhausted);
+        assertThat(failure.stage()).isEqualTo(PreparationStage.CONNECTION);
     }
 
     @Test
