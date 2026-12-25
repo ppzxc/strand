@@ -11,7 +11,7 @@ Netty는 앱이 제공한다. 이 모듈은 Netty를 컴파일에만 쓰고 런�
 | TCP | `netty-transport` |
 | WebSocket | `netty-transport`와 `netty-codec-http` (같은 Netty 버전) |
 
-TCP만 쓰면 `netty-codec-http`가 클래스패스에 없어도 동작한다. WebSocket을 고른 `listen`·`connect`·`connectAttempt` 호출은 코덱이 없으면 `IllegalStateException`으로 곧바로 실패한다. 지원하는 Netty 하한은 4.1.141.Final이고 `-PnettyVersion=<버전>`으로 반복 검증한다.
+TCP만 쓰면 `netty-codec-http`가 클래스패스에 없어도 동작한다. WebSocket을 고른 `listen`·`connect`·`connectAttempt` 호출은 코덱이 없으면 `IllegalStateException`으로 곧바로 실패한다. 지원하는 Netty 하한은 4.1.141.Final이다. CI는 하한 버전으로 컴파일한 모듈을 4.1.142.Final과 4.2.22.Final에서도 테스트한다. 같은 검증은 `./gradlew :strand-netty:test :strand-netty:testWithoutCodec -PtestNettyVersion=4.2.22.Final`로 실행한다. 다른 버전은 `gradle/verification-metadata.xml`에 체크섬을 먼저 추가해야 한다.
 
 ## 정적 분석 annotation
 
