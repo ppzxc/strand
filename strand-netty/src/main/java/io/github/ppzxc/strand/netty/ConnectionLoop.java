@@ -5,6 +5,9 @@ import io.github.ppzxc.strand.netty.internal.MessageWire;
 import io.github.ppzxc.strand.netty.internal.TlsPipe;
 import java.io.EOFException;
 import java.io.IOException;
+import java.security.cert.Certificate;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -185,6 +188,10 @@ final class ConnectionLoop {
 
     Object getPeerPrincipal(final Object fallback) {
         return tls != null ? tls.peerPrincipalOr(fallback) : fallback;
+    }
+
+    List<Certificate> getPeerCertificates() {
+        return tls == null ? Collections.emptyList() : tls.getPeerCertificates();
     }
 
     boolean isClosedSeen() {

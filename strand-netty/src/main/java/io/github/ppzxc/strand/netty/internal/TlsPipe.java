@@ -4,12 +4,17 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.security.cert.Certificate;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLEngineResult.HandshakeStatus;
 import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLSession;
 import org.jspecify.annotations.Nullable;
 
@@ -87,6 +92,10 @@ public final class TlsPipe extends TlsHandshake {
         return principal.orElse(fallback);
     }
 
+    public List<Certificate> getPeerCertificates() {
+        return status.peerCertificates();
+    }
+
     public boolean pendingOutput() {
         return !outQueue.isEmpty();
     }
@@ -143,6 +152,16 @@ public final class TlsPipe extends TlsHandshake {
 
         private SSLSession session() {
             return ssl.getSession();
+        }
+
+        private List<Certificate> peerCertificates() {
+            List<Certificate> certificates;
+            try {
+                certificates = Arrays.asList(session().getPeerCertificates());
+            } catch (SSLPeerUnverifiedException e) {
+                certificates = Collections.emptyList();
+            }
+            return certificates;
         }
 
         private HandshakeStatus engineHandshakeStatus() {

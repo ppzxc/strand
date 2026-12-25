@@ -74,7 +74,7 @@ final class LoopEvents {
                 onClientAuthenticated(loop, event);
                 break;
             case AUTHENTICATION_REQUIRED:
-                authentication.onAuthenticationRequired(loop.endpoint(), event);
+                authentication.onAuthenticationRequired(loop, event);
                 break;
             case CLOSED:
                 closing.onClosed(event);

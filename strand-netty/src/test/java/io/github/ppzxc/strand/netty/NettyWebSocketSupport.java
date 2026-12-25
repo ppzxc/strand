@@ -80,8 +80,8 @@ final class NettyWebSocketSupport {
         }
     }
 
-    static AuthenticationResult authenticateOkMechanism(final Credentials credentials) {
-        return Objects.equals(credentials.mechanism(), "OK")
+    static AuthenticationResult authenticateOkMechanism(final AuthenticationRequest request) {
+        return Objects.equals(request.mechanism(), "OK")
                 ? AuthenticationResult.accepted("alice")
                 : AuthenticationResult.rejected();
     }
