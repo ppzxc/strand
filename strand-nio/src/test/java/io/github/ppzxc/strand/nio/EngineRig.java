@@ -14,7 +14,6 @@ import java.util.Collections;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 
 final class EngineRig implements AutoCloseable {
@@ -22,7 +21,7 @@ final class EngineRig implements AutoCloseable {
     private static final long HOUR_MS = TimeUnit.HOURS.toMillis(1);
 
     private final AppFixture fixture;
-    private final AtomicLong clock = new AtomicLong(TimeUnit.SECONDS.toNanos(1_000));
+    private final EngineRigClock clock = new EngineRigClock();
     private final InMemoryPassage clientPassage;
     private final EngineRigGatedPassage gate;
     private final EngineRigControls controlAccess;
@@ -68,10 +67,10 @@ final class EngineRig implements AutoCloseable {
                 new ConnectionRuntime(new SerialExecutor(executor), executor, budgets, space),
                 new ConnectionTiming(
                         EndpointConfig.DEFAULT_FRAME_SIZE,
-                        clock.get() + TimeUnit.HOURS.toNanos(1),
+                        clock.read() + TimeUnit.HOURS.toNanos(1),
                         tuning.closeFinishNanos,
                         tuning.writeQueueLimit,
-                        clock::get),
+                        clock::read),
                 new ConnectionParams.PreparationObserver() {
                     @Override
                     public void ready(final NioStrandConnection value) {
