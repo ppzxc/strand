@@ -31,8 +31,7 @@ class CredentialLifetimeTest {
         return RigKind.all();
     }
 
-    private AppTypes.Connection connect(final AppRig rig, final AppRig.ServerSetup setup) {
-        closeables.track(rig);
+    private static AppTypes.Connection connect(final AppRig rig, final AppRig.ServerSetup setup) {
         final AppTypes.Server server = rig.server(setup.handler(in -> in.respond(Status.OK, in.payload())));
         final AppTypes.Client client = rig.client();
         final AppTypes.Listener listener = AppWait.get(server.listen());
@@ -42,7 +41,8 @@ class CredentialLifetimeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void clientReadsTheLifetimeTheServerAnnounced(final RigKind kind) {
-        final AppTypes.Connection connection = connect(kind.open(), new AppRig.ServerSetup().credentialLifetime(300));
+        final AppTypes.Connection connection =
+                connect(closeables.track(kind.open()), new AppRig.ServerSetup().credentialLifetime(300));
 
         assertThat(connection.credentialLifetime()).hasValue(300);
     }
@@ -50,7 +50,7 @@ class CredentialLifetimeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void theMaximumUnsignedLifetimeIsReadAndKeepsTheConnectionOpen(final RigKind kind) {
-        final AppRig rig = kind.open();
+        final AppRig rig = closeables.track(kind.open());
         final AppTypes.Connection connection = connect(rig, new AppRig.ServerSetup().credentialLifetime(0xFFFF_FFFFL));
 
         assertSoftly(softly -> {
@@ -66,7 +66,7 @@ class CredentialLifetimeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void clientSeesNoLifetimeWhenTheServerAnnouncedNone(final RigKind kind) {
-        final AppTypes.Connection connection = connect(kind.open(), new AppRig.ServerSetup());
+        final AppTypes.Connection connection = connect(closeables.track(kind.open()), new AppRig.ServerSetup());
 
         assertThat(connection.credentialLifetime()).isEmpty();
     }
@@ -74,7 +74,7 @@ class CredentialLifetimeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void theServerClosesTheConnectionByItselfWhenTheLifetimeIsOver(final RigKind kind) {
-        final AppRig rig = kind.open();
+        final AppRig rig = closeables.track(kind.open());
         final long startedAt = System.nanoTime();
         final AppTypes.Connection connection = connect(rig, new AppRig.ServerSetup().credentialLifetime(1));
 
@@ -90,7 +90,7 @@ class CredentialLifetimeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kinds")
     void expiryDuringASlowHandlerFactoryFailsPreparationOnceAndDisposesTheLateHandler(final RigKind kind) {
-        final AppRig rig = kind.open();
+        final AppRig rig = closeables.track(kind.open());
         final CountDownLatch releaseFactory = new CountDownLatch(1);
         final AtomicInteger failures = new AtomicInteger();
         final AtomicInteger disposals = new AtomicInteger();
@@ -106,13 +106,13 @@ class CredentialLifetimeTest {
 
         final CloseNotice notice = rig.result(connection.closed());
         AppWait.awaitTrue(() -> failures.get() > 0);
-        final int disposedBeforeRelease = disposals.get();
+        final int earlyDisposals = disposals.get();
         releaseFactory.countDown();
         AppWait.awaitTrue(() -> disposals.get() > 0);
         assertSoftly(softly -> {
             softly.assertThat(notice.kind()).isEqualTo(CloseNotice.Kind.CLOSE);
             softly.assertThat(notice.sender()).contains(CloseNotice.Sender.PEER);
-            softly.assertThat(disposedBeforeRelease).isZero();
+            softly.assertThat(earlyDisposals).isZero();
             softly.assertThat(disposals).hasValue(1);
             softly.assertThat(failures).hasValue(1);
         });
