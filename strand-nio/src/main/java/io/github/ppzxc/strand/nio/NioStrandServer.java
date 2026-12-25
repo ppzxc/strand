@@ -128,7 +128,7 @@ public final class NioStrandServer {
                 final ServerSocketChannel server = ServerSocketChannel.open();
                 try {
                     server.setOption(StandardSocketOptions.SO_REUSEADDR, true);
-                    server.bind(address);
+                    server.bind(address, Integer.MAX_VALUE);
                     final Listener listener = acceptFrom(server);
                     if (lifecycle.register(listener)) {
                         future.complete(listener);
