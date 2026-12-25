@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.nio.internal;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Optional;
@@ -34,6 +35,9 @@ public final class TlsPassage extends TlsPump implements Passage {
     @Override
     public int writeBytes(final byte[] bytes, final int offset, final int length) throws IOException {
         pump();
+        if (failure != null) {
+            throw new OutputFailedException(failure);
+        }
         int consumed = 0;
         if (handshakeDone && canWrapData() && length > 0) {
             dataOut.clear();
@@ -46,6 +50,9 @@ public final class TlsPassage extends TlsPump implements Passage {
             outQueue.add(dataOut);
             afterResult(result);
             flush();
+            if (peerEnded && resultStatus(result) == SSLEngineResult.Status.CLOSED) {
+                throw new OutputFailedException(new EOFException("상대가 연결을 끊었다"));
+            }
             consumed = result.bytesConsumed();
         }
         return consumed;

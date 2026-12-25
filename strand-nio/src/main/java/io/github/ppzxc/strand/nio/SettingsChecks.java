@@ -65,6 +65,7 @@ final class SettingsChecks {
         final TlsSizes tlsSizes = tlsSizes(channelSecurity);
         final long outgoing = resourceLimits.perConnection().get(Resource.OUTGOING_REQUESTS);
         final long incoming = resourceLimits.perConnection().get(Resource.INCOMING_REQUESTS);
+        checkIncoming(incoming);
         final ProgressSpace space = ProgressSpace.derive(outgoing, incoming, settings.maxFrameSizeValue, tlsSizes);
         space.require(resourceLimits);
         SerialExecutor.requireNotDirect(appExecutor);
@@ -144,6 +145,13 @@ final class SettingsChecks {
         if (queueLimit < EndpointConfig.MIN_FRAME_SIZE) {
             throw new IllegalArgumentException(
                     "writeQueueBytes는 " + EndpointConfig.MIN_FRAME_SIZE + " 이상이어야 한다: " + queueLimit);
+        }
+    }
+
+    private static void checkIncoming(final long incoming) {
+        if (!EndpointConfig.isUnsigned32(incoming)) {
+            throw new IllegalArgumentException(
+                    "per-connection INCOMING_REQUESTS는 0 이상 4294967295 이하여야 한다: " + incoming);
         }
     }
 

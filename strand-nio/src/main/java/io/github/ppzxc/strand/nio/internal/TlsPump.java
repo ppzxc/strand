@@ -10,6 +10,10 @@ import javax.net.ssl.SSLException;
 import org.jspecify.annotations.Nullable;
 
 class TlsPump extends TlsIo {
+    @Nullable
+    SSLException failure;
+
+    private boolean failureRaised;
     private boolean unwrapProgress;
 
     TlsPump(final Passage transport, final SSLEngine engine, final TlsSizes sizes) {
@@ -42,7 +46,10 @@ class TlsPump extends TlsIo {
         boolean finished = false;
         while (netIn.hasRemaining() && !finished) {
             final HandshakeStatus status = engineHandshakeStatus();
-            if (status == HandshakeStatus.NEED_WRAP || status == HandshakeStatus.NEED_TASK) {
+            if (peerEnded) {
+                netIn.position(netIn.limit());
+                finished = true;
+            } else if (status == HandshakeStatus.NEED_WRAP || status == HandshakeStatus.NEED_TASK) {
                 finished = true;
             } else {
                 finished = unwrapOnce();
@@ -103,6 +110,10 @@ class TlsPump extends TlsIo {
     }
 
     final void pump() throws IOException {
+        if (failure != null) {
+            offerAlert();
+            return;
+        }
         try {
             boolean progress;
             do {
@@ -124,8 +135,13 @@ class TlsPump extends TlsIo {
             } while (progress);
             flush();
         } catch (SSLException e) {
+            failure = e;
+            peerEnded = true;
             offerAlert();
-            throw e;
+            if (readyPlain.isEmpty()) {
+                failureRaised = true;
+                throw e;
+            }
         }
     }
 
@@ -143,8 +159,12 @@ class TlsPump extends TlsIo {
         }
     }
 
-    final @Nullable Inbound nextReady() {
+    final @Nullable Inbound nextReady() throws SSLException {
         final byte[] plain = readyPlain.poll();
+        if (plain == null && failure != null && !failureRaised) {
+            failureRaised = true;
+            throw failure;
+        }
         return plain == null ? null : Inbound.bytesOwned(plain);
     }
 

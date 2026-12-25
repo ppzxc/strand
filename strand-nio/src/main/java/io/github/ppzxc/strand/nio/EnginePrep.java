@@ -55,7 +55,11 @@ abstract class EnginePrep extends EngineState {
         try {
             params.executeApplication(() -> params.notifyFailed(failure));
         } catch (RuntimeException | Error e) {
-            failure.cause().addSuppressed(e);
+            try {
+                failure.cause().addSuppressed(e);
+            } catch (IllegalArgumentException ignored) {
+                IgnoredFailure.acknowledge();
+            }
             params.notifyRejected(failure);
         }
     }

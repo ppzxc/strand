@@ -48,7 +48,7 @@ final class ConnectionEngine extends EngineSession {
             final Throwable cause = params.wasCancelled() ? new ConnectionAttemptCancelledException() : e;
             failPreparation(stage, cause);
             finalNotice = CloseNotice.disconnected(cause);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             fatal = e;
             if (loop != null) {
                 loop.abort(e);
@@ -147,7 +147,9 @@ final class ConnectionEngine extends EngineSession {
             endExpiredDrain();
             collectEvents();
             try {
-                writeOutputs();
+                if (writeOutputs()) {
+                    inputStalled = false;
+                }
             } catch (IOException e) {
                 ioFailed(e);
             }
