@@ -50,12 +50,12 @@ final class IncomingRequests {
     }
 
     void replayEarly(final ConnectionLoop loop) {
-        for (Event held = early.next(); held != null; held = early.next()) {
-            onRequestReceived(loop, held);
+        for (EarlyRequest held = early.next(); held != null; held = early.next()) {
+            onRequestReceived(loop, held.event(), held.receivedAtNanos());
         }
     }
 
-    void onRequestReceived(final ConnectionLoop loop, final Event event) {
+    void onRequestReceived(final ConnectionLoop loop, final Event event, final long receivedAtNanos) {
         final long streamId = event.streamId();
         final byte[] body = event.body();
         final byte[] wireExtensions = event.extensions();
@@ -64,10 +64,10 @@ final class IncomingRequests {
             if (handler == null) {
                 loop.endpoint().respond(streamId, Status.UNIMPLEMENTED, ConnectionEngine.EMPTY);
             } else {
-                acceptPreparedRequest(loop, event, streamId, body, wireExtensions, handler);
+                acceptPreparedRequest(loop, event, receivedAtNanos, streamId, body, wireExtensions, handler);
             }
         } else {
-            if (!early.hold(event)) {
+            if (!early.hold(event, receivedAtNanos)) {
                 loop.endpoint().refuseRequest(streamId);
             }
         }
@@ -122,13 +122,14 @@ final class IncomingRequests {
     private void acceptPreparedRequest(
             final ConnectionLoop loop,
             final Event event,
+            final long receivedAtNanos,
             final long streamId,
             final byte[] body,
             final byte[] wireExtensions,
             final RequestHandler handler) {
         final long bytes = (long) body.length + wireExtensions.length;
         if (budgets.reserveIncoming(bytes)) {
-            deliverPreparedRequest(loop, event, streamId, body, wireExtensions, handler, bytes);
+            deliverPreparedRequest(loop, event, receivedAtNanos, streamId, body, wireExtensions, handler, bytes);
         } else {
             loop.endpoint().refuseRequest(streamId);
         }
@@ -138,6 +139,7 @@ final class IncomingRequests {
     private void deliverPreparedRequest(
             final ConnectionLoop loop,
             final Event event,
+            final long receivedAtNanos,
             final long streamId,
             final byte[] body,
             final byte[] wireExtensions,
@@ -149,7 +151,14 @@ final class IncomingRequests {
                 params.budgets().ownerObservationBudget());
         final IncomingState incomingState = new IncomingState(streamId, bytes, ended);
         final IncomingRequest request = new IncomingRequest(
-                this, facade, incomingState, event.type(), Extensions.fromWire(wireExtensions), body, ended);
+                this,
+                facade,
+                incomingState,
+                event.type(),
+                Extensions.fromWire(wireExtensions),
+                body,
+                ended,
+                () -> params.nanoTime() - receivedAtNanos);
         incoming.put(streamId, request);
         try {
             params.executeConnection(() -> runHandler(request, handler));
@@ -172,6 +181,11 @@ final class IncomingRequests {
         } catch (Throwable t) {
             HandlerFailureLog.diagnoseHandlerFailure(request, t);
             commands.submit(new HandlerFailureCommand(request.state()));
+            try {
+                params.handlerFailed(request, t);
+            } catch (Throwable ignored) {
+                IgnoredFailure.acknowledge();
+            }
         } finally {
             request.state().handlerSettled();
             budgets.returnIncomingBytes(request.state());

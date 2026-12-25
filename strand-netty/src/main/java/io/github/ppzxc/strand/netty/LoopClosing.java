@@ -119,7 +119,7 @@ final class LoopClosing {
                 selected = CloseNotice.disconnected(cause);
                 break;
         }
-        return selected;
+        return reason.reason().map(selected::withReason).orElse(selected);
     }
 
     void finishClosing() throws IOException {

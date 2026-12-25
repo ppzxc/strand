@@ -64,7 +64,7 @@ final class NettyRigSetup {
     }
 
     void bindAttempt(final ConnectAttemptState state) {
-        params.bindAttemptState(state);
+        params.setAttempt(state);
     }
 
     InetSocketAddress unresolvedTargetWithNoResolveCapacity(final String host) {

@@ -30,8 +30,8 @@ final class NettyEngineRigPeer {
         return peer.runDetached(endpoint -> EndpointFeed.receive(endpoint, bytes));
     }
 
-    void request(final byte[] body) {
-        peer.run(endpoint -> endpoint.request(NettyEngineRig.TYPE, body));
+    void request(final byte[] body, final byte... extensions) {
+        peer.run(endpoint -> endpoint.request(NettyEngineRig.TYPE, body, 0, extensions));
     }
 
     byte[] ping(final byte[] payload) {

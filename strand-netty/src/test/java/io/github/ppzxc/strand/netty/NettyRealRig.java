@@ -71,6 +71,7 @@ final class NettyRealRig implements AutoCloseable {
                 ? new ConnectionParams.TlsSettings(
                         TlsTestSupport.client(),
                         Objects.requireNonNull(sizes),
+                        false,
                         relayAddress.getHostString(),
                         pausableRelay.port())
                 : null;

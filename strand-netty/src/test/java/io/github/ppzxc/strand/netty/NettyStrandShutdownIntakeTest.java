@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.netty;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ShutdownKind;
 import io.github.ppzxc.strand.core.TrackedResources;
-import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.concurrent.Future;
@@ -75,7 +74,7 @@ class NettyStrandShutdownIntakeTest {
         final SocketChannel accepted = closeables.track(bound.accept());
         AppFixture.get(server.shutdown());
 
-        acceptor.channelRead(context, new StrandChannel(listening, accepted));
+        acceptor.channelRead(context, accepted);
 
         softly.assertThat(accepted.isOpen()).isFalse();
         softly.assertThat(peer.read(ByteBuffer.allocate(1))).isEqualTo(-1);
