@@ -14,6 +14,7 @@ TCP(과 TLS)만 지원한다. **WebSocket은 지원하지 않는다.** 빠뜨린
 
 모두 선택 사항이다. 알림 함수는 앱 실행기에서 부르고, 알림 함수가 던진 예외는 무시한다.
 
+- `ResourceLimits.forConnections(perConnection, connections)`는 연결 하나의 한도에 연결 수를 곱해 전체 한도를 만든다. 연결 한도의 진행 공간은 `ConnectionLimits.Builder.progressBytes(NioMinimumProgress.of(...))`로 채운다. 준비 중인 연결과 준비 작업의 한도도 연결 수와 같아지므로, 따로 줄이려면 `OwnerLimits`를 직접 만든다.
 - `NioStrandServer.Builder.onAcceptFailure`는 새 연결의 accept가 실패했을 때 원인을 받는다. 대개 파일 디스크립터가 모자란다는 뜻이다. `Listener`는 스스로 다시 시도하고, 연속 실패는 첫 번만 알리며, accept가 한 번 성공한 뒤의 실패는 다시 알린다.
 - `NioStrandServer.Builder.onConnectionFailure`는 수락한 뒤 준비를 마치지 못한 연결을 받는다. 스레드나 메모리가 모자라 시작하지 못한 연결도 `CONNECTION` 단계로 한 번 전달된다.
 - 서버와 클라이언트 Builder의 `onHandlerFailure`는 요청 핸들러가 던진 예외를 그 요청과 함께 받는다. 예외의 내용은 상대에게 가지 않는다.
