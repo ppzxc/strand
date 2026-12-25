@@ -30,7 +30,7 @@ class NettyHandlerFailureNoticeTest {
     private static RequestHandler failWhenEmpty(final List<Object> journal, final RuntimeException failure) {
         return request -> {
             if (request.payload().length == 0) {
-                throw failure;
+                FailingCallbacks.failWith(failure);
             }
             journal.add(HANDLED);
             request.respond(Status.OK, request.payload());
