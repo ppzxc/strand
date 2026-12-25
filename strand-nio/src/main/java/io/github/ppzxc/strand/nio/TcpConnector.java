@@ -103,7 +103,7 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         } finally {
             state.registerAbort(null);
         }
-        return PassageFactory.open(channel, tlsContext, target.getHostString(), target.getPort());
+        return PassageFactory.openClient(channel, tlsContext, target.getHostString(), target.getPort());
     }
 
     private List<InetSocketAddress> targets(final long deadline, final long... resolvedBytes) throws IOException {

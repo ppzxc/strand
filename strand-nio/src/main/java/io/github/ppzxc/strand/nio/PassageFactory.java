@@ -7,6 +7,7 @@ import io.github.ppzxc.strand.nio.internal.TlsPassage;
 import io.github.ppzxc.strand.nio.internal.TlsSizes;
 import java.io.IOException;
 import java.nio.channels.SocketChannel;
+import java.util.function.Supplier;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import org.jspecify.annotations.Nullable;
@@ -15,13 +16,24 @@ import org.jspecify.annotations.Nullable;
 final class PassageFactory {
     private PassageFactory() {}
 
-    static Passage open(
-            final SocketChannel channel,
-            final @Nullable SSLContext context,
-            final @Nullable String clientHost,
-            final int clientPort)
+    static Passage openClient(
+            final SocketChannel channel, final @Nullable SSLContext context, final String host, final int port)
             throws IOException {
-        return context == null ? openTcp(channel) : openTls(channel, context, clientHost, clientPort);
+        return context == null
+                ? openTcp(channel)
+                : openTls(channel, context, () -> TlsEngines.client(context, host, port));
+    }
+
+    static Passage openServer(final SocketChannel channel, final NioSecurity security) throws IOException {
+        final SSLContext context = security.tlsContext();
+        return context == null
+                ? openTcp(channel)
+                : openTls(
+                        channel,
+                        context,
+                        () -> security.requiresClientAuth()
+                                ? TlsEngines.mutualServer(context)
+                                : TlsEngines.server(context));
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
@@ -36,19 +48,13 @@ final class PassageFactory {
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     private static TlsPassage openTls(
-            final SocketChannel channel,
-            final SSLContext context,
-            final @Nullable String clientHost,
-            final int clientPort)
+            final SocketChannel channel, final SSLContext context, final Supplier<SSLEngine> engine)
             throws IOException {
         TcpPassage tcp = null;
         try {
             final TlsSizes sizes = TlsSizes.of(context);
             tcp = TcpPassage.of(channel, sizes.packetBufferSize());
-            final SSLEngine engine = clientHost == null
-                    ? TlsEngines.server(context)
-                    : TlsEngines.client(context, clientHost, clientPort);
-            return new TlsPassage(tcp, engine, sizes);
+            return new TlsPassage(tcp, engine.get(), sizes);
         } catch (IOException | RuntimeException e) {
             if (tcp != null) {
                 tcp.close();

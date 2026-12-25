@@ -195,7 +195,7 @@ public final class NioStrandServer {
             final ConnectionParams params = new ConnectionParams(
                     ConnectionParams.Role.SERVER,
                     common.endpointConfig(),
-                    remaining -> PassageFactory.open(channel, common.tlsContext(), null, 0),
+                    remaining -> PassageFactory.openServer(channel, common.security),
                     remote,
                     new ConnectionRuntime(new SerialExecutor(common.executor), common.executor, budgets, common.space),
                     new ConnectionTiming(

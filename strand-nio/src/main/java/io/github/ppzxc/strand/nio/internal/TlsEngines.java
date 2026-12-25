@@ -109,6 +109,12 @@ public final class TlsEngines {
         return engine;
     }
 
+    public static SSLEngine mutualServer(final SSLContext context) {
+        final SSLEngine engine = server(context);
+        engine.setNeedClientAuth(true);
+        return engine;
+    }
+
     private static void configure(final SSLEngine engine, final boolean verifyHostName, final AlpnHooks alpn) {
         if (!alpn.supported()) {
             throw new IllegalStateException("이 런타임은 ALPN을 지원하지 않아 strand over TCP의 TLS를 쓸 수 없다");
