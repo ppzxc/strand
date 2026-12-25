@@ -48,6 +48,7 @@ class NioListenerErrorTest extends NioTestFixture {
                         failWhen(admissions.getAndIncrement() == 0);
                         PassageFactory.closeQuietly(accepted);
                     },
+                    new AcceptFailureNotice(fixture.executor, null),
                     fixture.executor,
                     TimeUnit.SECONDS.toNanos(5));
             closeables.add(listener::close);

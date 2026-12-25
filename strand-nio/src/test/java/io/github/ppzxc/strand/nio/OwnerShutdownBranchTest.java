@@ -76,6 +76,7 @@ class OwnerShutdownBranchTest {
                     }
                     PassageFactory.closeQuietly(accepted);
                 },
+                new AcceptFailureNotice(fixture.executor, null),
                 fixture.executor,
                 TimeUnit.SECONDS.toNanos(5));
     }

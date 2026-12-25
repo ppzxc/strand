@@ -26,16 +26,19 @@ public final class NioStrandServer {
     private final CommonSettings.Common common;
     private final ConnectionHandlers handlers;
     private final @Nullable Consumer<PreparationFailure> failureListener;
+    private final @Nullable Consumer<Throwable> acceptFailure;
     private final UnreleasedHandlers unreleased = new UnreleasedHandlers();
     private final OwnerShutdown lifecycle;
 
     private NioStrandServer(
             final CommonSettings.Common common,
             final ConnectionHandlers handlers,
-            final @Nullable Consumer<PreparationFailure> failureListener) {
+            final @Nullable Consumer<PreparationFailure> failureListener,
+            final @Nullable Consumer<Throwable> acceptFailure) {
         this.common = common;
         this.handlers = handlers;
         this.failureListener = failureListener;
+        this.acceptFailure = acceptFailure;
         this.lifecycle = common.newOwnerShutdown(unreleased);
     }
 
@@ -48,6 +51,7 @@ public final class NioStrandServer {
         private @Nullable RequestHandler handlerValue;
         private @Nullable ConnectionHandlerFactory factory;
         private @Nullable Consumer<PreparationFailure> failureListener;
+        private @Nullable Consumer<Throwable> acceptFailure;
 
         private Builder() {
             super();
@@ -92,13 +96,22 @@ public final class NioStrandServer {
             return this;
         }
 
+        @CanIgnoreReturnValue
+        public Builder onAcceptFailure(final Consumer<Throwable> value) {
+            this.acceptFailure = Objects.requireNonNull(value, "onAcceptFailure");
+            return this;
+        }
+
         public NioStrandServer build() {
             if (handlerValue != null && factory != null) {
                 throw new IllegalArgumentException("handler와 handlerFactory는 함께 쓸 수 없다");
             }
             final Common common = validate();
             return new NioStrandServer(
-                    common, new ConnectionHandlers(handlerValue, factory, verifier, handlerFailure), failureListener);
+                    common,
+                    new ConnectionHandlers(handlerValue, factory, verifier, handlerFailure),
+                    failureListener,
+                    acceptFailure);
         }
     }
 
@@ -116,12 +129,7 @@ public final class NioStrandServer {
                 try {
                     server.setOption(StandardSocketOptions.SO_REUSEADDR, true);
                     server.bind(address);
-                    final Listener listener = new Listener(
-                            server,
-                            server.getLocalAddress(),
-                            channel -> new Admission().admit(channel),
-                            common.executor,
-                            common.shutdownDeadlineNanos());
+                    final Listener listener = acceptFrom(server);
                     if (lifecycle.register(listener)) {
                         future.complete(listener);
                     } else {
@@ -137,6 +145,16 @@ public final class NioStrandServer {
             }
         }
         return future.thenApply(listener -> listener);
+    }
+
+    Listener acceptFrom(final ServerSocketChannel server) throws IOException {
+        return new Listener(
+                server,
+                server.getLocalAddress(),
+                channel -> new Admission().admit(channel),
+                new AcceptFailureNotice(common.executor, acceptFailure),
+                common.executor,
+                common.shutdownDeadlineNanos());
     }
 
     private static void closeQuietly(final ServerSocketChannel server) {
