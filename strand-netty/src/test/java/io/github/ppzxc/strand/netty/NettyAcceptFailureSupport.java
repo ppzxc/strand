@@ -81,6 +81,6 @@ final class NettyAcceptFailureSupport {
 
     static void failOnLoop(final StrandServerChannel listening, final String message)
             throws InterruptedException, ExecutionException, TimeoutException {
-        AppFixture.get(listening.eventLoop().submit(() -> fail(listening.pipeline(), message)));
+        AppFixture.get(listening.pipeline().channel().eventLoop().submit(() -> fail(listening.pipeline(), message)));
     }
 }

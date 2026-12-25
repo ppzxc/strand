@@ -139,7 +139,11 @@ class NettyAcceptFailureNoticeTest {
         NettyAcceptFailureSupport.failOnLoop(listening, "second");
         closeables.track(AppFixture.get(fixture.clientBuilder().build().connect(listening.localAddress()))::abort);
         AppSupport.awaitTrue(() -> {
-            listening.eventLoop().execute(() -> NettyAcceptFailureSupport.fail(listening.pipeline(), "third"));
+            listening
+                    .pipeline()
+                    .channel()
+                    .eventLoop()
+                    .execute(() -> NettyAcceptFailureSupport.fail(listening.pipeline(), "third"));
             return notified.size() == 2;
         });
 
