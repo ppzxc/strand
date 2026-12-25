@@ -24,6 +24,7 @@ public final class NioStrandClient {
     private final CommonSettings.Common common;
     private final EndpointConfigSource configSource;
     private final ConnectionHandlers handlers;
+    private final @Nullable InetSocketAddress localAddress;
     private final TcpConnector.Resolver resolverValue;
     private final long credentialBytes;
     private final OwnerShutdown lifecycle;
@@ -32,6 +33,7 @@ public final class NioStrandClient {
             final CommonSettings.Common common,
             final EndpointConfigSource configSource,
             final ConnectionHandlers handlers,
+            final @Nullable InetSocketAddress localAddress,
             final TcpConnector.Resolver resolverValue,
             final long credentialBytes) {
         this.resolverValue = resolverValue;
@@ -39,6 +41,7 @@ public final class NioStrandClient {
         this.common = common;
         this.configSource = configSource;
         this.handlers = handlers;
+        this.localAddress = localAddress;
         this.lifecycle = common.newOwnerShutdown(null);
     }
 
@@ -54,6 +57,7 @@ public final class NioStrandClient {
     public static final class Builder extends CommonSettings<Builder> {
         private @Nullable Credentials credentialsValue;
         private @Nullable RequestHandler handlerValue;
+        private @Nullable InetSocketAddress localValue;
         private TcpConnector.Resolver resolverValue = InetAddress::getAllByName;
 
         private Builder() {
@@ -86,6 +90,15 @@ public final class NioStrandClient {
             return this;
         }
 
+        @CanIgnoreReturnValue
+        public Builder localAddress(final InetSocketAddress value) {
+            if (Objects.requireNonNull(value, "localAddress").isUnresolved()) {
+                throw new IllegalArgumentException("localAddress는 해석된 주소여야 한다: " + value);
+            }
+            this.localValue = value;
+            return this;
+        }
+
         public NioStrandClient build() {
             final Common common = validate();
             final Credentials auth = credentialsValue;
@@ -96,6 +109,7 @@ public final class NioStrandClient {
                         return auth == null ? config : config.auth(auth.mechanism(), auth.secret());
                     },
                     new ConnectionHandlers(handlerValue, null, null, handlerFailure),
+                    localValue,
                     resolverValue,
                     auth == null ? 0 : auth.mechanism().length() + auth.secret().length);
         }
@@ -180,6 +194,7 @@ public final class NioStrandClient {
                     new TcpConnector(
                             budgets,
                             target,
+                            localAddress,
                             common.tlsContext(),
                             resolverValue,
                             common.executor,

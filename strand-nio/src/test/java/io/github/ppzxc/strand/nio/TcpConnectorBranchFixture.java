@@ -34,7 +34,7 @@ class TcpConnectorBranchFixture {
     TcpConnector connector(
             final InetSocketAddress address, final TcpConnector.Resolver resolver, final LongSupplier clock) {
         return new TcpConnector(
-                budgets, address, null, resolver, fixture.executor, state, new PreparationBytes(budgets), clock);
+                budgets, address, null, null, resolver, fixture.executor, state, new PreparationBytes(budgets), clock);
     }
 
     static InetSocketAddress unresolved(final int port) {
