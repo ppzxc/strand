@@ -29,8 +29,10 @@ public final class NettyStrandClient {
     private final CommonSettings.Common common;
     private final EndpointConfigSource configSource;
     private final @Nullable RequestHandler handler;
+    private final @Nullable InetSocketAddress localAddress;
     private final HostResolver resolver;
     private final ConnectionParams.ChannelSource channels;
+    private final HandlerFailureNotice handlerFailure;
     private final long credentialBytes;
     private final OwnerShutdown lifecycle;
 
@@ -38,15 +40,19 @@ public final class NettyStrandClient {
             final CommonSettings.Common common,
             final EndpointConfigSource configSource,
             final @Nullable RequestHandler handler,
+            final @Nullable InetSocketAddress localAddress,
             final HostResolver resolver,
             final ConnectionParams.ChannelSource channels,
+            final HandlerFailureNotice handlerFailure,
             final long credentialBytes) {
         this.credentialBytes = credentialBytes;
         this.common = common;
         this.configSource = configSource;
         this.handler = handler;
+        this.localAddress = localAddress;
         this.resolver = resolver;
         this.channels = channels;
+        this.handlerFailure = handlerFailure;
         this.lifecycle = common.newOwnerShutdown(null);
     }
 
@@ -62,6 +68,7 @@ public final class NettyStrandClient {
     public static final class Builder extends CommonSettings<Builder> {
         private @Nullable Credentials credentialsValue;
         private @Nullable RequestHandler requestHandler;
+        private @Nullable InetSocketAddress localValue;
         private HostResolver hostResolver = HostResolver.SYSTEM;
         private ConnectionParams.ChannelSource channelSource = StrandChannel::new;
 
@@ -101,6 +108,15 @@ public final class NettyStrandClient {
             return this;
         }
 
+        @CanIgnoreReturnValue
+        public Builder localAddress(final InetSocketAddress value) {
+            if (Objects.requireNonNull(value, "localAddress").isUnresolved()) {
+                throw new IllegalArgumentException("localAddress는 해석된 주소여야 한다: " + value);
+            }
+            this.localValue = value;
+            return this;
+        }
+
         public NettyStrandClient build() {
             final Common common = validate();
             final Credentials auth = credentialsValue;
@@ -111,8 +127,10 @@ public final class NettyStrandClient {
                         return auth == null ? config : config.auth(auth.mechanism(), auth.secret());
                     },
                     requestHandler,
+                    localValue,
                     hostResolver,
                     channelSource,
+                    new HandlerFailureNotice(handlerFailure),
                     auth == null ? 0 : auth.mechanism().length() + auth.secret().length);
         }
     }
@@ -253,7 +271,8 @@ public final class NettyStrandClient {
                     common.deadlineAt(now),
                     common.closeFinishNanos,
                     common.writeQueueBytes);
-            params.configureClientAttempt(state, released, preparationBytes, resolver, channels, transport);
+            params.configureClientAttempt(
+                    state, released, preparationBytes, localAddress, resolver, channels, transport, handlerFailure);
             final StrandChannel channel;
             try {
                 channel = params.openChannel();

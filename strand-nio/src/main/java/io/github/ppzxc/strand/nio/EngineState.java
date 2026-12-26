@@ -7,7 +7,6 @@ import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.core.internal.CollectionSpace;
 import io.github.ppzxc.strand.core.internal.Endpoint;
 import io.github.ppzxc.strand.core.internal.EndpointOutput;
-import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.core.internal.PreparationState;
 import io.github.ppzxc.strand.core.internal.WriteQueueLimit;
 import io.github.ppzxc.strand.nio.internal.Passage;
@@ -31,7 +30,6 @@ class EngineState {
     static final byte[] EMPTY = new byte[0];
     static final long NANOS_PER_MILLI = 1_000_000L;
     static final long NO_DEADLINE = Long.MIN_VALUE;
-    static final long EARLY_OVERHEAD = 64;
     private static final long CLOSE_SLOTS = 1;
 
     final NioStrandConnection facade;
@@ -48,7 +46,7 @@ class EngineState {
     final AtomicBoolean handlerPrepared = new AtomicBoolean();
     PreparationStage stage;
     final PreparationState preparation = new PreparationState();
-    final Deque<Event> earlyRequests = new ArrayDeque<>();
+    final Deque<EarlyRequest> earlyRequests = new ArrayDeque<>();
 
     @Nullable
     Endpoint loopEndpoint;
@@ -68,8 +66,7 @@ class EngineState {
     EngineState(final NioStrandConnection facade, final ConnectionParams params) {
         this.facade = facade;
         this.params = params;
-        this.stage =
-                params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
+        this.stage = PreparationStage.CONNECTION;
         final int eventSlots = ProgressSpace.eventSlots(
                 params.budgets().usage(Resource.RESULT_EVENT_BYTES).limit(), params.maxFrameSize());
         this.drainSpace = CollectionSpace.of(eventSlots, Integer.MAX_VALUE);
@@ -135,14 +132,11 @@ class EngineState {
 
     final void dropEarlyRequests(final boolean refuse) {
         final Endpoint endpoint = loopEndpoint;
-        for (Event early = earlyRequests.poll(); early != null; early = earlyRequests.poll()) {
+        for (EarlyRequest early = earlyRequests.poll(); early != null; early = earlyRequests.poll()) {
             if (refuse && endpoint != null) {
                 endpoint.refuseRequest(early.streamId());
             }
-            params.budgets()
-                    .release(
-                            Resource.PREPARATION_BYTES,
-                            (long) early.body().length + early.extensions().length + EARLY_OVERHEAD);
+            params.budgets().release(Resource.PREPARATION_BYTES, early.preparationBytes());
         }
     }
 

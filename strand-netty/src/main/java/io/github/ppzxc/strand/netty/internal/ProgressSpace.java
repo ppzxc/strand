@@ -37,8 +37,8 @@ public final class ProgressSpace {
             final @Nullable TlsSizes tls) {
         final long control =
                 Math.multiplyExact(Endpoint.outputsNeeded(outgoingRequests, 0, incomingRequests), CONTROL_UNIT);
-        final long result = Math.addExact(maxFrameSize, Math.multiplyExact(Math.addExact(outgoingRequests, 1), (long)
-                Endpoint.FRAME_HEADER_SIZE));
+        final long results = Math.multiplyExact(Math.addExact(outgoingRequests, 1), (long) Endpoint.FRAME_HEADER_SIZE);
+        final long result = Math.addExact(maxFrameSize + Endpoint.MAX_REASON_BYTES, results);
         final long tlsApp = tls == null ? 0 : tls.applicationBufferSize();
         final long tlsPacket = tls == null ? 0 : tls.packetBufferSize();
         return new ProgressSpace(maxFrameSize, control, result, tlsApp, 3L * tlsPacket, tlsPacket);

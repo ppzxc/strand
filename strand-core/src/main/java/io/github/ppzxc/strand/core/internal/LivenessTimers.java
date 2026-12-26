@@ -11,6 +11,8 @@ final class LivenessTimers extends LivenessClock {
 
     static final long NO_WAIT = 0;
 
+    static final long NO_ROUND_TRIP = -1;
+
     static final int PING_PAYLOAD_SIZE = 8;
 
     static final byte[] NO_PING = new byte[0];
@@ -41,6 +43,7 @@ final class LivenessTimers extends LivenessClock {
 
         boolean started;
         long deadline;
+        long startedNanos;
 
         boolean matches(final Kind expectedKind, final byte @Nullable [] expectedPayload) {
             return kind == expectedKind && Arrays.equals(payload, expectedPayload);
@@ -75,6 +78,7 @@ final class LivenessTimers extends LivenessClock {
         if (wait != null && !wait.started) {
             wait.started = true;
             wait.deadline = now + ackTimeoutMs;
+            wait.startedNanos = elapsedNanos;
         }
     }
 
@@ -89,6 +93,7 @@ final class LivenessTimers extends LivenessClock {
                 }
                 if (kind == Kind.PING) {
                     pingCount--;
+                    measureRoundTrip(wait);
                 }
                 return;
             }
@@ -141,6 +146,12 @@ final class LivenessTimers extends LivenessClock {
         unsentIdleId = NO_WAIT;
         waits.clear();
         pingCount = 0;
+    }
+
+    private void measureRoundTrip(final PendingWait ping) {
+        if (ping.started) {
+            roundTripNanos = elapsedNanos - ping.startedNanos;
+        }
     }
 
     private boolean unackedPassed(final long now) {

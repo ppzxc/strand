@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 final class TcpConnector implements ConnectionParams.PassageOpener {
     private final ConnectionBudgets budgets;
     private final InetSocketAddress address;
+    private final @Nullable InetSocketAddress localAddress;
     private final @Nullable SSLContext tlsContext;
     private final Resolver resolver;
     private final Executor executor;
@@ -43,6 +44,7 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
     TcpConnector(
             final ConnectionBudgets budgets,
             final InetSocketAddress address,
+            final @Nullable InetSocketAddress localAddress,
             final @Nullable SSLContext tlsContext,
             final Resolver resolver,
             final Executor executor,
@@ -51,6 +53,7 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
             final LongSupplier nanoClock) {
         this.budgets = budgets;
         this.address = address;
+        this.localAddress = localAddress;
         this.tlsContext = tlsContext;
         this.resolver = resolver;
         this.executor = executor;
@@ -96,14 +99,17 @@ final class TcpConnector implements ConnectionParams.PassageOpener {
         state.registerAbort(() -> PassageFactory.closeQuietly(channel));
         try {
             channel.setOption(StandardSocketOptions.TCP_NODELAY, true);
+            if (localAddress != null) {
+                channel.bind(localAddress);
+            }
             channel.socket().connect(target, (int) Math.min(remainingNanos / 1_000_000L + 1, Integer.MAX_VALUE));
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             PassageFactory.closeQuietly(channel);
             throw e;
         } finally {
             state.registerAbort(null);
         }
-        return PassageFactory.open(channel, tlsContext, target.getHostString(), target.getPort());
+        return PassageFactory.openClient(channel, tlsContext, target.getHostString(), target.getPort());
     }
 
     private List<InetSocketAddress> targets(final long deadline, final long... resolvedBytes) throws IOException {

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
 import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.Nullable;
@@ -40,6 +41,9 @@ abstract class CommonSettings<B extends CommonSettings<B>> extends CommonChannel
 
     @Nullable
     Duration shutdownLimit;
+
+    @Nullable
+    BiConsumer<IncomingRequest, Throwable> handlerFailure;
 
     long queueLimit;
     Duration finishLimit;
@@ -89,6 +93,12 @@ abstract class CommonSettings<B extends CommonSettings<B>> extends CommonChannel
     @CanIgnoreReturnValue
     public B closeFinishDeadline(final Duration value) {
         this.finishLimit = Objects.requireNonNull(value, "closeFinishDeadline");
+        return self();
+    }
+
+    @CanIgnoreReturnValue
+    public B onHandlerFailure(final BiConsumer<IncomingRequest, Throwable> value) {
+        this.handlerFailure = Objects.requireNonNull(value, "onHandlerFailure");
         return self();
     }
 

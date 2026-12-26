@@ -59,15 +59,23 @@ final class NettyRig extends AppRig {
                 .onConnectionFailure(failure -> setup.failureListener.run())
                 .shutdownDeadline(setup.deadline)
                 .maxFrameSize(spec.maxFrameSize)
-                .security(serverSecurity)
-                .authenticate(credentials -> {
-                    final Object principal = setup.authCheck.verify(credentials.mechanism());
+                .security(
+                        setup.mutualTlsContext == null
+                                ? serverSecurity
+                                : NettySecurity.mutualTls(setup.mutualTlsContext))
+                .authenticate(request -> {
+                    final Object principal = setup.authCheck.verify(
+                            new AppTypes.AuthRequest(request.remoteAddress(), request.peerCertificates()));
                     return principal == null
                             ? AuthenticationResult.rejected()
                             : setup.lifetime.isPresent()
                                     ? AuthenticationResult.accepted(principal, setup.lifetime.getAsLong())
                                     : AuthenticationResult.accepted(principal);
                 });
+        if (setup.handlerFailure != null) {
+            builder.onHandlerFailure((request, failure) ->
+                    setup.handlerFailure.accept(new NettyAdapters.RequestAdapter(request), failure));
+        }
         if (setup.handlerFactory != null) {
             builder.handlerFactory(connection -> NettyAdapters.prepared(
                     setup.handlerFactory.create(new NettyAdapters.ConnectionAdapter(connection))));
@@ -119,8 +127,11 @@ final class NettyRig extends AppRig {
                 .ackTimeout(
                         setup.ackTimeout == null ? Duration.ofMillis(EndpointConfig.DEFAULT_ACK_MS) : setup.ackTimeout)
                 .maxFrameSize(spec.maxFrameSize)
-                .security(clientSecurity)
+                .security(setup.tlsContext == null ? clientSecurity : NettySecurity.tls(setup.tlsContext))
                 .handler(NettyAdapters.handler(setup.requestHandler));
+        if (setup.sourceAddress != null) {
+            clientBuilder.localAddress(setup.sourceAddress);
+        }
         if (setup.queueLimitBytes > 0) {
             clientBuilder.writeQueueBytes(setup.queueLimitBytes);
         }

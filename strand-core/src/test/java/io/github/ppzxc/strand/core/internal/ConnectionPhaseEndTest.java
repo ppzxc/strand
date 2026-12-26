@@ -31,7 +31,7 @@ class ConnectionPhaseEndTest {
         softly.assertThat(subject.phase()).isEqualTo(Phase.CLOSED);
         softly.assertThat(subject.isEnded()).isTrue();
         softly.assertThat(subject.shouldCloseTransport()).isFalse();
-        softly.assertThat(subject.closeReceived(NO_ERROR)).isFalse();
+        softly.assertThat(subject.closeReceived(NO_ERROR, "")).isFalse();
         softly.assertAll();
     }
 
@@ -91,7 +91,7 @@ class ConnectionPhaseEndTest {
         final SoftAssertions softly = new SoftAssertions();
         final ConnectionPhase subject = ConnectionPhaseFixture.server(Phase.OPEN);
         subject.connectionFailed();
-        subject.closeReceived(NO_ERROR);
+        subject.closeReceived(NO_ERROR, "");
 
         softly.assertThat(subject.closeReason().kind()).isEqualTo(CloseReason.Kind.ERROR_CLOSE);
         softly.assertThat(subject.closeReason().errorCode()).isEqualTo(ErrorCode.PROTOCOL_ERROR);

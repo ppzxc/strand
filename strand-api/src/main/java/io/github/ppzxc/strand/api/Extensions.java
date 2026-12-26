@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.api;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -8,6 +9,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -76,6 +78,13 @@ public final class Extensions {
     public Optional<byte[]> get(final int tag) {
         final byte[] value = values.get(tag);
         return value == null ? Optional.empty() : Optional.of(value.clone());
+    }
+
+    public OptionalLong timeoutMillis() {
+        final byte[] value = values.get(1);
+        return value == null
+                ? OptionalLong.empty()
+                : OptionalLong.of(Integer.toUnsignedLong(ByteBuffer.wrap(value).getInt()));
     }
 
     public static final class Builder {

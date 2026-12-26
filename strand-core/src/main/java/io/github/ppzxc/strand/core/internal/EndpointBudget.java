@@ -12,6 +12,8 @@ public class EndpointBudget {
 
     public static final int FRAME_HEADER_SIZE = Frames.HEADER_SIZE;
 
+    public static final int MAX_REASON_BYTES = 1024;
+
     protected static final long MIN_DEADLINE_MS = 1L;
 
     protected static final byte[] NO_BYTES = new byte[0];

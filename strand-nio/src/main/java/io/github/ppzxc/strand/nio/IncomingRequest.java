@@ -6,7 +6,12 @@ import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.core.internal.Status;
+import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 public final class IncomingRequest {
     private final ConnectionEngine engine;
@@ -16,6 +21,7 @@ public final class IncomingRequest {
     private final byte[] payloadBytes;
     private final Extensions requestExtensions;
     private final Result<RequestEnd> endedResult;
+    private final LongSupplier elapsedNanos;
 
     @SuppressWarnings("PMD.ArrayIsStoredDirectly")
     IncomingRequest(
@@ -25,7 +31,8 @@ public final class IncomingRequest {
             final int requestType,
             final Extensions requestExtensions,
             final byte[] payloadBytes,
-            final ResultCompletion<RequestEnd> endedResult) {
+            final ResultCompletion<RequestEnd> endedResult,
+            final LongSupplier elapsedNanos) {
         this.engine = engine;
         this.connectionValue = connectionValue;
         this.incomingState = incomingState;
@@ -33,6 +40,7 @@ public final class IncomingRequest {
         this.requestExtensions = requestExtensions;
         this.payloadBytes = payloadBytes;
         this.endedResult = endedResult.asResult();
+        this.elapsedNanos = elapsedNanos;
     }
 
     public int type() {
@@ -45,6 +53,15 @@ public final class IncomingRequest {
 
     public Extensions extensions() {
         return requestExtensions;
+    }
+
+    public Optional<Duration> remainingTime() {
+        final OptionalLong timeout = requestExtensions.timeoutMillis();
+        return timeout.isPresent() ? Optional.of(remainingOf(timeout.getAsLong())) : Optional.empty();
+    }
+
+    private Duration remainingOf(final long timeoutMillis) {
+        return Duration.ofNanos(Math.max(0, TimeUnit.MILLISECONDS.toNanos(timeoutMillis) - elapsedNanos.getAsLong()));
     }
 
     public NioStrandConnection connection() {

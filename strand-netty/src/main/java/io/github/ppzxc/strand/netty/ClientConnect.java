@@ -6,6 +6,7 @@ import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.ChannelException;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.EventLoop;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -13,11 +14,13 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class ClientConnect {
     private final EngineState state;
     private final ConnectionParams params;
+    private final EventLoop eventLoop;
     private final ConnectionTeardown teardown;
     private final ChannelSetup setup;
     private final ConnectTargets connectTargets;
@@ -30,6 +33,7 @@ final class ClientConnect {
             final ConnectTargets connectTargets) {
         this.state = state;
         this.params = params;
+        this.eventLoop = params.eventLoop();
         this.teardown = teardown;
         this.setup = setup;
         this.connectTargets = connectTargets;
@@ -120,7 +124,7 @@ final class ClientConnect {
             final ChannelFuture registration, final StrandChannel current, final InetSocketAddress target) {
         registration.addListener((ChannelFutureListener) future -> {
             if (future.isSuccess()) {
-                current.connect(target).addListener((ChannelFutureListener) connected -> {
+                current.connect(target, params.localAddress).addListener((ChannelFutureListener) connected -> {
                     if (!connected.isSuccess()) {
                         connectFailed(current, connected.cause());
                     }
@@ -146,9 +150,19 @@ final class ClientConnect {
             state.replaceChannel(next);
             setup.installChannel(next);
             failed.close();
-            connectNext();
+            connectNextAfter(failed);
         } catch (ChannelException e) {
             setup.setupFailed(e);
+        }
+    }
+
+    private void connectNextAfter(final StrandChannel failed) {
+        if (params.localAddress != null && failed.socketHeld() && !eventLoop.isShuttingDown()) {
+            eventLoop
+                    .schedule(() -> {}, EngineState.WRITE_RETRY_NANOS, TimeUnit.NANOSECONDS)
+                    .addListener(waited -> connectNextAfter(failed));
+        } else if (!teardown.attemptEnded()) {
+            connectNext();
         }
     }
 }

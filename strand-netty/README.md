@@ -11,7 +11,7 @@ Netty는 앱이 제공한다. 이 모듈은 Netty를 컴파일에만 쓰고 런�
 | TCP | `netty-transport` |
 | WebSocket | `netty-transport`와 `netty-codec-http` (같은 Netty 버전) |
 
-TCP만 쓰면 `netty-codec-http`가 클래스패스에 없어도 동작한다. WebSocket을 고른 `listen`·`connect`·`connectAttempt` 호출은 코덱이 없으면 `IllegalStateException`으로 곧바로 실패한다. 지원하는 Netty 하한은 4.1.141.Final이고 `-PnettyVersion=<버전>`으로 반복 검증한다.
+TCP만 쓰면 `netty-codec-http`가 클래스패스에 없어도 동작한다. WebSocket을 고른 `listen`·`connect`·`connectAttempt` 호출은 코덱이 없으면 `IllegalStateException`으로 곧바로 실패한다. 지원하는 Netty 하한은 4.1.141.Final이다. CI는 하한 버전으로 컴파일한 모듈을 4.1.142.Final과 4.2.22.Final에서도 테스트한다. 같은 검증은 `./gradlew :strand-netty:test :strand-netty:testWithoutCodec -PtestNettyVersion=4.2.22.Final`로 실행한다. 다른 버전은 `gradle/verification-metadata.xml`에 체크섬을 먼저 추가해야 한다.
 
 ## 정적 분석 annotation
 
@@ -39,11 +39,28 @@ NettyStrandConnection connection =
 
 `executor`는 인증, 핸들러 팩터리, 핸들러 호출, 알림과 기본 관찰을 실행한다. 이 실행기는 작업을 호출자 스레드에서 바로 실행하면 안 된다. 앱은 연결을 반환하는 작업과 Netty Future 리스너를 짧게 유지하고, 오래 걸리는 업무는 앱 실행기로 넘긴다. `listen`과 `connect`의 Future는 관련 EventLoop에서 완료되며, `NettyResults.toFuture`로 만든 요청 Future와 그 Future에 등록한 리스너도 연결 EventLoop를 따른다. Future 완료는 리스너 실행 성공을 보장하지 않는다.
 
+## 운영 설정
+
+모두 선택 사항이고 TCP와 WebSocket에서 같다. 알림 함수는 앱 실행기에서 부르고, 알림 함수가 던진 예외는 무시한다.
+
+- `ResourceLimits.forConnections(perConnection, connections)`는 연결 하나의 한도에 연결 수를 곱해 전체 한도를 만든다. 연결 한도의 진행 공간은 `ConnectionLimits.Builder.progressBytes(NettyMinimumProgress.of(...))`로 채운다. 준비 중인 연결과 준비 작업의 한도도 연결 수와 같아지므로, 따로 줄이려면 `OwnerLimits`를 직접 만든다.
+- `NettyStrandServer.Builder.onAcceptFailure`는 새 연결의 accept가 실패했을 때 원인을 받는다. 대개 파일 디스크립터가 모자란다는 뜻이다. `Listener`는 1초 동안 수락을 쉬었다가 스스로 다시 시도하고, 연속 실패는 첫 번만 알리며, accept가 한 번 성공한 뒤의 실패는 다시 알린다. accept가 `IOException`이 아닌 오류(예: `OutOfMemoryError`)로 실패하면 Netty가 리스닝 채널을 닫는다. 이때는 이 알림 대신 `Listener.closed()`가 완료된다.
+- `NettyStrandServer.Builder.onConnectionFailure`는 수락한 뒤 준비를 마치지 못한 연결을 받는다. 스레드나 메모리가 모자라 시작하지 못한 연결도 `CONNECTION` 단계로 한 번 전달된다.
+- 서버와 클라이언트 Builder의 `onHandlerFailure`는 요청 핸들러가 던진 예외를 그 요청과 함께 받는다. 예외의 내용은 상대에게 가지 않는다.
+- `NettySecurity.mutualTls`는 클라이언트 인증서를 반드시 요구하는 서버를 만든다. wss에도 적용된다. 클라이언트에서는 `tls`와 같다. 인증기는 `AuthenticationRequest`의 `peerCertificates()`와 `remoteAddress()`를 읽을 수 있고, 검증된 인증서가 없으면 목록이 비어 있다.
+- `NettyStrandClient.Builder.localAddress`는 나가는 연결의 로컬 주소를 정한다. 포트는 보통 0으로 둔다. 포트까지 정하면 그 포트가 풀릴 때까지 다음 연결이 bind에서 실패한다. 실패 원인은 Netty가 감싼 `SocketException`이고 그 안의 원인이 `BindException`이다.
+- `IncomingRequest.remainingTime()`은 상대가 보낸 timeout에서 요청을 받은 뒤 지난 시간을 뺀 값이다. timeout이 없으면 비어 있고, 지났으면 0이다. 하위 호출의 기한으로 쓴다.
+- `NettyStrandConnection.lastPingRoundTrip()`은 마지막 PING의 왕복 시간이다. 유휴 연결에 보내는 PING에서만 갱신되므로 바쁜 연결에서는 오래된 값이거나 비어 있다. 로컬 쓰기 대기가 포함될 수 있다. WebSocket Ping은 재지 않는다.
+- `CloseNotice.reason()`은 상대가 정한 문자열이다. 1024바이트에서 자르지만 내용은 신뢰할 수 없으므로, 로그에 남길 때 이스케이프하고 판단에 쓰지 않는다.
+
+연결 수락 대기열의 길이는 Netty 기본값을 쓴다. Linux에서는 Netty가 시작할 때 읽은 `net.core.somaxconn`이며, `ss -ltn`의 `Send-Q`에서 확인한다.
+
 ## WebSocket 규칙
 
 - **경로**: `Transport.webSocket(path)`의 경로(생략하면 `/`)와 정확히 일치하는 요청만 업그레이드한다. 경로가 다르거나 WebSocket 업그레이드가 아닌 HTTP 요청은 HTTP 404로 거절하고 연결을 닫는다. `Sec-WebSocket-Key`나 `Sec-WebSocket-Version`이 없는 업그레이드는 HTTP 400으로 거절한다. 질의 문자열은 경로에 들지 않는다.
 - **하위 프로토콜**: `strand`로 고정이며 설정으로 열지 않는다. 클라이언트는 `strand`만 제시한다. 서버는 `strand`가 제시되지 않은 업그레이드를 HTTP 400으로 거절하고, 클라이언트는 서버가 `strand`를 선택하지 않고 응답하면 연결 시도를 실패시킨다.
 - **Host 헤더**: 클라이언트가 연결 주소에서 만든다.
+- **사용자 지정 헤더**: API 게이트웨이가 요구하는 헤더는 `Transport.webSocket("/strand").header("X-Api-Key", key)`로 더한다. 클라이언트는 더한 순서대로 업그레이드 요청에만 싣는다. 같은 이름을 다시 더하면 헤더 줄이 하나 더 생긴다. 핸드셰이크가 정하는 헤더(`Host`, `Upgrade`, `Connection`, `Origin`, `Content-Length`, `Transfer-Encoding`, `Sec-WebSocket-*`)는 더할 수 없고, 헤더가 있는 전송은 `listen`에 쓸 수 없다. TLS를 쓰지 않으면 헤더는 평문으로 나간다. strand 서버는 이 헤더를 읽지 않으므로 연결 인증(AUTH)을 대신하지 못한다.
 - **메시지**: 프레임 하나가 바이너리 메시지 하나이고 연결 서문이 첫 메시지다. 받은 텍스트 메시지와 크기가 `4 + length`와 다른 메시지는 연결 오류다. 조각난 메시지는 `max_frame_size`까지 모아 한 메시지로 보며, 한도를 넘는 프레임·누적은 메모리를 쓰기 전에 거절한다.
 - **Ping·Pong**: WebSocket Ping에는 Pong으로 답하지만 생존 확인에는 쓰지 않는다. 유휴 PING과 확인 대기는 규격 3.3절·3.4.1절을 따른다.
 - **준비**: 준비 기한은 TCP 수락(연결)부터 WebSocket 업그레이드, TLS, HELLO, 인증까지 센다. 업그레이드 실패(경로·하위 프로토콜 거절 포함)는 `PreparationStage.UPGRADE`의 준비 실패로 `onConnectionFailure`·`PreparationFailedException`에 나오고 원인은 `WebSocketUpgradeException`이다.

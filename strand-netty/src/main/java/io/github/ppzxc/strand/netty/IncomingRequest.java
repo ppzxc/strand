@@ -6,7 +6,12 @@ import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ResultCompletion;
 import io.github.ppzxc.strand.core.internal.Status;
+import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 public final class IncomingRequest {
     private final IncomingRequests requests;
@@ -18,6 +23,7 @@ public final class IncomingRequest {
 
     private final Extensions extensionsValue;
     private final Result<RequestEnd> endedValue;
+    private final LongSupplier elapsedNanos;
 
     @SuppressWarnings("PMD.ArrayIsStoredDirectly")
     IncomingRequest(
@@ -27,7 +33,8 @@ public final class IncomingRequest {
             final int type,
             final Extensions extensions,
             final byte[] payload,
-            final ResultCompletion<RequestEnd> ended) {
+            final ResultCompletion<RequestEnd> ended,
+            final LongSupplier elapsedNanos) {
         this.requests = requests;
         this.connectionValue = connection;
         this.stateValue = state;
@@ -35,6 +42,7 @@ public final class IncomingRequest {
         this.extensionsValue = extensions;
         this.payloadValue = payload;
         this.endedValue = ended.asResult();
+        this.elapsedNanos = elapsedNanos;
     }
 
     public int type() {
@@ -47,6 +55,15 @@ public final class IncomingRequest {
 
     public Extensions extensions() {
         return extensionsValue;
+    }
+
+    public Optional<Duration> remainingTime() {
+        final OptionalLong timeout = extensionsValue.timeoutMillis();
+        return timeout.isPresent() ? Optional.of(remainingOf(timeout.getAsLong())) : Optional.empty();
+    }
+
+    private Duration remainingOf(final long timeoutMillis) {
+        return Duration.ofNanos(Math.max(0, TimeUnit.MILLISECONDS.toNanos(timeoutMillis) - elapsedNanos.getAsLong()));
     }
 
     public NettyStrandConnection connection() {

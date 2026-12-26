@@ -4,4 +4,7 @@ useDefault = true
 [allowlist]
 description = "공개된 테스트 값: RFC 6455 1.3절의 예제 Sec-WebSocket-Key와 localhost 테스트 인증서"
 regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==$''']
-paths = ['''^strand-test-integration/src/test/resources/netty/localhost\.p12$''']
+paths = [
+    '''^strand-test-integration/src/test/resources/netty/localhost\.p12$''',
+    '''^strand-test-integration/src/test/resources/app/server\.p12$''',
+]

@@ -51,7 +51,7 @@ final class TransportOpener {
         if (!params.isWebSocketTransport()) {
             return null;
         }
-        final MessageWire wire = createWire(params);
+        final MessageWire wire = createWire(params, params.transport);
         if (params.role() == ConnectionParams.Role.CLIENT) {
             wire.start();
         }
@@ -71,12 +71,15 @@ final class TransportOpener {
         } else {
             engine = TlsEngines.serverWithoutAlpn(security.context);
         }
+        if (params.role() == ConnectionParams.Role.SERVER && security.clientAuth) {
+            engine.setNeedClientAuth(true);
+        }
         return engine;
     }
 
-    private static MessageWire createWire(final ConnectionParams params) throws IOException {
+    private static MessageWire createWire(final ConnectionParams params, final Transport transport) throws IOException {
         final int maxMessage = (int) params.maxFrameSize;
-        final String path = Objects.requireNonNull(params.webSocketPath());
+        final String path = Objects.requireNonNull(transport.path());
         final MessageWire wire;
         if (params.role() == ConnectionParams.Role.SERVER) {
             wire = WireFactory.server(path, maxMessage);
@@ -87,7 +90,7 @@ final class TransportOpener {
                 final URI quoted = new URI(params.hasTls() ? "wss" : "ws", authority, path, null, null);
                 final String address =
                         QUOTED_ESCAPE.matcher(quoted.toASCIIString()).replaceAll("%");
-                wire = WireFactory.client(new URI(address), maxMessage);
+                wire = WireFactory.client(new URI(address), maxMessage, transport.headers());
             } catch (URISyntaxException e) {
                 throw new IOException("연결 주소로 WebSocket 주소를 만들 수 없다: " + target, e);
             }

@@ -24,24 +24,21 @@ import org.jspecify.annotations.Nullable;
 @SuppressWarnings("PMD.LoosePackageCoupling")
 public final class NioStrandServer {
     private final CommonSettings.Common common;
-    private final CredentialVerifier verifier;
-    private final @Nullable RequestHandler handlerValue;
-    private final @Nullable ConnectionHandlerFactory factory;
+    private final ConnectionHandlers handlers;
     private final @Nullable Consumer<PreparationFailure> failureListener;
+    private final @Nullable Consumer<Throwable> acceptFailure;
     private final UnreleasedHandlers unreleased = new UnreleasedHandlers();
     private final OwnerShutdown lifecycle;
 
     private NioStrandServer(
             final CommonSettings.Common common,
-            final CredentialVerifier verifier,
-            final @Nullable RequestHandler handlerValue,
-            final @Nullable ConnectionHandlerFactory factory,
-            final @Nullable Consumer<PreparationFailure> failureListener) {
+            final ConnectionHandlers handlers,
+            final @Nullable Consumer<PreparationFailure> failureListener,
+            final @Nullable Consumer<Throwable> acceptFailure) {
         this.common = common;
-        this.verifier = verifier;
-        this.handlerValue = handlerValue;
-        this.factory = factory;
+        this.handlers = handlers;
         this.failureListener = failureListener;
+        this.acceptFailure = acceptFailure;
         this.lifecycle = common.newOwnerShutdown(unreleased);
     }
 
@@ -54,6 +51,7 @@ public final class NioStrandServer {
         private @Nullable RequestHandler handlerValue;
         private @Nullable ConnectionHandlerFactory factory;
         private @Nullable Consumer<PreparationFailure> failureListener;
+        private @Nullable Consumer<Throwable> acceptFailure;
 
         private Builder() {
             super();
@@ -98,13 +96,22 @@ public final class NioStrandServer {
             return this;
         }
 
+        @CanIgnoreReturnValue
+        public Builder onAcceptFailure(final Consumer<Throwable> value) {
+            this.acceptFailure = Objects.requireNonNull(value, "onAcceptFailure");
+            return this;
+        }
+
         public NioStrandServer build() {
             if (handlerValue != null && factory != null) {
                 throw new IllegalArgumentException("handler와 handlerFactory는 함께 쓸 수 없다");
             }
             final Common common = validate();
             return new NioStrandServer(
-                    common, Objects.requireNonNull(verifier), handlerValue, factory, failureListener);
+                    common,
+                    new ConnectionHandlers(handlerValue, factory, verifier, handlerFailure),
+                    failureListener,
+                    acceptFailure);
         }
     }
 
@@ -121,13 +128,8 @@ public final class NioStrandServer {
                 final ServerSocketChannel server = ServerSocketChannel.open();
                 try {
                     server.setOption(StandardSocketOptions.SO_REUSEADDR, true);
-                    server.bind(address);
-                    final Listener listener = new Listener(
-                            server,
-                            server.getLocalAddress(),
-                            channel -> new Admission().admit(channel),
-                            common.executor,
-                            common.shutdownDeadlineNanos());
+                    server.bind(address, Integer.MAX_VALUE);
+                    final Listener listener = acceptFrom(server);
                     if (lifecycle.register(listener)) {
                         future.complete(listener);
                     } else {
@@ -145,6 +147,17 @@ public final class NioStrandServer {
         return future.thenApply(listener -> listener);
     }
 
+    Listener acceptFrom(final ServerSocketChannel server) throws IOException {
+        final Admission admission = new Admission();
+        return new Listener(
+                server,
+                server.getLocalAddress(),
+                admission::admit,
+                new AcceptFailureNotice(admission::submit, cause -> admission.deliver(acceptFailure, cause)),
+                common.executor,
+                common.shutdownDeadlineNanos());
+    }
+
     private static void closeQuietly(final ServerSocketChannel server) {
         try {
             server.close();
@@ -160,11 +173,16 @@ public final class NioStrandServer {
             ready = true;
         }
 
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
         private void admit(final SocketChannel channel) {
-            final long now = common.nanoTime();
             final Optional<SocketAddress> remoteValue = remoteOf(channel);
             if (ready && remoteValue.isPresent()) {
-                acceptRemote(channel, remoteValue.get(), now);
+                final SocketAddress remote = remoteValue.get();
+                try {
+                    acceptRemote(channel, remote);
+                } catch (RuntimeException | Error e) {
+                    refuse(channel, remote, e);
+                }
             }
         }
 
@@ -180,52 +198,88 @@ public final class NioStrandServer {
             return remoteValue;
         }
 
-        private void acceptRemote(final SocketChannel channel, final SocketAddress remote, final long now) {
+        private void acceptRemote(final SocketChannel channel, final SocketAddress remote) {
             final ConnectionBudgets budgets = common.newConnectionBudgets();
             final Resource denied = ConnectionAdmission.admit(budgets, common.space);
             if (denied == null) {
-                startAdmitted(channel, remote, now, budgets);
+                startAdmitted(channel, remote, budgets);
             } else {
-                PassageFactory.closeQuietly(channel);
-                report(new PreparationFailure(
-                        remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied)));
+                refuse(channel, remote, new ResourceExhaustedException(denied));
             }
+        }
+
+        private void refuse(final SocketChannel channel, final SocketAddress remote, final Throwable cause) {
+            PassageFactory.closeQuietly(channel);
+            submit(() -> deliver(failureListener, new PreparationFailure(remote, PreparationStage.CONNECTION, cause)));
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
         private void startAdmitted(
-                final SocketChannel channel,
-                final SocketAddress remote,
-                final long now,
-                final ConnectionBudgets budgets) {
+                final SocketChannel channel, final SocketAddress remote, final ConnectionBudgets budgets) {
+            NioStrandConnection connection = null;
+            final boolean registered;
+            try {
+                connection = newConnection(channel, remote, budgets);
+                registered = lifecycle.register(connection);
+                if (registered) {
+                    connection.start();
+                }
+            } catch (RuntimeException | Error e) {
+                if (connection != null) {
+                    lifecycle.unregister(connection);
+                }
+                ConnectionAdmission.cancelAdmission(budgets, common.space);
+                throw e;
+            }
+            if (!registered) {
+                ConnectionAdmission.cancelAdmission(budgets, common.space);
+                PassageFactory.closeQuietly(channel);
+            }
+        }
+
+        private NioStrandConnection newConnection(
+                final SocketChannel channel, final SocketAddress remote, final ConnectionBudgets budgets) {
             final ConnectionParams params = new ConnectionParams(
                     ConnectionParams.Role.SERVER,
                     common.endpointConfig(),
-                    remaining -> PassageFactory.open(channel, common.tlsContext(), null, 0),
+                    remaining -> PassageFactory.openServer(channel, common.security),
                     remote,
                     new ConnectionRuntime(new SerialExecutor(common.executor), common.executor, budgets, common.space),
                     new ConnectionTiming(
                             common.maxFrameSize,
-                            common.deadlineAt(now),
+                            common.deadlineAt(common.nanoTime()),
                             common.closeFinishNanos,
                             common.writeQueueBytes,
                             common.nanoClock),
                     observer(),
-                    new ConnectionHandlers(handlerValue, factory, verifier));
+                    handlers);
             common.configureServer(params, unreleased);
             final NioStrandConnection connection = new NioStrandConnection(params);
-            if (lifecycle.register(connection)) {
-                params.onTerminated(() -> lifecycle.unregister(connection));
+            params.onTerminated(() -> lifecycle.unregister(connection));
+            return connection;
+        }
+
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
+        @CanIgnoreReturnValue
+        private boolean submit(final Runnable notice) {
+            boolean submitted;
+            try {
+                common.execute(notice);
+                submitted = true;
+            } catch (RuntimeException | Error e) {
+                submitted = false;
+            }
+            return submitted;
+        }
+
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
+        private <T> void deliver(final @Nullable Consumer<T> listener, final T notice) {
+            if (listener != null) {
                 try {
-                    connection.start();
-                } catch (RuntimeException | Error e) {
-                    lifecycle.unregister(connection);
-                    ConnectionAdmission.cancelAdmission(budgets, common.space);
-                    throw e;
+                    listener.accept(notice);
+                } catch (RuntimeException ignored) {
+                    IgnoredFailure.acknowledge();
                 }
-            } else {
-                ConnectionAdmission.cancelAdmission(budgets, common.space);
-                PassageFactory.closeQuietly(channel);
             }
         }
 
@@ -236,33 +290,12 @@ public final class NioStrandServer {
 
                 @Override
                 public void failed(final PreparationFailure failure) {
-                    deliver(failure);
+                    deliver(failureListener, failure);
                 }
 
                 @Override
                 public void rejected(PreparationFailure ignored) {}
             };
-        }
-
-        @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        private void report(final PreparationFailure failure) {
-            try {
-                common.execute(() -> deliver(failure));
-            } catch (RuntimeException ignored) {
-                IgnoredFailure.acknowledge();
-            }
-        }
-
-        @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        private void deliver(final PreparationFailure failure) {
-            final Consumer<PreparationFailure> listener = failureListener;
-            if (listener != null) {
-                try {
-                    listener.accept(failure);
-                } catch (RuntimeException ignored) {
-                    IgnoredFailure.acknowledge();
-                }
-            }
         }
     }
 

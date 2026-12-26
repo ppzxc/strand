@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.netty;
 
 import io.netty.util.concurrent.Promise;
+import java.net.InetSocketAddress;
 import org.jspecify.annotations.Nullable;
 
 class ConnectionAttempt extends ConnectionSignals {
@@ -11,13 +12,18 @@ class ConnectionAttempt extends ConnectionSignals {
     PreparationBytes preparationBytes;
 
     @Nullable
+    InetSocketAddress localAddress;
+
+    @Nullable
     UnreleasedHandlers unreleased;
+
+    private HandlerFailureNotice handlerFailure = new HandlerFailureNotice(null);
 
     ConnectionAttempt(final Object... supplied) {
         super(supplied);
     }
 
-    final void bindAttemptState(final ConnectAttemptState state) {
+    final void setAttempt(final ConnectAttemptState state) {
         attempt = state;
     }
 
@@ -25,20 +31,32 @@ class ConnectionAttempt extends ConnectionSignals {
             final ConnectAttemptState state,
             final Promise<@Nullable Void> completion,
             final PreparationBytes bytes,
+            final @Nullable InetSocketAddress bindAddress,
             final HostResolver hostResolver,
             final ConnectionParams.ChannelSource channelSource,
-            final Transport selectedTransport) {
-        bindAttemptState(state);
+            final Transport selectedTransport,
+            final HandlerFailureNotice failures) {
+        setAttempt(state);
         this.released = completion;
         this.preparationBytes = bytes;
+        this.localAddress = bindAddress;
         this.resolver = hostResolver;
         this.channels = channelSource;
         this.transport = selectedTransport;
+        this.handlerFailure = failures;
     }
 
-    final void configureServer(final @Nullable UnreleasedHandlers handlers, final Transport selectedTransport) {
+    final void configureServer(
+            final @Nullable UnreleasedHandlers handlers,
+            final Transport selectedTransport,
+            final HandlerFailureNotice failures) {
         this.unreleased = handlers;
         this.transport = selectedTransport;
+        this.handlerFailure = failures;
+    }
+
+    final void handlerFailed(final IncomingRequest request, final Throwable failure) {
+        handlerFailure.deliver(request, failure);
     }
 
     final void bindAttempt(final ConnectionEngine engine) {

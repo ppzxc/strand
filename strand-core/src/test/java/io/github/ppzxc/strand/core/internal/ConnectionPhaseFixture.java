@@ -38,13 +38,13 @@ final class ConnectionPhaseFixture {
         CLOSE_RECV_OK {
             @Override
             void apply(final ConnectionPhase connection) {
-                connection.closeReceived(NO_ERROR);
+                connection.closeReceived(NO_ERROR, "");
             }
         },
         CLOSE_RECV_ERROR {
             @Override
             void apply(final ConnectionPhase connection) {
-                connection.closeReceived(ERROR);
+                connection.closeReceived(ERROR, "");
             }
         },
         CONNECTION_FAILED {

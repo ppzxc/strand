@@ -10,5 +10,5 @@ public interface CredentialVerifier {
             justification =
                     "The callback contract permits checked provider failures, which the engine reports through the authentication failure path.")
     @SuppressWarnings("PMD.SignatureDeclareThrowsException")
-    AuthenticationResult verify(Credentials credentials) throws Exception;
+    AuthenticationResult verify(AuthenticationRequest request) throws Exception;
 }

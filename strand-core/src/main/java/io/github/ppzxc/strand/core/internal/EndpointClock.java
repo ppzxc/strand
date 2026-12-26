@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.core.internal;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import java.util.OptionalLong;
 
 public class EndpointClock extends EndpointPing {
 
@@ -77,6 +78,13 @@ public class EndpointClock extends EndpointPing {
         }
         this.elapsedNanos = elapsedNanos;
         now = elapsedNanos / Deadlines.NANOS_PER_MILLI;
+        timers.elapsedNanos = elapsedNanos;
+    }
+
+    public OptionalLong lastPingRoundTripNanos() {
+        return timers.roundTripNanos == LivenessTimers.NO_ROUND_TRIP
+                ? OptionalLong.empty()
+                : OptionalLong.of(timers.roundTripNanos);
     }
 
     public void advanceTo(final long elapsedNanos) {

@@ -51,16 +51,19 @@ final class ConnectionParams extends ConnectionAttempt {
     static final class TlsSettings {
         final SSLContext context;
         final TlsSizes sizes;
+        final boolean clientAuth;
         final @Nullable String clientHost;
         final int clientPort;
 
         TlsSettings(
                 final SSLContext context,
                 final TlsSizes sizes,
+                final boolean clientAuth,
                 final @Nullable String clientHost,
                 final int clientPort) {
             this.context = context;
             this.sizes = sizes;
+            this.clientAuth = clientAuth;
             this.clientHost = clientHost;
             this.clientPort = clientPort;
         }

@@ -20,7 +20,7 @@ class EngineIngress extends EnginePrep {
     }
 
     @Override
-    final void deliverEarly(final LoopEvents loop, final Event event) {
+    final void deliverEarly(final LoopEvents loop, final Event event, final long receivedAtNanos) {
         final long streamId = event.streamId();
         final byte[] body = event.body();
         final byte[] wireExtensions = event.extensions();
@@ -30,14 +30,15 @@ class EngineIngress extends EnginePrep {
             if (handler == null) {
                 loop.endpoint().respond(streamId, Status.UNIMPLEMENTED, EMPTY);
             } else if (reserveIncoming(bytes)) {
-                acceptIncoming(loop, event, handler, bytes, wireExtensions, body);
+                acceptIncoming(loop, event, receivedAtNanos, handler, bytes, wireExtensions, body);
             } else {
                 loop.endpoint().refuseRequest(streamId);
             }
         } else {
-            final long cost = (long) body.length + wireExtensions.length + EARLY_OVERHEAD;
-            if (preparation.isPreparing() && params.budgets().tryReserve(Resource.PREPARATION_BYTES, cost)) {
-                earlyRequests.add(event);
+            final EarlyRequest early = new EarlyRequest(event, receivedAtNanos);
+            if (preparation.isPreparing()
+                    && params.budgets().tryReserve(Resource.PREPARATION_BYTES, early.preparationBytes())) {
+                earlyRequests.add(early);
             } else {
                 loop.endpoint().refuseRequest(streamId);
             }
@@ -48,6 +49,7 @@ class EngineIngress extends EnginePrep {
     private void acceptIncoming(
             final LoopEvents loop,
             final Event event,
+            final long receivedAtNanos,
             final RequestHandler handler,
             final long bytes,
             final byte[] wireExtensions,
@@ -59,7 +61,14 @@ class EngineIngress extends EnginePrep {
                 params.budgets().ownerObservationBudget());
         final IncomingState state = new IncomingState(streamId, bytes, ended);
         final IncomingRequest request = new IncomingRequest(
-                (ConnectionEngine) this, facade, state, event.type(), Extensions.fromWire(wireExtensions), body, ended);
+                (ConnectionEngine) this,
+                facade,
+                state,
+                event.type(),
+                Extensions.fromWire(wireExtensions),
+                body,
+                ended,
+                () -> params.nanoTime() - receivedAtNanos);
         incoming.put(streamId, request);
         try {
             params.executeConnection(() -> runHandler(request, handler));
@@ -76,10 +85,7 @@ class EngineIngress extends EnginePrep {
         if (earlyRequests.removeIf(early -> {
             final boolean same = early.streamId() == event.streamId();
             if (same) {
-                params.budgets()
-                        .release(
-                                Resource.PREPARATION_BYTES,
-                                (long) early.body().length + early.extensions().length + EARLY_OVERHEAD);
+                params.budgets().release(Resource.PREPARATION_BYTES, early.preparationBytes());
             }
             return same;
         })) {
@@ -140,6 +146,11 @@ class EngineIngress extends EnginePrep {
         } catch (Throwable t) {
             diagnoseHandlerFailure(request, t);
             submit(new HandlerFailedCommand(request.state()));
+            try {
+                params.notifyHandlerFailure(request, t);
+            } catch (Throwable ignored) {
+                IgnoredFailure.acknowledge();
+            }
         } finally {
             request.state().handlerSettled();
             if (request.state().claimBytesReturn()) {

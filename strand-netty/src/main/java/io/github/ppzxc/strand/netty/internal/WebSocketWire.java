@@ -2,6 +2,8 @@ package io.github.ppzxc.strand.netty.internal;
 
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.codec.http.DefaultHttpHeaders;
+import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocket13FrameDecoder;
 import io.netty.handler.codec.http.websocketx.WebSocketClientHandshaker;
@@ -9,6 +11,8 @@ import io.netty.handler.codec.http.websocketx.WebSocketDecoderConfig;
 import io.netty.handler.codec.http.websocketx.WebSocketFrameAggregator;
 import java.io.IOException;
 import java.net.URI;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class WebSocketWire extends WebSocketIo {
@@ -22,8 +26,11 @@ public final class WebSocketWire extends WebSocketIo {
         return WebSocketHandshake.server(path, maxMessageBytes);
     }
 
-    public static WebSocketWire client(final URI uri, final int maxMessageBytes) {
-        return WebSocketHandshake.client(uri, maxMessageBytes);
+    public static WebSocketWire client(
+            final URI uri, final int maxMessageBytes, final List<Map.Entry<String, String>> headers) {
+        final HttpHeaders added = new DefaultHttpHeaders();
+        headers.forEach(header -> added.add(header.getKey(), header.getValue()));
+        return WebSocketHandshake.client(uri, maxMessageBytes, added);
     }
 
     public static WebSocketWire established(final boolean client, final int maxMessageBytes) {
