@@ -23,5 +23,6 @@ JDK 25에서 `./gradlew check`를 실행합니다. PMD가 `final` 수정자 스�
 
 - [AGENTS.md](AGENTS.md): 에이전트 작업 규칙
 - [GLOSSARY.md](GLOSSARY.md): 도메인 용어
+- [SECURITY.md](SECURITY.md): 취약점 신고 방법
 - [docs/adr/](docs/adr/): 아키텍처 결정 기록
 - [docs/agents/](docs/agents/): 이슈 트래커, triage 라벨, 도메인 문서 규칙
