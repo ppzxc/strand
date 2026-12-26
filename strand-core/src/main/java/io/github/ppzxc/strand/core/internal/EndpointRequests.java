@@ -44,6 +44,7 @@ public class EndpointRequests extends EndpointAuthGate {
         if (phase.isActive()) {
             if (decision == AuthDecision.PASS) {
                 send(Frames.authAck(credentialTtl));
+                credentialExpiry = CredentialExpiry.after(now, credentialTtl);
                 openAuthGate();
             } else {
                 connectionError(decision == AuthDecision.REJECT ? ErrorCode.UNAUTHENTICATED : ErrorCode.INTERNAL_ERROR);

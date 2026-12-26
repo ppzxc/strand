@@ -69,6 +69,12 @@ NettyStrandConnection connection =
 
 별도 스킴이나 보안 타입은 없다. `security(NettySecurity.tls(context))`를 쓰면 TLS 위의 WebSocket이다. WebSocket의 TLS 협상은 ALPN 없이 이뤄진다(규격 3.7절: ALPN은 TCP에만 적용된다). 보안을 설정하지 않으면 TCP와 같은 규칙의 설정 오류다.
 
+## 자격 증명 수명
+
+서버가 `AuthenticationResult.accepted(principal, lifetimeSeconds)`로 수명을 주면 라이브러리는 그 값을 클라이언트에 알리고, 수명이 지나면 `CLOSE(NO_ERROR)`를 보낸다(규격 3.3.1절). 수명을 주지 않으면 만료로 닫지 않는다. 수명보다 일찍 만료로 끝내려면 서버 연결의 `expireCredential()`을 호출한다.
+
+만료된 연결은 새 요청을 받지 않고 대기 중인 스트림을 마저 끝낸 뒤 닫힌다. 기다리는 시간에는 제한이 없으므로 응답을 끝내지 않는 핸들러가 있으면 연결이 계속 남는다. 바로 끊어야 하면 `revokeCredential()`이나 `abort()`를 호출한다. 클라이언트는 `credentialLifetime()`으로 받은 수명을 읽어 만료 전에 새 연결로 옮길 수 있다.
+
 ## 종료와 Close 상태 코드
 
 `NO_ERROR`로 끝나는 연결은 남은 출력을 다 보낸 뒤 WebSocket Close 1000으로 닫고, CLOSE를 보내는 종료에서는 CLOSE 프레임 송신 뒤에 Close를 보낸다. 오류 종료의 상태 코드는 아래 표다(CLOSE를 보내든 받든 같다). 오류로 끝난 연결에는 1000을 쓰지 않고, Close 사유 문자열은 항상 비운다.

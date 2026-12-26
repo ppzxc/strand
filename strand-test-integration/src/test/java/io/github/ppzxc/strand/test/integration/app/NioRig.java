@@ -51,6 +51,7 @@ final class NioRig extends AppRig {
                 .resourceLimits(limits)
                 .preparationDeadline(Duration.ofSeconds(10))
                 .shutdownGrace(setup.grace)
+                .onConnectionFailure(failure -> setup.failureListener.run())
                 .shutdownDeadline(setup.deadline)
                 .maxFrameSize(spec.maxFrameSize)
                 .security(

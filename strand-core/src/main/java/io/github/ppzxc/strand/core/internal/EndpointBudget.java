@@ -77,6 +77,8 @@ public class EndpointBudget {
 
     protected final LivenessTimers timers;
 
+    protected CredentialExpiry credentialExpiry = CredentialExpiry.NONE;
+
     protected final boolean serverSide;
 
     protected static final int CONTROL_RESERVE = 4;
@@ -163,12 +165,12 @@ public class EndpointBudget {
         return config.getMaxConcurrentStreams();
     }
 
-    protected static OptionalLong earlierDeadline(final OptionalLong requests, final OptionalLong liveness) {
+    protected static OptionalLong earlierDeadline(final OptionalLong first, final OptionalLong second) {
         final OptionalLong earlier;
-        if (liveness.isPresent()) {
-            earlier = OptionalLong.of(Math.min(requests.getAsLong(), liveness.getAsLong()));
+        if (first.isPresent() && second.isPresent()) {
+            earlier = OptionalLong.of(Math.min(first.getAsLong(), second.getAsLong()));
         } else {
-            earlier = requests;
+            earlier = first.isPresent() ? first : second;
         }
         return earlier;
     }
