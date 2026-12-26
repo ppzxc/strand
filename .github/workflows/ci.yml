@@ -36,9 +36,10 @@ jobs:
           distribution: temurin
           java-version: 25
       # wrapper 검증은 setup-gradle에 내장돼 있다.
+      # 기본값(on-success)은 다음 실행에 필요한 의존성 메타데이터까지 지워 매번 Maven Central에 다시 요청하게 한다. 캐시는 main만 쓴다.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          cache-cleanup: never
       - name: Run verification
         run: ./gradlew check --console=plain
       # 테스트가 실패하면 간헐 실패의 이름과 스택을 확보하도록 결과 XML과 HTML 보고서를 남긴다. 성공 시에는 올리지 않는다.
@@ -91,7 +92,7 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          cache-cleanup: never
       # 매트릭스 대상 모듈은 루트 build.gradle.kts의 runtimeMatrixTest가 정한다(examples 제외).
       - run: ./gradlew runtimeMatrixTest -PtestJavaVersion=${{ matrix.java }}
       - name: Run public connection lifecycle tests on Java 8
@@ -127,7 +128,7 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          cache-cleanup: never
       # 컴파일은 gradle.properties의 하한 버전. 테스트 실행의 Netty만 -PtestNettyVersion으로 바뀐다.
       # 버전을 바꾸면 gradle/verification-metadata.xml의 체크섬과 strand-netty/README.md도 함께 바꾼다.
       - run: ./gradlew :strand-netty:test :strand-netty:testWithoutCodec -PtestNettyVersion=${{ matrix.netty }}
