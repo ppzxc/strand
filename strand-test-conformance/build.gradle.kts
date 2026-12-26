@@ -3,7 +3,7 @@ plugins {
   id("strand.vector-compat-conventions")
 }
 
-// 제품 netty 경로(WebSocket 코덱)를 돌리는 Netty 버전. -PnettyVersion=<버전>으로 바꿔 반복 실행한다(strand-netty와 같다).
+// 제품 netty 경로(WebSocket 코덱)를 돌리는 Netty 버전. -PnettyVersion=<버전> --update-locks 'io.netty:*'로 바꿔 반복 실행한다.
 val nettyVersion = providers.gradleProperty("nettyVersion")
 
 dependencies {
