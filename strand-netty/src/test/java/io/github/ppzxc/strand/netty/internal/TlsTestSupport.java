@@ -35,6 +35,10 @@ public final class TlsTestSupport {
         return Holder.CONTEXTS.stranger;
     }
 
+    public static SSLContext mutual() {
+        return Holder.CONTEXTS.mutual;
+    }
+
     private static final class Holder {
         private static final Contexts CONTEXTS = load();
     }
@@ -43,11 +47,14 @@ public final class TlsTestSupport {
         private final SSLContext server;
         private final SSLContext client;
         private final SSLContext stranger;
+        private final SSLContext mutual;
 
-        private Contexts(final SSLContext server, final SSLContext client, final SSLContext stranger) {
+        private Contexts(
+                final SSLContext server, final SSLContext client, final SSLContext stranger, final SSLContext mutual) {
             this.server = server;
             this.client = client;
             this.stranger = stranger;
+            this.mutual = mutual;
         }
     }
 
@@ -109,6 +116,8 @@ public final class TlsTestSupport {
         clientContext.init(null, trust.getTrustManagers(), null);
         final SSLContext strangerContext = SSLContext.getInstance("TLS");
         strangerContext.init(null, null, null);
-        return new Contexts(serverContext, clientContext, strangerContext);
+        final SSLContext mutualContext = SSLContext.getInstance("TLS");
+        mutualContext.init(keys.getKeyManagers(), trust.getTrustManagers(), null);
+        return new Contexts(serverContext, clientContext, strangerContext, mutualContext);
     }
 }

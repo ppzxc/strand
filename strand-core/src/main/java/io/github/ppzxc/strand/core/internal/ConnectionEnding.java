@@ -56,6 +56,8 @@ class ConnectionEnding {
 
     CloseReason.@Nullable Sender errorCloseSender;
 
+    String reasonText = "";
+
     boolean disconnected;
 
     ConnectionEnding(final boolean server, final ConnectionPhase.Phase established) {
@@ -65,21 +67,22 @@ class ConnectionEnding {
 
     CloseReason closeReason() {
         return errorCloseSender != null
-                ? CloseReason.errorClose(errorCloseCode, errorCloseSender)
+                ? CloseReason.errorClose(errorCloseCode, errorCloseSender, reasonText)
                 : disconnected
                         ? CloseReason.disconnected()
-                        : CloseReason.close(firstCloseSender != null ? firstCloseSender : CloseReason.Sender.LOCAL);
+                        : CloseReason.close(
+                                firstCloseSender != null ? firstCloseSender : CloseReason.Sender.LOCAL, reasonText);
     }
 
     void closeSent(final long errorCode) {
-        exchange(errorCode, CloseReason.Sender.LOCAL);
+        exchange(errorCode, CloseReason.Sender.LOCAL, "");
     }
 
-    boolean closeReceived(final long errorCode) {
+    boolean closeReceived(final long errorCode, final String reason) {
         final boolean first = !closed && !peerCloseReceived;
         if (!closed) {
             peerCloseReceived = true;
-            exchange(errorCode, CloseReason.Sender.PEER);
+            exchange(errorCode, CloseReason.Sender.PEER, reason);
         }
         return first;
     }
@@ -93,6 +96,7 @@ class ConnectionEnding {
             if (errorCloseSender == null) {
                 errorCloseCode = errorCode;
                 errorCloseSender = CloseReason.Sender.LOCAL;
+                reasonText = "";
             }
             ending = Ending.afterError();
         }
@@ -121,14 +125,16 @@ class ConnectionEnding {
         closed = true;
     }
 
-    private void exchange(final long errorCode, final CloseReason.Sender sender) {
+    private void exchange(final long errorCode, final CloseReason.Sender sender, final String reason) {
         if (!closed) {
             if (firstCloseSender == null) {
                 firstCloseSender = sender;
+                reasonText = reason;
             }
             if (errorCode != ErrorCode.NO_ERROR && errorCloseSender == null) {
                 errorCloseCode = errorCode;
                 errorCloseSender = sender;
+                reasonText = reason;
             }
             if (errorCode == ErrorCode.NO_ERROR) {
                 ending = ending.afterNormalClose();

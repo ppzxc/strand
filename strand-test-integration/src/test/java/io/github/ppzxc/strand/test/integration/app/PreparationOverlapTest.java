@@ -78,7 +78,7 @@ class PreparationOverlapTest {
         final AtomicInteger authCalls = new AtomicInteger();
         final AtomicInteger factoryCalls = new AtomicInteger();
         final AppTypes.Server server = serverRig.server(new AppRig.ServerSetup()
-                .auth(mechanism -> {
+                .auth(request -> {
                     AppWait.pauseFirstCall(authCalls, authEntered, releaseAuth);
                     return "peer";
                 })

@@ -28,6 +28,7 @@ final class LoopEvents {
     }
 
     void collect(final ConnectionLoop loop, final LoopClosing closing) {
+        facade.measuredPingRoundTrip(loop.endpoint().lastPingRoundTripNanos());
         for (; ; ) {
             final List<Event> batch = loop.endpoint().drainEvents(1024);
             if (batch.isEmpty()) {
@@ -58,7 +59,7 @@ final class LoopEvents {
                 outgoing.onResult(loop, event);
                 break;
             case REQUEST_RECEIVED:
-                incoming.onRequestReceived(loop, event);
+                incoming.onRequestReceived(loop, event, params.nanoTime());
                 break;
             case REQUEST_RESET:
                 incoming.onRequestReset(event);
@@ -74,7 +75,7 @@ final class LoopEvents {
                 onClientAuthenticated(loop, event);
                 break;
             case AUTHENTICATION_REQUIRED:
-                authentication.onAuthenticationRequired(loop.endpoint(), event);
+                authentication.onAuthenticationRequired(loop, event);
                 break;
             case CLOSED:
                 closing.onClosed(event);

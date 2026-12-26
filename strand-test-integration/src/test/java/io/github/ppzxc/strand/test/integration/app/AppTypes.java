@@ -11,6 +11,9 @@ import io.github.ppzxc.strand.api.ResponseAcceptance;
 import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.ShutdownResult;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
+import java.security.cert.Certificate;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -38,9 +41,9 @@ final class AppTypes {
 
         ResourceUsage usage(Resource resource);
 
-        Object principal();
-
         OptionalLong credentialLifetime();
+
+        Optional<Duration> lastPingRoundTrip();
     }
 
     interface Inbound {
@@ -53,6 +56,10 @@ final class AppTypes {
         Result<RequestEnd> ended();
 
         Connection connection();
+
+        Optional<Duration> remainingTime();
+
+        Object libraryRequest();
     }
 
     @FunctionalInterface
@@ -79,10 +86,20 @@ final class AppTypes {
         Prepared create(Connection connection) throws InterruptedException;
     }
 
+    static final class AuthRequest {
+        final SocketAddress remoteAddress;
+        final List<Certificate> peerCertificates;
+
+        AuthRequest(final SocketAddress remoteAddress, final List<Certificate> peerCertificates) {
+            this.remoteAddress = remoteAddress;
+            this.peerCertificates = peerCertificates;
+        }
+    }
+
     @FunctionalInterface
     interface AuthCheck {
         @Nullable
-        Object verify(String mechanism) throws InterruptedException;
+        Object verify(AuthRequest request) throws InterruptedException;
     }
 
     interface Listener {

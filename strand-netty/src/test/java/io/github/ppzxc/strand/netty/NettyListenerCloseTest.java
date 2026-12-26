@@ -9,7 +9,6 @@ import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.core.TrackedResources;
-import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.github.ppzxc.strand.netty.internal.StrandServerChannel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -199,7 +198,7 @@ class NettyListenerCloseTest {
         softly.assertThat(listening.close().isSuccess()).isTrue();
         final SocketChannel socket = closeables.track(SocketChannel.open());
 
-        acceptor.channelRead(context, new StrandChannel(listening, socket));
+        acceptor.channelRead(context, socket);
 
         softly.assertThat(socket.isOpen()).isFalse();
         softly.assertThat(server.resourceUsage(Resource.TOTAL_CONNECTIONS).highWater())

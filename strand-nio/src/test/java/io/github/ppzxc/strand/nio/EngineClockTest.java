@@ -78,6 +78,25 @@ class EngineClockTest extends EngineClockFixture {
     }
 
     @Test
+    void theRoundTripIsMeasuredFromWritingTheIdlePingToReadingItsAcknowledgement()
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        final SoftAssertions softly = new SoftAssertions();
+        rig = EngineRigFactory.client(tuning(config -> config.idleIntervalMs(IDLE_INTERVAL_MS)));
+        final NioStrandConnection connection = rig.controls().peerControl().connection();
+        rig.controls().passageControl().state().holdDeliveries();
+        tick(IDLE_INTERVAL_MS);
+        softly.assertThat(pingsWritten()).isEqualTo(1);
+        softly.assertThat(connection.lastPingRoundTrip()).isEmpty();
+
+        rig.controls().clockControl().advance(Duration.ofMillis(7));
+        rig.controls().passageControl().state().releaseDeliveries();
+        rig.controls().driver().settle();
+
+        softly.assertThat(connection.lastPingRoundTrip()).contains(Duration.ofMillis(7));
+        softly.assertAll();
+    }
+
+    @Test
     void aFrameReadAfterALongWaitRestartsTheIdleIntervalFromTheTimeItWasRead()
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         final SoftAssertions softly = new SoftAssertions();

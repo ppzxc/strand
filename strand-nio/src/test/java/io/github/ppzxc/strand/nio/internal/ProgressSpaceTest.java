@@ -33,11 +33,12 @@ class ProgressSpaceTest {
     }
 
     @Test
-    void resultEventSpaceHoldsOneResponseBodyPlusHeaderSizedLocalResults() {
+    void resultEventSpaceHoldsOneResponseBodyAndTheCloseReasonPlusHeaderSizedLocalResults() {
         final SoftAssertions softly = new SoftAssertions();
         final ProgressSpace space = ProgressSpace.derive(10, 5, MAX_FRAME, null);
 
-        softly.assertThat(space.resultEvent()).isEqualTo(MAX_FRAME + (10 + 1) * Endpoint.FRAME_HEADER_SIZE);
+        softly.assertThat(space.resultEvent())
+                .isEqualTo(MAX_FRAME + Endpoint.MAX_REASON_BYTES + (10 + 1) * Endpoint.FRAME_HEADER_SIZE);
         softly.assertThat(ProgressSpace.eventSlots(space.resultEvent(), MAX_FRAME))
                 .isEqualTo(Endpoint.eventsNeeded(10));
         softly.assertAll();
@@ -46,7 +47,7 @@ class ProgressSpaceTest {
     @Test
     void largerConfiguredSpaceGivesMoreSlots() {
         final SoftAssertions softly = new SoftAssertions();
-        softly.assertThat(ProgressSpace.eventSlots(MAX_FRAME + 20 * 100, MAX_FRAME))
+        softly.assertThat(ProgressSpace.eventSlots(MAX_FRAME + 1024 + 20 * 100, MAX_FRAME))
                 .isEqualTo(101);
         softly.assertThat(ProgressSpace.outputSlots(32 * 100)).isEqualTo(100);
         softly.assertAll();
@@ -73,7 +74,7 @@ class ProgressSpaceTest {
         softly.assertThat(space.tlsPlaintext()).isZero();
         softly.assertThat(space.tlsCiphertext()).isZero();
         softly.assertThat(space.tlsControl()).isZero();
-        softly.assertThat(space.minimums()).containsExactly(MAX_FRAME, 32 * 19, MAX_FRAME + 220, 0, 0, 0);
+        softly.assertThat(space.minimums()).containsExactly(MAX_FRAME, 32 * 19, MAX_FRAME + 1024 + 220, 0, 0, 0);
         softly.assertAll();
     }
 

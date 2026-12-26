@@ -71,6 +71,9 @@ final class TransportOpener {
         } else {
             engine = TlsEngines.serverWithoutAlpn(security.context);
         }
+        if (params.role() == ConnectionParams.Role.SERVER && security.clientAuth) {
+            engine.setNeedClientAuth(true);
+        }
         return engine;
     }
 

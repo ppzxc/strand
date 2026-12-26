@@ -69,8 +69,8 @@ class ConnectionPhaseClosingTest {
     void onlyTheFirstReceivedCloseIsFirst(final long first, final long second) {
         final SoftAssertions softly = new SoftAssertions();
         final ConnectionPhase subject = ConnectionPhaseFixture.server(Phase.OPEN);
-        softly.assertThat(subject.closeReceived(first)).isTrue();
-        softly.assertThat(subject.closeReceived(second)).isFalse();
+        softly.assertThat(subject.closeReceived(first, "")).isTrue();
+        softly.assertThat(subject.closeReceived(second, "")).isFalse();
         softly.assertAll();
     }
 
@@ -80,7 +80,7 @@ class ConnectionPhaseClosingTest {
         final ConnectionPhase subject = ConnectionPhaseFixture.server(Phase.OPEN);
         subject.connectionFailed();
         softly.assertThat(subject.closeExchanged()).isTrue();
-        softly.assertThat(subject.closeReceived(NO_ERROR)).isTrue();
+        softly.assertThat(subject.closeReceived(NO_ERROR, "")).isTrue();
         softly.assertAll();
     }
 
@@ -88,8 +88,8 @@ class ConnectionPhaseClosingTest {
     void sentCloseDoesNotCountAsReceived() {
         final SoftAssertions softly = new SoftAssertions();
         final ConnectionPhase subject = ConnectionPhaseFixture.closing(Phase.OPEN);
-        softly.assertThat(subject.closeReceived(NO_ERROR)).isTrue();
-        softly.assertThat(subject.closeReceived(NO_ERROR)).isFalse();
+        softly.assertThat(subject.closeReceived(NO_ERROR, "")).isTrue();
+        softly.assertThat(subject.closeReceived(NO_ERROR, "")).isFalse();
         softly.assertAll();
     }
 
@@ -98,7 +98,7 @@ class ConnectionPhaseClosingTest {
         final SoftAssertions softly = new SoftAssertions();
         final ConnectionPhase subject = ConnectionPhaseFixture.closing(Phase.OPEN);
         softly.assertThat(subject.shouldCloseTransport()).isFalse();
-        subject.closeReceived(ERROR);
+        subject.closeReceived(ERROR, "");
         softly.assertThat(subject.shouldCloseTransport()).isTrue();
         softly.assertAll();
     }

@@ -10,6 +10,7 @@ import io.github.ppzxc.strand.core.internal.ErrorCode;
 import io.github.ppzxc.strand.core.internal.Event;
 import io.github.ppzxc.strand.nio.internal.Passage;
 import io.github.ppzxc.strand.nio.internal.TlsPassage;
+import java.util.Collections;
 import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -88,13 +89,13 @@ abstract class EnginePrep extends EngineState {
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     final void runAuthentication(
             final long authenticationId,
-            final Credentials credentials,
+            final AuthenticationRequest request,
             final CredentialVerifier verifier,
             final long retained) {
         AuthenticationResult result = null;
         Throwable failure = null;
         try {
-            result = verifier.verify(credentials);
+            result = verifier.verify(request);
         } catch (Throwable t) {
             failure = t;
         } finally {
@@ -150,16 +151,13 @@ abstract class EnginePrep extends EngineState {
         preparation.releaseSlot(() -> params.budgets().releaseOwner(Resource.PREPARING_CONNECTIONS, 1));
         completeReleased();
         notifyReady(loop);
-        for (Event early = earlyRequests.poll(); early != null; early = earlyRequests.poll()) {
-            params.budgets()
-                    .release(
-                            Resource.PREPARATION_BYTES,
-                            (long) early.body().length + early.extensions().length + EARLY_OVERHEAD);
-            deliverEarly(loop, early);
+        for (EarlyRequest early = earlyRequests.poll(); early != null; early = earlyRequests.poll()) {
+            params.budgets().release(Resource.PREPARATION_BYTES, early.preparationBytes());
+            deliverEarly(loop, early.event(), early.receivedAtNanos());
         }
     }
 
-    abstract void deliverEarly(LoopEvents loop, Event event);
+    abstract void deliverEarly(LoopEvents loop, Event event, long receivedAtNanos);
 
     class LoopEvents extends LoopIo {
         LoopEvents(final Passage passage) {
@@ -261,11 +259,16 @@ abstract class EnginePrep extends EngineState {
             final long retained = (long) event.authenticationMechanism().get().length() + event.body().length;
             if (params.budgets().tryReserve(Resource.PREPARATION_BYTES, retained)) {
                 if (params.budgets().tryReserveOwner(Resource.AUTHENTICATION_TASKS, 1)) {
-                    final Credentials credentials =
-                            Credentials.of(event.authenticationMechanism().get(), event.body());
+                    final AuthenticationRequest request = new AuthenticationRequest(
+                            event.authenticationMechanism().get(),
+                            event.body(),
+                            params.peerAddress(),
+                            passage instanceof TlsPassage
+                                    ? ((TlsPassage) passage).peerCertificates()
+                                    : Collections.emptyList());
                     try {
                         params.executeConnection(
-                                () -> runAuthentication(authenticationId, credentials, verifier, retained));
+                                () -> runAuthentication(authenticationId, request, verifier, retained));
                     } catch (RuntimeException | Error e) {
                         params.budgets().releaseOwner(Resource.AUTHENTICATION_TASKS, 1);
                         params.budgets().release(Resource.PREPARATION_BYTES, retained);
@@ -292,18 +295,19 @@ abstract class EnginePrep extends EngineState {
             final CloseNotice.Sender sender = reason.sender().equals(Optional.of(CloseReason.Sender.PEER))
                     ? CloseNotice.Sender.PEER
                     : CloseNotice.Sender.LOCAL;
-            final CloseNotice notice;
+            final CloseNotice base;
             switch (reason.kind()) {
                 case CLOSE:
-                    notice = CloseNotice.close(sender);
+                    base = CloseNotice.close(sender);
                     break;
                 case ERROR_CLOSE:
-                    notice = CloseNotice.errorClose(reason.errorCode(), sender, cause);
+                    base = CloseNotice.errorClose(reason.errorCode(), sender, cause);
                     break;
                 default:
-                    notice = CloseNotice.disconnected(cause);
+                    base = CloseNotice.disconnected(cause);
                     break;
             }
+            final CloseNotice notice = reason.reason().map(base::withReason).orElse(base);
             finalNotice = notice;
             finishDeadline = Saturating.add(params.nanoTime(), params.closeFinishNanos());
             closedSeen = true;

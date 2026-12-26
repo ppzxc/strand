@@ -26,13 +26,11 @@ final class EngineState {
     private final PreparationState preparationState = new PreparationState();
     private final AtomicBoolean stopped = new AtomicBoolean();
     private @Nullable ConnectionLoop active;
-    private PreparationStage stage;
+    private PreparationStage stage = PreparationStage.CONNECTION;
 
     EngineState(final ConnectionParams params, final StrandChannel channel) {
         this.channel = new AtomicReference<>(channel);
         this.eventLoop = params.eventLoop();
-        this.stage =
-                params.role() == ConnectionParams.Role.CLIENT ? PreparationStage.CONNECTION : PreparationStage.SECURITY;
         this.collectionSpace = CollectionSpace.of(
                 ProgressSlots.eventSlots(
                         params.budgets().usage(Resource.RESULT_EVENT_BYTES).limit(), params.maxFrameSize),
@@ -96,10 +94,16 @@ final class EngineState {
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     void runOnLoop(final Runnable task) {
+        final AtomicBoolean started = new AtomicBoolean();
+        final Runnable once = () -> {
+            if (started.compareAndSet(false, true)) {
+                task.run();
+            }
+        };
         try {
-            eventLoop.execute(task);
-        } catch (RuntimeException e) {
-            task.run();
+            eventLoop.execute(once);
+        } catch (RuntimeException | Error e) {
+            once.run();
         }
     }
 }

@@ -23,7 +23,8 @@ import org.jspecify.annotations.Nullable;
 public final class NioStrandClient {
     private final CommonSettings.Common common;
     private final EndpointConfigSource configSource;
-    private final @Nullable RequestHandler handlerValue;
+    private final ConnectionHandlers handlers;
+    private final @Nullable InetSocketAddress localAddress;
     private final TcpConnector.Resolver resolverValue;
     private final long credentialBytes;
     private final OwnerShutdown lifecycle;
@@ -31,14 +32,16 @@ public final class NioStrandClient {
     private NioStrandClient(
             final CommonSettings.Common common,
             final EndpointConfigSource configSource,
-            final @Nullable RequestHandler handlerValue,
+            final ConnectionHandlers handlers,
+            final @Nullable InetSocketAddress localAddress,
             final TcpConnector.Resolver resolverValue,
             final long credentialBytes) {
         this.resolverValue = resolverValue;
         this.credentialBytes = credentialBytes;
         this.common = common;
         this.configSource = configSource;
-        this.handlerValue = handlerValue;
+        this.handlers = handlers;
+        this.localAddress = localAddress;
         this.lifecycle = common.newOwnerShutdown(null);
     }
 
@@ -54,6 +57,7 @@ public final class NioStrandClient {
     public static final class Builder extends CommonSettings<Builder> {
         private @Nullable Credentials credentialsValue;
         private @Nullable RequestHandler handlerValue;
+        private @Nullable InetSocketAddress localValue;
         private TcpConnector.Resolver resolverValue = InetAddress::getAllByName;
 
         private Builder() {
@@ -86,6 +90,15 @@ public final class NioStrandClient {
             return this;
         }
 
+        @CanIgnoreReturnValue
+        public Builder localAddress(final InetSocketAddress value) {
+            if (Objects.requireNonNull(value, "localAddress").isUnresolved()) {
+                throw new IllegalArgumentException("localAddress는 해석된 주소여야 한다: " + value);
+            }
+            this.localValue = value;
+            return this;
+        }
+
         public NioStrandClient build() {
             final Common common = validate();
             final Credentials auth = credentialsValue;
@@ -95,7 +108,8 @@ public final class NioStrandClient {
                         final EndpointConfig config = common.endpointConfig();
                         return auth == null ? config : config.auth(auth.mechanism(), auth.secret());
                     },
-                    handlerValue,
+                    new ConnectionHandlers(handlerValue, null, null, handlerFailure),
+                    localValue,
                     resolverValue,
                     auth == null ? 0 : auth.mechanism().length() + auth.secret().length);
         }
@@ -180,6 +194,7 @@ public final class NioStrandClient {
                     new TcpConnector(
                             budgets,
                             target,
+                            localAddress,
                             common.tlsContext(),
                             resolverValue,
                             common.executor,
@@ -195,7 +210,7 @@ public final class NioStrandClient {
                             common.writeQueueBytes,
                             common.nanoClock),
                     preparationObserver(future),
-                    new ConnectionHandlers(handlerValue, null, null));
+                    handlers);
             common.configureClient(params, state, preparationBytes, released);
             final NioStrandConnection connection = new NioStrandConnection(params);
             if (lifecycle.register(connection)) {

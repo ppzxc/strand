@@ -39,8 +39,9 @@ public final class ProgressSpace extends ProgressQueries {
             final @Nullable TlsSizes tls) {
         final long control =
                 Math.multiplyExact(Endpoint.outputsNeeded(outgoingRequests, 0, incomingRequests), CONTROL_UNIT);
-        final long result = Math.addExact(maxFrameSize, Math.multiplyExact(Math.addExact(outgoingRequests, 1), (long)
-                Endpoint.FRAME_HEADER_SIZE));
+        final long result = Math.addExact(
+                Math.addExact(maxFrameSize, Endpoint.MAX_REASON_BYTES),
+                Math.multiplyExact(Math.addExact(outgoingRequests, 1), (long) Endpoint.FRAME_HEADER_SIZE));
         return tls == null
                 ? new ProgressSpace(maxFrameSize, control, result, 0, 0, 0)
                 : new ProgressSpace(

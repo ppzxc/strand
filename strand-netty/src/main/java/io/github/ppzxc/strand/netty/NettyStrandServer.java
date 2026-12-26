@@ -21,7 +21,9 @@ import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.DefaultPromise;
 import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
+import java.io.IOException;
 import java.net.SocketAddress;
+import java.nio.channels.SocketChannel;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -37,6 +39,8 @@ public final class NettyStrandServer {
     private final @Nullable RequestHandler handler;
     private final @Nullable ConnectionHandlerFactory factory;
     private final @Nullable Consumer<PreparationFailure> failureListener;
+    private final @Nullable Consumer<Throwable> acceptFailure;
+    private final HandlerFailureNotice handlerFailure;
     private final UnreleasedHandlers unreleased = new UnreleasedHandlers();
     private final OwnerShutdown lifecycle;
 
@@ -45,12 +49,16 @@ public final class NettyStrandServer {
             final CredentialVerifier verifier,
             final @Nullable RequestHandler handler,
             final @Nullable ConnectionHandlerFactory factory,
-            final @Nullable Consumer<PreparationFailure> failureListener) {
+            final @Nullable Consumer<PreparationFailure> failureListener,
+            final @Nullable Consumer<Throwable> acceptFailure,
+            final HandlerFailureNotice handlerFailure) {
         this.common = common;
         this.verifier = verifier;
         this.handler = handler;
         this.factory = factory;
         this.failureListener = failureListener;
+        this.acceptFailure = acceptFailure;
+        this.handlerFailure = handlerFailure;
         this.lifecycle = common.newOwnerShutdown(unreleased);
     }
 
@@ -63,6 +71,7 @@ public final class NettyStrandServer {
         private @Nullable RequestHandler requestHandler;
         private @Nullable ConnectionHandlerFactory factory;
         private @Nullable Consumer<PreparationFailure> failureListener;
+        private @Nullable Consumer<Throwable> acceptFailure;
 
         private Builder() {
             super();
@@ -107,13 +116,25 @@ public final class NettyStrandServer {
             return this;
         }
 
+        @CanIgnoreReturnValue
+        public Builder onAcceptFailure(final Consumer<Throwable> value) {
+            this.acceptFailure = Objects.requireNonNull(value, "onAcceptFailure");
+            return this;
+        }
+
         public NettyStrandServer build() {
             if (requestHandler != null && factory != null) {
                 throw new IllegalArgumentException("handler와 handlerFactory는 함께 쓸 수 없다");
             }
             final Common common = validate();
             return new NettyStrandServer(
-                    common, Objects.requireNonNull(verifier), requestHandler, factory, failureListener);
+                    common,
+                    Objects.requireNonNull(verifier),
+                    requestHandler,
+                    factory,
+                    failureListener,
+                    acceptFailure,
+                    new HandlerFailureNotice(handlerFailure));
         }
     }
 
@@ -199,6 +220,8 @@ public final class NettyStrandServer {
 
         final class Acceptor extends ChannelInboundHandlerAdapter {
             private final Transport transport;
+            private final AcceptFailureNotice failures =
+                    new AcceptFailureNotice(Admission.this::submit, cause -> deliver(acceptFailure, cause));
 
             Acceptor() {
                 this(Transport.tcp());
@@ -212,21 +235,28 @@ public final class NettyStrandServer {
             @SuppressWarnings("PMD.AvoidCatchingGenericException")
             @Override
             public void channelRead(final ChannelHandlerContext ctx, final Object message) {
-                final StrandChannel accepted = (StrandChannel) message;
-                if (!ctx.channel().isOpen()) {
-                    accepted.unsafe().closeForcibly();
+                failures.accepted();
+                final SocketChannel accepted = (SocketChannel) message;
+                final SocketAddress remote = accepted.socket().getRemoteSocketAddress();
+                if (remote == null || !ctx.channel().isOpen()) {
+                    closeQuietly(accepted);
                     return;
                 }
                 try {
-                    admit(accepted, transport);
-                } catch (RuntimeException e) {
-                    accepted.unsafe().closeForcibly();
+                    admit(new StrandChannel(ctx.channel(), accepted), remote, transport);
+                } catch (RuntimeException | Error e) {
+                    closeQuietly(accepted);
+                    submit(() ->
+                            deliver(failureListener, new PreparationFailure(remote, PreparationStage.CONNECTION, e)));
                 }
             }
 
             @Override
             public void exceptionCaught(final ChannelHandlerContext ctx, final Throwable cause) {
                 final Channel listening = ctx.channel();
+                if (cause instanceof IOException && listening.isOpen()) {
+                    failures.failed(cause);
+                }
                 if (listening.config().isAutoRead()) {
                     listening.config().setAutoRead(false);
                     listening
@@ -241,91 +271,110 @@ public final class NettyStrandServer {
             }
         }
 
-        @SuppressWarnings({"PMD.CloseResource", "PMD.AvoidCatchingGenericException"})
-        private void admit(final StrandChannel channel, final Transport transport) {
-            final long now = common.nanoTime();
-            final SocketAddress remote = Objects.requireNonNull(channel.remoteAddress());
-            final ConnectionBudgets budgets = common.newConnectionBudgets();
-            final Resource denied = ConnectionAdmission.admit(budgets, common.space);
-            if (denied != null) {
-                channel.unsafe().closeForcibly();
-                report(new PreparationFailure(
-                        remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied)));
-            }
-            if (denied == null) {
-                final EventLoop loop = common.nextEventLoop();
-                final ConnectionParams params = new ConnectionParams(
-                        ConnectionAssemblies.join(
-                                ConnectionAssemblies.core(
-                                        ConnectionParams.Role.SERVER,
-                                        common.endpointConfig(),
-                                        remote,
-                                        loop,
-                                        new SerialExecutor(common.executor),
-                                        common.executor,
-                                        budgets,
-                                        common.space,
-                                        common.nanoClock),
-                                ConnectionAssemblies.tail(
-                                        new ConnectionParams.PreparationObserver() {
-                                            @Override
-                                            public void ready(NettyStrandConnection connection) {}
-
-                                            @Override
-                                            public void failed(final PreparationFailure failure) {
-                                                deliver(failure);
-                                            }
-
-                                            @Override
-                                            public void rejected(PreparationFailure failure) {}
-                                        },
-                                        handler,
-                                        factory,
-                                        verifier,
-                                        common.tls(null, 0),
-                                        common.allocator)),
-                        common.maxFrameSize,
-                        common.deadlineAt(now),
-                        common.closeFinishNanos,
-                        common.writeQueueBytes);
-                params.configureServer(unreleased, transport);
-                final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
-                params.onTerminated(() -> lifecycle.unregister(connection));
-                final boolean registered = lifecycle.register(connection);
-                if (!registered) {
-                    ConnectionAdmission.cancelAdmission(budgets, common.space);
-                    channel.unsafe().closeForcibly();
-                }
-                if (registered) {
-                    try {
-                        channel.config().setTcpNoDelay(true);
-                        connection.startServer();
-                    } catch (RuntimeException | Error e) {
-                        lifecycle.unregister(connection);
-                        ConnectionAdmission.cancelAdmission(budgets, common.space);
-                        throw e;
-                    }
-                }
-            }
-        }
-
-        @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        private void report(final PreparationFailure failure) {
+        private void closeQuietly(final SocketChannel accepted) {
             try {
-                common.execute(() -> deliver(failure));
-            } catch (RuntimeException ignored) {
+                accepted.close();
+            } catch (IOException ignored) {
                 IgnoredFailure.acknowledge();
             }
         }
 
         @SuppressWarnings("PMD.AvoidCatchingGenericException")
-        private void deliver(final PreparationFailure failure) {
-            final Consumer<PreparationFailure> listener = failureListener;
+        private void admit(final StrandChannel channel, final SocketAddress remote, final Transport transport) {
+            final long now = common.nanoTime();
+            final ConnectionBudgets budgets = common.newConnectionBudgets();
+            final Resource denied = ConnectionAdmission.admit(budgets, common.space);
+            if (denied != null) {
+                channel.unsafe().closeForcibly();
+                final PreparationFailure failure = new PreparationFailure(
+                        remote, PreparationStage.CONNECTION, new ResourceExhaustedException(denied));
+                submit(() -> deliver(failureListener, failure));
+            }
+            if (denied == null) {
+                final NettyStrandConnection connection;
+                final boolean registered;
+                try {
+                    connection = newConnection(channel, remote, transport, budgets, now);
+                    registered = lifecycle.register(connection);
+                } catch (RuntimeException | Error e) {
+                    ConnectionAdmission.cancelAdmission(budgets, common.space);
+                    throw e;
+                }
+                if (registered) {
+                    connection.startServer();
+                } else {
+                    ConnectionAdmission.cancelAdmission(budgets, common.space);
+                    channel.unsafe().closeForcibly();
+                }
+            }
+        }
+
+        private NettyStrandConnection newConnection(
+                final StrandChannel channel,
+                final SocketAddress remote,
+                final Transport transport,
+                final ConnectionBudgets budgets,
+                final long now) {
+            final ConnectionParams params = new ConnectionParams(
+                    ConnectionAssemblies.join(
+                            ConnectionAssemblies.core(
+                                    ConnectionParams.Role.SERVER,
+                                    common.endpointConfig(),
+                                    remote,
+                                    common.nextEventLoop(),
+                                    new SerialExecutor(common.executor),
+                                    common.executor,
+                                    budgets,
+                                    common.space,
+                                    common.nanoClock),
+                            ConnectionAssemblies.tail(
+                                    new ConnectionParams.PreparationObserver() {
+                                        @Override
+                                        public void ready(NettyStrandConnection connection) {}
+
+                                        @Override
+                                        public void failed(final PreparationFailure failure) {
+                                            deliver(failureListener, failure);
+                                        }
+
+                                        @Override
+                                        public void rejected(PreparationFailure failure) {}
+                                    },
+                                    handler,
+                                    factory,
+                                    verifier,
+                                    common.tls(null, 0),
+                                    common.allocator)),
+                    common.maxFrameSize,
+                    common.deadlineAt(now),
+                    common.closeFinishNanos,
+                    common.writeQueueBytes);
+            params.configureServer(unreleased, transport, handlerFailure);
+            final NettyStrandConnection connection = new NettyStrandConnection(params, channel);
+            params.onTerminated(() -> lifecycle.unregister(connection));
+            return connection;
+        }
+
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
+        @CanIgnoreReturnValue
+        private boolean submit(final Runnable notice) {
+            boolean submitted;
+            try {
+                common.execute(notice);
+                submitted = true;
+            } catch (RuntimeException | Error e) {
+                submitted = false;
+            }
+            return submitted;
+        }
+
+        @SuppressWarnings("PMD.AvoidCatchingGenericException")
+        private <T> void deliver(final @Nullable Consumer<T> listener, final T notice) {
             if (listener == null) {
                 return;
             }
             try {
-                listener.accept(failure);
+                listener.accept(notice);
             } catch (RuntimeException ignored) {
                 IgnoredFailure.acknowledge();
             }

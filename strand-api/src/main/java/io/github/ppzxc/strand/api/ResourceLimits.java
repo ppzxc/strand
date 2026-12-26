@@ -46,6 +46,37 @@ public final class ResourceLimits {
         }
     }
 
+    public static ResourceLimits forConnections(final ConnectionLimits perConnection, final long connections) {
+        Objects.requireNonNull(perConnection, "perConnection");
+        final OwnerLimits perOwner = OwnerLimits.builder()
+                .preparingConnections(connections)
+                .totalConnections(connections)
+                .preparationTasks(connections, connections, connections)
+                .outgoingRequests(
+                        total(perConnection, Resource.OUTGOING_REQUESTS, connections),
+                        total(perConnection, Resource.OUTGOING_BYTES, connections))
+                .incomingRequests(
+                        total(perConnection, Resource.INCOMING_REQUESTS, connections),
+                        total(perConnection, Resource.INCOMING_BYTES, connections))
+                .responseBytes(total(perConnection, Resource.RESPONSE_BYTES, connections))
+                .handlerTasks(total(perConnection, Resource.HANDLER_TASKS, connections))
+                .observations(total(perConnection, Resource.OBSERVATIONS, connections))
+                .preparationBytes(total(perConnection, Resource.PREPARATION_BYTES, connections))
+                .progressBytes(
+                        total(perConnection, Resource.FRAME_ASSEMBLY_BYTES, connections),
+                        total(perConnection, Resource.CONTROL_OUTPUT_BYTES, connections),
+                        total(perConnection, Resource.RESULT_EVENT_BYTES, connections),
+                        total(perConnection, Resource.TLS_PLAINTEXT_BYTES, connections),
+                        total(perConnection, Resource.TLS_CIPHERTEXT_BYTES, connections),
+                        total(perConnection, Resource.TLS_CONTROL_BYTES, connections))
+                .build();
+        return new ResourceLimits(perConnection, perOwner);
+    }
+
+    private static long total(final ConnectionLimits perConnection, final Resource resource, final long connections) {
+        return Math.multiplyExact(perConnection.get(resource), connections);
+    }
+
     public static Builder builder() {
         return new Builder();
     }

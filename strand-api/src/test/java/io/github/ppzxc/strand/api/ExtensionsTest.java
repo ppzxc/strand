@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.util.Arrays;
 import java.util.Optional;
+import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 
 class ExtensionsTest {
@@ -70,5 +71,18 @@ class ExtensionsTest {
                             instanceof IllegalArgumentException
                 })
                 .containsExactly(true, true, true, true);
+    }
+
+    @Test
+    void timeoutMillisReadsTheUnsignedValueThePeerSent() {
+        final SoftAssertions softly = new SoftAssertions();
+
+        for (final long millis : new long[] {0, 1500, 0x8000_0000L, 0xFFFF_FFFFL}) {
+            final byte[] wire =
+                    Extensions.builder().timeoutMillis(millis).build().toWire();
+            softly.assertThat(Extensions.fromWire(wire).timeoutMillis()).hasValue(millis);
+        }
+        softly.assertThat(Extensions.builder().build().timeoutMillis()).isEmpty();
+        softly.assertAll();
     }
 }

@@ -26,6 +26,10 @@ class ConnectionParamsPeers extends ConnectionParamsPrep {
         return handlers.verifier;
     }
 
+    void notifyHandlerFailure(final IncomingRequest request, final Throwable failure) {
+        handlers.failed(request, failure);
+    }
+
     void useAttempt(final ConnectAttemptState attempt) {
         attempts.replaceAttempt(attempt);
     }

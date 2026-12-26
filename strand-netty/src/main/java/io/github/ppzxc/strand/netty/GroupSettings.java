@@ -7,6 +7,7 @@ import io.github.ppzxc.strand.core.internal.WriteQueueLimit;
 import io.netty.channel.EventLoopGroup;
 import java.util.Objects;
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.PublicMemberInNonPublicType")
@@ -22,6 +23,9 @@ abstract class GroupSettings<B extends GroupSettings<B>> {
 
     @Nullable
     NettySecurity securityValue;
+
+    @Nullable
+    BiConsumer<IncomingRequest, Throwable> handlerFailure;
 
     long queueLimit;
 
@@ -55,6 +59,12 @@ abstract class GroupSettings<B extends GroupSettings<B>> {
     @CanIgnoreReturnValue
     public B security(final NettySecurity value) {
         securityValue = Objects.requireNonNull(value, "security");
+        return self();
+    }
+
+    @CanIgnoreReturnValue
+    public B onHandlerFailure(final BiConsumer<IncomingRequest, Throwable> value) {
+        handlerFailure = Objects.requireNonNull(value, "onHandlerFailure");
         return self();
     }
 

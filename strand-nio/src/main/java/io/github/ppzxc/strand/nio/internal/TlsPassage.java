@@ -3,10 +3,15 @@ package io.github.ppzxc.strand.nio.internal;
 import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.security.cert.Certificate;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLPeerUnverifiedException;
 
 public final class TlsPassage extends TlsPump implements Passage {
     public TlsPassage(final Passage transport, final SSLEngine engine, final TlsSizes sizes) throws SSLException {
@@ -66,6 +71,16 @@ public final class TlsPassage extends TlsPump implements Passage {
             principal = Optional.empty();
         }
         return principal.orElse(fallback);
+    }
+
+    public List<Certificate> peerCertificates() {
+        List<Certificate> certificates;
+        try {
+            certificates = Arrays.asList(session().getPeerCertificates());
+        } catch (SSLPeerUnverifiedException e) {
+            certificates = Collections.emptyList();
+        }
+        return certificates;
     }
 
     @Override

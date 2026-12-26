@@ -222,6 +222,7 @@ final class ConnectionEngine extends EngineSession {
                     inputStalled = !advanced;
                 }
             }
+            facade.measuredPingRoundTrip(endpoint().lastPingRoundTripNanos());
         }
 
         private void collectEvents() {
@@ -244,7 +245,7 @@ final class ConnectionEngine extends EngineSession {
                     onResult(event);
                     break;
                 case REQUEST_RECEIVED:
-                    deliverEarly(this, event);
+                    deliverEarly(this, event, params.nanoTime());
                     break;
                 case REQUEST_RESET:
                     onRequestReset(event);

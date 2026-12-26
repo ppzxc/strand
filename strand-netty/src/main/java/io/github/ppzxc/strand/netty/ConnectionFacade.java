@@ -2,7 +2,9 @@ package io.github.ppzxc.strand.netty;
 
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
@@ -14,6 +16,8 @@ class ConnectionFacade {
     final AtomicReference<@Nullable AuthenticatedPeer> peer = new AtomicReference<>();
 
     final AtomicReference<OptionalLong> credentialTtl = new AtomicReference<>(OptionalLong.empty());
+
+    private final AtomicReference<OptionalLong> roundTripNanos = new AtomicReference<>(OptionalLong.empty());
 
     ConnectionFacade(final ConnectionParams params, final StrandChannel channel) {
         this.engine = new ConnectionEngine((NettyStrandConnection) this, params, channel);
@@ -39,6 +43,10 @@ class ConnectionFacade {
         credentialTtl.set(value);
     }
 
+    void measuredPingRoundTrip(final OptionalLong value) {
+        roundTripNanos.set(value);
+    }
+
     void authenticated(final AuthenticatedPeer value) {
         peer.set(value);
     }
@@ -49,5 +57,10 @@ class ConnectionFacade {
 
     public OptionalLong credentialLifetime() {
         return Objects.requireNonNull(credentialTtl.get());
+    }
+
+    public Optional<Duration> lastPingRoundTrip() {
+        final OptionalLong nanos = Objects.requireNonNull(roundTripNanos.get());
+        return nanos.isPresent() ? Optional.of(Duration.ofNanos(nanos.getAsLong())) : Optional.empty();
     }
 }

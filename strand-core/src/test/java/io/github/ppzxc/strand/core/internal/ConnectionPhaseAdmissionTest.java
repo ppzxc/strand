@@ -159,7 +159,7 @@ class ConnectionPhaseAdmissionTest {
     void closeExchangeIsPossibleInEveryEstablishingPhase(final Phase established) {
         final SoftAssertions softly = new SoftAssertions();
         for (final ConnectionPhase subject : ConnectionPhaseFixture.subjectsFor(established)) {
-            subject.closeReceived(NO_ERROR);
+            subject.closeReceived(NO_ERROR, "");
             softly.assertThat(subject.phase()).isEqualTo(Phase.CLOSING);
             softly.assertThat(subject.closeExchanged()).isTrue();
         }

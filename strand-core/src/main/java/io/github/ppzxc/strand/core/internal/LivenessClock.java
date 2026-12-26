@@ -24,6 +24,10 @@ class LivenessClock {
 
     long idlePingCount;
 
+    long elapsedNanos;
+
+    long roundTripNanos = LivenessTimers.NO_ROUND_TRIP;
+
     LivenessClock(final long ackTimeoutMs, final long authTimeoutMs, final long idleIntervalMs) {
         this.ackTimeoutMs = ackTimeoutMs;
         this.authTimeoutMs = authTimeoutMs;

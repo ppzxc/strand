@@ -29,18 +29,21 @@ final class PeerAuthentication {
     }
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    void onAuthenticationRequired(final Endpoint endpoint, final Event event) {
+    void onAuthenticationRequired(final ConnectionLoop loop, final Event event) {
+        final Endpoint endpoint = loop.endpoint();
         state.setStage(PreparationStage.AUTHENTICATION);
         final CredentialVerifier verifier = Objects.requireNonNull(params.verifier);
         final long authenticationId = event.authenticationId();
         final long retained = (long) event.authenticationMechanism().get().length() + event.body().length;
         if (params.budgets().tryReserve(Resource.PREPARATION_BYTES, retained)) {
-            final Credentials credentials =
-                    Credentials.of(event.authenticationMechanism().get(), event.body());
+            final AuthenticationRequest request = new AuthenticationRequest(
+                    event.authenticationMechanism().get(),
+                    event.body(),
+                    params.peerAddress(),
+                    loop.getPeerCertificates());
             if (params.budgets().tryReserveOwner(Resource.AUTHENTICATION_TASKS, 1)) {
                 try {
-                    params.executeConnection(
-                            () -> runAuthentication(authenticationId, credentials, verifier, retained));
+                    params.executeConnection(() -> runAuthentication(authenticationId, request, verifier, retained));
                 } catch (RuntimeException | Error e) {
                     params.budgets().releaseOwner(Resource.AUTHENTICATION_TASKS, 1);
                     params.budgets().release(Resource.PREPARATION_BYTES, retained);
@@ -63,13 +66,13 @@ final class PeerAuthentication {
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     private void runAuthentication(
             final long authenticationId,
-            final Credentials credentials,
+            final AuthenticationRequest request,
             final CredentialVerifier verifier,
             final long retained) {
         AuthenticationResult result = null;
         Throwable failure = null;
         try {
-            result = verifier.verify(credentials);
+            result = verifier.verify(request);
         } catch (Throwable t) {
             failure = t;
         } finally {

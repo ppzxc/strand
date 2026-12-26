@@ -19,6 +19,7 @@ public final class Listener {
     private static final long RETRY_PAUSE_NANOS = 10_000_000L;
 
     private final AtomicBoolean closedFlag = new AtomicBoolean();
+    private final AcceptFailureNotice failures;
     private final Executor appExecutor;
     private final long fallbackNanos;
 
@@ -30,10 +31,12 @@ public final class Listener {
             final ServerSocketChannel server,
             final SocketAddress localAddressValue,
             final Consumer<SocketChannel> acceptor,
+            final AcceptFailureNotice failures,
             final Executor appExecutor,
             final long fallbackNanos) {
         this.server = server;
         this.localAddressValue = localAddressValue;
+        this.failures = failures;
         this.appExecutor = appExecutor;
         this.fallbackNanos = fallbackNanos;
         final Thread thread = new Thread(() -> acceptLoop(acceptor), "strand-nio-accept");
@@ -49,7 +52,9 @@ public final class Listener {
                 } catch (ClosedChannelException e) {
                     return;
                 } catch (IOException e) {
-
+                    if (!closedFlag.get()) {
+                        failures.failed(e);
+                    }
                     LockSupport.parkNanos(RETRY_PAUSE_NANOS);
                 }
             }
@@ -79,6 +84,7 @@ public final class Listener {
 
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
     void handleAccepted(final SocketChannel accepted, final Consumer<SocketChannel> acceptor) {
+        failures.accepted();
         if (closedFlag.get()) {
             PassageFactory.closeQuietly(accepted);
             return;

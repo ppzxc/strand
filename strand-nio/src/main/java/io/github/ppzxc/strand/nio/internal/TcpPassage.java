@@ -47,7 +47,7 @@ public final class TcpPassage implements Passage {
         try {
             final SelectionKey key = channel.register(selector, 0);
             return new TcpPassage(channel, selector, key, readBufferBytes);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             closeQuietly(selector);
             throw e;
         }

@@ -12,6 +12,8 @@ import org.jspecify.annotations.Nullable;
 
 class EndpointLocalFailure extends EndpointFrameBytes {
 
+    private static final int MAX_UTF8_TAIL = 3;
+
     protected EndpointLocalFailure(final boolean server, final EndpointConfig config) {
         super(server, config);
     }
@@ -32,6 +34,12 @@ class EndpointLocalFailure extends EndpointFrameBytes {
             }
         }
         return Arrays.copyOf(bytes, length);
+    }
+
+    protected static String receivedReason(final byte[] bytes, final int offset, final int length) {
+        final int decodable = Math.min(length, MAX_REASON_BYTES + MAX_UTF8_TAIL);
+        final String text = new String(bytes, offset, decodable, StandardCharsets.UTF_8);
+        return new String(utf8Prefix(text, MAX_REASON_BYTES), StandardCharsets.UTF_8);
     }
 
     protected boolean acceptAuthParam(

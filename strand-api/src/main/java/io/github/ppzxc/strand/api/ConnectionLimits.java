@@ -1,5 +1,8 @@
 package io.github.ppzxc.strand.api;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import java.util.Objects;
+
 public final class ConnectionLimits {
     private final long[] values;
 
@@ -48,6 +51,18 @@ public final class ConnectionLimits {
         @Override
         Builder self() {
             return this;
+        }
+
+        @CanIgnoreReturnValue
+        public Builder progressBytes(final MinimumProgressSpace space) {
+            Objects.requireNonNull(space, "space");
+            return progressBytes(
+                    space.get(Resource.FRAME_ASSEMBLY_BYTES),
+                    space.get(Resource.CONTROL_OUTPUT_BYTES),
+                    space.get(Resource.RESULT_EVENT_BYTES),
+                    space.get(Resource.TLS_PLAINTEXT_BYTES),
+                    space.get(Resource.TLS_CIPHERTEXT_BYTES),
+                    space.get(Resource.TLS_CONTROL_BYTES));
         }
 
         public ConnectionLimits build() {
