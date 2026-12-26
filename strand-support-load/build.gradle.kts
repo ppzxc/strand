@@ -4,7 +4,7 @@ plugins {
   id("strand.load-conventions")
 }
 
-// netty 서버 전송 측정은 -PnettyVersion=<버전>으로 지원 릴리스를 바꾼다(다른 내부 모듈과 같은 방식).
+// netty 서버 전송 측정은 -PnettyVersion=<버전> --update-locks 'io.netty:*'로 지원 릴리스를 바꾼다(다른 내부 모듈과 같은 방식).
 val nettyVersion = providers.gradleProperty("nettyVersion")
 
 dependencies {
