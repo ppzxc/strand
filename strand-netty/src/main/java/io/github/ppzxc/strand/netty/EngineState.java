@@ -7,6 +7,7 @@ import io.github.ppzxc.strand.netty.internal.ProgressSlots;
 import io.github.ppzxc.strand.netty.internal.StrandChannel;
 import io.netty.channel.EventLoop;
 import java.util.Objects;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
@@ -25,6 +26,7 @@ final class EngineState {
     private final CollectionSpace collectionSpace;
     private final PreparationState preparationState = new PreparationState();
     private final AtomicBoolean stopped = new AtomicBoolean();
+    private final AtomicReference<@Nullable ScheduledFuture<?>> preparationTimer = new AtomicReference<>();
     private @Nullable ConnectionLoop active;
     private PreparationStage stage = PreparationStage.CONNECTION;
 
@@ -44,6 +46,21 @@ final class EngineState {
 
     void markStopped() {
         stopped.set(true);
+        cancelPreparationTimer();
+    }
+
+    void holdPreparationTimer(final ScheduledFuture<?> timer) {
+        preparationTimer.set(timer);
+        if (isStopped()) {
+            runOnLoop(this::cancelPreparationTimer);
+        }
+    }
+
+    private void cancelPreparationTimer() {
+        final ScheduledFuture<?> timer = preparationTimer.getAndSet(null);
+        if (timer != null && eventLoop.inEventLoop()) {
+            timer.cancel(false);
+        }
     }
 
     @Nullable
