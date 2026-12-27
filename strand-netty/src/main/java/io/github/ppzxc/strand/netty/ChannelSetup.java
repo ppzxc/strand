@@ -89,11 +89,11 @@ final class ChannelSetup {
         return registration;
     }
 
-    @SuppressWarnings({"FutureReturnValueIgnored", "PMD.AvoidCatchingGenericException"})
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     void armPreparationTimer() {
         final long remaining = Math.max(0, params.prepareByNanos - params.nanoTime());
         try {
-            eventLoop.schedule(
+            state.holdPreparationTimer(eventLoop.schedule(
                     () -> {
                         if (state.activeLoop() == null && state.isPreparing()) {
                             final PreparationDeadlineExceededException deadline =
@@ -102,7 +102,7 @@ final class ChannelSetup {
                         }
                     },
                     remaining / EngineState.NANOS_PER_MILLI + 1,
-                    TimeUnit.MILLISECONDS);
+                    TimeUnit.MILLISECONDS));
         } catch (RuntimeException | Error ignored) {
             IgnoredFailure.acknowledge();
         }
