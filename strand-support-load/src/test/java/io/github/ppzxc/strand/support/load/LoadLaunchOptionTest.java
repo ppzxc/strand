@@ -31,6 +31,7 @@ class LoadLaunchOptionTest {
                 "run|--jfr|--profile-dir|star*",
                 "run|--jfr|--profile-dir|quote'",
                 "run|--chaos-kill-server-after|1s",
+                "run|--load-model|open|--rate|1|--phases|semi;colon:1:1000",
                 "run|--body-bytes|1048557",
                 "stall|--max-wait|1s"
             })

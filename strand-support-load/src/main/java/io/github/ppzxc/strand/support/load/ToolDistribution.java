@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.support.load;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -36,7 +37,7 @@ final class ToolDistribution {
     }
 
     private static void addFiles(final MessageDigest digest, final Path entry) throws IOException {
-        try (Stream<Path> files = Files.walk(entry)) {
+        try (Stream<Path> files = Files.walk(entry, FileVisitOption.FOLLOW_LINKS)) {
             for (final Path file : files.filter(Files::isRegularFile).sorted().toList()) {
                 digest.update(file.toString().getBytes(StandardCharsets.UTF_8));
                 digest.update(Files.readAllBytes(file));

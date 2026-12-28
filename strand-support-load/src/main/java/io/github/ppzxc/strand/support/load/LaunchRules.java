@@ -11,7 +11,8 @@ final class LaunchRules {
         requireEnoughConnections(config, launch.loadgens());
         if (launch.remote()) {
             requireNoSignals(config);
-            final List<String> args = config.childArgs(config.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
+            final List<String> args =
+                    config.loadgenArgs(0, config.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED, 0);
             ChildProcess.requireShellSafe(config, args);
         }
     }

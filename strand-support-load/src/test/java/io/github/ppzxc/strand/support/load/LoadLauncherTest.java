@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonObject;
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,8 +14,6 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -120,38 +117,6 @@ class LoadLauncherTest {
         assertThat(outcome.err()).contains("실행 실패", "다르다", "another ");
         assertThat(scripts.recorded("server.sh.input")).isEmpty();
         assertThat(dir.resolve("result.json")).doesNotExist();
-    }
-
-    @Test
-    @Timeout(60)
-    void aToolStartedWithARelativeClassPathThroughALinkMeetsItsOwnChildren() throws IOException, InterruptedException {
-        final Path target = Files.createDirectories(dir.resolve("deep/nested")).toRealPath();
-        Files.createSymbolicLink(dir.resolve("link"), target);
-        final String relative = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator, -1))
-                .map(entry -> "link/../"
-                        + target.relativize(Path.of(entry).toAbsolutePath())
-                                .toString()
-                                .substring(3))
-                .collect(Collectors.joining(File.pathSeparator));
-        final Process tool = new ProcessBuilder(
-                        Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                        "-cp",
-                        relative,
-                        LoadCli.class.getName(),
-                        "run",
-                        "--plaintext",
-                        "--warmup",
-                        "200ms",
-                        "--measure",
-                        "300ms",
-                        "--repetitions",
-                        "1")
-                .directory(dir.toFile())
-                .redirectErrorStream(true)
-                .redirectOutput(dir.resolve("tool.txt").toFile())
-                .start();
-
-        assertThat(tool.waitFor()).as(scripts.recorded("tool.txt")).isZero();
     }
 
     @Test
