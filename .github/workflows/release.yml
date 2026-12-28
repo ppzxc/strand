@@ -166,5 +166,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$VERSION" --draft --verify-tag --title "$VERSION" \
-            --notes "strand-core·strand-api·strand-nio·strand-netty $VERSION. Central Portal에서 Publish한 뒤 이 draft를 공개한다." \
+            --notes "strand-core·strand-api·strand-nio·strand-netty $VERSION." \
             release-assets/*
