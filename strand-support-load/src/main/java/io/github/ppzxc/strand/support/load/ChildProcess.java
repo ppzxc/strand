@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -21,60 +22,74 @@ import org.jspecify.annotations.Nullable;
 final class ChildProcess {
     private static final System.Logger LOGGER = System.getLogger(ChildProcess.class.getName());
     private static final String ERROR_DETAILS = "): ";
-    private static final String SERVER_ROLE = "server";
-    private static final Duration STARTUP_LIMIT = Duration.ofSeconds(60);
+    static final String SERVER_ROLE = "server";
+    static final String LOADGEN_ROLE = "loadgen";
 
     private ChildProcess() {}
 
     record ServerSample(JsonObject resources, String closedJson) {}
 
-    static Process start(final RunConfig config, final List<String> role, final List<String> args) throws IOException {
+    private static List<String> command(final RunConfig config, final String role, final List<String> args) {
         final List<String> command = new ArrayList<>();
         command.add(Paths.get(System.getProperty("java.home"), "bin", "java").toString());
         if (config.tls) {
             command.addAll(LoadTls.jvmOptions());
         }
-        final String roleName = role.get(0);
-        if (config.soak && Objects.equals(roleName, SERVER_ROLE)) {
+        if (config.soak && Objects.equals(role, SERVER_ROLE)) {
 
             command.add("-Dio.netty.leakDetection.level=paranoid");
         }
+        final Path profile = Paths.get(config.profileDir).toAbsolutePath().resolve(role + "-%p");
         if (config.jfr) {
 
             command.add("-Xlog:disable");
-            command.add("-XX:StartFlightRecording=filename=" + Paths.get(config.profileDir, roleName + "-%p.jfr")
-                    + ",dumponexit=true,settings=profile");
+            command.add("-XX:StartFlightRecording=filename=" + profile + ".jfr,dumponexit=true,settings=profile");
         }
         if (config.asyncProfiler != null) {
-            command.add("-agentpath:" + config.asyncProfiler + "=start,event=cpu,file="
-                    + Paths.get(config.profileDir, roleName + "-%p.html"));
+            command.add("-agentpath:" + config.asyncProfiler + "=start,event=cpu,file=" + profile + ".html");
         }
         command.add("-cp");
-        command.add(System.getProperty("java.class.path"));
+        command.add(Machine.classPath());
         command.add(LoadCli.class.getName());
-        command.addAll(role);
+        command.add(role);
         command.addAll(args);
-        return new ProcessBuilder(command)
+        return command;
+    }
+
+    static void requireShellSafe(final RunConfig config, final List<String> args) throws RunConfig.Invalid {
+        for (final String role : List.of(SERVER_ROLE, LOADGEN_ROLE)) {
+            Launch.requireShellSafe(command(config, role, args));
+        }
+    }
+
+    static Process start(final RunConfig config, final String role, final int index, final List<String> args)
+            throws IOException {
+        return new ProcessBuilder(Launch.prefixed(config.launch, role, index, command(config, role, args)))
                 .redirectInput(ProcessBuilder.Redirect.PIPE)
                 .start();
     }
 
-    static int awaitReady(final Process server, final Lines serverLines, final StderrCapture serverErr)
+    static String awaitLine(
+            final Process process,
+            final Lines processLines,
+            final StderrCapture err,
+            final String prefix,
+            final Duration limit,
+            final String who)
             throws RunFailed, InterruptedException {
-        final long limit = System.nanoTime() + STARTUP_LIMIT.toNanos();
-        while (System.nanoTime() < limit) {
-            final String line = serverLines.poll(100);
-            if (line == null) {
-                continue;
+        final long deadline = System.nanoTime() + limit.toNanos();
+        String line = processLines.poll(100);
+        while (!Objects.equals(line, Lines.EOF) && System.nanoTime() < deadline) {
+            if (line != null && line.startsWith(prefix)) {
+                return line.substring(prefix.length());
             }
-            if (Objects.equals(line, Lines.EOF)) {
-                break;
-            }
-            if (line.startsWith("READY ")) {
-                return Integer.parseInt(line.substring("READY ".length()).trim());
-            }
+            line = processLines.poll(100);
         }
-        throw new RunFailed("서버 프로세스가 준비되지 않았다(종료 코드 " + exitCode(server) + ERROR_DETAILS + serverErr.text());
+        throw new RunFailed(who + " 프로세스가 준비되지 않았다(종료 코드 " + exitCode(process) + ERROR_DETAILS + err.text());
+    }
+
+    static RunFailed exited(final Process process, final StderrCapture err, final String who) {
+        return new RunFailed(who + " 프로세스가 비정상 종료했다(종료 코드 " + exitCode(process) + ERROR_DETAILS + err.text());
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})

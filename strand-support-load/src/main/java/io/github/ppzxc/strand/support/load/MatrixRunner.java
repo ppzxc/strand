@@ -5,8 +5,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -104,16 +102,11 @@ final class MatrixRunner {
                 cellArray.add(cellHeader(cell));
             }
         } else {
-            final Path keystoreDir = Files.createTempDirectory("strand-load-matrix");
-            try {
-                final String keystore = cells.stream().anyMatch(Cell::tls)
-                        ? LoadTls.createKeystore(keystoreDir).toString()
-                        : null;
-                for (final Cell cell : cells) {
-                    cellArray.add(runCell(cell, keystore));
-                }
-            } finally {
-                LoadTls.deleteTree(keystoreDir);
+            final LoadKeys keys = cells.stream().anyMatch(Cell::tls)
+                    ? LoadKeys.create(RunConfig.parse(arguments(cells.get(0))).certificateName)
+                    : null;
+            for (final Cell cell : cells) {
+                cellArray.add(runCell(cell, keys));
             }
             result.addProperty("status", "OK");
         }
@@ -170,13 +163,13 @@ final class MatrixRunner {
     }
 
     @SuppressWarnings({"PMD.AvoidInstantiatingObjectsInLoops"})
-    private JsonObject runCell(final Cell cell, final @Nullable String keystore)
+    private JsonObject runCell(final Cell cell, final @Nullable LoadKeys keys)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final List<String> base = arguments(cell);
         final JsonObject json = cellHeader(cell);
         final JsonObject closed = options.findLimit()
-                ? foundLimit(base, keystore, json)
-                : new Orchestrator(RunConfig.parse(base), options.out(), keystore).execute();
+                ? foundLimit(base, keys, json)
+                : new Orchestrator(RunConfig.parse(base), options.out(), keys).execute();
         final List<JsonObject> scenarios = new ArrayList<>();
         if (closed != null) {
             final double saturation = closed.getAsJsonObject("summary")
@@ -188,7 +181,7 @@ final class MatrixRunner {
                 final List<String> args = new ArrayList<>(base);
                 args.addAll(List.of(
                         "--load-model", "open", "--rate", percent + "%", "--saturation", Double.toString(saturation)));
-                open.add(percent, scenario(new Orchestrator(RunConfig.parse(args), options.out(), keystore).execute()));
+                open.add(percent, scenario(new Orchestrator(RunConfig.parse(args), options.out(), keys).execute()));
             }
             json.add("closedLoop", scenario(closed));
             json.add("openLoop", open);
@@ -200,10 +193,9 @@ final class MatrixRunner {
     }
 
     private @Nullable JsonObject foundLimit(
-            final List<String> arguments, final @Nullable String keystore, final JsonObject cell)
+            final List<String> arguments, final @Nullable LoadKeys keys, final JsonObject cell)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        final LimitSearch.Outcome outcome =
-                new LimitSearch(RunConfig.parse(arguments), keystore == null ? "" : keystore, options.out()).search();
+        final LimitSearch.Outcome outcome = new LimitSearch(RunConfig.parse(arguments), keys, options.out()).search();
         cell.add("limitSearch", outcome.json());
         return outcome instanceof LimitSearch.Found found ? found.confirmation() : null;
     }

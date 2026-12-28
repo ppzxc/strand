@@ -9,30 +9,31 @@ import io.github.ppzxc.strand.nio.NioMinimumProgress;
 import io.github.ppzxc.strand.nio.NioSecurity;
 import io.github.ppzxc.strand.nio.NioStrandServer;
 import io.github.ppzxc.strand.nio.PreparedHandler;
-import java.io.IOException;
 import java.io.PrintStream;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.file.Paths;
-import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.Nullable;
 
 final class NioServerBackend implements ServerBackend {
     private final NioStrandServer server;
+    private final RunConfig config;
     private @Nullable Listener listener;
 
     NioServerBackend(
-            final RunConfig config, final ExecutorService executor, final PrintStream out, final PrintStream err)
-            throws IOException, GeneralSecurityException {
-        final NioSecurity security = config.tls
-                ? NioSecurity.tls(LoadTls.serverContext(Paths.get(Objects.requireNonNull(config.keystore))))
-                : NioSecurity.externallySecured();
+            final RunConfig config,
+            final @Nullable SSLContext tls,
+            final ExecutorService executor,
+            final PrintStream out,
+            final PrintStream err) {
+        this.config = config;
+        final NioSecurity security =
+                config.tls ? NioSecurity.tls(Objects.requireNonNull(tls)) : NioSecurity.externallySecured();
         final MinimumProgressSpace space = NioMinimumProgress.of(
                 security, LoadSupport.maxFrameSize(config.largestBody), config.requestLimit(), config.requestLimit());
         final byte[] response = new byte[config.responseBytes];
@@ -78,7 +79,7 @@ final class NioServerBackend implements ServerBackend {
 
     @Override
     public int listen() throws ExecutionException, InterruptedException, TimeoutException {
-        final Listener opened = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+        final Listener opened = server.listen(new InetSocketAddress(config.serverHost, 0))
                 .toCompletableFuture()
                 .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
         listener = opened;

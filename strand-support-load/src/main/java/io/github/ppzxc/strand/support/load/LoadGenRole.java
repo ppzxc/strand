@@ -4,9 +4,7 @@ import com.google.gson.JsonObject;
 import io.github.ppzxc.strand.api.Request;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +19,10 @@ import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.Nullable;
 
 final class LoadGenRole {
+    private static final String READY = LoadControl.READY + "0";
+
     private final RunConfig config;
+    private final LoadControl control;
     private final ExecutorService executor = LoadSupport.newExecutor("strand-load-client");
 
     private final ScheduledExecutorService retry = Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -32,23 +33,25 @@ final class LoadGenRole {
 
     private final byte[] body;
 
-    private LoadGenRole(final RunConfig config) {
+    private LoadGenRole(final RunConfig config, final LoadControl control) {
         this.config = config;
+        this.control = control;
         this.body = new byte[config.requestBytes];
     }
 
     static int run(final RunConfig config, final int port, final PrintStream out)
-            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
-        final LoadGenRole role = new LoadGenRole(config);
-        return role.execute(port, out);
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException {
+        final LoadControl control = new LoadControl(System.in, out);
+        control.announce(LoadControl.HELLO + Machine.describe());
+        final SSLContext tls = config.tls ? LoadTls.clientContext(control.readKey()) : null;
+        final InetSocketAddress address = new InetSocketAddress(config.serverHost, port);
+        final LoadGenRole role = new LoadGenRole(config, control);
+        return control.runUntilClosed(() -> role.execute(address, tls, out));
     }
 
-    private int execute(final int port, final PrintStream out)
-            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+    private int execute(final InetSocketAddress address, final @Nullable SSLContext tlsContext, final PrintStream out)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         try {
-            final SSLContext tlsContext =
-                    config.tls ? LoadTls.clientContext(Paths.get(Objects.requireNonNull(config.keystore))) : null;
-            final InetSocketAddress address = new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
             final @Nullable JsonObject negotiated =
                     config.tls ? LoadTls.probe(Objects.requireNonNull(tlsContext), address) : null;
             final LoadClientSide.ClientSide clientSide = LoadClientSide.create(config, executor, tlsContext);
@@ -60,9 +63,7 @@ final class LoadGenRole {
                     LoadClientSide.awaitReady(connection, executor, body);
                 }
                 ResourceSampler.sample();
-                return config.stall
-                        ? runStalledPeer(connections.get(0), out)
-                        : runMeasurement(connections, negotiated, out);
+                return config.stall ? runStalledPeer(connections.get(0)) : runMeasurement(connections, negotiated, out);
             } finally {
                 for (final LoadClientSide.LoadConnection connection : connections) {
                     connection.close();
@@ -80,25 +81,22 @@ final class LoadGenRole {
             final @Nullable JsonObject negotiated,
             final PrintStream out)
             throws IOException, InterruptedException {
+        control.announce(READY);
+        control.awaitStart();
         new LoadPacer(config, executor, retry, body, out).run(connections, negotiated);
         return 0;
     }
 
-    private int runStalledPeer(final LoadClientSide.LoadConnection connection, final PrintStream out)
-            throws ExecutionException, IOException, InterruptedException, TimeoutException {
+    private int runStalledPeer(final LoadClientSide.LoadConnection connection)
+            throws ExecutionException, InterruptedException, TimeoutException {
         connection
                 .request(Request.of(LoadSupport.STALL_TYPE, new byte[0]))
                 .result()
                 .toCompletionStage(executor)
                 .toCompletableFuture()
                 .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
-        out.println("PEER_READY");
-        out.flush();
-        final byte[] buffer = new byte[64];
-        int bytesRead = System.in.read(buffer);
-        while (bytesRead >= 0) {
-            bytesRead = System.in.read(buffer);
-        }
+        control.announce(READY);
+        control.awaitStart();
         return 0;
     }
 }

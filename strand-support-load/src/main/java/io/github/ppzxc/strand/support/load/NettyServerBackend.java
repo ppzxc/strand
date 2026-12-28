@@ -12,18 +12,15 @@ import io.github.ppzxc.strand.netty.PreparedHandler;
 import io.github.ppzxc.strand.netty.Transport;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
-import java.io.IOException;
 import java.io.PrintStream;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.file.Paths;
-import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.Nullable;
 
 final class NettyServerBackend implements ServerBackend {
@@ -33,12 +30,14 @@ final class NettyServerBackend implements ServerBackend {
     private @Nullable Listener listener;
 
     NettyServerBackend(
-            final RunConfig config, final ExecutorService executor, final PrintStream out, final PrintStream err)
-            throws IOException, GeneralSecurityException {
+            final RunConfig config,
+            final @Nullable SSLContext tls,
+            final ExecutorService executor,
+            final PrintStream out,
+            final PrintStream err) {
         this.config = config;
-        final NettySecurity security = config.tls
-                ? NettySecurity.tls(LoadTls.serverContext(Paths.get(Objects.requireNonNull(config.keystore))))
-                : NettySecurity.externallySecured();
+        final NettySecurity security =
+                config.tls ? NettySecurity.tls(Objects.requireNonNull(tls)) : NettySecurity.externallySecured();
         final MinimumProgressSpace space = NettyMinimumProgress.of(
                 security, LoadSupport.maxFrameSize(config.largestBody), config.requestLimit(), config.requestLimit());
         final byte[] response = new byte[config.responseBytes];
@@ -86,7 +85,7 @@ final class NettyServerBackend implements ServerBackend {
     @Override
     public int listen() throws ExecutionException, InterruptedException, TimeoutException {
         final Listener opened = server.listen(
-                        new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),
+                        new InetSocketAddress(config.serverHost, 0),
                         Objects.equals(config.binding, "websocket")
                                 ? Transport.webSocket(LoadSupport.WS_PATH)
                                 : Transport.tcp())

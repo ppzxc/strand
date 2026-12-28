@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.support.load;
 
 import com.google.gson.JsonObject;
+import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.Duration;
@@ -20,8 +21,8 @@ final class RunConfig {
     private static final String STALL_OPTION = "--stall";
     private static final String SOAK_OPTION = "--soak";
     private static final String SERVER_DELAY = "--server-delay";
+    private static final String KILL_SERVER = "--chaos-kill-server-after";
     private static final String PLAINTEXT_OPTION = "--plaintext";
-    private static final String CHILD_OPTION = "--child";
     private static final String INFLIGHT_OPTION = "--inflight";
     private static final String WARMUP_OPTION = "--warmup";
     private static final String MEASURE_OPTION = "--measure";
@@ -34,7 +35,8 @@ final class RunConfig {
     private static final String RESPONSE_BYTES = "--response-bytes";
 
     static final Set<String> TRANSPORTS = Set.of(NIO_TRANSPORT, NETTY_TRANSPORT);
-    static final Set<String> MATRIX_OPTIONS = Set.of(SEARCH_WARMUP, SEARCH_MEASURE);
+    static final Set<String> MATRIX_OPTIONS =
+            Set.of(SEARCH_WARMUP, SEARCH_MEASURE, Launch.SERVER_HOST, Launch.SERVER_LAUNCHER, Launch.LOADGEN_LAUNCHER);
 
     final String transport;
     final int connections;
@@ -54,7 +56,9 @@ final class RunConfig {
     final int repetitions;
     final double saturation;
     final boolean tls;
-    final @Nullable String keystore;
+    final Launch launch;
+    final InetAddress serverHost;
+    final String certificateName;
     final boolean stall;
     final boolean soak;
     final String binding;
@@ -147,16 +151,16 @@ final class RunConfig {
         this.saturation = Parser.RateParser.saturation(options.get("--saturation"));
         this.serverDelay = Parser.DurationParser.duration(options, SERVER_DELAY, Duration.ZERO, ZeroPolicy.ALLOW);
         this.tls = !options.containsKey(PLAINTEXT_OPTION);
-        this.keystore = options.get("--keystore");
-        Parser.Transport.validateChildKeystore(tls, keystore, options.containsKey(CHILD_OPTION));
+        this.launch = new Launch(options);
+        this.serverHost = launch.host();
+        this.certificateName = launch.certificateName();
         this.jfr = options.containsKey("--jfr");
         this.asyncProfiler = options.get("--async-profiler");
         this.profileDir = options.getOrDefault("--profile-dir", "strand-load-profiles");
         Parser.validateProfilers(jfr, asyncProfiler);
         Parser.validateResourceSampler();
         this.output = options.get("--output");
-        this.serverKillDelay =
-                Parser.optionalDuration(options, "--chaos-kill-server-after", ZeroPolicy.REQUIRE_POSITIVE);
+        this.serverKillDelay = Parser.optionalDuration(options, KILL_SERVER, ZeroPolicy.REQUIRE_POSITIVE);
         this.searchWarmup =
                 Parser.DurationParser.duration(options, SEARCH_WARMUP, Duration.ofSeconds(5), ZeroPolicy.ALLOW);
         this.searchMeasure = Parser.DurationParser.duration(
@@ -166,6 +170,20 @@ final class RunConfig {
 
     static RunConfig parse(final List<String> args) throws Invalid {
         return Parser.parse(args);
+    }
+
+    private void validateLaunch() throws Invalid {
+        if (!tls && !serverHost.isLoopbackAddress()) {
+            throw new Invalid("루프백이 아닌 " + Launch.SERVER_HOST + "에는 TLS가 필요하다. --plaintext와 함께 쓸 수 없다");
+        }
+        if (launch.remote()) {
+            if (stall || serverKillDelay != null) {
+                throw new Invalid((stall ? "stall" : KILL_SERVER)
+                        + "은(는) 로컬 프로세스에 신호를 보내므로 " + Launch.SERVER_LAUNCHER + ", " + Launch.LOADGEN_LAUNCHER
+                        + "와 함께 쓸 수 없다");
+            }
+            ChildProcess.requireShellSafe(this, childArgs(ratePerSecond(), LoadModelMode.CONFIGURED));
+        }
     }
 
     RunConfig with(final String... nameValuePairs) throws Invalid {
@@ -215,13 +233,6 @@ final class RunConfig {
                                 && Objects.equals(loadgenTransport, NETTY_TRANSPORT))) {
                     throw new Invalid(
                             "--binding websocket은 서버와 부하 생성기 모두 netty여야 한다(--transport netty --loadgen-transport netty, ADR 0007)");
-                }
-            }
-
-            private static void validateChildKeystore(
-                    final boolean tls, final @Nullable String keystore, final boolean child) throws Invalid {
-                if (tls && keystore == null && child) {
-                    throw new Invalid("자식 프로세스에 --keystore가 없다");
                 }
             }
         }
@@ -328,7 +339,7 @@ final class RunConfig {
                     WARMUP_OPTION,
                     MEASURE_OPTION,
                     "--output",
-                    "--chaos-kill-server-after",
+                    KILL_SERVER,
                     "--load-model",
                     "--rate",
                     "--repetitions",
@@ -346,10 +357,11 @@ final class RunConfig {
                     "--profile-dir",
                     "--async-profiler",
                     PLAINTEXT_OPTION,
-                    "--keystore",
-                    CHILD_OPTION);
+                    Launch.SERVER_HOST,
+                    Launch.SERVER_LAUNCHER,
+                    Launch.LOADGEN_LAUNCHER);
             final Map<String, String> options = new ConcurrentHashMap<>();
-            final Set<String> flags = Set.of(PLAINTEXT_OPTION, CHILD_OPTION, "--jfr", STALL_OPTION, SOAK_OPTION);
+            final Set<String> flags = Set.of(PLAINTEXT_OPTION, "--jfr", STALL_OPTION, SOAK_OPTION);
             for (final Iterator<String> optionIterator = args.iterator(); optionIterator.hasNext(); ) {
                 final String name = optionIterator.next();
                 if (!known.contains(name)) {
@@ -363,9 +375,11 @@ final class RunConfig {
                 if (!optionIterator.hasNext()) {
                     throw new Invalid(name + " 값이 없다");
                 }
-                options.put(name, optionIterator.next());
+                Launch.put(options, name, optionIterator.next());
             }
-            return new RunConfig(options);
+            final RunConfig config = new RunConfig(options);
+            config.validateLaunch();
+            return config;
         }
 
         private static Bodies bodies(final Map<String, String> options, final int fallback) throws Invalid {
@@ -481,7 +495,7 @@ final class RunConfig {
         return loadRate.fraction;
     }
 
-    List<String> childArgs(final double resolvedRate, final LoadModelMode loadModelMode, final String keystorePath) {
+    List<String> childArgs(final double resolvedRate, final LoadModelMode loadModelMode) {
         final List<String> args = new ArrayList<>(Arrays.asList(
                 "--transport",
                 transport,
@@ -516,10 +530,8 @@ final class RunConfig {
         if (soak) {
             args.addAll(List.of(SOAK_OPTION, "--sample-interval", sampleInterval.toMillis() + "ms"));
         }
-        args.add(CHILD_OPTION);
-        if (tls) {
-            args.addAll(List.of("--keystore", keystorePath));
-        } else {
+        args.addAll(launch.childArgs());
+        if (!tls) {
             args.add(PLAINTEXT_OPTION);
         }
         if (openLoop && loadModelMode == LoadModelMode.CONFIGURED) {

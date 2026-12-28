@@ -90,7 +90,7 @@ final class Matrix {
             if (flags.contains(name)) {
                 options.put(name, "true");
             } else if (optionIterator.hasNext()) {
-                options.put(name, optionIterator.next());
+                Launch.put(options, name, optionIterator.next());
             } else {
                 throw new RunConfig.Invalid(name + " 값이 없다");
             }

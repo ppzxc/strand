@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.io.PrintStream;
+import org.jspecify.annotations.Nullable;
 
 final class LimitSearch {
     private static final int FIRST_INFLIGHT = 8;
@@ -19,7 +20,7 @@ final class LimitSearch {
             "부하 생성기의 CPU 사용량이 그 머신 코어 수의 80% 이상이라 서버 한계인지 알 수 없다. 부하 생성기를 늘려 다시 잰다. 연결당 동시 요청 수: ";
 
     private final RunConfig config;
-    private final String keystorePath;
+    private final @Nullable LoadKeys keys;
     private final PrintStream out;
     private final JsonArray steps = new JsonArray();
     private int bestInflight;
@@ -34,9 +35,9 @@ final class LimitSearch {
 
     record NotFound(JsonObject json, String reason) implements Outcome {}
 
-    LimitSearch(final RunConfig config, final String keystorePath, final PrintStream out) {
+    LimitSearch(final RunConfig config, final @Nullable LoadKeys keys, final PrintStream out) {
         this.config = config;
-        this.keystorePath = keystorePath;
+        this.keys = keys;
         this.out = out;
     }
 
@@ -73,7 +74,7 @@ final class LimitSearch {
 
     private String step(final int inflight)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        final JsonObject measurement = new LoadProcessRunner(config.searchStep(inflight), keystorePath)
+        final JsonObject measurement = new LoadProcessRunner(config.searchStep(inflight), keys)
                 .runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE)
                 .output()
                 .getAsJsonObject("measurement");
@@ -95,7 +96,7 @@ final class LimitSearch {
 
     private Outcome confirm() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final JsonObject confirmation =
-                new Orchestrator(config.with("--inflight", String.valueOf(bestInflight)), out, keystorePath).execute();
+                new Orchestrator(config.with("--inflight", String.valueOf(bestInflight)), out, keys).execute();
         final boolean loadgenBound = confirmation.getAsJsonArray("runs").asList().stream()
                 .anyMatch(run -> run.getAsJsonObject()
                         .getAsJsonObject("measurement")
