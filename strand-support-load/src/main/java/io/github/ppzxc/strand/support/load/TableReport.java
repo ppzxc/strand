@@ -15,8 +15,7 @@ final class TableReport {
                 "| transport | tls | conns | body(B) | throughput/s median [min–max] | @50% p50/p99/p99.9 µs | @80% p50/p99/p99.9 µs | errors | unknown |\n|---|---|---|---|---|---|---|---|---|\n");
         for (final JsonElement element : matrix.getAsJsonArray("cells")) {
             final JsonObject cell = element.getAsJsonObject();
-            final JsonObject closed = cell.getAsJsonObject("closedLoop");
-            final JsonObject open = cell.getAsJsonObject("openLoop");
+            final boolean measured = cell.has("closedLoop");
             table.append(String.format(
                     Locale.ROOT,
                     "| %s | %s | %d | %d | %s | %s | %s | %d | %d |%n",
@@ -24,9 +23,9 @@ final class TableReport {
                     cell.get("tls").getAsBoolean() ? "on" : "off(control)",
                     cell.get("connections").getAsInt(),
                     cell.get("bodyBytes").getAsInt(),
-                    throughput(closed),
-                    latency(open.getAsJsonObject("50")),
-                    latency(open.getAsJsonObject("80")),
+                    measured ? throughput(cell.getAsJsonObject("closedLoop")) : "판정 불가",
+                    measured ? latency(cell.getAsJsonObject("openLoop").getAsJsonObject("50")) : "-",
+                    measured ? latency(cell.getAsJsonObject("openLoop").getAsJsonObject("80")) : "-",
                     cell.get("errors").getAsLong(),
                     cell.get("unknown").getAsLong()));
         }

@@ -47,10 +47,10 @@ final class LoadGenMerge {
         merged.add("latencyMicros", Histograms.percentiles(histogram(reports, LATENCY)));
         final Histogram sendLag = histogram(reports, SEND_LAG);
         merged.addProperty("sendLagP99Micros", LoadLatencyMetrics.p99(sendLag));
-        merged.addProperty(
-                "loadgenBottleneck",
-                reports.stream()
-                        .anyMatch(report -> report.get("loadgenBottleneck").getAsBoolean()));
+        for (final String name : List.of("loadgenBottleneck", "loadgenCpuSaturated")) {
+            merged.addProperty(
+                    name, reports.stream().anyMatch(report -> report.get(name).getAsBoolean()));
+        }
         merged.add(RESOURCES, totalResources(reports));
         merged.add(LoadTimeline.PHASES, buckets(reports, LoadTimeline.PHASES));
         merged.add(LoadTimeline.WINDOWS, buckets(reports, LoadTimeline.WINDOWS));

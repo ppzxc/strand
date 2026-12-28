@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 final class Matrix {
@@ -20,6 +21,7 @@ final class Matrix {
     private static final String WARMUP_OPTION = "--warmup";
     private static final String MEASURE_OPTION = "--measure";
     private static final String REPEAT_OPTION = "--repetitions";
+    private static final String FIND_LIMIT = "--find-limit";
 
     private final List<Integer> connections;
     private final List<Integer> bodies;
@@ -27,6 +29,8 @@ final class Matrix {
     private final List<String> transports;
     private final boolean extended;
     private final boolean planOnly;
+    private final boolean findLimit;
+    private final List<String> shared;
     private final String warmup;
     private final String measure;
     private final String repetitions;
@@ -36,6 +40,11 @@ final class Matrix {
     private Matrix(final Map<String, String> options, final PrintStream out) throws RunConfig.Invalid {
         this.extended = options.containsKey("--extended");
         this.planOnly = options.containsKey("--plan");
+        this.findLimit = options.containsKey(FIND_LIMIT);
+        this.shared = options.entrySet().stream()
+                .filter(option -> RunConfig.MATRIX_OPTIONS.contains(option.getKey()))
+                .flatMap(option -> Stream.of(option.getKey(), option.getValue()))
+                .toList();
         this.connections = ints(options, "--connections-list", extended ? WIDE_CONNECTIONS : CORE_CONNECTIONS);
         this.bodies = ints(options, "--bodies-list", extended ? EXTENDED_BODIES : CORE_BODIES);
         this.directions = parseDirections(options.get("--directions"));
@@ -66,15 +75,16 @@ final class Matrix {
                 "--transports",
                 "--extended",
                 "--plan",
+                FIND_LIMIT,
                 WARMUP_OPTION,
                 MEASURE_OPTION,
                 REPEAT_OPTION,
                 "--output");
-        final Set<String> flags = Set.of("--extended", "--plan");
+        final Set<String> flags = Set.of("--extended", "--plan", FIND_LIMIT);
         final Map<String, String> options = new HashMap<>();
         for (final Iterator<String> optionIterator = args.iterator(); optionIterator.hasNext(); ) {
             final String name = optionIterator.next();
-            if (!known.contains(name)) {
+            if (!known.contains(name) && !RunConfig.MATRIX_OPTIONS.contains(name)) {
                 throw new RunConfig.Invalid("모르는 옵션 " + name);
             }
             if (flags.contains(name)) {
@@ -133,6 +143,8 @@ final class Matrix {
                         transports,
                         extended,
                         planOnly,
+                        findLimit,
+                        shared,
                         warmup,
                         measure,
                         repetitions,

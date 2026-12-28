@@ -22,6 +22,11 @@ final class RunConfig {
     private static final String SERVER_DELAY = "--server-delay";
     private static final String PLAINTEXT_OPTION = "--plaintext";
     private static final String CHILD_OPTION = "--child";
+    private static final String INFLIGHT_OPTION = "--inflight";
+    private static final String WARMUP_OPTION = "--warmup";
+    private static final String MEASURE_OPTION = "--measure";
+    static final String SEARCH_WARMUP = "--search-warmup";
+    static final String SEARCH_MEASURE = "--search-measure";
     private static final String PHASE_OPTION = "--phases";
     private static final String REQUEST_LIMIT = "--request-limit";
     private static final String BODY_BYTES = "--body-bytes";
@@ -29,6 +34,7 @@ final class RunConfig {
     private static final String RESPONSE_BYTES = "--response-bytes";
 
     static final Set<String> TRANSPORTS = Set.of(NIO_TRANSPORT, NETTY_TRANSPORT);
+    static final Set<String> MATRIX_OPTIONS = Set.of(SEARCH_WARMUP, SEARCH_MEASURE);
 
     final String transport;
     final int connections;
@@ -63,6 +69,9 @@ final class RunConfig {
     final Duration serverDelay;
     final @Nullable String output;
     final @Nullable Duration serverKillDelay;
+    private final Duration searchWarmup;
+    private final Duration searchMeasure;
+    private final Map<String, String> given;
 
     enum LoadModelMode {
         CONFIGURED,
@@ -116,16 +125,16 @@ final class RunConfig {
         this.requestBytes = bodies.request();
         this.responseBytes = bodies.response();
         this.largestBody = bodies.largest();
-        this.inflight = Parser.positiveInt(options, "--inflight", stall ? 32 : 8);
+        this.inflight = Parser.positiveInt(options, INFLIGHT_OPTION, stall ? 32 : 8);
         this.idlePing =
                 Parser.DurationParser.duration(options, "--idle-ping", Duration.ofSeconds(30), ZeroPolicy.ALLOW);
         this.ackTimeout = Parser.DurationParser.duration(
                 options, "--ack-timeout", Duration.ofSeconds(5), ZeroPolicy.REQUIRE_POSITIVE);
         this.maxWait = Parser.DurationParser.duration(
                 options, "--max-wait", Duration.ofSeconds(60), ZeroPolicy.REQUIRE_POSITIVE);
-        this.warmup = Parser.DurationParser.duration(options, "--warmup", Duration.ofSeconds(30), ZeroPolicy.ALLOW);
+        this.warmup = Parser.DurationParser.duration(options, WARMUP_OPTION, Duration.ofSeconds(30), ZeroPolicy.ALLOW);
         this.measure = Parser.DurationParser.duration(
-                options, "--measure", Duration.ofSeconds(60), ZeroPolicy.REQUIRE_POSITIVE);
+                options, MEASURE_OPTION, Duration.ofSeconds(60), ZeroPolicy.REQUIRE_POSITIVE);
         this.openLoop = Parser.RateParser.openLoop(options);
         this.loadRate = Parser.RateParser.loadRate(options.get("--rate"), openLoop);
         this.timedPhases = options.containsKey(PHASE_OPTION) ? LoadPhase.parse(options.get(PHASE_OPTION)) : List.of();
@@ -148,10 +157,33 @@ final class RunConfig {
         this.output = options.get("--output");
         this.serverKillDelay =
                 Parser.optionalDuration(options, "--chaos-kill-server-after", ZeroPolicy.REQUIRE_POSITIVE);
+        this.searchWarmup =
+                Parser.DurationParser.duration(options, SEARCH_WARMUP, Duration.ofSeconds(5), ZeroPolicy.ALLOW);
+        this.searchMeasure = Parser.DurationParser.duration(
+                options, SEARCH_MEASURE, Duration.ofSeconds(15), ZeroPolicy.REQUIRE_POSITIVE);
+        this.given = options;
     }
 
     static RunConfig parse(final List<String> args) throws Invalid {
         return Parser.parse(args);
+    }
+
+    RunConfig with(final String... nameValuePairs) throws Invalid {
+        final Map<String, String> options = new ConcurrentHashMap<>(given);
+        for (int i = 0; i < nameValuePairs.length; i += 2) {
+            options.put(nameValuePairs[i], nameValuePairs[i + 1]);
+        }
+        return new RunConfig(options);
+    }
+
+    RunConfig searchStep(final int stepInflight) throws Invalid {
+        return with(
+                INFLIGHT_OPTION,
+                String.valueOf(stepInflight),
+                WARMUP_OPTION,
+                searchWarmup.toMillis() + "ms",
+                MEASURE_OPTION,
+                searchMeasure.toMillis() + "ms");
     }
 
     private static final class Parser {
@@ -288,11 +320,13 @@ final class RunConfig {
                     BODY_BYTES,
                     REQUEST_BYTES,
                     RESPONSE_BYTES,
-                    "--inflight",
+                    INFLIGHT_OPTION,
                     REQUEST_LIMIT,
                     PHASE_OPTION,
-                    "--warmup",
-                    "--measure",
+                    SEARCH_WARMUP,
+                    SEARCH_MEASURE,
+                    WARMUP_OPTION,
+                    MEASURE_OPTION,
                     "--output",
                     "--chaos-kill-server-after",
                     "--load-model",
@@ -457,11 +491,11 @@ final class RunConfig {
                 String.valueOf(requestBytes),
                 RESPONSE_BYTES,
                 String.valueOf(responseBytes),
-                "--inflight",
+                INFLIGHT_OPTION,
                 String.valueOf(inflight),
-                "--warmup",
+                WARMUP_OPTION,
                 warmup.toMillis() + "ms",
-                "--measure",
+                MEASURE_OPTION,
                 measure.toMillis() + "ms",
                 SERVER_DELAY,
                 serverDelay.toMillis() + "ms",

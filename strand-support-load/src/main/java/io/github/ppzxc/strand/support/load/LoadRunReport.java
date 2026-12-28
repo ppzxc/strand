@@ -105,6 +105,7 @@ final class LoadRunReport {
         measurement.add("latencyBasis", raw.get("latencyBasis"));
         measurement.add("sendLagP99Micros", raw.get("sendLagP99Micros"));
         measurement.add("loadgenBottleneck", raw.get("loadgenBottleneck"));
+        measurement.add("loadgenCpuSaturated", raw.get("loadgenCpuSaturated"));
         if (raw.has(TLS)) {
             measurement.add("negotiatedTls", raw.get(TLS));
         }

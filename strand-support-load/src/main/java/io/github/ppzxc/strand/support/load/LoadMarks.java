@@ -47,9 +47,10 @@ final class LoadMarks {
     }
 
     void addTo(final JsonObject result) {
-        result.add(
-                "resources",
-                ResourceSampler.delta(Objects.requireNonNull(resourceStart), Objects.requireNonNull(resourceEnd)));
+        final JsonObject resources =
+                ResourceSampler.delta(Objects.requireNonNull(resourceStart), Objects.requireNonNull(resourceEnd));
+        result.add("resources", resources);
+        result.addProperty("loadgenCpuSaturated", ResourceSampler.cpuSaturated(resources));
         if (config.soak) {
             final JsonArray samples = new JsonArray();
             soakSamples.forEach(samples::add);

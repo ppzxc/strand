@@ -23,6 +23,8 @@ final class MatrixRunner {
             List<String> transports,
             boolean extended,
             boolean planOnly,
+            boolean findLimit,
+            List<String> shared,
             String warmup,
             String measure,
             String repetitions,
@@ -33,6 +35,7 @@ final class MatrixRunner {
             bodies = List.copyOf(bodies);
             directions = List.copyOf(directions);
             transports = List.copyOf(transports);
+            shared = List.copyOf(shared);
         }
     }
 
@@ -162,6 +165,7 @@ final class MatrixRunner {
         if (!cell.tls()) {
             base.add("--plaintext");
         }
+        base.addAll(options.shared());
         return base;
     }
 
@@ -169,27 +173,44 @@ final class MatrixRunner {
     private JsonObject runCell(final Cell cell, final @Nullable String keystore)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final List<String> base = arguments(cell);
-        final JsonObject closed = new Orchestrator(RunConfig.parse(base), options.out(), keystore).execute();
-        final double saturation = closed.getAsJsonObject("summary")
-                .getAsJsonObject("throughputPerSecond")
-                .get("median")
-                .getAsDouble();
-        final JsonObject open = new JsonObject();
-        for (final String percent : new String[] {"50", "80"}) {
-            final List<String> args = new ArrayList<>(base);
-            args.addAll(List.of(
-                    "--load-model", "open", "--rate", percent + "%", "--saturation", Double.toString(saturation)));
-            open.add(percent, scenario(new Orchestrator(RunConfig.parse(args), options.out(), keystore).execute()));
-        }
-
         final JsonObject json = cellHeader(cell);
-        final JsonObject closedScenario = scenario(closed);
-        json.add("closedLoop", closedScenario);
-        json.add("openLoop", open);
+        final JsonObject closed = options.findLimit()
+                ? foundLimit(base, keystore, json)
+                : new Orchestrator(RunConfig.parse(base), options.out(), keystore).execute();
+        final List<JsonObject> scenarios = new ArrayList<>();
+        if (closed != null) {
+            final double saturation = closed.getAsJsonObject("summary")
+                    .getAsJsonObject("throughputPerSecond")
+                    .get("median")
+                    .getAsDouble();
+            final JsonObject open = new JsonObject();
+            for (final String percent : new String[] {"50", "80"}) {
+                final List<String> args = new ArrayList<>(base);
+                args.addAll(List.of(
+                        "--load-model", "open", "--rate", percent + "%", "--saturation", Double.toString(saturation)));
+                open.add(percent, scenario(new Orchestrator(RunConfig.parse(args), options.out(), keystore).execute()));
+            }
+            json.add("closedLoop", scenario(closed));
+            json.add("openLoop", open);
+            scenarios.add(closed);
+            open.entrySet().forEach(entry -> scenarios.add(entry.getValue().getAsJsonObject()));
+        }
+        addFailures(json, scenarios);
+        return json;
+    }
+
+    private @Nullable JsonObject foundLimit(
+            final List<String> arguments, final @Nullable String keystore, final JsonObject cell)
+            throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        final LimitSearch.Outcome outcome =
+                new LimitSearch(RunConfig.parse(arguments), keystore == null ? "" : keystore, options.out()).search();
+        cell.add("limitSearch", outcome.json());
+        return outcome instanceof LimitSearch.Found found ? found.confirmation() : null;
+    }
+
+    private static void addFailures(final JsonObject cell, final List<JsonObject> scenarios) {
         long errors = 0;
         long unknown = 0;
-        final List<JsonObject> scenarios = new ArrayList<>(List.of(closedScenario));
-        open.entrySet().forEach(entry -> scenarios.add(entry.getValue().getAsJsonObject()));
         for (final JsonObject scenario : scenarios) {
             for (final JsonElement run : scenario.getAsJsonArray("runs")) {
                 final JsonObject measurement = run.getAsJsonObject().getAsJsonObject("measurement");
@@ -197,9 +218,8 @@ final class MatrixRunner {
                 unknown += measurement.get("unknown").getAsLong();
             }
         }
-        json.addProperty("errors", errors);
-        json.addProperty("unknown", unknown);
-        return json;
+        cell.addProperty("errors", errors);
+        cell.addProperty("unknown", unknown);
     }
 
     private static JsonObject scenario(final JsonObject result) {
