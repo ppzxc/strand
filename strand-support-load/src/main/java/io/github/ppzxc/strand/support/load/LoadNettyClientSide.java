@@ -3,6 +3,7 @@ package io.github.ppzxc.strand.support.load;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
+import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.netty.Credentials;
 import io.github.ppzxc.strand.netty.NettyMinimumProgress;
@@ -61,6 +62,11 @@ final class LoadNettyClientSide implements LoadClientSide.ClientSide {
             @Override
             public RequestHandle request(final Request request) {
                 return connection.request(request);
+            }
+
+            @Override
+            public RequestHandle request(final Request request, final RequestOptions options) {
+                return connection.request(request, options);
             }
 
             @Override

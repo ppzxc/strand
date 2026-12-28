@@ -74,7 +74,9 @@ final class OverloadReport {
         json.addProperty("p99LimitMicros", 2 * baselineP99);
         if (recoveredAt >= 0) {
             json.addProperty("seconds", recoveredAt);
-        } else if (phases[RECOVERY].requests() > 0) {
+        } else if (Arrays.stream(windows, drop, windows.length).anyMatch(window -> window.requests() == 0)) {
+            judgement.inconclusive("회복 구간에 요청이 하나도 없는 1초 창이 있어 회복을 판정할 수 없다. 도착률이 너무 낮거나 부하 생성기가 멈췄다");
+        } else {
             judgement.violated("recovery", "부하를 내린 뒤 " + length + "초 안에 회복하지 못했다");
         }
         return json;

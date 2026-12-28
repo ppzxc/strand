@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
@@ -64,24 +65,47 @@ final class Machine {
 
     static boolean cpuSaturated(final List<JsonObject> loadgens, final List<JsonObject> reports) {
         return loadgens.stream()
-                .anyMatch(machine -> cpuCores(machine, loadgens, reports)
-                        >= CPU_LIMIT_SHARE * machine.get(CORES).getAsInt());
+                .anyMatch(machine -> saturated(machine, List.of(machine), loadgens, reports)
+                        || saturated(
+                                machine,
+                                loadgens.stream()
+                                        .filter(other -> shareCores(machine, other))
+                                        .toList(),
+                                loadgens,
+                                reports));
     }
 
-    private static double cpuCores(
-            final JsonObject machine, final List<JsonObject> loadgens, final List<JsonObject> reports) {
-        return IntStream.range(0, reports.size())
-                .filter(i -> sameCores(machine, loadgens.get(i)))
+    private static boolean saturated(
+            final JsonObject machine,
+            final List<JsonObject> sharing,
+            final List<JsonObject> loadgens,
+            final List<JsonObject> reports) {
+        final double used = IntStream.range(0, reports.size())
+                .filter(i -> sharing.contains(loadgens.get(i)))
                 .mapToDouble(i -> reports.get(i)
                         .getAsJsonObject("resources")
                         .get(ResourceSampler.CPU_CORES)
                         .getAsDouble())
                 .sum();
+        final BitSet own = allowedCores(machine);
+        final BitSet all = new BitSet();
+        sharing.forEach(loadgen -> all.or(allowedCores(loadgen)));
+        final int cores = all.equals(own) ? machine.get(CORES).getAsInt() : all.cardinality();
+        return used >= CPU_LIMIT_SHARE * cores;
     }
 
-    private static boolean sameCores(final JsonObject one, final JsonObject other) {
+    private static boolean shareCores(final JsonObject one, final JsonObject other) {
         return Objects.equals(one.get(BOOT_ID), other.get(BOOT_ID))
-                && Objects.equals(one.get(ALLOWED_CORES), other.get(ALLOWED_CORES));
+                && allowedCores(one).intersects(allowedCores(other));
+    }
+
+    private static BitSet allowedCores(final JsonObject machine) {
+        final BitSet cores = new BitSet();
+        for (final String range : machine.get(ALLOWED_CORES).getAsString().split(",", -1)) {
+            final String[] ends = range.split("-", -1);
+            cores.set(Integer.parseInt(ends[0]), Integer.parseInt(ends[ends.length - 1]) + 1);
+        }
+        return cores;
     }
 
     private static boolean sameHost(final JsonObject server, final JsonObject loadgen) {

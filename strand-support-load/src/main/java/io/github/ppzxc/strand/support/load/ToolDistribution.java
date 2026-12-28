@@ -32,7 +32,7 @@ final class ToolDistribution {
 
     private static Stream<Path> entries() {
         return Stream.of(System.getProperty("java.class.path").split(File.pathSeparator, -1))
-                .map(entry -> Paths.get(entry).toAbsolutePath().normalize());
+                .map(entry -> Paths.get(entry).toAbsolutePath());
     }
 
     private static void addFiles(final MessageDigest digest, final Path entry) throws IOException {

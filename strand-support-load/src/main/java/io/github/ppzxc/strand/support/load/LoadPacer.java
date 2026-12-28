@@ -97,7 +97,7 @@ final class LoadPacer {
         final long measureBegin = start + config.warmup.toNanos();
         final List<LoadPhase> phases = config.phases;
         long phaseStart = measureBegin;
-        metrics.setWindow(measureBegin, Long.MAX_VALUE);
+        metrics.setWindow(measureBegin, measureBegin + config.measured.toNanos());
         timeline.begin(measureBegin);
         boolean onSchedule = pace(connections, phases.get(0).ratePerSecond(), start, measureBegin);
         for (final LoadPhase next : phases) {

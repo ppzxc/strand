@@ -17,29 +17,30 @@ class LoadLimitSearchTest {
     @TempDir
     Path dir;
 
-    private static CliOutcome matrix(final Path result, final String bodyBytes) {
+    private static CliOutcome matrix(final Path result, final String bodyBytes, final String... more) {
         return CliOutcome.executeTo(
                 result,
-                "matrix",
-                "--find-limit",
-                "--connections-list",
-                "1",
-                "--bodies-list",
-                bodyBytes,
-                "--transports",
-                "nio",
-                "--directions",
-                "out",
-                "--search-warmup",
-                "500ms",
-                "--search-measure",
-                "1500ms",
-                "--warmup",
-                "500ms",
-                "--measure",
-                "1500ms",
-                "--repetitions",
-                "1");
+                CliOutcome.concat(
+                        CliOutcome.concat(new String[] {"matrix"}, more),
+                        "--find-limit",
+                        "--connections-list",
+                        "1",
+                        "--bodies-list",
+                        bodyBytes,
+                        "--transports",
+                        "nio",
+                        "--directions",
+                        "out",
+                        "--search-warmup",
+                        "500ms",
+                        "--search-measure",
+                        "1500ms",
+                        "--warmup",
+                        "500ms",
+                        "--measure",
+                        "1500ms",
+                        "--repetitions",
+                        "1"));
     }
 
     private static List<Integer> inflights(final JsonObject search) {
@@ -52,7 +53,8 @@ class LoadLimitSearchTest {
     void aSearchThatMeetsTheBodyCapGivesTheReasonInsteadOfALimit() throws IOException {
         final Path result = dir.resolve("matrix.json");
 
-        final CliOutcome outcome = matrix(result, "1048556");
+        final CliOutcome outcome = matrix(
+                result, "1048556", "--loadgen-launcher", new LauncherScripts(dir).reporting("idle.sh", 0.1, 4, "0-3"));
 
         assertThat(outcome.exit()).as(outcome.err()).isZero();
         assertThat(outcome.out()).contains("| 판정 불가 |", "같은 머신에 있었다");

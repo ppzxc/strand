@@ -10,6 +10,14 @@ import java.time.Duration;
 record LauncherScripts(Path dir) {
     static final String RECORD_PID = "echo $$ > \"$0.pid\"\nexec \"$@\"\n";
 
+    String reporting(final String name, final double cpuCores, final int cores, final String allowedCores)
+            throws IOException {
+        return launcher(
+                name,
+                "\"$@\" | sed -u 's/\"cpuCores\":[^,}]*/\"cpuCores\":" + cpuCores + "/; s/\"cores\":[0-9]*/\"cores\":"
+                        + cores + "/; s/\"allowedCores\":\"[^\"]*\"/\"allowedCores\":\"" + allowedCores + "\"/'\n");
+    }
+
     String launcher(final String name, final String script) throws IOException {
         return "sh " + Files.writeString(dir.resolve(name), script);
     }

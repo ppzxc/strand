@@ -40,7 +40,7 @@ final class ResourceSampler {
             return lines.filter(line -> line.startsWith(ALLOWED_CORES))
                     .map(line -> line.substring(ALLOWED_CORES.length()).strip())
                     .findFirst()
-                    .orElse("");
+                    .orElseThrow(() -> new IOException("/proc/self/status에 " + ALLOWED_CORES + "가 없다"));
         }
     }
 

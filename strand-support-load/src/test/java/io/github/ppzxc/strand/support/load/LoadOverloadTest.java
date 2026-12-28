@@ -132,6 +132,8 @@ class LoadOverloadTest {
                 "2s",
                 "--measure",
                 "5s",
+                "--loadgen-launcher",
+                new LauncherScripts(dir).reporting("idle.sh", 0.1, 4, "0-3"),
                 "--jfr",
                 "--profile-dir",
                 dir.resolve("profiles").toString());
@@ -156,6 +158,17 @@ class LoadOverloadTest {
                 .extracting(step -> step.get("throughputPerSecond").getAsDouble())
                 .isSorted();
         assertThat(json.has("phases")).isFalse();
+    }
+
+    @Test
+    void anArrivalRateTooLowForOneSecondWindowsIsInconclusiveAndNotAFailedRecovery() throws IOException {
+        final CliOutcome outcome = overload("--saturation", "1", "--request-limit", "8", "--measure", "5s");
+
+        assertThat(outcome.exit()).isEqualTo(1);
+        final JsonObject json = result();
+        assertThat(json.get("verdict").getAsString()).isEqualTo("INCONCLUSIVE");
+        assertThat(json.getAsJsonArray("inconclusiveReasons").toString()).contains("1초 창");
+        assertThat(json.getAsJsonArray("violations")).isEmpty();
     }
 
     @ParameterizedTest

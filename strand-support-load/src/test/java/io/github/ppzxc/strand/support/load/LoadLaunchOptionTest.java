@@ -49,12 +49,21 @@ class LoadLaunchOptionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"--server-launcher", "--loadgen-launcher"})
-    void aBlankLauncherIsAConfigurationError(final String option) {
-        final CliOutcome outcome = CliOutcome.execute("run", option, " ");
+    @CsvSource({"--server-launcher,' '", "--loadgen-launcher,' '", "--loadgen-launcher,'env\n'"})
+    void aBlankLauncherIsAConfigurationError(final String option, final String launcher) {
+        final CliOutcome outcome = CliOutcome.execute("run", "--connections", "2", option, launcher);
 
         assertThat(outcome.exit()).isEqualTo(2);
         assertThat(outcome.err()).contains("설정 오류", option);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"bad:1:-1000", "bad:1:0", "bad:0:1000", "bad:NaN:1000", "bad:Infinity:1000"})
+    void aPhaseWithoutAPositiveRateAndLengthIsAConfigurationError(final String phase) {
+        final CliOutcome outcome = CliOutcome.execute("run", "--load-model", "open", "--rate", "1", "--phases", phase);
+
+        assertThat(outcome.exit()).isEqualTo(2);
+        assertThat(outcome.err()).contains("설정 오류", "--phases");
     }
 
     @ParameterizedTest

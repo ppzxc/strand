@@ -80,8 +80,10 @@ final class ServerRole {
     @SuppressWarnings("PMD.LawOfDemeter")
     static void respondAfterDelay(final RunConfig config, final Runnable respond) {
         if (config.serverDelay.isZero()
-                || System.nanoTime() - FIRST_REQUEST.updateAndGet(first -> first == 0 ? System.nanoTime() : first)
-                        < config.delayAfterNanos) {
+                || (config.delayAfterNanos > 0
+                        && System.nanoTime()
+                                        - FIRST_REQUEST.updateAndGet(first -> first == 0 ? System.nanoTime() : first)
+                                < config.delayAfterNanos)) {
             respond.run();
         } else {
             CompletableFuture.delayedExecutor(config.serverDelay.toNanos(), TimeUnit.NANOSECONDS, DELAYS)

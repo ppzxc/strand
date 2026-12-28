@@ -40,7 +40,8 @@ final class Launch {
 
     private static String launcher(final Map<String, String> options, final String name) throws RunConfig.Invalid {
         final String value = options.getOrDefault(name, "");
-        if (options.containsKey(name) && (value.isBlank() || value.lines().anyMatch(String::isBlank))) {
+        if (options.containsKey(name)
+                && (value.isBlank() || Stream.of(value.split(BETWEEN, -1)).anyMatch(String::isBlank))) {
             throw new RunConfig.Invalid(name + " 값이 비었다");
         }
         return value;

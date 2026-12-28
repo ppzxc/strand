@@ -94,25 +94,22 @@ class LoadGeneratorsTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0,0,true", "0,1,false"})
-    void onlyLoadGeneratorsOnTheSameCoresAddUpTheirCpu(
+    @CsvSource(
+            delimiter = '|',
+            value = {"0-1|0-1|true", "0-1|1-2|true", "0-1|2-3|false"})
+    void onlyLoadGeneratorsThatShareCoresAddUpTheirCpu(
             final String firstCores, final String secondCores, final boolean saturated) throws IOException {
         final LauncherScripts scripts = new LauncherScripts(dir);
 
         final JsonObject run = openRun(
                 "--plaintext",
                 "--loadgen-launcher",
-                scripts.launcher("first.sh", halfACoreOn(firstCores)),
+                scripts.reporting("first.sh", 1.4, 2, firstCores),
                 "--loadgen-launcher",
-                scripts.launcher("second.sh", halfACoreOn(secondCores)));
+                scripts.reporting("second.sh", 1.4, 2, secondCores));
 
         assertThat(run.getAsJsonObject("measurement").get("loadgenCpuSaturated").getAsBoolean())
                 .isEqualTo(saturated);
-    }
-
-    private static String halfACoreOn(final String cores) {
-        return "\"$@\" | sed -u 's/\"cpuCores\":[^,}]*/\"cpuCores\":0.5/; s/\"cores\":[0-9]*/\"cores\":1/; "
-                + "s/\"allowedCores\":\"[^\"]*\"/\"allowedCores\":\"" + cores + "\"/'\n";
     }
 
     @ParameterizedTest
