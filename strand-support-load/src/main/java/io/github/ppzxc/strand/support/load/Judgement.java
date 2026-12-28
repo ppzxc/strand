@@ -38,7 +38,7 @@ final class Judgement {
             inconclusive("부하 생성기가 도착률 일정을 지키지 못했다");
         }
         if (measurement.get("loadgenCpuSaturated").getAsBoolean()) {
-            inconclusive("부하 생성기의 CPU 사용량이 그 머신 코어 수의 80% 이상이다");
+            inconclusive("부하 생성기의 CPU 사용량이 쓸 수 있는 코어 수의 80% 이상이다");
         }
         final long ended = count(measurement, "connectionsEnded");
         requireZero(ended, "connectionsKept", "시험 중 끝난 연결");

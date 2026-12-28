@@ -90,7 +90,8 @@ final class TableReport {
     }
 
     private static boolean sharedHost(final JsonObject cell) {
-        return cell.has(CLOSED_LOOP) && MarkdownRow.sharedHost(cell.getAsJsonObject(CLOSED_LOOP));
+        return MarkdownRow.searchedOnSharedHost(cell, LIMIT_SEARCH)
+                || (cell.has(CLOSED_LOOP) && MarkdownRow.sharedHost(cell.getAsJsonObject(CLOSED_LOOP)));
     }
 
     private static String mark(final JsonObject scenario) {

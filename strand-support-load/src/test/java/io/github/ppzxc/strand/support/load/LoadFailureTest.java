@@ -42,7 +42,13 @@ class LoadFailureTest {
                 "--plaintext");
 
         assertThat(outcome.exit()).as(outcome.err()).isZero();
-        final JsonObject measurement = CliOutcome.firstMeasurement(CliOutcome.read(result));
+        final JsonObject json = CliOutcome.read(result);
+        assertThat(json.getAsJsonObject("metadata")
+                        .getAsJsonObject("config")
+                        .get("requestLimitPerConnection")
+                        .getAsInt())
+                .isEqualTo(2);
+        final JsonObject measurement = CliOutcome.firstMeasurement(json);
         final JsonObject failures = measurement.getAsJsonObject("failures");
         final long rejected = failures.get("localLimit").getAsLong();
         assertThat(rejected).isGreaterThan(100);

@@ -55,7 +55,7 @@ class LoadLimitSearchTest {
         final CliOutcome outcome = matrix(result, "1048556");
 
         assertThat(outcome.exit()).as(outcome.err()).isZero();
-        assertThat(outcome.out()).contains("| 판정 불가 |");
+        assertThat(outcome.out()).contains("| 판정 불가 |", "같은 머신에 있었다");
         final JsonObject cell =
                 CliOutcome.objects(CliOutcome.read(result), "cells").get(0);
         final JsonObject search = cell.getAsJsonObject("limitSearch");

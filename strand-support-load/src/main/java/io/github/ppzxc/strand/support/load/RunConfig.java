@@ -27,7 +27,7 @@ final class RunConfig {
     private static final String KILL_SERVER = "--chaos-kill-server-after";
     private static final String DELAY_AFTER = "--server-delay-after";
     private static final String PLAINTEXT_OPTION = "--plaintext";
-    private static final String INFLIGHT_OPTION = "--inflight";
+    static final String INFLIGHT_OPTION = "--inflight";
     private static final String WARMUP_OPTION = "--warmup";
     private static final String MEASURE_OPTION = "--measure";
     static final String SEARCH_WARMUP = "--search-warmup";

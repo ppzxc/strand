@@ -67,7 +67,7 @@ final class Child {
         return ChildProcess.sampleServer(process, lines, err);
     }
 
-    void requireRunning() throws RunFailed {
+    void requireRunning() throws RunFailed, InterruptedException {
         if (!process.isAlive()) {
             throw ChildProcess.exited(process, err, who);
         }

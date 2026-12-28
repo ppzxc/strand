@@ -19,12 +19,13 @@ final class LimitSearch {
     private static final String LOADGEN_BOUND = "loadgenCpuSaturated";
     private static final String NO_SUCCESS = "성공한 요청이 없다";
     private static final String CPU_REASON =
-            "부하 생성기의 CPU 사용량이 그 머신 코어 수의 80% 이상이라 서버 한계인지 알 수 없다. 부하 생성기를 늘려 다시 잰다. 연결당 동시 요청 수: ";
+            "부하 생성기의 CPU 사용량이 쓸 수 있는 코어 수의 80% 이상이라 서버 한계인지 알 수 없다. 부하 생성기를 늘려 다시 잰다. 연결당 동시 요청 수: ";
 
     private final RunConfig config;
     private final @Nullable LoadKeys keys;
     private final PrintStream out;
     private final JsonArray steps = new JsonArray();
+    private final JsonObject conditions = new JsonObject();
     private int bestInflight;
     private double bestThroughput;
     private int flatSteps;
@@ -76,10 +77,13 @@ final class LimitSearch {
 
     private String step(final int inflight)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        final JsonObject measurement = new LoadProcessRunner(config.searchStep(inflight), keys)
+        final JsonObject run = new LoadProcessRunner(config.searchStep(inflight), keys)
                 .runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE)
-                .output()
-                .getAsJsonObject("measurement");
+                .output();
+        for (final String name : new String[] {"machines", MarkdownRow.SHARED_HOST}) {
+            conditions.add(name, run.get(name));
+        }
+        final JsonObject measurement = run.getAsJsonObject("measurement");
         final double throughput = measurement.get(THROUGHPUT).getAsDouble();
         flatSteps = throughput > 0 && throughput >= bestThroughput * RISE ? 0 : flatSteps + 1;
         if (throughput > bestThroughput) {
@@ -128,7 +132,7 @@ final class LimitSearch {
     }
 
     private JsonObject json(final boolean found) {
-        final JsonObject json = new JsonObject();
+        final JsonObject json = conditions.deepCopy();
         json.addProperty("found", found);
         json.add("steps", steps);
         return json;

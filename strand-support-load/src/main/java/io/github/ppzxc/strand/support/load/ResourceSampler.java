@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 final class ResourceSampler {
@@ -25,12 +26,22 @@ final class ResourceSampler {
     static final String GC_TIME_MILLIS = "gcTimeMillis";
     static final String PHASE = "phase";
     static final String CPU_CORES = "cpuCores";
+    private static final String ALLOWED_CORES = "Cpus_allowed_list:";
     private static final Path PROC_STATUS = Paths.get("/proc/self/status");
 
     private ResourceSampler() {}
 
     static @Nullable String unavailableReason() {
         return Files.isReadable(PROC_STATUS) ? null : "자원 수집(RSS)은 /proc/self/status가 필요하다(Linux). 이 환경에는 없다";
+    }
+
+    static String allowedCores() throws IOException {
+        try (Stream<String> lines = Files.lines(PROC_STATUS)) {
+            return lines.filter(line -> line.startsWith(ALLOWED_CORES))
+                    .map(line -> line.substring(ALLOWED_CORES.length()).strip())
+                    .findFirst()
+                    .orElse("");
+        }
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")

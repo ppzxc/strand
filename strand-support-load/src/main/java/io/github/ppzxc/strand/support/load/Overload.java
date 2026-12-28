@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 final class Overload {
     private static final double NORMAL_FRACTION = 0.5;
     private static final String LIMIT = "limit";
+    private static final String REQUEST_LIMIT = "requestLimitPerConnection";
     private static final String THROUGHPUT = "throughputPerSecond";
 
     private final RunConfig config;
@@ -50,11 +51,7 @@ final class Overload {
 
     private JsonObject unmeasured(final String reason) {
         judgement.inconclusive(reason);
-        final JsonObject result = new JsonObject();
-        result.addProperty("schemaVersion", 1);
-        result.addProperty("status", "OK");
-        result.addProperty("kind", "overload");
-        result.add("metadata", LoadRunReport.stallMetadata(config));
+        final JsonObject result = report(config, List.of());
         result.add(LIMIT, new JsonObject());
         return result;
     }
@@ -77,21 +74,25 @@ final class Overload {
                 String.valueOf(requestLimit));
         final LoadProcessRunner.Result completed =
                 new LoadProcessRunner(phased, keys).runOnce(phased.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
-        final JsonObject result =
-                LoadRunReport.buildResult(phased, List.of(completed.output()), null, phased.ratePerSecond());
-        result.addProperty("kind", "overload");
-        result.remove("summary");
-        final JsonObject configJson = result.getAsJsonObject("metadata").getAsJsonObject("config");
-        for (final String name : List.of("inflight", "rateTargetPerSecond", "repetitions")) {
-            configJson.remove(name);
-        }
-        configJson.addProperty("overloadRateFraction", overloadFraction);
+        final JsonObject result = report(phased, List.of(completed.output()));
         final JsonObject limitJson = new JsonObject();
         limitJson.addProperty(THROUGHPUT, limit);
-        limitJson.addProperty("requestLimitPerConnection", requestLimit);
+        limitJson.addProperty(REQUEST_LIMIT, requestLimit);
         result.add(LIMIT, limitJson);
         judgement.checkRun(completed.output().getAsJsonObject("measurement"));
         new OverloadReport(schedule, completed, limit).addTo(result, judgement);
+        return result;
+    }
+
+    private JsonObject report(final RunConfig measured, final List<JsonObject> runs) {
+        final JsonObject result = LoadRunReport.buildResult(measured, runs, null, measured.ratePerSecond());
+        result.addProperty("kind", "overload");
+        result.remove("summary");
+        final JsonObject configJson = result.getAsJsonObject("metadata").getAsJsonObject("config");
+        for (final String name : List.of("inflight", REQUEST_LIMIT, "rateTargetPerSecond", "repetitions")) {
+            configJson.remove(name);
+        }
+        configJson.addProperty("overloadRateFraction", overloadFraction);
         return result;
     }
 }

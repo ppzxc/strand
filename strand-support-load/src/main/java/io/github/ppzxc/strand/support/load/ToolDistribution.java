@@ -15,9 +15,7 @@ final class ToolDistribution {
     private ToolDistribution() {}
 
     static String classPath() {
-        return String.join(
-                File.pathSeparator,
-                entries().map(entry -> entry.toAbsolutePath().toString()).toList());
+        return String.join(File.pathSeparator, entries().map(Path::toString).toList());
     }
 
     static String fingerprint() throws IOException {
@@ -34,7 +32,7 @@ final class ToolDistribution {
 
     private static Stream<Path> entries() {
         return Stream.of(System.getProperty("java.class.path").split(File.pathSeparator, -1))
-                .map(Paths::get);
+                .map(entry -> Paths.get(entry).toAbsolutePath().normalize());
     }
 
     private static void addFiles(final MessageDigest digest, final Path entry) throws IOException {

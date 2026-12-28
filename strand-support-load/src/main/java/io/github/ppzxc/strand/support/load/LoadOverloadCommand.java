@@ -25,6 +25,9 @@ final class LoadOverloadCommand {
         if (config.openLoop) {
             throw new RunConfig.Invalid("overload는 한계에서 도착률을 계산하므로 --load-model을 쓸 수 없다");
         }
+        if (options.contains(RunConfig.INFLIGHT_OPTION)) {
+            throw new RunConfig.Invalid("overload는 동시 요청 수를 스스로 정하므로 " + RunConfig.INFLIGHT_OPTION + "을 쓸 수 없다");
+        }
         requireLimitTogether(config.saturation > 0, options.contains(RunConfig.REQUEST_LIMIT));
         requirePhaseLength(config.measure);
         return new Overload(config, fraction, out).run().exitCode();

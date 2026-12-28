@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonObject;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -117,6 +120,46 @@ class LoadLauncherTest {
         assertThat(outcome.err()).contains("실행 실패", "다르다", "another ");
         assertThat(scripts.recorded("server.sh.input")).isEmpty();
         assertThat(dir.resolve("result.json")).doesNotExist();
+    }
+
+    @Test
+    @Timeout(60)
+    void aToolStartedWithARelativeClassPathMeetsItsOwnChildren() throws IOException, InterruptedException {
+        final Path workingDir = dir.toRealPath();
+        final String relative = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator, -1))
+                .map(entry ->
+                        workingDir.relativize(Path.of(entry).toAbsolutePath()).toString())
+                .collect(Collectors.joining(File.pathSeparator));
+        final Process tool = new ProcessBuilder(
+                        Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                        "-cp",
+                        relative,
+                        LoadCli.class.getName(),
+                        "run",
+                        "--plaintext",
+                        "--warmup",
+                        "200ms",
+                        "--measure",
+                        "300ms",
+                        "--repetitions",
+                        "1")
+                .directory(workingDir.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(dir.resolve("tool.txt").toFile())
+                .start();
+
+        assertThat(tool.waitFor()).as(scripts.recorded("tool.txt")).isZero();
+    }
+
+    @Test
+    void aLauncherThatFailsShowsItsExitCodeAndItsErrorText() throws IOException {
+        final CliOutcome outcome = run(
+                "--plaintext",
+                LOADGEN_LAUNCHER,
+                scripts.launcher("refused.sh", "exec >&-\nsleep 0.5\necho 'Connection refused' >&2\nexit 255\n"));
+
+        assertThat(outcome.exit()).isEqualTo(1);
+        assertThat(outcome.err()).contains("부하 생성기", "종료 코드 255", "Connection refused");
     }
 
     @Test

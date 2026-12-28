@@ -46,7 +46,9 @@ final class VerdictReport {
             text.append('\n').append(recovery(result.getAsJsonObject("recovery")));
         }
         text.append(verdict(result));
-        if (MarkdownRow.sharedHost(result)) {
+        if (MarkdownRow.sharedHost(result)
+                || (result.has("limit")
+                        && MarkdownRow.searchedOnSharedHost(result.getAsJsonObject("limit"), "search"))) {
             text.append(MarkdownRow.SHARED_HOST_NOTE);
         }
         return text.toString();

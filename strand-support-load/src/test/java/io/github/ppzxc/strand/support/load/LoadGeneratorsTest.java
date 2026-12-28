@@ -9,6 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class LoadGeneratorsTest {
@@ -90,6 +91,28 @@ class LoadGeneratorsTest {
         assertThat(percentile(merged, "p50")).isLessThan(300_000);
         assertThat(loadgens.get(1).get("loadgenBottleneck").getAsBoolean()).isTrue();
         assertThat(merged.get("loadgenBottleneck").getAsBoolean()).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,0,true", "0,1,false"})
+    void onlyLoadGeneratorsOnTheSameCoresAddUpTheirCpu(
+            final String firstCores, final String secondCores, final boolean saturated) throws IOException {
+        final LauncherScripts scripts = new LauncherScripts(dir);
+
+        final JsonObject run = openRun(
+                "--plaintext",
+                "--loadgen-launcher",
+                scripts.launcher("first.sh", halfACoreOn(firstCores)),
+                "--loadgen-launcher",
+                scripts.launcher("second.sh", halfACoreOn(secondCores)));
+
+        assertThat(run.getAsJsonObject("measurement").get("loadgenCpuSaturated").getAsBoolean())
+                .isEqualTo(saturated);
+    }
+
+    private static String halfACoreOn(final String cores) {
+        return "\"$@\" | sed -u 's/\"cpuCores\":[^,}]*/\"cpuCores\":0.5/; s/\"cores\":[0-9]*/\"cores\":1/; "
+                + "s/\"allowedCores\":\"[^\"]*\"/\"allowedCores\":\"" + cores + "\"/'\n";
     }
 
     @ParameterizedTest

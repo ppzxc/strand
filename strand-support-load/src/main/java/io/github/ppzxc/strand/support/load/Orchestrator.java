@@ -4,8 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -56,10 +54,6 @@ final class Orchestrator {
     }
 
     private void prepare() throws IOException, InterruptedException {
-        if (config.jfr || config.asyncProfiler != null) {
-
-            Files.createDirectories(Paths.get(config.profileDir));
-        }
         if (config.tls && keys == null) {
             keys = LoadKeys.create(config.certificateName);
         }

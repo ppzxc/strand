@@ -145,6 +145,7 @@ final class LoadRunReport {
         configJson.addProperty("loadgens", config.loadgens);
         config.addBodiesTo(configJson);
         configJson.addProperty("inflight", config.effectiveInflight());
+        configJson.addProperty("requestLimitPerConnection", config.requestLimit());
         configJson.addProperty("loadModel", config.openLoop ? "open-loop" : "closed-loop");
         if (config.openLoop) {
             configJson.addProperty("rateTargetPerSecond", rate);
@@ -169,7 +170,9 @@ final class LoadRunReport {
         result.addProperty("status", "OK");
         result.add("metadata", metadata);
         result.add("runs", runArray);
-        result.add("summary", summary(runs));
+        if (!runs.isEmpty()) {
+            result.add("summary", summary(runs));
+        }
         return result;
     }
 

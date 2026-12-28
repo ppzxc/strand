@@ -9,6 +9,7 @@ import java.util.function.Predicate;
 final class MarkdownRow {
     static final String NONE = "-";
     static final String SHARED_HOST_NOTE = "\n서버와 부하 생성기가 같은 머신에 있었다. 이 수치는 참고용이다.\n";
+    static final String SHARED_HOST = "sharedHost";
     private static final String RUNS = "runs";
     private static final String MEASUREMENT = "measurement";
 
@@ -23,7 +24,11 @@ final class MarkdownRow {
     }
 
     static boolean sharedHost(final JsonObject result) {
-        return anyRun(result, run -> isTrue(run, "sharedHost"));
+        return anyRun(result, run -> isTrue(run, SHARED_HOST));
+    }
+
+    static boolean searchedOnSharedHost(final JsonObject parent, final String search) {
+        return parent.has(search) && isTrue(parent.getAsJsonObject(search), SHARED_HOST);
     }
 
     static boolean loadgenBound(final JsonObject result) {

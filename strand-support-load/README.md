@@ -89,12 +89,12 @@ java -cp "$LOAD/*" io.github.ppzxc.strand.support.load.LoadCli table --input cor
 - 각 단계는 워밍업 5초(`--search-warmup`), 측정 15초(`--search-measure`)다.
 - 지금까지의 최댓값보다 5% 이상 오르지 않은 단계가 두 번 이어지면 멈춘다.
 - 처리량이 가장 높았던 단계를 `--measure`와 `--repetitions`로 다시 재고, 그 중앙값을 한계로 쓴다. `matrix`의 50%와 80% 지연도 이 한계가 기준이다.
-- 단계별 동시 요청 수와 처리량은 `limitSearch.steps`(`overload`는 `limit.search.steps`)에 남는다.
+- 단계별 동시 요청 수와 처리량은 `limitSearch.steps`(`overload`는 `limit.search.steps`)에 남는다. 한계를 찾지 못해도 머신 조건(`machines`, `sharedHost`)이 같은 곳에 남는다.
 
 다음 경우에는 한계를 찾지 못한 것이다. 이유를 `reason`에 남기고 표에는 "판정 불가"로 적는다. `matrix`는 다른 셀을 계속 재고 종료 코드 0으로 끝난다.
 
 - 처리량이 멈추기 전에 동시 요청 수 1,024나 진행 중인 본문의 상한(요청과 응답을 더해 연결당 32MiB, 전체 1GiB)에 닿았다. 본문이 크면 연결 수를 줄여 다시 잰다.
-- 부하 생성기의 CPU 사용량이 그 머신 코어 수의 80% 이상이다. 한 머신에 부하 생성기가 여럿이면 합쳐서 계산한다. 부하 생성기를 다른 머신에 늘려 다시 잰다.
+- 부하 생성기의 CPU 사용량이 그 부하 생성기가 쓸 수 있는 코어 수의 80% 이상이다. 한 머신에서 같은 코어를 쓰는 부하 생성기가 여럿이면 합쳐서 계산한다. `taskset`으로 코어를 나눴으면 따로 계산한다. 부하 생성기를 다른 머신에 늘려 다시 잰다.
 
 CPU 사용량이 80%보다 낮아도 부하 생성기가 한계일 수 있다. 부하 생성기를 하나 더 늘려 다시 재고, 처리량이 오르지 않는지 확인한다. 오르면 앞의 값은 서버의 한계가 아니다.
 
@@ -112,7 +112,7 @@ JVM이 덜 데워져도 한계가 낮게 나온다. 코어가 적을수록 심�
 | `--request-limit` | 탐색에서 고른 동시 요청 수의 2배 | 연결당 요청 한도. `overload`에서는 `--saturation`과 이 옵션을 항상 함께 준다 |
 | `--sample-interval` | 1s | 서버 자원을 재는 간격 |
 
-나머지는 `run`의 옵션을 쓴다(`--load-model`, `--rate` 제외). 다음을 결과에 남긴다.
+나머지는 `run`의 옵션을 쓴다(`--load-model`, `--rate`, `--inflight` 제외). 다음을 결과에 남긴다.
 
 - `phases`: 구간별 성공 처리량(`throughputPerSecond`), 한계 대비 비율(`throughputRatioToLimit`), 실패 종류, 지연, 서버 자원. `server.peakRssBytes`는 그 구간의 최댓값이고 `server.rssBytes`는 끝날 때의 값이다. 최댓값은 `server.samples`번 잰 값 가운데 고른다.
 - `windows`: 1초마다 성공 건수, 실패 종류별 건수, p99. 실패와 p99는 요청의 예정 시각으로, 성공 건수는 응답이 끝난 시각으로 나눈다.
@@ -295,7 +295,7 @@ JSON이 원본이다(`schemaVersion`, `metadata`(JDK·OS·코어 수·git SHA·�
 | `inBodyBytesPerSecond` / `outBodyBytesPerSecond` | 초당 본문 바이트. 프레임 헤더와 TLS 비용은 뺀 값이다 |
 | `failures` | 실패의 종류별 건수([과부하와 회복](#과부하와-회복overload)) |
 | `loadgenBottleneck` | 부하 생성기 하나라도 도착률 일정을 지키지 못했다(개방형) |
-| `loadgenCpuSaturated` | 부하 생성기의 CPU 사용량이 그 머신 코어 수의 80% 이상이다 |
+| `loadgenCpuSaturated` | 부하 생성기의 CPU 사용량이 그 부하 생성기가 쓸 수 있는 코어 수의 80% 이상이다 |
 | `connectionsEnded` / `outstanding` / `repeatedResults` | 시험 중 끝난 연결 수, 마무리 대기 뒤 남은 요청 수, 결과를 두 번 이상 낸 요청 수 |
 
 결과는 커밋하지 않는다. 머신 종속 수치가 저장소를 오염하기 때문이다.

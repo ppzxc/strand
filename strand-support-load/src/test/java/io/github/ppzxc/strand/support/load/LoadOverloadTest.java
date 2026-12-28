@@ -131,14 +131,24 @@ class LoadOverloadTest {
                 "--search-measure",
                 "2s",
                 "--measure",
-                "5s");
+                "5s",
+                "--jfr",
+                "--profile-dir",
+                dir.resolve("profiles").toString());
 
-        assertThat(outcome.exit()).isEqualTo(1);
+        assertThat(outcome.exit()).as(outcome.err()).isEqualTo(1);
+        assertThat(dir.resolve("profiles")).isNotEmptyDirectory();
+        assertThat(outcome.out()).contains("같은 머신에 있었다");
         final JsonObject json = result();
+        final JsonObject config = json.getAsJsonObject("metadata").getAsJsonObject("config");
+        assertThat(config.get("connections").getAsInt()).isEqualTo(1);
+        assertThat(config.get("responseBytes").getAsInt()).isEqualTo(524_288);
         assertThat(json.get("verdict").getAsString()).isEqualTo("INCONCLUSIVE");
         assertThat(json.getAsJsonArray("inconclusiveReasons").toString()).contains("32MiB");
         final JsonObject search = json.getAsJsonObject("limit").getAsJsonObject("search");
         assertThat(search.get("found").getAsBoolean()).isFalse();
+        assertThat(search.get("sharedHost").getAsBoolean()).isTrue();
+        assertThat(search.getAsJsonObject("machines").keySet()).contains("server", "loadgens");
         assertThat(CliOutcome.objects(search, "steps"))
                 .extracting(step -> step.get("inflight").getAsInt())
                 .containsExactly(8, 16, 32);
@@ -157,7 +167,8 @@ class LoadOverloadTest {
                 "--overload-rate|1.5",
                 "--measure|4s",
                 "--measure|5500ms",
-                "--load-model|open|--rate|50%"
+                "--load-model|open|--rate|50%",
+                "--inflight|64"
             })
     void anOverloadThatCannotBeJudgedIsAConfigurationError(final String options) {
         final CliOutcome outcome = overload(options.split("\\|", -1));

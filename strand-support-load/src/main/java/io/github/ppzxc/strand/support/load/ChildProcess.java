@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
@@ -22,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 final class ChildProcess {
     private static final System.Logger LOGGER = System.getLogger(ChildProcess.class.getName());
     private static final String ERROR_DETAILS = "): ";
+    private static final Duration EXIT_GRACE = Duration.ofSeconds(1);
     static final String SERVER_ROLE = "server";
     static final String LOADGEN_ROLE = "loadgen";
 
@@ -64,6 +66,9 @@ final class ChildProcess {
 
     static Process start(final RunConfig config, final String role, final int index, final List<String> args)
             throws IOException {
+        if (config.jfr || config.asyncProfiler != null) {
+            Files.createDirectories(Paths.get(config.profileDir));
+        }
         return new ProcessBuilder(Launch.prefixed(config.launch, role, index, command(config, role, args)))
                 .redirectInput(ProcessBuilder.Redirect.PIPE)
                 .start();
@@ -85,11 +90,19 @@ final class ChildProcess {
             }
             line = processLines.poll(100);
         }
-        throw new RunFailed(who + " 프로세스가 준비되지 않았다(종료 코드 " + exitCode(process) + ERROR_DETAILS + err.text());
+        throw failed(process, err, who + " 프로세스가 준비되지 않았다");
     }
 
-    static RunFailed exited(final Process process, final StderrCapture err, final String who) {
-        return new RunFailed(who + " 프로세스가 비정상 종료했다(종료 코드 " + exitCode(process) + ERROR_DETAILS + err.text());
+    static RunFailed exited(final Process process, final StderrCapture err, final String who)
+            throws InterruptedException {
+        return failed(process, err, who + " 프로세스가 비정상 종료했다");
+    }
+
+    private static RunFailed failed(final Process process, final StderrCapture err, final String what)
+            throws InterruptedException {
+        process.waitFor(EXIT_GRACE);
+        err.drain();
+        return new RunFailed(what + "(종료 코드 " + exitCode(process) + ERROR_DETAILS + err.text());
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
@@ -121,7 +134,7 @@ final class ChildProcess {
                         closedJson);
             }
         }
-        throw new RunFailed("서버 프로세스가 자원 표본에 답하지 않았다(종료 코드 " + exitCode(server) + ERROR_DETAILS + serverErr.text());
+        throw failed(server, serverErr, "서버 프로세스가 자원 표본에 답하지 않았다");
     }
 
     static final class Lines {

@@ -17,6 +17,7 @@ final class Machine {
     private static final String CORES = "cores";
     private static final double CPU_LIMIT_SHARE = 0.8;
     private static final String BOOT_ID = "bootId";
+    private static final String ALLOWED_CORES = "allowedCores";
     private static final Path BOOT_ID_FILE = Paths.get("/proc/sys/kernel/random/boot_id");
 
     private Machine() {}
@@ -31,6 +32,7 @@ final class Machine {
         json.addProperty(
                 BOOT_ID,
                 Files.isReadable(BOOT_ID_FILE) ? Files.readString(BOOT_ID_FILE).strip() : "");
+        json.addProperty(ALLOWED_CORES, ResourceSampler.allowedCores());
         return json;
     }
 
@@ -69,13 +71,17 @@ final class Machine {
     private static double cpuCores(
             final JsonObject machine, final List<JsonObject> loadgens, final List<JsonObject> reports) {
         return IntStream.range(0, reports.size())
-                .filter(i ->
-                        Objects.equals(machine.get(BOOT_ID), loadgens.get(i).get(BOOT_ID)))
+                .filter(i -> sameCores(machine, loadgens.get(i)))
                 .mapToDouble(i -> reports.get(i)
                         .getAsJsonObject("resources")
                         .get(ResourceSampler.CPU_CORES)
                         .getAsDouble())
                 .sum();
+    }
+
+    private static boolean sameCores(final JsonObject one, final JsonObject other) {
+        return Objects.equals(one.get(BOOT_ID), other.get(BOOT_ID))
+                && Objects.equals(one.get(ALLOWED_CORES), other.get(ALLOWED_CORES));
     }
 
     private static boolean sameHost(final JsonObject server, final JsonObject loadgen) {
