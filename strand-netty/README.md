@@ -55,6 +55,8 @@ NettyStrandConnection connection =
 
 연결 수락 대기열의 길이는 Netty 기본값을 쓴다. Linux에서는 Netty가 시작할 때 읽은 `net.core.somaxconn`이며, `ss -ltn`의 `Send-Q`에서 확인한다.
 
+TLS로 자주 다시 연결하는 클라이언트는 힙이 연결마다 약 0.4KB씩 늘어 보일 수 있다(JDK 25에서 측정). `SSLContext`에 쌓이는 JDK의 TLS 세션(`sun.security.ssl.SSLSessionImpl`)이며 strand가 잡고 있는 객체가 아니다. 소프트 참조로만 남아 있어 힙이 모자라면 JVM이 회수한다. 누수를 조사할 때는 `-XX:SoftRefLRUPolicyMSPerMB=0`으로 실행해 이 증가를 빼고 본다.
+
 ## WebSocket 규칙
 
 - **경로**: `Transport.webSocket(path)`의 경로(생략하면 `/`)와 정확히 일치하는 요청만 업그레이드한다. 경로가 다르거나 WebSocket 업그레이드가 아닌 HTTP 요청은 HTTP 404로 거절하고 연결을 닫는다. `Sec-WebSocket-Key`나 `Sec-WebSocket-Version`이 없는 업그레이드는 HTTP 400으로 거절한다. 질의 문자열은 경로에 들지 않는다.
