@@ -1,22 +1,15 @@
 package io.github.ppzxc.strand.support.load;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 final class Orchestrator {
-    private static final System.Logger LOGGER = System.getLogger(Orchestrator.class.getName());
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String SERVER_ROLE = "server";
     private static final String LOADGEN_ROLE = "loadgen";
     private static final String MEASUREMENT = "measurement";
@@ -27,9 +20,7 @@ final class Orchestrator {
 
     private final RunConfig config;
     private final PrintStream out;
-    private final @Nullable String presetKeystore;
-    private @Nullable Path keystoreDir;
-    private String keystorePath = "";
+    private @Nullable LoadKeys keys;
 
     static final class RunFailed extends Exception {
         private static final long serialVersionUID = 1L;
@@ -47,125 +38,110 @@ final class Orchestrator {
         this(config, out, null);
     }
 
-    Orchestrator(final RunConfig config, final PrintStream out, final @Nullable String presetKeystore) {
+    Orchestrator(final RunConfig config, final PrintStream out, final @Nullable LoadKeys keys) {
         this.config = config;
         this.out = out;
-        this.presetKeystore = presetKeystore;
+        this.keys = keys;
     }
 
-    void run() throws RunFailed, IOException, InterruptedException {
+    void run() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         emit(execute());
     }
 
-    JsonObject execute() throws RunFailed, IOException, InterruptedException {
-        try {
-            prepareKeystore();
-            return runAll();
-        } finally {
-            cleanupKeystore();
-        }
+    JsonObject execute() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        prepare();
+        return runAll();
     }
 
-    private void prepareKeystore() throws IOException, InterruptedException {
-        if (config.jfr || config.asyncProfiler != null) {
-
-            Files.createDirectories(Paths.get(config.profileDir));
-        }
-        if (!config.tls) {
-            return;
-        }
-        if (presetKeystore != null) {
-            keystorePath = presetKeystore;
-        } else {
-            keystoreDir = Files.createTempDirectory("strand-load-tls");
-            keystorePath = LoadTls.createKeystore(keystoreDir).toString();
-        }
-    }
-
-    private void cleanupKeystore() {
-        if (keystoreDir != null) {
-            try {
-                LoadTls.deleteTree(keystoreDir);
-            } catch (IOException failure) {
-                LOGGER.log(System.Logger.Level.WARNING, "임시 TLS 키 저장소 삭제 실패: " + keystoreDir, failure);
-            }
+    private void prepare() throws IOException, InterruptedException {
+        if (config.tls && keys == null) {
+            keys = LoadKeys.create(config.certificateName);
         }
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    JsonObject executeSoak() throws RunFailed, IOException, InterruptedException {
-        try {
-            prepareKeystore();
-            final LoadProcessRunner.Result completed = new LoadProcessRunner(config, keystorePath)
-                    .runOnce(config.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
-            final JsonObject run = completed.output();
-            final JsonObject measurement = run.getAsJsonObject(MEASUREMENT);
+    JsonObject executeSoak() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        prepare();
+        final LoadProcessRunner.Result completed =
+                new LoadProcessRunner(config, keys).runOnce(config.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
+        final JsonObject run = completed.output();
+        final JsonObject measurement = run.getAsJsonObject(MEASUREMENT);
 
-            final JsonObject series = new JsonObject();
-            series.add(SERVER_ROLE, LoadRunReport.seriesJson(completed.serverSeries()));
-            final JsonArray loadgenSamples =
-                    completed.raw().has("samples") ? completed.raw().getAsJsonArray("samples") : new JsonArray();
-            final List<JsonObject> loadgen = new ArrayList<>();
-            loadgenSamples.forEach(e -> loadgen.add(e.getAsJsonObject()));
-            series.add(LOADGEN_ROLE, LoadRunReport.seriesJson(loadgen));
+        final JsonObject series = new JsonObject();
+        series.add(SERVER_ROLE, LoadRunReport.seriesJson(completed.serverSeries()));
+        final List<JsonObject> loadgen = LoadGenMerge.samples(completed.raw());
+        series.add(LOADGEN_ROLE, LoadRunReport.seriesJson(loadgen));
 
-            final JsonObject trend = new JsonObject();
-            trend.add(SERVER_ROLE, LoadRunReport.trendJson(completed.serverSeries()));
-            trend.add(LOADGEN_ROLE, LoadRunReport.trendJson(loadgen));
+        final JsonObject trend = new JsonObject();
+        trend.add(SERVER_ROLE, LoadRunReport.trendJson(completed.serverSeries()));
+        trend.add(LOADGEN_ROLE, LoadRunReport.trendJson(loadgen));
 
-            final JsonObject leaks = new JsonObject();
-            completed.serverErr().drain();
-            leaks.addProperty("count", completed.serverErr().leakCount());
-            final JsonArray leakLines = new JsonArray();
-            completed.serverErr().leakLines().forEach(leakLines::add);
-            leaks.add("lines", leakLines);
-            leaks.addProperty("detector", "netty ResourceLeakDetector(paranoid), 서버 표준 오류의 LEAK: 줄");
+        final JsonObject leaks = new JsonObject();
+        completed.serverErr().drain();
+        leaks.addProperty("count", completed.serverErr().leakCount());
+        final JsonArray leakLines = new JsonArray();
+        completed.serverErr().leakLines().forEach(leakLines::add);
+        leaks.add("lines", leakLines);
+        leaks.addProperty("detector", "netty ResourceLeakDetector(paranoid), 서버 표준 오류의 LEAK: 줄");
 
-            leaks.addProperty("lowerBound", true);
-            leaks.addProperty("applicable", Objects.equals(config.transport, "netty"));
+        leaks.addProperty("lowerBound", true);
+        leaks.addProperty("applicable", Objects.equals(config.transport, "netty"));
 
-            final JsonObject load = new JsonObject();
-            for (final String key :
-                    new String[] {"requests", "responses", "errors", UNKNOWN_VALUE, "observationFailures", THROUGHPUT
-                    }) {
-                load.add(key, measurement.get(key));
-            }
-            load.add(LATENCY, measurement.get(LATENCY));
-
-            final JsonObject soakConfig = new JsonObject();
-            soakConfig.addProperty("transport", config.transport);
-            soakConfig.addProperty(TLS, config.tls);
-            soakConfig.addProperty("connections", config.connections);
-            soakConfig.addProperty("bodyBytes", config.bodyBytes);
-            soakConfig.addProperty("rateTargetPerSecond", config.ratePerSecond());
-            soakConfig.addProperty("durationMillis", config.measure.toMillis());
-            soakConfig.addProperty("sampleIntervalMillis", config.sampleInterval.toMillis());
-
-            final JsonObject result = new JsonObject();
-            result.addProperty("schemaVersion", 1);
-            result.addProperty("kind", "soak");
-            result.addProperty("status", "OK");
-            result.add("metadata", LoadRunReport.stallMetadata(config));
-            result.add("config", soakConfig);
-            result.add("load", load);
-            result.add("series", series);
-            result.add("trend", trend);
-            result.add("leaks", leaks);
-            return result;
-        } finally {
-            cleanupKeystore();
+        final JsonObject load = new JsonObject();
+        for (final String key :
+                new String[] {"requests", "responses", "errors", UNKNOWN_VALUE, "observationFailures", THROUGHPUT}) {
+            load.add(key, measurement.get(key));
         }
+        load.add(LATENCY, measurement.get(LATENCY));
+
+        final JsonObject soakConfig = new JsonObject();
+        soakConfig.addProperty("transport", config.transport);
+        soakConfig.addProperty(TLS, config.tls);
+        soakConfig.addProperty("connections", config.connections);
+        config.addBodiesTo(soakConfig);
+        soakConfig.addProperty("rateTargetPerSecond", config.ratePerSecond());
+        soakConfig.addProperty("durationMillis", config.measure.toMillis());
+        soakConfig.addProperty("sampleIntervalMillis", config.sampleInterval.toMillis());
+
+        final JsonObject result = new JsonObject();
+        result.addProperty("schemaVersion", 1);
+        result.addProperty("kind", "soak");
+        result.addProperty("status", "OK");
+        result.add("metadata", LoadRunReport.stallMetadata(config));
+        result.add("config", soakConfig);
+        result.add("load", load);
+        result.add("series", series);
+        result.add("trend", trend);
+        result.add("leaks", leaks);
+        for (final String name : new String[] {"processes", "machines", "sharedHost", "loadgens"}) {
+            result.add(name, run.get(name));
+        }
+        final Judgement judgement = new Judgement();
+        judgement.checkRun(measurement);
+        judgement.requireZero(
+                measurement.get("errors").getAsLong()
+                        + measurement.get(UNKNOWN_VALUE).getAsLong(),
+                "noFailure",
+                "실패한 요청");
+        judgement.requireZero(leaks.get("count").getAsLong(), "noLeak", "LEAK: 줄");
+        judgement.addTo(result);
+        return result;
     }
 
-    void runSoak() throws RunFailed, IOException, InterruptedException {
-        emit(executeSoak());
+    Verdict runSoak() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        final JsonObject result = executeSoak();
+        emit(result);
+        if (config.output != null) {
+            out.print(VerdictReport.verdict(result));
+        }
+        return Verdict.valueOf(result.get(Judgement.OUTCOME).getAsString());
     }
 
     void runStall() throws RunFailed, IOException, InterruptedException {
         emit(executeStall());
     }
 
-    private JsonObject runAll() throws RunFailed, IOException, InterruptedException {
+    private JsonObject runAll() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         double rate = config.ratePerSecond();
         @Nullable Double saturation = null;
         if (config.openLoop && config.rateFraction() > 0) {
@@ -174,7 +150,7 @@ final class Orchestrator {
                 saturation = config.saturation;
             } else {
 
-                final JsonObject saturationRun = new LoadProcessRunner(config, keystorePath)
+                final JsonObject saturationRun = new LoadProcessRunner(config, keys)
                         .runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE)
                         .output();
                 saturation = saturationRun
@@ -186,33 +162,28 @@ final class Orchestrator {
         }
         final List<JsonObject> runs = new ArrayList<>();
         for (int i = 0; i < config.repetitions; i++) {
-            runs.add(new LoadProcessRunner(config, keystorePath)
-                    .runOnce(rate, RunConfig.LoadModelMode.CONFIGURED)
-                    .output());
+            runs.add(measuredRun(rate));
         }
         return LoadRunReport.buildResult(config, runs, saturation, rate);
     }
 
-    JsonObject executeStall() throws RunFailed, IOException, InterruptedException {
-        try {
-            prepareKeystore();
-            return new StallProbe(config, keystorePath).run();
-        } finally {
-            cleanupKeystore();
+    private JsonObject measuredRun(final double rate)
+            throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        final JsonObject run = new LoadProcessRunner(config, keys)
+                .runOnce(rate, RunConfig.LoadModelMode.CONFIGURED)
+                .output();
+        if (run.getAsJsonObject(MEASUREMENT).get("measureSeconds").getAsDouble() <= 0) {
+            throw new RunFailed("부하 생성기가 측정 구간이 시작되기 전에 도착률 일정을 지키지 못해 포기했다. 도착률을 낮추거나 코어를 나눠 다시 잰다");
         }
+        return run;
+    }
+
+    JsonObject executeStall() throws RunFailed, IOException, InterruptedException {
+        prepare();
+        return new StallProbe(config, keys).run();
     }
 
     private void emit(final JsonObject result) throws IOException {
-        final String json = GSON.toJson(result);
-        if (this.config.output == null) {
-            out.println(json);
-        } else {
-            final Path path = Paths.get(this.config.output);
-            final Path parent = path.toAbsolutePath().getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            Files.writeString(path, json + System.lineSeparator());
-        }
+        LoadOutput.emit(result, config.output, out);
     }
 }

@@ -17,6 +17,8 @@ final class LoadRunReport {
     private static final String UNKNOWN_VALUE = "unknown";
     private static final String THROUGHPUT = "throughputPerSecond";
     private static final String LATENCY = "latencyMicros";
+    private static final String IN_BYTES = "inBodyBytesPerSecond";
+    private static final String OUT_BYTES = "outBodyBytesPerSecond";
     private static final String TLS = "tls";
 
     private LoadRunReport() {}
@@ -76,13 +78,8 @@ final class LoadRunReport {
     }
 
     static JsonObject runJson(
-            final JsonObject raw, final JsonObject serverResources, final long serverPid, final long loadgenPid)
-            throws Orchestrator.RunFailed {
-        final long measureNanos = raw.get("measureNanos").getAsLong();
-        if (measureNanos <= 0) {
-            throw new Orchestrator.RunFailed("부하 생성기가 측정 구간이 시작되기 전에 도착률 일정을 지키지 못해 포기했다. 도착률을 낮추거나 코어를 나눠 다시 잰다");
-        }
-        final double seconds = measureNanos / 1e9;
+            final JsonObject raw, final JsonObject serverResources, final long serverPid, final long loadgenPid) {
+        final double seconds = raw.get("measureNanos").getAsLong() / 1e9;
         final long responses = raw.get("responses").getAsLong();
         final long windowResponses = raw.get("windowResponses").getAsLong();
         final JsonObject measurement = new JsonObject();
@@ -92,12 +89,18 @@ final class LoadRunReport {
         measurement.addProperty(UNKNOWN_VALUE, raw.get(UNKNOWN_VALUE).getAsLong());
         measurement.addProperty(
                 "observationFailures", raw.get("observationFailures").getAsLong());
+        for (final String name : new String[] {"failures", "repeatedResults", "outstanding", "connectionsEnded"}) {
+            measurement.add(name, raw.get(name));
+        }
         measurement.addProperty("measureSeconds", seconds);
-        measurement.addProperty(THROUGHPUT, windowResponses / seconds);
+        measurement.addProperty(THROUGHPUT, perSecond(windowResponses, seconds));
+        measurement.addProperty(IN_BYTES, perSecond(raw.get("inBodyBytes").getAsLong(), seconds));
+        measurement.addProperty(OUT_BYTES, perSecond(raw.get("outBodyBytes").getAsLong(), seconds));
         measurement.add(LATENCY, raw.get(LATENCY));
         measurement.add("latencyBasis", raw.get("latencyBasis"));
         measurement.add("sendLagP99Micros", raw.get("sendLagP99Micros"));
         measurement.add("loadgenBottleneck", raw.get("loadgenBottleneck"));
+        measurement.add("loadgenCpuSaturated", raw.get("loadgenCpuSaturated"));
         if (raw.has(TLS)) {
             measurement.add("negotiatedTls", raw.get(TLS));
         }
@@ -112,6 +115,10 @@ final class LoadRunReport {
         run.add(MEASUREMENT, measurement);
         run.add("processes", processes);
         return run;
+    }
+
+    private static double perSecond(final long count, final double seconds) {
+        return seconds > 0 ? count / seconds : 0;
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
@@ -135,8 +142,10 @@ final class LoadRunReport {
             configJson.addProperty("plaintextControl", true);
         }
         configJson.addProperty("connections", config.connections);
-        configJson.addProperty("bodyBytes", config.bodyBytes);
+        configJson.addProperty("loadgens", config.loadgens);
+        config.addBodiesTo(configJson);
         configJson.addProperty("inflight", config.effectiveInflight());
+        configJson.addProperty("requestLimitPerConnection", config.requestLimit());
         configJson.addProperty("loadModel", config.openLoop ? "open-loop" : "closed-loop");
         if (config.openLoop) {
             configJson.addProperty("rateTargetPerSecond", rate);
@@ -161,13 +170,17 @@ final class LoadRunReport {
         result.addProperty("status", "OK");
         result.add("metadata", metadata);
         result.add("runs", runArray);
-        result.add("summary", summary(runs));
+        if (!runs.isEmpty()) {
+            result.add("summary", summary(runs));
+        }
         return result;
     }
 
     private static JsonObject summary(final List<JsonObject> runs) {
         final JsonObject summary = new JsonObject();
-        summary.add(THROUGHPUT, stats(runs, m -> m.get(THROUGHPUT).getAsDouble()));
+        for (final String rate : new String[] {THROUGHPUT, IN_BYTES, OUT_BYTES}) {
+            summary.add(rate, stats(runs, m -> m.get(rate).getAsDouble()));
+        }
         final JsonObject latency = new JsonObject();
         for (final String percentile : new String[] {"p50", "p99", "p999", "max"}) {
             latency.add(
@@ -199,7 +212,7 @@ final class LoadRunReport {
         metadata.addProperty("jdk", System.getProperty("java.vm.name") + " " + System.getProperty("java.version"));
         metadata.addProperty("os", System.getProperty("os.name") + " " + System.getProperty("os.version"));
         metadata.addProperty("cores", Runtime.getRuntime().availableProcessors());
-        metadata.addProperty("gitSha", gitSha());
+        metadata.addProperty("gitSha", GitSha.VALUE);
         return metadata;
     }
 
@@ -217,10 +230,6 @@ final class LoadRunReport {
 
     private static final class GitSha {
         private static final String VALUE = readGitSha();
-    }
-
-    static String gitSha() {
-        return GitSha.VALUE;
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})

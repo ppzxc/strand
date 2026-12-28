@@ -28,15 +28,17 @@ final class LoadSupport {
     static final long WRITE_QUEUE_BYTES = 64L << 20;
     static final Duration CLOSE_DEADLINE = Duration.ofSeconds(5);
     static final long WAIT_SECONDS = 30;
+    static final int FRAME_SIZE_LIMIT = 1 << 20;
+    private static final long SPARE_OBSERVERS = 1 << 16;
 
     private LoadSupport() {}
 
     static long maxFrameSize(final int bodyBytes) {
-        return Math.max(65_536L, 2L * bodyBytes);
+        return Math.min(FRAME_SIZE_LIMIT, Math.max(65_536L, 2L * bodyBytes));
     }
 
     static ResourceLimits limits(
-            final MinimumProgressSpace space, final int connections, final int inflight, final int bodyBytes) {
+            final MinimumProgressSpace space, final int peers, final int inflight, final int bodyBytes) {
         final long[] progress = {
             space.get(Resource.FRAME_ASSEMBLY_BYTES),
             space.get(Resource.CONTROL_OUTPUT_BYTES),
@@ -48,9 +50,9 @@ final class LoadSupport {
         final long requests = inflight;
         final long bodyBudget = requests * (bodyBytes + 1024L) * 2;
         final long preparationBytes = 1 << 16;
-        final long observations = Math.max(64, 2L * inflight);
+        final long observations = SPARE_OBSERVERS + 2L * inflight;
 
-        final long owners = connections + 1L;
+        final long owners = peers;
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(requests, bodyBudget)

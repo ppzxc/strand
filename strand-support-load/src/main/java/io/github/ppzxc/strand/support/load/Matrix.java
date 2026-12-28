@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 final class Matrix {
@@ -20,12 +21,16 @@ final class Matrix {
     private static final String WARMUP_OPTION = "--warmup";
     private static final String MEASURE_OPTION = "--measure";
     private static final String REPEAT_OPTION = "--repetitions";
+    private static final String FIND_LIMIT = "--find-limit";
 
     private final List<Integer> connections;
     private final List<Integer> bodies;
+    private final List<Direction> directions;
     private final List<String> transports;
     private final boolean extended;
     private final boolean planOnly;
+    private final boolean findLimit;
+    private final List<String> shared;
     private final String warmup;
     private final String measure;
     private final String repetitions;
@@ -35,8 +40,14 @@ final class Matrix {
     private Matrix(final Map<String, String> options, final PrintStream out) throws RunConfig.Invalid {
         this.extended = options.containsKey("--extended");
         this.planOnly = options.containsKey("--plan");
+        this.findLimit = options.containsKey(FIND_LIMIT);
+        this.shared = options.entrySet().stream()
+                .filter(option -> RunConfig.MATRIX_OPTIONS.contains(option.getKey()))
+                .flatMap(option -> Stream.of(option.getKey(), option.getValue()))
+                .toList();
         this.connections = ints(options, "--connections-list", extended ? WIDE_CONNECTIONS : CORE_CONNECTIONS);
         this.bodies = ints(options, "--bodies-list", extended ? EXTENDED_BODIES : CORE_BODIES);
+        this.directions = parseDirections(options.get("--directions"));
         final String transportList = options.get("--transports");
         this.transports = transportList == null ? TRANSPORTS : List.of(transportList.split(",", -1));
         for (final String transport : transports) {
@@ -60,29 +71,41 @@ final class Matrix {
         final Set<String> known = Set.of(
                 "--connections-list",
                 "--bodies-list",
+                "--directions",
                 "--transports",
                 "--extended",
                 "--plan",
+                FIND_LIMIT,
                 WARMUP_OPTION,
                 MEASURE_OPTION,
                 REPEAT_OPTION,
                 "--output");
-        final Set<String> flags = Set.of("--extended", "--plan");
+        final Set<String> flags = Set.of("--extended", "--plan", FIND_LIMIT);
         final Map<String, String> options = new HashMap<>();
         for (final Iterator<String> optionIterator = args.iterator(); optionIterator.hasNext(); ) {
             final String name = optionIterator.next();
-            if (!known.contains(name)) {
+            if (!known.contains(name) && !RunConfig.MATRIX_OPTIONS.contains(name)) {
                 throw new RunConfig.Invalid("모르는 옵션 " + name);
             }
             if (flags.contains(name)) {
                 options.put(name, "true");
             } else if (optionIterator.hasNext()) {
-                options.put(name, optionIterator.next());
+                Launch.put(options, name, optionIterator.next());
             } else {
                 throw new RunConfig.Invalid(name + " 값이 없다");
             }
         }
         return new Matrix(options, out);
+    }
+
+    private static List<Direction> parseDirections(final @Nullable String raw) throws RunConfig.Invalid {
+        final List<Direction> directions = new ArrayList<>();
+        if (raw != null) {
+            for (final String part : raw.split(",", -1)) {
+                directions.add(Direction.parse(part.trim()));
+            }
+        }
+        return directions;
     }
 
     private static List<Integer> ints(
@@ -114,7 +137,19 @@ final class Matrix {
 
     void run() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         new MatrixRunner(new MatrixRunner.RunOptions(
-                        connections, bodies, transports, extended, planOnly, warmup, measure, repetitions, output, out))
+                        connections,
+                        bodies,
+                        directions,
+                        transports,
+                        extended,
+                        planOnly,
+                        findLimit,
+                        shared,
+                        warmup,
+                        measure,
+                        repetitions,
+                        output,
+                        out))
                 .run();
     }
 }

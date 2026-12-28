@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 final class ObservationMonitor {
-    private static final long POLL_MILLIS = 10;
+    private static final long FIRST_POLL_MILLIS = 10;
 
     private ObservationMonitor() {}
 
@@ -16,6 +16,15 @@ final class ObservationMonitor {
             final ScheduledExecutorService scheduler,
             final AtomicBoolean completed,
             final Runnable onFailure) {
+        watch(observation, scheduler, completed, onFailure, FIRST_POLL_MILLIS);
+    }
+
+    private static void watch(
+            final Observation observation,
+            final ScheduledExecutorService scheduler,
+            final AtomicBoolean completed,
+            final Runnable onFailure,
+            final long pollMillis) {
         if (completed.get()) {
             return;
         }
@@ -25,7 +34,7 @@ final class ObservationMonitor {
             }
             return;
         }
-        CompletableFuture.delayedExecutor(POLL_MILLIS, TimeUnit.MILLISECONDS, scheduler)
-                .execute(() -> watch(observation, scheduler, completed, onFailure));
+        CompletableFuture.delayedExecutor(pollMillis, TimeUnit.MILLISECONDS, scheduler)
+                .execute(() -> watch(observation, scheduler, completed, onFailure, pollMillis * 2));
     }
 }

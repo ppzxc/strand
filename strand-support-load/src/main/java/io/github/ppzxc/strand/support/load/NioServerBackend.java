@@ -9,34 +9,36 @@ import io.github.ppzxc.strand.nio.NioMinimumProgress;
 import io.github.ppzxc.strand.nio.NioSecurity;
 import io.github.ppzxc.strand.nio.NioStrandServer;
 import io.github.ppzxc.strand.nio.PreparedHandler;
-import java.io.IOException;
 import java.io.PrintStream;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.file.Paths;
-import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.Nullable;
 
 final class NioServerBackend implements ServerBackend {
     private final NioStrandServer server;
+    private final RunConfig config;
     private @Nullable Listener listener;
 
     NioServerBackend(
-            final RunConfig config, final ExecutorService executor, final PrintStream out, final PrintStream err)
-            throws IOException, GeneralSecurityException {
-        final NioSecurity security = config.tls
-                ? NioSecurity.tls(LoadTls.serverContext(Paths.get(Objects.requireNonNull(config.keystore))))
-                : NioSecurity.externallySecured();
+            final RunConfig config,
+            final @Nullable SSLContext tls,
+            final ExecutorService executor,
+            final PrintStream out,
+            final PrintStream err) {
+        this.config = config;
+        final NioSecurity security =
+                config.tls ? NioSecurity.tls(Objects.requireNonNull(tls)) : NioSecurity.externallySecured();
         final MinimumProgressSpace space = NioMinimumProgress.of(
-                security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
-        final ResourceLimits limits =
-                LoadSupport.limits(space, config.connections, config.requestLimit(), config.bodyBytes);
+                security, LoadSupport.maxFrameSize(config.largestBody), config.requestLimit(), config.requestLimit());
+        final byte[] response = new byte[config.responseBytes];
+        final ResourceLimits limits = LoadSupport.limits(
+                space, config.connections + config.loadgens, config.requestLimit(), config.largestBody);
         this.server = NioStrandServer.builder()
                 .executor(executor)
                 .resourceLimits(limits)
@@ -47,7 +49,7 @@ final class NioServerBackend implements ServerBackend {
                 .ackTimeout(config.ackTimeout)
                 .writeQueueBytes(LoadSupport.WRITE_QUEUE_BYTES)
                 .closeFinishDeadline(LoadSupport.CLOSE_DEADLINE)
-                .maxFrameSize(LoadSupport.maxFrameSize(config.bodyBytes))
+                .maxFrameSize(LoadSupport.maxFrameSize(config.largestBody))
                 .security(security)
                 .authenticate(credentials -> Objects.equals(credentials.mechanism(), LoadSupport.AUTH_MECHANISM)
                                 && Arrays.equals(LoadSupport.AUTH_SECRET, credentials.secret())
@@ -62,12 +64,12 @@ final class NioServerBackend implements ServerBackend {
                                 if (config.stall && request.type() == LoadSupport.STALL_TYPE) {
                                     request.respond(Status.OK, new byte[0]);
                                     for (int i = 0; i < config.inflight; i++) {
-                                        ServerRole.push(request.connection(), config.bodyBytes);
+                                        ServerRole.push(request.connection(), config.requestBytes);
                                     }
                                     return;
                                 }
-                                ServerRole.respondAfterDelay(
-                                        config, () -> request.respond(Status.OK, request.payload()));
+                                final int status = ServerRole.statusFor(config, request.payload());
+                                ServerRole.respondAfterDelay(config, () -> request.respond(status, response));
                             },
                             () -> {});
                 })
@@ -77,7 +79,7 @@ final class NioServerBackend implements ServerBackend {
 
     @Override
     public int listen() throws ExecutionException, InterruptedException, TimeoutException {
-        final Listener opened = server.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+        final Listener opened = server.listen(new InetSocketAddress(config.serverHost, 0))
                 .toCompletableFuture()
                 .get(LoadSupport.WAIT_SECONDS, TimeUnit.SECONDS);
         listener = opened;

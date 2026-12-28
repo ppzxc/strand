@@ -12,65 +12,63 @@ import org.jspecify.annotations.Nullable;
 
 final class StallProbe {
     private static final System.Logger LOGGER = System.getLogger(StallProbe.class.getName());
-    private static final String SERVER_ROLE = "server";
-    private static final String LOADGEN_ROLE = "loadgen";
-    private static final String ERROR_DETAILS = "): ";
     private static final long UNRESPONSIVE = 6;
 
     private final RunConfig config;
-    private final String keystorePath;
+    private final @Nullable LoadKeys keys;
 
-    StallProbe(final RunConfig config, final String keystorePath) {
+    StallProbe(final RunConfig config, final @Nullable LoadKeys keys) {
         this.config = config;
-        this.keystorePath = keystorePath;
+        this.keys = keys;
     }
 
     JsonObject run() throws RunFailed, IOException, InterruptedException {
-        Process server = null;
-        Process peer = null;
+        final List<Child> children = new ArrayList<>();
         try {
-            final List<String> args = config.childArgs(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE, keystorePath);
-            server = ChildProcess.start(config, List.of(SERVER_ROLE), args);
-            final StderrCapture serverErr = new StderrCapture(server.getErrorStream());
-            final ChildProcess.Lines serverLines = new ChildProcess.Lines(server.getInputStream());
-            final int port = ChildProcess.awaitReady(server, serverLines, serverErr);
+            final List<String> args = config.childArgs(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE);
+            final Child server = Child.start(config, ChildProcess.SERVER_ROLE, 0, args);
+            children.add(server);
+            final int port =
+                    server.awaitReady(keys == null ? null : keys.keyStore).port();
 
             final List<String> peerArgs = new ArrayList<>(args);
             peerArgs.addAll(List.of("--port", String.valueOf(port)));
-            peer = ChildProcess.start(config, List.of(LOADGEN_ROLE), peerArgs);
-            final StderrCapture peerErr = new StderrCapture(peer.getErrorStream());
-            final ChildProcess.Lines peerLines = new ChildProcess.Lines(peer.getInputStream());
-            awaitLine(peerLines, "PEER_READY", peer, peerErr, Duration.ofSeconds(60), "상대");
-            final ChildProcess.ServerSample baselineSample = ChildProcess.sampleServer(server, serverLines, serverErr);
+            final Child peer = Child.start(config, ChildProcess.LOADGEN_ROLE, 0, peerArgs);
+            children.add(peer);
+            peer.awaitReady(keys == null ? null : keys.certificate);
+            final ChildProcess.ServerSample baselineSample = server.sample();
             if (!baselineSample.closedJson().isEmpty()) {
                 throw new RunFailed("상대를 멈추기 전에 이미 연결이 끊겼다: " + baselineSample.closedJson());
             }
             final long baseline =
                     baselineSample.resources().get(ResourceSampler.RSS_BYTES).getAsLong();
-            final StallMeasurement measurement = detectStall(server, peer, serverLines, serverErr, baseline);
-            return stallJson(measurement);
+            return stallJson(detectAndResume(server, peer, baseline));
         } finally {
-            cleanupStall(peer, server);
+            Child.stopAll(children);
+        }
+    }
+
+    private StallMeasurement detectAndResume(final Child server, final Child peer, final long baseline)
+            throws RunFailed, InterruptedException {
+        try {
+            return detectStall(server, peer, baseline);
+        } finally {
+            resume(peer);
         }
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    private StallMeasurement detectStall(
-            final Process server,
-            final Process peer,
-            final ChildProcess.Lines serverLines,
-            final StderrCapture serverErr,
-            final long baseline)
+    private StallMeasurement detectStall(final Child server, final Child peer, final long baseline)
             throws RunFailed, InterruptedException {
         long peak = baseline;
         long end = baseline;
         long detectedAt = 0;
         String closedJson = "";
-        stopProcess(peer, "STOP");
+        stopProcess(peer.process, "STOP");
         final long stoppedAt = System.nanoTime();
         final long deadline = stoppedAt + config.maxWait.toNanos();
         while (System.nanoTime() < deadline) {
-            final ChildProcess.ServerSample sample = ChildProcess.sampleServer(server, serverLines, serverErr);
+            final ChildProcess.ServerSample sample = server.sample();
             end = sample.resources().get(ResourceSampler.RSS_BYTES).getAsLong();
             peak = Math.max(peak, end);
             if (!sample.closedJson().isEmpty()) {
@@ -81,7 +79,7 @@ final class StallProbe {
             }
             Thread.sleep(Duration.ofMillis(250));
         }
-        stopProcess(peer, "CONT");
+        stopProcess(peer.process, "CONT");
         if (closedJson.isEmpty()) {
             throw new RunFailed("쓰기가 막힌 연결이 " + config.maxWait.toMillis()
                     + "ms 안에 감지되어 끊기지 않았다(유휴 PING 간격 " + config.idlePing.toMillis() + "ms, 확인 대기 "
@@ -90,12 +88,12 @@ final class StallProbe {
         return new StallMeasurement(baseline, peak, end, stoppedAt, detectedAt, closedJson);
     }
 
-    private static void requireExpectedStallClose(final Process peer, final String closedJson)
+    private static void requireExpectedStallClose(final Child peer, final String closedJson)
             throws RunFailed, InterruptedException {
         final JsonObject notice = JsonParser.parseString(closedJson).getAsJsonObject();
         if (!Objects.equals(notice.get("kind").getAsString(), "ERROR_CLOSE")
                 || notice.get("errorCode").getAsLong() != UNRESPONSIVE) {
-            stopProcess(peer, "CONT");
+            stopProcess(peer.process, "CONT");
             throw new RunFailed(
                     "연결이 예상한 확인 대기 초과(ERROR_CLOSE, 오류 코드 " + UNRESPONSIVE + ")가 아닌 다른 원인으로 끊겼다: " + closedJson);
         }
@@ -117,7 +115,7 @@ final class StallProbe {
         stall.addProperty("idlePingMillis", config.idlePing.toMillis());
         stall.addProperty("ackTimeoutMillis", config.ackTimeout.toMillis());
         stall.addProperty("maxWaitMillis", config.maxWait.toMillis());
-        stall.addProperty("bodyBytes", config.bodyBytes);
+        stall.addProperty("bodyBytes", config.requestBytes);
 
         final JsonObject result = new JsonObject();
         result.addProperty("schemaVersion", 1);
@@ -128,20 +126,11 @@ final class StallProbe {
         return result;
     }
 
-    private static void cleanupStall(final @Nullable Process peer, final @Nullable Process server)
-            throws InterruptedException {
+    private static void resume(final Child peer) throws InterruptedException {
         try {
-            if (peer != null) {
-                stopProcess(peer, "CONT");
-            }
+            stopProcess(peer.process, "CONT");
         } catch (RunFailed failure) {
             LOGGER.log(System.Logger.Level.WARNING, "stall 테스트 상대 프로세스 재개 실패", failure);
-        } finally {
-            try {
-                ChildProcess.terminate(peer);
-            } finally {
-                ChildProcess.terminate(server);
-            }
         }
     }
 
@@ -159,30 +148,5 @@ final class StallProbe {
         } catch (IOException e) {
             throw new RunFailed("kill 명령을 실행할 수 없다: 쓰기 정체 시나리오는 kill 명령이 필요하다(" + e.getMessage() + ")", e);
         }
-    }
-
-    private static void awaitLine(
-            final ChildProcess.Lines lines,
-            final String expected,
-            final Process process,
-            final StderrCapture err,
-            final Duration limit,
-            final String who)
-            throws RunFailed, InterruptedException {
-        final long end = System.nanoTime() + limit.toNanos();
-        while (System.nanoTime() < end) {
-            final String line = lines.poll(100);
-            if (line == null) {
-                continue;
-            }
-            if (line.equals(expected)) {
-                return;
-            }
-            if (Objects.equals(line, ChildProcess.Lines.EOF)) {
-                break;
-            }
-        }
-        throw new RunFailed(who + " 프로세스가 " + expected + "를 알리지 않았다(종료 코드 " + ChildProcess.exitCode(process)
-                + ERROR_DETAILS + err.text());
     }
 }

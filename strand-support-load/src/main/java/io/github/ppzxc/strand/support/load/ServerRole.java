@@ -20,6 +20,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.net.ssl.SSLContext;
 
 final class ServerRole {
 
@@ -30,6 +32,8 @@ final class ServerRole {
         thread.setDaemon(true);
         return thread;
     });
+
+    private static final AtomicLong FIRST_REQUEST = new AtomicLong();
 
     private ServerRole() {}
 
@@ -69,9 +73,17 @@ final class ServerRole {
         out.flush();
     }
 
+    static int statusFor(final RunConfig config, final byte[] request) {
+        return request.length == config.requestBytes ? Status.OK : Status.INVALID_ARGUMENT;
+    }
+
     @SuppressWarnings("PMD.LawOfDemeter")
     static void respondAfterDelay(final RunConfig config, final Runnable respond) {
-        if (config.serverDelay.isZero()) {
+        if (config.serverDelay.isZero()
+                || (config.delayAfterNanos > 0
+                        && System.nanoTime()
+                                        - FIRST_REQUEST.updateAndGet(first -> first == 0 ? System.nanoTime() : first)
+                                < config.delayAfterNanos)) {
             respond.run();
         } else {
             CompletableFuture.delayedExecutor(config.serverDelay.toNanos(), TimeUnit.NANOSECONDS, DELAYS)
@@ -82,14 +94,16 @@ final class ServerRole {
     @SuppressWarnings({"PMD.CloseResource"})
     static int run(final RunConfig config, final PrintStream out, final PrintStream err)
             throws IOException, GeneralSecurityException, ExecutionException, InterruptedException, TimeoutException {
+        final LoadControl control = new LoadControl(System.in, out);
+        control.announce(LoadControl.HELLO + Machine.describe());
+        final SSLContext tls = config.tls ? LoadTls.serverContext(control.readKey()) : null;
         final ExecutorService executor = LoadSupport.newExecutor("strand-load-server");
         final ServerBackend backend = Objects.equals(config.transport, "netty")
-                ? new NettyServerBackend(config, executor, out, err)
-                : new NioServerBackend(config, executor, out, err);
+                ? new NettyServerBackend(config, tls, executor, out, err)
+                : new NioServerBackend(config, tls, executor, out, err);
         try {
             final int port = backend.listen();
-            out.println("READY " + port);
-            out.flush();
+            control.announce(LoadControl.READY + port);
             serveControl(out);
             backend.shutdown();
         } finally {

@@ -10,6 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 final class ResourceSampler {
@@ -21,12 +24,24 @@ final class ResourceSampler {
     static final String HEAP_USED_BYTES = "heapUsedBytes";
     static final String GC_COUNT = "gcCount";
     static final String GC_TIME_MILLIS = "gcTimeMillis";
+    static final String PHASE = "phase";
+    static final String CPU_CORES = "cpuCores";
+    private static final String ALLOWED_CORES = "Cpus_allowed_list:";
     private static final Path PROC_STATUS = Paths.get("/proc/self/status");
 
     private ResourceSampler() {}
 
     static @Nullable String unavailableReason() {
         return Files.isReadable(PROC_STATUS) ? null : "자원 수집(RSS)은 /proc/self/status가 필요하다(Linux). 이 환경에는 없다";
+    }
+
+    static String allowedCores() throws IOException {
+        try (Stream<String> lines = Files.lines(PROC_STATUS)) {
+            return lines.filter(line -> line.startsWith(ALLOWED_CORES))
+                    .map(line -> line.substring(ALLOWED_CORES.length()).strip())
+                    .findFirst()
+                    .orElseThrow(() -> new IOException("/proc/self/status에 " + ALLOWED_CORES + "가 없다"));
+        }
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
@@ -68,7 +83,7 @@ final class ResourceSampler {
                 (end.get(CPU_NANOS).getAsLong() - start.get(CPU_NANOS).getAsLong()) / 1e9;
         final JsonObject resources = new JsonObject();
         resources.addProperty("cpuSeconds", cpuSeconds);
-        resources.addProperty("cpuCores", wallSeconds > 0 ? cpuSeconds / wallSeconds : 0);
+        resources.addProperty(CPU_CORES, wallSeconds > 0 ? cpuSeconds / wallSeconds : 0);
         resources.addProperty(RSS_BYTES, end.get(RSS_BYTES).getAsLong());
         resources.addProperty(
                 "rssGrowthBytes",
@@ -86,6 +101,36 @@ final class ResourceSampler {
                         0,
                         end.get(ALLOCATED_BYTES).getAsLong()
                                 - start.get(ALLOCATED_BYTES).getAsLong()));
+        return resources;
+    }
+
+    static JsonObject byPhase(final List<JsonObject> samples) {
+        final JsonObject phases = new JsonObject();
+        for (final JsonObject sample : samples) {
+            final String phase = sample.get(PHASE).getAsString();
+            if (!phases.has(phase)) {
+                phases.add(phase, phaseResources(samples, phase));
+            }
+        }
+        return phases;
+    }
+
+    private static JsonObject phaseResources(final List<JsonObject> samples, final String phase) {
+        final List<JsonObject> inPhase = samples.stream()
+                .dropWhile(sample -> !Objects.equals(sample.get(PHASE).getAsString(), phase))
+                .toList();
+        final long own = inPhase.stream()
+                .takeWhile(sample -> Objects.equals(sample.get(PHASE).getAsString(), phase))
+                .count();
+        final List<JsonObject> untilNext = inPhase.stream().limit(own + 1).toList();
+        final JsonObject resources = delta(untilNext.get(0), untilNext.get(untilNext.size() - 1));
+        resources.addProperty(
+                "peakRssBytes",
+                untilNext.stream()
+                        .mapToLong(sample -> sample.get(RSS_BYTES).getAsLong())
+                        .max()
+                        .orElse(0));
+        resources.addProperty("samples", untilNext.size());
         return resources;
     }
 

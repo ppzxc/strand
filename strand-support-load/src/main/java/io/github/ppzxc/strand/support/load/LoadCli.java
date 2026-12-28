@@ -45,7 +45,7 @@ public final class LoadCli {
         final List<String> rest = args.isEmpty() ? List.of() : args.subList(1, args.size());
         return switch (command) {
             case "" -> {
-                err.println("사용법: run|server|loadgen [옵션]. 자세한 옵션은 strand-load/README.md");
+                err.println("사용법: run|matrix|overload|soak|stall|table [옵션]. 자세한 옵션은 strand-support-load/README.md");
                 yield 2;
             }
             case "run" -> {
@@ -63,6 +63,7 @@ public final class LoadCli {
                 yield 0;
             }
             case "soak" -> LoadSoakCommand.run(rest, out);
+            case "overload" -> LoadOverloadCommand.run(rest, out);
             case "table" -> LoadTableCommand.run(rest, out, err);
             case "server" -> ServerRole.run(RunConfig.parse(LoadCliArguments.withoutPort(rest)), out, err);
             case "loadgen" -> {
@@ -70,7 +71,7 @@ public final class LoadCli {
                 yield LoadGenRole.run(RunConfig.parse(LoadCliArguments.withoutPort(rest)), port, out);
             }
             default -> {
-                err.println("모르는 명령 '" + command + "'. 지원: run, matrix, stall, soak, table");
+                err.println("모르는 명령 '" + command + "'. 지원: run, matrix, overload, soak, stall, table");
                 yield 2;
             }
         };

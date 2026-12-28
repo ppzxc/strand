@@ -7,12 +7,14 @@ import org.junit.jupiter.api.Test;
 
 class LoadRunReportTest {
     @Test
-    void theRunMeasurementKeepsTheObservationFailureCount() throws Orchestrator.RunFailed {
+    void theRunMeasurementKeepsTheObservationFailureCount() {
         final JsonObject raw = new JsonObject();
         raw.addProperty("measureNanos", 1_000_000_000L);
         raw.addProperty("requests", 10);
         raw.addProperty("responses", 9);
         raw.addProperty("windowResponses", 9);
+        raw.addProperty("inBodyBytes", 576);
+        raw.addProperty("outBodyBytes", 576);
         raw.addProperty("errors", 1);
         raw.addProperty("unknown", 0);
         raw.addProperty("observationFailures", 3);

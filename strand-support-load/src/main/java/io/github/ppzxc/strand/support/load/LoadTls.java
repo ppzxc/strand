@@ -1,8 +1,8 @@
 package io.github.ppzxc.strand.support.load;
 
 import com.google.gson.JsonObject;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.file.Files;
@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.security.cert.CertificateFactory;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -28,6 +29,9 @@ final class LoadTls {
     static final String PROTOCOL = "TLSv1.3";
     static final String CIPHER_SUITE = "TLS_AES_128_GCM_SHA256";
     static final String ALPN = "strand";
+    private static final String ALIAS = "strand";
+    private static final String STORE_TYPE = "PKCS12";
+    private static final int CONNECT_MILLIS = (int) TimeUnit.SECONDS.toMillis(LoadSupport.WAIT_SECONDS);
     private static final char[] PASSWORD = "changeit".toCharArray();
 
     private LoadTls() {}
@@ -42,8 +46,9 @@ final class LoadTls {
 
     @SuppressWarnings("PMD.LawOfDemeter")
     static JsonObject probe(final SSLContext context, final InetSocketAddress address) throws IOException {
-        try (Socket connected = context.getSocketFactory().createSocket(address.getAddress(), address.getPort())) {
-            return tlsDetails(connected);
+        try (Socket socket = context.getSocketFactory().createSocket()) {
+            socket.connect(address, CONNECT_MILLIS);
+            return tlsDetails(socket);
         }
     }
 
@@ -54,7 +59,7 @@ final class LoadTls {
         final SSLParameters parameters = socket.getSSLParameters();
         parameters.setApplicationProtocols(new String[] {ALPN});
         socket.setSSLParameters(parameters);
-        socket.setSoTimeout((int) TimeUnit.SECONDS.toMillis(LoadSupport.WAIT_SECONDS));
+        socket.setSoTimeout(CONNECT_MILLIS);
         socket.startHandshake();
         final SSLSession session = socket.getSession();
         final JsonObject tls = new JsonObject();
@@ -64,7 +69,7 @@ final class LoadTls {
         return tls;
     }
 
-    static Path createKeystore(final Path dir) throws IOException, InterruptedException {
+    static Path createKeystore(final Path dir, final String serverName) throws IOException, InterruptedException {
         final Path store = dir.resolve("load-ks.p12");
         final String keytool =
                 Paths.get(System.getProperty("java.home"), "bin", "keytool").toString();
@@ -72,7 +77,7 @@ final class LoadTls {
                         keytool,
                         "-genkeypair",
                         "-alias",
-                        "strand",
+                        ALIAS,
                         "-keyalg",
                         "RSA",
                         "-keysize",
@@ -82,9 +87,9 @@ final class LoadTls {
                         "-dname",
                         "CN=localhost",
                         "-ext",
-                        "san=dns:localhost,ip:127.0.0.1",
+                        "san=dns:localhost,ip:127.0.0.1" + (serverName.isEmpty() ? "" : "," + serverName),
                         "-storetype",
-                        "PKCS12",
+                        STORE_TYPE,
                         "-keystore",
                         store.toString(),
                         "-storepass",
@@ -110,28 +115,34 @@ final class LoadTls {
         }
     }
 
-    static SSLContext serverContext(final Path store) throws IOException, GeneralSecurityException {
-        final KeyStore keyStore = load(store);
+    static byte[] certificate(final byte[] keyStore) throws IOException, GeneralSecurityException {
+        return load(keyStore).getCertificate(ALIAS).getEncoded();
+    }
+
+    static SSLContext serverContext(final byte[] keyStore) throws IOException, GeneralSecurityException {
         final KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        keys.init(keyStore, PASSWORD);
+        keys.init(load(keyStore), PASSWORD);
         final SSLContext context = SSLContext.getInstance("TLS");
         context.init(keys.getKeyManagers(), null, null);
         return context;
     }
 
-    static SSLContext clientContext(final Path store) throws IOException, GeneralSecurityException {
+    static SSLContext clientContext(final byte[] certificate) throws IOException, GeneralSecurityException {
+        final KeyStore trusted = KeyStore.getInstance(STORE_TYPE);
+        trusted.load(null, null);
+        trusted.setCertificateEntry(
+                ALIAS,
+                CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(certificate)));
         final TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        trust.init(load(store));
+        trust.init(trusted);
         final SSLContext context = SSLContext.getInstance("TLS");
         context.init(null, trust.getTrustManagers(), null);
         return context;
     }
 
-    private static KeyStore load(final Path store) throws IOException, GeneralSecurityException {
-        final KeyStore keyStore = KeyStore.getInstance("PKCS12");
-        try (InputStream input = Files.newInputStream(store)) {
-            keyStore.load(input, PASSWORD);
-        }
+    private static KeyStore load(final byte[] encoded) throws IOException, GeneralSecurityException {
+        final KeyStore keyStore = KeyStore.getInstance(STORE_TYPE);
+        keyStore.load(new ByteArrayInputStream(encoded), PASSWORD);
         return keyStore;
     }
 }

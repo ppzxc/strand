@@ -18,7 +18,7 @@ final class LoadTableCommand {
         if (args.size() == 2 && Objects.equals(args.get(0), "--input")) {
             status = read(args.get(1), out, err);
         } else {
-            err.println("사용법: table --input <matrix.json>");
+            err.println("사용법: table --input <matrix 또는 overload 결과 JSON>");
             status = 2;
         }
         return status;
@@ -38,11 +38,26 @@ final class LoadTableCommand {
     private static int render(final String file, final PrintStream out, final PrintStream err) throws IOException {
         final JsonObject json =
                 JsonParser.parseString(Files.readString(Paths.get(file))).getAsJsonObject();
-        int status = 0;
+        final String kind = json.has("kind") ? json.get("kind").getAsString() : "";
+        final int status;
         if (json.has("status") && Objects.equals(json.get("status").getAsString(), "OK")) {
-            out.print(TableReport.markdown(json));
+            status = renderKind(kind, json, out, err);
         } else {
             err.println("설정 오류: 측정 결과가 아닌 파일이다(--plan 출력 등). status=" + json.get("status"));
+            status = 2;
+        }
+        return status;
+    }
+
+    private static int renderKind(
+            final String kind, final JsonObject json, final PrintStream out, final PrintStream err) {
+        int status = 0;
+        if (Objects.equals(kind, "overload")) {
+            out.print(VerdictReport.overload(json));
+        } else if (json.has("cells")) {
+            out.print(TableReport.markdown(json));
+        } else {
+            err.println("설정 오류: 표로 만들 수 있는 것은 matrix와 overload 결과뿐이다. kind=" + kind);
             status = 2;
         }
         return status;
