@@ -75,10 +75,7 @@ final class Orchestrator {
 
         final JsonObject series = new JsonObject();
         series.add(SERVER_ROLE, LoadRunReport.seriesJson(completed.serverSeries()));
-        final JsonArray loadgenSamples =
-                completed.raw().has("samples") ? completed.raw().getAsJsonArray("samples") : new JsonArray();
-        final List<JsonObject> loadgen = new ArrayList<>();
-        loadgenSamples.forEach(e -> loadgen.add(e.getAsJsonObject()));
+        final List<JsonObject> loadgen = LoadGenMerge.samples(completed.raw());
         series.add(LOADGEN_ROLE, LoadRunReport.seriesJson(loadgen));
 
         final JsonObject trend = new JsonObject();
@@ -122,11 +119,25 @@ final class Orchestrator {
         result.add("series", series);
         result.add("trend", trend);
         result.add("leaks", leaks);
+        for (final String name : new String[] {"processes", "machines", "sharedHost", "loadgens"}) {
+            result.add(name, run.get(name));
+        }
+        final Judgement judgement = new Judgement();
+        judgement.checkRun(measurement);
+        judgement.requireZero(
+                measurement.get("errors").getAsLong()
+                        + measurement.get(UNKNOWN_VALUE).getAsLong(),
+                "noFailure",
+                "실패한 요청");
+        judgement.requireZero(leaks.get("count").getAsLong(), "noLeak", "LEAK: 줄");
+        judgement.addTo(result);
         return result;
     }
 
-    void runSoak() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        emit(executeSoak());
+    Verdict runSoak() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        final JsonObject result = executeSoak();
+        emit(result);
+        return Verdict.valueOf(result.get(Judgement.OUTCOME).getAsString());
     }
 
     void runStall() throws RunFailed, IOException, InterruptedException {
@@ -154,11 +165,20 @@ final class Orchestrator {
         }
         final List<JsonObject> runs = new ArrayList<>();
         for (int i = 0; i < config.repetitions; i++) {
-            runs.add(new LoadProcessRunner(config, keys)
-                    .runOnce(rate, RunConfig.LoadModelMode.CONFIGURED)
-                    .output());
+            runs.add(measuredRun(rate));
         }
         return LoadRunReport.buildResult(config, runs, saturation, rate);
+    }
+
+    private JsonObject measuredRun(final double rate)
+            throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        final JsonObject run = new LoadProcessRunner(config, keys)
+                .runOnce(rate, RunConfig.LoadModelMode.CONFIGURED)
+                .output();
+        if (run.getAsJsonObject(MEASUREMENT).get("measureSeconds").getAsDouble() <= 0) {
+            throw new RunFailed("부하 생성기가 측정 구간이 시작되기 전에 도착률 일정을 지키지 못해 포기했다. 도착률을 낮추거나 코어를 나눠 다시 잰다");
+        }
+        return run;
     }
 
     JsonObject executeStall() throws RunFailed, IOException, InterruptedException {

@@ -685,8 +685,9 @@ class LoadCliTest {
                 "--output",
                 result.toString());
 
-        assertThat(outcome.exit).as(outcome.err).isZero();
         final JsonObject json = readResult(result);
+        VerdictAssert.agrees(json, outcome.exit);
+        assertThat(json.getAsJsonArray("violations")).isEmpty();
         assertThat(json.get("kind").getAsString()).isEqualTo("soak");
         for (final String role : new String[] {SERVER_ROLE, "loadgen"}) {
             final JsonArray series = json.getAsJsonObject("series").getAsJsonArray(role);

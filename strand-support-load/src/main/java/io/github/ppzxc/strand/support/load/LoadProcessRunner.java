@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
@@ -83,6 +84,8 @@ final class LoadProcessRunner {
 
     private static final class LoadGenProgress {
         final Map<Child, JsonObject> reports = new ConcurrentHashMap<>();
+        final Set<String> phases = ConcurrentHashMap.newKeySet();
+        String phase = "";
 
         @Nullable
         JsonObject serverStart;
@@ -97,6 +100,10 @@ final class LoadProcessRunner {
             return loadgens.stream()
                     .map(loadgen -> Objects.requireNonNull(reports.get(loadgen)))
                     .toList();
+        }
+
+        void tag(final JsonObject sample) {
+            sample.addProperty(ResourceSampler.PHASE, phase);
         }
 
         void requireReport(final Child loadgen) throws RunFailed, InterruptedException {
@@ -144,28 +151,38 @@ final class LoadProcessRunner {
     @SuppressWarnings("PMD.LawOfDemeter")
     private void sampleSoakIfDue(final Child server, final LoadGenProgress progress)
             throws RunFailed, InterruptedException {
-        if (config.soak
+        if (config.sampled
                 && progress.serverStart != null
                 && progress.serverEnd == null
                 && System.nanoTime() >= progress.nextSoakSample) {
-            serverSeries.add(server.sample().resources());
+            sampleServer(server, progress);
             progress.nextSoakSample = System.nanoTime() + config.sampleInterval.toNanos();
         }
+    }
+
+    private JsonObject sampleServer(final Child server, final LoadGenProgress progress)
+            throws RunFailed, InterruptedException {
+        final JsonObject sample = server.sample().resources();
+        progress.tag(sample);
+        serverSeries.add(sample);
+        return sample;
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
     private void recordLoadGenLine(
             final String line, final Child loadgen, final Child server, final LoadGenProgress progress)
             throws RunFailed, InterruptedException {
-        if (line.startsWith(LoadMarks.PHASE) && progress.serverStart == null) {
-            progress.serverStart = server.sample().resources();
-            serverSeries.add(progress.serverStart);
+        if (line.startsWith(LoadMarks.PHASE) && progress.phases.add(line)) {
+            progress.phase = line.substring(LoadMarks.PHASE.length());
+            final JsonObject sample = sampleServer(server, progress);
             progress.nextSoakSample = System.nanoTime() + config.sampleInterval.toNanos();
+            if (progress.serverStart == null) {
+                progress.serverStart = sample;
+            }
         } else if (Objects.equals(line, LoadMarks.FINISHED)) {
             progress.finished++;
             if (progress.finished == config.loadgens) {
-                progress.serverEnd = server.sample().resources();
-                serverSeries.add(progress.serverEnd);
+                progress.serverEnd = sampleServer(server, progress);
             }
         } else if (line.startsWith("{")) {
             progress.reports.put(loadgen, JsonParser.parseString(line).getAsJsonObject());

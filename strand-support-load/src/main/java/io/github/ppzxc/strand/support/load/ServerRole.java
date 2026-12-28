@@ -20,6 +20,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.net.ssl.SSLContext;
 
 final class ServerRole {
@@ -31,6 +32,8 @@ final class ServerRole {
         thread.setDaemon(true);
         return thread;
     });
+
+    private static final AtomicLong FIRST_REQUEST = new AtomicLong();
 
     private ServerRole() {}
 
@@ -76,7 +79,9 @@ final class ServerRole {
 
     @SuppressWarnings("PMD.LawOfDemeter")
     static void respondAfterDelay(final RunConfig config, final Runnable respond) {
-        if (config.serverDelay.isZero()) {
+        if (config.serverDelay.isZero()
+                || System.nanoTime() - FIRST_REQUEST.updateAndGet(first -> first == 0 ? System.nanoTime() : first)
+                        < config.delayAfterNanos) {
             respond.run();
         } else {
             CompletableFuture.delayedExecutor(config.serverDelay.toNanos(), TimeUnit.NANOSECONDS, DELAYS)

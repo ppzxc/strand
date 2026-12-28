@@ -1,6 +1,7 @@
 package io.github.ppzxc.strand.support.load;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.math.BigDecimal;
@@ -11,6 +12,7 @@ final class LoadGenMerge {
     private static final String LATENCY = "latencyHistogram";
     private static final String SEND_LAG = "sendLagHistogram";
     private static final String FAILURES = "failures";
+    private static final String RESOURCE_SAMPLES = "samples";
     private static final String RESOURCES = "resources";
     private static final List<String> COUNTS = List.of(
             "requests",
@@ -21,6 +23,7 @@ final class LoadGenMerge {
             "errors",
             "unknown",
             "observationFailures",
+            "repeatedResults",
             "outstanding",
             "connectionsEnded");
 
@@ -63,13 +66,24 @@ final class LoadGenMerge {
         final JsonArray loadgens = new JsonArray();
         for (int i = 0; i < reports.size(); i++) {
             final JsonObject loadgen = merge(List.of(reports.get(i)));
-            for (final String name : List.of(LoadTimeline.PHASES, LoadTimeline.WINDOWS, "samples", "tls")) {
+            if (loadgen.has(RESOURCE_SAMPLES)) {
+                loadgen.add("trend", LoadRunReport.trendJson(samples(loadgen)));
+            }
+            for (final String name : List.of(LoadTimeline.PHASES, LoadTimeline.WINDOWS, RESOURCE_SAMPLES, "tls")) {
                 loadgen.remove(name);
             }
             loadgen.addProperty("pid", Machine.pidIn(machines.get(i)));
             loadgens.add(loadgen);
         }
         return loadgens;
+    }
+
+    static List<JsonObject> samples(final JsonObject report) {
+        return report.has(RESOURCE_SAMPLES)
+                ? report.getAsJsonArray(RESOURCE_SAMPLES).asList().stream()
+                        .map(JsonElement::getAsJsonObject)
+                        .toList()
+                : List.of();
     }
 
     private static Histogram histogram(final List<JsonObject> reports, final String name) {

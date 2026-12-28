@@ -25,14 +25,15 @@ final class RunConfig {
     private static final String LOADGENS = "--loadgens";
     private static final String SLOW_LOADGEN = "--chaos-slow-loadgen";
     private static final String KILL_SERVER = "--chaos-kill-server-after";
+    private static final String DELAY_AFTER = "--server-delay-after";
     private static final String PLAINTEXT_OPTION = "--plaintext";
     private static final String INFLIGHT_OPTION = "--inflight";
     private static final String WARMUP_OPTION = "--warmup";
     private static final String MEASURE_OPTION = "--measure";
     static final String SEARCH_WARMUP = "--search-warmup";
     static final String SEARCH_MEASURE = "--search-measure";
-    private static final String PHASE_OPTION = "--phases";
-    private static final String REQUEST_LIMIT = "--request-limit";
+    static final String PHASE_OPTION = "--phases";
+    static final String REQUEST_LIMIT = "--request-limit";
     private static final String BODY_BYTES = "--body-bytes";
     private static final String REQUEST_BYTES = "--request-bytes";
     private static final String RESPONSE_BYTES = "--response-bytes";
@@ -72,6 +73,7 @@ final class RunConfig {
     final String certificateName;
     final boolean stall;
     final boolean soak;
+    final boolean sampled;
     final String binding;
     final String loadgenTransport;
     final Duration sampleInterval;
@@ -82,6 +84,8 @@ final class RunConfig {
     final @Nullable String asyncProfiler;
     final String profileDir;
     final Duration serverDelay;
+    private final Duration delayAfter;
+    final long delayAfterNanos;
     final @Nullable String output;
     final @Nullable Duration serverKillDelay;
     private final Duration searchWarmup;
@@ -157,10 +161,13 @@ final class RunConfig {
                 ? List.of(new LoadPhase(LoadPhase.MEASURE, ratePerSecond(), measure))
                 : timedPhases;
         this.measured = phases.stream().map(LoadPhase::duration).reduce(Duration.ZERO, Duration::plus);
+        this.sampled = soak || !timedPhases.isEmpty();
         this.requestsAllowed = Parser.positiveInt(options, REQUEST_LIMIT, 0);
         this.repetitions = Parser.positiveInt(options, "--repetitions", 3);
         this.saturation = Parser.RateParser.saturation(options.get("--saturation"));
         this.serverDelay = Parser.DurationParser.duration(options, SERVER_DELAY, Duration.ZERO, ZeroPolicy.ALLOW);
+        this.delayAfter = Parser.DurationParser.duration(options, DELAY_AFTER, Duration.ZERO, ZeroPolicy.ALLOW);
+        this.delayAfterNanos = delayAfter.toNanos();
         this.tls = !options.containsKey(PLAINTEXT_OPTION);
         this.launch = new Launch(options);
         this.serverHost = launch.host();
@@ -346,6 +353,7 @@ final class RunConfig {
                     "--rate",
                     "--repetitions",
                     SERVER_DELAY,
+                    DELAY_AFTER,
                     "--saturation",
                     STALL_OPTION,
                     SOAK_OPTION,
@@ -535,6 +543,8 @@ final class RunConfig {
                 measure.toMillis() + "ms",
                 SERVER_DELAY,
                 serverDelay.toMillis() + "ms",
+                DELAY_AFTER,
+                delayAfter.toMillis() + "ms",
                 "--idle-ping",
                 idlePing.toMillis() + "ms",
                 "--ack-timeout",

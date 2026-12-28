@@ -33,6 +33,10 @@ record LoadPhase(String name, double ratePerSecond, Duration duration) {
                 .collect(Collectors.joining(","));
     }
 
+    long seconds() {
+        return duration.toSeconds();
+    }
+
     long nanos() {
         return duration.toNanos();
     }

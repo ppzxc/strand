@@ -78,13 +78,8 @@ final class LoadRunReport {
     }
 
     static JsonObject runJson(
-            final JsonObject raw, final JsonObject serverResources, final long serverPid, final long loadgenPid)
-            throws Orchestrator.RunFailed {
-        final long measureNanos = raw.get("measureNanos").getAsLong();
-        if (measureNanos <= 0) {
-            throw new Orchestrator.RunFailed("부하 생성기가 측정 구간이 시작되기 전에 도착률 일정을 지키지 못해 포기했다. 도착률을 낮추거나 코어를 나눠 다시 잰다");
-        }
-        final double seconds = measureNanos / 1e9;
+            final JsonObject raw, final JsonObject serverResources, final long serverPid, final long loadgenPid) {
+        final double seconds = raw.get("measureNanos").getAsLong() / 1e9;
         final long responses = raw.get("responses").getAsLong();
         final long windowResponses = raw.get("windowResponses").getAsLong();
         final JsonObject measurement = new JsonObject();
@@ -94,13 +89,13 @@ final class LoadRunReport {
         measurement.addProperty(UNKNOWN_VALUE, raw.get(UNKNOWN_VALUE).getAsLong());
         measurement.addProperty(
                 "observationFailures", raw.get("observationFailures").getAsLong());
-        for (final String name : new String[] {"failures", "outstanding", "connectionsEnded"}) {
+        for (final String name : new String[] {"failures", "repeatedResults", "outstanding", "connectionsEnded"}) {
             measurement.add(name, raw.get(name));
         }
         measurement.addProperty("measureSeconds", seconds);
-        measurement.addProperty(THROUGHPUT, windowResponses / seconds);
-        measurement.addProperty(IN_BYTES, raw.get("inBodyBytes").getAsLong() / seconds);
-        measurement.addProperty(OUT_BYTES, raw.get("outBodyBytes").getAsLong() / seconds);
+        measurement.addProperty(THROUGHPUT, perSecond(windowResponses, seconds));
+        measurement.addProperty(IN_BYTES, perSecond(raw.get("inBodyBytes").getAsLong(), seconds));
+        measurement.addProperty(OUT_BYTES, perSecond(raw.get("outBodyBytes").getAsLong(), seconds));
         measurement.add(LATENCY, raw.get(LATENCY));
         measurement.add("latencyBasis", raw.get("latencyBasis"));
         measurement.add("sendLagP99Micros", raw.get("sendLagP99Micros"));
@@ -120,6 +115,10 @@ final class LoadRunReport {
         run.add(MEASUREMENT, measurement);
         run.add("processes", processes);
         return run;
+    }
+
+    private static double perSecond(final long count, final double seconds) {
+        return seconds > 0 ? count / seconds : 0;
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
@@ -210,7 +209,7 @@ final class LoadRunReport {
         metadata.addProperty("jdk", System.getProperty("java.vm.name") + " " + System.getProperty("java.version"));
         metadata.addProperty("os", System.getProperty("os.name") + " " + System.getProperty("os.version"));
         metadata.addProperty("cores", Runtime.getRuntime().availableProcessors());
-        metadata.addProperty("gitSha", gitSha());
+        metadata.addProperty("gitSha", GitSha.VALUE);
         return metadata;
     }
 
@@ -228,10 +227,6 @@ final class LoadRunReport {
 
     private static final class GitSha {
         private static final String VALUE = readGitSha();
-    }
-
-    static String gitSha() {
-        return GitSha.VALUE;
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})

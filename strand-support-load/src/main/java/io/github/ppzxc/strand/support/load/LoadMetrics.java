@@ -16,6 +16,7 @@ final class LoadMetrics {
     private final AtomicLong windowEnd = new AtomicLong(Long.MAX_VALUE);
     private final FailureCounts failures = new FailureCounts();
     private final AtomicLong observerFailures = new AtomicLong();
+    private final AtomicLong repeated = new AtomicLong();
     private final AtomicLong outstanding = new AtomicLong();
 
     LoadMetrics(final LoadLatencyMetrics latency, final LoadTimeline timeline) {
@@ -73,6 +74,10 @@ final class LoadMetrics {
         outstanding.decrementAndGet();
     }
 
+    void resultRepeated() {
+        repeated.incrementAndGet();
+    }
+
     long outstandingCount() {
         return outstanding.get();
     }
@@ -86,6 +91,7 @@ final class LoadMetrics {
         result.addProperty("unknown", unknown);
         result.add("failures", failures.toJson());
         result.addProperty("observationFailures", observerFailures.get());
+        result.addProperty("repeatedResults", repeated.get());
         result.addProperty("outstanding", outstanding.get());
         timeline.addTo(result);
     }

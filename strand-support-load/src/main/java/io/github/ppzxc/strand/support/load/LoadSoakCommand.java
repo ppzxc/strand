@@ -24,8 +24,7 @@ final class LoadSoakCommand {
 
     private static int runSoak(final RunConfig config, final PrintStream out)
             throws IOException, InterruptedException, Orchestrator.RunFailed, RunConfig.Invalid {
-        new Orchestrator(config, out).runSoak();
-        return 0;
+        return new Orchestrator(config, out).runSoak().exitCode();
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})

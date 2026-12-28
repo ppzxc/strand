@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 final class ResourceSampler {
@@ -21,6 +23,7 @@ final class ResourceSampler {
     static final String HEAP_USED_BYTES = "heapUsedBytes";
     static final String GC_COUNT = "gcCount";
     static final String GC_TIME_MILLIS = "gcTimeMillis";
+    static final String PHASE = "phase";
     static final String CPU_CORES = "cpuCores";
     private static final Path PROC_STATUS = Paths.get("/proc/self/status");
 
@@ -87,6 +90,35 @@ final class ResourceSampler {
                         0,
                         end.get(ALLOCATED_BYTES).getAsLong()
                                 - start.get(ALLOCATED_BYTES).getAsLong()));
+        return resources;
+    }
+
+    static JsonObject byPhase(final List<JsonObject> samples) {
+        final JsonObject phases = new JsonObject();
+        for (final JsonObject sample : samples) {
+            final String phase = sample.get(PHASE).getAsString();
+            if (!phases.has(phase)) {
+                phases.add(phase, phaseResources(samples, phase));
+            }
+        }
+        return phases;
+    }
+
+    private static JsonObject phaseResources(final List<JsonObject> samples, final String phase) {
+        final List<JsonObject> inPhase = samples.stream()
+                .dropWhile(sample -> !Objects.equals(sample.get(PHASE).getAsString(), phase))
+                .toList();
+        final long own = inPhase.stream()
+                .takeWhile(sample -> Objects.equals(sample.get(PHASE).getAsString(), phase))
+                .count();
+        final List<JsonObject> untilNext = inPhase.stream().limit(own + 1).toList();
+        final JsonObject resources = delta(untilNext.get(0), untilNext.get(untilNext.size() - 1));
+        resources.addProperty(
+                "peakRssBytes",
+                untilNext.stream()
+                        .mapToLong(sample -> sample.get(RSS_BYTES).getAsLong())
+                        .max()
+                        .orElse(0));
         return resources;
     }
 

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 class LoadRunReportTest {
     @Test
-    void theRunMeasurementKeepsTheObservationFailureCount() throws Orchestrator.RunFailed {
+    void theRunMeasurementKeepsTheObservationFailureCount() {
         final JsonObject raw = new JsonObject();
         raw.addProperty("measureNanos", 1_000_000_000L);
         raw.addProperty("requests", 10);

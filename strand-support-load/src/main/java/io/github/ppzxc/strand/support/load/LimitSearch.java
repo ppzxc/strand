@@ -13,6 +13,7 @@ final class LimitSearch {
     private static final double RISE = 1.05;
     private static final long CONNECTION_BYTES = 32L << 20;
     private static final long TOTAL_BYTES = 1L << 30;
+    private static final String CONFIRMATION = "confirmation";
     private static final String INFLIGHT = "inflight";
     private static final String THROUGHPUT = "throughputPerSecond";
     private static final String LOADGEN_BOUND = "loadgenCpuSaturated";
@@ -103,20 +104,18 @@ final class LimitSearch {
                         .getAsJsonObject("measurement")
                         .get(LOADGEN_BOUND)
                         .getAsBoolean());
-        final double throughput = confirmation
-                .getAsJsonObject("summary")
-                .getAsJsonObject(THROUGHPUT)
-                .get("median")
-                .getAsDouble();
+        final JsonObject confirmed = confirmation.getAsJsonObject("summary").getAsJsonObject(THROUGHPUT);
+        final double throughput = confirmed.get("median").getAsDouble();
         final Outcome outcome;
         if (loadgenBound || throughput <= 0) {
             final NotFound notFound = notFound(loadgenBound ? CPU_REASON + bestInflight : NO_SUCCESS);
-            notFound.json().add("confirmation", confirmation);
+            notFound.json().add(CONFIRMATION, confirmed);
             outcome = notFound;
         } else {
             final JsonObject json = json(true);
             json.addProperty(INFLIGHT, bestInflight);
             json.addProperty(THROUGHPUT, throughput);
+            json.add(CONFIRMATION, confirmed);
             outcome = new Found(json, confirmation, bestInflight, throughput);
         }
         return outcome;

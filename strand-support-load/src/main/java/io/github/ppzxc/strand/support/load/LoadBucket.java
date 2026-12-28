@@ -6,11 +6,10 @@ import org.HdrHistogram.ConcurrentHistogram;
 import org.HdrHistogram.Histogram;
 
 final class LoadBucket {
-    private static final String REQUESTS = "requests";
-    private static final String COMPLETED = "responses";
-    private static final String FAILURES = "failures";
-    private static final String LATENCY = "latencyHistogram";
-    private static final double P99 = 99.0;
+    static final String REQUESTS = "requests";
+    static final String RESPONSES = "responses";
+    static final String FAILURES = "failures";
+    static final String LATENCY = "latencyHistogram";
 
     private final AtomicLong sent = new AtomicLong();
     private final AtomicLong completed = new AtomicLong();
@@ -37,39 +36,19 @@ final class LoadBucket {
         failures.record(kind);
     }
 
-    long p99Micros() {
-        return latency.getValueAtPercentile(P99);
-    }
-
-    boolean everyRequestSucceededWithin(final long p99Limit) {
-        final long requests = sent.get();
-        return requests > 0 && latency.getTotalCount() == requests && p99Micros() <= p99Limit;
-    }
-
     JsonObject encoded() {
-        final JsonObject json = counts();
+        final JsonObject json = new JsonObject();
+        json.addProperty(REQUESTS, sent.get());
+        json.addProperty(RESPONSES, completed.get());
+        json.add(FAILURES, failures.toJson());
         json.addProperty(LATENCY, Histograms.encode(latency));
         return json;
     }
 
     void absorb(final JsonObject encoded) {
         sent.addAndGet(encoded.get(REQUESTS).getAsLong());
-        completed.addAndGet(encoded.get(COMPLETED).getAsLong());
+        completed.addAndGet(encoded.get(RESPONSES).getAsLong());
         failures.absorb(encoded.getAsJsonObject(FAILURES));
         latency.add(Histograms.decode(encoded.get(LATENCY).getAsString()));
-    }
-
-    JsonObject summary() {
-        final JsonObject json = counts();
-        json.add("latencyMicros", Histograms.percentiles(latency));
-        return json;
-    }
-
-    private JsonObject counts() {
-        final JsonObject json = new JsonObject();
-        json.addProperty(REQUESTS, sent.get());
-        json.addProperty(COMPLETED, completed.get());
-        json.add(FAILURES, failures.toJson());
-        return json;
     }
 }

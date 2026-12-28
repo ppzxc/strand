@@ -172,6 +172,8 @@ final class LoadPacer {
             final Observation observation = pending.observe(result -> {
                 if (completed.compareAndSet(false, true)) {
                     complete(connection, measured, intended, result);
+                } else {
+                    metrics.resultRepeated();
                 }
             });
             ObservationMonitor.watch(

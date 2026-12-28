@@ -63,6 +63,7 @@ public final class LoadCli {
                 yield 0;
             }
             case "soak" -> LoadSoakCommand.run(rest, out);
+            case "overload" -> LoadOverloadCommand.run(rest, out);
             case "table" -> LoadTableCommand.run(rest, out, err);
             case "server" -> ServerRole.run(RunConfig.parse(LoadCliArguments.withoutPort(rest)), out, err);
             case "loadgen" -> {
@@ -70,7 +71,7 @@ public final class LoadCli {
                 yield LoadGenRole.run(RunConfig.parse(LoadCliArguments.withoutPort(rest)), port, out);
             }
             default -> {
-                err.println("모르는 명령 '" + command + "'. 지원: run, matrix, stall, soak, table");
+                err.println("모르는 명령 '" + command + "'. 지원: run, matrix, overload, soak, stall, table");
                 yield 2;
             }
         };
