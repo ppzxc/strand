@@ -117,7 +117,7 @@ final class StallProbe {
         stall.addProperty("idlePingMillis", config.idlePing.toMillis());
         stall.addProperty("ackTimeoutMillis", config.ackTimeout.toMillis());
         stall.addProperty("maxWaitMillis", config.maxWait.toMillis());
-        stall.addProperty("bodyBytes", config.bodyBytes);
+        stall.addProperty("bodyBytes", config.requestBytes());
 
         final JsonObject result = new JsonObject();
         result.addProperty("schemaVersion", 1);

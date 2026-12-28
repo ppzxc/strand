@@ -34,7 +34,7 @@ final class LoadGenRole {
 
     private LoadGenRole(final RunConfig config) {
         this.config = config;
-        this.body = new byte[config.bodyBytes];
+        this.body = new byte[config.requestBytes()];
     }
 
     static int run(final RunConfig config, final int port, final PrintStream out)

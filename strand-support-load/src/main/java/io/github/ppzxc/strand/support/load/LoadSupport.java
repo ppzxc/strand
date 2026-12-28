@@ -28,11 +28,12 @@ final class LoadSupport {
     static final long WRITE_QUEUE_BYTES = 64L << 20;
     static final Duration CLOSE_DEADLINE = Duration.ofSeconds(5);
     static final long WAIT_SECONDS = 30;
+    static final int FRAME_SIZE_LIMIT = 1 << 20;
 
     private LoadSupport() {}
 
     static long maxFrameSize(final int bodyBytes) {
-        return Math.max(65_536L, 2L * bodyBytes);
+        return Math.min(FRAME_SIZE_LIMIT, Math.max(65_536L, 2L * bodyBytes));
     }
 
     static ResourceLimits limits(

@@ -40,9 +40,10 @@ final class NettyServerBackend implements ServerBackend {
                 ? NettySecurity.tls(LoadTls.serverContext(Paths.get(Objects.requireNonNull(config.keystore))))
                 : NettySecurity.externallySecured();
         final MinimumProgressSpace space = NettyMinimumProgress.of(
-                security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
+                security, LoadSupport.maxFrameSize(config.largestBody()), config.requestLimit(), config.requestLimit());
+        final byte[] response = new byte[config.responseBytes()];
         final ResourceLimits limits =
-                LoadSupport.limits(space, config.connections, config.requestLimit(), config.bodyBytes);
+                LoadSupport.limits(space, config.connections, config.requestLimit(), config.largestBody());
         this.server = NettyStrandServer.builder()
                 .eventLoopGroup(eventLoops)
                 .executor(executor)
@@ -54,7 +55,7 @@ final class NettyServerBackend implements ServerBackend {
                 .ackTimeout(config.ackTimeout)
                 .writeQueueBytes(LoadSupport.WRITE_QUEUE_BYTES)
                 .closeFinishDeadline(LoadSupport.CLOSE_DEADLINE)
-                .maxFrameSize(LoadSupport.maxFrameSize(config.bodyBytes))
+                .maxFrameSize(LoadSupport.maxFrameSize(config.largestBody()))
                 .security(security)
                 .authenticate(credentials -> Objects.equals(credentials.mechanism(), LoadSupport.AUTH_MECHANISM)
                                 && Arrays.equals(LoadSupport.AUTH_SECRET, credentials.secret())
@@ -69,12 +70,12 @@ final class NettyServerBackend implements ServerBackend {
                                 if (config.stall && request.type() == LoadSupport.STALL_TYPE) {
                                     request.respond(Status.OK, new byte[0]);
                                     for (int i = 0; i < config.inflight; i++) {
-                                        ServerRole.push(request.connection(), config.bodyBytes);
+                                        ServerRole.push(request.connection(), config.requestBytes());
                                     }
                                     return;
                                 }
-                                ServerRole.respondAfterDelay(
-                                        config, () -> request.respond(Status.OK, request.payload()));
+                                final int status = ServerRole.statusFor(config, request.payload());
+                                ServerRole.respondAfterDelay(config, () -> request.respond(status, response));
                             },
                             () -> {});
                 })

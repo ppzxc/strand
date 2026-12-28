@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.support.load;
 
+import com.google.gson.JsonObject;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.Duration;
@@ -21,12 +22,15 @@ final class RunConfig {
     private static final String SERVER_DELAY = "--server-delay";
     private static final String PLAINTEXT_OPTION = "--plaintext";
     private static final String CHILD_OPTION = "--child";
+    private static final String BODY_BYTES = "--body-bytes";
+    private static final String REQUEST_BYTES = "--request-bytes";
+    private static final String RESPONSE_BYTES = "--response-bytes";
 
     static final Set<String> TRANSPORTS = Set.of(NIO_TRANSPORT, NETTY_TRANSPORT);
 
     final String transport;
     final int connections;
-    final int bodyBytes;
+    private final Bodies bodies;
     final int inflight;
     final Duration warmup;
     final Duration measure;
@@ -99,7 +103,7 @@ final class RunConfig {
         this.sampleInterval = Parser.DurationParser.duration(
                 options, "--sample-interval", Duration.ofSeconds(10), ZeroPolicy.REQUIRE_POSITIVE);
 
-        this.bodyBytes = Parser.positiveInt(options, "--body-bytes", stall ? 65_536 : 64);
+        this.bodies = Parser.bodies(options, stall ? 65_536 : 64);
         this.inflight = Parser.positiveInt(options, "--inflight", stall ? 32 : 8);
         this.idlePing =
                 Parser.DurationParser.duration(options, "--idle-ping", Duration.ofSeconds(30), ZeroPolicy.ALLOW);
@@ -263,7 +267,9 @@ final class RunConfig {
             final Set<String> known = Set.of(
                     "--transport",
                     "--connections",
-                    "--body-bytes",
+                    BODY_BYTES,
+                    REQUEST_BYTES,
+                    RESPONSE_BYTES,
                     "--inflight",
                     "--warmup",
                     "--measure",
@@ -306,6 +312,25 @@ final class RunConfig {
                 options.put(name, optionIterator.next());
             }
             return new RunConfig(options);
+        }
+
+        private static Bodies bodies(final Map<String, String> options, final int fallback) throws Invalid {
+            final boolean split = options.containsKey(REQUEST_BYTES) || options.containsKey(RESPONSE_BYTES);
+            if (split && options.containsKey(BODY_BYTES)) {
+                throw new Invalid("--body-bytes는 --request-bytes, --response-bytes와 함께 쓸 수 없다");
+            }
+            final int size = bodySize(options, BODY_BYTES, fallback);
+            return new Bodies(bodySize(options, REQUEST_BYTES, size), bodySize(options, RESPONSE_BYTES, size));
+        }
+
+        private static int bodySize(final Map<String, String> options, final String name, final int fallback)
+                throws Invalid {
+            final int size = positiveInt(options, name, fallback);
+            if (size > Bodies.MAX_BYTES) {
+                throw new Invalid(name + "은(는) " + Bodies.MAX_BYTES
+                        + " 이하여야 한다(규격의 max_frame_size 상한 1MiB에서 프레임 헤더를 뺀 값): " + size);
+            }
+            return size;
         }
 
         private static int positiveInt(final Map<String, String> options, final String name, final int fallback)
@@ -382,6 +407,22 @@ final class RunConfig {
         }
     }
 
+    int requestBytes() {
+        return bodies.request();
+    }
+
+    int responseBytes() {
+        return bodies.response();
+    }
+
+    int largestBody() {
+        return bodies.largest();
+    }
+
+    void addBodiesTo(final JsonObject json) {
+        bodies.addTo(json);
+    }
+
     int requestLimit() {
         return 2 * effectiveInflight();
     }
@@ -404,8 +445,10 @@ final class RunConfig {
                 transport,
                 "--connections",
                 String.valueOf(connections),
-                "--body-bytes",
-                String.valueOf(bodyBytes),
+                REQUEST_BYTES,
+                String.valueOf(bodies.request()),
+                RESPONSE_BYTES,
+                String.valueOf(bodies.response()),
                 "--inflight",
                 String.valueOf(inflight),
                 "--warmup",

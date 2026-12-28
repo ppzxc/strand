@@ -17,6 +17,8 @@ final class LoadRunReport {
     private static final String UNKNOWN_VALUE = "unknown";
     private static final String THROUGHPUT = "throughputPerSecond";
     private static final String LATENCY = "latencyMicros";
+    private static final String IN_BYTES = "inBodyBytesPerSecond";
+    private static final String OUT_BYTES = "outBodyBytesPerSecond";
     private static final String TLS = "tls";
 
     private LoadRunReport() {}
@@ -94,6 +96,8 @@ final class LoadRunReport {
                 "observationFailures", raw.get("observationFailures").getAsLong());
         measurement.addProperty("measureSeconds", seconds);
         measurement.addProperty(THROUGHPUT, windowResponses / seconds);
+        measurement.addProperty(IN_BYTES, raw.get("inBodyBytes").getAsLong() / seconds);
+        measurement.addProperty(OUT_BYTES, raw.get("outBodyBytes").getAsLong() / seconds);
         measurement.add(LATENCY, raw.get(LATENCY));
         measurement.add("latencyBasis", raw.get("latencyBasis"));
         measurement.add("sendLagP99Micros", raw.get("sendLagP99Micros"));
@@ -135,7 +139,7 @@ final class LoadRunReport {
             configJson.addProperty("plaintextControl", true);
         }
         configJson.addProperty("connections", config.connections);
-        configJson.addProperty("bodyBytes", config.bodyBytes);
+        config.addBodiesTo(configJson);
         configJson.addProperty("inflight", config.effectiveInflight());
         configJson.addProperty("loadModel", config.openLoop ? "open-loop" : "closed-loop");
         if (config.openLoop) {
@@ -167,7 +171,9 @@ final class LoadRunReport {
 
     private static JsonObject summary(final List<JsonObject> runs) {
         final JsonObject summary = new JsonObject();
-        summary.add(THROUGHPUT, stats(runs, m -> m.get(THROUGHPUT).getAsDouble()));
+        for (final String rate : new String[] {THROUGHPUT, IN_BYTES, OUT_BYTES}) {
+            summary.add(rate, stats(runs, m -> m.get(rate).getAsDouble()));
+        }
         final JsonObject latency = new JsonObject();
         for (final String percentile : new String[] {"p50", "p99", "p999", "max"}) {
             latency.add(

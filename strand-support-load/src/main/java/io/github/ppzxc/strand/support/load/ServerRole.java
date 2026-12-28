@@ -69,6 +69,10 @@ final class ServerRole {
         out.flush();
     }
 
+    static int statusFor(final RunConfig config, final byte[] request) {
+        return request.length == config.requestBytes() ? Status.OK : Status.INVALID_ARGUMENT;
+    }
+
     @SuppressWarnings("PMD.LawOfDemeter")
     static void respondAfterDelay(final RunConfig config, final Runnable respond) {
         if (config.serverDelay.isZero()) {

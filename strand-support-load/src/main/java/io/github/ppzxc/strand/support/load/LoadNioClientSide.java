@@ -3,7 +3,6 @@ package io.github.ppzxc.strand.support.load;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
-import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.nio.Credentials;
 import io.github.ppzxc.strand.nio.NioMinimumProgress;
@@ -26,7 +25,7 @@ final class LoadNioClientSide implements LoadClientSide.ClientSide {
         final NioSecurity security =
                 config.tls ? NioSecurity.tls(Objects.requireNonNull(tlsContext)) : NioSecurity.externallySecured();
         final MinimumProgressSpace space = NioMinimumProgress.of(
-                security, LoadSupport.maxFrameSize(config.bodyBytes), config.requestLimit(), config.requestLimit());
+                security, LoadSupport.maxFrameSize(config.largestBody()), config.requestLimit(), config.requestLimit());
         this.client = NioStrandClient.builder()
                 .executor(executor)
                 .resourceLimits(LoadClientSide.clientLimits(config, space))
@@ -35,7 +34,7 @@ final class LoadNioClientSide implements LoadClientSide.ClientSide {
                 .shutdownDeadline(LoadSupport.SHUTDOWN_DEADLINE)
                 .writeQueueBytes(LoadSupport.WRITE_QUEUE_BYTES)
                 .closeFinishDeadline(LoadSupport.CLOSE_DEADLINE)
-                .maxFrameSize(LoadSupport.maxFrameSize(config.bodyBytes))
+                .maxFrameSize(LoadSupport.maxFrameSize(config.largestBody()))
                 .security(security)
                 .credentials(Credentials.of(LoadSupport.AUTH_MECHANISM, LoadSupport.AUTH_SECRET))
                 .handler(request -> request.respond(Status.OK, new byte[0]))
@@ -53,11 +52,6 @@ final class LoadNioClientSide implements LoadClientSide.ClientSide {
             @Override
             public RequestHandle request(final Request request) {
                 return connection.request(request);
-            }
-
-            @Override
-            public RequestHandle request(final Request request, final RequestOptions options) {
-                return connection.request(request, options);
             }
 
             @Override

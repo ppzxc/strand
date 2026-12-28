@@ -31,7 +31,6 @@ final class LoadPacer {
     private final RunConfig config;
     private final ExecutorService executor;
     private final ScheduledExecutorService retry;
-    private final byte[] body;
     private final Request echo;
     private final PrintStream control;
     private final LoadLatencyMetrics latency = new LoadLatencyMetrics();
@@ -52,8 +51,7 @@ final class LoadPacer {
         this.config = config;
         this.executor = executor;
         this.retry = retry;
-        this.body = body.clone();
-        this.echo = Request.of(LoadSupport.ECHO_TYPE, this.body);
+        this.echo = Request.of(LoadSupport.ECHO_TYPE, body);
         this.control = control;
     }
 
@@ -200,7 +198,7 @@ final class LoadPacer {
             metrics.observationFailed(tag == MEASURE);
         } else {
             if (tag == MEASURE) {
-                metrics.measurementResponse(result, body.length, System.nanoTime(), intended);
+                metrics.measurementResponse(result, config.responseBytes(), System.nanoTime(), intended);
             }
             metrics.responseFinished();
         }

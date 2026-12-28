@@ -23,6 +23,7 @@ final class Matrix {
 
     private final List<Integer> connections;
     private final List<Integer> bodies;
+    private final List<Direction> directions;
     private final List<String> transports;
     private final boolean extended;
     private final boolean planOnly;
@@ -37,6 +38,7 @@ final class Matrix {
         this.planOnly = options.containsKey("--plan");
         this.connections = ints(options, "--connections-list", extended ? WIDE_CONNECTIONS : CORE_CONNECTIONS);
         this.bodies = ints(options, "--bodies-list", extended ? EXTENDED_BODIES : CORE_BODIES);
+        this.directions = parseDirections(options.get("--directions"));
         final String transportList = options.get("--transports");
         this.transports = transportList == null ? TRANSPORTS : List.of(transportList.split(",", -1));
         for (final String transport : transports) {
@@ -60,6 +62,7 @@ final class Matrix {
         final Set<String> known = Set.of(
                 "--connections-list",
                 "--bodies-list",
+                "--directions",
                 "--transports",
                 "--extended",
                 "--plan",
@@ -83,6 +86,16 @@ final class Matrix {
             }
         }
         return new Matrix(options, out);
+    }
+
+    private static List<Direction> parseDirections(final @Nullable String raw) throws RunConfig.Invalid {
+        final List<Direction> directions = new ArrayList<>();
+        if (raw != null) {
+            for (final String part : raw.split(",", -1)) {
+                directions.add(Direction.parse(part.trim()));
+            }
+        }
+        return directions;
     }
 
     private static List<Integer> ints(
@@ -114,7 +127,17 @@ final class Matrix {
 
     void run() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         new MatrixRunner(new MatrixRunner.RunOptions(
-                        connections, bodies, transports, extended, planOnly, warmup, measure, repetitions, output, out))
+                        connections,
+                        bodies,
+                        directions,
+                        transports,
+                        extended,
+                        planOnly,
+                        warmup,
+                        measure,
+                        repetitions,
+                        output,
+                        out))
                 .run();
     }
 }

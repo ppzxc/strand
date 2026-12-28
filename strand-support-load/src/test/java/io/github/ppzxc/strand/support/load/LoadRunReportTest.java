@@ -13,6 +13,8 @@ class LoadRunReportTest {
         raw.addProperty("requests", 10);
         raw.addProperty("responses", 9);
         raw.addProperty("windowResponses", 9);
+        raw.addProperty("inBodyBytes", 576);
+        raw.addProperty("outBodyBytes", 576);
         raw.addProperty("errors", 1);
         raw.addProperty("unknown", 0);
         raw.addProperty("observationFailures", 3);

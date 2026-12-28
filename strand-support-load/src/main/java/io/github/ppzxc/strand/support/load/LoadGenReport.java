@@ -20,6 +20,9 @@ final class LoadGenReport {
             final PrintStream out) {
         final JsonObject result = new JsonObject();
         metrics.addCountsTo(result);
+        final long completed = result.get("windowResponses").getAsLong();
+        result.addProperty("inBodyBytes", completed * config.requestBytes());
+        result.addProperty("outBodyBytes", completed * config.responseBytes());
         result.addProperty("measureNanos", measurement.measureNanos());
         result.add("resources", resources);
         if (config.soak) {

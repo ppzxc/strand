@@ -4,7 +4,6 @@ import io.github.ppzxc.strand.api.Certainty;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
-import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.ResourceLimits;
 import io.github.ppzxc.strand.api.Status;
@@ -37,9 +36,7 @@ final class LoadClientSide {
         boolean ready = false;
         while (!ready) {
             final RequestResult result = connection
-                    .request(
-                            Request.of(LoadSupport.ECHO_TYPE, body),
-                            RequestOptions.deadlineAfter(LoadSupport.PREPARE_DEADLINE))
+                    .request(Request.of(LoadSupport.ECHO_TYPE, body))
                     .result()
                     .toCompletionStage(executor)
                     .toCompletableFuture()
@@ -58,13 +55,11 @@ final class LoadClientSide {
     }
 
     static ResourceLimits clientLimits(final RunConfig config, final MinimumProgressSpace space) {
-        return LoadSupport.limits(space, config.connections, config.requestLimit(), config.bodyBytes);
+        return LoadSupport.limits(space, config.connections, config.requestLimit(), config.largestBody());
     }
 
     interface LoadConnection {
         RequestHandle request(Request request);
-
-        RequestHandle request(Request request, RequestOptions options);
 
         void close();
     }

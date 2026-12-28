@@ -1,7 +1,5 @@
 package io.github.ppzxc.strand.support.load;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
@@ -16,7 +14,6 @@ import org.jspecify.annotations.Nullable;
 
 final class Orchestrator {
     private static final System.Logger LOGGER = System.getLogger(Orchestrator.class.getName());
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String SERVER_ROLE = "server";
     private static final String LOADGEN_ROLE = "loadgen";
     private static final String MEASUREMENT = "measurement";
@@ -136,7 +133,7 @@ final class Orchestrator {
             soakConfig.addProperty("transport", config.transport);
             soakConfig.addProperty(TLS, config.tls);
             soakConfig.addProperty("connections", config.connections);
-            soakConfig.addProperty("bodyBytes", config.bodyBytes);
+            config.addBodiesTo(soakConfig);
             soakConfig.addProperty("rateTargetPerSecond", config.ratePerSecond());
             soakConfig.addProperty("durationMillis", config.measure.toMillis());
             soakConfig.addProperty("sampleIntervalMillis", config.sampleInterval.toMillis());
@@ -203,16 +200,6 @@ final class Orchestrator {
     }
 
     private void emit(final JsonObject result) throws IOException {
-        final String json = GSON.toJson(result);
-        if (this.config.output == null) {
-            out.println(json);
-        } else {
-            final Path path = Paths.get(this.config.output);
-            final Path parent = path.toAbsolutePath().getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            Files.writeString(path, json + System.lineSeparator());
-        }
+        LoadOutput.emit(result, config.output, out);
     }
 }
