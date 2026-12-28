@@ -42,6 +42,9 @@ final class Overload {
         result.add(LIMIT, limit);
         judgement.addTo(result);
         LoadOutput.emit(result, config.output, out);
+        if (config.output != null) {
+            out.print(VerdictReport.overload(result));
+        }
         return judgement.verdict();
     }
 

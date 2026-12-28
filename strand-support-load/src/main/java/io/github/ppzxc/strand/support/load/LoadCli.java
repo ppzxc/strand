@@ -45,7 +45,7 @@ public final class LoadCli {
         final List<String> rest = args.isEmpty() ? List.of() : args.subList(1, args.size());
         return switch (command) {
             case "" -> {
-                err.println("사용법: run|server|loadgen [옵션]. 자세한 옵션은 strand-load/README.md");
+                err.println("사용법: run|matrix|overload|soak|stall|table [옵션]. 자세한 옵션은 strand-support-load/README.md");
                 yield 2;
             }
             case "run" -> {

@@ -137,6 +137,9 @@ final class Orchestrator {
     Verdict runSoak() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final JsonObject result = executeSoak();
         emit(result);
+        if (config.output != null) {
+            out.print(VerdictReport.verdict(result));
+        }
         return Verdict.valueOf(result.get(Judgement.OUTCOME).getAsString());
     }
 

@@ -79,6 +79,12 @@ class LoadOverloadTest {
                         .get("requestLimitPerConnection")
                         .getAsInt())
                 .isEqualTo(20);
+        final CliOutcome table = CliOutcome.execute(
+                "table", "--input", dir.resolve("result.json").toString());
+        assertThat(table.exit()).as(table.err()).isZero();
+        assertThat(table.out())
+                .contains("| baseline | 50 |", "| overload | 1000 |", "| recovery | 50 |", "회복 시간: ", "판정: ")
+                .isEqualTo(outcome.out());
     }
 
     @Test
