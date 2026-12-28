@@ -53,6 +53,8 @@ java -cp "$LOAD/*" io.github.ppzxc.strand.support.load.LoadCli table --input cor
 | `--inflight` | 8 | `closed`에서 연결마다 유지하는 동시 요청 수 |
 | `--load-model` | `closed` | `closed`(폐쇄형 포화, 처리량 상한) 또는 `open`(개방형 고정 도착률, 지연) |
 | `--rate` | | `open`에서 필수. 요청/초 또는 포화 처리량 비율(`50%`, `80%`) |
+| `--saturation` | (직접 잰다) | `--rate`가 비율일 때 기준으로 쓸 포화 처리량(요청/초). 주면 포화 측정을 건너뛴다 |
+| `--request-limit` | (자동) | 연결당 요청 한도. `overload`에서는 `--saturation`과 함께만 쓴다 |
 | `--warmup` / `--measure` | 30s / 60s | 워밍업과 측정 시간(`500ms`, `30s`, `2m`) |
 | `--repetitions` | 3 | 반복 횟수. 중앙값과 범위를 `summary`에 낸다 |
 | `--plaintext` | (TLS 켬) | 평문 대조군(아래) |
@@ -105,12 +107,12 @@ CPU 사용량이 80%보다 낮아도 부하 생성기가 한계일 수 있다. �
 | `--overload-rate` | `110%` | 과부하 구간의 도착률. 100%를 넘어야 한다 |
 | `--measure` | 60s | 구간 하나의 길이. 5초 이상, 초 단위다. 한계를 다시 재는 시간으로도 쓴다 |
 | `--saturation` | (한계 탐색) | 이미 아는 한계(요청/초). 주면 탐색을 건너뛴다 |
-| `--request-limit` | 탐색에서 고른 동시 요청 수의 2배 | 연결당 요청 한도. `--saturation`과 항상 함께 쓴다 |
+| `--request-limit` | 탐색에서 고른 동시 요청 수의 2배 | 연결당 요청 한도. `overload`에서는 `--saturation`과 이 옵션을 항상 함께 준다 |
 | `--sample-interval` | 1s | 서버 자원을 재는 간격 |
 
 나머지는 `run`의 옵션을 쓴다(`--load-model`, `--rate` 제외). 다음을 결과에 남긴다.
 
-- `phases`: 구간별 성공 처리량(`throughputPerSecond`), 한계 대비 비율(`throughputRatioToLimit`), 실패 종류, 지연, 서버 자원. `server.peakRssBytes`는 그 구간의 최댓값이고 `server.rssBytes`는 끝날 때의 값이다.
+- `phases`: 구간별 성공 처리량(`throughputPerSecond`), 한계 대비 비율(`throughputRatioToLimit`), 실패 종류, 지연, 서버 자원. `server.peakRssBytes`는 그 구간의 최댓값이고 `server.rssBytes`는 끝날 때의 값이다. 최댓값은 `server.samples`번 잰 값 가운데 고른다.
 - `windows`: 1초마다 성공 건수, 실패 종류별 건수, p99. 실패와 p99는 요청의 예정 시각으로, 성공 건수는 응답이 끝난 시각으로 나눈다.
 - `recovery`: 부하를 내린 때부터 회복할 때까지의 시간(`seconds`). p99가 기준 구간 p99의 2배 이하이고 실패가 0인 1초 창이 5개 이어지면, 그 첫 창이 시작한 때를 회복한 때로 본다.
 
@@ -293,7 +295,7 @@ JSON이 원본이다(`schemaVersion`, `metadata`(JDK·OS·코어 수·git SHA·�
 | `loadgenCpuSaturated` | 부하 생성기의 CPU 사용량이 그 머신 코어 수의 80% 이상이다 |
 | `connectionsEnded` / `outstanding` / `repeatedResults` | 시험 중 끝난 연결 수, 마무리 대기 뒤 남은 요청 수, 결과를 두 번 이상 낸 요청 수 |
 
- 결과는 커밋하지 않는다. 머신 종속 수치가 저장소를 오염하기 때문이다.
+결과는 커밋하지 않는다. 머신 종속 수치가 저장소를 오염하기 때문이다.
 
 ## 재현 조건
 

@@ -119,6 +119,7 @@ final class ResourceSampler {
                         .mapToLong(sample -> sample.get(RSS_BYTES).getAsLong())
                         .max()
                         .orElse(0));
+        resources.addProperty("samples", untilNext.size());
         return resources;
     }
 

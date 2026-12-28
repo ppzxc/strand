@@ -64,7 +64,10 @@ class LoadOverloadTest {
                 .isGreaterThan(1000);
         assertThat(failures(overloaded, "unknown")).isZero();
         assertThat(overloaded.get("throughputRatioToLimit").getAsDouble()).isPositive();
-        assertThat(overloaded.getAsJsonObject("server").get("peakRssBytes").getAsLong())
+        final JsonObject server = overloaded.getAsJsonObject("server");
+        assertThat(server.get("samples").getAsInt()).isGreaterThan(3);
+        assertThat(server.get("peakRssBytes").getAsLong())
+                .isGreaterThanOrEqualTo(server.get("rssBytes").getAsLong())
                 .isPositive();
         assertThat(CliOutcome.firstMeasurement(json).get("connectionsEnded").getAsLong())
                 .isZero();
