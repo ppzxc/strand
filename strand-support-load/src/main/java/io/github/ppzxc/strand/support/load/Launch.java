@@ -61,6 +61,10 @@ final class Launch {
         return !serverLauncher.isEmpty() || !loadgenLaunchers.isEmpty();
     }
 
+    int loadgens() {
+        return loadgenLaunchers.split(BETWEEN, -1).length;
+    }
+
     List<String> childArgs() {
         return hostName.isEmpty() ? List.of() : List.of(SERVER_HOST, hostName);
     }

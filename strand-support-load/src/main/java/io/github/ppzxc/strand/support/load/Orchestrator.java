@@ -46,11 +46,11 @@ final class Orchestrator {
         this.keys = keys;
     }
 
-    void run() throws RunFailed, IOException, InterruptedException {
+    void run() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         emit(execute());
     }
 
-    JsonObject execute() throws RunFailed, IOException, InterruptedException {
+    JsonObject execute() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         prepare();
         return runAll();
     }
@@ -66,7 +66,7 @@ final class Orchestrator {
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    JsonObject executeSoak() throws RunFailed, IOException, InterruptedException {
+    JsonObject executeSoak() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         prepare();
         final LoadProcessRunner.Result completed =
                 new LoadProcessRunner(config, keys).runOnce(config.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
@@ -125,7 +125,7 @@ final class Orchestrator {
         return result;
     }
 
-    void runSoak() throws RunFailed, IOException, InterruptedException {
+    void runSoak() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         emit(executeSoak());
     }
 
@@ -133,7 +133,7 @@ final class Orchestrator {
         emit(executeStall());
     }
 
-    private JsonObject runAll() throws RunFailed, IOException, InterruptedException {
+    private JsonObject runAll() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         double rate = config.ratePerSecond();
         @Nullable Double saturation = null;
         if (config.openLoop && config.rateFraction() > 0) {

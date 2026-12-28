@@ -2,23 +2,20 @@ package io.github.ppzxc.strand.support.load;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Stream;
+import java.util.stream.IntStream;
 
 final class Machine {
     private static final String PID = "pid";
     private static final String JDK = "jdk";
     private static final String TOOL = "tool";
+    private static final String CORES = "cores";
+    private static final double CPU_LIMIT_SHARE = 0.8;
     private static final String BOOT_ID = "bootId";
     private static final Path BOOT_ID_FILE = Paths.get("/proc/sys/kernel/random/boot_id");
 
@@ -28,9 +25,9 @@ final class Machine {
         final JsonObject json = new JsonObject();
         json.addProperty(PID, ProcessHandle.current().pid());
         json.addProperty(JDK, System.getProperty("java.vm.name") + " " + Runtime.version());
-        json.addProperty(TOOL, toolFingerprint());
+        json.addProperty(TOOL, ToolDistribution.fingerprint());
         json.addProperty("os", System.getProperty("os.name") + " " + System.getProperty("os.version"));
-        json.addProperty("cores", Runtime.getRuntime().availableProcessors());
+        json.addProperty(CORES, Runtime.getRuntime().availableProcessors());
         json.addProperty(
                 BOOT_ID,
                 Files.isReadable(BOOT_ID_FILE) ? Files.readString(BOOT_ID_FILE).strip() : "");
@@ -39,14 +36,6 @@ final class Machine {
 
     static long pidIn(final JsonObject announced) {
         return announced.get(PID).getAsLong();
-    }
-
-    static String classPath() {
-        return String.join(
-                File.pathSeparator,
-                classPathEntries()
-                        .map(entry -> entry.toAbsolutePath().toString())
-                        .toList());
     }
 
     static void requireSameTool(final JsonObject announced, final String who)
@@ -71,6 +60,24 @@ final class Machine {
         run.addProperty("sharedHost", loadgens.stream().anyMatch(loadgen -> sameHost(server, loadgen)));
     }
 
+    static boolean cpuSaturated(final List<JsonObject> loadgens, final List<JsonObject> reports) {
+        return loadgens.stream()
+                .anyMatch(machine -> cpuCores(machine, loadgens, reports)
+                        >= CPU_LIMIT_SHARE * machine.get(CORES).getAsInt());
+    }
+
+    private static double cpuCores(
+            final JsonObject machine, final List<JsonObject> loadgens, final List<JsonObject> reports) {
+        return IntStream.range(0, reports.size())
+                .filter(i ->
+                        Objects.equals(machine.get(BOOT_ID), loadgens.get(i).get(BOOT_ID)))
+                .mapToDouble(i -> reports.get(i)
+                        .getAsJsonObject("resources")
+                        .get(ResourceSampler.CPU_CORES)
+                        .getAsDouble())
+                .sum();
+    }
+
     private static boolean sameHost(final JsonObject server, final JsonObject loadgen) {
         final String bootId = server.get(BOOT_ID).getAsString();
         return !bootId.isEmpty() && Objects.equals(bootId, loadgen.get(BOOT_ID).getAsString());
@@ -78,35 +85,9 @@ final class Machine {
 
     private static JsonObject conditions(final JsonObject announced) {
         final JsonObject json = new JsonObject();
-        for (final String name : new String[] {JDK, "os", "cores"}) {
+        for (final String name : new String[] {JDK, "os", CORES}) {
             json.add(name, announced.get(name));
         }
         return json;
-    }
-
-    private static Stream<Path> classPathEntries() {
-        return Stream.of(System.getProperty("java.class.path").split(File.pathSeparator, -1))
-                .map(Paths::get);
-    }
-
-    private static String toolFingerprint() throws IOException {
-        try {
-            final MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (final Path entry : classPathEntries().filter(Files::exists).toList()) {
-                addFiles(digest, entry);
-            }
-            return HexFormat.of().formatHex(digest.digest());
-        } catch (NoSuchAlgorithmException e) {
-            throw new IOException("도구 배포본의 지문을 계산하지 못했다", e);
-        }
-    }
-
-    private static void addFiles(final MessageDigest digest, final Path entry) throws IOException {
-        try (Stream<Path> files = Files.walk(entry)) {
-            for (final Path file : files.filter(Files::isRegularFile).sorted().toList()) {
-                digest.update(file.toString().getBytes(StandardCharsets.UTF_8));
-                digest.update(Files.readAllBytes(file));
-            }
-        }
     }
 }

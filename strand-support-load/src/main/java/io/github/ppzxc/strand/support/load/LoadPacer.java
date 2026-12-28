@@ -33,6 +33,7 @@ final class LoadPacer {
     private final LoadMetrics metrics;
     private final AtomicBoolean measuring = new AtomicBoolean();
     private final AtomicBoolean stopped = new AtomicBoolean();
+    private final long sendDelay;
     private long sequence;
 
     LoadPacer(
@@ -46,6 +47,7 @@ final class LoadPacer {
         this.retry = retry;
         this.echo = Request.of(LoadSupport.ECHO_TYPE, body);
         this.control = control;
+        this.sendDelay = config.sendDelayNanos;
         this.marks = new LoadMarks(config, control);
         this.timeline = new LoadTimeline(config.timedPhases);
         this.metrics = new LoadMetrics(latency, timeline);
@@ -133,7 +135,7 @@ final class LoadPacer {
         final double intervalNanos = 1e9 / ratePerSecond;
         long intended = begin;
         for (long i = 1; intended < end && System.nanoTime() - intended <= GIVE_UP_LAG_NANOS; i++) {
-            awaitIntended(intended);
+            awaitIntended(intended + sendDelay);
             send(connections.get((int) (sequence % connections.size())), intended);
             sequence++;
             intended = begin + (long) (i * intervalNanos);

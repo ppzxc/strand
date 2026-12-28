@@ -47,16 +47,29 @@ final class LoadGenMerge {
         merged.add("latencyMicros", Histograms.percentiles(histogram(reports, LATENCY)));
         final Histogram sendLag = histogram(reports, SEND_LAG);
         merged.addProperty("sendLagP99Micros", LoadLatencyMetrics.p99(sendLag));
-        for (final String name : List.of("loadgenBottleneck", "loadgenCpuSaturated")) {
-            merged.addProperty(
-                    name, reports.stream().anyMatch(report -> report.get(name).getAsBoolean()));
-        }
+        merged.addProperty(
+                "loadgenBottleneck",
+                reports.stream()
+                        .anyMatch(report -> report.get("loadgenBottleneck").getAsBoolean()));
         merged.add(RESOURCES, totalResources(reports));
         merged.add(LoadTimeline.PHASES, buckets(reports, LoadTimeline.PHASES));
         merged.add(LoadTimeline.WINDOWS, buckets(reports, LoadTimeline.WINDOWS));
         merged.remove(LATENCY);
         merged.remove(SEND_LAG);
         return merged;
+    }
+
+    static JsonArray separately(final List<JsonObject> reports, final List<JsonObject> machines) {
+        final JsonArray loadgens = new JsonArray();
+        for (int i = 0; i < reports.size(); i++) {
+            final JsonObject loadgen = merge(List.of(reports.get(i)));
+            for (final String name : List.of(LoadTimeline.PHASES, LoadTimeline.WINDOWS, "samples", "tls")) {
+                loadgen.remove(name);
+            }
+            loadgen.addProperty("pid", Machine.pidIn(machines.get(i)));
+            loadgens.add(loadgen);
+        }
+        return loadgens;
     }
 
     private static Histogram histogram(final List<JsonObject> reports, final String name) {

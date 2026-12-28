@@ -37,8 +37,8 @@ final class NioServerBackend implements ServerBackend {
         final MinimumProgressSpace space = NioMinimumProgress.of(
                 security, LoadSupport.maxFrameSize(config.largestBody), config.requestLimit(), config.requestLimit());
         final byte[] response = new byte[config.responseBytes];
-        final ResourceLimits limits =
-                LoadSupport.limits(space, config.connections, config.requestLimit(), config.largestBody);
+        final ResourceLimits limits = LoadSupport.limits(
+                space, config.connections + config.loadgens, config.requestLimit(), config.largestBody);
         this.server = NioStrandServer.builder()
                 .executor(executor)
                 .resourceLimits(limits)

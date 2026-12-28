@@ -25,6 +25,7 @@ final class LoadGenReport {
             result.add("tls", negotiated);
         }
         latency.addTo(result);
+        result.addProperty("connections", config.connections);
         result.addProperty("latencyBasis", config.openLoop ? "scheduled" : "send");
         result.addProperty("loadgenBottleneck", config.openLoop && (measurement.gaveUp() || latency.fellBehind()));
         return result;

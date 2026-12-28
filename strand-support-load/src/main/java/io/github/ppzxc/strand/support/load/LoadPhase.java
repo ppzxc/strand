@@ -27,9 +27,9 @@ record LoadPhase(String name, double ratePerSecond, Duration duration) {
         return phases;
     }
 
-    static String format(final List<LoadPhase> phases) {
+    static String format(final List<LoadPhase> phases, final double fraction) {
         return phases.stream()
-                .map(phase -> phase.name + ":" + phase.ratePerSecond + ":" + phase.duration.toMillis())
+                .map(phase -> phase.name + ":" + phase.ratePerSecond * fraction + ":" + phase.duration.toMillis())
                 .collect(Collectors.joining(","));
     }
 

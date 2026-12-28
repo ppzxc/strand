@@ -49,7 +49,7 @@ final class ChildProcess {
             command.add("-agentpath:" + config.asyncProfiler + "=start,event=cpu,file=" + profile + ".html");
         }
         command.add("-cp");
-        command.add(Machine.classPath());
+        command.add(ToolDistribution.classPath());
         command.add(LoadCli.class.getName());
         command.add(role);
         command.addAll(args);

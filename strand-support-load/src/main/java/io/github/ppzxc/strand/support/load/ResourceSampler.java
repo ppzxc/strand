@@ -21,8 +21,7 @@ final class ResourceSampler {
     static final String HEAP_USED_BYTES = "heapUsedBytes";
     static final String GC_COUNT = "gcCount";
     static final String GC_TIME_MILLIS = "gcTimeMillis";
-    private static final String CPU_CORES = "cpuCores";
-    private static final double CPU_LIMIT_SHARE = 0.8;
+    static final String CPU_CORES = "cpuCores";
     private static final Path PROC_STATUS = Paths.get("/proc/self/status");
 
     private ResourceSampler() {}
@@ -61,11 +60,6 @@ final class ResourceSampler {
         }
         sample.addProperty(GC_COUNT, gcCount);
         sample.addProperty(GC_TIME_MILLIS, gcTime);
-    }
-
-    static boolean cpuSaturated(final JsonObject resources) {
-        return resources.get(CPU_CORES).getAsDouble()
-                >= CPU_LIMIT_SHARE * Runtime.getRuntime().availableProcessors();
     }
 
     static JsonObject delta(final JsonObject start, final JsonObject end) {

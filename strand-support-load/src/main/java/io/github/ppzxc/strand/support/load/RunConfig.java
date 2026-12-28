@@ -21,6 +21,9 @@ final class RunConfig {
     private static final String STALL_OPTION = "--stall";
     private static final String SOAK_OPTION = "--soak";
     private static final String SERVER_DELAY = "--server-delay";
+    private static final String CONNECTIONS = "--connections";
+    private static final String LOADGENS = "--loadgens";
+    private static final String SLOW_LOADGEN = "--chaos-slow-loadgen";
     private static final String KILL_SERVER = "--chaos-kill-server-after";
     private static final String PLAINTEXT_OPTION = "--plaintext";
     private static final String INFLIGHT_OPTION = "--inflight";
@@ -35,8 +38,13 @@ final class RunConfig {
     private static final String RESPONSE_BYTES = "--response-bytes";
 
     static final Set<String> TRANSPORTS = Set.of(NIO_TRANSPORT, NETTY_TRANSPORT);
-    static final Set<String> MATRIX_OPTIONS =
-            Set.of(SEARCH_WARMUP, SEARCH_MEASURE, Launch.SERVER_HOST, Launch.SERVER_LAUNCHER, Launch.LOADGEN_LAUNCHER);
+    static final Set<String> MATRIX_OPTIONS = Set.of(
+            SEARCH_WARMUP,
+            SEARCH_MEASURE,
+            Launch.SERVER_HOST,
+            Launch.SERVER_LAUNCHER,
+            Launch.LOADGEN_LAUNCHER,
+            LOADGENS);
 
     final String transport;
     final int connections;
@@ -57,6 +65,9 @@ final class RunConfig {
     final double saturation;
     final boolean tls;
     final Launch launch;
+    final int loadgens;
+    private final Duration sendDelay;
+    final long sendDelayNanos;
     final InetAddress serverHost;
     final String certificateName;
     final boolean stall;
@@ -114,7 +125,7 @@ final class RunConfig {
     private RunConfig(final Map<String, String> options) throws Invalid {
         this.transport = options.getOrDefault("--transport", NIO_TRANSPORT);
         Parser.Transport.validateServerTransport(transport);
-        this.connections = Parser.positiveInt(options, "--connections", 1);
+        this.connections = Parser.positiveInt(options, CONNECTIONS, 1);
         this.stall = options.containsKey(STALL_OPTION);
         this.soak = options.containsKey(SOAK_OPTION);
         this.binding = options.getOrDefault("--binding", "tcp");
@@ -153,6 +164,9 @@ final class RunConfig {
         this.tls = !options.containsKey(PLAINTEXT_OPTION);
         this.launch = new Launch(options);
         this.serverHost = launch.host();
+        this.loadgens = Parser.positiveInt(options, LOADGENS, launch.loadgens());
+        this.sendDelay = Parser.DurationParser.duration(options, SLOW_LOADGEN, Duration.ZERO, ZeroPolicy.ALLOW);
+        this.sendDelayNanos = sendDelay.toNanos();
         this.certificateName = launch.certificateName();
         this.jfr = options.containsKey("--jfr");
         this.asyncProfiler = options.get("--async-profiler");
@@ -170,20 +184,6 @@ final class RunConfig {
 
     static RunConfig parse(final List<String> args) throws Invalid {
         return Parser.parse(args);
-    }
-
-    private void validateLaunch() throws Invalid {
-        if (!tls && !serverHost.isLoopbackAddress()) {
-            throw new Invalid("루프백이 아닌 " + Launch.SERVER_HOST + "에는 TLS가 필요하다. --plaintext와 함께 쓸 수 없다");
-        }
-        if (launch.remote()) {
-            if (stall || serverKillDelay != null) {
-                throw new Invalid((stall ? "stall" : KILL_SERVER)
-                        + "은(는) 로컬 프로세스에 신호를 보내므로 " + Launch.SERVER_LAUNCHER + ", " + Launch.LOADGEN_LAUNCHER
-                        + "와 함께 쓸 수 없다");
-            }
-            ChildProcess.requireShellSafe(this, childArgs(ratePerSecond(), LoadModelMode.CONFIGURED));
-        }
     }
 
     RunConfig with(final String... nameValuePairs) throws Invalid {
@@ -327,7 +327,7 @@ final class RunConfig {
         static RunConfig parse(final List<String> args) throws Invalid {
             final Set<String> known = Set.of(
                     "--transport",
-                    "--connections",
+                    CONNECTIONS,
                     BODY_BYTES,
                     REQUEST_BYTES,
                     RESPONSE_BYTES,
@@ -340,6 +340,8 @@ final class RunConfig {
                     MEASURE_OPTION,
                     "--output",
                     KILL_SERVER,
+                    LOADGENS,
+                    SLOW_LOADGEN,
                     "--load-model",
                     "--rate",
                     "--repetitions",
@@ -378,7 +380,7 @@ final class RunConfig {
                 Launch.put(options, name, optionIterator.next());
             }
             final RunConfig config = new RunConfig(options);
-            config.validateLaunch();
+            LaunchRules.check(config, config.launch);
             return config;
         }
 
@@ -495,11 +497,31 @@ final class RunConfig {
         return loadRate.fraction;
     }
 
+    List<String> loadgenArgs(
+            final int index, final double resolvedRate, final LoadModelMode loadModelMode, final int port)
+            throws Invalid {
+        final int share = connections / loadgens + (index < connections % loadgens ? 1 : 0);
+        final double fraction = (double) share / connections;
+        final RunConfig part = with(
+                CONNECTIONS,
+                String.valueOf(share),
+                LOADGENS,
+                "1",
+                SLOW_LOADGEN,
+                (index == loadgens - 1 ? sendDelay.toMillis() : 0) + "ms");
+        final List<String> args = new ArrayList<>(part.childArgs(resolvedRate * fraction, loadModelMode));
+        if (!timedPhases.isEmpty()) {
+            args.addAll(List.of(PHASE_OPTION, LoadPhase.format(timedPhases, fraction)));
+        }
+        args.addAll(List.of("--port", String.valueOf(port)));
+        return args;
+    }
+
     List<String> childArgs(final double resolvedRate, final LoadModelMode loadModelMode) {
         final List<String> args = new ArrayList<>(Arrays.asList(
                 "--transport",
                 transport,
-                "--connections",
+                CONNECTIONS,
                 String.valueOf(connections),
                 REQUEST_BYTES,
                 String.valueOf(requestBytes),
@@ -516,15 +538,16 @@ final class RunConfig {
                 "--idle-ping",
                 idlePing.toMillis() + "ms",
                 "--ack-timeout",
-                ackTimeout.toMillis() + "ms"));
+                ackTimeout.toMillis() + "ms",
+                LOADGENS,
+                String.valueOf(loadgens),
+                SLOW_LOADGEN,
+                sendDelay.toMillis() + "ms"));
         if (stall) {
             args.add(STALL_OPTION);
         }
         if (requestsAllowed > 0) {
             args.addAll(List.of(REQUEST_LIMIT, String.valueOf(requestsAllowed)));
-        }
-        if (!timedPhases.isEmpty()) {
-            args.addAll(List.of(PHASE_OPTION, LoadPhase.format(timedPhases)));
         }
         args.addAll(List.of("--binding", binding, "--loadgen-transport", loadgenTransport));
         if (soak) {

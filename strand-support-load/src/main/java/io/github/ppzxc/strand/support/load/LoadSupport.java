@@ -38,7 +38,7 @@ final class LoadSupport {
     }
 
     static ResourceLimits limits(
-            final MinimumProgressSpace space, final int connections, final int inflight, final int bodyBytes) {
+            final MinimumProgressSpace space, final int peers, final int inflight, final int bodyBytes) {
         final long[] progress = {
             space.get(Resource.FRAME_ASSEMBLY_BYTES),
             space.get(Resource.CONTROL_OUTPUT_BYTES),
@@ -52,7 +52,7 @@ final class LoadSupport {
         final long preparationBytes = 1 << 16;
         final long observations = SPARE_OBSERVERS + 2L * inflight;
 
-        final long owners = connections + 1L;
+        final long owners = peers;
         return ResourceLimits.builder()
                 .perConnection(ConnectionLimits.builder()
                         .outgoingRequests(requests, bodyBudget)

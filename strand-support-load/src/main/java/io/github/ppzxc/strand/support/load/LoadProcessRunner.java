@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 final class LoadProcessRunner {
@@ -28,28 +30,33 @@ final class LoadProcessRunner {
     }
 
     Result runOnce(final double rate, final RunConfig.LoadModelMode loadModelMode)
-            throws RunFailed, IOException, InterruptedException {
+            throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         serverSeries.clear();
         final List<Child> children = new ArrayList<>();
         try {
-            final List<String> args = config.childArgs(rate, loadModelMode);
-            final Child server = Child.start(config, ChildProcess.SERVER_ROLE, 0, args);
+            final Child server =
+                    Child.start(config, ChildProcess.SERVER_ROLE, 0, config.childArgs(rate, loadModelMode));
             children.add(server);
             final Child.Ready ready = server.awaitReady(keys == null ? null : keys.keyStore);
             if (config.serverKillDelay != null) {
                 ChildProcess.scheduleKill(server.process, config.serverKillDelay);
             }
-            final List<String> loadgenArgs = new ArrayList<>(args);
-            loadgenArgs.addAll(List.of("--port", String.valueOf(ready.port())));
-            final Child loadgen = Child.start(config, ChildProcess.LOADGEN_ROLE, 0, loadgenArgs);
-            children.add(loadgen);
-            final List<JsonObject> machines = startTogether(List.of(loadgen), server);
-            final LoadGenOutcome outcome = awaitLoadGen(loadgen, server);
-            final JsonObject raw = LoadGenMerge.merge(
-                    List.of(JsonParser.parseString(outcome.resultLine()).getAsJsonObject()));
+            final List<Child> loadgens = new ArrayList<>();
+            for (int i = 0; i < config.loadgens; i++) {
+                final Child loadgen = Child.start(
+                        config, ChildProcess.LOADGEN_ROLE, i, config.loadgenArgs(i, rate, loadModelMode, ready.port()));
+                children.add(loadgen);
+                loadgens.add(loadgen);
+            }
+            final List<JsonObject> machines = startTogether(loadgens, server);
+            final LoadGenProgress progress = awaitLoadGen(loadgens, server);
+            final List<JsonObject> reports = progress.reportsOf(loadgens);
+            final JsonObject raw = LoadGenMerge.merge(reports);
+            raw.addProperty("loadgenCpuSaturated", Machine.cpuSaturated(machines, reports));
             final JsonObject output = LoadRunReport.runJson(
-                    raw, outcome.serverResources(), Machine.pidIn(ready.machine()), Machine.pidIn(machines.get(0)));
+                    raw, progress.serverResources(), Machine.pidIn(ready.machine()), Machine.pidIn(machines.get(0)));
             Machine.addTo(output, ready.machine(), machines);
+            output.add("loadgens", LoadGenMerge.separately(reports, machines));
             return new Result(output, raw, serverSeries, server.err);
         } finally {
             Child.stopAll(children);
@@ -74,44 +81,64 @@ final class LoadProcessRunner {
         return machines;
     }
 
-    private record LoadGenOutcome(String resultLine, JsonObject serverResources) {}
-
     private static final class LoadGenProgress {
+        final Map<Child, JsonObject> reports = new ConcurrentHashMap<>();
+
         @Nullable
         JsonObject serverStart;
 
         @Nullable
         JsonObject serverEnd;
 
-        @Nullable
-        String resultLine;
-
+        int finished;
         long nextSoakSample;
+
+        List<JsonObject> reportsOf(final List<Child> loadgens) {
+            return loadgens.stream()
+                    .map(loadgen -> Objects.requireNonNull(reports.get(loadgen)))
+                    .toList();
+        }
+
+        void requireReport(final Child loadgen) throws RunFailed, InterruptedException {
+            loadgen.requireNormalExit();
+            if (!reports.containsKey(loadgen)) {
+                throw new RunFailed("부하 생성기가 결과를 내지 않았다: " + loadgen.errorText());
+            }
+        }
+
+        JsonObject serverResources() {
+            return ResourceSampler.delta(Objects.requireNonNull(serverStart), Objects.requireNonNull(serverEnd));
+        }
     }
 
     @SuppressWarnings({"PMD.LawOfDemeter"})
-    private LoadGenOutcome awaitLoadGen(final Child loadgen, final Child server)
+    private LoadGenProgress awaitLoadGen(final List<Child> loadgens, final Child server)
             throws RunFailed, InterruptedException {
         final long limit = System.nanoTime()
                 + config.warmup
                         .plus(config.measured)
                         .plus(Duration.ofMinutes(2))
                         .toNanos();
+        final long pollMillis = Math.max(1, 50 / loadgens.size());
         final LoadGenProgress progress = new LoadGenProgress();
-        progress.nextSoakSample = System.nanoTime();
-        while (System.nanoTime() < limit) {
-            final String line = loadgen.poll(50);
-            server.requireRunning();
-            sampleSoakIfDue(server, progress);
-            if (line == null) {
-                continue;
+        final List<Child> running = new ArrayList<>(loadgens);
+        while (!running.isEmpty()) {
+            for (final Child loadgen : loadgens) {
+                final String line = running.contains(loadgen) ? loadgen.poll(pollMillis) : null;
+                server.requireRunning();
+                sampleSoakIfDue(server, progress);
+                if (Objects.equals(line, ChildProcess.Lines.EOF)) {
+                    progress.requireReport(loadgen);
+                    running.remove(loadgen);
+                } else if (line != null) {
+                    recordLoadGenLine(line, loadgen, server, progress);
+                }
             }
-            if (Objects.equals(line, ChildProcess.Lines.EOF)) {
-                return finishLoadGen(loadgen, progress);
+            if (System.nanoTime() >= limit) {
+                throw new RunFailed("부하 생성기가 제한 시간 안에 끝나지 않았다");
             }
-            recordLoadGenLine(line, server, progress);
         }
-        throw new RunFailed("부하 생성기가 제한 시간 안에 끝나지 않았다");
+        return progress;
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
@@ -127,26 +154,21 @@ final class LoadProcessRunner {
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")
-    private void recordLoadGenLine(final String line, final Child server, final LoadGenProgress progress)
+    private void recordLoadGenLine(
+            final String line, final Child loadgen, final Child server, final LoadGenProgress progress)
             throws RunFailed, InterruptedException {
         if (line.startsWith(LoadMarks.PHASE) && progress.serverStart == null) {
             progress.serverStart = server.sample().resources();
             serverSeries.add(progress.serverStart);
             progress.nextSoakSample = System.nanoTime() + config.sampleInterval.toNanos();
         } else if (Objects.equals(line, LoadMarks.FINISHED)) {
-            progress.serverEnd = server.sample().resources();
-            serverSeries.add(progress.serverEnd);
+            progress.finished++;
+            if (progress.finished == config.loadgens) {
+                progress.serverEnd = server.sample().resources();
+                serverSeries.add(progress.serverEnd);
+            }
         } else if (line.startsWith("{")) {
-            progress.resultLine = line;
+            progress.reports.put(loadgen, JsonParser.parseString(line).getAsJsonObject());
         }
-    }
-
-    private static LoadGenOutcome finishLoadGen(final Child loadgen, final LoadGenProgress progress)
-            throws RunFailed, InterruptedException {
-        loadgen.requireNormalExit();
-        if (progress.resultLine == null || progress.serverStart == null || progress.serverEnd == null) {
-            throw new RunFailed("부하 생성기가 결과를 내지 않았다: " + loadgen.errorText());
-        }
-        return new LoadGenOutcome(progress.resultLine, ResourceSampler.delta(progress.serverStart, progress.serverEnd));
     }
 }

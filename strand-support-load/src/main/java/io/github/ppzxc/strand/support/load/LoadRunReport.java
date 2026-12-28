@@ -143,6 +143,7 @@ final class LoadRunReport {
             configJson.addProperty("plaintextControl", true);
         }
         configJson.addProperty("connections", config.connections);
+        configJson.addProperty("loadgens", config.loadgens);
         config.addBodiesTo(configJson);
         configJson.addProperty("inflight", config.effectiveInflight());
         configJson.addProperty("loadModel", config.openLoop ? "open-loop" : "closed-loop");

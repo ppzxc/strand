@@ -16,6 +16,7 @@ final class LimitSearch {
     private static final String INFLIGHT = "inflight";
     private static final String THROUGHPUT = "throughputPerSecond";
     private static final String LOADGEN_BOUND = "loadgenCpuSaturated";
+    private static final String NO_SUCCESS = "성공한 요청이 없다";
     private static final String CPU_REASON =
             "부하 생성기의 CPU 사용량이 그 머신 코어 수의 80% 이상이라 서버 한계인지 알 수 없다. 부하 생성기를 늘려 다시 잰다. 연결당 동시 요청 수: ";
 
@@ -52,7 +53,7 @@ final class LimitSearch {
             }
         }
         if (reason.isEmpty() && bestThroughput <= 0) {
-            reason = "성공한 요청이 없다";
+            reason = NO_SUCCESS;
         }
         return reason.isEmpty() ? confirm() : notFound(reason);
     }
@@ -102,17 +103,17 @@ final class LimitSearch {
                         .getAsJsonObject("measurement")
                         .get(LOADGEN_BOUND)
                         .getAsBoolean());
+        final double throughput = confirmation
+                .getAsJsonObject("summary")
+                .getAsJsonObject(THROUGHPUT)
+                .get("median")
+                .getAsDouble();
         final Outcome outcome;
-        if (loadgenBound) {
-            final NotFound notFound = notFound(CPU_REASON + bestInflight);
+        if (loadgenBound || throughput <= 0) {
+            final NotFound notFound = notFound(loadgenBound ? CPU_REASON + bestInflight : NO_SUCCESS);
             notFound.json().add("confirmation", confirmation);
             outcome = notFound;
         } else {
-            final double throughput = confirmation
-                    .getAsJsonObject("summary")
-                    .getAsJsonObject(THROUGHPUT)
-                    .get("median")
-                    .getAsDouble();
             final JsonObject json = json(true);
             json.addProperty(INFLIGHT, bestInflight);
             json.addProperty(THROUGHPUT, throughput);

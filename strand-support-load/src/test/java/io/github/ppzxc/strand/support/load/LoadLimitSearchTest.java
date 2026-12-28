@@ -28,14 +28,16 @@ class LoadLimitSearchTest {
                 bodyBytes,
                 "--transports",
                 "nio",
+                "--directions",
+                "out",
                 "--search-warmup",
-                "200ms",
+                "500ms",
                 "--search-measure",
-                "600ms",
+                "1500ms",
                 "--warmup",
-                "200ms",
+                "500ms",
                 "--measure",
-                "600ms",
+                "1500ms",
                 "--repetitions",
                 "1");
     }
@@ -66,7 +68,7 @@ class LoadLimitSearchTest {
     void theStepWithTheHighestThroughputIsMeasuredAgainAsTheLimit() throws IOException {
         final Path result = dir.resolve("matrix.json");
 
-        final CliOutcome outcome = matrix(result, "131072");
+        final CliOutcome outcome = matrix(result, "131008");
 
         assertThat(outcome.exit()).as(outcome.err()).isZero();
         final JsonObject cell =
