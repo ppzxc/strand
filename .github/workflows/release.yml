@@ -167,4 +167,5 @@ jobs:
         run: |
           gh release create "$VERSION" --draft --verify-tag --title "$VERSION" \
             --notes "strand-core·strand-api·strand-nio·strand-netty $VERSION." \
+            --generate-notes \
             release-assets/*
