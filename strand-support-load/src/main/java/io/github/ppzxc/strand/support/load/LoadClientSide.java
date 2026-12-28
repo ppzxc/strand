@@ -55,11 +55,13 @@ final class LoadClientSide {
     }
 
     static ResourceLimits clientLimits(final RunConfig config, final MinimumProgressSpace space) {
-        return LoadSupport.limits(space, config.connections, config.requestLimit(), config.largestBody());
+        return LoadSupport.limits(space, config.connections, config.requestLimit(), config.largestBody);
     }
 
     interface LoadConnection {
         RequestHandle request(Request request);
+
+        boolean ended();
 
         void close();
     }

@@ -1,47 +1,32 @@
 package io.github.ppzxc.strand.support.load;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import java.io.PrintStream;
-import java.util.Queue;
 import org.jspecify.annotations.Nullable;
 
 final class LoadGenReport {
     private LoadGenReport() {}
 
-    static void write(
+    static JsonObject json(
             final RunConfig config,
             final LoadMetrics metrics,
             final LoadLatencyMetrics latency,
             final LoadPacer.Measurement measurement,
-            final JsonObject resources,
-            final @Nullable JsonObject negotiated,
-            final Queue<JsonObject> soakSamples,
-            final PrintStream out) {
+            final LoadMarks marks,
+            final @Nullable JsonObject negotiated) {
         final JsonObject result = new JsonObject();
         metrics.addCountsTo(result);
         final long completed = result.get("windowResponses").getAsLong();
-        result.addProperty("inBodyBytes", completed * config.requestBytes());
-        result.addProperty("outBodyBytes", completed * config.responseBytes());
+        result.addProperty("inBodyBytes", completed * config.requestBytes);
+        result.addProperty("outBodyBytes", completed * config.responseBytes);
         result.addProperty("measureNanos", measurement.measureNanos());
-        result.add("resources", resources);
-        if (config.soak) {
-            final JsonArray samples = new JsonArray();
-            soakSamples.forEach(samples::add);
-            result.add("samples", samples);
-        }
+        result.addProperty("connectionsEnded", measurement.endedConnections());
+        marks.addTo(result);
         if (negotiated != null) {
             result.add("tls", negotiated);
         }
         latency.addTo(result);
-
         result.addProperty("latencyBasis", config.openLoop ? "scheduled" : "send");
-        final long lagP99 = latency.sendLagP99();
-        result.addProperty("sendLagP99Micros", lagP99);
-        result.addProperty(
-                "loadgenBottleneck",
-                config.openLoop && (measurement.gaveUp() || lagP99 > LoadLatencyMetrics.MAX_SEND_LAG_US));
-        out.println(result);
-        out.flush();
+        result.addProperty("loadgenBottleneck", config.openLoop && (measurement.gaveUp() || latency.fellBehind()));
+        return result;
     }
 }

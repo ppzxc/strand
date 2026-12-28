@@ -22,6 +22,8 @@ final class RunConfig {
     private static final String SERVER_DELAY = "--server-delay";
     private static final String PLAINTEXT_OPTION = "--plaintext";
     private static final String CHILD_OPTION = "--child";
+    private static final String PHASE_OPTION = "--phases";
+    private static final String REQUEST_LIMIT = "--request-limit";
     private static final String BODY_BYTES = "--body-bytes";
     private static final String REQUEST_BYTES = "--request-bytes";
     private static final String RESPONSE_BYTES = "--response-bytes";
@@ -31,11 +33,18 @@ final class RunConfig {
     final String transport;
     final int connections;
     private final Bodies bodies;
+    final int requestBytes;
+    final int responseBytes;
+    final int largestBody;
     final int inflight;
     final Duration warmup;
     final Duration measure;
     final boolean openLoop;
     private final LoadRate loadRate;
+    final List<LoadPhase> timedPhases;
+    final List<LoadPhase> phases;
+    final Duration measured;
+    private final int requestsAllowed;
     final int repetitions;
     final double saturation;
     final boolean tls;
@@ -104,6 +113,9 @@ final class RunConfig {
                 options, "--sample-interval", Duration.ofSeconds(10), ZeroPolicy.REQUIRE_POSITIVE);
 
         this.bodies = Parser.bodies(options, stall ? 65_536 : 64);
+        this.requestBytes = bodies.request();
+        this.responseBytes = bodies.response();
+        this.largestBody = bodies.largest();
         this.inflight = Parser.positiveInt(options, "--inflight", stall ? 32 : 8);
         this.idlePing =
                 Parser.DurationParser.duration(options, "--idle-ping", Duration.ofSeconds(30), ZeroPolicy.ALLOW);
@@ -116,6 +128,12 @@ final class RunConfig {
                 options, "--measure", Duration.ofSeconds(60), ZeroPolicy.REQUIRE_POSITIVE);
         this.openLoop = Parser.RateParser.openLoop(options);
         this.loadRate = Parser.RateParser.loadRate(options.get("--rate"), openLoop);
+        this.timedPhases = options.containsKey(PHASE_OPTION) ? LoadPhase.parse(options.get(PHASE_OPTION)) : List.of();
+        this.phases = timedPhases.isEmpty()
+                ? List.of(new LoadPhase(LoadPhase.MEASURE, ratePerSecond(), measure))
+                : timedPhases;
+        this.measured = phases.stream().map(LoadPhase::duration).reduce(Duration.ZERO, Duration::plus);
+        this.requestsAllowed = Parser.positiveInt(options, REQUEST_LIMIT, 0);
         this.repetitions = Parser.positiveInt(options, "--repetitions", 3);
         this.saturation = Parser.RateParser.saturation(options.get("--saturation"));
         this.serverDelay = Parser.DurationParser.duration(options, SERVER_DELAY, Duration.ZERO, ZeroPolicy.ALLOW);
@@ -271,6 +289,8 @@ final class RunConfig {
                     REQUEST_BYTES,
                     RESPONSE_BYTES,
                     "--inflight",
+                    REQUEST_LIMIT,
+                    PHASE_OPTION,
                     "--warmup",
                     "--measure",
                     "--output",
@@ -407,24 +427,12 @@ final class RunConfig {
         }
     }
 
-    int requestBytes() {
-        return bodies.request();
-    }
-
-    int responseBytes() {
-        return bodies.response();
-    }
-
-    int largestBody() {
-        return bodies.largest();
-    }
-
     void addBodiesTo(final JsonObject json) {
         bodies.addTo(json);
     }
 
     int requestLimit() {
-        return 2 * effectiveInflight();
+        return requestsAllowed > 0 ? requestsAllowed : 2 * effectiveInflight();
     }
 
     int effectiveInflight() {
@@ -446,9 +454,9 @@ final class RunConfig {
                 "--connections",
                 String.valueOf(connections),
                 REQUEST_BYTES,
-                String.valueOf(bodies.request()),
+                String.valueOf(requestBytes),
                 RESPONSE_BYTES,
-                String.valueOf(bodies.response()),
+                String.valueOf(responseBytes),
                 "--inflight",
                 String.valueOf(inflight),
                 "--warmup",
@@ -463,6 +471,12 @@ final class RunConfig {
                 ackTimeout.toMillis() + "ms"));
         if (stall) {
             args.add(STALL_OPTION);
+        }
+        if (requestsAllowed > 0) {
+            args.addAll(List.of(REQUEST_LIMIT, String.valueOf(requestsAllowed)));
+        }
+        if (!timedPhases.isEmpty()) {
+            args.addAll(List.of(PHASE_OPTION, LoadPhase.format(timedPhases)));
         }
         args.addAll(List.of("--binding", binding, "--loadgen-transport", loadgenTransport));
         if (soak) {

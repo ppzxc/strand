@@ -29,6 +29,7 @@ final class LoadSupport {
     static final Duration CLOSE_DEADLINE = Duration.ofSeconds(5);
     static final long WAIT_SECONDS = 30;
     static final int FRAME_SIZE_LIMIT = 1 << 20;
+    private static final long SPARE_OBSERVERS = 1 << 16;
 
     private LoadSupport() {}
 
@@ -49,7 +50,7 @@ final class LoadSupport {
         final long requests = inflight;
         final long bodyBudget = requests * (bodyBytes + 1024L) * 2;
         final long preparationBytes = 1 << 16;
-        final long observations = Math.max(64, 2L * inflight);
+        final long observations = SPARE_OBSERVERS + 2L * inflight;
 
         final long owners = connections + 1L;
         return ResourceLimits.builder()

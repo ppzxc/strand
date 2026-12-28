@@ -94,6 +94,9 @@ final class LoadRunReport {
         measurement.addProperty(UNKNOWN_VALUE, raw.get(UNKNOWN_VALUE).getAsLong());
         measurement.addProperty(
                 "observationFailures", raw.get("observationFailures").getAsLong());
+        for (final String name : new String[] {"failures", "outstanding", "connectionsEnded"}) {
+            measurement.add(name, raw.get(name));
+        }
         measurement.addProperty("measureSeconds", seconds);
         measurement.addProperty(THROUGHPUT, windowResponses / seconds);
         measurement.addProperty(IN_BYTES, raw.get("inBodyBytes").getAsLong() / seconds);

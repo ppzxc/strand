@@ -32,7 +32,7 @@ final class LoadNettyClientSide implements LoadClientSide.ClientSide {
         final NettySecurity security =
                 config.tls ? NettySecurity.tls(Objects.requireNonNull(tlsContext)) : NettySecurity.externallySecured();
         final MinimumProgressSpace space = NettyMinimumProgress.of(
-                security, LoadSupport.maxFrameSize(config.largestBody()), config.requestLimit(), config.requestLimit());
+                security, LoadSupport.maxFrameSize(config.largestBody), config.requestLimit(), config.requestLimit());
         this.transport = Objects.equals(config.binding, "websocket")
                 ? Transport.webSocket(LoadSupport.WS_PATH)
                 : Transport.tcp();
@@ -45,7 +45,7 @@ final class LoadNettyClientSide implements LoadClientSide.ClientSide {
                 .shutdownDeadline(LoadSupport.SHUTDOWN_DEADLINE)
                 .writeQueueBytes(LoadSupport.WRITE_QUEUE_BYTES)
                 .closeFinishDeadline(LoadSupport.CLOSE_DEADLINE)
-                .maxFrameSize(LoadSupport.maxFrameSize(config.largestBody()))
+                .maxFrameSize(LoadSupport.maxFrameSize(config.largestBody))
                 .security(security)
                 .credentials(Credentials.of(LoadSupport.AUTH_MECHANISM, LoadSupport.AUTH_SECRET))
                 .handler(request -> request.respond(Status.OK, new byte[0]))
@@ -61,6 +61,11 @@ final class LoadNettyClientSide implements LoadClientSide.ClientSide {
             @Override
             public RequestHandle request(final Request request) {
                 return connection.request(request);
+            }
+
+            @Override
+            public boolean ended() {
+                return connection.closed().isDone();
             }
 
             @Override

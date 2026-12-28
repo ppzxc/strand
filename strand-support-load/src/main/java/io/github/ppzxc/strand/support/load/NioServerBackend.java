@@ -34,10 +34,10 @@ final class NioServerBackend implements ServerBackend {
                 ? NioSecurity.tls(LoadTls.serverContext(Paths.get(Objects.requireNonNull(config.keystore))))
                 : NioSecurity.externallySecured();
         final MinimumProgressSpace space = NioMinimumProgress.of(
-                security, LoadSupport.maxFrameSize(config.largestBody()), config.requestLimit(), config.requestLimit());
-        final byte[] response = new byte[config.responseBytes()];
+                security, LoadSupport.maxFrameSize(config.largestBody), config.requestLimit(), config.requestLimit());
+        final byte[] response = new byte[config.responseBytes];
         final ResourceLimits limits =
-                LoadSupport.limits(space, config.connections, config.requestLimit(), config.largestBody());
+                LoadSupport.limits(space, config.connections, config.requestLimit(), config.largestBody);
         this.server = NioStrandServer.builder()
                 .executor(executor)
                 .resourceLimits(limits)
@@ -48,7 +48,7 @@ final class NioServerBackend implements ServerBackend {
                 .ackTimeout(config.ackTimeout)
                 .writeQueueBytes(LoadSupport.WRITE_QUEUE_BYTES)
                 .closeFinishDeadline(LoadSupport.CLOSE_DEADLINE)
-                .maxFrameSize(LoadSupport.maxFrameSize(config.largestBody()))
+                .maxFrameSize(LoadSupport.maxFrameSize(config.largestBody))
                 .security(security)
                 .authenticate(credentials -> Objects.equals(credentials.mechanism(), LoadSupport.AUTH_MECHANISM)
                                 && Arrays.equals(LoadSupport.AUTH_SECRET, credentials.secret())
@@ -63,7 +63,7 @@ final class NioServerBackend implements ServerBackend {
                                 if (config.stall && request.type() == LoadSupport.STALL_TYPE) {
                                     request.respond(Status.OK, new byte[0]);
                                     for (int i = 0; i < config.inflight; i++) {
-                                        ServerRole.push(request.connection(), config.requestBytes());
+                                        ServerRole.push(request.connection(), config.requestBytes);
                                     }
                                     return;
                                 }

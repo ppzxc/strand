@@ -29,20 +29,23 @@ final class LoadLatencyMetrics {
     }
 
     void record(final long completedAt, final long intended) {
-        latency.recordValue(Math.max(0, (completedAt - intended) / 1_000));
+        latency.recordValue(latencyMicros(completedAt, intended));
+    }
+
+    static long latencyMicros(final long completedAt, final long intended) {
+        return Math.max(0, (completedAt - intended) / 1_000);
     }
 
     void addTo(final JsonObject result) {
-        final JsonObject latencyMicros = new JsonObject();
-        latencyMicros.addProperty("p50", latency.getValueAtPercentile(50.0));
-        latencyMicros.addProperty("p99", latency.getValueAtPercentile(99.0));
-        latencyMicros.addProperty("p999", latency.getValueAtPercentile(99.9));
-        latencyMicros.addProperty("max", latency.getMaxValue());
-        latencyMicros.addProperty("mean", latency.getMean());
-        result.add("latencyMicros", latencyMicros);
+        result.addProperty("latencyHistogram", Histograms.encode(latency));
+        result.addProperty("sendLagHistogram", Histograms.encode(sendLag));
     }
 
-    long sendLagP99() {
-        return sendLag.getValueAtPercentile(99.0);
+    boolean fellBehind() {
+        return p99(sendLag) > MAX_SEND_LAG_US;
+    }
+
+    static long p99(final Histogram histogram) {
+        return histogram.getValueAtPercentile(99.0);
     }
 }

@@ -70,7 +70,7 @@ final class ServerRole {
     }
 
     static int statusFor(final RunConfig config, final byte[] request) {
-        return request.length == config.requestBytes() ? Status.OK : Status.INVALID_ARGUMENT;
+        return request.length == config.requestBytes ? Status.OK : Status.INVALID_ARGUMENT;
     }
 
     @SuppressWarnings("PMD.LawOfDemeter")

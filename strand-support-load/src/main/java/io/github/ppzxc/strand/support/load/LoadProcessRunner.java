@@ -54,7 +54,8 @@ final class LoadProcessRunner {
             final ChildProcess.Lines loadgenLines = new ChildProcess.Lines(loadgen.getInputStream());
             final LoadGenOutcome outcome =
                     awaitLoadGen(loadgen, loadgenLines, loadgenErr, server, serverLines, serverErr);
-            final JsonObject raw = JsonParser.parseString(outcome.resultLine()).getAsJsonObject();
+            final JsonObject raw = LoadGenMerge.merge(
+                    List.of(JsonParser.parseString(outcome.resultLine()).getAsJsonObject()));
             final JsonObject output =
                     LoadRunReport.runJson(raw, outcome.serverResources(), server.pid(), loadgen.pid());
             return new Result(output, raw, serverSeries, serverErr);
@@ -89,7 +90,10 @@ final class LoadProcessRunner {
             final StderrCapture serverErr)
             throws RunFailed, InterruptedException {
         final long limit = System.nanoTime()
-                + config.warmup.plus(config.measure).plus(Duration.ofMinutes(2)).toNanos();
+                + config.warmup
+                        .plus(config.measured)
+                        .plus(Duration.ofMinutes(2))
+                        .toNanos();
         final LoadGenProgress progress = new LoadGenProgress();
         progress.nextSoakSample = System.nanoTime();
         while (System.nanoTime() < limit) {
@@ -139,12 +143,12 @@ final class LoadProcessRunner {
             final StderrCapture serverErr,
             final LoadGenProgress progress)
             throws RunFailed, InterruptedException {
-        if (Objects.equals(line, "PHASE MEASURE_START")) {
+        if (line.startsWith(LoadMarks.PHASE) && progress.serverStart == null) {
             progress.serverStart =
                     ChildProcess.sampleServer(server, serverLines, serverErr).resources();
             serverSeries.add(progress.serverStart);
             progress.nextSoakSample = System.nanoTime() + config.sampleInterval.toNanos();
-        } else if (Objects.equals(line, "PHASE MEASURE_END")) {
+        } else if (Objects.equals(line, LoadMarks.FINISHED)) {
             progress.serverEnd =
                     ChildProcess.sampleServer(server, serverLines, serverErr).resources();
             serverSeries.add(progress.serverEnd);
