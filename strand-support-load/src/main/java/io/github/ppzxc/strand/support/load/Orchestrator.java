@@ -169,13 +169,9 @@ final class Orchestrator {
 
     private JsonObject measuredRun(final double rate)
             throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        final JsonObject run = new LoadProcessRunner(config, keys)
+        return new LoadProcessRunner(config, keys)
                 .runOnce(rate, RunConfig.LoadModelMode.CONFIGURED)
                 .output();
-        if (run.getAsJsonObject(MEASUREMENT).get("measureSeconds").getAsDouble() <= 0) {
-            throw new RunFailed("부하 생성기가 측정 구간이 시작되기 전에 도착률 일정을 지키지 못해 포기했다. 도착률을 낮추거나 코어를 나눠 다시 잰다");
-        }
-        return run;
     }
 
     JsonObject executeStall() throws RunFailed, IOException, InterruptedException {

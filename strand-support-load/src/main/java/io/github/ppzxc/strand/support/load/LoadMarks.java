@@ -36,10 +36,6 @@ final class LoadMarks {
         announce(PHASE + phase);
     }
 
-    boolean entered() {
-        return resourceStart != null;
-    }
-
     void finish() throws IOException {
         resourceEnd = ResourceSampler.sample();
         sampling.set(false);

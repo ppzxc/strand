@@ -346,6 +346,18 @@ class LoadCliTest {
     }
 
     @Test
+    void fallingBehindDuringTheWarmupStillReachesTheMeasurement()
+            throws IOException, GeneralSecurityException, InterruptedException, ExecutionException, TimeoutException {
+
+        final JsonObject measurement = firstRun(openRun("--warmup", "2s", "--chaos-slow-loadgen", "1200ms"))
+                .getAsJsonObject("measurement");
+
+        assertThat(measurement.get("measureSeconds").getAsDouble()).isPositive();
+        assertThat(measurement.get("responses").getAsLong()).isPositive();
+        assertThat(measurement.get("loadgenBottleneck").getAsBoolean()).isTrue();
+    }
+
+    @Test
     void openLoopWithoutRateIsAConfigurationError() {
         final Outcome outcome = run("run", "--load-model", "open");
 
