@@ -21,6 +21,15 @@ final class AppWait {
         }
     }
 
+    static void awaitStart(final CountDownLatch latch) {
+        try {
+            awaitOrFail(latch, AppRig.WAIT_SECONDS, TimeUnit.SECONDS, "시간 안에 시작 신호를 받지 못했다");
+        } catch (final InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("start wait was interrupted", failure);
+        }
+    }
+
     static void pauseFirstCall(final AtomicInteger calls, final CountDownLatch entered, final CountDownLatch release)
             throws InterruptedException {
         if (calls.getAndIncrement() == 0) {

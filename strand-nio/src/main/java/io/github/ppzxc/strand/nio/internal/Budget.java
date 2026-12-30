@@ -3,15 +3,14 @@ package io.github.ppzxc.strand.nio.internal;
 import io.github.ppzxc.strand.api.Resource;
 import io.github.ppzxc.strand.api.ResourceUsage;
 import java.util.Objects;
-import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.atomic.AtomicLong;
 
 final class Budget {
     private final Resource resourceKind;
     private final long limit;
-    private long current;
-    private long highWater;
-    private long rejections;
-    private final ReentrantLock lock = new ReentrantLock();
+    private final AtomicLong current = new AtomicLong();
+    private final AtomicLong highWater = new AtomicLong();
+    private final AtomicLong rejections = new AtomicLong();
 
     Budget(final Resource resource, final long limit) {
 
@@ -30,47 +29,46 @@ final class Budget {
     }
 
     boolean tryAcquire(final long amount) {
-        lock.lock();
-        try {
-            if (amount < 0) {
-                throw new IllegalArgumentException("예약량은 음수일 수 없다: " + amount);
-            }
-            final boolean acquired = amount == 0 || amount <= limit - current;
-            if (amount > 0) {
-                if (acquired) {
-                    current += amount;
-                    highWater = Math.max(highWater, current);
-                } else {
-                    rejections++;
-                }
-            }
-            return acquired;
-        } finally {
-            lock.unlock();
+        if (amount < 0) {
+            throw new IllegalArgumentException("예약량은 음수일 수 없다: " + amount);
         }
+        long held;
+        boolean acquired;
+        do {
+            held = current.get();
+            acquired = amount <= limit - held;
+        } while (acquired && !current.compareAndSet(held, held + amount));
+        if (acquired) {
+            raiseHighWater(held + amount);
+        } else {
+            rejections.incrementAndGet();
+        }
+        return acquired;
     }
 
     void release(final long amount) {
-        lock.lock();
-        try {
-            if (amount < 0) {
-                throw new IllegalArgumentException("반환량은 음수일 수 없다: " + amount);
-            }
-            if (amount > current) {
-                throw new IllegalStateException(resourceKind + " 예약보다 많이 반환했다: " + amount + " > " + current);
-            }
-            current -= amount;
-        } finally {
-            lock.unlock();
+        if (amount < 0) {
+            throw new IllegalArgumentException("반환량은 음수일 수 없다: " + amount);
         }
+        long held;
+        do {
+            held = current.get();
+            if (amount > held) {
+                throw new IllegalStateException(resourceKind + " 예약보다 많이 반환했다: " + amount + " > " + held);
+            }
+        } while (!current.compareAndSet(held, held - amount));
     }
 
     ResourceUsage usage() {
-        lock.lock();
-        try {
-            return ResourceUsage.of(resourceKind, limit, current, highWater, rejections);
-        } finally {
-            lock.unlock();
+        final long held = current.get();
+        raiseHighWater(held);
+        return ResourceUsage.of(resourceKind, limit, held, highWater.get(), rejections.get());
+    }
+
+    private void raiseHighWater(final long held) {
+        long highest = highWater.get();
+        while (held > highest && !highWater.compareAndSet(highest, held)) {
+            highest = highWater.get();
         }
     }
 }

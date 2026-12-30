@@ -14,7 +14,9 @@ import io.netty.util.concurrent.DefaultPromise;
 import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -27,9 +29,8 @@ import org.jspecify.annotations.Nullable;
 
 @SuppressWarnings("PMD.LoosePackageCoupling")
 final class OwnerShutdown {
-    private static final Resource[] TASKS = {
-        Resource.HANDLER_TASKS, Resource.FACTORY_TASKS, Resource.AUTHENTICATION_TASKS, Resource.RESOLVE_TASKS
-    };
+    private static final Set<Resource> TASKS = Collections.unmodifiableSet(EnumSet.of(
+            Resource.HANDLER_TASKS, Resource.FACTORY_TASKS, Resource.AUTHENTICATION_TASKS, Resource.RESOLVE_TASKS));
 
     private final OwnerBudgets owner;
     private final @Nullable UnreleasedHandlers unreleased;
@@ -71,7 +72,6 @@ final class OwnerShutdown {
         final Promise<@Nullable Void> terminatedPromise = new DefaultPromise<>(loop);
         terminatedPromise.setUncancellable();
         this.terminatedPromise = terminatedPromise;
-        owner.onRelease(this::poke);
         if (unreleased != null) {
             unreleased.onRemove(this::poke);
         }
@@ -129,6 +129,12 @@ final class OwnerShutdown {
         }
     }
 
+    private void released(final Resource resource) {
+        if (TASKS.contains(resource)) {
+            poke();
+        }
+    }
+
     private void poke() {
         lock.lock();
         try {
@@ -152,6 +158,7 @@ final class OwnerShutdown {
             first = !shuttingDown;
             if (first) {
                 shuttingDown = true;
+                owner.onRelease(this::released);
                 startedAt = clock.getAsLong();
                 toClose.addAll(connections);
                 toStop.addAll(listeners);

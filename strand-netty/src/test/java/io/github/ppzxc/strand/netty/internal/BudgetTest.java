@@ -1,5 +1,6 @@
 package io.github.ppzxc.strand.netty.internal;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.ppzxc.strand.api.Resource;
@@ -73,6 +74,7 @@ class BudgetTest {
         budget.tryAcquire(1);
 
         assertThatThrownBy(() -> budget.release(2)).isInstanceOf(IllegalStateException.class);
+        assertThat(budget.usage().current()).isEqualTo(1);
     }
 
     @Test
