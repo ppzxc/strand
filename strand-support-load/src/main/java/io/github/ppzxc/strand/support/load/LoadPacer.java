@@ -93,13 +93,13 @@ final class LoadPacer {
     @SuppressWarnings({"PMD.LawOfDemeter"})
     private Measurement runOpen(final List<LoadClientSide.LoadConnection> connections)
             throws IOException, InterruptedException {
-        final long start = System.nanoTime();
-        final long measureBegin = start + config.warmup.toNanos();
+        final long measureBegin = System.nanoTime() + config.warmup.toNanos();
         final List<LoadPhase> phases = config.phases;
         long phaseStart = measureBegin;
         metrics.setWindow(measureBegin, measureBegin + config.measured.toNanos());
         timeline.begin(measureBegin);
-        boolean onSchedule = pace(connections, phases.get(0).ratePerSecond(), start, measureBegin);
+        warmUp(connections, phases.get(0).ratePerSecond(), measureBegin);
+        boolean onSchedule = true;
         for (final LoadPhase next : phases) {
             if (onSchedule) {
                 awaitIntended(phaseStart);
@@ -114,9 +114,6 @@ final class LoadPacer {
         }
         final long measureEnd = onSchedule ? phaseStart : System.nanoTime();
         metrics.setWindow(measureBegin, measureEnd);
-        if (!marks.entered()) {
-            marks.enter(phases.get(0).name());
-        }
         marks.finish();
         stopped.set(true);
         drain();
@@ -124,6 +121,15 @@ final class LoadPacer {
                 Math.max(0, measureEnd - measureBegin),
                 onSchedule ? MeasurementCompletion.COMPLETED : MeasurementCompletion.GAVE_UP,
                 endedConnections(connections));
+    }
+
+    private void warmUp(
+            final List<LoadClientSide.LoadConnection> connections, final double ratePerSecond, final long end)
+            throws InterruptedException {
+        long begin = System.nanoTime();
+        while (begin < end && !pace(connections, ratePerSecond, begin, end)) {
+            begin = System.nanoTime();
+        }
     }
 
     private boolean pace(
