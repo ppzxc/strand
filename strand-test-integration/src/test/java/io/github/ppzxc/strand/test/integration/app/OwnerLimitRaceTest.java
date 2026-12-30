@@ -35,8 +35,12 @@ class OwnerLimitRaceTest {
     private static final int SENT = CONNECTIONS * PER_CONNECTION;
     private static final int OWNER_LIMIT = 10;
     private static final int ROUNDS = 40;
-    private static final Set<Resource> OWNER_RESOURCES =
-            EnumSet.range(Resource.OUTGOING_REQUESTS, Resource.FACTORY_TASKS);
+    private static final Set<Resource> OWNER_RESOURCES = EnumSet.complementOf(EnumSet.of(
+            Resource.PEER_FRAME_SIZE,
+            Resource.TRANSPORTS,
+            Resource.LISTENERS,
+            Resource.TIMERS,
+            Resource.UNRELEASED_HANDLERS));
 
     private final TrackedResources closeables = new TrackedResources();
 

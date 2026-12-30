@@ -10,10 +10,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 final class UsageWatch {
+    private static final long PAUSE_NANOS = 1_000;
+
     private final Map<Resource, Long> highest = new ConcurrentHashMap<>();
     private final AtomicBoolean stopped = new AtomicBoolean();
     private final CompletableFuture<@Nullable Void> watching;
@@ -43,6 +46,7 @@ final class UsageWatch {
                         .isBetween(Math.max(seen.current(), highest.getOrDefault(resource, 0L)), seen.limit());
                 highest.put(resource, seen.highWater());
             }
+            LockSupport.parkNanos(PAUSE_NANOS);
         }
     }
 }
