@@ -1,4 +1,6 @@
-Cancellation retains CANCELLED. A request deadline retains DEADLINE_EXCEEDED with UNKNOWN certainty.
-The first retained result wins, and a later request on the same connection still receives its response.
-SaturationCrossFlowTest observes the same retained cancellation result after later response, disconnect,
-and close events.
+Cancellation retains CANCELLED. The retained result stays the same instance after another request's response,
+a connection abort, and while the application executor is stalled.
+A deadline on a request the server already holds retains DEADLINE_EXCEEDED with UNKNOWN certainty, and a later
+request on the same connection still receives its response.
+A request's timeout hint reaches the handler as remainingTime(), which falls while the request waits; without
+the hint it is empty.

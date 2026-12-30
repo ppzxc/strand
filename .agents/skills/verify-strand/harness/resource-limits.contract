@@ -1,3 +1,5 @@
-At a configured limit the excess request is RESOURCE_EXHAUSTED with NOT_PROCESSED certainty and the
-exhausted resource named. Rejection and high-water observations advance, cancellation and CLOSE still
-progress, and all resource reservations return to zero.
+At a configured sender limit the excess outgoing request is RESOURCE_EXHAUSTED with NOT_PROCESSED certainty and the
+exhausted resource named. A request refused by the receiver's limit is also NOT_PROCESSED.
+Concurrent connections fill the owner limit exactly and never pass it. Rejection and high-water observations
+advance, cancellation and CLOSE still progress, and all client and server reservations return to zero.
+A connection attempt over the preparing-connection limit is refused.

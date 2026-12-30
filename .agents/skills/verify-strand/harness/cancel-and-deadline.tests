@@ -6,3 +6,7 @@ io.github.ppzxc.strand.support.examples.AppExamplesTest
 io.github.ppzxc.strand.test.integration.app.PublicConnectionLifecycleTest.requestDeadlineCloseNoticeAndResourceReleaseWorkOverPublicConnections
 --tests
 io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest.perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation
+--tests
+io.github.ppzxc.strand.test.integration.app.RemainingTimeTest
+--tests
+io.github.ppzxc.strand.test.integration.app.ExecutorStallTest
