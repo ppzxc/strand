@@ -10,3 +10,5 @@ io.github.ppzxc.strand.test.integration.CloseIntegrationTest
 io.github.ppzxc.strand.test.integration.CloseRaceIntegrationTest
 --tests
 io.github.ppzxc.strand.test.integration.TransportFailureIntegrationTest
+--tests
+io.github.ppzxc.strand.test.integration.app.ShutdownHandlerRaceTest

@@ -3,3 +3,5 @@
 io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest
 --tests
 io.github.ppzxc.strand.test.integration.app.ResourceReleaseTest
+--tests
+io.github.ppzxc.strand.test.integration.app.OwnerLimitRaceTest
