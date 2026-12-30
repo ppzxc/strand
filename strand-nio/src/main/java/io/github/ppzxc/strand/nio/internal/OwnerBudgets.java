@@ -8,6 +8,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 public final class OwnerBudgets {
 
@@ -24,7 +25,7 @@ public final class OwnerBudgets {
 
     private final ObservationBudget observations;
     private final long observationLimit;
-    private final AtomicReference<Runnable> releaseObserver = new AtomicReference<>(() -> {});
+    private final AtomicReference<Consumer<Resource>> releaseObserver = new AtomicReference<>(resource -> {});
 
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
     public OwnerBudgets(final ResourceLimits limits) {
@@ -56,10 +57,10 @@ public final class OwnerBudgets {
 
     public void release(final Resource resource, final long amount) {
         budget(resource).release(amount);
-        Objects.requireNonNull(releaseObserver.get()).run();
+        Objects.requireNonNull(releaseObserver.get()).accept(resource);
     }
 
-    public void onRelease(final Runnable observer) {
+    public void onRelease(final Consumer<Resource> observer) {
         this.releaseObserver.set(Objects.requireNonNull(observer));
     }
 
