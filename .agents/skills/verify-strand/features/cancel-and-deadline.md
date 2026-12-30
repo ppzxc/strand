@@ -52,7 +52,7 @@ Clean up with `.agents/skills/verify-strand/scripts/strand-verify cleanup` after
 
 - `cancel()` requests cancellation; it does not prove cancellation won. Read the retained result.
 - A request deadline is local. `RequestOptions.deadlineAfter(...)` does not set the wire timeout extension.
-- `DEADLINE_EXCEEDED` can have `UNKNOWN` certainty because the peer may have processed the request. A deadline or cancellation that wins before any byte is written gives `NOT_PROCESSED`. Do not rewrite it as `NOT_PROCESSED` or retry a non-idempotent operation blindly.
+- `DEADLINE_EXCEEDED` can have `UNKNOWN` certainty because the peer may have processed the request. A deadline or cancellation that wins before any byte is written gives `NOT_PROCESSED`. Do not rewrite `UNKNOWN` as `NOT_PROCESSED` or retry a non-idempotent operation blindly.
 - The examples use a short deadline against a deliberately held request. Wait for the retained result rather than adding sleeps or increasing the deadline to make the path disappear.
 - A late response to the cancelled or expired request does not replace the retained result, but this drive does not send one. Module tests cover it; do not report it as proven here.
 - `remainingTime()` counts from receipt and stays at `Duration.ZERO` after the hint passes. It does not stop the handler.

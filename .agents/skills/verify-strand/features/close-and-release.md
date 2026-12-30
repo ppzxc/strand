@@ -62,4 +62,5 @@ Clean up with `.agents/skills/verify-strand/scripts/strand-verify cleanup` after
 - A CLOSE frame sent does not prove the peer application observed it. Check both endpoints' notices where the feature claims peer observation.
 - A listener, connection, or resource left behind is a failure even if the response assertions passed. The exception is a test that deliberately holds a handler past the shutdown deadline.
 - Handler tasks can outlive their connection. Read zero usage after `resourcesTerminated()`, not after `closed()`.
+- `PublicConnectionLifecycleTest.testJvmMatchesRequestedRuntime` is skipped unless the build requests another Java version. That skip is expected.
 - No case here sends a CLOSE reason, so `CloseNotice.reason()` is not proven by this drive. Module tests cover it.
