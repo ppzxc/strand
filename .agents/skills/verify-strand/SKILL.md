@@ -136,4 +136,4 @@ export STRAND_VERIFY_RUN_ID="verify-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 
 ## Maintenance
 
-Use `/maintain-verification-skill` after public API or transport changes to compare every feature file with source and exercise the map live. That is a pstack user-level skill in this OpenCode setup; it is not vendored in this repository. If it is unavailable, perform the same source review and live pass manually. Keep product regressions out of the verification skill: report the behavior and preserve the failing evidence rather than weakening a journey.
+Use `/maintain-verification-skill` after public API or transport changes to compare every feature file with source and exercise the map live. That is a pstack user-level skill; it is not vendored in this repository. If it is unavailable, perform the same source review and live pass manually. Keep product regressions out of the verification skill: report the behavior and preserve the failing evidence rather than weakening a journey.

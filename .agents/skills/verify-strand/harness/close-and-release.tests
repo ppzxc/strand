@@ -12,3 +12,15 @@ io.github.ppzxc.strand.test.integration.CloseRaceIntegrationTest
 io.github.ppzxc.strand.test.integration.TransportFailureIntegrationTest
 --tests
 io.github.ppzxc.strand.test.integration.app.ShutdownHandlerRaceTest
+--tests
+io.github.ppzxc.strand.test.integration.app.CredentialCloseTest
+--tests
+io.github.ppzxc.strand.test.integration.app.CredentialLifetimeTest.theServerClosesTheConnectionByItselfWhenTheLifetimeIsOver
+--tests
+io.github.ppzxc.strand.test.integration.app.CompletionBoundaryTest
+--tests
+io.github.ppzxc.strand.test.integration.app.UnreleasedPreparedResourceTest
+--tests
+io.github.ppzxc.strand.test.integration.app.IdlePingUnresponsiveTest
+--tests
+io.github.ppzxc.strand.test.integration.app.PingRoundTripTest

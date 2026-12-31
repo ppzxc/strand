@@ -1,3 +1,6 @@
-Overlapping and bidirectional requests retain their own status, payload, certainty, and stream id.
-Public examples prove echo:hello, from-server/ack, and reverse flow; integration proofs cover 16 clients,
-1,000 sequential requests with up to 50 outstanding, and per-connection request isolation.
+Overlapping and bidirectional requests retain their own status and certainty; stream ids are checked on NIO only.
+Public examples prove echo:hello and a server-initiated request answered with ack. Integration proofs cover
+16 clients and 1,000 sequential requests with up to 50 outstanding, with an expected status that repeats every 8.
+Payload matching between overlapping requests is not proven, because those handlers answer a constant payload.
+A throwing handler gives the peer only a status and leaves the connection serving. A reserved status is rejected
+and the request stays answerable.

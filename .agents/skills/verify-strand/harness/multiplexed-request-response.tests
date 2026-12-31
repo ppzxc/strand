@@ -12,3 +12,7 @@ io.github.ppzxc.strand.test.integration.MultiClientIntegrationTest
 io.github.ppzxc.strand.test.integration.RequestVolumeIntegrationTest
 --tests
 io.github.ppzxc.strand.test.integration.app.SaturationCrossFlowTest.perConnectionSaturationKeepsCancelResultAndCloseProgressingAndReturnsEveryReservation
+--tests
+io.github.ppzxc.strand.test.integration.app.HandlerFailureNoticeTest
+--tests
+io.github.ppzxc.strand.test.integration.app.ReservedStatusTest

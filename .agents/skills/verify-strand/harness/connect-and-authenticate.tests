@@ -6,3 +6,11 @@ io.github.ppzxc.strand.support.examples.AppExamplesTest
 io.github.ppzxc.strand.test.integration.AuthIntegrationTest
 --tests
 io.github.ppzxc.strand.test.integration.HandshakeIntegrationTest
+--tests
+io.github.ppzxc.strand.test.integration.app.MutualTlsTest
+--tests
+io.github.ppzxc.strand.test.integration.app.CredentialLifetimeTest
+--tests
+io.github.ppzxc.strand.test.integration.app.ClientLocalAddressTest
+--tests
+io.github.ppzxc.strand.test.integration.app.HandlerReadinessTest

@@ -1,4 +1,6 @@
-Local and peer CLOSE notices retain kind CLOSE and sender LOCAL/PEER. Shutdown completes, transport
-resources terminate, and configured resource usage returns to zero after the connection ends.
-CloseIntegrationTest observes one CLOSE notification per side; CloseRaceIntegrationTest covers
-simultaneous and crossed CLOSE paths.
+Local and peer CLOSE notices retain kind CLOSE and sender LOCAL/PEER. Credential expiry ends as CLOSE; revocation,
+excessive use, and an unresponsive peer end as ERROR_CLOSE.
+Shutdown ends as COMPLETED, or as DEADLINE_EXCEEDED naming the remaining resources. Resources still terminate
+later without changing that result, and owner usage is zero after resourcesTerminated().
+CloseIntegrationTest observes one CLOSE notification per side. CloseRaceIntegrationTest covers simultaneous CLOSE
+on NIO and Netty, and crossed CLOSE on NIO.
