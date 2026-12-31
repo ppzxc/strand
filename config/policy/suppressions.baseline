@@ -320,7 +320,6 @@ java|strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/LoadT
 java|strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/Matrix.java|PMD.UseConcurrentHashMap|1
 java|strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/MatrixRunner.java|ImmutableMemberCollection|1
 java|strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/MatrixRunner.java|PMD.AvoidInstantiatingObjectsInLoops|1
-java|strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/Orchestrator.java|PMD.LawOfDemeter|1
 java|strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/ResourceSampler.java|PMD.LawOfDemeter|1
 java|strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/ServerRole.java|PMD.CloseResource|2
 java|strand-support-load/src/main/java/io/github/ppzxc/strand/support/load/ServerRole.java|PMD.LawOfDemeter|1

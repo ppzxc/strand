@@ -2,12 +2,12 @@ package io.github.ppzxc.strand.support.load;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.time.Duration;
 import java.util.Objects;
 
 final class SoakReport {
     private SoakReport() {}
 
-    @SuppressWarnings({"PMD.LawOfDemeter"})
     static JsonObject header(final RunConfig config) {
         final JsonObject soakConfig = new JsonObject();
         soakConfig.addProperty("transport", config.transport);
@@ -15,8 +15,8 @@ final class SoakReport {
         soakConfig.addProperty("connections", config.connections);
         config.addBodiesTo(soakConfig);
         soakConfig.addProperty("rateTargetPerSecond", config.ratePerSecond());
-        soakConfig.addProperty("durationMillis", config.measure.toMillis());
-        soakConfig.addProperty("sampleIntervalMillis", config.sampleInterval.toMillis());
+        soakConfig.addProperty("durationMillis", millis(config.measure));
+        soakConfig.addProperty("sampleIntervalMillis", millis(config.sampleInterval));
         soakConfig.addProperty("leakDetection", config.leakDetection);
 
         final JsonObject result = new JsonObject();
@@ -26,6 +26,10 @@ final class SoakReport {
         result.add("metadata", LoadRunReport.stallMetadata(config));
         result.add("config", soakConfig);
         return result;
+    }
+
+    private static long millis(final Duration duration) {
+        return duration.toMillis();
     }
 
     static JsonObject leaks(final RunConfig config, final StderrCapture serverErr) {
