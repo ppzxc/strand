@@ -40,7 +40,7 @@ final class Judgement {
         if (measurement.get("loadgenCpuSaturated").getAsBoolean()) {
             inconclusive("부하 생성기의 CPU 사용량이 쓸 수 있는 코어 수의 80% 이상이다");
         }
-        final long ended = count(measurement, "connectionsEnded");
+        final long ended = count(measurement, ConnectionEnds.COUNT);
         requireZero(ended, "connectionsKept", "시험 중 끝난 연결");
         if (ended == 0) {
             requireZero(count(measurement, "unknown"), "noUnknown", "연결이 유지되는 동안 결과 모름");

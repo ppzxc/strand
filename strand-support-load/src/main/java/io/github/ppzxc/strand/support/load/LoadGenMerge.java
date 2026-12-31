@@ -25,7 +25,7 @@ final class LoadGenMerge {
             "observationFailures",
             "repeatedResults",
             "outstanding",
-            "connectionsEnded");
+            ConnectionEnds.COUNT);
 
     private LoadGenMerge() {}
 
@@ -47,6 +47,7 @@ final class LoadGenMerge {
         final FailureCounts failures = new FailureCounts();
         reports.forEach(report -> failures.absorb(report.getAsJsonObject(FAILURES)));
         merged.add(FAILURES, failures.toJson());
+        merged.add(ConnectionEnds.REASONS, ConnectionEnds.merge(reports));
         merged.add("latencyMicros", Histograms.percentiles(histogram(reports, LATENCY)));
         final Histogram sendLag = histogram(reports, SEND_LAG);
         merged.addProperty("sendLagP99Micros", LoadLatencyMetrics.p99(sendLag));

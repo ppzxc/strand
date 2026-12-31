@@ -58,14 +58,11 @@ final class LoadPacer {
         latency.warm();
         final Measurement measurement = config.openLoop
                 ? runOpen(connections)
-                : new Measurement(
-                        runClosed(connections), MeasurementCompletion.COMPLETED, endedConnections(connections));
-        control.println(LoadGenReport.json(config, metrics, latency, measurement, marks, negotiated));
+                : new Measurement(runClosed(connections), MeasurementCompletion.COMPLETED);
+        final JsonObject report = LoadGenReport.json(config, metrics, latency, measurement, marks, negotiated);
+        ConnectionEnds.addTo(report, connections);
+        control.println(report);
         control.flush();
-    }
-
-    private static long endedConnections(final List<LoadClientSide.LoadConnection> connections) {
-        return connections.stream().filter(LoadClientSide.LoadConnection::ended).count();
     }
 
     private long runClosed(final List<LoadClientSide.LoadConnection> connections)
@@ -119,8 +116,7 @@ final class LoadPacer {
         drain();
         return new Measurement(
                 Math.max(0, measureEnd - measureBegin),
-                onSchedule ? MeasurementCompletion.COMPLETED : MeasurementCompletion.GAVE_UP,
-                endedConnections(connections));
+                onSchedule ? MeasurementCompletion.COMPLETED : MeasurementCompletion.GAVE_UP);
     }
 
     private void warmUp(
@@ -223,7 +219,7 @@ final class LoadPacer {
         GAVE_UP
     }
 
-    record Measurement(long measureNanos, MeasurementCompletion completion, long endedConnections) {
+    record Measurement(long measureNanos, MeasurementCompletion completion) {
         boolean gaveUp() {
             return completion == MeasurementCompletion.GAVE_UP;
         }
