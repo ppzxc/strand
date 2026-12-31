@@ -129,7 +129,7 @@ class LoadInterruptedRunTest {
     }
 
     @Test
-    void aSoakKeepsTheReportAndTheLeakCountWhenTheLoadGeneratorFailsAtTheEnd() throws IOException {
+    void aSoakKeepsTheOtherReportAndTheLeakCountWhenOneLoadGeneratorCutsItsReportOff() throws IOException {
         final JsonObject json = interrupted(
                 "soak",
                 "--plaintext",
@@ -138,12 +138,25 @@ class LoadInterruptedRunTest {
                 "--duration",
                 "1s",
                 "--rate",
-                "50",
+                "60",
+                "--connections",
+                "3",
+                "--loadgens",
+                "2",
                 "--loadgen-launcher",
-                new LauncherScripts(dir).launcher("loadgen.sh", "\"$@\"\nexit 3\n"));
+                new LauncherScripts(dir).launcher("loadgen.sh", """
+                                case "$*" in
+                                *"--connections 2"*) "$@" | sed -u 's/^{.*/{"responses":/' ;;
+                                *) "$@" | while IFS= read -r line; do
+                                    case "$line" in "{"*) sleep 2 ;; esac
+                                    printf '%s\\n' "$line"
+                                  done ;;
+                                esac
+                                """));
 
+        assertThat(json.get("reportedLoadgens").getAsInt()).isEqualTo(1);
         assertThat(json.getAsJsonObject("reported").get("responses").getAsLong())
-                .isBetween(49L, 51L);
+                .isBetween(19L, 21L);
         assertThat(json.getAsJsonObject("leaks").get("count").getAsLong()).isZero();
     }
 

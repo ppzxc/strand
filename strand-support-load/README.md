@@ -324,6 +324,8 @@ JSON이 원본이다(`schemaVersion`, `metadata`(JDK·OS·코어 수·git SHA·�
 | `overload` | 끝난 한계 탐색(`limit.search`), 부하를 정한 한계(`limit`), 서버 자원 시계열(`series.server`), 부하 생성기가 낸 보고(`reported`) |
 | `soak` | 서버 자원 시계열(`series.server`), 그때까지의 누수(`leaks`), 부하 생성기가 낸 보고(`reported`) |
 
+`reported`는 보고한 부하 생성기만 합친 값이고, 그 수가 `reportedLoadgens`다. `--loadgens`보다 작으면 일부만 센 것이다.
+
 끝난 측정이 하나도 없으면 파일을 만들지 않는다. 부하 생성기는 측정이 끝날 때 한 번 보고하므로, 그 전에 멈춘 측정의 요청 수와 지연은 남지 않는다. `stall`도 남기지 않는다.
 
 ## 재현 조건

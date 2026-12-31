@@ -2,6 +2,7 @@ package io.github.ppzxc.strand.support.load;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonSyntaxException;
 import io.github.ppzxc.strand.support.load.Orchestrator.RunFailed;
 import java.io.IOException;
 import java.time.Duration;
@@ -14,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 final class LoadProcessRunner {
+    private static final System.Logger LOGGER = System.getLogger(LoadProcessRunner.class.getName());
     private static final Duration REPORT_LIMIT = Duration.ofSeconds(LoadSupport.WAIT_SECONDS + 5);
 
     private final RunConfig config;
@@ -121,6 +123,7 @@ final class LoadProcessRunner {
 
     private static final class LoadGenProgress {
         final Map<Child, JsonObject> reports = new ConcurrentHashMap<>();
+        final Set<Child> ended = ConcurrentHashMap.newKeySet();
         final Set<String> phases = ConcurrentHashMap.newKeySet();
         String phase = "";
 
@@ -144,27 +147,34 @@ final class LoadProcessRunner {
         }
 
         void recordReport(final @Nullable String line, final Child loadgen) {
-            if (line != null && line.startsWith("{")) {
-                reports.put(loadgen, JsonParser.parseString(line).getAsJsonObject());
+            if (Objects.equals(line, ChildProcess.Lines.EOF)) {
+                ended.add(loadgen);
+            } else if (line != null && line.startsWith("{")) {
+                try {
+                    reports.put(loadgen, JsonParser.parseString(line).getAsJsonObject());
+                } catch (JsonSyntaxException cutOff) {
+                    LOGGER.log(System.Logger.Level.DEBUG, "부하 생성기의 보고가 중간에 끊겼다", cutOff);
+                }
             }
         }
 
         void awaitReports(final List<Child> loadgens) throws InterruptedException {
             final long limit = System.nanoTime() + REPORT_LIMIT.toNanos();
-            for (final Child loadgen : loadgens) {
-                String line = null;
-                while (!reports.containsKey(loadgen)
-                        && !Objects.equals(line, ChildProcess.Lines.EOF)
-                        && System.nanoTime() < limit) {
-                    line = loadgen.poll(100);
-                    recordReport(line, loadgen);
+            final List<Child> waiting = new ArrayList<>(loadgens);
+            waiting.removeAll(ended);
+            while (!waiting.isEmpty() && System.nanoTime() < limit) {
+                for (final Child loadgen : waiting) {
+                    recordReport(loadgen.poll(50), loadgen);
                 }
+                waiting.removeAll(reports.keySet());
+                waiting.removeAll(ended);
             }
         }
 
         void addReportsTo(final JsonObject measured) {
             if (!reports.isEmpty()) {
                 measured.add("reported", LoadGenMerge.merge(List.copyOf(reports.values())));
+                measured.addProperty("reportedLoadgens", reports.size());
             }
         }
 
