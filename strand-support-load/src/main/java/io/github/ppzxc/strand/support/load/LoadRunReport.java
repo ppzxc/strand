@@ -89,7 +89,9 @@ final class LoadRunReport {
         measurement.addProperty(UNKNOWN_VALUE, raw.get(UNKNOWN_VALUE).getAsLong());
         measurement.addProperty(
                 "observationFailures", raw.get("observationFailures").getAsLong());
-        for (final String name : new String[] {"failures", "repeatedResults", "outstanding", "connectionsEnded"}) {
+        for (final String name :
+                new String[] {"failures", "repeatedResults", "outstanding", ConnectionEnds.COUNT, ConnectionEnds.REASONS
+                }) {
             measurement.add(name, raw.get(name));
         }
         measurement.addProperty("measureSeconds", seconds);
@@ -131,6 +133,7 @@ final class LoadRunReport {
         if (Objects.equals(config.transport, "netty")) {
             configJson.addProperty("nettyEventLoops", ServerRole.NETTY_EVENT_LOOPS);
         }
+        configJson.addProperty(LoadSupport.POOL_SIZE_NAME, LoadSupport.POOL_SIZE);
         configJson.addProperty(TLS, config.tls);
         if (config.tls) {
             final JsonObject policy = new JsonObject();
@@ -219,6 +222,7 @@ final class LoadRunReport {
     static JsonObject stallMetadata(final RunConfig runConfig) {
         final JsonObject config = new JsonObject();
         config.addProperty("transport", runConfig.transport);
+        config.addProperty(LoadSupport.POOL_SIZE_NAME, LoadSupport.POOL_SIZE);
         config.addProperty(TLS, runConfig.tls);
         if (!runConfig.tls) {
             config.addProperty("plaintextControl", true);

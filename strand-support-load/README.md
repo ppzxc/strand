@@ -298,6 +298,7 @@ JSON이 원본이다(`schemaVersion`, `metadata`(JDK·OS·코어 수·git SHA·�
 | `loadgenBottleneck` | 부하 생성기 하나라도 도착률 일정을 지키지 못했다(개방형) |
 | `loadgenCpuSaturated` | 부하 생성기의 CPU 사용량이 그 부하 생성기가 쓸 수 있는 코어 수의 80% 이상이다 |
 | `connectionsEnded` / `outstanding` / `repeatedResults` | 시험 중 끝난 연결 수, 마무리 대기 뒤 남은 요청 수, 결과를 두 번 이상 낸 요청 수 |
+| `connectionEnds` | 끝난 연결을 이유별로 센 수. 키는 `종류:오류 코드:끊은 쪽`이고 `LOCAL`은 부하 생성기, `PEER`는 서버다. 예를 들어 `ERROR_CLOSE:6:LOCAL`은 부하 생성기가 서버의 무응답(`UNRESPONSIVE`)으로 끊은 것이다 |
 
 결과는 커밋하지 않는다. 머신 종속 수치가 저장소를 오염하기 때문이다.
 
@@ -308,6 +309,7 @@ JSON이 원본이다(`schemaVersion`, `metadata`(JDK·OS·코어 수·git SHA·�
 - 코어 수와 서버·부하 생성기의 코어 분리 여부(같은 머신에서 코어를 다투면 서버 수치가 낮게 나온다. `taskset` 등으로 나눌 수 있다)
 - JDK 버전, netty 릴리스(기본 4.1.141.Final), 커널·TLS 가속. netty 릴리스를 바꾸려면 `./gradlew :strand-support-load:installDist -PnettyVersion=<버전> --update-locks 'io.netty:*'`로 빌드한다. 이 명령은 `gradle.lockfile`을 고치므로 측정이 끝나면 `git restore '*gradle.lockfile'`로 되돌린다. `gradle/verification-metadata.xml`에 체크섬이 있는 4.1 버전만 쓸 수 있다. 4.2는 `NioEventLoopGroup` 폐기 예정 경고 때문에 컴파일이 실패한다
 - netty 서버는 이벤트 루프 스레드 2개로 독립 실행한다(이미 netty가 있는 호스트에 삽입하는 경우는 범위 밖). 값은 JSON의 `nettyEventLoops`에 기록된다
+- 서버와 부하 생성기의 앱 실행기는 각각 스레드 16개 고정 풀이다. 값은 JSON의 `executorThreads`에 기록된다. 크기를 정하지 않은 풀(`newCachedThreadPool`)은 쓰지 않는다. 연결마다 스레드가 있는 nio 서버를 코어 1개에서 재면 연결 스레드가 새 실행기 스레드를 만드는 곳에서 오래 멈춰, nio가 아니라 실행기를 재게 된다(#614)
 - 지연은 시계 해상도와 스케줄링에 민감하다. `loadgenBottleneck`이 true인 실행은 버린다
 
 ## CI

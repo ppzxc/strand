@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -62,5 +63,52 @@ class LoadFailureTest {
         assertThat(measurement.get("observationFailures").getAsLong()).isZero();
         assertThat(measurement.get("outstanding").getAsLong()).isZero();
         assertThat(measurement.get("connectionsEnded").getAsLong()).isZero();
+        assertThat(measurement.getAsJsonObject("connectionEnds").size()).isZero();
+    }
+
+    @Test
+    void theResultTellsWhyAndByWhomAConnectionWasEnded() throws IOException {
+        final String pauseAfterStart = """
+                mkfifo "$0.in"
+                "$@" < "$0.in" &
+                loadgen=$!
+                exec 3> "$0.in"
+                read -r start
+                echo "$start" >&3
+                sleep 1
+                kill -STOP $loadgen
+                sleep 2
+                kill -CONT $loadgen
+                wait $loadgen
+                """;
+        final Path result = dir.resolve("result.json");
+
+        final CliOutcome outcome = CliOutcome.executeTo(
+                result,
+                "run",
+                "--load-model",
+                "open",
+                "--rate",
+                "20",
+                "--connections",
+                "2",
+                "--idle-ping",
+                "300ms",
+                "--ack-timeout",
+                "300ms",
+                "--warmup",
+                "100ms",
+                "--measure",
+                "5s",
+                "--repetitions",
+                "1",
+                "--plaintext",
+                "--loadgen-launcher",
+                new LauncherScripts(dir).launcher("paused.sh", pauseAfterStart));
+
+        assertThat(outcome.exit()).as(outcome.err()).isZero();
+        final JsonObject measurement = CliOutcome.firstMeasurement(CliOutcome.read(result));
+        assertThat(measurement.get("connectionsEnded").getAsLong()).isEqualTo(2);
+        assertThat(measurement.getAsJsonObject("connectionEnds").toString()).isEqualTo("{\"ERROR_CLOSE:6:PEER\":2}");
     }
 }

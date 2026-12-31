@@ -1,12 +1,14 @@
 package io.github.ppzxc.strand.support.load;
 
 import io.github.ppzxc.strand.api.Certainty;
+import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
 import io.github.ppzxc.strand.api.RequestResult;
 import io.github.ppzxc.strand.api.ResourceLimits;
+import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.Status;
 import java.net.InetSocketAddress;
 import java.time.Duration;
@@ -66,7 +68,7 @@ final class LoadClientSide {
 
         RequestHandle request(Request request, RequestOptions options);
 
-        boolean ended();
+        Result<CloseNotice> closed();
 
         void close();
     }
