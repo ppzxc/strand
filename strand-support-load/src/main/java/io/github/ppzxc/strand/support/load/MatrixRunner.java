@@ -203,6 +203,9 @@ final class MatrixRunner {
             final JsonObject open = new JsonObject();
             json.add("closedLoop", scenario(closed));
             json.add("openLoop", open);
+            if (saturation <= 0) {
+                throw new Orchestrator.RunFailed("폐쇄형 부하에서 성공한 요청이 없어 도착률을 정할 수 없다");
+            }
             for (final String percent : new String[] {"50", "80"}) {
                 final List<String> args = new ArrayList<>(base);
                 args.addAll(List.of(

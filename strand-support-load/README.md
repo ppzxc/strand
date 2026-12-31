@@ -321,10 +321,10 @@ JSON이 원본이다(`schemaVersion`, `metadata`(JDK·OS·코어 수·git SHA·�
 |---|---|
 | `run` | 끝난 반복의 `runs` |
 | `matrix` | 끝난 셀, 실패한 셀에서 끝난 탐색 단계(`limitSearch.steps`)와 시나리오, 반복 중간에 멈춘 시나리오의 끝난 반복(`interrupted`, 한계를 다시 재던 중이면 `limitSearch.confirmationRuns`) |
-| `overload` | 끝난 한계 탐색(`limit.search`)과 서버 자원 시계열(`series.server`) |
-| `soak` | 서버 자원 시계열(`series.server`) |
+| `overload` | 끝난 한계 탐색(`limit.search`), 부하를 정한 한계(`limit`), 서버 자원 시계열(`series.server`), 부하 생성기가 낸 보고(`reported`) |
+| `soak` | 서버 자원 시계열(`series.server`), 그때까지의 누수(`leaks`), 부하 생성기가 낸 보고(`reported`) |
 
-끝난 측정이 하나도 없으면 파일을 만들지 않는다. 부하 생성기는 측정이 끝날 때 한 번 보고하므로, 진행 중이던 측정의 요청 수와 지연은 남지 않는다. `stall`도 남기지 않는다.
+끝난 측정이 하나도 없으면 파일을 만들지 않는다. 부하 생성기는 측정이 끝날 때 한 번 보고하므로, 그 전에 멈춘 측정의 요청 수와 지연은 남지 않는다. `stall`도 남기지 않는다.
 
 ## 재현 조건
 

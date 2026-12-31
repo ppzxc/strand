@@ -1,12 +1,10 @@
 package io.github.ppzxc.strand.support.load;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -78,7 +76,7 @@ final class Orchestrator {
                     .runOnce(config.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
         } catch (RunFailed failure) {
             failure.measured().ifPresent(measured -> {
-                result.add("series", measured.get("series"));
+                measured.entrySet().forEach(entry -> result.add(entry.getKey(), entry.getValue()));
                 failure.keep(result);
             });
             throw failure;
@@ -95,16 +93,8 @@ final class Orchestrator {
         trend.add(SERVER_ROLE, LoadRunReport.trendJson(completed.serverSeries()));
         trend.add(LOADGEN_ROLE, LoadRunReport.trendJson(loadgen));
 
-        final JsonObject leaks = new JsonObject();
         completed.serverErr().drain();
-        leaks.addProperty("count", completed.serverErr().leakCount());
-        final JsonArray leakLines = new JsonArray();
-        completed.serverErr().leakLines().forEach(leakLines::add);
-        leaks.add("lines", leakLines);
-        leaks.addProperty("detector", "netty ResourceLeakDetector(" + config.leakDetection + "), 서버 표준 오류의 LEAK: 줄");
-
-        leaks.addProperty("lowerBound", true);
-        leaks.addProperty("applicable", Objects.equals(config.transport, "netty"));
+        final JsonObject leaks = SoakReport.leaks(config, completed.serverErr());
 
         final JsonObject load = new JsonObject();
         for (final String key : new String[] {
@@ -153,31 +143,17 @@ final class Orchestrator {
         emit(executeStall());
     }
 
-    private JsonObject runAll() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        double rate = config.ratePerSecond();
-        @Nullable Double saturation = null;
-        if (config.openLoop && config.rateFraction() > 0) {
-            if (config.saturation > 0) {
-
-                saturation = config.saturation;
-            } else {
-
-                final JsonObject saturationRun = new LoadProcessRunner(config, keys)
-                        .runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE)
-                        .output();
-                saturation = saturationRun
-                        .getAsJsonObject(MEASUREMENT)
-                        .get(THROUGHPUT)
-                        .getAsDouble();
-            }
-            rate = saturation * config.rateFraction();
-        }
+    private JsonObject runAll() throws RunFailed, InterruptedException, RunConfig.Invalid {
+        final @Nullable Double saturation = saturation();
+        final double rate = saturation == null ? config.ratePerSecond() : saturation * config.rateFraction();
         final List<JsonObject> runs = new ArrayList<>();
         for (int i = 0; i < config.repetitions; i++) {
             try {
-                runs.add(measuredRun(rate));
+                runs.add(new LoadProcessRunner(config, keys)
+                        .runOnce(rate, RunConfig.LoadModelMode.CONFIGURED)
+                        .output());
             } catch (RunFailed failure) {
-                if (!runs.isEmpty()) {
+                if (!runs.isEmpty() || (saturation != null && config.saturation <= 0)) {
                     failure.keep(LoadRunReport.buildResult(config, runs, saturation, rate));
                 }
                 throw failure;
@@ -186,11 +162,21 @@ final class Orchestrator {
         return LoadRunReport.buildResult(config, runs, saturation, rate);
     }
 
-    private JsonObject measuredRun(final double rate)
-            throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        return new LoadProcessRunner(config, keys)
-                .runOnce(rate, RunConfig.LoadModelMode.CONFIGURED)
-                .output();
+    private @Nullable Double saturation() throws RunFailed, InterruptedException, RunConfig.Invalid {
+        final @Nullable Double saturation;
+        if (!config.openLoop || config.rateFraction() <= 0) {
+            saturation = null;
+        } else if (config.saturation > 0) {
+            saturation = config.saturation;
+        } else {
+            saturation = new LoadProcessRunner(config, keys)
+                    .runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE)
+                    .output()
+                    .getAsJsonObject(MEASUREMENT)
+                    .get(THROUGHPUT)
+                    .getAsDouble();
+        }
+        return saturation;
     }
 
     JsonObject executeStall() throws RunFailed, IOException, InterruptedException {

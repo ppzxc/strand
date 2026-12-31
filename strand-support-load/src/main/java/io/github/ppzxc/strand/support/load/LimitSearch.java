@@ -89,8 +89,7 @@ final class LimitSearch {
         return cap.isEmpty() ? "" : cap + "에 닿을 때까지 처리량이 더 오르지 않는 지점을 찾지 못했다";
     }
 
-    private String step(final int inflight)
-            throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+    private String step(final int inflight) throws Orchestrator.RunFailed, InterruptedException, RunConfig.Invalid {
         final JsonObject run = new LoadProcessRunner(config.searchStep(inflight), keys)
                 .runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE)
                 .output();

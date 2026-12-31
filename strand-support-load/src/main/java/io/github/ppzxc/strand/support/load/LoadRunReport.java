@@ -47,6 +47,9 @@ final class LoadRunReport {
                         ResourceSampler.GC_TIME_MILLIS,
                         sample.get(ResourceSampler.GC_TIME_MILLIS).getAsLong());
                 point.addProperty("cpuSeconds", sample.get("cpuNanos").getAsLong() / 1e9);
+                if (sample.has(ResourceSampler.PHASE)) {
+                    point.add(ResourceSampler.PHASE, sample.get(ResourceSampler.PHASE));
+                }
                 array.add(point);
             }
         }
