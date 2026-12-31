@@ -28,6 +28,8 @@ final class LoadSupport {
     static final long WRITE_QUEUE_BYTES = 64L << 20;
     static final Duration CLOSE_DEADLINE = Duration.ofSeconds(5);
     static final long WAIT_SECONDS = 30;
+    static final int POOL_SIZE = 16;
+    static final String POOL_SIZE_NAME = "executorThreads";
     static final int FRAME_SIZE_LIMIT = 1 << 20;
     private static final long SPARE_OBSERVERS = 1 << 16;
 
@@ -85,7 +87,7 @@ final class LoadSupport {
     }
 
     static ExecutorService newExecutor(final String name) {
-        return Executors.newCachedThreadPool(runnable -> {
+        return Executors.newFixedThreadPool(POOL_SIZE, runnable -> {
             final Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;

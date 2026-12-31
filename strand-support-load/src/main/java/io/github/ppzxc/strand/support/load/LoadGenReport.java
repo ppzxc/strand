@@ -19,7 +19,6 @@ final class LoadGenReport {
         result.addProperty("inBodyBytes", completed * config.requestBytes);
         result.addProperty("outBodyBytes", completed * config.responseBytes);
         result.addProperty("measureNanos", measurement.measureNanos());
-        result.addProperty("connectionsEnded", measurement.endedConnections());
         marks.addTo(result);
         if (negotiated != null) {
             result.add("tls", negotiated);

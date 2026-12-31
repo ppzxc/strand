@@ -88,8 +88,16 @@ final class Orchestrator {
         leaks.addProperty("applicable", Objects.equals(config.transport, "netty"));
 
         final JsonObject load = new JsonObject();
-        for (final String key :
-                new String[] {"requests", "responses", "errors", UNKNOWN_VALUE, "observationFailures", THROUGHPUT}) {
+        for (final String key : new String[] {
+            "requests",
+            "responses",
+            "errors",
+            UNKNOWN_VALUE,
+            "observationFailures",
+            ConnectionEnds.COUNT,
+            ConnectionEnds.REASONS,
+            THROUGHPUT
+        }) {
             load.add(key, measurement.get(key));
         }
         load.add(LATENCY, measurement.get(LATENCY));

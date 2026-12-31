@@ -1,9 +1,11 @@
 package io.github.ppzxc.strand.support.load;
 
+import io.github.ppzxc.strand.api.CloseNotice;
 import io.github.ppzxc.strand.api.MinimumProgressSpace;
 import io.github.ppzxc.strand.api.Request;
 import io.github.ppzxc.strand.api.RequestHandle;
 import io.github.ppzxc.strand.api.RequestOptions;
+import io.github.ppzxc.strand.api.Result;
 import io.github.ppzxc.strand.api.Status;
 import io.github.ppzxc.strand.nio.Credentials;
 import io.github.ppzxc.strand.nio.NioMinimumProgress;
@@ -61,8 +63,8 @@ final class LoadNioClientSide implements LoadClientSide.ClientSide {
             }
 
             @Override
-            public boolean ended() {
-                return connection.closed().isDone();
+            public Result<CloseNotice> closed() {
+                return connection.closed();
             }
 
             @Override
