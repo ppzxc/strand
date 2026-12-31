@@ -46,6 +46,8 @@ final class AppExampleSupport {
 
     static final long WAIT_SECONDS = 15;
 
+    static final int APP_THREADS = 8;
+
     private AppExampleSupport() {}
 
     static ResourceLimits limits(final MinimumProgressSpace space) {
@@ -62,7 +64,7 @@ final class AppExampleSupport {
     }
 
     static ExecutorService newAppExecutor(final String name) {
-        return Executors.newCachedThreadPool(runnable -> {
+        return Executors.newFixedThreadPool(APP_THREADS, runnable -> {
             final Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;
