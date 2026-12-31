@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 final class Overload {
@@ -27,6 +28,34 @@ final class Overload {
     Verdict run() throws IOException, InterruptedException, Orchestrator.RunFailed, RunConfig.Invalid {
         final LoadKeys keys = config.tls ? LoadKeys.create(config.certificateName) : null;
         final JsonObject limit = new JsonObject();
+        try {
+            return measureFrom(keys, limit);
+        } catch (Orchestrator.RunFailed failure) {
+            final Optional<JsonObject> measured = failure.measured();
+            if (!limit.isEmpty() || measured.isPresent()) {
+                failure.keep(interrupted(measured.orElseGet(JsonObject::new), limit));
+            }
+            throw failure;
+        }
+    }
+
+    private JsonObject interrupted(final JsonObject measured, final JsonObject limit) {
+        final JsonObject result;
+        if (measured.has(LIMIT)) {
+            result = measured;
+            limit.asMap().putAll(measured.getAsJsonObject(LIMIT).asMap());
+        } else {
+            result = report(config, List.of());
+            if (!measured.isEmpty()) {
+                limit.add("search", measured);
+            }
+        }
+        result.add(LIMIT, limit);
+        return result;
+    }
+
+    private Verdict measureFrom(final @Nullable LoadKeys keys, final JsonObject limit)
+            throws IOException, InterruptedException, Orchestrator.RunFailed, RunConfig.Invalid {
         final JsonObject result;
         if (config.saturation > 0) {
             result = measure(config.saturation, config.requestLimit(), keys);
@@ -57,7 +86,7 @@ final class Overload {
     }
 
     private JsonObject measure(final double limit, final int requestLimit, final @Nullable LoadKeys keys)
-            throws IOException, InterruptedException, Orchestrator.RunFailed, RunConfig.Invalid {
+            throws InterruptedException, Orchestrator.RunFailed, RunConfig.Invalid {
         final Duration length = config.measure;
         final List<LoadPhase> schedule = List.of(
                 new LoadPhase("baseline", limit * NORMAL_FRACTION, length),
@@ -72,12 +101,23 @@ final class Overload {
                 LoadPhase.format(schedule, 1),
                 RunConfig.REQUEST_LIMIT,
                 String.valueOf(requestLimit));
-        final LoadProcessRunner.Result completed =
-                new LoadProcessRunner(phased, keys).runOnce(phased.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
-        final JsonObject result = report(phased, List.of(completed.output()));
         final JsonObject limitJson = new JsonObject();
         limitJson.addProperty(THROUGHPUT, limit);
         limitJson.addProperty(REQUEST_LIMIT, requestLimit);
+        final LoadProcessRunner.Result completed;
+        try {
+            completed = new LoadProcessRunner(phased, keys)
+                    .runOnce(phased.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
+        } catch (Orchestrator.RunFailed failure) {
+            failure.measured().ifPresent(measured -> {
+                final JsonObject kept = report(phased, List.of());
+                measured.entrySet().forEach(entry -> kept.add(entry.getKey(), entry.getValue()));
+                kept.add(LIMIT, limitJson);
+                failure.keep(kept);
+            });
+            throw failure;
+        }
+        final JsonObject result = report(phased, List.of(completed.output()));
         result.add(LIMIT, limitJson);
         judgement.checkRun(completed.output().getAsJsonObject("measurement"));
         new OverloadReport(schedule, completed, limit).addTo(result, judgement);

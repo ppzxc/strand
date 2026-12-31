@@ -69,15 +69,15 @@ class LoadFailureTest {
     @Test
     void theResultTellsWhyAndByWhomAConnectionWasEnded() throws IOException {
         final String pauseAfterStart = """
-                mkfifo "$0.in"
-                "$@" < "$0.in" &
+                mkfifo "$0.$$"
+                "$@" < "$0.$$" &
                 loadgen=$!
-                exec 3> "$0.in"
+                exec 3> "$0.$$"
                 read -r start
                 echo "$start" >&3
                 sleep 1
                 kill -STOP $loadgen
-                sleep 2
+                sleep 0.9
                 kill -CONT $loadgen
                 wait $loadgen
                 """;
@@ -93,9 +93,9 @@ class LoadFailureTest {
                 "--connections",
                 "2",
                 "--idle-ping",
-                "300ms",
+                "200ms",
                 "--ack-timeout",
-                "300ms",
+                "200ms",
                 "--warmup",
                 "100ms",
                 "--measure",
@@ -103,6 +103,8 @@ class LoadFailureTest {
                 "--repetitions",
                 "1",
                 "--plaintext",
+                "--loadgens",
+                "2",
                 "--loadgen-launcher",
                 new LauncherScripts(dir).launcher("paused.sh", pauseAfterStart));
 

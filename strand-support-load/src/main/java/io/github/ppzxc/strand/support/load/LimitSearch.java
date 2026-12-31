@@ -45,6 +45,20 @@ final class LimitSearch {
     }
 
     Outcome search() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        try {
+            return searchLimit();
+        } catch (Orchestrator.RunFailed failure) {
+            if (!steps.isEmpty()) {
+                final JsonObject measured = notFound(failure.getMessage()).json();
+                failure.measured()
+                        .ifPresent(confirmation -> measured.add("confirmationRuns", confirmation.get("runs")));
+                failure.keep(measured);
+            }
+            throw failure;
+        }
+    }
+
+    private Outcome searchLimit() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         int inflight = FIRST_INFLIGHT;
         String reason = capReason(inflight);
         while (reason.isEmpty() && flatSteps < FLAT_STEPS) {
@@ -75,8 +89,7 @@ final class LimitSearch {
         return cap.isEmpty() ? "" : cap + "에 닿을 때까지 처리량이 더 오르지 않는 지점을 찾지 못했다";
     }
 
-    private String step(final int inflight)
-            throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+    private String step(final int inflight) throws Orchestrator.RunFailed, InterruptedException, RunConfig.Invalid {
         final JsonObject run = new LoadProcessRunner(config.searchStep(inflight), keys)
                 .runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE)
                 .output();

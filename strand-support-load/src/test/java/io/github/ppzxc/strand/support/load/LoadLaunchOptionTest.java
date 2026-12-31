@@ -33,6 +33,8 @@ class LoadLaunchOptionTest {
                 "run|--chaos-kill-server-after|1s",
                 "run|--load-model|open|--rate|1|--phases|semi;colon:1:1000",
                 "run|--body-bytes|1048557",
+                "run|--leak-detection|paranoid",
+                "soak|--leak-detection|disabled",
                 "stall|--max-wait|1s"
             })
     void aLaunchThatCannotBeSafeIsAConfigurationErrorBeforeAnyProcessStarts(final String command) throws IOException {

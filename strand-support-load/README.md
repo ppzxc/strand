@@ -39,7 +39,7 @@ java -cp "$LOAD/*" io.github.ppzxc.strand.support.load.LoadCli table --input cor
 |---|---|---|
 | 0 | 성공. `overload`와 `soak`은 판정이 "통과"일 때만 0이다 | 남긴다 |
 | 1 | `overload`와 `soak`의 판정이 "위반"이나 "판정 불가"다 | **전체 결과를 남긴다** |
-| 1 | 실행 실패다(프로세스 비정상 종료, `stall`의 감지 실패 등) | 남기지 않는다 |
+| 1 | 실행 실패다(프로세스 비정상 종료, `stall`의 감지 실패 등) | 그때까지 끝난 측정이 있으면 남긴다([중간에 실패한 실행](#중간에-실패한-실행)) |
 | 2 | 설정 오류다 | 남기지 않는다 |
 
 ### `run` 옵션
@@ -178,7 +178,16 @@ JVM이 덜 데워져도 한계가 낮게 나온다. 코어가 적을수록 심�
 
 ## soak
 
-`soak`은 개방형 고정 도착률(`--rate`, 기본 1000/s)로 1시간(기본), `--long`이면 8시간 돌며 `--sample-interval`(기본 10s)마다 서버·부하 생성기의 RSS·스레드·힙·GC를 시계열(`series`)로 남기고, 시간당 RSS 증가량(`trend`)을 요약한다. 서버는 netty 누수 감지기를 `paranoid`로 켜고 표준 오류의 `LEAK:` 줄 수를 `leaks.count`로 센다. 실패한 요청이나 `LEAK:` 줄이 하나라도 있으면 "위반"이고 종료 코드는 1이다([판정](#판정)). 시간은 `--duration`으로 바꾼다. `--rate`는 요청/초 절대값만 받는다. `--plan`은 설정만 낸다.
+`soak`은 개방형 고정 도착률(`--rate`, 기본 1000/s)로 1시간(기본), `--long`이면 8시간 돌며 `--sample-interval`(기본 10s)마다 서버·부하 생성기의 RSS·스레드·힙·GC를 시계열(`series`)로 남기고, 시간당 RSS 증가량(`trend`)을 요약한다. 서버 표준 오류에서 netty 누수 감지기의 `LEAK:` 줄 수를 `leaks.count`로 센다. 실패한 요청이나 `LEAK:` 줄이 하나라도 있으면 "위반"이고 종료 코드는 1이다([판정](#판정)). 시간은 `--duration`으로 바꾼다. `--rate`는 요청/초 절대값만 받는다. `--plan`은 설정만 낸다.
+
+누수 감지 수준은 `--leak-detection`으로 정하고 `leaks.detector`에 남긴다.
+
+| 값 | 하는 일 | 쓰는 때 |
+|---|---|---|
+| `simple`(기본) | netty의 기본값이다. 버퍼의 일부(약 128개 중 1개)만 추적한다 | 오래 돌리며 부하를 판정할 때. 요청마다 되풀이되는 누수는 여기서도 드러난다 |
+| `paranoid` | 모든 버퍼를 추적한다 | 낮은 부하로 짧게 돌려 드문 누수까지 찾을 때 |
+
+`paranoid`로는 처리량과 지연을 판정하지 않는다. 서버가 느려지기 때문이다. 서버 1코어, 1KiB, 연결 100개에서 netty의 한계가 초당 29,446건에서 16,028건으로 줄었다(4코어 머신에서 한 번씩 잰 값, #616).
 
 ## 서버와 부하 생성기를 다른 머신에 두기
 
@@ -260,13 +269,15 @@ $STRAND_LOAD overload --connections 100 --request-bytes 64 --response-bytes 1638
 $STRAND_LOAD stall --body-bytes 1048556 --inflight 128 --output 4-stall.json
 ```
 
-**5. 한계의 80%로 오래 돌린다.** `soak`의 도착률은 비율을 받지 않는다. 한계가 40,000/s면 32,000을 넣는다. 1시간이 "통과"면 8시간을 돌린다.
+**5. 한계의 80%로 오래 돌린다.** `soak`의 도착률은 비율을 받지 않는다. 한계가 40,000/s면 32,000을 넣는다. 1시간이 "통과"면 8시간을 돌린다. netty 서버는 마지막으로 낮은 부하에서 `paranoid`로 드문 누수를 찾는다.
 
 ```
 $STRAND_LOAD soak --rate 32000 --connections 100 --request-bytes 64 --response-bytes 16384 \
   "${REMOTE[@]}" --output 5-soak-1h.json
 $STRAND_LOAD soak --long --rate 32000 --connections 100 --request-bytes 64 --response-bytes 16384 \
   "${REMOTE[@]}" --output 5-soak-8h.json
+$STRAND_LOAD soak --transport netty --leak-detection paranoid --duration 10m --rate 5000 --connections 100 \
+  --request-bytes 64 --response-bytes 16384 "${REMOTE[@]}" --output 5-leak.json
 ```
 
 `leaks`는 netty 서버에서만 뜻이 있다(`leaks.applicable`). 메모리와 스레드가 계속 느는지는 `trend`와 `series`로 본다.
@@ -301,6 +312,21 @@ JSON이 원본이다(`schemaVersion`, `metadata`(JDK·OS·코어 수·git SHA·�
 | `connectionEnds` | 끝난 연결을 이유별로 센 수. 키는 `종류:오류 코드:끊은 쪽`이고 `LOCAL`은 부하 생성기, `PEER`는 서버다. 예를 들어 `ERROR_CLOSE:6:LOCAL`은 부하 생성기가 서버의 무응답(`UNRESPONSIVE`)으로 끊은 것이다 |
 
 결과는 커밋하지 않는다. 머신 종속 수치가 저장소를 오염하기 때문이다.
+
+### 중간에 실패한 실행
+
+실행이 중간에 실패해도 그때까지 끝난 측정은 버리지 않는다. 결과의 `status`가 `FAILED`이고 `failure`에 이유가 있다. 종료 코드는 1이고, `table`은 이 파일을 받지 않는다.
+
+| 명령 | 남는 것 |
+|---|---|
+| `run` | 끝난 반복의 `runs` |
+| `matrix` | 끝난 셀, 실패한 셀에서 끝난 탐색 단계(`limitSearch.steps`)와 시나리오, 반복 중간에 멈춘 시나리오의 끝난 반복(`interrupted`, 한계를 다시 재던 중이면 `limitSearch.confirmationRuns`) |
+| `overload` | 끝난 한계 탐색(`limit.search`), 부하를 정한 한계(`limit`), 서버 자원 시계열(`series.server`), 부하 생성기가 낸 보고(`reported`) |
+| `soak` | 서버 자원 시계열(`series.server`), 그때까지의 누수(`leaks`), 부하 생성기가 낸 보고(`reported`) |
+
+`reported`는 보고한 부하 생성기만 합친 값이고, 그 수가 `reportedLoadgens`다. `--loadgens`보다 작으면 일부만 센 것이다.
+
+끝난 측정이 하나도 없으면 파일을 만들지 않는다. 부하 생성기는 측정이 끝날 때 한 번 보고하므로, 그 전에 멈춘 측정의 요청 수와 지연은 남지 않는다. `stall`도 남기지 않는다.
 
 ## 재현 조건
 

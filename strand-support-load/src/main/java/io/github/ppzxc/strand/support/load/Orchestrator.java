@@ -1,12 +1,11 @@
 package io.github.ppzxc.strand.support.load;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 final class Orchestrator {
@@ -16,7 +15,6 @@ final class Orchestrator {
     private static final String UNKNOWN_VALUE = "unknown";
     private static final String THROUGHPUT = "throughputPerSecond";
     private static final String LATENCY = "latencyMicros";
-    private static final String TLS = "tls";
 
     private final RunConfig config;
     private final PrintStream out;
@@ -25,12 +23,22 @@ final class Orchestrator {
     static final class RunFailed extends Exception {
         private static final long serialVersionUID = 1L;
 
+        private transient @Nullable JsonObject kept;
+
         RunFailed(final String message) {
             super(message);
         }
 
         RunFailed(final String message, final Throwable cause) {
             super(message, cause);
+        }
+
+        void keep(final JsonObject measured) {
+            kept = measured;
+        }
+
+        Optional<JsonObject> measured() {
+            return Optional.ofNullable(kept);
         }
     }
 
@@ -59,11 +67,20 @@ final class Orchestrator {
         }
     }
 
-    @SuppressWarnings({"PMD.LawOfDemeter"})
     JsonObject executeSoak() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         prepare();
-        final LoadProcessRunner.Result completed =
-                new LoadProcessRunner(config, keys).runOnce(config.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
+        final JsonObject result = SoakReport.header(config);
+        final LoadProcessRunner.Result completed;
+        try {
+            completed = new LoadProcessRunner(config, keys)
+                    .runOnce(config.ratePerSecond(), RunConfig.LoadModelMode.CONFIGURED);
+        } catch (RunFailed failure) {
+            failure.measured().ifPresent(measured -> {
+                measured.entrySet().forEach(entry -> result.add(entry.getKey(), entry.getValue()));
+                failure.keep(result);
+            });
+            throw failure;
+        }
         final JsonObject run = completed.output();
         final JsonObject measurement = run.getAsJsonObject(MEASUREMENT);
 
@@ -76,16 +93,8 @@ final class Orchestrator {
         trend.add(SERVER_ROLE, LoadRunReport.trendJson(completed.serverSeries()));
         trend.add(LOADGEN_ROLE, LoadRunReport.trendJson(loadgen));
 
-        final JsonObject leaks = new JsonObject();
         completed.serverErr().drain();
-        leaks.addProperty("count", completed.serverErr().leakCount());
-        final JsonArray leakLines = new JsonArray();
-        completed.serverErr().leakLines().forEach(leakLines::add);
-        leaks.add("lines", leakLines);
-        leaks.addProperty("detector", "netty ResourceLeakDetector(paranoid), 서버 표준 오류의 LEAK: 줄");
-
-        leaks.addProperty("lowerBound", true);
-        leaks.addProperty("applicable", Objects.equals(config.transport, "netty"));
+        final JsonObject leaks = SoakReport.leaks(config, completed.serverErr());
 
         final JsonObject load = new JsonObject();
         for (final String key : new String[] {
@@ -102,21 +111,6 @@ final class Orchestrator {
         }
         load.add(LATENCY, measurement.get(LATENCY));
 
-        final JsonObject soakConfig = new JsonObject();
-        soakConfig.addProperty("transport", config.transport);
-        soakConfig.addProperty(TLS, config.tls);
-        soakConfig.addProperty("connections", config.connections);
-        config.addBodiesTo(soakConfig);
-        soakConfig.addProperty("rateTargetPerSecond", config.ratePerSecond());
-        soakConfig.addProperty("durationMillis", config.measure.toMillis());
-        soakConfig.addProperty("sampleIntervalMillis", config.sampleInterval.toMillis());
-
-        final JsonObject result = new JsonObject();
-        result.addProperty("schemaVersion", 1);
-        result.addProperty("kind", "soak");
-        result.addProperty("status", "OK");
-        result.add("metadata", LoadRunReport.stallMetadata(config));
-        result.add("config", soakConfig);
         result.add("load", load);
         result.add("series", series);
         result.add("trend", trend);
@@ -149,37 +143,40 @@ final class Orchestrator {
         emit(executeStall());
     }
 
-    private JsonObject runAll() throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        double rate = config.ratePerSecond();
-        @Nullable Double saturation = null;
-        if (config.openLoop && config.rateFraction() > 0) {
-            if (config.saturation > 0) {
-
-                saturation = config.saturation;
-            } else {
-
-                final JsonObject saturationRun = new LoadProcessRunner(config, keys)
-                        .runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE)
-                        .output();
-                saturation = saturationRun
-                        .getAsJsonObject(MEASUREMENT)
-                        .get(THROUGHPUT)
-                        .getAsDouble();
-            }
-            rate = saturation * config.rateFraction();
-        }
+    private JsonObject runAll() throws RunFailed, InterruptedException, RunConfig.Invalid {
+        final @Nullable Double saturation = saturation();
+        final double rate = saturation == null ? config.ratePerSecond() : saturation * config.rateFraction();
         final List<JsonObject> runs = new ArrayList<>();
         for (int i = 0; i < config.repetitions; i++) {
-            runs.add(measuredRun(rate));
+            try {
+                runs.add(new LoadProcessRunner(config, keys)
+                        .runOnce(rate, RunConfig.LoadModelMode.CONFIGURED)
+                        .output());
+            } catch (RunFailed failure) {
+                if (!runs.isEmpty() || (saturation != null && config.saturation <= 0)) {
+                    failure.keep(LoadRunReport.buildResult(config, runs, saturation, rate));
+                }
+                throw failure;
+            }
         }
         return LoadRunReport.buildResult(config, runs, saturation, rate);
     }
 
-    private JsonObject measuredRun(final double rate)
-            throws RunFailed, IOException, InterruptedException, RunConfig.Invalid {
-        return new LoadProcessRunner(config, keys)
-                .runOnce(rate, RunConfig.LoadModelMode.CONFIGURED)
-                .output();
+    private @Nullable Double saturation() throws RunFailed, InterruptedException, RunConfig.Invalid {
+        final @Nullable Double saturation;
+        if (!config.openLoop || config.rateFraction() <= 0) {
+            saturation = null;
+        } else if (config.saturation > 0) {
+            saturation = config.saturation;
+        } else {
+            saturation = new LoadProcessRunner(config, keys)
+                    .runOnce(0, RunConfig.LoadModelMode.CLOSED_OVERRIDE)
+                    .output()
+                    .getAsJsonObject(MEASUREMENT)
+                    .get(THROUGHPUT)
+                    .getAsDouble();
+        }
+        return saturation;
     }
 
     JsonObject executeStall() throws RunFailed, IOException, InterruptedException {

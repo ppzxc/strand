@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class LoadSoakVerdictTest {
@@ -45,6 +46,24 @@ class LoadSoakVerdictTest {
                 .containsExactly("noFailure");
         assertThat(json.getAsJsonObject("load").get("errors").getAsLong()).isPositive();
         assertThat(json.keySet()).contains("metadata", "config", "series", "trend", "leaks", "machines");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"--plaintext,simple", "--leak-detection paranoid,paranoid"})
+    void theServerRunsWithTheRequestedLeakDetectionAndTheResultNamesIt(final String option, final String level)
+            throws IOException {
+        final LauncherScripts scripts = new LauncherScripts(dir);
+        final String[] soak = {"soak", "--transport", "netty", "--duration", "2s", "--warmup", "100ms", "--rate", "50"};
+
+        final CliOutcome outcome = execute(CliOutcome.concat(
+                CliOutcome.concat(soak, option.split(" ", -1)),
+                "--server-launcher",
+                scripts.launcher("server.sh", "echo \"$@\" > \"$0.args\"\nexec \"$@\"\n")));
+
+        assertThat(outcome.exit()).as(outcome.err()).isZero();
+        assertThat(scripts.recorded("server.sh.args")).contains("-Dio.netty.leakDetection.level=" + level + " ");
+        assertThat(result().getAsJsonObject("leaks").get("detector").getAsString())
+                .contains(level);
     }
 
     @ParameterizedTest
