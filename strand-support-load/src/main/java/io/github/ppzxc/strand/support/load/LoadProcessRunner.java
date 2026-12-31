@@ -59,9 +59,22 @@ final class LoadProcessRunner {
             Machine.addTo(output, ready.machine(), machines);
             output.add("loadgens", LoadGenMerge.separately(reports, machines));
             return new Result(output, raw, serverSeries, server.err);
+        } catch (RunFailed failure) {
+            if (config.sampled && !serverSeries.isEmpty()) {
+                failure.keep(serverSeriesOnly());
+            }
+            throw failure;
         } finally {
             Child.stopAll(children);
         }
+    }
+
+    private JsonObject serverSeriesOnly() {
+        final JsonObject series = new JsonObject();
+        series.add(ChildProcess.SERVER_ROLE, LoadRunReport.seriesJson(serverSeries));
+        final JsonObject measured = new JsonObject();
+        measured.add("series", series);
+        return measured;
     }
 
     private List<JsonObject> startTogether(final List<Child> loadgens, final Child server)

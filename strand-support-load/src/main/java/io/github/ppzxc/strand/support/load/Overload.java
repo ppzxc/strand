@@ -5,11 +5,13 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 final class Overload {
     private static final double NORMAL_FRACTION = 0.5;
     private static final String LIMIT = "limit";
+    private static final String SERIES = "series";
     private static final String REQUEST_LIMIT = "requestLimitPerConnection";
     private static final String THROUGHPUT = "throughputPerSecond";
 
@@ -27,6 +29,30 @@ final class Overload {
     Verdict run() throws IOException, InterruptedException, Orchestrator.RunFailed, RunConfig.Invalid {
         final LoadKeys keys = config.tls ? LoadKeys.create(config.certificateName) : null;
         final JsonObject limit = new JsonObject();
+        try {
+            return measureFrom(keys, limit);
+        } catch (Orchestrator.RunFailed failure) {
+            final Optional<JsonObject> measured = failure.measured();
+            if (!limit.isEmpty() || measured.isPresent()) {
+                failure.keep(interrupted(measured.orElseGet(JsonObject::new), limit));
+            }
+            throw failure;
+        }
+    }
+
+    private JsonObject interrupted(final JsonObject measured, final JsonObject limit) {
+        final JsonObject result = report(config, List.of());
+        if (measured.has(SERIES)) {
+            result.add(SERIES, measured.get(SERIES));
+        } else if (!measured.isEmpty()) {
+            limit.add("search", measured);
+        }
+        result.add(LIMIT, limit);
+        return result;
+    }
+
+    private Verdict measureFrom(final @Nullable LoadKeys keys, final JsonObject limit)
+            throws IOException, InterruptedException, Orchestrator.RunFailed, RunConfig.Invalid {
         final JsonObject result;
         if (config.saturation > 0) {
             result = measure(config.saturation, config.requestLimit(), keys);

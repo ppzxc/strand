@@ -11,6 +11,8 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 final class MatrixRunner {
+    private static final String LIMIT_SEARCH = "limitSearch";
+
     private final RunOptions options;
 
     @SuppressWarnings("ImmutableMemberCollection")
@@ -96,6 +98,7 @@ final class MatrixRunner {
         result.add("metadata", metadata);
 
         final JsonArray cellArray = new JsonArray();
+        result.add("cells", cellArray);
         if (options.planOnly()) {
             result.addProperty("status", "PLAN");
             for (final Cell cell : cells) {
@@ -105,16 +108,38 @@ final class MatrixRunner {
             final LoadKeys keys = cells.stream().anyMatch(Cell::tls)
                     ? LoadKeys.create(RunConfig.parse(arguments(cells.get(0))).certificateName)
                     : null;
-            for (final Cell cell : cells) {
-                cellArray.add(runCell(cell, keys));
-            }
+            measureCells(cells, keys, result, cellArray);
             result.addProperty("status", "OK");
         }
-        result.add("cells", cellArray);
 
         LoadOutput.emit(result, options.output(), options.out());
         if (options.output() != null && !options.planOnly()) {
             options.out().println(TableReport.markdown(result));
+        }
+    }
+
+    private void measureCells(
+            final List<Cell> cells, final @Nullable LoadKeys keys, final JsonObject result, final JsonArray cellArray)
+            throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        for (final Cell cell : cells) {
+            final JsonObject json = cellHeader(cell);
+            final int headerSize = json.size();
+            cellArray.add(json);
+            try {
+                runCell(cell, keys, json);
+            } catch (Orchestrator.RunFailed failure) {
+                failure.measured().ifPresent(measured -> {
+                    if (measured.has("steps")) {
+                        json.add(LIMIT_SEARCH, measured);
+                    } else {
+                        json.add("interrupted", scenario(measured));
+                    }
+                });
+                if (cellArray.size() > 1 || json.size() > headerSize) {
+                    failure.keep(result);
+                }
+                throw failure;
+            }
         }
     }
 
@@ -163,10 +188,9 @@ final class MatrixRunner {
     }
 
     @SuppressWarnings({"PMD.AvoidInstantiatingObjectsInLoops"})
-    private JsonObject runCell(final Cell cell, final @Nullable LoadKeys keys)
+    private void runCell(final Cell cell, final @Nullable LoadKeys keys, final JsonObject json)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final List<String> base = arguments(cell);
-        final JsonObject json = cellHeader(cell);
         final JsonObject closed = options.findLimit()
                 ? foundLimit(base, keys, json)
                 : new Orchestrator(RunConfig.parse(base), options.out(), keys).execute();
@@ -177,26 +201,25 @@ final class MatrixRunner {
                     .get("median")
                     .getAsDouble();
             final JsonObject open = new JsonObject();
+            json.add("closedLoop", scenario(closed));
+            json.add("openLoop", open);
             for (final String percent : new String[] {"50", "80"}) {
                 final List<String> args = new ArrayList<>(base);
                 args.addAll(List.of(
                         "--load-model", "open", "--rate", percent + "%", "--saturation", Double.toString(saturation)));
                 open.add(percent, scenario(new Orchestrator(RunConfig.parse(args), options.out(), keys).execute()));
             }
-            json.add("closedLoop", scenario(closed));
-            json.add("openLoop", open);
             scenarios.add(closed);
             open.entrySet().forEach(entry -> scenarios.add(entry.getValue().getAsJsonObject()));
         }
         addFailures(json, scenarios);
-        return json;
     }
 
     private @Nullable JsonObject foundLimit(
             final List<String> arguments, final @Nullable LoadKeys keys, final JsonObject cell)
             throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         final LimitSearch.Outcome outcome = new LimitSearch(RunConfig.parse(arguments), keys, options.out()).search();
-        cell.add("limitSearch", outcome.json());
+        cell.add(LIMIT_SEARCH, outcome.json());
         return outcome instanceof LimitSearch.Found found ? found.confirmation() : null;
     }
 

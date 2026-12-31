@@ -20,6 +20,7 @@ final class RunConfig {
     private static final String NETTY_TRANSPORT = "netty";
     private static final String STALL_OPTION = "--stall";
     private static final String SOAK_OPTION = "--soak";
+    private static final String LEAK_DETECTION = "--leak-detection";
     private static final String SERVER_DELAY = "--server-delay";
     private static final String CONNECTIONS = "--connections";
     private static final String LOADGENS = "--loadgens";
@@ -74,6 +75,7 @@ final class RunConfig {
     final boolean stall;
     final boolean soak;
     final boolean sampled;
+    final String leakDetection;
     final String binding;
     final String loadgenTransport;
     final Duration sampleInterval;
@@ -132,6 +134,7 @@ final class RunConfig {
         this.connections = Parser.positiveInt(options, CONNECTIONS, 1);
         this.stall = options.containsKey(STALL_OPTION);
         this.soak = options.containsKey(SOAK_OPTION);
+        this.leakDetection = Parser.leakDetection(options.get(LEAK_DETECTION), soak);
         this.binding = options.getOrDefault("--binding", "tcp");
         Parser.Transport.validateBinding(binding);
         this.loadgenTransport = options.getOrDefault("--loadgen-transport", NIO_TRANSPORT);
@@ -308,6 +311,17 @@ final class RunConfig {
             }
         }
 
+        private static String leakDetection(final @Nullable String raw, final boolean soak) throws Invalid {
+            if (raw != null && !soak) {
+                throw new Invalid(LEAK_DETECTION + "은 soak에서만 쓴다");
+            }
+            final String level = raw == null ? "simple" : raw;
+            if (!Set.of("simple", "paranoid").contains(level)) {
+                throw new Invalid(LEAK_DETECTION + " 값 '" + level + "'을(를) 지원하지 않는다. 지원: simple, paranoid");
+            }
+            return level;
+        }
+
         private static void validateProfilers(final boolean jfr, final @Nullable String asyncProfiler) throws Invalid {
             if (jfr && ModuleLayer.boot().findModule("jdk.jfr").isEmpty()) {
                 throw new Invalid("--jfr: 이 JVM에는 JFR(jdk.jfr 모듈)이 없다. JFR이 있는 JDK로 실행한다");
@@ -357,6 +371,7 @@ final class RunConfig {
                     "--saturation",
                     STALL_OPTION,
                     SOAK_OPTION,
+                    LEAK_DETECTION,
                     "--binding",
                     "--loadgen-transport",
                     "--sample-interval",

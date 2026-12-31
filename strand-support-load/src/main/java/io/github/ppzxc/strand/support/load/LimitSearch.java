@@ -45,6 +45,20 @@ final class LimitSearch {
     }
 
     Outcome search() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
+        try {
+            return searchLimit();
+        } catch (Orchestrator.RunFailed failure) {
+            if (!steps.isEmpty()) {
+                final JsonObject measured = notFound(failure.getMessage()).json();
+                failure.measured()
+                        .ifPresent(confirmation -> measured.add("confirmationRuns", confirmation.get("runs")));
+                failure.keep(measured);
+            }
+            throw failure;
+        }
+    }
+
+    private Outcome searchLimit() throws Orchestrator.RunFailed, IOException, InterruptedException, RunConfig.Invalid {
         int inflight = FIRST_INFLIGHT;
         String reason = capReason(inflight);
         while (reason.isEmpty() && flatSteps < FLAT_STEPS) {

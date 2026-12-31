@@ -28,6 +28,7 @@ public final class LoadCli {
             status = 2;
         } catch (Orchestrator.RunFailed e) {
             err.println("실행 실패: " + e.getMessage());
+            keepMeasured(e, args, out, err);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             err.println("실행 실패: " + e);
@@ -35,6 +36,19 @@ public final class LoadCli {
             err.println("실행 실패: " + e);
         }
         return status;
+    }
+
+    private static void keepMeasured(
+            final Orchestrator.RunFailed failure,
+            final List<String> args,
+            final PrintStream out,
+            final PrintStream err) {
+        final int option = args.lastIndexOf("--output");
+        try {
+            LoadOutput.emitFailed(failure, option < 0 ? null : args.get(option + 1), out);
+        } catch (IOException e) {
+            err.println("그때까지 잰 값을 쓰지 못했다: " + e);
+        }
     }
 
     @SuppressWarnings({"PMD.CyclomaticComplexity"})

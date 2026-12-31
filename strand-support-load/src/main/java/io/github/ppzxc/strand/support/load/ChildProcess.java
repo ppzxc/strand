@@ -39,7 +39,7 @@ final class ChildProcess {
         }
         if (config.soak && Objects.equals(role, SERVER_ROLE)) {
 
-            command.add("-Dio.netty.leakDetection.level=paranoid");
+            command.add("-Dio.netty.leakDetection.level=" + config.leakDetection);
         }
         final Path profile = Paths.get(config.profileDir).toAbsolutePath().resolve(role + "-%p");
         if (config.jfr) {
